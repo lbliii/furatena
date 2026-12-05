@@ -1,5 +1,7 @@
 # htmx 4 preview compatibility report
 
+**Historical beta5 evaluation.** This report preserves the browser behavior observed for #328. For stable 4.0.2, follow the [rollback baseline](https://github.com/lbliii/furatena/issues/625) and [candidate acceptance tests](https://github.com/lbliii/furatena/issues/626). A link using `hx-select` can request a full document even when it swaps into a nested target. Test the selected content and a separate fragment action against the [stable header contract](https://four.htmx.org/reference/headers/HX-Request-Type).
+
 Issue #328 evaluates htmx 4 without changing Furatena's default browser
 runtime. The result is **no-go for making htmx 4 the default**. The pinned lane
 is useful and remains in CI, but three browser-contract blockers need upstream
