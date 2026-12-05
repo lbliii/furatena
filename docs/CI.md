@@ -9,7 +9,7 @@ for scheduling, not as enforced performance thresholds.
 | --- | --- | --- | --- | --- |
 | Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, and core catalog/config/theme unit tests | None beyond `make install` | ~30 seconds |
 | Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
-| Public safety | `make ci-public-safety` | Visibility canaries, public-projection privacy, access isolation, RBAC, retrieval private/archived parity, preview HTML exclusion, export/freeze public-filter proofs, and the proof-map ratchet | None beyond `make install` | ~4 minutes |
+| Public safety | `make ci-public-safety` | Visibility canaries, public-projection privacy, access isolation, RBAC, retrieval private/archived parity, preview HTML exclusion, export/freeze public-filter proofs, and the proof-map ratchet | None beyond `make install` | ≤2 runner-minutes (target) |
 | Coverage | `make ci-coverage` | Branch coverage and per-module ratchets for graph, access, export, and loader foundations | None beyond `make install` | ~60 seconds |
 | Export | `make ci-export` | Static-export and DCP worker tests, a production-shaped Pages build, and an artifact URL crawl | None beyond `make install` | ~3 minutes |
 | Browser | `make ci-browser` | Complete real-browser search, navigation, authoring, and responsive regression tier | `uv run playwright install chromium` | ~90 seconds |
@@ -169,8 +169,8 @@ On December 5, 2026, the hosted public-safety job occupied a runner for
 and [71 seconds](https://github.com/lbliii/furatena/actions/runs/47574288223/job/145844479349)
 on three draft PRs. A [main run](https://github.com/lbliii/furatena/actions/runs/47576658523/job/145852009519)
 took 66 seconds. Measure the job from `started_at` to `completed_at` in
-the Actions jobs API, including setup and cleanup. Recheck the existing
-four-minute estimate when normal successful runs exceed it.
+the Actions jobs API, including setup and cleanup. The public-safety epic
+targets two runner-minutes. Investigate repeat overruns in the owning job.
 
 ## CI event brakes
 
@@ -180,7 +180,7 @@ requests stop paying for obsolete or premature proof.
 | Event | Cheap lanes (`fast`, `contract`, `public-safety`) | Expensive lanes | Preview / image / PDF |
 | --- | --- | --- | --- |
 | Draft open, sync, or push | Run | Skipped | Skipped |
-| Convert to draft | Run if triggered | Skipped | Preview report publishes `removed` |
+| Convert to draft | Run if triggered | Skipped | Image/PDF work is cancelled. The trusted preview reporter requests `removed` when its repository policy permits the trigger. |
 | Ready for review | Run | Same base-to-head diff as sync | Image and PDF proof run when their input paths match. The trusted preview reporter has its own triggers. |
 | Superseded push on same PR | New run; prior run canceled | Canceled with workflow | Canceled with workflow |
 | Push to `main` | All lanes | All lanes | N/A (trusted publication) |
@@ -211,6 +211,35 @@ gh api --paginate 'repos/lbliii/furatena/actions/runs/RUN_ID/jobs?per_page=100' 
 The command prints runner-seconds per page. Sum the pages and divide by 60
 to get unrounded runner-minutes. Compare the same workflows, event types and
 change paths when measuring savings.
+
+**Hosted measurements, December 5, 2026.** PR #635 exercised the same head
+(`8f2ffaaa`) as a draft and as a ready PR. Both required branch checks
+(fast and contract) finished successfully, and public-safety ran on both.
+
+| Event | Pages workflow | Image | PDF | Total runner-seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Draft | 400 | 0 | 0 | 400 |
+| Ready, same head | 423 | 178 | 121 | 722 |
+
+The [draft run](https://github.com/lbliii/furatena/actions/runs/47577863974)
+used 356 seconds for successful jobs plus 44 seconds for a contract run
+whose external inventory request timed out. The retry reused the successful
+fast and public-safety jobs. Count their identical start and end times once
+across attempts. The ready sample includes [Pages checks](https://github.com/lbliii/furatena/actions/runs/47578588833),
+[image proof](https://github.com/lbliii/furatena/actions/runs/47578588775), and
+[PDF proof](https://github.com/lbliii/furatena/actions/runs/47578588784).
+The draft consumed 322 fewer runner-seconds for this change. The August
+baseline above covers a different workload and supports a separate
+fleet-wide comparison.
+
+The [first push](https://github.com/lbliii/furatena/actions/runs/47579173130)
+was cancelled 17 seconds after the replacement run was created. Converting
+the replacement PR to draft cancelled its [second push](https://github.com/lbliii/furatena/actions/runs/47579203795)
+within 16 seconds. Its [draft run](https://github.com/lbliii/furatena/actions/runs/47579288694)
+selected the three ordinary jobs and skipped heavy proof. The public repo's
+Actions policy currently prevents the separate preview reporter from
+starting on `pull_request_target`. Runtime confirmation of its preview
+removal remains pending. [GitHub startup diagnostic](https://github.com/lbliii/furatena/actions/runs/47576721070)
 
 **Rollback:** Revert the workflow commits on `.github/workflows/pages.yml`,
 `.github/workflows/private-image.yml`, `.github/workflows/pdf-proof.yml`, and
