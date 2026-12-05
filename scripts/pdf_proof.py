@@ -369,6 +369,8 @@ def _verify_scoped_print_styles(page: Page) -> None:
           <ul><li>First item</li></ul><ol><li>Numbered item</li></ol>
           <table><tbody><tr><td>Data</td></tr></tbody></table>
           <footer>Authored credits</footer>
+          <a href="https://example.org/print">https://example.org/print</a>
+          <a id="repeat-print-link" href="https://example.org/print?gclid=fixture"><em>https://example.org/print?gclid=fixture</em></a>
           <div role="tabpanel" hidden><a href="https://hidden.example/inactive">FURAPRIVATETAB429</a></div>
           <div role="menu" hidden><a href="https://hidden.example/menu">FURAPRIVATEMENU429</a></div>
           <details><summary>Optional detail</summary><a href="https://hidden.example/closed">FURAPRIVATECLOSED429</a></details>
@@ -396,6 +398,10 @@ def _verify_scoped_print_styles(page: Page) -> None:
     printed = "".join(sheet.extract_text() for sheet in pdf.pages)
     assert "PUBLICSECONDTAB429" in printed
     assert "FURAPRIVATE" not in printed, "a hidden control or disclosure entered the PDF"
+    assert printed.count("https://example.org/print") == 1
+    repeat = samples.locator("#repeat-print-link")
+    assert repeat.locator("em").inner_text() == "https://example.org/print?gclid=fixture"
+    assert repeat.get_attribute("href") == "https://example.org/print?gclid=fixture"
     page.evaluate("window.dispatchEvent(new Event('afterprint'))")
     samples.evaluate("e => e.remove()")
     page.emulate_media(media="screen")

@@ -49,15 +49,27 @@
       var url = cleanPrintUrl(original);
       if (!url) return;
       var originalUrl = new URL(original, document.baseURI);
-      var label = link.childNodes.length === 1 && link.firstChild.nodeType === Node.TEXT_NODE ? link.firstChild : null;
-      var visibleUrl = label && (label.data.trim() === originalUrl.href || label.data.trim() === url.href);
-      if (url.href !== originalUrl.href) {
-        printState.links.push({ link: link, href: original, label: label, text: label && label.data });
-        link.href = url.href;
-        if (visibleUrl) label.data = url.href;
+      var externalLink = url.origin !== location.origin && url.origin !== canonical.origin;
+      var text = link.textContent.trim();
+      var visibleUrl = text === originalUrl.href || text === url.href;
+      var printedLabel = externalLink && visibleUrls.has(url.href) ? url.host : url.href;
+      var changes = [];
+      if (visibleUrl && text !== printedLabel) {
+        // Preserve markup (and listeners) inside authored autolinks on restoration.
+        var nodes = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+        var node;
+        while ((node = nodes.nextNode())) {
+          if (!node.data.trim()) continue;
+          changes.push([node, node.data]);
+          node.data = changes.length === 1 ? printedLabel : '';
+        }
+      }
+      if (url.href !== originalUrl.href || changes.length) {
+        printState.links.push({ link: link, href: original, changes: changes });
+        if (url.href !== originalUrl.href) link.href = url.href;
       }
       if (visibleUrl) visibleUrls.add(url.href);
-      if (url.origin !== location.origin && url.origin !== canonical.origin) external.add(url.href);
+      if (externalLink) external.add(url.href);
     });
     var list = document.createElement('ol');
     external.forEach(function (href) {
@@ -85,7 +97,7 @@
     printState.footer.remove();
     printState.links.forEach(function (record) {
       record.link.setAttribute('href', record.href);
-      if (record.label) record.label.data = record.text;
+      record.changes.forEach(function (change) { change[0].data = change[1]; });
     });
     if (printState.theme === null) document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', printState.theme);
