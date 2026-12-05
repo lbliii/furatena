@@ -113,6 +113,7 @@ _CHIRP_UI_MACROS = frozenset(
 _CATALOG_OPTIONAL = frozenset(
     {
         "csp_nonce",
+        "fura_legacy_chirp_ui",
         "csrf_token",
         "docs_stylesheets",
         "node.toc",

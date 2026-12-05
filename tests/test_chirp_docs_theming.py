@@ -301,11 +301,14 @@ class TestThemeHtmlContract:
         assert "chirp-theme-docs-nav" in html
         assert "chirp-theme-docs-layout--app-shell" not in html
         assert "chirp-theme-page-actions" in html
-        assert 'x-data="chirpuiPopover()"' in html
+        assert 'popover="auto" role="dialog" aria-label="Page actions"' in html
         assert 'popovertarget="theme-menu-rail"' in html
         page_actions_at = html.find("data-chirp-page-actions")
         if page_actions_at >= 0:
-            assert "popovertarget" not in html[page_actions_at : page_actions_at + 800]
+            assert (
+                'popovertarget="chirp-page-actions-'
+                in html[page_actions_at : page_actions_at + 800]
+            )
 
     def test_doc_page_catalog_shell_class(self, docs_client) -> None:
         import asyncio

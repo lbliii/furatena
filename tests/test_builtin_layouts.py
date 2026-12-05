@@ -336,6 +336,58 @@ def test_visibility_agent_static_and_pdf_outputs_are_layout_independent(
     assert docs_pdf.page_count == vanilla_pdf.page_count
 
 
+def test_bare_documentation_scripts_are_served_and_exported(tmp_path: Path) -> None:
+    app_root, config = _write_site(tmp_path)
+    docs = _app(replace(config, presentation=PresentationConfig(layout="docs")), app_root)
+
+    async def fetch_scripts():
+        async with TestClient(docs.create_app()) as client:
+            page = await client.get("/doc/")
+            urls = re.findall(r'<script src="(/docs-theme/local/js/[^"]+)"', page.text)
+            assert len(set(urls)) >= 6
+            return {url: await client.get(url) for url in urls}
+
+    scripts = asyncio.run(fetch_scripts())
+    for url, response in scripts.items():
+        assert response.status == 200, url
+    out = tmp_path / "script-export"
+    export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
+    for url, response in scripts.items():
+        assert (out / url.lstrip("/")).read_text() == response.text
+
+
+def test_installed_legacy_library_supports_sparse_theme_imports_and_static_assets(
+    tmp_path: Path,
+) -> None:
+    import chirp_ui
+
+    app_root, config = _write_site(tmp_path)
+    shadow = app_root / "templates" / "components" / "doc_breadcrumbs.html"
+    shadow.parent.mkdir(parents=True)
+    shadow.write_text(
+        '{% from "chirpui/badge.html" import badge %}'
+        '{% def breadcrumbs(items) %}<nav aria-label="Legacy">{{ badge("Legacy site") }}</nav>{% end %}',
+        encoding="utf-8",
+    )
+    docs = _app(config, app_root)
+
+    async def read_site():
+        async with TestClient(docs.create_app()) as client:
+            return await client.get("/doc/"), await client.get("/static/chirpui.css")
+
+    page, sheet = asyncio.run(read_site())
+    assert docs.theme.legacy_chirp_ui
+    assert page.status == 200 and "Legacy site" in page.text
+    assert "/static/chirpui.css" in page.text and sheet.status == 200
+    out = tmp_path / "legacy-site"
+    export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
+    assert "Legacy site" in (out / "doc/index.html").read_text()
+    assert "/handbook/static/chirpui.css" in (out / "doc/index.html").read_text()
+    assert (out / "static/chirpui.css").read_bytes() == (
+        chirp_ui.static_path() / "chirpui.css"
+    ).read_bytes()
+
+
 def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) -> None:
     app_root, config = _write_site(tmp_path)
     config = replace(config, presentation=PresentationConfig(layout="docs"))

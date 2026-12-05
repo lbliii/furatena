@@ -928,6 +928,16 @@ async def test_author_truth_and_confirmation_remain_usable_without_javascript(
         response = await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         assert response is not None and response.status == 200
 
+        actions = page.get_by_role("button", name="Open page actions")
+        await actions.focus()
+        await actions.press("Enter")
+        menu = page.get_by_role("dialog", name="Page actions")
+        assert await menu.is_visible()
+        assert await menu.get_by_role("link", name="Open LLM text").is_visible()
+        await page.keyboard.press("Escape")
+        assert await menu.is_hidden()
+        assert await actions.evaluate("button => button === document.activeElement")
+
         chrome = page.locator("#fura-author-chrome")
         await chrome.wait_for()
         # Publication is not connected in this fixture, so only the lifecycle

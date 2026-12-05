@@ -94,6 +94,7 @@ def _smoke_code(expected: set[str], expected_version: str) -> str:
     return f"""
 import importlib.metadata
 import importlib.resources
+import importlib.util
 import json
 import os
 import pathlib
@@ -108,6 +109,7 @@ for entry in sys.path:
     if resolved == repo or repo in resolved.parents:
         contaminated.append(str(resolved))
 assert not contaminated, f"repository paths leaked into sys.path: {{contaminated}}"
+assert importlib.util.find_spec("chirp_ui") is None, "base installation pulled in legacy Chirp UI"
 assert hasattr(sys, "_is_gil_enabled"), "distribution smoke requires CPython 3.14t"
 assert not sys._is_gil_enabled(), "distribution smoke unexpectedly enabled the GIL"
 
@@ -275,6 +277,12 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         raise RuntimeError("packaged docs home did not render its Kida marketing CTA")
 
     page = (app_root / "public" / "docs" / "get-started" / "index.html").read_text(encoding="utf-8")
+    if (
+        "/static/chirpui" in home
+        or "/static/chirpui" in page
+        or (app_root / "public/static/chirpui.css").exists()
+    ):
+        raise RuntimeError("The native site export included legacy Chirp UI styles.")
     if os.environ.get("FURA_HTMX_PREVIEW"):
         for name in _smoke_vendor_files():
             if f'src="/handbook/docs-vendor/{name}"' not in page:

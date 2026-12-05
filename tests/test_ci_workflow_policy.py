@@ -22,8 +22,8 @@ def test_pages_workflow_skips_expensive_lanes_on_draft_pull_requests() -> None:
     triggers = workflow.get("on") or workflow.get(True)
 
     assert set(triggers["pull_request"]["types"]) == PR_PROOF_EVENTS
-    for lane in ("coverage", "browser", "release"):
-        assert READY_PULL_REQUEST in workflow["jobs"][lane]["if"]
+    for lane in ("coverage", "browser", "release", "export", "agent"):
+        assert workflow["jobs"][lane]["if"] == f"fromJSON(needs.fast.outputs.plan).{lane}"
     for lane in ("fast", "public-safety"):
         assert "if" not in workflow["jobs"][lane]
     assert workflow["jobs"]["contract"]["needs"] == "fast"
@@ -114,10 +114,9 @@ def test_pages_workflow_classifies_pull_requests_from_exact_diffs() -> None:
 
     assert workflow["env"]["PYTHON_GIL"] == "0"
     assert scope["env"]["PYTHON_GIL"] == "1"
-    assert "git diff --name-status -z --find-renames --find-copies-harder" in scope["run"]
-    assert "ready_for_review" not in scope["run"]
-    assert "set -euo pipefail" in scope["run"]
-    assert "git cat-file -e" in scope["run"]
+    assert scope["run"] == "python scripts/ci_event_plan.py"
+    checkout = workflow["jobs"]["fast"]["steps"][0]
+    assert checkout["with"]["fetch-depth"] == 0
 
 
 def test_ci_event_brake_documentation_records_baseline_and_rollback() -> None:
