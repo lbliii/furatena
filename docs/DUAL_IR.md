@@ -12,11 +12,11 @@ Kida templates ──compile──► Presentation IR (composition) ──render
                               └── blocks, regions, context contracts
 ```
 
-The catalog graph (`DocNode`, edges, backlinks, search chunks) is the **runtime glue** between them. Today we throw away the Patitas AST after render and use Kida only as a dumb HTML emitter. Dual-IR alignment means **retaining both trees at index time** and driving graph, validation, and incremental updates from them instead of regex on strings.
+The catalog graph connects source structure to rendered views through `DocNode`, edges, backlinks and search chunks. The Markdown adapter serializes the Patitas document when available and the catalog stores it alongside Content IR. Frozen catalogs can restore it from the AST sidecar. View validation reads the compiled Kida template’s block metadata. [Markdown adapter](../src/furatena/catalog/sources/adapters/markdown.py) · [Catalog loader](../src/furatena/catalog/loader.py) · [View validation](../src/furatena/catalog/view_lint.py)
 
-See also [ROADMAP.md](ROADMAP.md) for delivery waves, [VIEWS.md](VIEWS.md) for the presentation layer, and [DCP.md](DCP.md) for the format-agnostic catalog protocol.
+See also [delivery history](ROADMAP_HISTORY.md) for the original waves, [VIEWS.md](VIEWS.md) for the presentation layer, and [DCP.md](DCP.md) for the format-agnostic catalog protocol.
 
-## Current state (Wave 10 baseline)
+## Wave 10 baseline
 
 | Concern | Before | Wave 10 |
 |---------|--------|---------|
@@ -47,7 +47,7 @@ See also [ROADMAP.md](ROADMAP.md) for delivery waves, [VIEWS.md](VIEWS.md) for t
 
 ## Waves
 
-### Wave 10 — Content IR (Patitas) ✅ (this pass)
+### Wave 10 — Content IR (Patitas) ✅
 
 **Goal:** Stop throwing away structure at index time.
 
@@ -59,7 +59,7 @@ See also [ROADMAP.md](ROADMAP.md) for delivery waves, [VIEWS.md](VIEWS.md) for t
 - `catalog/check.py` — broken internal link validation
 - `fura check` runs content + view config checks after hypermedia check
 
-**Not in scope yet:** full AST JSON persistence, incremental re-parse, Patitas lint rules.
+Wave 10 introduced the structural index. Later waves added AST persistence and incremental invalidation.
 
 ### Wave 11 — Content validation ✅
 

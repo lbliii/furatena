@@ -1,5 +1,11 @@
 # Wave E — Federation, inventories, and domain references
 
+**Historical design, archived December 5, 2026.** The sequence below records the original federation and reference proposal. The [delivery history](ROADMAP_HISTORY.md) records the wave outcome. The [maintainer roadmap](ROADMAP.md) links today’s federation evidence and outstanding work.
+
+For a running site, configure mounts with the [mount reference](../content/furatena/docs/reference/mounts-yaml.md) and inventory sources using the [application inventory example](../app/inventories.yaml). Use the [DCP contract](DCP.md), [shard operating guide](FEDERATION_SHARDS.md) and [reference-resolution tests](../tests/test_chirp_docs_reference_resolution.py) to verify current behavior.
+
+## Original proposal
+
 Reference inventory resolution and cross-mount graph symmetry — **native
 catalog features, zero Bengal dependency**.
 
@@ -7,7 +13,7 @@ Bengal patterns inform config shapes and semantics only (wikilinks, deploy URL
 prefixes, autodoc YAML). No `import bengal`, no Bengal build artifacts as runtime
 inputs.
 
-See [DCP.md](DCP.md) for the graph protocol, [ROADMAP.md](ROADMAP.md) for prior
+See [DCP.md](DCP.md) for the graph protocol, [delivery history](ROADMAP_HISTORY.md) for prior
 waves.
 
 ## Goal
@@ -168,7 +174,7 @@ Backward compatible — v3 consumers ignore new fields.
 5. Zero Bengal in `pyproject.toml`
 6. Tests use local fixtures; remote `.inv` optional in CI
 
-## Implementation order
+## Original implementation order
 
 1. E1 — rewrites
 2. E2 — cross-mount backlinks + wikilinks
