@@ -149,6 +149,29 @@ in [PUBLIC_SAFETY_PROOF_MAP.md](PUBLIC_SAFETY_PROOF_MAP.md) (#583). Run
 `make ci-public-safety` for the focused allowed/forbidden audience lane; keep
 `make ci-export` as the Pages canary + URL artifact Protect.
 
+The catalog maintainer owns the audience guarantees. The CI maintainer owns the
+Make target and its workflow wiring. Every PR runs the lane, including
+documentation-only changes. When a change adds a delivery surface, add its
+allowed and forbidden audience cases to the proof map and lane. A change can
+record no audience impact when it preserves both the visible data and who
+can see it.
+
+The lane checks the actual Make recipe for its seven full suites and four CLI
+canaries. If membership drifts, compare `make -n ci-public-safety` with the
+proof map and restore the missing check, or update the map and membership test
+alongside its replacement. For a visibility failure, run the failing case
+for both the authorized reader and the excluded audience before rerunning
+the lane.
+
+On December 5, 2026, the hosted public-safety job occupied a runner for
+[67 seconds](https://github.com/lbliii/furatena/actions/runs/47574262451/job/145844414441),
+[89 seconds](https://github.com/lbliii/furatena/actions/runs/47574263150/job/145844526526),
+and [71 seconds](https://github.com/lbliii/furatena/actions/runs/47574288223/job/145844479349)
+on three draft PRs. A [main run](https://github.com/lbliii/furatena/actions/runs/47576658523/job/145852009519)
+took 66 seconds. Measure the job from `started_at` to `completed_at` in
+the Actions jobs API, including setup and cleanup. Recheck the existing
+four-minute estimate when normal successful runs exceed it.
+
 ## CI event brakes
 
 Wave 1 of the CI cost saga (#577) adds deterministic brakes so agent-heavy pull
