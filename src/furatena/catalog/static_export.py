@@ -453,32 +453,17 @@ def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path) -> None
             shutil.copy2(path, target)
 
 
-def _copy_chirp_ui_static(output_dir: Path) -> None:
-    try:
-        import chirp_ui
-    except ImportError:
-        return
-    static_path = chirp_ui.static_path()
-    if not static_path.is_dir():
-        return
-    dest = output_dir / "static"
-    dest.mkdir(parents=True, exist_ok=True)
-    for path in static_path.rglob("*"):
-        if not path.is_file():
-            continue
-        target = dest / path.relative_to(static_path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
-            shutil.copy2(path, target)
-
-
 def _copy_theme_assets(docs_app: DocsApp, output_dir: Path) -> int:
     count = 0
     for mount in docs_app.theme.static_mounts:
         _copy_static_mount(mount.directory, mount.url_prefix, output_dir)
         count += 1
-    _copy_chirp_ui_static(output_dir)
-    return count + 1
+    if docs_app.theme.legacy_chirp_ui:
+        from chirp_ui import static_path
+
+        _copy_static_mount(static_path(), "/static", output_dir)
+        count += 1
+    return count
 
 
 def _copy_frozen_sidecar(

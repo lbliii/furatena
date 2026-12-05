@@ -27,7 +27,6 @@ from chirp import (
     Response,
 )
 from chirp.errors import NotFound
-from chirp.ext.chirp_ui import use_chirp_ui
 from chirp.i18n import get_locale, set_locale
 from chirp.middleware.csrf import CSRFMiddleware, get_csrf_token
 from chirp.middleware.security_headers import SecurityHeadersConfig
@@ -518,6 +517,7 @@ class DocsApp:
             debug=not preview,
             skip_contract_checks=skip_checks,
             htmx=True,
+            csp_nonce_enabled=True,
             htmx_version=self.htmx_preview_version or "2.0.10",
             reload_dirs=browser_reload_dirs(self.theme),
             i18n_enabled=i18n.enabled,
@@ -530,7 +530,11 @@ class DocsApp:
             workers=_server_workers(),
         )
         app = App(app_config)
-        use_chirp_ui(app)
+        if self.theme.legacy_chirp_ui:
+            from chirp.ext.chirp_ui import use_chirp_ui
+
+            use_chirp_ui(app)
+        app.template_global("fura_legacy_chirp_ui")(lambda: self.theme.legacy_chirp_ui)
         if self.preview_environment is not None:
             preview_security = (
                 PreviewGrantSecurityMiddleware(self.preview_grant_runtime)

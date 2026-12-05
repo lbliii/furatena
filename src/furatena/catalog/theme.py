@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 
 from furatena.catalog.application_roots import ApplicationRoots
@@ -38,6 +39,7 @@ class DocsTheme:
     browser_reload_dirs: tuple[Path, ...]
     presentation: PresentationRecord
     view_templates: tuple[tuple[str, str], ...]
+    legacy_chirp_ui: bool = False
 
     @classmethod
     def from_docs_config(
@@ -207,6 +209,7 @@ class DocsTheme:
             browser_reload_dirs=tuple(dict.fromkeys(browser_reload_dirs)),
             presentation=presentation.record,
             view_templates=presentation.layout.templates,
+            legacy_chirp_ui=find_spec("chirp_ui") is not None,
         )
 
 

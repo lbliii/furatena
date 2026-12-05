@@ -1,0 +1,15 @@
+{% def breadcrumbs(items) %}
+<nav aria-label="Breadcrumb" class="chirpui-breadcrumbs">
+  <ol class="chirpui-breadcrumbs__list">
+    {% for item in items %}
+    <li class="chirpui-breadcrumbs__item">
+      {% if item.get("href") %}
+      <a href="{{ item.href }}" class="chirpui-breadcrumbs__link"{% if loop.last %} aria-current="page"{% end %}{{ route_link_attrs(item.href) | html_attrs }}>{{ item.label }}</a>
+      {% else %}
+      <span class="chirpui-breadcrumbs__current"{% if loop.last %} aria-current="page"{% end %}>{{ item.label }}</span>
+      {% end %}
+    </li>
+    {% end %}
+  </ol>
+</nav>
+{% end %}

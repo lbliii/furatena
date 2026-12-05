@@ -4541,6 +4541,21 @@
       overlay var(--chirpui-transition) allow-discrete;
   }
 
+  .chirp-theme-page-actions__menu[popover] {
+    inset: 1rem 0.5rem auto auto;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+
+  @supports (position-area: bottom span-left) {
+    .chirp-theme-page-actions__menu[popover] {
+      inset: auto;
+      position-area: bottom span-left;
+      position-try-fallbacks: flip-block, flip-inline;
+      margin-block: 0.5rem;
+    }
+  }
+
   .chirp-theme-page-actions__menu:popover-open {
     display: grid;
     gap: 0.22rem;
