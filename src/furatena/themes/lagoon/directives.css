@@ -1001,6 +1001,13 @@
   /*
    * Tables (list-table)
    */
+  @media screen {
+    .chirp-theme-directive-table-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+
   .chirp-theme-directive-table {
     margin-block: var(--space-6, 1.5rem);
     overflow-x: auto;
