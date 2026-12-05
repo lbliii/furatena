@@ -1,6 +1,5 @@
-# Railway production image. The official Python images do not publish a 3.14t
-# tag, so uv installs CPython's free-threaded build explicitly.
-FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+# uv installs the application-owned free-threaded CPython runtime under /opt/python.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 ARG FURA_RUNTIME_UID=65532
 ARG FURA_RUNTIME_GID=65532
