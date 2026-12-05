@@ -314,6 +314,7 @@ ci-fast: format-check hygiene
 		tests/test_domain_errors.py \
 		tests/test_embedding_providers.py \
 		tests/test_gateway_identity.py \
+		tests/test_catalog_imports.py \
 		tests/test_record_types.py \
 		tests/test_retrieval_dataset.py \
 		tests/test_retrieval_benchmarks.py \
