@@ -1,0 +1,48 @@
+"""Fresh-interpreter checks for the public catalog imports."""
+
+import subprocess
+import sys
+
+import pytest
+
+
+def test_model_import_leaves_web_app_and_cli_unloaded() -> None:
+    code = """
+import sys
+from furatena.catalog.models import DocNode, TocEntry
+
+from furatena import catalog
+assert (catalog.DocNode, catalog.TocEntry) == (DocNode, TocEntry)
+assert set(catalog.__all__).issubset(dir(catalog))
+heavy = {"furatena.catalog.docs_app", "furatena.cli", "furatena.cli.main", "chirp", "kida"}
+assert not (heavy & sys.modules.keys()), sorted(heavy & sys.modules.keys())
+"""
+    subprocess.run(
+        [sys.executable, "-I", "-X", "gil=0", "-c", code],
+        timeout=15,
+        check=True,
+    )
+
+
+def test_catalog_exports_resolve_to_their_defining_objects() -> None:
+    from furatena import catalog
+    from furatena.catalog import docs_app, loader, models, registry, view_kinds, views
+
+    expected = {
+        "VIEW_KINDS": view_kinds.VIEW_KINDS,
+        "CatalogRegistry": registry.CatalogRegistry,
+        "DocCatalog": loader.DocCatalog,
+        "DocNode": models.DocNode,
+        "DocsApp": docs_app.DocsApp,
+        "MountConfig": registry.MountConfig,
+        "TocEntry": models.TocEntry,
+        "ViewKindSpec": view_kinds.ViewKindSpec,
+        "ViewRegistry": views.ViewRegistry,
+        "load_mounts": registry.load_mounts,
+    }
+    assert set(catalog.__all__) == set(expected)
+    for name, value in expected.items():
+        assert getattr(catalog, name) is value
+    missing = "missing_export"
+    with pytest.raises(AttributeError, match=missing):
+        getattr(catalog, missing)
