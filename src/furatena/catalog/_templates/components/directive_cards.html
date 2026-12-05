@@ -1,0 +1,21 @@
+{% def card_contents(title, subtitle="", badge="", icon=none, body=none) %}
+<header class="chirpui-card__header">
+  {% if badge %}<span class="chirpui-badge chirp-theme-directive-card__badge">{{ badge }}</span>{% end %}
+  <div class="chirpui-card__header-content">
+    {% if title %}<span class="chirpui-card__title">{{ title }}</span>{% end %}
+    {% if subtitle %}<p class="chirpui-text-muted chirpui-font-sm">{{ subtitle }}</p>{% end %}
+  </div>
+</header>
+{% if body or icon %}
+<div class="chirpui-card__body">
+  {% if icon %}<span class="chirpui-card__icon" aria-hidden="true">{{ icon }}</span>{% end %}
+  {{ body }}
+</div>
+{% end %}
+{% end %}
+
+{% def card_grid(cols, gap, cls="") %}
+<div class="chirpui-grid{% if cols %} chirpui-grid--cols-{{ cols }}{% end %}{% if gap %} chirpui-grid--gap-{{ gap }}{% end %} chirp-theme-directive-cards{% if cls %} {{ cls }}{% end %}">
+  {% slot %}
+</div>
+{% end %}
