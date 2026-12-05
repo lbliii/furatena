@@ -47,6 +47,8 @@ def selected(paths: list[str]) -> set[str]:
         ("src/furatena/catalog/access.py", ALL_LANES),
         (".github/workflows/any-new-job.yml", ALL_LANES),
         ("uv.lock", ALL_LANES),
+        ("tests/support.py", ALL_LANES),
+        ("tests/fixtures/agent-contracts/v1/public.json", ALL_LANES),
         ("pyproject.toml", ALL_LANES),
         ("new-product/entry.py", ALL_LANES),
         ("src/furatena/new-subsystem/core.py", ALL_LANES),
@@ -55,6 +57,16 @@ def selected(paths: list[str]) -> set[str]:
 )
 def test_path_ownership(path: str, expected: set[str]) -> None:
     assert selected([path]) == expected
+
+
+def test_pdf_owners_cover_the_pipeline_inputs() -> None:
+    for path in (
+        "scripts/pdf_proof.py",
+        "config/pdf-proof-baseline.json",
+        "tests/test_pdf_proof.py",
+        "config/autodoc.yaml",
+    ):
+        assert {"browser", "pdf"} <= selected([path])
 
 
 def test_empty_diff_and_explicit_full_proof() -> None:

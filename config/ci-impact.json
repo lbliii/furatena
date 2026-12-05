@@ -20,7 +20,8 @@
     "config/python.env", "scripts/classify_ci_paths.py", "scripts/prepare_release.py",
     "src/furatena/catalog/access.py", "src/furatena/catalog/capability_policy.py",
     "src/furatena/catalog/edition_*.py", "src/furatena/catalog/preview_*.py",
-    "src/furatena/catalog/public*.py", "src/furatena/catalog/visibility_audit.py"
+    "src/furatena/catalog/public*.py", "src/furatena/catalog/visibility_audit.py",
+    "tests/*support.py", "tests/fixtures/**"
   ],
   "rules": [
     {
@@ -47,7 +48,7 @@
       "paths": [
         "config/pilots/**", "config/autodoc.yaml", "examples/railway-content-starter/**"
       ],
-      "lanes": ["fast", "contract", "public-safety", "export", "browser", "agent", "image", "preview"]
+      "lanes": ["fast", "contract", "public-safety", "export", "browser", "agent", "pdf", "image", "preview"]
     },
     {
       "paths": [
@@ -64,9 +65,9 @@
     },
     {
       "paths": [
-        "config/pdf-proof-baseline.json", "scripts/pdf_proof.py"
+        "config/pdf-proof-baseline.json", "scripts/pdf_proof.py", "tests/test_pdf_proof.py"
       ],
-      "lanes": ["fast", "contract", "public-safety", "browser", "pdf", "image", "preview"]
+      "lanes": ["fast", "contract", "public-safety", "coverage", "browser", "pdf", "image", "preview"]
     },
     {
       "paths": [
@@ -105,8 +106,7 @@
     },
     {
       "paths": [
-        "tests/test_*.py", "tests/*support.py", "tests/fixtures/**", "tests/stewards/**",
-        "tests/AGENTS.md", "tests/README.md"
+        "tests/test_*.py", "tests/stewards/**", "tests/AGENTS.md", "tests/README.md"
       ],
       "lanes": ["fast", "contract", "public-safety", "coverage"]
     },
@@ -122,12 +122,6 @@
         "tests/test_catalog_packaging.py", "tests/test_release_publishing.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "release"]
-    },
-    {
-      "paths": [
-        "tests/test_pdf_proof.py"
-      ],
-      "lanes": ["fast", "contract", "public-safety", "pdf"]
     },
     {
       "paths": [
