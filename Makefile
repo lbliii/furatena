@@ -277,6 +277,8 @@ ci-fast: format-check hygiene
 		tests/test_operation_coordination.py \
 		tests/test_publication_provider_contracts.py \
 		tests/test_publication_provider_schemas.py \
+		tests/test_ci_lanes.py \
+		tests/test_ci_workflow_policy.py \
 		tests/test_capability_policy.py \
 		tests/test_capability_schemas.py \
 		tests/test_publication_approvals.py \
@@ -312,6 +314,7 @@ ci-fast: format-check hygiene
 		tests/test_domain_errors.py \
 		tests/test_embedding_providers.py \
 		tests/test_gateway_identity.py \
+		tests/test_catalog_imports.py \
 		tests/test_record_types.py \
 		tests/test_retrieval_dataset.py \
 		tests/test_retrieval_benchmarks.py \
@@ -410,8 +413,11 @@ ci-public-safety:
 		tests/test_chirp_docs_rbac.py \
 		tests/test_retrieval_conformance.py \
 		tests/test_preview_security.py
-	$(PYTEST) tests/test_fura_cli_standalone.py \
-		-k "export_excludes or freeze_excludes or author_mode_indexes or visibility_leak"
+	$(PYTEST) \
+		tests/test_fura_cli_standalone.py::test_export_excludes_unlinked_draft_pages \
+		tests/test_fura_cli_standalone.py::test_export_json_reports_public_visibility_leak \
+		tests/test_fura_cli_standalone.py::test_freeze_excludes_draft_pages_from_frozen_ir_and_preview \
+		tests/test_fura_cli_standalone.py::test_author_mode_indexes_drafts_with_public_output_filtering
 
 ci-pdf-proof:
 	mkdir -p $(PDF_PROOF_RESULTS)

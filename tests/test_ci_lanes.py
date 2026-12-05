@@ -1,5 +1,7 @@
 """Local CI commands remain in parity with documented lane names."""
 
+import shlex
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -197,3 +199,33 @@ def test_pdf_proof_workflow_routes_only_render_relevant_source_changes() -> None
         assert "src/furatena/catalog/_templates/**" in paths
         assert "src/furatena/themes/**" in paths
         assert "src/furatena/catalog/access.py" not in paths
+
+
+def test_public_safety_lane_runs_the_required_suites_and_cli_canaries() -> None:
+    recipe = subprocess.run(
+        ["make", "--no-print-directory", "-ns", "ci-public-safety", "PYTEST=pytest"],
+        cwd=REPO,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    commands = [shlex.split(line) for line in recipe.replace("\\\n", " ").splitlines()]
+    suites, cli = commands
+    assert suites[0] == "pytest"
+    assert set(suites[1:]) == {
+        "tests/test_public_safety_proof_map.py",
+        "tests/test_visibility_audit.py",
+        "tests/test_public_projection.py",
+        "tests/test_access_isolation.py",
+        "tests/test_chirp_docs_rbac.py",
+        "tests/test_retrieval_conformance.py",
+        "tests/test_preview_security.py",
+    }
+    assert cli[0] == "pytest"
+    prefix = "tests/test_fura_cli_standalone.py::"
+    assert set(cli[1:]) == {
+        prefix + "test_export_excludes_unlinked_draft_pages",
+        prefix + "test_export_json_reports_public_visibility_leak",
+        prefix + "test_freeze_excludes_draft_pages_from_frozen_ir_and_preview",
+        prefix + "test_author_mode_indexes_drafts_with_public_output_filtering",
+    }
