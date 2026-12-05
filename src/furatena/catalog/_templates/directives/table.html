@@ -1,11 +1,34 @@
-{% from "chirpui/table.html" import table %}
-{% set table_class = "chirp-theme-directive-table" %}
-{% if extra_class | default('') %}{% set table_class = table_class ~ " " ~ extra_class %}{% end %}
+<div class="chirp-theme-directive-table-wrap chirpui-table-wrap">
+<table class="chirpui-table chirp-theme-directive-table{% if extra_class | default('') %} {{ extra_class }}{% end %}">
 {% if caption | default('') %}
-<p class="chirp-theme-directive-table__caption">{{ caption }}</p>
+<caption class="chirp-theme-directive-table__caption">{{ caption }}</caption>
+{% end %}
+{% if widths %}
+<colgroup>
+{% for w in widths %}
+<col style="width: {{ w }}">
+{% end %}
+</colgroup>
 {% end %}
 {% if headers %}
-{% call table(headers=headers, rows=body_rows, widths=widths, cls=table_class) %}{% end %}
-{% else %}
-{% call table(rows=body_rows, widths=widths, cls=table_class) %}{% end %}
+<thead class="chirpui-table__head">
+<tr class="chirpui-table__row">
+{% for header in headers %}
+<th class="chirpui-table__th" scope="col">{{ header }}</th>
 {% end %}
+</tr>
+</thead>
+{% end %}
+{% if body_rows %}
+<tbody class="chirpui-table__body">
+{% for row in body_rows %}
+<tr class="chirpui-table__row">
+{% for cell in row %}
+<td class="chirpui-table__td">{{ cell }}</td>
+{% end %}
+</tr>
+{% end %}
+</tbody>
+{% end %}
+</table>
+</div>

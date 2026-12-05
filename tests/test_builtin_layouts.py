@@ -332,3 +332,28 @@ def test_visibility_agent_static_and_pdf_outputs_are_layout_independent(
     )
     assert docs_pdf.node_count == vanilla_pdf.node_count
     assert docs_pdf.page_count == vanilla_pdf.page_count
+
+
+def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) -> None:
+    app_root, config = _write_site(tmp_path)
+    config = replace(config, presentation=PresentationConfig(layout="docs"))
+
+    async def home() -> str:
+        response = await TestClient(_app(config, tmp_path).create_app()).get("/")
+        assert response.status == 200
+        return response.text
+
+    packaged = asyncio.run(home())
+    assert "data-fura-primary-nav" in packaged
+    assert "data-fura-notifications" in packaged
+    assert 'x-data="chirpuiToastStack' not in packaged
+
+    navbar = app_root / "templates" / "partials" / "docs_shell_nav.html"
+    navbar.parent.mkdir(parents=True)
+    navbar.write_text(
+        '<nav aria-label="Project"><a href="/doc/">Project guide</a></nav>', encoding="utf-8"
+    )
+    overridden = asyncio.run(home())
+    assert '<nav aria-label="Project"><a href="/doc/">Project guide</a></nav>' in overridden
+    assert "data-fura-primary-nav" not in overridden
+    assert "data-fura-notifications" in overridden

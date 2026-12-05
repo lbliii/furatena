@@ -1,12 +1,11 @@
-"""Render directive partials through Kida + chirp-ui macros."""
+"""Render Furatena-owned directive partials through Kida."""
 
 from __future__ import annotations
 
-import json
 from functools import lru_cache
 from pathlib import Path
 
-from kida import ChoiceLoader, FileSystemLoader
+from kida import Environment, FileSystemLoader
 from kida.template import Markup
 
 from furatena.catalog.directives.icons import render_icon_html
@@ -16,19 +15,8 @@ DOCS_TEMPLATES = Path(__file__).resolve().parents[1] / "_templates"
 
 
 @lru_cache(maxsize=1)
-def _environment():
-    import chirp_ui
-    from chirp_ui.preview_env import make_preview_env
-
-    chirpui_templates = Path(chirp_ui.__file__).resolve().parent / "templates"
-    env = make_preview_env()
-    env.loader = ChoiceLoader(
-        [
-            FileSystemLoader(str(DOCS_TEMPLATES)),
-            FileSystemLoader(str(chirpui_templates)),
-        ]
-    )
-    return env
+def _environment() -> Environment:
+    return Environment(loader=FileSystemLoader(str(DOCS_TEMPLATES)), autoescape=True)
 
 
 def clear_directive_cache() -> None:
@@ -56,7 +44,7 @@ def render_doc_tabs(
     variant: str = "tabs",
     icons: list[str] | None = None,
 ) -> str:
-    """Render Alpine + chirp-ui tab set (theme-skinned via directives.css)."""
+    """Render a progressively enhanced Kida tab set with readable fallback panels."""
     if not items:
         return ""
     initial = next((tab_id for tab_id, _, _, selected in items if selected), items[0][0])
@@ -74,15 +62,10 @@ def render_doc_tabs(
             zip(items, panels, strict=True)
         )
     ]
-    tab_ids = [tab["id"] for tab in tabs]
-    tab_x_data = Markup(
-        f"furaDocsTabSet({json.dumps(initial)}, {json.dumps(sync_key)}, {json.dumps(tab_ids)})"
-    )
     return render_directive(
         "tabs",
         tabs=tabs,
         initial=initial,
         variant=variant,
         sync_key=sync_key,
-        tab_x_data=tab_x_data,
     )

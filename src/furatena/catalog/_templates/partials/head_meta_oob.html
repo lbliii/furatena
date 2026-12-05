@@ -1,5 +1,6 @@
 {% block head_meta_oob %}
 {% if node is defined %}
+<title id="fura-document-title" hx-swap-oob="true">{{ node.title }}</title>
 {% set oob = true %}
 {% include "partials/head_meta.html" %}
 {% end %}

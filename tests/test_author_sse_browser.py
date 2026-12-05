@@ -14,9 +14,10 @@ import urllib.request
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from playwright.async_api import Browser, Page, async_playwright
+from playwright.async_api import Browser, Page, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
 from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
@@ -52,8 +53,9 @@ def _wait_for_server(url: str, proc: subprocess.Popen[bytes], *, timeout: float 
     raise TimeoutError(f"fura serve did not start at {url}: {last_error}")
 
 
-def _write_author_fixture(app_root: Path) -> Path:
-    copy_app_theme(app_root, APP_ROOT)
+def _write_author_fixture(app_root: Path, *, project_theme: bool = True) -> Path:
+    if project_theme:
+        copy_app_theme(app_root, APP_ROOT)
     write_minimal_docs_yaml(app_root / "docs.yaml")
     content = app_root / "content"
     docs = content / "docs"
@@ -66,6 +68,11 @@ def _write_author_fixture(app_root: Path) -> Path:
         "[Catalog](/catalog.json)\n"
         "[LLMs](/llms.txt)\n"
         "[Sitemap](/sitemap.xml)\n",
+        encoding="utf-8",
+    )
+    pairs = '::::{code-tabs}\n:sync: tools\n\n```bash title="uv"\nuv run app\n```\n\n```bash title="pip"\npip install app\n```\n::::\n'
+    (docs / "tabs.md").write_text(
+        f"---\ntitle: Tools\n---\n# Tools\n\n{pairs}\n{pairs}\n[Target](/docs/target/)\n",
         encoding="utf-8",
     )
     (docs / "target.md").write_text(
@@ -170,12 +177,18 @@ def author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
 
 
 @pytest.fixture()
-def htmx4_author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    page = _write_author_fixture(tmp_path)
+def htmx4_author_server(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> Iterator[tuple[str, Path]]:
+    pin, layout = getattr(request, "param", ("4.0.0-beta5", "docs"))
+    page = _write_author_fixture(tmp_path, project_theme=layout == "docs")
+    if layout == "vanilla":
+        with (tmp_path / "docs.yaml").open("a", encoding="utf-8") as config:
+            config.write("\npresentation:\n  layout: vanilla\n")
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
-    env["FURA_HTMX_PREVIEW"] = "4.0.0-beta5"
+    env["FURA_HTMX_PREVIEW"] = pin
     env["PYTHONUNBUFFERED"] = "1"
     proc = subprocess.Popen(
         [
@@ -442,6 +455,12 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
         assert await editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await revision.input_value() == original_revision
         assert len(streams) == len(reloads) == 1
+        async with page.expect_response(lambda r: r.request.method == "POST") as stale_save:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await stale_save.value).status == 200
+        await page.locator('[data-author-studio-ok="false"]').wait_for()
+        assert await revision.input_value() == original_revision
+        assert "New source from another editor." in page_path.read_text()
     finally:
         await context.close()
 
@@ -540,9 +559,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
         await target.click()
         await page.wait_for_url(f"{base_url}/docs/target/")
         await page.locator("#page-root").get_by_text("Preloaded target response.").wait_for()
-        # Known beta5 blocker: the main swap succeeds, but the OOB head update
-        # does not apply after htmx 4 changes OOB ordering.
-        assert await page.title() == "Page"
+        await expect(page).to_have_title("Target")
         assert partial_headers
         # Known beta5 blocker: a targeted boosted link is classified as a full
         # request even though the response is swapped into #main.
@@ -1120,6 +1137,59 @@ async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
 @pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
+async def test_directive_tabs_keyboard_sync_and_readable_fallback(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, _ = author_server
+    url = f"{base_url}/docs/tabs/"
+    for scripting in (False, True):
+        context = await browser.new_context(java_script_enabled=scripting)
+        try:
+            page = await context.new_page()
+            response = await page.goto(url)
+            assert response is not None and response.ok
+            groups = page.locator("fura-doc-tabs")
+            assert await groups.count() == 2
+            if not scripting:
+                assert await page.locator("fura-doc-tabs [data-tab-controls]:visible").count() == 0
+                assert await page.locator("fura-doc-tabs .fura-tab-panel:visible").count() == 4
+                assert await page.locator(".fura-tab-panel__label:visible").count() == 4
+                continue
+
+            first, second = groups.nth(0), groups.nth(1)
+            tabs = first.get_by_role("tab")
+            await tabs.first.focus()
+            await tabs.first.press("ArrowRight")
+            assert await tabs.last.evaluate("tab => tab === document.activeElement")
+            assert (
+                await second.get_by_role("tab", name="pip").get_attribute("aria-selected") == "true"
+            )
+            assert "pip install app" in await first.get_by_role("tabpanel").inner_text()
+            assert await tabs.last.get_attribute("aria-controls") == await first.get_by_role(
+                "tabpanel"
+            ).get_attribute("id")
+            await tabs.last.press("Home")
+            assert await tabs.first.get_attribute("aria-selected") == "true"
+            await tabs.first.press("End")
+            assert await tabs.last.get_attribute("aria-selected") == "true"
+            await second.get_by_role("tab", name="uv").click()
+            assert await tabs.first.get_attribute("aria-selected") == "true"
+            await second.get_by_role("tab", name="pip").click()
+            await page.reload()
+            assert (
+                await first.get_by_role("tab", name="pip").get_attribute("aria-selected") == "true"
+            )
+            await page.emulate_media(media="print")
+            assert await page.locator("fura-doc-tabs [data-tab-controls]:visible").count() == 0
+            assert await page.locator("fura-doc-tabs .fura-tab-panel:visible").count() == 4
+            assert await page.locator(".fura-tab-panel__label:visible").count() == 4
+        finally:
+            await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
 async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:
@@ -1160,4 +1230,194 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
         await page.get_by_text("Preloaded target response.").wait_for()
     finally:
         allow_navigation.set()
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_htmx4
+@pytest.mark.skipif(
+    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
+)
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
+async def test_htmx4_stable_hover_click_and_history(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, _page_path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    await page.add_init_script("""document.addEventListener("securitypolicyviolation", e => {
+        if (e.effectiveDirective.startsWith("script-src")) {
+            (window.furaBlockedScripts ||= []).push(e.blockedURI);
+        }
+    });""")
+    try:
+        initial = await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+        assert initial is not None
+        assert "script-src 'self'" in initial.headers["content-security-policy"]
+        nonce = await page.locator("script[nonce]").first.evaluate("el => el.nonce")
+        assert nonce and f"'nonce-{nonce}'" in initial.headers["content-security-policy"]
+        assert await page.evaluate("window.furaBlockedScripts || []") == []
+        assert await page.evaluate("htmx.version") == "4.0.2"
+        initial_title = await page.title()
+        target = page.locator('#page-content a[href="/docs/target/"]').first
+        target_url = f"{base_url}/docs/target/"
+        assert await target.get_attribute("hx-select") == "#page-root"
+        async with page.expect_response(lambda r: r.url == target_url) as preload:
+            await target.hover()
+        response = await preload.value
+        assert response.request.headers["hx-request-type"] == "full"
+        assert "<html" in (await response.text()).lower()
+        assert {"hx-request", "hx-request-type"} <= {
+            field.strip().lower() for field in response.headers["vary"].split(",")
+        }
+        await target.click()
+        await page.wait_for_url(target_url)
+        await page.locator("#page-root h1").filter(has_text="Target").first.wait_for()
+        await page.wait_for_function("document.title.includes('Target')")
+        active = await page.locator('#docs-sidebar a[aria-current="page"]').evaluate_all(
+            "links => [...new Set(links.map(link => link.getAttribute('href')))]"
+        )
+        assert active == ["/docs/target/"]
+        await page.go_back(wait_until="domcontentloaded")
+        await page.wait_for_url(f"{base_url}/docs/page/")
+        await page.locator("#page-root h1").filter(has_text="Page").first.wait_for()
+        assert await page.title() == initial_title
+        active = await page.locator('#docs-sidebar a[aria-current="page"]').evaluate_all(
+            "links => [...new Set(links.map(link => link.getAttribute('href')))]"
+        )
+        assert active == ["/docs/page/"]
+        await page.goto(f"{base_url}/search")
+        async with page.expect_response(
+            lambda r: "/search?" in r.url and "q=target" in r.url
+        ) as result:
+            await page.locator("#search-page-input").fill("target")
+        result_response = await result.value
+        assert result_response.request.headers["hx-request-type"] == "partial"
+        assert "<html" not in (await result_response.text()).lower()
+        assert "hx-request-type" in result_response.headers["vary"].lower()
+        await page.locator("#search-results-panel").get_by_text("Target").first.wait_for()
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_htmx4
+@pytest.mark.skipif(
+    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
+)
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
+async def test_htmx4_stable_studio_draft_save_and_teardown(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, page_path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    streams, reloads, closed = [], [], []
+
+    def record(request: Any) -> None:
+        if "/docs/_author/events?" in request.url:
+            streams.append(request.url)
+        if request.headers.get("hx-docs-author-reload") == "1":
+            reloads.append(request.url)
+
+    def record_closed(request: Any) -> None:
+        if "/docs/_author/events?" in request.url:
+            closed.append(request.url)
+
+    page.on("request", record)
+    page.on("requestfailed", record_closed)
+    page.on("requestfinished", record_closed)
+    try:
+        await page.goto(
+            f"{base_url}/docs/_author/studio?slug=docs/page", wait_until="domcontentloaded"
+        )
+        await _wait_for_request_count(streams)
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        source = page.locator("#author-studio-source")
+        revision = page.locator('input[name="source_revision"]')
+        initial_revision = await revision.input_value()
+        draft = "---\ntitle: Page\n---\n# Page\n\nKeep my draft.\n"
+        missing_token = await page.request.post(
+            f"{base_url}/docs/_author/studio/save", form={"slug": "docs/page", "source": draft}
+        )
+        assert missing_token.status == 403
+        await source.fill(draft)
+        await source.evaluate("el => el.setSelectionRange(2, 8)")
+        _dirty_page(page_path, "Concurrent source change.")
+        await (
+            page.get_by_label("Rendered preview")
+            .get_by_text("Concurrent source change.")
+            .wait_for()
+        )
+        await page.wait_for_function("document.activeElement.id === 'author-studio-source'")
+        assert await source.input_value() == draft
+        assert await source.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
+        assert await revision.input_value() == initial_revision
+        assert len(streams) == len(reloads) == 1
+        async with page.expect_response(lambda r: r.request.method == "POST") as stale_save:
+            await page.get_by_role("button", name="Save source").click()
+        rejected = await stale_save.value
+        assert rejected.status == 409
+        assert rejected.request.headers["x-csrf-token"]
+        await page.locator('[data-author-studio-ok="false"]').wait_for()
+        assert await source.input_value() == draft
+        assert await revision.input_value() == initial_revision
+        async with page.expect_response(lambda r: r.request.method == "POST") as retry:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await retry.value).status == 409
+        assert "Concurrent source change." in page_path.read_text()
+        await page.reload(wait_until="domcontentloaded")
+        await source.fill("")
+        async with page.expect_response(lambda r: r.request.method == "POST") as invalid:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await invalid.value).status == 422
+        await (
+            page.get_by_label("Save diagnostics")
+            .get_by_text("source text must not be empty")
+            .wait_for()
+        )
+        assert "Concurrent source change." in page_path.read_text()
+        await source.fill(draft)
+        async with page.expect_response(lambda r: r.request.method == "POST") as saving:
+            await page.get_by_role("button", name="Save source").click()
+        saved = await saving.value
+        assert saved.status == 200
+        assert saved.request.headers["hx-request-type"] == "partial"
+        assert saved.request.headers["x-csrf-token"]
+        await page.locator('[data-author-studio-saved="true"]').wait_for(timeout=5000)
+        assert page_path.read_text() == draft
+        await page.goto(f"{base_url}/docs/target/", wait_until="domcontentloaded")
+        await _wait_for_request_count(closed, count=2)
+        assert [parse_qs(urlsplit(url).query).get("slug") for url in closed[:2]] == [
+            ["docs/page"],
+            ["docs/page"],
+        ], (streams, closed)
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_htmx4
+@pytest.mark.skipif(
+    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
+)
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "vanilla")], indirect=True)
+async def test_htmx4_stable_vanilla_navigation_without_javascript(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, _page = htmx4_author_server
+    context = await browser.new_context(java_script_enabled=False)
+    page = await context.new_page()
+    try:
+        response = await page.goto(f"{base_url}/docs/page/")
+        assert response and response.ok
+        assert await page.locator('link[href*="/vanilla/"]').count() > 0
+        assert await page.locator('script[src*="/docs-vendor/"]').count() == 0
+        await page.get_by_role("link", name="Target", exact=True).first.click()
+        await page.wait_for_url(f"{base_url}/docs/target/")
+        await page.get_by_role("heading", name="Target", exact=True).first.wait_for()
+        await page.go_back()
+        await page.wait_for_url(f"{base_url}/docs/page/")
+        await page.get_by_role("heading", name="Page", exact=True).first.wait_for()
+    finally:
         await context.close()
