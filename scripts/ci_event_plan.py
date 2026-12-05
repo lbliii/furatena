@@ -54,10 +54,10 @@ def _diff(repo: Path, base: str, head: str) -> list[str]:
 
 
 def _merge_group(repo: Path, base: str, head: str) -> dict[str, bool]:
-    if subprocess.run(
-        ["git", "-C", str(repo), "merge-base", "--is-ancestor", base, head]
-    ).returncode:
+    ancestry = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", base, head])
+    if ancestry.returncode == 1:
         raise ValueError("The merge-group base must be an ancestor of the exact candidate.")
+    ancestry.check_returncode()
     commits = (
         _git(repo, "rev-list", "--first-parent", "--reverse", f"{base}..{head}")
         .decode()
@@ -77,8 +77,11 @@ def _merge_group(repo: Path, base: str, head: str) -> dict[str, bool]:
 
 
 def build_plan(event_name: str, payload: dict, sha: str, ref: str, repo: Path) -> dict[str, bool]:
+    if not isinstance(payload, dict):
+        raise ValueError("The CI event payload must be a JSON object before planning.")
     draft = False
     if event_name in {"schedule", "workflow_dispatch"}:
+        _candidate(repo, sha, sha)
         impacts = classify_paths((), force_all=True)
     elif event_name == "pull_request":
         pr = payload["pull_request"]

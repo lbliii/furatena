@@ -150,6 +150,8 @@ def test_missing_or_wrong_candidate_never_publishes_a_plan(history) -> None:
             head,
             MAIN,
         ),
+        ("workflow_dispatch", {}, base, MAIN),
+        ("schedule", [], head, MAIN),
         ("release", {}, head, MAIN),
     ]
     for event, payload, sha, ref in cases:
