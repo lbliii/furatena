@@ -6,6 +6,23 @@
 <script src="/docs-theme/local/js/fura-mermaid.js" defer></script>
 <script nonce="{{ csp_nonce() }}">
 (function () {
+  // In htmx 2, hx-sync runs before the preload extension intercepts its XHR.
+  // Keep speculative traffic out of the main navigation replacement group.
+  document.addEventListener("htmx:confirm", function (event) {
+    var request = event.detail;
+    var headers = request.etc && request.etc.headers;
+    var link = request.elt;
+    if (!headers || headers["HX-Preloaded"] !== "true" ||
+        !link.matches("a[preload]") || link.getAttribute("hx-sync") !== "#main:replace") return;
+    event.preventDefault();
+    link.setAttribute("hx-sync", "this:drop");
+    try {
+      request.issueRequest(false);
+    } finally {
+      link.setAttribute("hx-sync", "#main:replace");
+    }
+  });
+
   function setupDocsMobileSidebar() {
     var toggle = document.querySelector(".docs-sidebar-toggle");
     if (!toggle || toggle.dataset.furaDocsNavBound) return;
@@ -543,11 +560,20 @@
       if (forceFullReload || !html) return;
       var template = document.createElement("template");
       template.innerHTML = html;
+      var editor = document.getElementById("author-studio-source");
+      var incoming = template.content.querySelector("#author-studio-source");
+      if (editor && incoming && editor.value !== editor.defaultValue &&
+          editor.form.elements.slug.value === incoming.form.elements.slug.value) {
+        // Keep the draft tied to the revision the author actually edited.
+        incoming.defaultValue = editor.defaultValue;
+        incoming.value = editor.value;
+        incoming.form.elements.source_revision.value = editor.form.elements.source_revision.value;
+      }
       var root = replaceFragmentById(template.content, "page-root");
       if (!root) {
         root = document.getElementById("page-root");
         if (root) {
-          root.innerHTML = html;
+          root.replaceChildren(template.content);
         }
       }
       replaceFragmentById(template.content, "toc-panel");

@@ -6,6 +6,7 @@ import os
 from importlib.resources import files
 
 HTMX_PREVIEW_ENV = "FURA_HTMX_PREVIEW"
+HTMX2_VERSION = "2.0.10"
 HTMX4_PREVIEW_VERSION = "4.0.0-beta5"
 HTMX4_PREVIEW_FILES = (
     f"htmx-{HTMX4_PREVIEW_VERSION}.min.js",
