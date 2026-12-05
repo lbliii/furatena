@@ -21,13 +21,14 @@ Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task
 - If the request names an exact file, symbol, schema, route, command, fixture, or failing test, inspect that target before searching elsewhere.
 - Search progressively: likely files, then filename or import discovery, then scoped content search; expand repository-wide only when scoped evidence fails or proves a cross-cutting dependency, and state the reason.
 - Treat 10 commands or 12 content-exposed files as a strategy checkpoint, never as a hard stopping limit; record the current frontier, remaining uncertainty, and whether to continue or pivot.
-- For import, dependency, registration, or call-chain bugs, prove graph closure with a bounded static traversal through ancestor package initializers and repository-local module-level imports; stop at function/class bodies, TYPE_CHECKING blocks, and classified external dependencies.
+- For import, dependency, registration, or call-chain bugs, prove graph closure with a bounded static traversal through ancestor package initializers and repository-local module-level imports. Include class bodies and default expressions evaluated at import time. Distinguish deferred function bodies and TYPE_CHECKING-only imports.
 - For parsing, rendering, visibility, publication, or export bugs, prove pipeline closure for the named value: source form, adapter/parser, Content IR, graph or policy transform, render context, reached output surfaces, and focused contract tests.
 - Do not use repository-wide dependency, lockfile, documentation, generated-output, or workflow searches to establish closure; broaden only after the bounded graph identifies a cross-surface contract.
 
 ## Operating Rules
 
 - Use free-threaded CPython 3.14 with `PYTHON_GIL=0` and install development dependencies through `uv sync --group dev`.
+- Use the [contributor factory guide](docs/contributor-factory.md) to frame handoffs and select behavioral proof.
 - Preserve unrelated working-tree changes, stage only explicit paths, and never use destructive Git cleanup commands.
 - Do not take, implement, close, or batch-plan issues labeled `good first issue` or titled `[GF]`; they are reserved for external contributors.
 - `ask stewards`, `bugbash`, `review swarm`, `steward synthesis`, `audit docs`, `content audit`, and `accuracy pass` are explicit review triggers: open the protocol, consult independent affected maps, preserve dissent, and synthesize with evidence.
