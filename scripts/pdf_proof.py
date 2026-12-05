@@ -54,6 +54,7 @@ def main() -> int:
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, Any]] = []
+    revision = None
     if not args.hosted_only:
         records.extend(
             _native_records(
@@ -85,6 +86,13 @@ def main() -> int:
     outcome = apply_baseline(records, baseline)
     payload = {
         "schema_version": 1,
+        "source_revision": revision,
+        "browser_matrix": {
+            "navigation_verified": bool(args.browser_matrix),
+            "head_comparison": "live source and fresh frozen export",
+        }
+        if args.browser_matrix
+        else None,
         "fixture": {
             "route": args.route,
             "collection": args.collection,
@@ -493,14 +501,15 @@ def _summary(payload: Mapping[str, Any]) -> str:
         "",
         f"Status: {'pass' if outcome['ok'] else 'fail'}",
         "",
-        "| Head | Scope | Profile | Pages | Tagged | Outline | Links | Diagnostics |",
-        "|---|---|---|---:|---:|---:|---:|---:|",
+        "| Head | Scope | Fixture | Profile | Pages | Tagged | Outline | Links | Diagnostics |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|",
     ]
     for record in payload["records"]:
         lines.append(
-            "| {head} | {scope} | {profile} | {pages} | {tagged} | {outline} | {links} | {diagnostics} |".format(
+            "| {head} | {scope} | {fixture} | {profile} | {pages} | {tagged} | {outline} | {links} | {diagnostics} |".format(
                 head=record["head"],
                 scope=record["scope"],
+                fixture=record.get("fixture", "PDF corpus"),
                 profile=record.get("profile", "default"),
                 pages=record["page_count"],
                 tagged="yes" if record["tagged"] else "no",

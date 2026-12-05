@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
 from pypdf import PdfReader
 
 from furatena.catalog.pdf_proof import inspect_pdf
@@ -61,23 +61,20 @@ def browser_matrix(
                         raise RuntimeError(f"{scope} fixture unavailable: {path}")
                     page.evaluate("document.fonts.ready")
                     page.add_style_tag(content=GRAYSCALE_CSS)
-                    for profile, paper, background, theme in PROFILES:
-                        records.append(
-                            _print_fixture(
-                                page,
-                                scope,
-                                output,
-                                name,
-                                path,
-                                profile,
-                                paper,
-                                background,
-                                theme,
-                                source_revision,
-                                live_content,
-                                browser.version,
+                    for profile in PROFILES:
+                        record = _print_fixture(page, output, scope, name, path, profile)
+                        record.update(source_revision=source_revision, browser=browser.version)
+                        key = (name, profile[0])
+                        if scope == "live":
+                            live_content[key] = record["authored_text_sha256"]
+                        elif live_content[key] != record["authored_text_sha256"]:
+                            record["diagnostics"].append(
+                                {
+                                    "rule": "print.head-parity",
+                                    "message": f"Live source and frozen export differ for {path}",
+                                }
                             )
-                        )
+                        records.append(record)
                 page.close()
         finally:
             browser.close()
@@ -85,19 +82,14 @@ def browser_matrix(
 
 
 def _print_fixture(
-    page,
-    scope,
-    output,
-    name,
-    path,
-    profile,
-    paper,
-    background,
-    theme,
-    source_revision,
-    live_content,
-    browser_version,
-):
+    page: Page,
+    output: Path,
+    scope: str,
+    name: str,
+    path: str,
+    profile_options: tuple[str, str, bool, str],
+) -> dict[str, Any]:
+    profile, paper, background, theme = profile_options
     page.emulate_media(media="print", color_scheme="dark" if theme != "light" else "light")
     page.evaluate("theme => { document.documentElement.dataset.theme=theme; }", theme)
     page.evaluate(
@@ -109,14 +101,27 @@ def _print_fixture(
         const root = document.querySelector('#page-root article.prose') || document.querySelector('#page-content');
         const notes = document.querySelector('[data-fura-print-notes]');
         const tables = Array.from(root.querySelectorAll('table'));
-        const gutter=tables[0]?.querySelector('tbody td');
+        const gutter = tables[0]?.querySelector('tbody td');
+        const color = (e, prop) => getComputedStyle(e)[prop];
+        const luminance = rgb => {
+            const values = rgb.match(/[0-9.]+/g).slice(0, 3).map(x => {
+                const channel = Number(x) / 255;
+                return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2];
+        };
+        const contrast = e => {
+            const a = luminance(color(e, 'color'));
+            const b = luminance(color(e, 'backgroundColor'));
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        };
         const right = root.getBoundingClientRect().right;
         return {headings:[...root.querySelectorAll('h1,h2,h3')].filter(e=>e.checkVisibility()).map(e=>e.innerText.trim()).filter(Boolean),
           body:(root.querySelector('.docs-content') || root).innerText,
           canonical:notes?.querySelector('a')?.href,title:notes?.querySelector('strong')?.textContent,
           sources:[...notes.querySelectorAll('ol a')].map(a=>a.href),
           tables:tables.length,overflow:tables.filter(e=>e.getBoundingClientRect().right>right+1 || e.scrollWidth>e.clientWidth+2).length,
-          gutter:gutter && [getComputedStyle(gutter).color,getComputedStyle(gutter).backgroundColor],
+          gutter: gutter && {ink: color(gutter, 'color'), fill: color(gutter, 'backgroundColor'), contrast: contrast(gutter)},
           paper:getComputedStyle(document.body).backgroundColor};
     }""")
     out_dir = output / "matrix" / scope / profile
@@ -183,11 +188,11 @@ def _print_fixture(
             "print.table-count",
             str(evidence["tables"]),
         )
-        ink, bg = evidence["gutter"]
+        gutter = evidence["gutter"] or {}
         check(
-            ink != bg and bg != "rgba(0, 0, 0, 0)",
+            gutter.get("contrast", 0) >= 4.5 and gutter.get("fill") != "rgba(0, 0, 0, 0)",
             "print.table-gutter",
-            str([ink, bg]),
+            f"Expected a legible first column on paper, found {gutter}",
         )
     if name == "long-code":
         for url in (
@@ -212,15 +217,6 @@ def _print_fixture(
     )
     body = " ".join(evidence.pop("body").split())
     content_hash = hashlib.sha256(body.encode()).hexdigest()
-    key = (name, profile)
-    if scope == "live":
-        live_content[key] = content_hash
-    else:
-        check(
-            live_content[key] == content_hash,
-            "print.head-parity",
-            "source and frozen authored text differs",
-        )
     w, h = [
         float(v)
         for v in (
@@ -240,8 +236,6 @@ def _print_fixture(
         profile=profile,
         fixture=name,
         route=path,
-        source_revision=source_revision,
-        browser=browser_version,
         paper_points=[w, h],
         publication=evidence,
         authored_text_sha256=content_hash,
