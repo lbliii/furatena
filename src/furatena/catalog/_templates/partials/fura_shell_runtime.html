@@ -1,0 +1,143 @@
+<script nonce="{{ csp_nonce() }}">
+(function () {
+  var docEl = document.documentElement;
+  if (docEl.hasAttribute("data-fura-shell-runtime")) return;
+  docEl.setAttribute("data-fura-shell-runtime", "");
+  var main = document.getElementById("main");
+  var pending = null;
+  var historyRestore = false;
+  var modes = { auto: 1, top: 1, preserve: 1, anchor: 1 };
+
+  function urlOf(value) {
+    try { return value ? new URL(value, window.location.href) : null; }
+    catch (error) { return null; }
+  }
+  function mainOf(event) {
+    var fromDetail = event && event.detail && event.detail.target;
+    var fromEvent = event && event.target;
+    if (fromDetail && fromDetail.id === "main") return fromDetail;
+    if (fromEvent && fromEvent.id === "main") return fromEvent;
+    return null;
+  }
+  function triggerOf(detail) {
+    return detail && (detail.elt || (detail.requestConfig && detail.requestConfig.elt));
+  }
+  function skip(detail) {
+    var el = triggerOf(detail);
+    if (!el || !el.getAttribute) return false;
+    var href = el.getAttribute("href") || "";
+    var boost = el.getAttribute("hx-boost") || el.getAttribute("data-hx-boost");
+    var target = el.getAttribute("hx-target") || el.getAttribute("data-hx-target");
+    return href.charAt(0) === "#" || boost === "false" || (!!target && target !== "#main");
+  }
+  function requested(detail) {
+    var el = triggerOf(detail);
+    var path = detail && detail.pathInfo;
+    var href = el && el.getAttribute && (el.getAttribute("href") || el.getAttribute("hx-get") || el.getAttribute("data-hx-get"));
+    return urlOf(href) || urlOf(path && (path.requestPath || path.finalRequestPath || path.path)) || urlOf(detail && detail.xhr && detail.xhr.responseURL);
+  }
+  function modeFor(detail, next) {
+    var el = triggerOf(detail);
+    var mode = (el && el.getAttribute && el.getAttribute("data-chirp-scroll")) || (main && main.getAttribute("data-chirp-scroll")) || "auto";
+    if (!modes[mode]) mode = "auto";
+    if (mode !== "auto") return mode;
+    if (historyRestore) return "preserve";
+    if (next && next.hash) return "anchor";
+    var current = urlOf(window.location.href);
+    if (!current || !next) return "preserve";
+    return current.pathname !== next.pathname || current.search !== next.search ? "top" : "preserve";
+  }
+  function later(fn) {
+    window.requestAnimationFrame(function () { window.setTimeout(fn, 0); });
+  }
+  function scrollHash(hash) {
+    if (!hash || hash === "#") return;
+    var id = hash.charAt(0) === "#" ? hash.slice(1) : hash;
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // A literal percent sign in an HTML id does not require URL decoding.
+    }
+    var node = document.getElementById(id) || document.getElementsByName(id)[0];
+    if (node) later(function () { node.scrollIntoView({ block: "start" }); });
+  }
+  if (main) {
+    document.body.addEventListener("htmx:historyRestore", function () {
+      historyRestore = true;
+      window.setTimeout(function () { historyRestore = false; }, 0);
+    }, true);
+    document.body.addEventListener("htmx:beforeRequest", function (event) {
+      if (!mainOf(event) || skip(event.detail)) return;
+      var next = requested(event.detail) || urlOf(window.location.href);
+      pending = { mode: modeFor(event.detail, next), hash: (next && next.hash) || "", y: window.scrollY || window.pageYOffset || 0 };
+      historyRestore = false;
+    }, true);
+    document.body.addEventListener("htmx:afterSwap", function (event) {
+      if (mainOf(event) && !skip(event.detail) && pending && pending.mode === "top") window.scrollTo(0, 0);
+    }, true);
+    document.body.addEventListener("htmx:afterSettle", function (event) {
+      var host = mainOf(event);
+      if (!host || skip(event.detail)) return;
+      var state = pending;
+      pending = null;
+      if (state && state.mode === "preserve") later(function () { window.scrollTo(0, state.y || 0); });
+      if (state && (state.mode === "anchor" || (state.mode === "top" && window.location.hash))) scrollHash(state.hash || window.location.hash);
+      host.focus({ preventScroll: true });
+    }, true);
+  }
+
+  function bindNotes(stack) {
+    if (!stack || stack.hasAttribute("data-fura-notes-bound")) return;
+    stack.setAttribute("data-fura-notes-bound", "");
+    function trim() {
+      const active = stack.querySelectorAll(".chirpui-toast:not(.chirpui-toast--dismissing)");
+      Array.from(active).slice(0, -5).forEach(toast => toast.remove());
+    }
+    // Compatibility skins can keep their existing Alpine toast stack.
+    let observer;
+    function selectStackOwner() {
+      const alpineStack = stack.hasAttribute("x-data") && window.Alpine?.$data?.(stack);
+      if (typeof alpineStack?.enforceLimit === "function") {
+        observer?.disconnect();
+        observer = null;
+        return;
+      }
+      if (!observer) {
+        observer = new MutationObserver(trim);
+        observer.observe(stack, { childList: true });
+        trim();
+      }
+    }
+    selectStackOwner();
+    if (stack.hasAttribute("x-data")) {
+      document.addEventListener("alpine:initialized", selectStackOwner, { once: true });
+    }
+    stack.addEventListener("click", function (event) {
+      var source = event.target && event.target.closest && event.target.closest(".chirpui-toast__close");
+      var toast = source && source.closest(".chirpui-toast");
+      if (event.defaultPrevented || !toast || toast.classList.contains("chirpui-toast--dismissing")) return;
+      event.preventDefault();
+      toast.classList.add("chirpui-toast--dismissing");
+      window.setTimeout(function () { toast.remove(); }, 200);
+    });
+  }
+  bindNotes(document.getElementById("chirpui-toasts"));
+
+  // Script-capable skins can provide their own picker. Bare docs owns this fallback.
+  document.addEventListener('click', function (event) {
+    if (window.FuraDocsTheme || !(event.target instanceof Element)) return;
+    const option = event.target.closest('[data-chirp-theme-menu] [data-appearance]');
+    if (!option) return;
+    const theme = option.dataset.appearance;
+    if (!['system', 'light', 'dark', 'oled'].includes(theme)) return;
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('chirpui-theme', theme);
+    } catch {
+      // Browsers with storage disabled keep this appearance for the current page.
+    }
+    option.closest('[popover]')?.hidePopover();
+    window.dispatchEvent(new CustomEvent('themechange', {detail: {theme}}));
+  });
+})();
+</script>
