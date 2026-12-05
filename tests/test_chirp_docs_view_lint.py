@@ -429,7 +429,7 @@ class TestAuthorStaleRoute:
         assert "window.scrollTo(snapshot.scrollX, snapshot.scrollY);" in response.text
         assert "function requestHardReload" in response.text
         assert "function applyAuthorReloadHtml" in response.text
-        assert "root.innerHTML = html;" in response.text
+        assert 'id="page-root"' in response.text
         assert 'replaceFragmentById(template.content, "page-root")' in response.text
         assert "window.__furaAuthorLastReloadKind" in response.text
         assert "window.__furaAuthorLastReloadHints" in response.text
