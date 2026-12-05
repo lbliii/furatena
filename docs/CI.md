@@ -66,18 +66,15 @@ semantic changes and regenerate line-number-derived references before review.
 
 ## Branch gates and artifacts
 
-Pull requests always run the `fast`, `contract`, and `public-safety` jobs for
-early lint, unit, hypermedia, diagnostic, and audience-safety feedback. Draft
-pull requests skip expensive lanes: coverage, browser, release, private-image,
-PDF, and Railway preview-controller work do not start until the pull request
-leaves draft state. Converting a pull request to draft publishes a removed
-preview report and skips queued preview work. Each pull request uses one
-workflow concurrency group keyed by PR number so a new push cancels superseded
-untrusted work without touching trusted main publication or image lifecycle
-runs. The contract and public-safety lanes wait for the fast lane on every
-event so a lint or unit failure does not start coverage, browser, release, or
-audience-proof work. The fast job reads the full Git name-status diff between the
-base and head commits. A copy or rename contributes both paths, and a deletion
+Pull requests always run fast, contract, and public-safety checks. Drafts
+skip coverage, export, browser, agent, release, private-image, PDF, and
+Railway controller work. Converting a PR to draft cancels superseded PR
+work through its PR-number concurrency group. The separate preview reporter
+requests removal when the repository's Actions policy permits it to start.
+
+The fast job validates the candidate and emits the primary lane plan. All
+other primary proof starts after fast succeeds. The planner reads a Git
+name-status diff for the event's exact commits. A copy or rename contributes both paths, and a deletion
 contributes the removed path. NUL-delimited filenames preserve spaces,
 Unicode and newlines. Missing commits, invalid records and invalid manifest
 data fail the fast job before it publishes any routing decisions.
@@ -92,14 +89,27 @@ each tracked path has an explicit owner, each pattern still matches tracked
 files, and each named proof still exists. Add ownership when introducing a
 new product path.
 
-Ready PRs consume the coverage, browser, and release decisions. The fast,
-contract, and public-safety checks run on every PR. The other decisions
-describe the export, agent, PDF, image, and preview owners for subsequent
-routing changes. Each independent workflow retains its event and authority
-checks. `ready_for_review` uses the same diff between base and head as
-`synchronize`. Main and manual runs select the full primary suite, including
-the full browser tier, export, and agent checks. Pages deploys after its
-required jobs pass.
+The stable **Furatena CI** job checks all eight primary results against the
+fast job's plan. Each selected job must succeed, and each unselected job must
+report a skip. Missing results or plans, failures, cancellations, and unexpected
+skips fail the gate. This check is available for observation before the
+separate branch-protection migration in #590.
+
+| Event | Candidate and validation | Pages publication |
+| --- | --- | --- |
+| Draft PR | Exact base and head; fast, contract, and public-safety | None |
+| Ready PR | `ready_for_review` uses the same diff as `synchronize`; run affected primary lanes with browser smoke when selected | None |
+| Merge group | Union of first-parent changes from the group's base through its exact candidate, including paths restored later in the group; run affected lanes and the full browser tier when selected | None |
+| Push to main | Compare push `before` and `after`; an initial push with no previous commit selects all lanes | Deploy only when the plan selects export and every planned job succeeds |
+| Nightly at 04:37 UTC | Full primary suite, including full browser, export, and agent checks | None |
+| Manual dispatch | Full primary suite on the selected ref | Dispatching on main redeploys after the gate passes |
+
+The independent image, standalone PDF, preview, and package publishing
+workflows retain their own triggers, provenance checks, and permissions.
+A Pages deployment requires the selected export artifact and a successful
+stable gate; the hosted PDF probe runs only after deployment. To request the
+full suite manually, select **Run workflow** in Validate and deploy Furatena.
+Select main only when you intend to redeploy Pages.
 
 Path classification runs on the runner's stock Python with the GIL enabled.
 Development tools and catalog tests use free-threaded CPython 3.14t.
@@ -197,7 +207,7 @@ requests stop paying for obsolete or premature proof.
 | Convert to draft | Run if triggered | Skipped | Image/PDF work is cancelled. The trusted preview reporter requests `removed` when its repository policy permits the trigger. |
 | Ready for review | Run | Same base-to-head diff as sync | Image and PDF proof run when their input paths match. The trusted preview reporter has its own triggers. |
 | Superseded push on same PR | New run; prior run canceled | Canceled with workflow | Canceled with workflow |
-| Push to `main` | All lanes | All lanes | N/A (trusted publication) |
+| Push to `main` | Run | Selected by push impact | Protected image and Pages publication keep their individual prerequisites. |
 
 **Pre-change baseline (2026-08-01 through 2026-08-04):** 966 workflow runs,
 3,491 job records, and 2,471 unrounded hosted-runner minutes in roughly 29

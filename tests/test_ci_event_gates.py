@@ -1,0 +1,222 @@
+"""Exercise the Pages event planner and stable result through the workflow commands."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPTS = REPO / "scripts"
+ALWAYS = {"fast", "contract", "public-safety"}
+PRIMARY = ALWAYS | {"coverage", "export", "browser", "agent", "release"}
+MAIN = "refs/heads/main"
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+
+def commit(repo: Path, name: str, content: str) -> str:
+    path = repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    git(repo, "add", "--", name)
+    git(repo, "commit", "-qm", "fixture")
+    return git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def history(tmp_path: Path) -> tuple[Path, str, str]:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    git(repo, "config", "user.name", "Fixture")
+    git(repo, "config", "user.email", "fixture@example.invalid")
+    base = commit(repo, "docs/CI.md", "original\n")
+    head = commit(repo, "docs/CI.md", "new\n")
+    return repo, base, head
+
+
+def run_plan(
+    repo: Path, event: str, payload: dict, sha: str, ref: str = MAIN, *, expect_error: bool = False
+) -> set[str]:
+    event_file = repo.parent / "event.json"
+    event_file.write_text(json.dumps(payload))
+    output = repo.parent / "github-output"
+    output.write_text("existing=true\n")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPTS / "ci_event_plan.py")],
+        cwd=repo,
+        env={
+            **os.environ,
+            "GITHUB_EVENT_NAME": event,
+            "GITHUB_EVENT_PATH": str(event_file),
+            "GITHUB_OUTPUT": str(output),
+            "GITHUB_SHA": sha,
+            "GITHUB_REF": ref,
+        },
+        capture_output=True,
+        text=True,
+    )
+    lines = output.read_text().splitlines()
+    assert lines[0] == "existing=true"
+    if expect_error:
+        assert result.returncode and result.stderr and len(lines) == 1
+        return set()
+    assert result.returncode == 0, result.stderr
+    assert len(lines) == 2 and lines[1].startswith("plan=")
+    plan = json.loads(lines[1].removeprefix("plan="))
+    assert set(plan) == PRIMARY and all(type(value) is bool for value in plan.values())
+    return {lane for lane, selected in plan.items() if selected}
+
+
+def test_pull_request_uses_exact_payload_diff_and_applies_draft_brakes(history) -> None:
+    repo, base, doc = history
+    head = commit(repo, "src/furatena/catalog/render.py", "render\n")
+    payload = {"pull_request": {"base": {"sha": base}, "head": {"sha": head}, "draft": False}}
+    # PR GITHUB_SHA identifies the synthetic merge commit, not pull_request.head.sha.
+    assert run_plan(repo, "pull_request", payload, doc, "refs/pull/1/merge") == PRIMARY
+    payload["pull_request"]["draft"] = True
+    assert run_plan(repo, "pull_request", payload, doc, "refs/pull/1/merge") == ALWAYS
+    payload["pull_request"]["draft"] = False
+    payload["pull_request"]["head"]["sha"] = doc
+    assert run_plan(repo, "pull_request", payload, head, "refs/pull/1/merge") == ALWAYS
+
+
+def test_merge_group_keeps_changes_restored_within_the_candidate(history) -> None:
+    repo, _, base = history
+    commit(repo, "app/theme/layouts/docs_app.html", "render\n")
+    git(repo, "rm", "-q", "app/theme/layouts/docs_app.html")
+    git(repo, "commit", "-qm", "restore candidate tree")
+    head = git(repo, "rev-parse", "HEAD")
+    assert git(repo, "diff", "--name-only", base, head) == ""
+    payload = {"merge_group": {"base_sha": base, "head_sha": head, "base_ref": MAIN}}
+    assert run_plan(
+        repo, "merge_group", payload, head, "refs/heads/gh-readonly-queue/main/test"
+    ) == PRIMARY - {"coverage", "release"}
+
+
+def test_merge_commit_uses_both_contributors_and_uncertain_history_forces_full(history) -> None:
+    repo, _, base = history
+    git(repo, "switch", "-qc", "contributor")
+    topic = commit(repo, "app/theme/layouts/docs_app.html", "render")
+    git(repo, "switch", "-qc", "candidate", base)
+    commit(repo, "docs/CI.md", "candidate docs")
+    git(repo, "merge", "--no-ff", "-qm", "test merge", "contributor")
+    head = git(repo, "rev-parse", "HEAD")
+    group = {"merge_group": {"base_sha": base, "head_sha": head}}
+    assert run_plan(repo, "merge_group", group, head) == PRIMARY - {"coverage", "release"}
+    group["merge_group"]["base_sha"] = topic
+    assert run_plan(repo, "merge_group", group, head) == PRIMARY
+    unrelated = git(repo, "commit-tree", "HEAD^{tree}", "-m", "independent root")
+    group["merge_group"]["base_sha"] = unrelated
+    run_plan(repo, "merge_group", group, head, expect_error=True)
+
+
+def test_main_uses_the_full_push_range_and_new_branch_backstop(history) -> None:
+    repo, base, doc = history
+    assert run_plan(repo, "push", {"before": base, "after": doc}, doc) == ALWAYS
+    head = commit(repo, "new-product/runtime.py", "unknown\n")
+    assert run_plan(repo, "push", {"before": base, "after": head}, head) == PRIMARY
+    assert run_plan(repo, "push", {"before": "0" * 40, "after": head}, head) == PRIMARY
+
+
+@pytest.mark.parametrize("event", ["schedule", "workflow_dispatch"])
+def test_nightly_and_manual_force_all_primary_lanes(history, event: str) -> None:
+    repo, _, head = history
+    assert run_plan(repo, event, {}, head) == PRIMARY
+
+
+def test_missing_or_wrong_candidate_never_publishes_a_plan(history) -> None:
+    repo, base, head = history
+    cases = [
+        ("push", {"before": base, "after": base}, head, MAIN),
+        ("push", {"before": base, "after": head}, head, "refs/heads/other"),
+        ("push", {"before": "f" * 40, "after": head}, head, MAIN),
+        ("merge_group", {"merge_group": {"base_sha": base, "head_sha": head}}, base, MAIN),
+        (
+            "pull_request",
+            {"pull_request": {"base": {"sha": base}, "head": {"sha": "-bad"}, "draft": True}},
+            head,
+            MAIN,
+        ),
+        (
+            "pull_request",
+            {"pull_request": {"base": {"sha": base}, "head": {"sha": head}, "draft": "false"}},
+            head,
+            MAIN,
+        ),
+        ("release", {}, head, MAIN),
+    ]
+    for event, payload, sha, ref in cases:
+        run_plan(repo, event, payload, sha, ref, expect_error=True)
+
+
+def test_stable_gate_requires_every_selected_result_and_only_planned_skips() -> None:
+    plan = {lane: lane in ALWAYS or lane == "browser" for lane in PRIMARY}
+    needs = {
+        lane: {"result": "success" if selected else "skipped", "outputs": {}}
+        for lane, selected in plan.items()
+    }
+    needs["fast"]["outputs"]["plan"] = json.dumps(plan)
+
+    def gate(results: dict) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / "ci_event_gate.py")],
+            env={**os.environ, "CI_JOB_RESULTS": json.dumps(results)},
+            capture_output=True,
+            text=True,
+        )
+
+    assert gate(needs).returncode == 0
+    for lane, result in (
+        ("browser", "skipped"),
+        ("contract", "failure"),
+        ("coverage", "cancelled"),
+        ("export", "success"),
+        ("fast", "skipped"),
+    ):
+        damaged = needs | {lane: needs[lane] | {"result": result}}
+        checked = gate(damaged)
+        assert checked.returncode and lane in checked.stderr
+    missing = needs.copy()
+    del missing["agent"]
+    assert gate(missing).returncode
+    for damaged_plan in (None, {}, plan | {"contract": False}, plan | {"release": "false"}):
+        needs["fast"]["outputs"]["plan"] = json.dumps(damaged_plan)
+        assert gate(needs).returncode
+
+
+def test_stable_workflow_keeps_publication_on_trusted_main_events() -> None:
+    workflow = yaml.safe_load((REPO / ".github/workflows/pages.yml").read_text())
+    events = workflow.get("on") or workflow[True]
+    assert events["merge_group"] == {"types": ["checks_requested"], "branches": ["main"]}
+    assert events["schedule"] and "workflow_dispatch" in events
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = workflow["jobs"]
+    gate = jobs["ci-gate"]
+    assert gate["name"] == "Furatena CI" and gate["if"] == "always()"
+    assert set(gate["needs"]) == PRIMARY and "permissions" not in gate
+    check = gate["steps"][-1]
+    assert check["env"] == {"PYTHON_GIL": "1", "CI_JOB_RESULTS": "${{ toJSON(needs) }}"}
+    assert check["run"] == "python scripts/ci_event_gate.py"
+    publish = "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')"
+    upload = next(
+        step
+        for step in jobs["export"]["steps"]
+        if step.get("uses") == "actions/upload-pages-artifact@v3"
+    )
+    assert upload["if"] == publish
+    deploy = jobs["deploy"]
+    assert set(deploy["needs"]) == {"ci-gate", "export"}
+    assert (
+        deploy["if"]
+        == "always() && !cancelled() && needs.ci-gate.result == 'success' && needs.export.result == 'success' && "
+        + publish
+    )
+    assert deploy["permissions"] == {"pages": "write", "id-token": "write"}
+    assert "permissions" not in jobs["export"] and jobs["hosted-pdf-proof"]["needs"] == ["deploy"]
