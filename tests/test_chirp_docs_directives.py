@@ -1,4 +1,4 @@
-"""Directive styling tests — chirp-theme visual intent via chirp-ui + Alpine."""
+"""Furatena directive markup, content and theme integration."""
 
 from __future__ import annotations
 
@@ -17,22 +17,45 @@ from furatena.catalog.directives.kida_render import render_directive, render_doc
 
 
 class TestDirectiveTranslation:
-    def test_tabs_use_alpine_and_chirpui_with_theme_skin(self) -> None:
+    def test_tabs_render_labeled_panels_and_defer_interactive_controls(self) -> None:
         html = render_doc_tabs(
             [("tab-a", "One", "", True), ("tab-b", "Two", "New", False)],
             ["<p>A</p>", "<p>B</p>"],
         )
         assert "chirp-theme-directive-tabs" in html
-        assert "chirpui-tabs" in html
-        assert "x-data=" in html
-        assert "furaDocsTabSet(" in html
-        assert 'x-data="furaDocsTabSet(' not in html or "tab-a" in html.split("x-data=")[1][:120]
-        assert "x-data='furaDocsTabSet(" in html
-        assert 'furaDocsTabSet("tab-a"' in html
-        assert ":class=\"{ 'chirpui-tab--active'" in html
-        assert 'class="chirpui-tab chirpui-tab--active"' not in html
-        assert 'class="tabs"' not in html
-        assert 'data-bengal="tabs"' not in html
+        assert "<fura-doc-tabs " in html and 'data-initial="tab-a"' in html
+        assert "data-tab-controls hidden" in html
+        assert 'data-tab-key="tab-b"' in html
+        assert "<strong>One</strong>" in html and "<strong>Two</strong>" in html
+        assert "<p>A</p>" in html and "<p>B</p>" in html
+        assert html.count('<section class="fura-tab-panel">') == 2
+        assert "x-data=" not in html
+
+    def test_card_grid_keeps_plain_links_nested_markup_and_escapes_labels(self) -> None:
+        from furatena.catalog.directives.kida_render import trusted_renderer_html
+
+        card = render_directive(
+            "card_link",
+            title="Tea <&> sugar",
+            subtitle="Read & compare",
+            href="/docs/tea/?a=1&b=2",
+            badge_text="New",
+            icon_html="",
+            body=trusted_renderer_html("<em>Two sugars</em>"),
+            extra_class="custom-card",
+        )
+        grid = render_directive(
+            "card_grid",
+            cols="2",
+            gap="md",
+            extra_class="custom-grid",
+            body=trusted_renderer_html(card),
+        )
+        assert '<a href="/docs/tea/?a=1&amp;b=2"' in grid
+        assert "Tea &lt;&amp;&gt; sugar" in grid and "Read &amp; compare" in grid
+        assert "<em>Two sugars</em>" in grid
+        assert "chirpui-grid--cols-2" in grid and "custom-grid" in grid
+        assert "custom-card" in grid
 
     def test_code_tabs_variant(self) -> None:
         html = render_doc_tabs(
@@ -143,7 +166,7 @@ class TestDirectiveTranslation:
         assert html.count("chirp-theme-directive-tabs__label") == 1
         assert "Keep" in html
         assert "visible" in html
-        assert "hidden" not in html
+        assert "<p>hidden</p>" not in html
 
     def test_catalog_tab_sets_render_all_tab_items(self) -> None:
         import re
@@ -519,8 +542,8 @@ mounts:
 
         html = asyncio.run(_fetch())
         assert "chirp-theme-directive-tabs" in html
-        assert "chirpui-tabs" in html
-        assert "x-data" in html
+        assert "<fura-doc-tabs " in html
+        assert 'customElements.define("fura-doc-tabs"' in html
         assert "chirp-theme-directive-dropdown" in html
         assert "/docs-theme/local/directives.css" in html
         assert "/docs-theme/local/js/docs-enhance.js" in html

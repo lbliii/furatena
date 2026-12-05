@@ -17,7 +17,7 @@
   <form action="/search" method="get"
         class="search-workspace__command"
         hx-get="/search"
-        hx-target="#search-results-panel"
+        hx-select="" hx-target="#search-results-panel"
         hx-trigger="submit, input changed delay:250ms from:#search-page-input, change from:#search-page-section, change from:#search-page-global"
         hx-push-url="true"
         hx-indicator="#search-page-loading"

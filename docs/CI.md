@@ -76,19 +76,33 @@ workflow concurrency group keyed by PR number so a new push cancels superseded
 untrusted work without touching trusted main publication or image lifecycle
 runs. The contract and public-safety lanes wait for the fast lane on every
 event so a lint or unit failure does not start coverage, browser, release, or
-audience-proof work. The fast job classifies the complete
-base-to-head path diff—including additions, copies, modifications, renames,
-deletions, and type changes—and adds `coverage` for Python/test/coverage-policy
-changes, browser smoke for content/render/theme/browser changes, and `release`
-for source or packaging changes. `ready_for_review` uses the same diff
-contract as `synchronize`; diff resolution failures fail closed with an
-actionable diagnostic. Pushes to `main` and manual runs force all eight
-primary lanes, replace browser smoke with the full browser tier, and add the
-`export` and `agent` safety jobs. GitHub Pages deploys only after the required
-jobs pass.
+audience-proof work. The fast job reads the full Git name-status diff between the
+base and head commits. A copy or rename contributes both paths, and a deletion
+contributes the removed path. NUL-delimited filenames preserve spaces,
+Unicode and newlines. Missing commits, invalid records and invalid manifest
+data fail the fast job before it publishes any routing decisions.
+
+[The CI impact manifest](../config/ci-impact.json) names the proof owner for
+each lane. Its `full` list selects all lanes for changes to workflows, lockfiles,
+package policy, and public access policy. The remaining rules add their lanes
+for every matching path. An unrecognized path selects all eleven lanes. Patterns
+are repository-relative and case-sensitive. A single `*` stays within one path
+segment and a trailing `/**` owns a directory tree. The fast lane checks that
+each tracked path has an explicit owner, each pattern still matches tracked
+files, and each named proof still exists. Add ownership when introducing a
+new product path.
+
+Ready PRs consume the coverage, browser, and release decisions. The fast,
+contract, and public-safety checks run on every PR. The other decisions
+describe the export, agent, PDF, image, and preview owners for subsequent
+routing changes. Each independent workflow retains its event and authority
+checks. `ready_for_review` uses the same diff between base and head as
+`synchronize`. Main and manual runs select the full primary suite, including
+the full browser tier, export, and agent checks. Pages deploys after its
+required jobs pass.
 
 Path classification runs on the runner's stock Python with the GIL enabled.
-Subsequent Make lanes use free-threaded CPython 3.14 with the GIL disabled.
+Development tools and catalog tests use free-threaded CPython 3.14t.
 Each job scopes the uv cache with its GitHub job name, so a cache or install
 failure identifies one owning lane. The export job alone uploads the Pages
 artifact, while the release job uploads a commit-named wheel/sdist artifact;

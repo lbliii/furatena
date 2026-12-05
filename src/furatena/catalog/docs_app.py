@@ -25,6 +25,7 @@ from chirp import (
     Page,
     Request,
     Response,
+    Template,
 )
 from chirp.errors import NotFound
 from chirp.ext.chirp_ui import use_chirp_ui
@@ -132,7 +133,7 @@ from furatena.catalog.shard_discovery import (
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.toc import build_toc_tree, collection_toc_items, node_toc_items
 from furatena.catalog.validation import ValidationSnapshotService
-from furatena.catalog.vendor_paths import HTMX2_VERSION, resolve_htmx_preview
+from furatena.catalog.vendor_paths import HTMX2_VERSION, HTMX4_STABLE_VERSION, resolve_htmx_preview
 from furatena.catalog.versions import channel_context
 from furatena.catalog.views import ViewRegistry
 from furatena.catalog.workers import resolve_workers
@@ -1895,6 +1896,13 @@ class DocsApp:
         node = context.get("node")
         if node is not None and self._is_author_reload(request):
             return self._render_author_reload(view_name, request, **context)
+
+        # hx-select needs the full document, including its title and shell regions.
+        if (
+            self.htmx_preview_version == HTMX4_STABLE_VERSION
+            and request.htmx_request_type == "full"
+        ):
+            return Template(view_name, **context), 200, {"Vary": "HX-Request, HX-Request-Type"}
 
         main = Page.mounted(view_name, **context)
         if request.is_htmx and request.is_boosted and not request.is_history_restore:

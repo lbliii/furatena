@@ -55,7 +55,7 @@ jobs:
                 exit 1
               fi
             done
-            git diff --name-only --diff-filter=ACMRDT "$BASE_SHA" "$HEAD_SHA" |
+            git diff --name-status -z --find-renames --find-copies-harder "$BASE_SHA" "$HEAD_SHA" -- |
               python scripts/classify_ci_paths.py --github-output "$GITHUB_OUTPUT"
           else
             python scripts/classify_ci_paths.py --force-all --github-output "$GITHUB_OUTPUT"

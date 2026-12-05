@@ -60,8 +60,7 @@
       method="post"
       action="{{ author_studio.save_url }}"
       hx-post="{{ author_studio.save_url }}"
-      hx-target="#author-studio-workspace"
-      hx-select="#author-studio-workspace"
+      hx-select="" hx-target="#author-studio-workspace"
       hx-swap="outerHTML"
     >
       {{ csrf_field() }}
