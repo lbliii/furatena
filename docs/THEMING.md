@@ -10,6 +10,16 @@ Reusable presentation extensions use the strict, versioned layout/skin/override 
 folder layout, Kida composition rules, and how views differ from shell, partials,
 and directives.
 
+## Content directives
+
+Furatena renders cards, callouts, tables, glossaries and tab sets with its own Kida
+templates. Existing `chirp-theme-directive-*` classes remain available to skins.
+A tab set shows all labeled panels in print and when JavaScript is disabled.
+Interactive tabs support the arrow keys, Home and End. Groups with the same
+`sync` option remember the selected position. Shell overrides that supply
+their own runtime can include `partials/directive_tabs_runtime.html` to enable
+these interactions.
+
 ## Dev reload
 
 When you run `./app/run` or `fura serve`, the app watches your work and refreshes without a static export loop:
