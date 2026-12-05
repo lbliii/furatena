@@ -77,6 +77,10 @@
       "lanes": ["fast", "contract", "public-safety", "export", "image", "preview"]
     },
     {
+      "paths": ["scripts/check_htmx4_candidate.sh"],
+      "lanes": ["fast", "contract", "public-safety", "browser", "release"]
+    },
+    {
       "paths": [
         "scripts/check_distributions.py", "scripts/private_image_*.py",
         "scripts/verify-unprivileged-image.sh"
