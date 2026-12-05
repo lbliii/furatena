@@ -14,7 +14,7 @@
   <meta name="furatena:presentation-digest" content="{{ fura_presentation().content_digest }}">
   <meta name="furatena:presentation-layout" content="{{ fura_presentation().layout.id }}@{{ fura_presentation().layout.version }}:{{ fura_presentation().layout.source }}">
   {% if fura_presentation().skin %}<meta name="furatena:presentation-skin" content="{{ fura_presentation().skin.id }}@{{ fura_presentation().skin.version }}:{{ fura_presentation().skin.source }}">{% end %}
-  <title>{% block title %}{% end %}</title>
+  <title id="fura-document-title">{% block title %}{% end %}</title>
   {% block head %}{% end %}
   {% block scripts %}
   {# Stable asset contract: /docs-vendor/htmx.min.js. Preview markup is selected at render time. #}

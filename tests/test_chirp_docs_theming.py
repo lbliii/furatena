@@ -392,8 +392,8 @@ class TestThemeHtmlContract:
         assert "chirpui-navbar-dropdown__menu" not in html
         assert "chirp-theme-shell__mega" in html
         assert "chirp-theme-home__hero-title" in html
-        assert "chirpui-surface--glass" in html
-        assert "chirpui-cta-band" in html
+        assert "fura-marketing-surface--glass" in html
+        assert "fura-marketing-cta-band" in html
         assert "chirp-theme-shell__nav-link" in html
 
     def test_doc_page_toc_contract(self, docs_client) -> None:
