@@ -336,6 +336,7 @@ def test_visibility_agent_static_and_pdf_outputs_are_layout_independent(
 
 def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) -> None:
     app_root, config = _write_site(tmp_path)
+    config = replace(config, presentation=PresentationConfig(layout="docs"))
 
     async def home() -> str:
         response = await TestClient(_app(config, tmp_path).create_app()).get("/")

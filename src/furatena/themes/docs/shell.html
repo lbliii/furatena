@@ -73,11 +73,9 @@ document.body.addEventListener("htmx:configRequest", function(event) {
   if (meta && headers) { headers["X-CSRF-Token"] = meta.content; }
 });
 </script>
-{% set skin = fura_presentation().skin %}
-{% set compatibility = fura_legacy_chirp_ui | default(none) %}
 <div id="chirpui-toasts" class="chirpui-toast-container" data-fura-notifications
      aria-live="polite" aria-relevant="additions text"
-     {% if skin and skin.source == "compatibility" and (not compatibility or compatibility()) %}x-data="chirpuiToastStack({ limit: 5 })"{% end %}></div>
+     {% if fura_legacy_chirp_ui() and fura_presentation().skin and fura_presentation().skin.source == "compatibility" %}x-data="chirpuiToastStack({ limit: 5 })"{% end %}></div>
 {% include "partials/fura_shell_runtime.html" %}
 {% include "partials/docs_runtime_scripts.html" %}
 {% end %}

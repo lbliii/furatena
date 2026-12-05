@@ -531,6 +531,7 @@ class DocsApp:
         )
         app = App(app_config)
         use_chirp_ui(app)
+        app.template_global("fura_legacy_chirp_ui")(lambda: True)
         if self.preview_environment is not None:
             preview_security = (
                 PreviewGrantSecurityMiddleware(self.preview_grant_runtime)
