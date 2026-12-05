@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -120,10 +121,10 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await expect(notifications).to_have_attribute("aria-live", "polite")
             await expect(notifications).to_have_attribute("data-fura-notifications", "")
             factory = await notifications.get_attribute("x-data")
-            if source == "packaged":
-                assert factory is None
-            else:
+            if source == "repository" and find_spec("chirp_ui") is not None:
                 assert factory == "chirpuiToastStack({ limit: 5 })"
+            else:
+                assert factory is None
             await notifications.evaluate("""stack => {
                 for (let i = 0; i < 6; i++) {
                     const note = document.createElement('div');
