@@ -1,7 +1,8 @@
 # Contributing to Furatena
 
 Furatena targets free-threaded CPython 3.14 and keeps behavior aligned across
-browser, static, CLI, and agent surfaces.
+browser, static, CLI, and agent surfaces. For an issue brief, paired test cases,
+and a review handoff, see the [contributor factory guide](docs/contributor-factory.md).
 
 ## Set up
 
