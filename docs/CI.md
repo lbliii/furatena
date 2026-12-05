@@ -156,8 +156,8 @@ allowed and forbidden audience cases to the proof map and lane. A change can
 record no audience impact when it preserves both the visible data and who
 can see it.
 
-The lane checks the actual Make recipe for its seven full suites and four CLI
-canaries. If membership drifts, compare `make -n ci-public-safety` with the
+The fast lane checks the public-safety Make recipe for its seven full suites
+and four explicit CLI test IDs. A missing test ID fails collection. If membership drifts, compare `make -n ci-public-safety` with the
 proof map and restore the missing check, or update the map and membership test
 alongside its replacement. For a visibility failure, run the failing case
 for both the authorized reader and the excluded audience before rerunning

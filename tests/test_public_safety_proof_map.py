@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import shlex
-import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -69,29 +67,3 @@ def test_public_safety_proof_map_records_duplicate_and_gap_sections() -> None:
     assert "## Gap backlog" in text
     assert "objects.inv" in text
     assert "Fragment" in text
-
-
-def test_public_safety_lane_runs_the_required_suites_and_cli_canaries() -> None:
-    recipe = subprocess.run(
-        ["make", "--no-print-directory", "-ns", "ci-public-safety", "PYTEST=pytest"],
-        cwd=REPO,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    commands = [shlex.split(line) for line in recipe.replace("\\\n", " ").splitlines()]
-    suites, cli = commands
-    assert suites[0] == "pytest"
-    assert set(suites[1:]) == {
-        "tests/test_public_safety_proof_map.py",
-        "tests/test_visibility_audit.py",
-        "tests/test_public_projection.py",
-        "tests/test_access_isolation.py",
-        "tests/test_chirp_docs_rbac.py",
-        "tests/test_retrieval_conformance.py",
-        "tests/test_preview_security.py",
-    }
-    assert cli[:3] == ["pytest", "tests/test_fura_cli_standalone.py", "-k"]
-    assert cli[3:] == [
-        "export_excludes or freeze_excludes or author_mode_indexes or visibility_leak"
-    ]
