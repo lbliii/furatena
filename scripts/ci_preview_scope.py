@@ -86,6 +86,7 @@ def _ensure_commit(repo: Path, sha: str) -> bool:
         repo,
         "fetch",
         "--no-tags",
+        "--depth=1",
         "--no-write-fetch-head",
         "--no-recurse-submodules",
         "origin",
@@ -113,19 +114,15 @@ def _changed_paths(repo: Path, base: str, head: str) -> list[str]:
     return parse_name_status(result.stdout)
 
 
-def _scope_for_changes(repo: Path, base: str, head: str, requested: bool) -> PreviewScope:
+def _scope_for_changes(repo: Path, base: str, head: str) -> PreviewScope:
     try:
         if not (_ensure_commit(repo, base) and _ensure_commit(repo, head)):
             return PreviewScope(True, True, "exact commits unavailable")
         paths = _changed_paths(repo, base, head)
-    except (OSError, subprocess.CalledProcessError, ValueError):
+    except OSError, subprocess.CalledProcessError, ValueError:
         return PreviewScope(True, True, "exact commits unavailable")
-    # Rename and copy records carry both names; the shared classifier selects each one.
     impacted = classify_paths(paths)["preview"]
-    if impacted or requested:
-        reason = "changed paths" if impacted else "preview label"
-        return PreviewScope(report=True, configure=True, reason=reason)
-    return PreviewScope(report=False, configure=False, reason="no preview impact")
+    return PreviewScope(impacted, impacted, "changed paths" if impacted else "no preview impact")
 
 
 def _eligible(pull: dict, repository: str) -> bool:
@@ -218,7 +215,10 @@ def _pull_request_scope(payload: dict, repository: str, repo: Path) -> PreviewSc
         return PreviewScope(report=False, configure=False, reason="ineligible")
     if action == "labeled":
         return _labeled_scope(payload, pull)
-    return _scope_for_changes(repo, *_commit_shas(pull), _has_preview_label(pull))
+    base, head = _commit_shas(pull)
+    if _has_preview_label(pull):
+        return PreviewScope(True, True, "preview label")
+    return _scope_for_changes(repo, base, head)
 
 
 def _dispatch_scope(payload: dict) -> PreviewScope:

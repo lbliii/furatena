@@ -28,7 +28,7 @@ def test_preview_reporting_workflow_uses_trusted_default_branch_code() -> None:
     assert "env" not in scope
     assert scope["steps"][0]["with"] == {
         "ref": "${{ github.event.repository.default_branch }}",
-        "fetch-depth": 0,
+        "fetch-depth": 1,
     }
     assert [step.get("run") for step in scope["steps"] if "run" in step] == [
         "python3 scripts/ci_preview_scope.py"

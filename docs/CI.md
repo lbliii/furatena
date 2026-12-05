@@ -94,21 +94,21 @@ matched coverage suites in the Makefile, and their supporting inputs. Browser
 smoke follows the real rendering, navigation and browser-test owners. Changes
 to mounted reader content select static export, browser, agent and PDF proof.
 Repository operator guides and test harnesses are excluded from the runtime
-Docker context. A packaging verifier exercises the wheel and source distribution;
-changes to the read-only image smoke script exercise the container. Unknown
+Docker context. A packaging verifier exercises the wheel and source distribution.
+Changes to the read-only image smoke script exercise the container. Unknown
 paths still receive broad proof.
 
 The validation workflow calls the PDF and image workflows with read-only
 permissions. A same-repository, ready PR or a merge-group candidate runs the
-selected read-only image proof; forks keep the existing image restriction.
+selected read-only image proof. The existing same-repository image restriction applies.
 Nightly and manual validation run the complete read-only backstop. A push to
 main leaves registry publication, attestation, scan and digest boot in the
 protected image workflow. Hosted PDF still tests the successfully deployed
 Pages origin.
 
 The preview reporter evaluates impact in a separate read-only job using the
-trusted default-branch classifier. It reads the PR's pinned base and head Git
-objects as data. An eligible same-repository, non-bot, ready PR requests a
+trusted default-branch classifier. A shallow checkout fetches only the pinned
+commits it needs for a comparison. Label requests and cleanup skip that diff. An eligible same-repository, non-bot, ready PR requests a
 preview when its changes affect preview behavior or it carries the `preview`
 label. Adding that label requests a preview without changing code. Draft
 conversion and closure can report removal without reading a diff or configuring

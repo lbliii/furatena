@@ -145,21 +145,6 @@ def run(
     return report == "true", configure == "true"
 
 
-def name_status(raw: bytes) -> list[tuple[bytes, list[str]]]:
-    parts = raw.split(b"\0")
-    if parts and parts[-1] == b"":
-        parts.pop()
-    records: list[tuple[bytes, list[str]]] = []
-    index = 0
-    while index < len(parts):
-        status = parts[index]
-        count = 2 if status[:1] in {b"R", b"C"} else 1
-        names = [os.fsdecode(part) for part in parts[index + 1 : index + 1 + count]]
-        records.append((status, names))
-        index += 1 + count
-    return records
-
-
 def test_rename_selects_both_paths_without_checkout(tmp_path: Path) -> None:
     repo = init_repo(tmp_path / "repo")
     write(repo, "content/guide.md", "same\n")
@@ -183,8 +168,7 @@ def test_rename_selects_both_paths_without_checkout(tmp_path: Path) -> None:
         ],
         env=git_env(),
     )
-    renamed = [names for status, names in name_status(raw) if status.startswith(b"R")]
-    assert renamed == [["content/guide.md", "docs/guide.md"]]
+    assert raw.split(b"\0") == [b"R100", b"content/guide.md", b"docs/guide.md", b""]
     assert run(repo, "pull_request_target", pull("opened", base, head)) == (True, True)
     assert git(repo, "rev-parse", "HEAD") == head
 
@@ -286,29 +270,7 @@ def test_cleanup_reports_without_a_diff(tmp_path: Path, action: str) -> None:
 def test_cleanup_does_not_need_a_git_checkout(tmp_path: Path) -> None:
     work = tmp_path / "not-a-repo"
     work.mkdir()
-    event_file = tmp_path / "event.json"
-    event_file.write_text(json.dumps({"action": "closed"}))
-    output = tmp_path / "github-output"
-    output.write_text("existing=true\n")
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT)],
-        cwd=work,
-        env={
-            **os.environ,
-            "GITHUB_EVENT_NAME": "pull_request_target",
-            "GITHUB_EVENT_PATH": str(event_file),
-            "GITHUB_OUTPUT": str(output),
-            "GITHUB_REPOSITORY": REPOSITORY,
-        },
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    assert output.read_text().splitlines() == [
-        "existing=true",
-        "report=true",
-        "configure=false",
-    ]
+    assert run(work, "pull_request_target", {"action": "closed"}) == (True, False)
     assert list(work.iterdir()) == []
 
 
@@ -438,56 +400,11 @@ def test_missing_commits_take_a_broader_preview_without_checkout(tmp_path: Path)
         {"action": None},
         {"action": "opened"},
         {"action": "opened", "pull_request": []},
-        {
-            "action": "opened",
-            "pull_request": {
-                "draft": "false",
-                "user": {"type": "User"},
-                "head": {"sha": "c" * 40, "repo": {"full_name": REPOSITORY}},
-                "base": {"sha": "d" * 40},
-                "labels": [],
-            },
-        },
-        {
-            "action": "synchronize",
-            "pull_request": {
-                "draft": False,
-                "user": {"type": "User"},
-                "head": {"sha": "C" * 40, "repo": {"full_name": REPOSITORY}},
-                "base": {"sha": "d" * 40},
-                "labels": [{"name": "preview"}],
-            },
-        },
-        {
-            "action": "opened",
-            "pull_request": {
-                "draft": False,
-                "user": {"type": "User"},
-                "head": {"sha": "abc", "repo": {"full_name": REPOSITORY}},
-                "base": {"sha": "d" * 40},
-                "labels": [],
-            },
-        },
-        {
-            "action": "labeled",
-            "label": "preview",
-            "pull_request": {
-                "draft": False,
-                "user": {"type": "User"},
-                "head": {"sha": "c" * 40, "repo": {"full_name": REPOSITORY}},
-                "base": {"sha": "d" * 40},
-            },
-        },
-        {
-            "action": "opened",
-            "pull_request": {
-                "draft": False,
-                "user": {"type": "User"},
-                "head": {"sha": "c" * 40, "repo": {"full_name": REPOSITORY}},
-                "base": {"sha": "d" * 40},
-                "labels": "preview",
-            },
-        },
+        pull("opened", MISSING, OTHER, draft="false"),
+        pull("synchronize", MISSING, "C" * 40, labels=[{"name": "preview"}]),
+        pull("opened", MISSING, "abc"),
+        pull("labeled", MISSING, OTHER, label="preview"),
+        pull("opened", MISSING, OTHER, labels="preview"),
     ],
 )
 def test_malformed_security_fields_fail_before_output(tmp_path: Path, payload: object) -> None:
