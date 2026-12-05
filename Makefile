@@ -25,6 +25,7 @@ CORE_COVERAGE_TESTS = \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
 	tests/test_author_sse_browser.py \
+	tests/test_kida_shell_browser.py \
 	tests/test_mcp_catalog_search_app_browser.py
 BROWSER_RESULTS ?= browser-results
 PDF_PROOF_RESULTS ?= pdf-proof

@@ -96,6 +96,10 @@
       "lanes": ["fast", "contract", "public-safety", "browser", "pdf"]
     },
     {
+      "paths": ["scripts/check_htmx4_candidate.sh"],
+      "lanes": ["fast", "contract", "public-safety", "browser", "release"]
+    },
+    {
       "paths": [
         "config/railway-template-*.json", "scripts/railway*.py", "scripts/railway-start.sh",
         "src/furatena/catalog/railway_*.py"

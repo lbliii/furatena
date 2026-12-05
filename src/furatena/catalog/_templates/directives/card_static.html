@@ -1,6 +1,4 @@
-{% from "chirpui/card.html" import card %}
-{% set card_class = "chirp-theme-directive-card" ~ (" " ~ extra_class if extra_class else "") %}
-{% call card(title=title, subtitle=subtitle, cls=card_class) %}
-{% if icon_html %}<div class="chirpui-card__icon" aria-hidden="true">{{ icon_html }}</div>{% end %}
-{{ body }}
-{% end %}
+{% from "components/directive_cards.html" import card_contents %}
+<article class="chirpui-card chirp-theme-directive-card{% if extra_class %} {{ extra_class }}{% end %}">
+  {{ card_contents(title, subtitle, icon=icon_html, body=body) }}
+</article>
