@@ -382,3 +382,87 @@ class TestIncrementalExport:
         assert first.page_count > 0
         assert second.page_count == 0
         assert second.skipped_count >= first.page_count
+
+
+_EXPORT_ENV_KEYS = ("FURA_BASE_URL", "FURA_BASE_PATH", "FURA_STATIC")
+
+
+def _export_env_values() -> dict[str, str | None]:
+    return {key: os.environ.get(key) for key in _EXPORT_ENV_KEYS}
+
+
+@pytest.mark.parametrize(
+    "seeded",
+    [
+        {},
+        {
+            "FURA_BASE_URL": "https://seed.example",
+            "FURA_BASE_PATH": "",
+            "FURA_STATIC": "0",
+        },
+    ],
+    ids=["absent", "seeded"],
+)
+@pytest.mark.parametrize("stage", ["fingerprint", "configuration"])
+def test_export_static_site_restores_environment_after_setup_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    seeded: dict[str, str],
+    stage: str,
+) -> None:
+    for key in _EXPORT_ENV_KEYS:
+        if key in seeded:
+            monkeypatch.setenv(key, seeded[key])
+        else:
+            monkeypatch.delenv(key, raising=False)
+    original = _export_env_values()
+    content = tmp_path / "content"
+    content.mkdir()
+    (content / "_index.md").write_text("---\ntitle: Home\n---\n# Home\n", encoding="utf-8")
+    write_minimal_docs_yaml(tmp_path / "docs.yaml")
+    write_mounts_yaml(tmp_path / "mounts.yaml", content)
+    docs = DocsApp.from_paths(
+        tmp_path / "docs.yaml",
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+
+    def fail_fingerprint(*_args: object, **_kwargs: object) -> str:
+        raise OSError("renderer fingerprint unavailable")
+
+    with monkeypatch.context() as patch:
+        if stage == "fingerprint":
+            patch.setattr(
+                "furatena.catalog.renderer_fingerprint.renderer_fingerprint", fail_fingerprint
+            )
+            expected = pytest.raises(OSError, match="renderer fingerprint unavailable")
+            failing_path = "/failed"
+        else:
+            expected = pytest.raises(ValueError, match="null")
+            failing_path = "/failed\x00path"
+        with expected:
+            export_static_site(
+                docs,
+                StaticExportOptions(
+                    output_dir=tmp_path / "failed",
+                    base_path=failing_path,
+                    site_url="https://example.invalid/failed",
+                ),
+            )
+    assert _export_env_values() == original
+
+    export_static_site(
+        docs,
+        StaticExportOptions(
+            output_dir=tmp_path / "second",
+            base_path="/second",
+            site_url="https://example.invalid/second",
+        ),
+    )
+    second = tmp_path / "second"
+    exported = (second / "index.html").read_text(encoding="utf-8")
+    assert 'href="/second/' in exported
+    manifest = json.loads((second / "export.manifest.json").read_text(encoding="utf-8"))
+    assert manifest["base_path"] == "/second"
+    assert _export_env_values() == original
