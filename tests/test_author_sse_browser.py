@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from playwright.async_api import Browser, Page, async_playwright
+from playwright.async_api import Browser, Page, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
 from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
@@ -559,9 +559,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
         await target.click()
         await page.wait_for_url(f"{base_url}/docs/target/")
         await page.locator("#page-root").get_by_text("Preloaded target response.").wait_for()
-        # Known beta5 blocker: the main swap succeeds, but the OOB head update
-        # does not apply after htmx 4 changes OOB ordering.
-        assert await page.title() == "Page"
+        await expect(page).to_have_title("Target")
         assert partial_headers
         # Known beta5 blocker: a targeted boosted link is classified as a full
         # request even though the response is swapped into #main.

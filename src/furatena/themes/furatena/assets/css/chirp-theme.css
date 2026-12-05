@@ -457,6 +457,12 @@
     box-shadow: none;
   }
 
+  [data-fura-primary-nav] :is(a, button):focus-visible,
+  [data-chirp-theme-menu] button:focus-visible {
+    outline: 2px solid var(--chirpui-accent);
+    outline-offset: 2px;
+  }
+
   .chirp-theme-shell__brand {
     display: inline-flex;
     align-items: center;
