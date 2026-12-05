@@ -1,6 +1,5 @@
-# Railway production image. The official Python images do not publish a 3.14t
-# tag, so uv installs CPython's free-threaded build explicitly.
-FROM python:3.14-slim@sha256:d3400aa122fa42cf0af0dbe8ec3091b047eac5c8f7e3539f7135e86d855dc015
+# uv installs the application-owned free-threaded CPython runtime under /opt/python.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 ARG FURA_RUNTIME_UID=65532
 ARG FURA_RUNTIME_GID=65532
@@ -8,6 +7,7 @@ ARG FURA_RUNTIME_GID=65532
 COPY --from=ghcr.io/astral-sh/uv:0.10.8@sha256:88234bc9e09c2b2f6d176a3daf411419eb0370d450a08129257410de9cfafd2a /uv /usr/local/bin/uv
 
 RUN apt-get update \
+    && apt-get upgrade --yes \
     && apt-get install --yes --no-install-recommends ca-certificates git gosu passwd \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid "$FURA_RUNTIME_GID" furatena \

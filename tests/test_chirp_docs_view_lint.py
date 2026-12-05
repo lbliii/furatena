@@ -67,6 +67,32 @@ class TestViewLint:
         assert not errors, errors
         assert isinstance(warnings, list)
 
+    def test_only_imported_components_are_excluded_from_route_context(self, tmp_path: Path) -> None:
+        write_minimal_docs_yaml(tmp_path / "docs.yaml")
+        content = tmp_path / "content"
+        content.mkdir()
+        write_mounts_yaml(tmp_path / "mounts.yaml", content)
+        templates = tmp_path / "templates"
+        (templates / "views").mkdir(parents=True)
+        (templates / "components.html").write_text(
+            "{% def good() %}OK{% end %}{% def unused() %}OK{% end %}", encoding="utf-8"
+        )
+        (templates / "views/home.html").write_text(
+            '{% extends "layouts/docs_app.html" %}'
+            '{% imports %}{% from "../components.html" import good as render_good %}{% end %}'
+            "{% block app_content %}{{ render_good() }}{{ unused() }}{{ real_missing }}{% end %}",
+            encoding="utf-8",
+        )
+        config = load_docs_config(tmp_path / "docs.yaml")
+        theme = DocsTheme.from_docs_config(config)
+        errors, warnings = check_view_templates(config, theme, repo_root=tmp_path)
+        assert not errors, errors
+        for view in ("views/home.html", "views/page.html"):
+            messages = [line for line in warnings if line.startswith(f"{view}:")]
+            assert not any("'render_good'" in line for line in messages), messages
+            assert any("'unused'" in line for line in messages), messages
+            assert any("'real_missing'" in line for line in messages), messages
+
     def test_search_shell_partials_smoke_render(self, docs_config, docs_theme) -> None:
         from furatena.catalog.template_env import check_search_shell_templates
 

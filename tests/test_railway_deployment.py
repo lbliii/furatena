@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from importlib.metadata import version
 from pathlib import Path
@@ -42,7 +43,11 @@ def test_container_installs_and_enforces_free_threaded_python() -> None:
     assert 'chown -R "$FURA_RUNTIME_UID:$FURA_RUNTIME_GID" /app/app/.docs-cache' in dockerfile
     assert '--group "$FURA_RUNTIME_GID" /app/.context' in dockerfile
     assert "rm -f /usr/local/bin/uv" in dockerfile
-    assert "python:3.14-slim@sha256:" in dockerfile
+    assert re.search(
+        r"^FROM debian:trixie-slim@sha256:[0-9a-f]{64}$",
+        dockerfile,
+        re.MULTILINE,
+    )
     assert "ghcr.io/astral-sh/uv:0.10.8@sha256:" in dockerfile
     assert "PYTHON_GIL=0" in dockerfile
     assert "sys._is_gil_enabled()" in dockerfile
