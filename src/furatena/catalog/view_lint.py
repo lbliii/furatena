@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from kida.analysis import check_context_contract
+from kida.lexer import LexerError, tokenize
+from kida.nodes import Const, FromImport, Globals, Imports
+from kida.parser import ParseError, Parser
 
 from furatena.catalog.template_env import (
     build_docs_template_env,
@@ -16,7 +19,7 @@ from furatena.catalog.view_kinds import VIEW_KINDS, ViewKindSpec
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from kida import Environment
+    from kida import Environment, Template
 
     from furatena.catalog.config import DocsConfig
     from furatena.catalog.registry import CatalogRegistry
@@ -38,6 +41,34 @@ def _registered_view_templates(
         if template not in templates:
             templates[template] = None
     return templates
+
+
+def _imported_component_names(template: Template, env: Environment) -> set[str]:
+    """Resolve top-level component imports visible to a view and its inherited blocks."""
+    names: set[str] = set()
+    seen: set[str] = set()
+    while template.name and template.name not in seen and env.loader is not None:
+        seen.add(template.name)
+        deps = template.dependencies()
+        if deps.get("imports"):
+            source, filename = env.loader.get_source(template.name)
+            tree = Parser(tokenize(source), template.name, filename, source).parse()
+            declarations = (
+                node
+                for group in tree.body
+                for node in (group.body if isinstance(group, (Globals, Imports)) else (group,))
+            )
+            for node in declarations:
+                if not isinstance(node, FromImport) or not isinstance(node.template, Const):
+                    continue
+                target = node.template.value
+                if isinstance(target, str):
+                    definitions = env.get_template(target, caller=template.name).list_defs()
+                    names.update(alias or name for name, alias in node.names if name in definitions)
+        if not deps.get("extends"):
+            break
+        template = env.get_template(deps["extends"][0], caller=template.name)
+    return names
 
 
 def check_view_templates(
@@ -79,6 +110,18 @@ def check_view_templates(
             optional=kind_spec.optional_context,
             globals=template_globals,
         )
+        if issues:
+            try:
+                imported = _imported_component_names(template, env)
+            except LexerError, ParseError:
+                # A custom Kida parser extension can make source opaque to this pass.
+                imported = set()
+            except Exception as exc:
+                errors.append(f"{template_name}: failed to inspect template imports ({exc})")
+                imported = set()
+            issues = [
+                issue for issue in issues if issue.code != "K-CTX-001" or issue.path not in imported
+            ]
         for issue in issues:
             message = f"{template_name}: {issue.message}"
             if issue.code == "K-CTX-002":

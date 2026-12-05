@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from chirp.testing.client import TestClient
 
 from furatena.catalog.config import PresentationConfig, load_docs_config
@@ -154,6 +156,60 @@ def test_site_without_templates_renders_every_layout_surface(tmp_path: Path) -> 
     assert "<html" not in vanilla_fragment.text
     assert vanilla_app.theme.stylesheet_hrefs == ("/docs-presentation/vanilla/styles/vanilla.css",)
     assert docs_app.theme.presentation.layout.id == "docs"
+
+
+@pytest.mark.parametrize("skin", ["", "lagoon"])
+def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
+    tmp_path: Path, skin: str
+) -> None:
+    app_root = tmp_path / "app"
+    content = app_root / "content"
+    content.mkdir(parents=True)
+    (content / "_index.md").write_text(
+        "---\ntitle: Welcome\nlayout: home\n---\nWelcome.\n", encoding="utf-8"
+    )
+    (content / "platform.md").write_text(
+        "---\ntitle: Platform overview\nlayout: marketing_page\n---\nTake the tour.\n",
+        encoding="utf-8",
+    )
+    (app_root / "docs.yaml").write_text(
+        "mounts: mounts.yaml\n"
+        "views: {home: views/home.html, marketing_page: views/marketing_page.html}\n"
+        "site:\n  home:\n    cta_primary: {label: Start the tour, href: /platform/}\n"
+        "presentation:\n  layout: docs\n"
+        + ("  skin: lagoon\n  trusted_capabilities: [scripts]\n" if skin else ""),
+        encoding="utf-8",
+    )
+    write_mounts_yaml(app_root / "mounts.yaml", content)
+    assert not (app_root / "theme").exists()
+    assert not (app_root / "templates").exists()
+
+    async def render() -> None:
+        client = TestClient(_app(load_docs_config(app_root / "docs.yaml"), tmp_path).create_app())
+        home = await client.get("/")
+        marketing = await client.get("/platform/")
+        assert home.status == marketing.status == 200
+        assert re.search(
+            r'<a class="fura-marketing-button fura-marketing-button--primary" '
+            r'href="/platform/"[^>]*>Start the tour</a>',
+            home.text,
+        )
+        assert (
+            '<h1 class="fura-marketing-page-hero__title">Platform overview</h1>' in marketing.text
+        )
+
+        for page in (home, marketing):
+            styles = re.findall(r'<link\b(?=[^>]*rel="stylesheet")[^>]*href="(/[^"]+)"', page.text)
+            assert ("/docs-theme/local/styles.css" in styles) == bool(skin)
+            css = []
+            for href in styles:
+                response = await client.get(href)
+                assert response.status == 200, href
+                css.append(response.text)
+            assert any(".fura-marketing-button {" in sheet for sheet in css)
+            assert any(".fura-marketing-page-hero__title {" in sheet for sheet in css)
+
+    asyncio.run(render())
 
 
 def test_both_layouts_pass_existing_typed_view_contract(tmp_path: Path) -> None:

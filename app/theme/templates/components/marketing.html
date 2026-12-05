@@ -1,9 +1,8 @@
 {#
   Furatena-owned marketing primitives.
 
-  These typed components deliberately live in the app theme so a project can
-  shadow one component without forking a view. Callers do not import or depend
-  on Chirp UI macros or styling hooks.
+  The docs layout ships these typed components. A project can override this
+  template to customize its marketing pages.
 #}
 
 {% def marketing_container(max_width: str = "72rem", extra_class: str = "") %}

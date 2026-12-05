@@ -219,6 +219,7 @@ def _assert_workflow_outputs(app_root: Path) -> None:
         "frozen/structure.json",
         "frozen/tools.json",
         "frozen/channels.json",
+        "public/index.html",
         "public/docs/get-started/index.html",
         "public/catalog.json",
         "public/search.json",
@@ -237,6 +238,10 @@ def _assert_workflow_outputs(app_root: Path) -> None:
         raise RuntimeError("packaged workflow did not generate the hashed theme stylesheet")
     if not list((app_root / "public" / "docs-theme" / "fonts").glob("*.woff2")):
         raise RuntimeError("packaged workflow did not copy theme fonts")
+
+    home = (app_root / "public" / "index.html").read_text(encoding="utf-8")
+    if 'class="fura-marketing-button fura-marketing-button--primary"' not in home:
+        raise RuntimeError("packaged docs home did not render its Kida marketing CTA")
 
     page = (app_root / "public" / "docs" / "get-started" / "index.html").read_text(encoding="utf-8")
     if "Get started" not in page:
