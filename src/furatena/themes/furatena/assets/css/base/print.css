@@ -1,96 +1,193 @@
 /**
- * Bengal SSG Default Theme
- * Print Styles
+ * Furatena print sheet.
  *
- * Optimized styles for printing pages.
- * Removes interactive elements, optimizes colors, and improves readability.
+ * Hides shell chrome and interactive controls only. Authored article
+ * headers, footers, nav, and text links stay. [hidden], dropdown menus,
+ * and inert tab panels stay concealed. Link labels remain the visible
+ * text (no per-anchor URL suffix and no running pseudo title); the
+ * generated [data-fura-print-notes] footer carries the doc title, the
+ * canonical link, and the ordered unique destinations.
  */
 
 @media print {
-  /* ============================================
-     GLOBAL PRINT SETTINGS
-     ============================================ */
+  html {
+    color-scheme: light;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    background: #fff !important;
+    color: #111c24 !important;
+    /* Light-theme ink and paper, including forced dark and OLED. */
+    --chirpui-bg: #ffffff !important;
+    --chirpui-bg-subtle: #f4f1eb !important;
+    --chirpui-surface: #ffffff !important;
+    --chirpui-surface-alt: #f4f1eb !important;
+    --chirpui-text: #111c24 !important;
+    --chirpui-text-muted: #333f49 !important;
+    --chirpui-border: #c5cdc8 !important;
+    --chirpui-border-subtle: #d5ddd8 !important;
+    --chirpui-on-accent: #111c24 !important;
+    --color-text-primary: #111c24 !important;
+    --color-text-secondary: #333f49 !important;
+    --color-text-tertiary: #333f49 !important;
+    --color-text-muted: #333f49 !important;
+    --color-text-link: #111c24 !important;
+    --color-text-link-hover: #111c24 !important;
+    --color-bg-primary: #ffffff !important;
+    --color-bg-secondary: #f4f1eb !important;
+    --color-bg-tertiary: #f4f1eb !important;
+    --color-bg-elevated: #ffffff !important;
+    --color-surface: #ffffff !important;
+    --color-border: #c5cdc8 !important;
+    --color-border-light: #d5ddd8 !important;
+    --color-bg-code: #f3f6f4 !important;
+    --color-code-text: #111c24 !important;
+  }
 
   *,
   *::before,
   *::after {
-    /* Remove shadows and transitions for print */
     box-shadow: none !important;
     text-shadow: none !important;
     transition: none !important;
     animation: none !important;
   }
 
-  body {
-    /* Use black text on white background */
-    background: white !important;
-    color: black !important;
-    font-size: 12pt;
-    line-height: 1.5;
+  html,
+  body,
+  #page-root,
+  .chirpui-page-fill,
+  main,
+  #main {
+    height: auto !important;
+    min-height: 0 !important;
+    background: #fff !important;
+    color: #111c24 !important;
+    background-image: none !important;
   }
 
-  /* ============================================
-     HIDE INTERACTIVE & NAVIGATION ELEMENTS
-     ============================================ */
+  body {
+    font-size: 12pt;
+    line-height: 1.45;
+    break-after: auto;
+  }
 
-  /* Navigation and controls */
-  header,
-  nav,
-  .site-header,
-  .docs-nav,
+  /* Dark legible descendants on a white sheet. Later rules restore
+     table, code, and card fills. */
+  body :where(*) {
+    color: #111c24 !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    filter: none !important;
+  }
+
+  html[data-theme="dark"],
+  html[data-theme="oled"],
+  html[data-theme="dark"] body,
+  html[data-theme="oled"] body {
+    background: #fff !important;
+    color: #111c24 !important;
+    color-scheme: light;
+  }
+
+  /* Shell chrome and interactive controls. Not header/footer/nav. */
+  .chirp-theme-shell__header,
+  .header-appshell,
+  .fura-shell-nav,
+  .chirp-theme-shell__nav,
+  .chirp-theme-shell__desktop-nav,
+  .chirp-theme-shell__actions,
+  .chirp-theme-shell__mobile-nav,
+  .chirp-theme-shell__mobile-toggle,
+  .chirp-theme-shell__mobile-backdrop,
+  .chirp-theme-shell__mobile-panel,
+  .nav-search-trigger,
+  [data-fura-shell-mega],
+  .chirp-theme-docs-layout__main:has(article.prose h1) > .chirp-theme-docs-layout__hero,
+  .chirp-theme-docs-layout__main > .page-navigation,
+  #fura-agent-discovery, #chirp-debug, #chirp-htmx-debug-toasts,
+  [data-fura-notifications],
+  .chirp-theme-docs-layout__sidebar,
+  #docs-sidebar,
+  [data-fura-docs="docs-nav"],
+  .chirp-theme-doc-catalog,
+  .chirpui-filter-rail,
+  .chirp-theme-doc-catalog-rail,
+  .chirp-theme-docs-layout__toc,
+  #toc-panel,
+  [data-fura-docs="toc"],
   .toc-sidebar,
-  .mobile-nav,
+  .chirp-theme-doc-toc,
+  .docs-sidebar-toggle,
+  .docs-sidebar-overlay,
+  .skip-link,
+  .chirpui-breadcrumbs,
   .breadcrumbs,
-  footer,
-  .site-footer,
-
-  /* Interactive elements */
-  button,
-  .button,
-  .button,
-  #back-to-top,
-  #reading-progress,
-  .header-anchor-link,
-  .code-copy-button,
-  .search-input-wrapper,
-  .pagination,
-  .tags,
-  .related-posts,
-
-  /* Overlays and modals */
-  .lightbox-overlay,
-  .search-overlay,
-  .modal,
-  .overlay,
-
-  /* Skip to content */
-  .skip-to-content {
+  [data-chirp-page-actions],
+  .chirp-theme-page-actions,
+  .chirpui-hero__actions,
+  .chirpui-pagination, .code-header, .code-block-wrapper__header,
+  #search-modal,
+  .search-modal,
+  [data-fura-author-chrome],
+  .fura-author-chrome,
+  .fura-pr-preview-banner,
+  button {
     display: none !important;
   }
 
-  /* ============================================
-     LAYOUT & STRUCTURE
-     ============================================ */
-
-  .docs-layout {
+  /* Only documentation tab panels and labels expand in print. Nested
+     hidden content, closed disclosure bodies and action menus remain private. */
+  [hidden]:not(fura-doc-tabs > .fura-tab-panels > .fura-tab-panel,
+    fura-doc-tabs > .fura-tab-panels > .fura-tab-panel > .fura-tab-panel__label),
+  [inert], [data-print-hidden], .print-hidden, [role="menu"],
+  details:not([open]) > :not(summary),
+  .chirpui-dropdown__menu, .chirp-theme-shell__nav-dropdown-menu,
+  .chirpui-popover__panel, .chirp-theme-page-actions__menu {
+    display: none !important;
+  }
+  details:not([open])::details-content {
+    content-visibility: hidden !important;
+  }
+  fura-doc-tabs > .fura-tab-panels > .fura-tab-panel[hidden]:not([inert], [data-print-hidden]),
+  fura-doc-tabs > .fura-tab-panels > .fura-tab-panel > .fura-tab-panel__label[hidden] {
     display: block !important;
-    grid-template-columns: none !important;
   }
 
-  .docs-content {
-    max-width: 100% !important;
-    padding: 0 !important;
+  .chirp-theme-docs-layout,
+  .docs-layout,
+  .chirp-theme-docs-layout__main,
+  #page-content,
+  .chirp-theme-page,
+  .chirp-theme-home,
+  .fura-marketing-stack,
+  .fura-marketing-cluster {
+    display: block !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    break-after: auto;
   }
 
+  .chirp-theme-docs-layout__article,
+  .chirp-theme-docs-layout__content,
+  .chirp-theme-page__article,
+  .docs-content,
   .prose,
-  .content,
+  .fura-marketing-container,
   article {
-    max-width: 100% !important;
+    max-width: none !important;
+    width: auto !important;
+    margin-inline: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
 
-  /* ============================================
-     TYPOGRAPHY
-     ============================================ */
+  .fura-marketing-page-hero,
+  .chirp-theme-page__header,
+  .chirp-theme-home__explore {
+    display: block !important;
+  }
 
   h1,
   h2,
@@ -98,30 +195,32 @@
   h4,
   h5,
   h6 {
-    color: black !important;
-    page-break-after: avoid;
+    color: #111c24 !important;
+    break-inside: avoid;
+    break-after: avoid;
     page-break-inside: avoid;
+    page-break-after: avoid;
   }
 
   h1 {
-    font-size: 24pt;
+    font-size: 22pt !important;
     margin-top: 0;
   }
 
   h2 {
-    font-size: 18pt;
+    font-size: 16pt !important;
     border-bottom: 1pt solid #ccc;
-    padding-bottom: 0.25em;
+    padding-bottom: 0.2em;
   }
 
   h3 {
-    font-size: 14pt;
+    font-size: 13pt !important;
   }
 
   h4,
   h5,
   h6 {
-    font-size: 12pt;
+    font-size: 12pt !important;
   }
 
   p {
@@ -129,86 +228,97 @@
     widows: 3;
   }
 
-  /* ============================================
-     LINKS
-     ============================================ */
+  caption,
+  figcaption {
+    break-inside: avoid;
+    break-before: avoid;
+    page-break-inside: avoid;
+    page-break-before: avoid;
+    font-size: 9pt;
+    font-style: italic;
+    color: #333f49 !important;
+  }
 
-  a {
-    color: black !important;
+  a,
+  a:visited {
+    color: #111c24 !important;
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
+    overflow-wrap: anywhere;
+  }
+
+  .fura-marketing-button {
+    display: inline !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #111c24 !important;
     text-decoration: underline;
   }
 
-  /* Show URLs after links in content */
-  .prose a[href^="http"]:after,
-  .content a[href^="http"]:after,
-  article a[href^="http"]:after {
-    content: " (" attr(href) ")";
-    font-size: 0.9em;
-    color: #666 !important;
+  pre,
+  code,
+  kbd,
+  samp {
+    background-color: #f3f6f4 !important;
+    color: #111c24 !important;
+    border-color: #c5cdc8 !important;
+    overflow-wrap: anywhere !important;
+    word-wrap: break-word !important;
   }
-
-  /* Don't show URLs for anchor links */
-  a[href^="#"]:after {
-    content: "";
-  }
-
-  /* ============================================
-     CODE BLOCKS
-     ============================================ */
 
   pre,
-  code {
-    background: #f5f5f5 !important;
-    color: black !important;
-    border: 1pt solid #ccc !important;
-    page-break-inside: avoid;
+  pre code {
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
   }
 
   pre {
-    white-space: pre-wrap !important;
-    word-wrap: break-word !important;
-    padding: 10pt !important;
-    font-size: 10pt;
+    padding: 8pt !important;
+    font-size: 9pt;
     line-height: 1.4;
+    border: 1pt solid #c5cdc8 !important;
   }
 
-  code {
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 10pt;
-    padding: 2pt 4pt;
+  :where(p, li, dd, td, th) code {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    border: 0 !important;
+    padding: 0 0.15em;
+    font-size: 0.92em;
   }
-
-  .code-header {
-    display: none !important;
-  }
-
-  /* ============================================
-     ADMONITIONS / CALLOUTS
-     ============================================ */
 
   .chirpui-callout,
-  .callout {
-    background: white !important;
-    border: 1pt solid #ccc !important;
-    padding: 10pt !important;
-    page-break-inside: avoid;
+  .chirp-theme-directive-admonition,
+  .fura-marketing-surface,
+  .chirp-theme-reference-card,
+  .chirpui-resource-card,
+  .chirp-theme-page-nav-card,
+  .chirp-theme-home__metric-card,
+  .chirp-theme-home__outcome-card,
+  .chirp-theme-home__source-card {
+    background-color: #fff !important;
+    color: #111c24 !important;
+    border: 1pt solid #c5cdc8 !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
   }
 
-  .chirpui-callout__title,
-  .callout-title {
-    color: black !important;
+  .chirpui-callout__title {
+    break-after: avoid;
+    page-break-after: avoid;
     font-weight: bold;
   }
 
-  /* ============================================
-     TABLES
-     ============================================ */
-
   table {
-    border-collapse: collapse !important;
-    border: 1pt solid #ccc !important;
-    page-break-inside: avoid;
     width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    border: 1pt solid #c5cdc8 !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
   }
 
   thead {
@@ -219,110 +329,129 @@
     display: table-footer-group;
   }
 
-  th,
-  td {
-    border: 1pt solid #ccc !important;
-    padding: 6pt !important;
-    background: white !important;
-    color: black !important;
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
-  th {
+  th,
+  td {
+    border: 1pt solid #c5cdc8 !important;
+    padding: 4pt 6pt !important;
+    color: #111c24 !important;
+    overflow-wrap: anywhere;
+    word-wrap: break-word;
+    background-color: #fff !important;
+  }
+
+  thead :where(th, td) {
+    background-color: #e4ddd2 !important;
     font-weight: bold;
   }
 
-  /* ============================================
-     IMAGES & FIGURES
-     ============================================ */
+  tbody tr:nth-child(even) > :where(th, td) {
+    background-color: #f4f1eb !important;
+  }
 
-  img {
+  tbody tr:nth-child(odd) > :where(th, td):first-child {
+    background-color: #e7f0ea !important;
+  }
+
+  tbody tr:nth-child(even) > :where(th, td):first-child {
+    background-color: #dce8e1 !important;
+  }
+
+  ul,
+  ol {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
     max-width: 100% !important;
+  }
+
+  article img {
+    width: auto !important;
+    max-height: 9cm !important;
+    object-fit: contain;
+    height: auto !important;
+    break-inside: avoid;
     page-break-inside: avoid;
   }
 
   figure {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    max-width: 100% !important;
+  }
+
+  /*
+    Print-only footer. JS injects the title, canonical link, and an
+    ordered list of unique destinations. The lifecycle removes it after printing.
+  */
+  [data-fura-print-notes] {
+    display: block !important;
+    margin-top: 16pt;
+    padding-top: 8pt;
+    border-top: 1pt solid #c5cdc8;
+    background: #fff !important;
+    background-image: none !important;
+    color: #111c24 !important;
+    font-size: 9pt;
+    line-height: 1.4;
+    break-before: auto;
+    break-inside: auto;
+    page-break-before: auto;
+    page-break-inside: auto;
+  }
+
+  [data-fura-print-notes]:empty {
+    display: none !important;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-fura-print-notes] > :first-child {
+    font-weight: bold;
+    font-size: 10pt !important;
+  }
+
+  [data-fura-print-notes] a,
+  [data-fura-print-notes] a:visited {
+    color: #111c24 !important;
+    overflow-wrap: anywhere;
+    word-wrap: break-word;
+  }
+
+  [data-fura-print-notes] :where(ol, ul) {
+    display: block !important;
+    margin: 0.4em 0 0;
+    padding-inline-start: 1.5em;
+    list-style: decimal;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  [data-fura-print-notes] li {
+    break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  figcaption {
-    font-size: 10pt;
-    font-style: italic;
-    color: #666 !important;
+  .chirp-theme-home__hero::before, .chirp-theme-home__hero::after,
+  .fura-marketing-page-hero::before, .fura-marketing-page-hero::after {
+    content: none !important;
   }
 
-  /* ============================================
-     LISTS
-     ============================================ */
-
-  ul,
-  ol {
-    page-break-inside: avoid;
-  }
-
-  li {
-    page-break-inside: avoid;
-  }
-
-  /* ============================================
-     CARDS
-     ============================================ */
-
-  .card,
-  .feature-card,
-  .callout-card {
-    background: white !important;
-    border: 1pt solid #ccc !important;
-    box-shadow: none !important;
-    page-break-inside: avoid;
-    padding: 10pt !important;
-  }
-
-  /* ============================================
-     PAGE BREAKS
-     ============================================ */
-
-  /* Break before major sections */
-  .page-break-before,
-  section.break-before {
-    page-break-before: always;
-  }
-
-  /* Avoid breaking inside */
-  .page-break-avoid,
-  blockquote {
-    page-break-inside: avoid;
-  }
-
-  /* ============================================
-     METADATA & HEADERS
-     ============================================ */
-
-  /* Add page header with document title */
   @page {
     margin: 2cm;
 
     @top-right {
       content: counter(page);
     }
-  }
-
-  /* ============================================
-     UTILITIES
-     ============================================ */
-
-  /* Hide print-hidden elements */
-  .print-hidden,
-  [aria-hidden="true"] {
-    display: none !important;
-  }
-
-  /* Show print-only elements */
-  .print-only {
-    display: block !important;
-  }
-
-  /* Optimize spacing */
-  .prose>*+* {
-    margin-top: 12pt;
   }
 }

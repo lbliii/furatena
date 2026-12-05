@@ -110,7 +110,7 @@ def test_pdf_proof_fixture_and_workflow_cover_both_rendering_heads() -> None:
         encoding="utf-8"
     )
     workflow = (root / ".github/workflows/pdf-proof.yml").read_text(encoding="utf-8")
-    print_runtime = (root / "src/furatena/themes/lagoon/js/docs-enhance.js").read_text(
+    print_runtime = (root / "src/furatena/catalog/_templates/partials/print_publication.html").read_text(
         encoding="utf-8"
     )
     baseline = json.loads((root / "config/pdf-proof-baseline.json").read_text(encoding="utf-8"))
@@ -128,6 +128,7 @@ def test_pdf_proof_fixture_and_workflow_cover_both_rendering_heads() -> None:
         "src/furatena/catalog/render.py",
         "src/furatena/themes/**",
         "scripts/pdf_proof.py",
+        "scripts/print_matrix.py",
     ):
         assert rendering_input in workflow
     assert '"src/**"' not in workflow

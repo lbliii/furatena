@@ -1,0 +1,249 @@
+"""Print representative live and static publications and compare their evidence."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+from pypdf import PdfReader
+
+from furatena.catalog.pdf_proof import inspect_pdf
+
+GRAYSCALE_CSS = (
+    "@layer tokens { html.pdf-proof-grayscale, html.pdf-proof-grayscale body { "
+    "background: white !important; } "
+    "html.pdf-proof-grayscale *, html.pdf-proof-grayscale *::before, "
+    "html.pdf-proof-grayscale *::after { color: #222 !important; "
+    "border-color: #999 !important; background-color: transparent !important; "
+    "background-image: none !important; "
+    "box-shadow: none !important; text-shadow: none !important; } "
+    "html.pdf-proof-grayscale pre, html.pdf-proof-grayscale code, "
+    "html.pdf-proof-grayscale :is(th, td, table) { background: #eee !important; } "
+    "html.pdf-proof-grayscale :is(img, svg, canvas) { filter: grayscale(1) !important; } }"
+)
+
+ROUTES = {
+    "operations": "/docs/reference/integrator-operations/",
+    "long-code": "/proof/pdf-stress/",
+    "directives": "/docs/authoring/directives/",
+    "marketing": "/shared/",
+    "cli-reference": "/docs/reference/cli/",
+}
+PROFILES = (
+    ("letter-color-dark", "Letter", True, "dark"),
+    ("a4-no-background-oled", "A4", False, "oled"),
+    ("letter-grayscale", "Letter", True, "light"),
+)
+
+
+def _compact(text: str) -> str:
+    return "".join(text.split()).replace("\u00ad", "")
+
+
+def browser_matrix(
+    live_origin: str, static_origin: str, output: Path, source_revision: str
+) -> list[dict[str, Any]]:
+    records = []
+    live_content = {}
+    with sync_playwright() as api:
+        browser = api.chromium.launch()
+        try:
+            for scope, origin in (("live", live_origin), ("static", static_origin)):
+                page = browser.new_page(viewport={"width": 650, "height": 970})
+                page.set_default_timeout(15000)
+                page.route("https://**/*", lambda route: route.abort())
+                for name, path in ROUTES.items():
+                    response = page.goto(origin + path, wait_until="load")
+                    if not response or response.status != 200:
+                        raise RuntimeError(f"{scope} fixture unavailable: {path}")
+                    page.evaluate("document.fonts.ready")
+                    page.add_style_tag(content=GRAYSCALE_CSS)
+                    for profile, paper, background, theme in PROFILES:
+                        records.append(
+                            _print_fixture(
+                                page,
+                                scope,
+                                output,
+                                name,
+                                path,
+                                profile,
+                                paper,
+                                background,
+                                theme,
+                                source_revision,
+                                live_content,
+                                browser.version,
+                            )
+                        )
+                page.close()
+        finally:
+            browser.close()
+    return records
+
+
+def _print_fixture(
+    page,
+    scope,
+    output,
+    name,
+    path,
+    profile,
+    paper,
+    background,
+    theme,
+    source_revision,
+    live_content,
+    browser_version,
+):
+    page.emulate_media(media="print", color_scheme="dark" if theme != "light" else "light")
+    page.evaluate("theme => { document.documentElement.dataset.theme=theme; }", theme)
+    page.evaluate(
+        "gray => document.documentElement.classList.toggle('pdf-proof-grayscale', gray)",
+        profile == "letter-grayscale",
+    )
+    page.evaluate("dispatchEvent(new Event('beforeprint'))")
+    evidence = page.evaluate("""() => {
+        const root = document.querySelector('#page-root article.prose') || document.querySelector('#page-content');
+        const notes = document.querySelector('[data-fura-print-notes]');
+        const tables = Array.from(root.querySelectorAll('table'));
+        const gutter=tables[0]?.querySelector('tbody td');
+        const right = root.getBoundingClientRect().right;
+        return {headings:[...root.querySelectorAll('h1,h2,h3')].filter(e=>e.checkVisibility()).map(e=>e.innerText.trim()).filter(Boolean),
+          body:(root.querySelector('.docs-content') || root).innerText,
+          canonical:notes?.querySelector('a')?.href,title:notes?.querySelector('strong')?.textContent,
+          sources:[...notes.querySelectorAll('ol a')].map(a=>a.href),
+          tables:tables.length,overflow:tables.filter(e=>e.getBoundingClientRect().right>right+1 || e.scrollWidth>e.clientWidth+2).length,
+          gutter:gutter && [getComputedStyle(gutter).color,getComputedStyle(gutter).backgroundColor],
+          paper:getComputedStyle(document.body).backgroundColor};
+    }""")
+    out_dir = output / "matrix" / scope / profile
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pdf = out_dir / f"{name}.pdf"
+    page.pdf(
+        path=str(pdf),
+        format=paper,
+        print_background=background,
+        tagged=True,
+        outline=True,
+    )
+    record = inspect_pdf(
+        pdf,
+        raster_dir=out_dir / name,
+        require_tagged=True,
+        require_outline=True,
+        require_annotations=True,
+    )
+    reader = PdfReader(pdf)
+    pages = [p.extract_text() or "" for p in reader.pages]
+    extracted = _compact(" ".join(pages)).lower()
+    diagnostics = record["diagnostics"]
+
+    def check(condition: bool, rule: str, detail: str) -> None:
+        if not condition:
+            diagnostics.append({"rule": rule, "message": detail})
+
+    check(
+        bool(evidence["headings"]),
+        "print.content",
+        "no authored headings in fixture",
+    )
+    heading_matches = [h for h in evidence["headings"] if _compact(h).lower() in extracted]
+    check(
+        len(heading_matches) == len(evidence["headings"]),
+        "print.searchable",
+        f"missing searchable headings: {set(evidence['headings']) - set(heading_matches)}",
+    )
+    check(
+        urlsplit(evidence["canonical"]).path == path
+        and _compact(evidence["canonical"]).lower() in extracted,
+        "print.provenance",
+        "missing canonical source in physical PDF",
+    )
+    check(
+        evidence["canonical"] in record["annotation_urls"],
+        "print.canonical-link",
+        "printed canonical must be clickable",
+    )
+    check(
+        evidence["paper"] in {"rgb(255, 255, 255)", "white"},
+        "print.paper",
+        str(evidence["paper"]),
+    )
+    check(
+        not evidence["overflow"],
+        "print.table-overflow",
+        f"{evidence['overflow']} clipped tables",
+    )
+    if name == "operations":
+        check(
+            evidence["tables"] == 10,
+            "print.table-count",
+            str(evidence["tables"]),
+        )
+        ink, bg = evidence["gutter"]
+        check(
+            ink != bg and bg != "rgba(0, 0, 0, 0)",
+            "print.table-gutter",
+            str([ink, bg]),
+        )
+    if name == "long-code":
+        for url in (
+            "https://example.com/reference",
+            "https://example.com/already-visible",
+        ):
+            check(
+                extracted.count(url) == 1 and url in record["annotation_urls"],
+                "print.unique-external",
+                url,
+            )
+        check(
+            "abcdefghijklmnopqrstuvwxyz0123456789_end" in extracted,
+            "print.code",
+            "missing end of long identifier",
+        )
+    check(
+        page.locator("[data-fura-print-notes]").count() == 0
+        and page.locator("html").get_attribute("data-theme") == theme,
+        "print.lifecycle",
+        "print DOM or theme did not recover",
+    )
+    body = " ".join(evidence.pop("body").split())
+    content_hash = hashlib.sha256(body.encode()).hexdigest()
+    key = (name, profile)
+    if scope == "live":
+        live_content[key] = content_hash
+    else:
+        check(
+            live_content[key] == content_hash,
+            "print.head-parity",
+            "source and frozen authored text differs",
+        )
+    w, h = [
+        float(v)
+        for v in (
+            reader.pages[0].mediabox.width,
+            reader.pages[0].mediabox.height,
+        )
+    ]
+    expected = (612, 792) if paper == "Letter" else (595, 842)
+    check(
+        abs(expected[0] - w) < 2 and abs(expected[1] - h) < 2,
+        "print.paper-size",
+        str([w, h]),
+    )
+    record.update(
+        head="browser",
+        scope=scope,
+        profile=profile,
+        fixture=name,
+        route=path,
+        source_revision=source_revision,
+        browser=browser_version,
+        paper_points=[w, h],
+        publication=evidence,
+        authored_text_sha256=content_hash,
+    )
+    return record

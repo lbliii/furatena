@@ -6,18 +6,23 @@ from __future__ import annotations
 import argparse
 import contextlib
 import functools
+import io
 import json
-import socketserver
+import os
+import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Iterator, Mapping
-from http.server import SimpleHTTPRequestHandler
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
+from pypdf import PdfReader
 
 from furatena.catalog.pdf_proof import apply_baseline, inspect_pdf, write_report
 
@@ -31,6 +36,11 @@ def main() -> int:
     parser.add_argument("--app-root", type=Path, default=Path("app"))
     parser.add_argument("--site-root", type=Path)
     parser.add_argument("--browser-url", default="")
+    parser.add_argument(
+        "--browser-matrix",
+        action="store_true",
+        help="compare live source and rebuilt static fixtures",
+    )
     parser.add_argument("--route", default="/proof/pdf-stress/")
     parser.add_argument("--collection", default="proof")
     parser.add_argument("--output", type=Path, default=Path("pdf-proof/artifacts"))
@@ -39,6 +49,8 @@ def main() -> int:
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
 
+    if args.browser_matrix and (not args.site_root or args.browser_url or args.hosted_only):
+        parser.error("--browser-matrix requires a local --site-root and --app-root")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, Any]] = []
@@ -57,6 +69,15 @@ def main() -> int:
     elif args.site_root:
         with _site_server(args.site_root.resolve()) as origin:
             records.extend(_browser_records(f"{origin}{args.route}", output, scope="local"))
+            if args.browser_matrix:
+                from print_matrix import browser_matrix
+
+                revision = subprocess.check_output(
+                    ["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[1], text=True
+                ).strip()
+                with _live_server(args.app_root.resolve(), output) as live_origin:
+                    records.extend(browser_matrix(live_origin, origin, output, revision))
+                    _verify_print_navigation(live_origin, origin)
     else:
         parser.error("provide --site-root or --browser-url")
 
@@ -271,7 +292,7 @@ def _print_state(page: Any) -> dict[str, Any]:
 @contextlib.contextmanager
 def _site_server(root: Path) -> Iterator[str]:
     handler = functools.partial(SimpleHTTPRequestHandler, directory=str(root))
-    with socketserver.TCPServer(("127.0.0.1", 0), handler) as server:
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         server.daemon_threads = True
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -281,6 +302,182 @@ def _site_server(root: Path) -> Iterator[str]:
         finally:
             server.shutdown()
             thread.join(timeout=5)
+
+
+def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
+    # Retain a reference to the old outlet across a real soft navigation to
+    # detect generated state even after it has been detached from the document.
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            for origin, boosted in ((live_origin, True), (static_origin, False)):
+                page = browser.new_page()
+                page.set_default_timeout(10000)
+                page.route("https://**/*", lambda route: route.abort())
+                page.goto(origin + "/proof/pdf-stress/", wait_until="load")
+                page.wait_for_function("Boolean(window.FuraDocs?.enhance)")
+                _verify_scoped_print_styles(page)
+                original = _begin_print_probe(page)
+                page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+                assert _probe_state(page) == original, "cancel changed the authored DOM or theme"
+                _begin_print_probe(page)
+                link = page.locator('article a[href="/docs/"]').first
+                if boosted:
+                    page.evaluate("""document.addEventListener('htmx:configRequest', event => {
+                        if (event.detail.path === '/docs/') {
+                            window.printProbe.request = event.detail.headers['HX-Request'];
+                        }
+                    })""")
+                    link.evaluate("a => { setTimeout(() => a.click(), 0); }")
+                    page.wait_for_function("!window.printProbe.article.isConnected")
+                    assert page.evaluate("window.printProbe.request") == "true"
+                    assert _probe_state(page) == original, "boosted navigation retained print state"
+                else:
+                    # Static delivery also works with an ordinary document navigation.
+                    page.evaluate("""addEventListener('pagehide', () => {
+                        const {article, link} = window.printProbe;
+                        sessionStorage.setItem('printedPageExit', JSON.stringify({
+                            theme: document.documentElement.dataset.theme, href: link.getAttribute('href'),
+                            label: link.textContent, footer: article.querySelectorAll('[data-fura-print-notes]').length
+                        }));
+                    }, {once: true})""")
+                    link.evaluate("a => location.assign(a.href)")
+                    page.wait_for_function("location.pathname === '/docs/'")
+                    assert page.evaluate("typeof window.printProbe === 'undefined'")
+                    assert page.locator("[data-fura-print-notes]").count() == 0
+                page.close()
+        finally:
+            browser.close()
+
+
+def _verify_scoped_print_styles(page: Page) -> None:
+    # Third-party themes can use normal semantic elements inside publications.
+    # Exercise those against the actual bundled stylesheet and enhancements.
+    page.locator("#page-content").evaluate("""root => {
+        const sample = document.createElement('article');
+        sample.id = 'proof-theme-extension';
+        sample.innerHTML = `
+          <header>Authored introduction</header><nav>Authored contents</nav>
+          <ul><li>First item</li></ul><ol><li>Numbered item</li></ol>
+          <table><tbody><tr><td>Data</td></tr></tbody></table>
+          <footer>Authored credits</footer>
+          <div role="tabpanel" hidden><a href="https://hidden.example/inactive">FURAPRIVATETAB429</a></div>
+          <div role="menu" hidden><a href="https://hidden.example/menu">FURAPRIVATEMENU429</a></div>
+          <details><summary>Optional detail</summary><a href="https://hidden.example/closed">FURAPRIVATECLOSED429</a></details>
+          <details open><summary>Expanded detail</summary><span>Open text</span></details>
+          <fura-doc-tabs><div class="fura-tab-panels">
+            <section class="fura-tab-panel">Public tab one</section>
+            <section class="fura-tab-panel" hidden>PUBLICSECONDTAB429
+              <span hidden>FURAPRIVATENESTED429</span>
+            </section>
+          </div></fura-doc-tabs>`;
+        (root.querySelector('article.prose') || root).append(sample);
+    }""")
+    page.emulate_media(media="print")
+    samples = page.locator("#proof-theme-extension")
+    for selector in ("header", "footer", "nav", "ul", "ol", "table", "details[open] span"):
+        assert samples.locator(selector).is_visible(), f"print hid authored {selector}"
+    for selector in ("ul", "ol", "table"):
+        assert samples.locator(selector).evaluate("e => getComputedStyle(e).breakInside") == "auto"
+    page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+    assert page.locator('[data-fura-print-notes] a[href*="hidden.example"]').count() == 0
+    assert samples.locator('[role="tabpanel"] a').is_hidden()
+    assert samples.locator('[role="menu"] a').is_hidden()
+    assert samples.locator("details:not([open]) a").is_hidden()
+    pdf = PdfReader(io.BytesIO(page.pdf(format="Letter")))
+    printed = "".join(sheet.extract_text() for sheet in pdf.pages)
+    assert "PUBLICSECONDTAB429" in printed
+    assert "FURAPRIVATE" not in printed, "a hidden control or disclosure entered the PDF"
+    page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    samples.evaluate("e => e.remove()")
+    page.emulate_media(media="screen")
+
+
+def _probe_state(page: Page) -> dict[str, Any]:
+    return page.evaluate("""() => {
+        const {article, link} = window.printProbe;
+        return {theme: document.documentElement.dataset.theme,
+                href: link.getAttribute('href'), label: link.textContent,
+                footer: article.querySelectorAll('[data-fura-print-notes]').length};
+    }""")
+
+
+def _begin_print_probe(page: Page) -> dict[str, Any]:
+    page.evaluate("""() => {
+        const article = document.querySelector('#page-root article.prose');
+        const link = article.querySelector('a[href*="utm_source="]');
+        window.printProbe = {article, link};
+        document.documentElement.dataset.theme = 'oled';
+    }""")
+    original = _probe_state(page)
+    page.evaluate("""() => {
+        window.dispatchEvent(new Event('beforeprint'));
+        window.dispatchEvent(new Event('beforeprint'));
+    }""")
+    notes = page.locator("[data-fura-print-notes]")
+    assert notes.count() == 1, "re-entrant printing must generate one publication footer"
+    assert notes.locator("strong").inner_text() == page.title()
+    assert notes.locator('a[href="https://example.com/reference"]').count() == 1
+    assert notes.locator('a[href="https://example.com/already-visible"]').count() == 0
+    assert "utm_" not in _probe_state(page)["href"]
+    return original
+
+
+@contextlib.contextmanager
+def _live_server(app_root: Path, output: Path) -> Iterator[str]:
+    with socket.socket() as port_probe:
+        port_probe.bind(("127.0.0.1", 0))
+        port = port_probe.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    env = dict(os.environ, FURA_APP_ROOT=str(app_root), FURA_BASE_URL="http://127.0.0.1")
+    env.pop("FURA_FROZEN_DIR", None)
+    with (output / "live-server.log").open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "furatena.cli.main",
+                "--app-root",
+                str(app_root),
+                "serve",
+                "--author",
+                "--no-autodoc",
+                "--workers",
+                "1",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+            ],
+            env=env,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError(
+                        f"live PDF proof server exited with {process.returncode}; see {log.name}"
+                    )
+                try:
+                    with urllib.request.urlopen(
+                        origin + "/proof/pdf-stress/", timeout=2
+                    ) as response:
+                        if response.status == 200:
+                            break
+                except OSError, urllib.error.URLError:
+                    time.sleep(0.2)
+            else:
+                raise TimeoutError(f"live PDF proof server did not start; see {log.name}")
+            yield origin
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
 
 
 def _load_baseline(path: Path) -> Mapping[str, Any]:

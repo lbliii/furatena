@@ -428,7 +428,7 @@ ci-pdf-proof:
 	FURA_FROZEN_DIR="$(PWD)/$(PDF_PROOF_RESULTS)/frozen" \
 		$(UV_RUN) python scripts/pdf_proof.py \
 		--app-root app \
-		--site-root "$(PDF_PROOF_RESULTS)/site" \
+		--browser-matrix --site-root "$(PDF_PROOF_RESULTS)/site" \
 		--output "$(PDF_PROOF_RESULTS)/artifacts" \
 		--baseline config/pdf-proof-baseline.json
 

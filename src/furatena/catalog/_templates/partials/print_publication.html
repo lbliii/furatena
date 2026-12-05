@@ -1,0 +1,100 @@
+<script nonce="{{ csp_nonce() }}">
+(function () {
+  'use strict';
+
+  var printState = null;
+
+  function cleanPrintUrl(raw) {
+    if (!raw) return null;
+    var url;
+    try {
+      url = new URL(raw, document.baseURI);
+    } catch (_err) {
+      return null;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    Array.from(url.searchParams.keys()).forEach(function (key) {
+      if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
+    });
+    return url;
+  }
+
+  function preparePrintPublication() {
+    if (printState) return;
+    // Prefer the authored prose. Marketing pages use articles for individual cards.
+    var article = document.querySelector('#page-root article.prose') ||
+      document.getElementById('page-content') || document.getElementById('page-root') ||
+      document.querySelector('main, article');
+    if (!article) return;
+    var root = document.documentElement;
+    var canonical = cleanPrintUrl(document.querySelector('link[rel="canonical"]')?.href) || cleanPrintUrl(location.href);
+    if (!canonical) return;
+    var footer = document.createElement('footer');
+    footer.dataset.furaPrintNotes = '';
+    var title = document.createElement('strong');
+    title.textContent = document.title;
+    var source = document.createElement('a');
+    source.href = canonical.href;
+    source.textContent = canonical.href;
+    footer.append(title, document.createElement('br'), source);
+    printState = { theme: root.getAttribute('data-theme'), links: [], footer: footer };
+    root.setAttribute('data-theme', 'light');
+
+    var external = new Set();
+    var visibleUrls = new Set([canonical.href]);
+    article.querySelectorAll('a[href]').forEach(function (link) {
+      if (link.closest('[hidden]:not(fura-doc-tabs > .fura-tab-panels > .fura-tab-panel), [inert], [aria-hidden="true"], [role="menu"], details:not([open]) > :not(summary), [data-print-hidden], .print-hidden') ||
+          (!link.getClientRects().length || getComputedStyle(link).visibility !== 'visible')) return;
+      var original = link.getAttribute('href');
+      var url = cleanPrintUrl(original);
+      if (!url) return;
+      var originalUrl = new URL(original, document.baseURI);
+      var label = link.childNodes.length === 1 && link.firstChild.nodeType === Node.TEXT_NODE ? link.firstChild : null;
+      var visibleUrl = label && (label.data.trim() === originalUrl.href || label.data.trim() === url.href);
+      if (url.href !== originalUrl.href) {
+        printState.links.push({ link: link, href: original, label: label, text: label && label.data });
+        link.href = url.href;
+        if (visibleUrl) label.data = url.href;
+      }
+      if (visibleUrl) visibleUrls.add(url.href);
+      if (url.origin !== location.origin && url.origin !== canonical.origin) external.add(url.href);
+    });
+    var list = document.createElement('ol');
+    external.forEach(function (href) {
+      if (visibleUrls.has(href)) return;
+      var item = document.createElement('li');
+      var link = document.createElement('a');
+      link.href = href;
+      link.textContent = href;
+      item.append(link);
+      list.append(item);
+    });
+    if (list.children.length) footer.append(list);
+    article.append(footer);
+    // A boosted navigation replaces the article without leaving the document.
+    // Watch only while printing, using the same lifecycle for every htmx tier.
+    printState.outlet = new MutationObserver(function () {
+      if (!footer.isConnected) restorePrintPublication();
+    });
+    printState.outlet.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function restorePrintPublication() {
+    if (!printState) return;
+    printState.outlet.disconnect();
+    printState.footer.remove();
+    printState.links.forEach(function (record) {
+      record.link.setAttribute('href', record.href);
+      if (record.label) record.label.data = record.text;
+    });
+    if (printState.theme === null) document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', printState.theme);
+    printState = null;
+  }
+
+  window.addEventListener('beforeprint', preparePrintPublication);
+  window.addEventListener('afterprint', restorePrintPublication);
+  window.addEventListener('pagehide', restorePrintPublication);
+  window.addEventListener('popstate', restorePrintPublication);
+})();
+</script>
