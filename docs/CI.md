@@ -158,7 +158,7 @@ requests stop paying for obsolete or premature proof.
 | --- | --- | --- | --- |
 | Draft open, sync, or push | Run | Skipped | Skipped |
 | Convert to draft | Run if triggered | Skipped | Preview report publishes `removed` |
-| Ready for review | Run | Same base-to-head diff as sync | Runs when not draft |
+| Ready for review | Run | Same base-to-head diff as sync | Image and PDF proof run when their input paths match. The trusted preview reporter has its own triggers. |
 | Superseded push on same PR | New run; prior run canceled | Canceled with workflow | Canceled with workflow |
 | Push to `main` | All lanes | All lanes | N/A (trusted publication) |
 
@@ -168,13 +168,26 @@ hours during agent-heavy development. General validation was 54.3% of cost; PR
 preview reporting and Railway control 21.8%; private-image proof 15.6%; PDF
 proof 6.9%.
 
-**Post-change verification (when hosted runners are available):**
+**Replaying the hosted controls.** On a draft PR that changes an image or
+rendering input, verify that fast, contract and public-safety run. Mark the
+same head ready and check the selected proof. Push a new commit while a run
+is active, then convert the PR to draft during its replacement run. Check the
+old run IDs for cancellation and the new draft run for resolved required
+checks. GitHub records skipped jobs even when no runner starts.
 
-1. Open a draft PR that touches `src/**` and confirm only `fast` and `contract` start.
-2. Mark the PR ready and confirm expensive lanes match the path diff.
-3. Push two commits quickly on a ready PR and confirm the older workflow run shows `cancelled`.
-4. Convert the PR to draft and confirm preview reporting publishes `removed` without Railway work.
-5. Compare unrounded runner minutes for steps 1–4 against the baseline window.
+For each workflow run, the Actions jobs API provides the timestamps for
+individual job executions. Sum the intervals for jobs assigned a runner,
+including cancelled work. This counts parallel jobs separately and excludes
+queue time. For example, replace `RUN_ID` with the numeric run ID:
+
+```sh
+gh api --paginate 'repos/lbliii/furatena/actions/runs/RUN_ID/jobs?per_page=100' \
+  --jq '[.jobs[] | select((.runner_name // "") != "" and .conclusion != "skipped" and .completed_at != null) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601))] | add // 0'
+```
+
+The command prints runner-seconds per page. Sum the pages and divide by 60
+to get unrounded runner-minutes. Compare the same workflows, event types and
+change paths when measuring savings.
 
 **Rollback:** Revert the workflow commits on `.github/workflows/pages.yml`,
 `.github/workflows/private-image.yml`, `.github/workflows/pdf-proof.yml`, and
