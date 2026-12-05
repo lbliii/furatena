@@ -41,6 +41,8 @@ def test_private_image_workflow_skips_pull_request_proof_on_drafts() -> None:
     )
     pull_request = workflow["jobs"]["pull-request"]
 
+    triggers = workflow.get("on") or workflow[True]
+    assert {"ready_for_review", "converted_to_draft"} <= set(triggers["pull_request"]["types"])
     assert "github.event.pull_request.draft == false" in pull_request["if"]
     assert "head.repo.full_name == github.repository" in pull_request["if"]
 
@@ -50,6 +52,8 @@ def test_pdf_proof_workflow_skips_pull_request_proof_on_drafts() -> None:
         (REPO / ".github" / "workflows" / "pdf-proof.yml").read_text(encoding="utf-8")
     )
 
+    triggers = workflow.get("on") or workflow[True]
+    assert {"ready_for_review", "converted_to_draft"} <= set(triggers["pull_request"]["types"])
     assert workflow["jobs"]["proof"]["if"] == READY_PULL_REQUEST
 
 
