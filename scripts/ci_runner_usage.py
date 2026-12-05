@@ -14,6 +14,8 @@ from pathlib import Path
 
 
 def timestamp(value: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("Each recorded timestamp must be a timezone-aware ISO date string.")
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         raise ValueError("Each recorded timestamp must include an explicit timezone offset.")
@@ -29,7 +31,11 @@ def nearest_rank(values: list[int], q: int) -> int | None:
 def gh(endpoint: str, *, paginate: bool = False) -> dict | list:
     options = ["--paginate", "--slurp"] if paginate else []
     result = subprocess.run(
-        ["gh", "api", *options, endpoint], check=True, stdout=subprocess.PIPE, text=True
+        ["gh", "api", "--method", "GET", *options, endpoint],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=120,
     )
     return json.loads(result.stdout)
 
@@ -48,7 +54,7 @@ def fetch_pages(endpoint: str, key: str) -> list[dict]:
                 "GitHub changed the results during pagination; retry a closed observation window."
             )
         rows.extend(page[key])
-    if len(rows) != count:
+    if len(rows) != count or len({row["id"] for row in rows}) != count:
         raise ValueError("The returned pages are incomplete; retry a narrower observation window.")
     return rows
 
@@ -72,12 +78,13 @@ def summarize_attempts(attempts: list[list[dict]]) -> dict:
             start, end = job["started_at"], job["completed_at"]
             if not start or not end:
                 raise ValueError("An allocated runner is missing a start or completion timestamp.")
-            elapsed = (timestamp(end) - timestamp(start)).total_seconds()
+            start_time, end_time = timestamp(start), timestamp(end)
+            elapsed = (end_time - start_time).total_seconds()
             if elapsed < 0 or not elapsed.is_integer():
                 raise ValueError(
                     "An allocated job has invalid whole-second start and completion timestamps."
                 )
-            executions[(job["name"], job["runner_name"], start, end, int(elapsed))] += 1
+            executions[(job["name"], job["runner_name"], start_time, end_time, int(elapsed))] += 1
         # A retry can repeat completed siblings with new job IDs.
         for execution in (executions - previous).elements():
             durations.append(execution[-1])
@@ -124,10 +131,6 @@ def window(repo: str, start: str, end: str) -> dict:
     runs = fetch_pages(f"repos/{repo}/actions/runs?created={bounds}&per_page=100", "workflow_runs")
     if not runs:
         raise ValueError("There were no recorded workflow runs inside this observation window.")
-    if len({run["id"] for run in runs}) != len(runs):
-        raise ValueError(
-            "The window changed during pagination; retry a completed observation window."
-        )
     records = [read_run(repo, run) for run in runs]
     result = summarize_runs(records)
     return {"repository": repo, "created_utc": bounds, **result}
@@ -264,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
 
             result = {"repository": args.repo, **compare(spec, lookup)}
         print(json.dumps(result, indent=2))
-    except (KeyError, OSError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+    except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
         print(f"Could not measure CI runner occupancy: {error}", file=sys.stderr)
         return 1
     return 0

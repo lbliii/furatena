@@ -29,7 +29,11 @@ def job(name="fast", seconds=12, runner="runner-1", conclusion="success", job_id
 
 def test_retry_charges_partial_failures_but_deduplicates_carried_job_rows():
     first = [job(), job(job_id=2), job("browser", 20, conclusion="cancelled")]
-    rerun = [job(job_id=3), job(job_id=4), job("browser", 14, conclusion="failure")]
+    rerun = [
+        job(job_id=3) | {"started_at": "2025-12-31T19:00:00-05:00"},
+        job(job_id=4),
+        job("browser", 14, conclusion="failure"),
+    ]
     rerun += [job("release", 0), job("preview", runner=None), job("image", conclusion="skipped")]
     metrics = usage.summarize_attempts([first, rerun])
     assert metrics["runner_seconds"] == 58
@@ -69,7 +73,10 @@ def test_all_attempts_and_pages_are_checked(monkeypatch):
     def fake(endpoint, *, paginate):
         assert paginate
         paths.append(endpoint)
-        return [{"total_count": 2, "jobs": [job()]}, {"total_count": 2, "jobs": [job("agent")]}]
+        return [
+            {"total_count": 2, "jobs": [job()]},
+            {"total_count": 2, "jobs": [job("agent", job_id=2)]},
+        ]
 
     monkeypatch.setattr(usage, "gh", fake)
     metrics = usage.read_run(
