@@ -24,58 +24,47 @@
   });
 
   function setupDocsMobileSidebar() {
-    var toggle = document.querySelector(".docs-sidebar-toggle");
-    if (!toggle || toggle.dataset.furaDocsNavBound) return;
-    toggle.dataset.furaDocsNavBound = "1";
-    var controls = toggle.getAttribute("aria-controls");
-    var sidebar = (controls && document.getElementById(controls)) || document.getElementById("docs-sidebar");
-    if (!sidebar) return;
-
-    toggle.addEventListener("click", function () {
-      var open = sidebar.hasAttribute("data-open");
-      if (open) {
-        sidebar.removeAttribute("data-open");
-        toggle.setAttribute("aria-expanded", "false");
-        document.body.style.overflow = "";
-      } else {
-        sidebar.setAttribute("data-open", "");
-        toggle.setAttribute("aria-expanded", "true");
-        document.body.style.overflow = "hidden";
-      }
-    });
-
-    sidebar.addEventListener("click", function (event) {
-      var link = event.target.closest("a[href]");
-      if (link && window.matchMedia("(max-width: 768px)").matches) {
-        sidebar.removeAttribute("data-open");
-        toggle.setAttribute("aria-expanded", "false");
-        document.body.style.overflow = "";
-      }
-    });
-
-    var overlay = document.querySelector(".docs-sidebar-overlay");
-    if (overlay && !overlay.dataset.furaDocsOverlayBound) {
-      overlay.dataset.furaDocsOverlayBound = "1";
-      overlay.addEventListener("click", function () {
-        sidebar.removeAttribute("data-open");
-        toggle.setAttribute("aria-expanded", "false");
-        document.body.style.overflow = "";
-      });
-    }
-  }
-
-  if (!document.body.dataset.furaDocsSidebarOutsideBound) {
+    if (document.body.dataset.furaDocsSidebarOutsideBound) return;
     document.body.dataset.furaDocsSidebarOutsideBound = "1";
-    document.addEventListener("click", function (event) {
-      var sidebar = document.getElementById("docs-sidebar");
-      var toggle = document.querySelector(".docs-sidebar-toggle");
+    function closeSidebar(toggle, sidebar, restoreFocus) {
       if (!sidebar || !sidebar.hasAttribute("data-open")) return;
-      var target = event.target;
-      if (!target || !target.closest) return;
-      if (sidebar.contains(target) || (toggle && toggle.contains(target))) return;
       sidebar.removeAttribute("data-open");
-      if (toggle) toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-expanded", "false");
       document.body.style.overflow = "";
+      if (restoreFocus) toggle.focus();
+    }
+    function controls() {
+      const toggle = document.querySelector(".docs-sidebar-toggle");
+      const sidebar = toggle && document.getElementById(toggle.getAttribute("aria-controls") || "docs-sidebar");
+      return {toggle, sidebar};
+    }
+    document.addEventListener("click", function (event) {
+      const {toggle, sidebar} = controls();
+      if (!sidebar || !(event.target instanceof Element)) return;
+      if (toggle.contains(event.target)) {
+        if (sidebar.hasAttribute("data-open")) {
+          closeSidebar(toggle, sidebar, true);
+        } else {
+          sidebar.setAttribute("data-open", "");
+          toggle.setAttribute("aria-expanded", "true");
+          document.body.style.overflow = "hidden";
+          sidebar.querySelector("a[href], button")?.focus({preventScroll: true});
+        }
+      } else if (!sidebar.contains(event.target) || event.target.closest("a[href]")) {
+        closeSidebar(toggle, sidebar, false);
+      }
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || document.querySelector(":popover-open")) return;
+      const {toggle, sidebar} = controls();
+      if (sidebar?.hasAttribute("data-open")) {
+        closeSidebar(toggle, sidebar, true);
+        event.preventDefault();
+      }
+    });
+    document.body.addEventListener("htmx:beforeSwap", function () {
+      const {toggle, sidebar} = controls();
+      closeSidebar(toggle, sidebar, false);
     });
   }
 

@@ -120,6 +120,19 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             notifications = page.locator("#chirpui-toasts")
             await expect(notifications).to_have_attribute("aria-live", "polite")
             await expect(notifications).to_have_attribute("data-fura-notifications", "")
+            crumbs = page.locator(".chirpui-breadcrumbs__list").first
+            await expect(crumbs).to_have_css("display", "flex")
+            await expect(crumbs).to_have_css("list-style-type", "none")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            toggle = page.get_by_role("button", name="Toggle navigation sidebar")
+            await expect(toggle).to_be_visible()
+            await toggle.press("Enter")
+            await expect(toggle).to_have_attribute("aria-expanded", "true")
+            await expect(page.locator("#docs-sidebar")).to_be_visible()
+            await page.keyboard.press("Escape")
+            await expect(page.locator("#docs-sidebar")).to_be_hidden()
+            await expect(toggle).to_be_focused()
+            await page.set_viewport_size({"width": 1280, "height": 900})
             factory = await notifications.get_attribute("x-data")
             if source == "repository" and find_spec("chirp_ui") is not None:
                 assert factory == "chirpuiToastStack({ limit: 5 })"
@@ -146,6 +159,12 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             native = await browser.new_page(java_script_enabled=False)
             await native.route("**/*", serve)
             await native.goto(ORIGIN + first)
+            await native.set_viewport_size({"width": 390, "height": 844})
+            await native.get_by_role("link", name="Browse documentation").press("Enter")
+            await expect(native.locator("#docs-sidebar")).to_be_visible()
+            await native.get_by_role("link", name="Return to document").press("Enter")
+            await expect(native.locator("#docs-sidebar")).to_be_hidden()
+
             await native.locator(f'#page-content a[href="{next_url}"]').first.press("Enter")
             await expect(native).to_have_url(ORIGIN + next_url)
             await expect(native).to_have_title(title)
