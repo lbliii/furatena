@@ -34,6 +34,7 @@ uv pip install --python "$python" -r "$work/candidate.txt" -e .
 uv pip check --python "$python"
 "$python" -m playwright install chromium
 export CI=1 FURA_TEST_HTMX4_CANDIDATE=1
-"$python" -m pytest -q tests/test_htmx4_preview.py tests/test_author_sse_browser.py -k 'htmx4_stable or vendor_manifest or preview_selector or stable_legacy_core'
+"$python" -m pytest -q tests/test_htmx4_preview.py
+"$python" -m pytest -q tests/test_author_sse_browser.py -k htmx4_stable
 FURA_HTMX_PREVIEW=4.0.2 "$python" -m pytest -q tests/test_builtin_layouts.py tests/test_csp.py tests/test_public_projection.py
 FURA_HTMX_PREVIEW=4.0.2 UV_CONSTRAINT="$work/candidate.txt" "$python" scripts/check_distributions.py --dist-dir "$work/dist"
