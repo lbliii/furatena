@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.14.*"
 
 [[package]]
@@ -280,6 +280,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "idna" },
     { name = "jsonschema" },
+    { name = "kida-templates" },
     { name = "milo-cli" },
     { name = "patitas", extra = ["syntax"] },
     { name = "pypdf" },
@@ -324,6 +325,7 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
     { name = "idna", specifier = ">=3.10,<4.0" },
     { name = "jsonschema", specifier = ">=4.0.0" },
+    { name = "kida-templates", specifier = ">=0.11.0" },
     { name = "milo-cli", specifier = ">=0.4.1" },
     { name = "patitas", extras = ["syntax"], specifier = ">=0.4.0" },
     { name = "pypdf", specifier = ">=6.21.4" },

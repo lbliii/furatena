@@ -68,6 +68,11 @@ def _write_author_fixture(app_root: Path) -> Path:
         "[Sitemap](/sitemap.xml)\n",
         encoding="utf-8",
     )
+    pairs = '::::{code-tabs}\n:sync: tools\n\n```bash title="uv"\nuv run app\n```\n\n```bash title="pip"\npip install app\n```\n::::\n'
+    (docs / "tabs.md").write_text(
+        f"---\ntitle: Tools\n---\n# Tools\n\n{pairs}\n{pairs}\n[Target](/docs/target/)\n",
+        encoding="utf-8",
+    )
     (docs / "target.md").write_text(
         "---\ntitle: Target\n---\n# Target\n\nPreloaded target response.\n",
         encoding="utf-8",
@@ -1115,6 +1120,59 @@ async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
         assert [source["fromDiskCache"] for source in target_response_sources] == [False, True]
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_directive_tabs_keyboard_sync_and_readable_fallback(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, _ = author_server
+    url = f"{base_url}/docs/tabs/"
+    for scripting in (False, True):
+        context = await browser.new_context(java_script_enabled=scripting)
+        try:
+            page = await context.new_page()
+            response = await page.goto(url)
+            assert response is not None and response.ok
+            groups = page.locator("fura-doc-tabs")
+            assert await groups.count() == 2
+            if not scripting:
+                assert await page.locator("fura-doc-tabs [data-tab-controls]:visible").count() == 0
+                assert await page.locator("fura-doc-tabs .fura-tab-panel:visible").count() == 4
+                assert await page.locator(".fura-tab-panel__label:visible").count() == 4
+                continue
+
+            first, second = groups.nth(0), groups.nth(1)
+            tabs = first.get_by_role("tab")
+            await tabs.first.focus()
+            await tabs.first.press("ArrowRight")
+            assert await tabs.last.evaluate("tab => tab === document.activeElement")
+            assert (
+                await second.get_by_role("tab", name="pip").get_attribute("aria-selected") == "true"
+            )
+            assert "pip install app" in await first.get_by_role("tabpanel").inner_text()
+            assert await tabs.last.get_attribute("aria-controls") == await first.get_by_role(
+                "tabpanel"
+            ).get_attribute("id")
+            await tabs.last.press("Home")
+            assert await tabs.first.get_attribute("aria-selected") == "true"
+            await tabs.first.press("End")
+            assert await tabs.last.get_attribute("aria-selected") == "true"
+            await second.get_by_role("tab", name="uv").click()
+            assert await tabs.first.get_attribute("aria-selected") == "true"
+            await second.get_by_role("tab", name="pip").click()
+            await page.reload()
+            assert (
+                await first.get_by_role("tab", name="pip").get_attribute("aria-selected") == "true"
+            )
+            await page.emulate_media(media="print")
+            assert await page.locator("fura-doc-tabs [data-tab-controls]:visible").count() == 0
+            assert await page.locator("fura-doc-tabs .fura-tab-panel:visible").count() == 4
+            assert await page.locator(".fura-tab-panel__label:visible").count() == 4
+        finally:
+            await context.close()
 
 
 @pytest.mark.browser

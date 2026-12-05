@@ -1,5 +1,4 @@
-{% from "chirpui/layout.html" import grid %}
-{% set grid_class = "chirp-theme-directive-cards" ~ (" " ~ extra_class if extra_class else "") %}
-{% call grid(cols=cols | int if cols.isdigit() else none, gap=gap, cls=grid_class) %}
+{% from "components/directive_cards.html" import card_grid %}
+{% call card_grid(cols=cols if cols.isdigit() else none, gap=gap, cls=extra_class) %}
 {{ body }}
 {% end %}
