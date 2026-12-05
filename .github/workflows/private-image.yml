@@ -23,6 +23,7 @@ on:
       - uv.lock
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     paths: *image-inputs
   workflow_dispatch:
     inputs:
