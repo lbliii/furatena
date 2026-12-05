@@ -148,7 +148,7 @@ def parse_name_status(data: bytes) -> list[str]:
     for status in fields:
         if status in {b"A", b"M", b"D", b"T"}:
             count = 1
-        elif re.fullmatch(rb"[RC][0-9]{1,3}", status) and int(status[1:]) <= 100:
+        elif re.fullmatch(rb"[RC][0-9]{3}", status) and int(status[1:]) <= 100:
             count = 2
         else:
             raise ValueError(
@@ -170,8 +170,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--github-output", type=Path)
     args = parser.parse_args(argv)
     try:
+        manifest = load_manifest()
         paths = [] if args.force_all else parse_name_status(sys.stdin.buffer.read())
-        result = classify_paths(paths, force_all=args.force_all)
+        result = classify_paths(paths, force_all=args.force_all, manifest=manifest)
         lines = "".join(
             f"{lane}-required={str(required).lower()}\n" for lane, required in result.items()
         )

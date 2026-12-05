@@ -88,6 +88,7 @@ def test_two_path_statuses_union_both_ownerships(status: bytes) -> None:
         b"X\0name\0",
         b"R100\0old\0",
         b"C101\0old\0new\0",
+        b"R75\0old\0new\0",
         b"D\0\0",
         b"A\0/absolute\0",
         b"T\0../up\0",
