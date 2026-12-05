@@ -473,6 +473,40 @@ def test_interrupted_write_leaves_the_approval_retryable(
     assert store.get_by_idempotency(record.idempotency_key) == record
 
 
+@pytest.mark.parametrize("directory_name", ["idempotency", "records"])
+def test_replayed_decision_confirms_the_directory_after_a_sync_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, directory_name: str
+) -> None:
+    store = JsonDirectoryPublicationApprovalStore(tmp_path)
+    directory = (tmp_path / directory_name).stat()
+    real_fsync = os.fsync
+    attempts = 0
+
+    def interrupt_once(fd: int) -> None:
+        nonlocal attempts
+        if os.path.samestat(os.fstat(fd), directory):
+            attempts += 1
+            if attempts == 1:
+                raise OSError("injected directory sync failure")
+        real_fsync(fd)
+
+    def decide(store: JsonDirectoryPublicationApprovalStore) -> PublicationApprovalRecord:
+        return _service(store=store).decide(
+            sample_plan(),
+            actor=_reviewer("reviewer@example.com"),
+            decision=PublicationDecisionKind.APPROVE,
+            idempotency_key="retry-directory-sync",
+        )
+
+    monkeypatch.setattr(os, "fsync", interrupt_once)
+    with pytest.raises(OSError, match="injected directory sync failure"):
+        decide(store)
+    restarted = JsonDirectoryPublicationApprovalStore(tmp_path)
+    record = decide(restarted)
+    assert attempts >= 2
+    assert restarted.list_records() == (record,)
+
+
 def test_approval_record_mode_survives_a_restrictive_process_umask(tmp_path: Path) -> None:
     # A subprocess isolates this process-wide setting from free-threaded test workers.
     target = tmp_path / "record.json"
