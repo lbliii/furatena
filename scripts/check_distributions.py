@@ -152,8 +152,20 @@ for identity in ("docs", "vanilla"):
 """
 
 
+def _smoke_vendor_files() -> tuple[str, ...]:
+    pin = os.environ.get("FURA_HTMX_PREVIEW")
+    if pin:
+        return tuple(
+            f"{role}-{pin}.min.js" for role in ("htmx", "htmx-2-compat", "hx-sse", "hx-preload")
+        )
+    return ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js")
+
+
 def _live_smoke_code() -> str:
-    return """
+    assets = repr(_smoke_vendor_files())
+    return (
+        f"VENDOR_FILES = {assets}\n"
+        + """
 import asyncio
 import os
 import pathlib
@@ -212,13 +224,15 @@ async def check():
     document = (await fetch("/docs/get-started/")).decode("utf-8")
     assert "Get started" in document
     vendor = files("furatena.catalog") / "vendor"
-    for name in ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js"):
+    for name in VENDOR_FILES:
         route = "/docs-vendor/" + name
-        assert document.count('src="' + route + '?v=') == 1, route
+        ending = '"' if os.environ.get("FURA_HTMX_PREVIEW") else "?v="
+        assert document.count('src="' + route + ending) == 1, route
         assert await fetch(route) == (vendor / name).read_bytes(), route
 
 asyncio.run(check())
 """
+    )
 
 
 def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
@@ -250,7 +264,7 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         raise RuntimeError("packaged workflow did not copy theme fonts")
 
     vendor = repo_root / "src" / "furatena" / "catalog" / "vendor"
-    for name in ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js"):
+    for name in _smoke_vendor_files():
         expected = (vendor / name).read_bytes()
         for folder in ("frozen/assets/vendor", "public/docs-vendor"):
             if (app_root / folder / name).read_bytes() != expected:
@@ -261,6 +275,10 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         raise RuntimeError("packaged docs home did not render its Kida marketing CTA")
 
     page = (app_root / "public" / "docs" / "get-started" / "index.html").read_text(encoding="utf-8")
+    if os.environ.get("FURA_HTMX_PREVIEW"):
+        for name in _smoke_vendor_files():
+            if f'src="/handbook/docs-vendor/{name}"' not in page:
+                raise RuntimeError(f"subpath export did not select {name}")
     if "Get started" not in page:
         raise RuntimeError("packaged workflow generated an unexpected get-started page")
     for root in (app_root / "frozen", app_root / "public"):
@@ -355,7 +373,15 @@ def _check_isolated_install(
             env=child_env,
         )
         _run(
-            [fura, "--app-root", str(app_root), "export", "--base-path", "", "--json"],
+            [
+                fura,
+                "--app-root",
+                str(app_root),
+                "export",
+                "--base-path",
+                "/handbook" if child_env.get("FURA_HTMX_PREVIEW") else "",
+                "--json",
+            ],
             cwd=workspace,
             env=child_env,
         )
