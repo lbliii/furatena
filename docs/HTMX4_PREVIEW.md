@@ -62,6 +62,9 @@ response headers. Repository and route audits found no Furatena use of
 `HX-Trigger-After-Swap` or `HX-Trigger-After-Settle`. Chirp also rejects those
 headers before send whenever its managed htmx 4 tier is active.
 
+The Kida shell added a dedicated OOB title target in #627. The current beta5
+browser control now requires the destination title after a boosted navigation.
+
 ## Baseline and promotion decision
 
 The checked-in stable browser asset reports htmx `2.0.4`, while Chirp's managed
