@@ -7,7 +7,7 @@ Furatena serves live documentation, authoring tools, frozen previews and static 
 | Change | Evidence to land it |
 | --- | --- |
 | Finish the marketing pilot. | Install the candidate distribution in an empty environment and render home and marketing pages without project templates. Verify their Kida component markup, stylesheet delivery, Lagoon overrides, and a static export under a base path. [Marketing PR](https://github.com/lbliii/furatena/pull/622) |
-| Establish the htmx rollback. | AppConfig currently declares 2.0.10 while the vendored core reports 2.0.4. Align the served bytes, core and extension versions, then exercise a plain GET, a boosted link and one live author update. [Rollback task](https://github.com/lbliii/furatena/issues/625) |
+| Replay the htmx rollback. | Compare the verified 2.0.10 assets and replay the installed-site, browser navigation, and live editing controls before promoting a new default. [Rollback control](HTMX2_ROLLBACK.md) |
 | Repair static-export cleanup. | Fail renderer setup through the public export API. With both pre-existing and absent environment values, verify the next export uses its own URL and base path. [Export recovery](https://github.com/lbliii/furatena/issues/629) |
 | Reduce model import cost. | In a fresh free-threaded process, importing catalog models currently loads the application and CLI. Preserve public imports and verify that both real entry points still run. [Import boundary](https://github.com/lbliii/furatena/issues/630) |
 
