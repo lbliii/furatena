@@ -106,6 +106,8 @@ def test_pages_workflow_classifies_pull_requests_from_exact_diffs() -> None:
     )
     scope = next(step for step in workflow["jobs"]["fast"]["steps"] if step.get("id") == "scope")
 
+    assert workflow["env"]["PYTHON_GIL"] == "0"
+    assert scope["env"]["PYTHON_GIL"] == "1"
     assert "git diff --name-only --diff-filter=ACMRDT" in scope["run"]
     assert "ready_for_review" not in scope["run"]
     assert "set -euo pipefail" in scope["run"]
