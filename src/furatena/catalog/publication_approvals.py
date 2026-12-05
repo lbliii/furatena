@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -955,18 +956,23 @@ def _read_json(path: Path, label: str) -> Mapping[str, Any]:
 
 def _write_new(path: Path, value: Mapping[str, Any]) -> None:
     payload = canonical_json_bytes(value) + b"\n"
-    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
-        os.fchmod(descriptor, 0o600)
-        remaining = memoryview(payload)
-        while remaining:
-            written = os.write(descriptor, remaining)
-            if written <= 0:
-                raise OSError("publication approval write made no progress")
-            remaining = remaining[written:]
-        os.fsync(descriptor)
+        try:
+            os.fchmod(descriptor, 0o600)
+            remaining = memoryview(payload)
+            while remaining:
+                written = os.write(descriptor, remaining)
+                if written <= 0:
+                    raise OSError("publication approval write made no progress")
+                remaining = remaining[written:]
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        # Publish only complete data. Concurrent claims must still raise FileExistsError.
+        os.link(temporary, path)
     finally:
-        os.close(descriptor)
+        os.unlink(temporary)
     directory = os.open(path.parent, os.O_RDONLY)
     try:
         os.fsync(directory)
