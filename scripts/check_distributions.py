@@ -159,6 +159,7 @@ def _live_smoke_code() -> str:
 import asyncio
 import os
 import pathlib
+from importlib.resources import files
 
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -173,14 +174,14 @@ docs = DocsApp.from_paths(
 assert docs.catalog.get_path("/docs/get-started/") is not None
 app = docs.create_app()
 
-async def fetch():
+async def fetch(path):
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
         "method": "GET",
-        "path": "/docs/get-started/",
-        "raw_path": b"/docs/get-started/",
+        "path": path,
+        "raw_path": path.encode("ascii"),
         "query_string": b"",
         "root_path": "",
         "headers": [],
@@ -206,14 +207,23 @@ async def fetch():
             body.append(message.get("body", b""))
 
     await app(scope, receive, send)
-    assert status == 200
-    assert "Get started" in b"".join(body).decode("utf-8")
+    assert status == 200, path
+    return b"".join(body)
 
-asyncio.run(fetch())
+async def check():
+    document = (await fetch("/docs/get-started/")).decode("utf-8")
+    assert "Get started" in document
+    vendor = files("furatena.catalog") / "vendor"
+    for name in ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js"):
+        route = "/docs-vendor/" + name
+        assert document.count('src="' + route + '?v=') == 1, route
+        assert await fetch(route) == (vendor / name).read_bytes(), route
+
+asyncio.run(check())
 """
 
 
-def _assert_workflow_outputs(app_root: Path) -> None:
+def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
     required = {
         "frozen/catalog.json",
         "frozen/search.json",
@@ -240,6 +250,13 @@ def _assert_workflow_outputs(app_root: Path) -> None:
         raise RuntimeError("packaged workflow did not generate the hashed theme stylesheet")
     if not list((app_root / "public" / "docs-theme" / "fonts").glob("*.woff2")):
         raise RuntimeError("packaged workflow did not copy theme fonts")
+
+    vendor = repo_root / "src" / "furatena" / "catalog" / "vendor"
+    for name in ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js"):
+        expected = (vendor / name).read_bytes()
+        for folder in ("frozen/assets/vendor", "public/docs-vendor"):
+            if (app_root / folder / name).read_bytes() != expected:
+                raise RuntimeError(f"installed workflow changed {folder}/{name}")
 
     home = (app_root / "public" / "index.html").read_text(encoding="utf-8")
     if 'class="fura-marketing-button fura-marketing-button--primary"' not in home:
@@ -350,7 +367,7 @@ def _check_isolated_install(
             cwd=workspace,
             env=child_env,
         )
-        _assert_workflow_outputs(app_root)
+        _assert_workflow_outputs(app_root, repo_root)
         print(f"validated packaged standalone workflow: {artifact.name}")
 
 

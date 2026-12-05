@@ -1,14 +1,12 @@
 {# target: body #}
 {# outlet: main #}
 {#
-  Furatena root shell — composed from chirp-ui primitives, not app_shell_layout.
+  Furatena documentation shell.
 
   L1: minimal #main outlet + boost contract (Page.mounted → #page-root)
   L3: page chrome lives in views (docs layout, site nav, hero) inside #page-root
 #}
 {% extends "layouts/fura_shell.html" %}
-{% from "chirpui/shell_frame.html" import shell_runtime_script, shell_outlet_attrs %}
-{% from "chirpui/toast.html" import toast_container %}
 
 {% block lang %}{{ html_lang | default('en') }}{% end %}
 
@@ -64,7 +62,7 @@ document.body.classList.add("chirp-theme-shell--rail-only");
 {% include "partials/search_modal.html" %}
 <main id="main" class="fura-main"
       data-chirp-scroll="auto" tabindex="-1"
-      {{ shell_outlet_attrs(select="#page-root") }}>
+      hx-boost="true" hx-target="#main" hx-swap="innerHTML" hx-select="#page-root" hx-sync="#main:replace">
   {% block content %}
   {% block page_root %}{% end %}
   {% end %}
@@ -77,7 +75,9 @@ document.body.addEventListener("htmx:configRequest", function(event) {
   if (meta && headers) { headers["X-CSRF-Token"] = meta.content; }
 });
 </script>
-{{ shell_runtime_script() }}
-{{ toast_container() }}
+<div id="chirpui-toasts" class="chirpui-toast-container" data-fura-notifications
+     aria-live="polite" aria-relevant="additions text"
+     {% if fura_legacy_chirp_ui() and fura_presentation().skin and fura_presentation().skin.source == "compatibility" %}x-data="chirpuiToastStack({ limit: 5 })"{% end %}></div>
+{% include "partials/fura_shell_runtime.html" %}
 {% include "partials/docs_runtime_scripts.html" %}
 {% end %}

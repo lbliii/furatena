@@ -6,6 +6,23 @@
 <script src="/docs-theme/local/js/fura-mermaid.js" defer></script>
 <script nonce="{{ csp_nonce() }}">
 (function () {
+  // In htmx 2, hx-sync runs before the preload extension intercepts its XHR.
+  // Keep speculative traffic out of the main navigation replacement group.
+  document.addEventListener("htmx:confirm", function (event) {
+    var request = event.detail;
+    var headers = request.etc && request.etc.headers;
+    var link = request.elt;
+    if (!headers || headers["HX-Preloaded"] !== "true" ||
+        !link.matches("a[preload]") || link.getAttribute("hx-sync") !== "#main:replace") return;
+    event.preventDefault();
+    link.setAttribute("hx-sync", "this:drop");
+    try {
+      request.issueRequest(false);
+    } finally {
+      link.setAttribute("hx-sync", "#main:replace");
+    }
+  });
+
   function setupDocsMobileSidebar() {
     var toggle = document.querySelector(".docs-sidebar-toggle");
     if (!toggle || toggle.dataset.furaDocsNavBound) return;
@@ -543,15 +560,31 @@
       if (forceFullReload || !html) return;
       var template = document.createElement("template");
       template.innerHTML = html;
-      var root = replaceFragmentById(template.content, "page-root");
-      if (!root) {
-        root = document.getElementById("page-root");
-        if (root) {
-          root.innerHTML = html;
+      var editor = document.getElementById("author-studio-source");
+      var incoming = template.content.querySelector("#author-studio-source");
+      if (editor instanceof HTMLTextAreaElement && incoming instanceof HTMLTextAreaElement &&
+          editor.value !== editor.defaultValue) {
+        var currentStudio = editor.closest("[data-author-studio-slug]");
+        var nextStudio = incoming.closest("[data-author-studio-slug]");
+        if (currentStudio && nextStudio && currentStudio.dataset.authorStudioSlug &&
+            currentStudio.dataset.authorStudioSlug === nextStudio.dataset.authorStudioSlug) {
+          // The draft, its revision and its submit controls belong to the original form.
+          // A standalone textarea in a custom view stays standalone.
+          (incoming.closest("form") || incoming).replaceWith(editor.closest("form") || editor);
         }
       }
-      replaceFragmentById(template.content, "toc-panel");
-      replaceFragmentById(template.content, "docs-sidebar");
+      var root = replaceFragmentById(template.content, "page-root");
+      var fallback = root ? null : document.getElementById("page-root");
+      ["toc-panel", "docs-sidebar"].forEach(function (id) {
+        // A nested panel travels with the fallback content. Move external panels separately.
+        if (!fallback || !fallback.contains(document.getElementById(id))) {
+          replaceFragmentById(template.content, id);
+        }
+      });
+      if (fallback) {
+        fallback.replaceChildren(template.content);
+        root = fallback;
+      }
       if (root && window.htmx && typeof htmx.process === "function") {
         htmx.process(root);
       }

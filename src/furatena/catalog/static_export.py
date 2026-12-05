@@ -8,6 +8,8 @@ import inspect
 import json
 import os
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -320,29 +322,29 @@ def _catalog_shard_fingerprint(
     )
 
 
-def _configure_export_env(*, site_url: str | None, base_path: str) -> dict[str, str | None]:
-    """Set env vars for canonical/OG URLs during render; return prior values."""
+@contextmanager
+def _export_environment(*, site_url: str | None, base_path: str) -> Iterator[None]:
+    """Scope canonical URLs and static rendering to this export, including setup failures."""
     prior: dict[str, str | None] = {
         "FURA_BASE_URL": os.environ.get("FURA_BASE_URL"),
         "FURA_BASE_PATH": os.environ.get("FURA_BASE_PATH"),
         "FURA_STATIC": os.environ.get("FURA_STATIC"),
     }
-    if site_url:
-        os.environ["FURA_BASE_URL"] = site_url.rstrip("/")
-    if base_path:
-        os.environ["FURA_BASE_PATH"] = normalize_base_path(base_path)
-    else:
-        os.environ.pop("FURA_BASE_PATH", None)
-    os.environ["FURA_STATIC"] = "1"
-    return prior
-
-
-def _restore_export_env(prior: dict[str, str | None]) -> None:
-    for key, value in prior.items():
-        if value is None:
-            os.environ.pop(key, None)
+    try:
+        if site_url:
+            os.environ["FURA_BASE_URL"] = site_url.rstrip("/")
+        if base_path:
+            os.environ["FURA_BASE_PATH"] = normalize_base_path(base_path)
         else:
-            os.environ[key] = value
+            os.environ.pop("FURA_BASE_PATH", None)
+        os.environ["FURA_STATIC"] = "1"
+        yield
+    finally:
+        for key, value in prior.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def _response_header(headers: tuple[tuple[str, str], ...], name: str, default: str = "") -> str:
@@ -708,40 +710,39 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             shutil.rmtree(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-    prior_env = _configure_export_env(site_url=options.site_url, base_path=base_path)
-    page_count = 0
-    skipped_count = 0
-    sidecar_count = 0
-    written_paths: set[Path] = set()
-    manifest_fps = _load_manifest_fingerprints(output_dir) if options.incremental else {}
-    from furatena.catalog.renderer_fingerprint import (
-        read_renderer_fingerprint,
-        renderer_fingerprint,
-    )
-
-    docs_root = docs_app.config.root
-    renderer_fp = read_renderer_fingerprint(frozen_dir) if frozen_dir else None
-    if renderer_fp is None:
-        renderer_fp = renderer_fingerprint(
-            docs_root,
-            theme_id=docs_app.config.theme.id,
-            skin_pack_root=(
-                docs_app.theme.presentation.skin.root
-                if docs_app.theme.presentation.skin is not None
-                else None
-            ),
-            platform_root=docs_app.roots.platform,
-            presentation_digest=docs_app.theme.presentation.content_digest,
+    with _export_environment(site_url=options.site_url, base_path=base_path):
+        page_count = 0
+        skipped_count = 0
+        sidecar_count = 0
+        written_paths: set[Path] = set()
+        manifest_fps = _load_manifest_fingerprints(output_dir) if options.incremental else {}
+        from furatena.catalog.renderer_fingerprint import (
+            read_renderer_fingerprint,
+            renderer_fingerprint,
         )
-    route_fps: dict[str, str] = {}
-    sidecar_routes = (
-        *_sidecar_routes(),
-        *_edition_sidecar_routes(docs_app),
-        *_sharded_discovery_routes(docs_app),
-        *_catalog_shard_routes(docs_app),
-        *_versions_mount_routes(docs_app),
-    )
-    try:
+
+        docs_root = docs_app.config.root
+        renderer_fp = read_renderer_fingerprint(frozen_dir) if frozen_dir else None
+        if renderer_fp is None:
+            renderer_fp = renderer_fingerprint(
+                docs_root,
+                theme_id=docs_app.config.theme.id,
+                skin_pack_root=(
+                    docs_app.theme.presentation.skin.root
+                    if docs_app.theme.presentation.skin is not None
+                    else None
+                ),
+                platform_root=docs_app.roots.platform,
+                presentation_digest=docs_app.theme.presentation.content_digest,
+            )
+        route_fps: dict[str, str] = {}
+        sidecar_routes = (
+            *_sidecar_routes(),
+            *_edition_sidecar_routes(docs_app),
+            *_sharded_discovery_routes(docs_app),
+            *_catalog_shard_routes(docs_app),
+            *_versions_mount_routes(docs_app),
+        )
         client = _ExportClient(docs_app.create_app())
         async with client:
             for url_path in _collect_routes(docs_app, options):
@@ -1064,8 +1065,6 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
         if not visibility_report.ok:
             raise StaticExportVisibilityError(visibility_report)
-    finally:
-        _restore_export_env(prior_env)
 
     return StaticExportResult(
         output_dir=output_dir,

@@ -402,6 +402,116 @@ async def test_author_sse_updates_preview_without_polling(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    streams: list[str] = []
+    reloads: list[str] = []
+
+    def record(request: Any) -> None:
+        if "/docs/_author/events" in request.url:
+            streams.append(request.url)
+        if request.headers.get("hx-docs-author-reload") == "1":
+            reloads.append(request.url)
+
+    page.on("request", record)
+    try:
+        response = await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        assert response and response.ok
+        assert await page.evaluate("htmx.version") == "2.0.10"
+        assert await page.locator('script[data-chirp="htmx"]').count() == 1
+        await _wait_for_request_count(streams)
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        editor = page.locator("#author-studio-source")
+        revision = page.locator('input[name="source_revision"]')
+        original_revision = await revision.input_value()
+        assert original_revision
+        draft = "Keep this unsaved draft."
+        await editor.fill(draft)
+        await editor.evaluate("el => el.setSelectionRange(2, 8)")
+        _dirty_page(page_path, "New source from another editor.")
+        await (
+            page.get_by_label("Rendered preview")
+            .get_by_text("New source from another editor.")
+            .wait_for()
+        )
+        await page.wait_for_function(
+            "document.activeElement.id === 'author-studio-source'", timeout=5_000
+        )
+        assert await editor.input_value() == draft
+        assert await editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
+        assert await revision.input_value() == original_revision
+        assert len(streams) == len(reloads) == 1
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.parametrize("form_shape", ["clean", "standalone", "missing-revision"])
+async def test_legacy_studio_refresh_handles_custom_forms_and_sibling_panels(
+    browser: Browser, author_server: tuple[str, Path], form_shape: str
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        editor = page.locator("#author-studio-source")
+        if form_shape == "standalone":
+            await editor.evaluate("el => el.form.replaceWith(el)")
+        elif form_shape == "missing-revision":
+            await page.locator('input[name="source_revision"]').evaluate("el => el.remove()")
+        if form_shape != "clean":
+            await editor.fill("Unsaved override draft")
+
+        # A bare workspace response can carry panels owned by the outer shell.
+        await page.evaluate("""() => {
+            for (const id of ["toc-panel", "docs-sidebar"]) {
+                document.getElementById(id)?.remove();
+                const panel = document.createElement("aside");
+                panel.id = id;
+                document.body.appendChild(panel);
+            }
+        }""")
+
+        async def add_sibling_panels(route):
+            response = await route.fetch()
+            body = await response.text()
+            await route.fulfill(
+                response=response,
+                body=body
+                + '<aside id="toc-panel">New TOC</aside><nav id="docs-sidebar">New sidebar</nav>',
+            )
+
+        await page.route("**/docs/_author/studio?**", add_sibling_panels)
+        _dirty_page(page_path, "External source update.")
+        await (
+            page.get_by_label("Rendered preview").get_by_text("External source update.").wait_for()
+        )
+        assert await page.locator("body > #toc-panel").inner_text() == "New TOC"
+        assert await page.locator("body > #docs-sidebar").inner_text() == "New sidebar"
+        assert (
+            await page.locator("#toc-panel").count()
+            == await page.locator("#docs-sidebar").count()
+            == 1
+        )
+        if form_shape == "clean":
+            assert "External source update." in await editor.input_value()
+        else:
+            assert await editor.input_value() == "Unsaved override draft"
+            assert await page.locator('input[name="source_revision"]').count() == 0
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
@@ -567,7 +677,7 @@ async def test_author_eventsource_fallback_owns_one_stream_without_htmx_sse(
             event_requests.append(request.url)
 
     page.on("request", record_request)
-    await page.route("**/htmx-ext-sse.js", lambda route: route.abort())
+    await page.route("**/htmx-ext-sse.js*", lambda route: route.abort())
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
@@ -1073,3 +1183,49 @@ async def test_directive_tabs_keyboard_sync_and_readable_fallback(
             assert await page.locator(".fura-tab-panel__label:visible").count() == 4
         finally:
             await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, _ = author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    allow_navigation = asyncio.Event()
+    navigation_started = asyncio.Event()
+    preload_started = asyncio.Event()
+    target_url = f"{base_url}/docs/target/"
+
+    async def delay_navigation(route):
+        if route.request.headers.get("hx-preloaded") == "true":
+            preload_started.set()
+        elif route.request.headers.get("hx-boosted") == "true":
+            navigation_started.set()
+            await allow_navigation.wait()
+        await route.continue_()
+
+    try:
+        await page.route(target_url, delay_navigation)
+        await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+        target = page.locator('#page-content a[href="/docs/target/"]').first
+        await page.wait_for_function(
+            """document.querySelector('#page-content a[href="/docs/target/"]').preloadState === "READY" """
+        )
+        # Click during the extension's 100 ms hover delay, before the preload is issued.
+        await target.evaluate(
+            """link => {
+                link.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+                link.click();
+            }"""
+        )
+        await asyncio.wait_for(navigation_started.wait(), 5)
+        await asyncio.wait_for(preload_started.wait(), 5)
+        allow_navigation.set()
+        await page.wait_for_url(target_url, timeout=5_000)
+        await page.get_by_text("Preloaded target response.").wait_for()
+    finally:
+        allow_navigation.set()
+        await context.close()

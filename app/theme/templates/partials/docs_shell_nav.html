@@ -1,5 +1,4 @@
 {# Site top bar — app-surface pages only (home, search, portal). #}
-{% from "chirpui/navbar.html" import navbar, navbar_link %}
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 {% from "partials/shell_nav_mega.html" import shell_mega_overview, shell_mega_item, shell_nav_dropdown %}
 
@@ -7,66 +6,57 @@
 {% let docs_nav = site_nav.documentation %}
 {% let develop_nav = site_nav.develop %}
 <header class="chirp-theme-shell__header header-appshell" data-sticky="true">
-{% call navbar(
-  cls="chirpui-navbar chirp-theme-shell__nav chirpui-navbar--sticky fura-shell-nav",
-  brand_url="/",
-  use_slots=true,
-  brand_slot=true,
-  current_path=active_url,
-  aria_label="Primary"
-) %}
-  {% slot brand %}
-  <span class="logo chirp-theme-shell__brand">
-    <span class="brand-mark" aria-hidden="true">{{ site_mark }}</span>
-    <span class="brand-word">{{ site_name }}</span>
-  </span>
-  {% end %}
-
-  {% slot %}
-  <button type="button"
-          class="chirp-theme-shell__mobile-toggle"
-          aria-label="Open site menu"
-          aria-expanded="false"
-          aria-controls="fura-shell-mobile-nav">
-    {{ docs_icon('menu', 18) }}
-  </button>
-  <div class="chirp-theme-shell__desktop-nav">
-    {% call shell_nav_dropdown(docs_nav.menu_label, current_path=active_url, match="prefix", href=docs_nav.dropdown_href) %}
-      <div class="chirp-theme-shell__mega">
-        {{ shell_mega_overview(docs_nav.overview_href, docs_nav.overview_kicker, docs_nav.overview_title, docs_nav.overview_blurb) }}
-        <div class="chirp-theme-shell__mega-list">
-          {% for link in docs_nav.links %}
-          {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}
-          {% end %}
-        </div>
-      </div>
-    {% end %}
-
-    {% call shell_nav_dropdown(develop_nav.menu_label, current_path=active_url, match="prefix", href=develop_nav.dropdown_href) %}
-      <div class="chirp-theme-shell__mega">
-        {{ shell_mega_overview(develop_nav.overview_href, develop_nav.overview_kicker, develop_nav.overview_title, develop_nav.overview_blurb) }}
-        <div class="chirp-theme-shell__mega-list">
-          {% for link in develop_nav.links %}
-          {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}
-          {% end %}
-        </div>
-      </div>
-    {% end %}
-  </div>
-  {% end %}
-
-  {% slot end %}
-  <div class="chirp-theme-shell__actions">
-    <button type="button" class="nav-search-trigger chirp-theme-shell__nav-link" aria-label="Search documentation">
-      {{ docs_icon('magnifying-glass', 16) }}
-      <span>Search</span>
-      <kbd class="nav-search-shortcut">⌘K</kbd>
+<nav class="chirpui-navbar chirp-theme-shell__nav chirpui-navbar--sticky fura-shell-nav" data-fura-primary-nav aria-label="Primary">
+  <a class="chirpui-navbar__brand" href="/"{{ route_link_attrs('/') | html_attrs }}>
+    <span class="logo chirp-theme-shell__brand">
+      <span class="brand-mark" aria-hidden="true">{{ site_mark }}</span>
+      <span class="brand-word">{{ site_name }}</span>
+    </span>
+  </a>
+  <div class="chirpui-navbar__links">
+    <button type="button"
+            class="chirp-theme-shell__mobile-toggle"
+            aria-label="Open site menu"
+            aria-expanded="false"
+            aria-controls="fura-shell-mobile-nav">
+      {{ docs_icon('menu', 18) }}
     </button>
-    {% let theme_menu_id = "theme-menu-desktop" %}
-    {% include "partials/theme_menu.html" %}
+    <div class="chirp-theme-shell__desktop-nav">
+      {% call shell_nav_dropdown(docs_nav.menu_label, current_path=active_url, match="prefix", href=docs_nav.dropdown_href) %}
+        <div class="chirp-theme-shell__mega">
+          {{ shell_mega_overview(docs_nav.overview_href, docs_nav.overview_kicker, docs_nav.overview_title, docs_nav.overview_blurb) }}
+          <div class="chirp-theme-shell__mega-list">
+            {% for link in docs_nav.links %}
+            {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}
+            {% end %}
+          </div>
+        </div>
+      {% end %}
+
+      {% call shell_nav_dropdown(develop_nav.menu_label, current_path=active_url, match="prefix", href=develop_nav.dropdown_href) %}
+        <div class="chirp-theme-shell__mega">
+          {{ shell_mega_overview(develop_nav.overview_href, develop_nav.overview_kicker, develop_nav.overview_title, develop_nav.overview_blurb) }}
+          <div class="chirp-theme-shell__mega-list">
+            {% for link in develop_nav.links %}
+            {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}
+            {% end %}
+          </div>
+        </div>
+      {% end %}
+    </div>
   </div>
-  {% end %}
-{% end %}
+  <div class="chirpui-navbar__links chirpui-navbar__links--end">
+    <div class="chirp-theme-shell__actions">
+      <button type="button" class="nav-search-trigger chirp-theme-shell__nav-link" aria-label="Search documentation">
+        {{ docs_icon('magnifying-glass', 16) }}
+        <span>Search</span>
+        <kbd class="nav-search-shortcut">⌘K</kbd>
+      </button>
+      {% let theme_menu_id = "theme-menu-desktop" %}
+      {% include "partials/theme_menu.html" %}
+    </div>
+  </div>
+</nav>
 </header>
 
 <div id="fura-shell-mobile-nav"
