@@ -159,7 +159,7 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
     }
     scope = next(step for step in jobs["fast"]["steps"] if step.get("id") == "scope")
     assert "set -euo pipefail" in scope["run"]
-    assert "git diff --name-only --diff-filter=ACMRDT" in scope["run"]
+    assert "git diff --name-status -z --find-renames --find-copies-harder" in scope["run"]
     assert "ready_for_review" not in scope["run"]
     assert "Missing pull-request base or head SHA" in scope["run"]
     assert "scripts/classify_ci_paths.py --force-all" in scope["run"]
