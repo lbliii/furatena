@@ -132,7 +132,7 @@ from furatena.catalog.shard_discovery import (
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.toc import build_toc_tree, collection_toc_items, node_toc_items
 from furatena.catalog.validation import ValidationSnapshotService
-from furatena.catalog.vendor_paths import resolve_htmx_preview
+from furatena.catalog.vendor_paths import HTMX2_VERSION, resolve_htmx_preview
 from furatena.catalog.versions import channel_context
 from furatena.catalog.views import ViewRegistry
 from furatena.catalog.workers import resolve_workers
@@ -211,9 +211,10 @@ _DEPLOYMENT_ENVS = frozenset({"staging", "production"})
 def _htmx_assets_markup(preview_version: str | None) -> Markup:
     if preview_version is None:
         return Markup(
-            '<script src="/docs-vendor/htmx.min.js" data-chirp="htmx"></script>\n'
-            '<script src="/docs-vendor/htmx-ext-sse.js"></script>\n'
-            '<script src="/docs-vendor/htmx-ext-preload.js"></script>'
+            f'<script src="/docs-vendor/htmx.min.js?v={HTMX2_VERSION}" data-chirp="htmx" '
+            f'data-chirp-htmx-version="{HTMX2_VERSION}"></script>\n'
+            '<script src="/docs-vendor/htmx-ext-sse.js?v=2.2.4"></script>\n'
+            '<script src="/docs-vendor/htmx-ext-preload.js?v=2.1.2"></script>'
         )
     version = html.escape(preview_version, quote=True)
     policy = html.escape(
@@ -518,7 +519,7 @@ class DocsApp:
             debug=not preview,
             skip_contract_checks=skip_checks,
             htmx=True,
-            htmx_version=self.htmx_preview_version or "2.0.10",
+            htmx_version=self.htmx_preview_version or HTMX2_VERSION,
             reload_dirs=browser_reload_dirs(self.theme),
             i18n_enabled=i18n.enabled,
             i18n_supported_locales=supported_app_locales(i18n),
@@ -566,7 +567,7 @@ class DocsApp:
         app.template_global("docs_stylesheets")(lambda: self.theme.stylesheet_hrefs)
         app.template_global("fura_presentation")(self.theme.presentation.to_dict)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
-        app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or "2.0.4")
+        app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)
         app.template_global("fura_htmx_assets")(
             lambda: _htmx_assets_markup(self.htmx_preview_version)
         )
