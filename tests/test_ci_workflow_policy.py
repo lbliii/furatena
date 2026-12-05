@@ -12,6 +12,8 @@ READY_PULL_REQUEST = (
     "github.event_name != 'pull_request' || github.event.pull_request.draft == false"
 )
 
+PR_PROOF_EVENTS = {"opened", "reopened", "synchronize", "ready_for_review", "converted_to_draft"}
+
 
 def test_pages_workflow_skips_expensive_lanes_on_draft_pull_requests() -> None:
     workflow = yaml.safe_load(
@@ -19,7 +21,7 @@ def test_pages_workflow_skips_expensive_lanes_on_draft_pull_requests() -> None:
     )
     triggers = workflow.get("on") or workflow.get(True)
 
-    assert "converted_to_draft" in triggers["pull_request"]["types"]
+    assert set(triggers["pull_request"]["types"]) == PR_PROOF_EVENTS
     for lane in ("coverage", "browser", "release"):
         assert READY_PULL_REQUEST in workflow["jobs"][lane]["if"]
     for lane in ("fast", "public-safety"):
@@ -42,7 +44,7 @@ def test_private_image_workflow_skips_pull_request_proof_on_drafts() -> None:
     pull_request = workflow["jobs"]["pull-request"]
 
     triggers = workflow.get("on") or workflow[True]
-    assert {"ready_for_review", "converted_to_draft"} <= set(triggers["pull_request"]["types"])
+    assert set(triggers["pull_request"]["types"]) == PR_PROOF_EVENTS
     assert "github.event.pull_request.draft == false" in pull_request["if"]
     assert "head.repo.full_name == github.repository" in pull_request["if"]
 
@@ -53,7 +55,7 @@ def test_pdf_proof_workflow_skips_pull_request_proof_on_drafts() -> None:
     )
 
     triggers = workflow.get("on") or workflow[True]
-    assert {"ready_for_review", "converted_to_draft"} <= set(triggers["pull_request"]["types"])
+    assert set(triggers["pull_request"]["types"]) == PR_PROOF_EVENTS
     assert workflow["jobs"]["proof"]["if"] == READY_PULL_REQUEST
 
 
