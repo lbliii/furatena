@@ -86,6 +86,9 @@ actionable diagnostic. Pushes to `main` and manual runs force all eight
 primary lanes, replace browser smoke with the full browser tier, and add the
 `export` and `agent` safety jobs. GitHub Pages deploys only after the required
 jobs pass.
+
+Path classification runs on the runner's stock Python with the GIL enabled.
+Subsequent Make lanes use free-threaded CPython 3.14 with the GIL disabled.
 Each job scopes the uv cache with its GitHub job name, so a cache or install
 failure identifies one owning lane. The export job alone uploads the Pages
 artifact, while the release job uploads a commit-named wheel/sdist artifact;

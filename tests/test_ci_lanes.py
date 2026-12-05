@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
-LANES = ("fast", "contract", "coverage", "export", "browser", "agent", "release")
+LANES = ("fast", "contract", "public-safety", "coverage", "export", "browser", "agent", "release")
 
 
 def test_makefile_exposes_documented_ci_lanes() -> None:
