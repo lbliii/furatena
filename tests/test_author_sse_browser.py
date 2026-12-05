@@ -621,10 +621,13 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
     context = await browser.new_context(viewport={"width": 1280, "height": 900})
     page = await context.new_page()
     event_requests: list[str] = []
+    reload_requests: list[str] = []
 
     def record_request(request: Any) -> None:
         if "/docs/_author/events" in request.url:
             event_requests.append(request.url)
+        if request.headers.get("hx-docs-author-reload") == "1":
+            reload_requests.append(request.url)
 
     async def delay_sse_connection(route: Any) -> None:
         await asyncio.sleep(0.25)
@@ -657,9 +660,17 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
             """
         )
         _dirty_page(page_path, "Updated through the htmx 4 SSE extension.")
-        await page.wait_for_function("window.__furaAuthorReloadCount >= 1", timeout=20_000)
+        # Beta5 can replace the document while settling the invalidation. Count the
+        # real reload request in Playwright so the observation survives navigation.
+        await _wait_for_request_count(reload_requests, timeout=20.0)
+        await (
+            page.locator("#page-root")
+            .get_by_text("Updated through the htmx 4 SSE extension.")
+            .wait_for()
+        )
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
         await asyncio.sleep(0.5)
-        assert await page.evaluate("window.__furaAuthorReloadCount") == 1
+        assert len(reload_requests) == 1
         # Known beta5 blocker: the content reload succeeds but active focus is
         # lost during v4 SSE processing. In repeated runs the control may also
         # be removed before the manual reload fetch settles.
