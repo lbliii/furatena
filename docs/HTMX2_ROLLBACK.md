@@ -32,9 +32,9 @@ uv build --no-sources --out-dir "$artifacts/dist"
 UV_CONSTRAINT="$artifacts/constraints.txt" uv run --frozen python scripts/check_distributions.py --dist-dir "$artifacts/dist"
 uv run --frozen pytest tests/test_htmx4_preview.py::test_stable_legacy_core_serves_pinned_assets -q
 CI=1 uv run --frozen pytest tests/test_author_sse_browser.py -q -k \
-  'test_author_sse_updates_preview_without_polling or test_hover_preloads_boosted_link_and_click_uses_cached_response or test_legacy_hover_timer_cannot_cancel_an_inflight_click or test_legacy_studio_preserves_unsaved_source_on_invalidation'
+  'test_author_sse_updates_preview_without_polling or test_hover_preloads_boosted_link_and_click_uses_cached_response or test_legacy_hover_timer_cannot_cancel_an_inflight_click or test_legacy_studio_preserves_unsaved_source_on_invalidation or test_legacy_studio_refresh_handles_custom_forms_and_sibling_panels'
 ```
 
-The serving check compares the declared version with the script tag and the downloaded bytes. The installed wheel and sdist each serve the three scripts live and copy them into the freeze bundle and static export. Chromium checks a plain author-page GET, cached boosted navigation, a click overlapping speculative preload, and one invalidation while editing actual Studio source. A dirty draft keeps its text, selection, focus and original source revision while its preview refreshes.
+The serving check compares the declared version with the script tag and the downloaded bytes. The installed wheel and sdist each serve the three scripts live and copy them into the freeze bundle and static export. Chromium checks a plain author-page GET, cached boosted navigation, a click overlapping speculative preload, and one invalidation while editing actual Studio source. A dirty draft keeps its text, selection, focus and original source revision while its preview refreshes. Custom forms with a missing revision or a standalone textarea retain their original editing controls. Clean editors and outer sidebar and table-of-contents panels receive updated content.
 
 The historical beta5 report records the previous browser behavior. The stable 4.x migration has its own acceptance criteria. [Beta5 report](HTMX4_PREVIEW.md) · [Stable candidate](https://github.com/lbliii/furatena/issues/626)

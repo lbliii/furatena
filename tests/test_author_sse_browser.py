@@ -447,6 +447,66 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.parametrize("form_shape", ["clean", "standalone", "missing-revision"])
+async def test_legacy_studio_refresh_handles_custom_forms_and_sibling_panels(
+    browser: Browser, author_server: tuple[str, Path], form_shape: str
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        editor = page.locator("#author-studio-source")
+        if form_shape == "standalone":
+            await editor.evaluate("el => el.form.replaceWith(el)")
+        elif form_shape == "missing-revision":
+            await page.locator('input[name="source_revision"]').evaluate("el => el.remove()")
+        if form_shape != "clean":
+            await editor.fill("Unsaved override draft")
+
+        # A bare workspace response can carry panels owned by the outer shell.
+        await page.evaluate("""() => {
+            for (const id of ["toc-panel", "docs-sidebar"]) {
+                document.getElementById(id)?.remove();
+                const panel = document.createElement("aside");
+                panel.id = id;
+                document.body.appendChild(panel);
+            }
+        }""")
+
+        async def add_sibling_panels(route):
+            response = await route.fetch()
+            body = await response.text()
+            await route.fulfill(
+                response=response,
+                body=body
+                + '<aside id="toc-panel">New TOC</aside><nav id="docs-sidebar">New sidebar</nav>',
+            )
+
+        await page.route("**/docs/_author/studio?**", add_sibling_panels)
+        _dirty_page(page_path, "External source update.")
+        await (
+            page.get_by_label("Rendered preview").get_by_text("External source update.").wait_for()
+        )
+        assert await page.locator("body > #toc-panel").inner_text() == "New TOC"
+        assert await page.locator("body > #docs-sidebar").inner_text() == "New sidebar"
+        assert (
+            await page.locator("#toc-panel").count()
+            == await page.locator("#docs-sidebar").count()
+            == 1
+        )
+        if form_shape == "clean":
+            assert "External source update." in await editor.input_value()
+        else:
+            assert await editor.input_value() == "Unsaved override draft"
+            assert await page.locator('input[name="source_revision"]').count() == 0
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4

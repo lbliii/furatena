@@ -562,22 +562,29 @@
       template.innerHTML = html;
       var editor = document.getElementById("author-studio-source");
       var incoming = template.content.querySelector("#author-studio-source");
-      if (editor && incoming && editor.value !== editor.defaultValue &&
-          editor.form.elements.slug.value === incoming.form.elements.slug.value) {
-        // Keep the draft tied to the revision the author actually edited.
-        incoming.defaultValue = editor.defaultValue;
-        incoming.value = editor.value;
-        incoming.form.elements.source_revision.value = editor.form.elements.source_revision.value;
-      }
-      var root = replaceFragmentById(template.content, "page-root");
-      if (!root) {
-        root = document.getElementById("page-root");
-        if (root) {
-          root.replaceChildren(template.content);
+      if (editor instanceof HTMLTextAreaElement && incoming instanceof HTMLTextAreaElement &&
+          editor.value !== editor.defaultValue) {
+        var currentStudio = editor.closest("[data-author-studio-slug]");
+        var nextStudio = incoming.closest("[data-author-studio-slug]");
+        if (currentStudio && nextStudio && currentStudio.dataset.authorStudioSlug &&
+            currentStudio.dataset.authorStudioSlug === nextStudio.dataset.authorStudioSlug) {
+          // The draft, its revision and its submit controls belong to the original form.
+          // A standalone textarea in a custom view stays standalone.
+          (incoming.closest("form") || incoming).replaceWith(editor.closest("form") || editor);
         }
       }
-      replaceFragmentById(template.content, "toc-panel");
-      replaceFragmentById(template.content, "docs-sidebar");
+      var root = replaceFragmentById(template.content, "page-root");
+      var fallback = root ? null : document.getElementById("page-root");
+      ["toc-panel", "docs-sidebar"].forEach(function (id) {
+        // A nested panel travels with the fallback content. Move external panels separately.
+        if (!fallback || !fallback.contains(document.getElementById(id))) {
+          replaceFragmentById(template.content, id);
+        }
+      });
+      if (fallback) {
+        fallback.replaceChildren(template.content);
+        root = fallback;
+      }
       if (root && window.htmx && typeof htmx.process === "function") {
         htmx.process(root);
       }
