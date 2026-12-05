@@ -114,7 +114,7 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
         "ready_for_review",
         "converted_to_draft",
     ]
-    assert set(jobs) == {*LANES, "ci-gate", "deploy", "hosted-pdf-proof"}
+    assert set(jobs) == {*LANES, "pdf", "image", "ci-gate", "deploy", "hosted-pdf-proof"}
     for lane in LANES:
         job = jobs[lane]
         commands = [step.get("run") for step in job["steps"] if "run" in step]
@@ -142,7 +142,7 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
     scope = next(step for step in jobs["fast"]["steps"] if step.get("id") == "scope")
     assert scope["run"] == "python scripts/ci_event_plan.py"
     assert jobs["browser"]["timeout-minutes"] == 10
-    assert set(jobs["ci-gate"]["needs"]) == set(LANES)
+    assert set(jobs["ci-gate"]["needs"]) == {*LANES, "pdf", "image"}
     assert set(jobs["deploy"]["needs"]) == {"ci-gate", "export"}
     export_lane = next(
         step for step in jobs["export"]["steps"] if step.get("name") == "Export lane"
@@ -166,18 +166,62 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
     assert all("--reruns" not in str(step.get("run") or "") for step in jobs["browser"]["steps"])
 
 
-def test_pdf_proof_workflow_routes_only_render_relevant_source_changes() -> None:
-    workflow_path = REPO / ".github" / "workflows" / "pdf-proof.yml"
-    workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
-    triggers = workflow.get("on") or workflow.get(True)
+def test_pdf_and_image_use_read_only_reusable_workflows_after_fast() -> None:
+    workflows = REPO / ".github" / "workflows"
+    jobs = yaml.safe_load((workflows / "pages.yml").read_text())["jobs"]
+    for lane, filename in (("pdf", "pdf-proof.yml"), ("image", "pr-image-proof.yml")):
+        caller = jobs[lane]
+        assert caller["needs"] == "fast"
+        assert f"fromJSON(needs.fast.outputs.plan).{lane}" in caller["if"]
+        if lane == "image":
+            assert (
+                "github.event.pull_request.head.repo.full_name == github.repository" in caller["if"]
+            )
+            assert "github.event.pull_request.draft == false" in caller["if"]
+        assert caller["uses"] == f"./.github/workflows/{filename}"
+        assert caller["permissions"] == {"contents": "read"}
+        assert "secrets" not in caller
+        workflow = yaml.safe_load((workflows / filename).read_text())
+        triggers = workflow.get("on") or workflow[True]
+        assert set(triggers) == (
+            {"workflow_call", "workflow_dispatch"} if lane == "pdf" else {"workflow_call"}
+        )
+        assert workflow["permissions"] == {"contents": "read"}
 
-    for event in ("push", "pull_request"):
-        paths = set(triggers[event]["paths"])
-        assert "src/**" not in paths
-        assert "src/furatena/catalog/render.py" in paths
-        assert "src/furatena/catalog/_templates/**" in paths
-        assert "src/furatena/themes/**" in paths
-        assert "src/furatena/catalog/access.py" not in paths
+
+def test_runtime_image_keeps_the_inputs_that_path_routing_promises() -> None:
+    ignored = set((REPO / ".dockerignore").read_text().splitlines())
+    assert {"docs", "tests", "benchmarks", "scripts/check_distributions.py"} <= ignored
+    assert (
+        not {
+            "README.md",
+            "app",
+            "content",
+            "src",
+            "data",
+            "pyproject.toml",
+            "uv.lock",
+            "scripts/railway-start.sh",
+        }
+        & ignored
+    )
+    proof = yaml.safe_load((REPO / ".github/workflows/pr-image-proof.yml").read_text())
+    check = next(
+        step
+        for step in proof["jobs"]["proof"]["steps"]
+        if step.get("name") == "Check the runtime image boundaries used by path routing"
+    )
+    for artifact in (
+        "docs/CI.md",
+        "scripts/check_distributions.py",
+        "tests",
+        "benchmarks",
+        "app/docs.yaml",
+        "content/furatena",
+        "scripts/railway-start.sh",
+    ):
+        assert f'"{artifact}"' in check["run"]
+    assert 'docker run --rm "$SUBJECT"' in check["run"]
 
 
 def test_public_safety_lane_runs_the_required_suites_and_cli_canaries() -> None:

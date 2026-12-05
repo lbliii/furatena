@@ -19,18 +19,30 @@ def test_preview_reporting_workflow_uses_trusted_default_branch_code() -> None:
         "repository_dispatch",
         "workflow_dispatch",
     }
-    assert set(triggers["pull_request_target"]["paths"]) == {
-        ".github/workflows/preview-report.yml",
-        "Dockerfile",
-        "app/**",
-        "config/**",
-        "content/**",
-        "pyproject.toml",
-        "scripts/railway-start.sh",
-        "scripts/railway_preview_controller.py",
-        "src/**",
-        "uv.lock",
+    assert "paths" not in triggers["pull_request_target"]
+    assert {"closed", "converted_to_draft", "ready_for_review", "labeled"} <= set(
+        triggers["pull_request_target"]["types"]
+    )
+    scope = workflow["jobs"]["scope"]
+    assert scope["permissions"] == {"contents": "read"}
+    assert "env" not in scope
+    assert scope["steps"][0]["with"] == {
+        "ref": "${{ github.event.repository.default_branch }}",
+        "fetch-depth": 0,
     }
+    assert [step.get("run") for step in scope["steps"] if "run" in step] == [
+        "python3 scripts/ci_preview_scope.py"
+    ]
+    assert workflow["jobs"]["report"]["needs"] == "scope"
+    assert "needs.scope.outputs.report == 'true'" in workflow["jobs"]["report"]["if"]
+    assert set(workflow["jobs"]["railway"]["needs"]) == {"scope", "report", "fast-proof"}
+    assert "needs.scope.outputs.configure == 'true'" in workflow["jobs"]["railway"]["if"]
+    fast = workflow["jobs"]["fast-proof"]
+    assert fast["needs"] == "scope" and fast["if"] == "needs.scope.outputs.configure == 'true'"
+    assert fast["permissions"] == {"contents": "read", "actions": "read", "pull-requests": "read"}
+    assert fast["steps"][0]["with"]["ref"] == "${{ github.event.repository.default_branch }}"
+    assert fast["steps"][1]["run"] == "python3 scripts/ci_preview_fast.py"
+    assert "RAILWAY" not in str(fast)
     assert workflow["permissions"] == {
         "contents": "read",
         "checks": "write",
@@ -45,6 +57,11 @@ def test_preview_reporting_workflow_uses_trusted_default_branch_code() -> None:
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
 
     assert workflow["concurrency"]["cancel-in-progress"] is True
+    group = workflow["concurrency"]["group"]
+    assert "github.event.label.name != 'preview'" in group
+    assert "format('preview-ignored-label-{0}', github.run_id)" in group
+    assert "format('preview-report-{0}', github.event.pull_request.number" in group
+    assert "github.event.label.name == 'preview'" in scope["if"]
     railway = workflow["jobs"]["railway"]
     assert "head.repo.full_name == github.repository" in railway["if"]
     assert "user.type != 'Bot'" in railway["if"]

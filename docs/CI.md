@@ -89,8 +89,40 @@ each tracked path has an explicit owner, each pattern still matches tracked
 files, and each named proof still exists. Add ownership when introducing a
 new product path.
 
-The stable **Furatena CI** job checks all eight primary results against the
-fast job's plan. Each selected job must succeed, and each unselected job must
+Coverage follows the ratcheted modules in `config/core-coverage.json`, the
+matched coverage suites in the Makefile, and their supporting inputs. Browser
+smoke follows the real rendering, navigation and browser-test owners. Changes
+to mounted reader content select static export, browser, agent and PDF proof.
+Repository operator guides and test harnesses are excluded from the runtime
+Docker context. A packaging verifier exercises the wheel and source distribution;
+changes to the read-only image smoke script exercise the container. Unknown
+paths still receive broad proof.
+
+The validation workflow calls the PDF and image workflows with read-only
+permissions. A same-repository, ready PR or a merge-group candidate runs the
+selected read-only image proof; forks keep the existing image restriction.
+Nightly and manual validation run the complete read-only backstop. A push to
+main leaves registry publication, attestation, scan and digest boot in the
+protected image workflow. Hosted PDF still tests the successfully deployed
+Pages origin.
+
+The preview reporter evaluates impact in a separate read-only job using the
+trusted default-branch classifier. It reads the PR's pinned base and head Git
+objects as data. An eligible same-repository, non-bot, ready PR requests a
+preview when its changes affect preview behavior or it carries the `preview`
+label. Adding that label requests a preview without changing code. Draft
+conversion and closure can report removal without reading a diff or configuring
+Railway. Explicit dispatch retains its own configuration control. If a valid
+eligible comparison is unavailable, the decision requests broader preview
+coverage. Before starting Railway, a read-only job verifies the current
+eligible PR, exact head commit, latest matching Pages workflow attempt and a
+successful fast job. It waits up to five minutes for queued fast proof.
+Reapply the preview label after fast succeeds if that wait expires. Removal
+and reporting do not reserve a controller or wait on that proof.
+The repository's policy governing trusted events still applies.
+
+The stable **Furatena CI** job checks ten results against the fast job's plan,
+including the reusable read-only PDF and image proofs. Each selected job must succeed, and each unselected job must
 report a skip. Missing results or plans, failures, cancellations, and unexpected
 skips fail the gate. This check is available for observation before the
 separate branch-protection migration in #590.
@@ -100,12 +132,13 @@ separate branch-protection migration in #590.
 | Draft PR | Exact base and head; fast, contract, and public-safety | None |
 | Ready PR | `ready_for_review` uses the same diff as `synchronize`; run affected primary lanes with browser smoke when selected | None |
 | Merge group | Union of first-parent changes from the group's base through its exact candidate, including paths restored later in the group; run affected lanes and the full browser tier when selected | None |
-| Push to main | Compare push `before` and `after`; an initial push with no previous commit selects all lanes | Deploy only when the plan selects export and every planned job succeeds |
+| Push to main | Compare push `before` and `after`; an initial push with no previous commit selects broad validation; the separate exact-digest workflow owns the main image | Deploy only when the plan selects export and every planned job succeeds |
 | Nightly at 04:37 UTC | Full primary suite, including full browser, export, and agent checks | None |
 | Manual dispatch | Full primary suite on the selected ref | Dispatching on main redeploys after the gate passes |
 
-The independent image, standalone PDF, preview, and package publishing
-workflows retain their own triggers, provenance checks, and permissions.
+The protected image, preview, and Python package publication workflows retain
+their own provenance checks and permissions. The PDF workflow also accepts a
+manual request for its standalone proof.
 A Pages deployment requires the selected export artifact and a successful
 stable gate; the hosted PDF probe runs only after deployment. To request the
 full suite manually, select **Run workflow** in Validate and deploy Furatena.
@@ -141,8 +174,8 @@ artifact and public referrer. Export also derives unique canaries for every
 draft, private, protected, and archived source, then scans all generated files
 (including extracted PDF text and inventory payloads) for policy leaks.
 
-The separate `private-image.yml` workflow publishes the proprietary commercial
-artifact when an image input changes. A qualifying merge to `main` builds one
+The separate `private-image.yml` workflow publishes the optional runtime image
+when one of its protected image inputs changes. A qualifying merge to `main` builds one
 candidate, adds an SBOM and provenance,
 scans the published digest, and pulls and boots that exact subject in a clean
 job. After every exact-digest check passes, the smoke job stores a strict
@@ -205,7 +238,7 @@ requests stop paying for obsolete or premature proof.
 | --- | --- | --- | --- |
 | Draft open, sync, or push | Run | Skipped | Skipped |
 | Convert to draft | Run if triggered | Skipped | Image/PDF work is cancelled. The trusted preview reporter requests `removed` when its repository policy permits the trigger. |
-| Ready for review | Run | Same base-to-head diff as sync | Image and PDF proof run when their input paths match. The trusted preview reporter has its own triggers. |
+| Ready for review | Run | Same base-to-head diff as sync | The stable gate includes selected PDF and read-only image proof. The trusted preview reporter uses its own checkout and impact decision. |
 | Superseded push on same PR | New run; prior run canceled | Canceled with workflow | Canceled with workflow |
 | Push to `main` | Run | Selected by push impact | Protected image and Pages publication keep their individual prerequisites. |
 
@@ -266,9 +299,9 @@ starting on `pull_request_target`. Runtime confirmation of its preview
 removal remains pending. [GitHub startup diagnostic](https://github.com/lbliii/furatena/actions/runs/47576721070)
 
 **Rollback:** Revert the workflow commits on `.github/workflows/pages.yml`,
-`.github/workflows/private-image.yml`, `.github/workflows/pdf-proof.yml`, and
-`.github/workflows/preview-report.yml`, then restore the prior `docs/CI.md`
-event-brake section. No product runtime or schema migrations are involved.
+`.github/workflows/private-image.yml`, `.github/workflows/pr-image-proof.yml`,
+`.github/workflows/pdf-proof.yml`, and `.github/workflows/preview-report.yml`
+together with their path manifest, event planner, and matched tests. No product runtime or schema migrations are involved.
 
 ## Repository hygiene
 

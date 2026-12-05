@@ -864,9 +864,13 @@ def test_private_image_workflow_has_separate_candidate_and_lifecycle_authority()
     jobs = workflow["jobs"]
     triggers = workflow.get("on") or workflow.get(True)
 
-    assert set(jobs) == {"pull-request", "candidate", "smoke", "lifecycle"}
+    proof_source = (WORKFLOW.parent / "pr-image-proof.yml").read_text()
+    proof = yaml.safe_load(proof_source)
+    assert set(jobs) == {"candidate", "smoke", "lifecycle"}
+    assert set(proof.get("on") or proof[True]) == {"workflow_call"}
+    assert proof["permissions"] == {"contents": "read"}
     assert workflow["permissions"] == {"contents": "read"}
-    assert jobs["pull-request"]["permissions"] == {"contents": "read"}
+    assert proof["jobs"]["proof"]["permissions"] == {"contents": "read"}
     assert jobs["candidate"]["permissions"] == {
         "contents": "read",
         "packages": "write",
@@ -883,9 +887,8 @@ def test_private_image_workflow_has_separate_candidate_and_lifecycle_authority()
     }
     assert "pypi" not in source.lower()
     assert "PYPI_TOKEN" not in source
-    assert "pull_request:" in source
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in source
-    pull_request = jobs["pull-request"]
+    assert set(triggers) == {"push", "workflow_dispatch"}
+    pull_request = proof["jobs"]["proof"]
     assert "docker/login-action" not in json.dumps(pull_request)
     assert "actions/attest" not in json.dumps(pull_request)
     expected_inputs = {
@@ -908,7 +911,6 @@ def test_private_image_workflow_has_separate_candidate_and_lifecycle_authority()
         "uv.lock",
     }
     assert set(triggers["push"]["paths"]) == expected_inputs
-    assert set(triggers["pull_request"]["paths"]) == expected_inputs
 
 
 def test_private_image_workflow_pins_supply_chain_actions_and_verifies_digest() -> None:
@@ -929,9 +931,19 @@ def test_private_image_workflow_pins_supply_chain_actions_and_verifies_digest() 
     assert "provenance: mode=max" in source
     assert "sbom: true" in source
     assert "push: true" in source
-    assert "Build the pull-request image without publishing authority" in source
-    assert "push: false" in source
-    assert "load: true" in source
+    proof_source = (WORKFLOW.parent / "pr-image-proof.yml").read_text()
+    assert "Build the pull-request image without publishing authority" in proof_source
+    assert "push: false" in proof_source
+    assert "load: true" in proof_source
+    for action in (
+        "actions/checkout",
+        "docker/setup-buildx-action",
+        "docker/metadata-action",
+        "docker/build-push-action",
+        "aquasecurity/trivy-action",
+        "actions/upload-artifact",
+    ):
+        assert f"{action}@{pins[action]}" in proof_source
     assert "severity: CRITICAL,HIGH" in source
     assert "subject-digest: ${{ steps.build.outputs.digest }}" in source
     assert "push-to-registry: true" in source
@@ -1068,7 +1080,7 @@ def test_private_image_workflow_validates_digests_before_deriving_release_tags()
 
 def test_private_image_smokes_reader_search_catalog_and_agent_surfaces() -> None:
     source = WORKFLOW.read_text(encoding="utf-8")
-    pull_request = source.split("  pull-request:\n", 1)[1].split("\n  candidate:\n", 1)[0]
+    pull_request = (WORKFLOW.parent / "pr-image-proof.yml").read_text()
     smoke = source.split("  smoke:\n", 1)[1].split("\n  lifecycle:\n", 1)[0]
 
     for job in (pull_request, smoke):

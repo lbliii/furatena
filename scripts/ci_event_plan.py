@@ -12,7 +12,18 @@ from pathlib import Path
 
 from classify_ci_paths import classify_paths, parse_name_status
 
-PRIMARY = ("fast", "contract", "public-safety", "coverage", "export", "browser", "agent", "release")
+PRIMARY = (
+    "fast",
+    "contract",
+    "public-safety",
+    "coverage",
+    "export",
+    "browser",
+    "agent",
+    "release",
+    "pdf",
+    "image",
+)
 ALWAYS = frozenset(("fast", "contract", "public-safety"))
 
 
@@ -109,6 +120,16 @@ def build_plan(event_name: str, payload: dict, sha: str, ref: str, repo: Path) -
         impacts = _merge_group(repo, base, head)
     else:
         raise ValueError(f"The Pages planner has no validation policy for event {event_name!r}.")
+    if event_name == "push":
+        # The separate protected main workflow builds and proves the publishable image digest.
+        impacts["image"] = False
+    elif event_name == "pull_request":
+        base_repo = pr["base"].get("repo") or {}
+        head_repo = pr["head"].get("repo") or {}
+        base_name = base_repo.get("full_name")
+        impacts["image"] = bool(
+            impacts["image"] and base_name and base_name == head_repo.get("full_name")
+        )
     return {lane: lane in ALWAYS or (not draft and impacts[lane]) for lane in PRIMARY}
 
 
