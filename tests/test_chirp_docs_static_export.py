@@ -447,7 +447,7 @@ def test_export_static_site_restores_environment_after_setup_failure(
                 StaticExportOptions(
                     output_dir=tmp_path / "failed",
                     base_path=failing_path,
-                    site_url="https://example.invalid/failed",
+                    site_url="https://failed.example.invalid/failed",
                 ),
             )
     assert _export_env_values() == original
@@ -457,7 +457,7 @@ def test_export_static_site_restores_environment_after_setup_failure(
         StaticExportOptions(
             output_dir=tmp_path / "second",
             base_path="/second",
-            site_url="https://example.invalid/second",
+            site_url="https://success.example.invalid/second",
         ),
     )
     second = tmp_path / "second"
@@ -465,4 +465,6 @@ def test_export_static_site_restores_environment_after_setup_failure(
     assert 'href="/second/' in exported
     manifest = json.loads((second / "export.manifest.json").read_text(encoding="utf-8"))
     assert manifest["base_path"] == "/second"
+    sitemap = (second / "sitemap.xml").read_text(encoding="utf-8")
+    assert "<loc>https://success.example.invalid/second/sitemaps/chirp.xml</loc>" in sitemap
     assert _export_env_values() == original
