@@ -37,6 +37,8 @@ jobs:
         id: scope
         shell: bash
         env:
+          # This step runs on the runner's stock Python before setup-uv installs 3.14t.
+          PYTHON_GIL: "1"
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
