@@ -120,7 +120,9 @@
     },
     {
       "paths": [
-        "scripts/private_image_*.py", "scripts/verify-unprivileged-image.sh"
+        "scripts/private_image_*.py", "scripts/verify-unprivileged-image.sh",
+        "scripts/check_live_slo.py", "scripts/verify-edition-pilot.py", "scripts/verify-live-artifacts.py",
+        "scripts/verify_template_spec.py", "scripts/preview_report.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "image"]
     },

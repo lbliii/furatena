@@ -191,7 +191,7 @@ def test_pdf_and_image_use_read_only_reusable_workflows_after_fast() -> None:
 
 def test_runtime_image_keeps_the_inputs_that_path_routing_promises() -> None:
     ignored = set((REPO / ".dockerignore").read_text().splitlines())
-    assert {"docs", "tests", "benchmarks", "scripts/check_*.py"} <= ignored
+    assert {"docs", "tests", "benchmarks", "scripts/check_distributions.py"} <= ignored
     assert (
         not {
             "README.md",
@@ -202,6 +202,7 @@ def test_runtime_image_keeps_the_inputs_that_path_routing_promises() -> None:
             "pyproject.toml",
             "uv.lock",
             "scripts/railway-start.sh",
+            "scripts/verify-live-artifacts.py",
         }
         & ignored
     )
@@ -219,6 +220,7 @@ def test_runtime_image_keeps_the_inputs_that_path_routing_promises() -> None:
         "app/docs.yaml",
         "content/furatena",
         "scripts/railway-start.sh",
+        "scripts/verify-live-artifacts.py",
     ):
         assert f'"{artifact}"' in check["run"]
     assert 'docker run --rm "$SUBJECT"' in check["run"]

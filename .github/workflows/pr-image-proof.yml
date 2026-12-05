@@ -78,7 +78,7 @@ jobs:
           docker run --rm "$SUBJECT" python -c '
           from pathlib import Path
           root = Path("/app")
-          required = ("README.md", "pyproject.toml", "uv.lock", "app/docs.yaml", "content/furatena", "scripts/railway-start.sh")
+          required = ("README.md", "pyproject.toml", "uv.lock", "app/docs.yaml", "content/furatena", "scripts/railway-start.sh", "scripts/verify-live-artifacts.py")
           excluded = ("docs/CI.md", "tests", "benchmarks", "scripts/check_distributions.py")
           for path in required:
               assert (root / path).exists(), f"missing runtime input: {path}"

@@ -383,6 +383,24 @@ def test_repository_dispatch_reports_without_configuring(tmp_path: Path) -> None
     assert run(work, "pull_request", {"action": "opened"}) == (False, False)
 
 
+def test_shallow_default_branch_fetches_the_exact_head_without_checkout(tmp_path: Path) -> None:
+    origin = init_repo(tmp_path / "origin")
+    write(origin, "docs/note.md", "stable")
+    base = save(origin)
+    default = git(origin, "branch", "--show-current")
+    git(origin, "checkout", "-qb", "topic")
+    write(origin, "content/guide.md", "changed")
+    head = save(origin)
+    work = tmp_path / "trusted"
+    git(tmp_path, "clone", "--quiet", "--depth=1", "--branch", default, origin.as_uri(), str(work))
+    assert git(work, "rev-parse", "HEAD") == base
+    assert subprocess.run(["git", "-C", str(work), "cat-file", "-e", head]).returncode != 0
+    assert run(work, "pull_request_target", pull("opened", base, head)) == (True, True)
+    assert git(work, "cat-file", "-t", head) == "commit"
+    assert git(work, "rev-parse", "HEAD") == base
+    assert not (work / "content/guide.md").exists()
+
+
 def test_missing_commits_take_a_broader_preview_without_checkout(tmp_path: Path) -> None:
     repo = init_repo(tmp_path / "repo")
     write(repo, "docs/note.md", "stable\n")
