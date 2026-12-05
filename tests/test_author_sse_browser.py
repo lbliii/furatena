@@ -450,6 +450,12 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
         assert await editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await revision.input_value() == original_revision
         assert len(streams) == len(reloads) == 1
+        async with page.expect_response(lambda r: r.request.method == "POST") as stale_save:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await stale_save.value).status == 200
+        await page.locator('[data-author-studio-ok="false"]').wait_for()
+        assert await revision.input_value() == original_revision
+        assert "New source from another editor." in page_path.read_text()
     finally:
         await context.close()
 
@@ -1297,8 +1303,24 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         rejected = await stale_save.value
         assert rejected.status == 409
         assert rejected.request.headers["x-csrf-token"]
+        await page.locator('[data-author-studio-ok="false"]').wait_for()
+        assert await source.input_value() == draft
+        assert await revision.input_value() == initial_revision
+        async with page.expect_response(lambda r: r.request.method == "POST") as retry:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await retry.value).status == 409
         assert "Concurrent source change." in page_path.read_text()
         await page.reload(wait_until="domcontentloaded")
+        await source.fill("")
+        async with page.expect_response(lambda r: r.request.method == "POST") as invalid:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await invalid.value).status == 422
+        await (
+            page.get_by_label("Save diagnostics")
+            .get_by_text("source text must not be empty")
+            .wait_for()
+        )
+        assert "Concurrent source change." in page_path.read_text()
         await source.fill(draft)
         async with page.expect_response(lambda r: r.request.method == "POST") as saving:
             await page.get_by_role("button", name="Save source").click()

@@ -660,6 +660,9 @@ def register_author_routes(docs: Any, app: App) -> None:
             saved=bool(result.ok),
         )
         status = 200 if result.ok else 409 if _author_conflict(result) else 422
+        if status == 409:
+            # A rejected draft still belongs to the revision the user edited.
+            ctx["author_studio"]["source_revision"] = expected_revision
         if request.is_htmx:
             # The stable v4 policy swaps validation errors into the form. Older
             # clients need a successful transport status to display diagnostics.

@@ -30,7 +30,7 @@ Run `bash scripts/check_htmx4_candidate.sh` from a committed checkout with Git a
 
 The browser requests a full document when a boosted link uses `hx-select`, then swaps the selected region. The URL, title, heading and current sidebar link agree after hover, click and Back. A search form with a local target requests a partial response. Search responses vary on htmx transport, request type and target. Script requests stay on the site's origin and the nonce CSP permits the document's inline runtime. [htmx request types](https://four.htmx.org/reference/headers/HX-Request-Type/)
 
-Studio keeps a dirty draft, its revision, selection and focus through one subscription and one invalidation reload. Chromium checks missing-token rejection, a stale-revision conflict, a successful CSRF-protected save and stream teardown on navigation. The same profile checks a packaged vanilla layout with JavaScript disabled, a local view override, and exclusion of draft and private content from public projections.
+Studio keeps a dirty draft, its revision, selection and focus through one subscription and one invalidation reload. Chromium checks missing-token rejection, a stale-revision conflict and a repeated save preserving the concurrent update, inline validation of an empty draft, a successful CSRF-protected save and stream teardown on navigation. The same profile checks a packaged vanilla layout with JavaScript disabled, a local view override, and exclusion of draft and private content from public projections.
 
 ## Rollback and promotion
 
