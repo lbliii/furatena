@@ -1,8 +1,8 @@
-/* Directive skin — chirp-ui/Alpine markup styled with chirp-theme tokens. */
+/* Directive skin for Furatena’s server-rendered components. */
 @layer docs.directives {
   /*
    * Tabs (tab-set, code-tabs)
-   * Maps Alpine/chirpui-tabs onto the packaged theme's .tabs / .code-tabs look.
+   * Maps the native Furatena tab controls onto the packaged theme's .tabs / .code-tabs look.
    */
   .chirp-theme-directive-tabs {
     position: relative;
@@ -13,7 +13,7 @@
     overflow: visible;
   }
 
-  .chirp-theme-directive-tabs > .chirpui-tabs {
+  .chirp-theme-directive-tabs > .fura-tab-list {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -30,7 +30,7 @@
     scrollbar-width: thin;
   }
 
-  .chirp-theme-directive-tabs .chirpui-tab {
+  .chirp-theme-directive-tabs .fura-tab {
     display: block;
     flex: 0 0 auto;
     margin-bottom: -1px;
@@ -46,12 +46,12 @@
     transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   }
 
-  .chirp-theme-directive-tabs .chirpui-tab:hover {
+  .chirp-theme-directive-tabs .fura-tab:hover {
     color: var(--color-text-primary, var(--chirpui-text));
     background-color: var(--color-bg-hover, color-mix(in srgb, var(--chirpui-accent) 8%, transparent));
   }
 
-  .chirp-theme-directive-tabs .chirpui-tab--active {
+  .chirp-theme-directive-tabs .fura-tab[aria-selected="true"] {
     color: var(--color-primary, var(--chirpui-accent));
     background-color: var(--color-primary-light, color-mix(in srgb, var(--chirpui-accent) 12%, transparent));
     font-weight: var(--weight-semibold, 600);
@@ -59,7 +59,7 @@
     position: relative;
   }
 
-  .chirp-theme-directive-tabs .chirpui-tab--active::after {
+  .chirp-theme-directive-tabs .fura-tab[aria-selected="true"]::after {
     content: "";
     position: absolute;
     bottom: 0;
@@ -78,13 +78,6 @@
     padding: var(--space-4, 1rem);
   }
 
-  /*
-   * Tab panels rely on Alpine x-show (inline display toggling). Do not set
-   * display:none here — it wins over x-show when Alpine clears inline style
-   * on the active panel, which hides every non-first tab ("By hand", etc.).
-   * x-cloak lives in styles.css (global Alpine guard).
-   */
-
   .chirp-theme-directive-tabs .fura-tab-panel {
     overflow: visible;
   }
@@ -93,7 +86,7 @@
     border-radius: var(--radius-md, var(--chirpui-radius-md, 0.5rem));
   }
 
-  .chirp-theme-directive-tabs--code > .chirpui-tabs {
+  .chirp-theme-directive-tabs--code > .fura-tab-list {
     background: transparent;
     padding-inline: var(--space-2, 0.5rem);
     border-radius: var(--radius-md, var(--chirpui-radius-md, 0.5rem))
@@ -596,7 +589,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .chirp-theme-directive-tabs .chirpui-tab,
+    .chirp-theme-directive-tabs .fura-tab,
     .chirp-theme-directive-dropdown__chevron,
     .chirp-theme-directive-dropdown .chirpui-collapse__content,
     .chirp-theme-directive-glossary__chevron,
@@ -1008,6 +1001,13 @@
   /*
    * Tables (list-table)
    */
+  @media screen {
+    .chirp-theme-directive-table-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+
   .chirp-theme-directive-table {
     margin-block: var(--space-6, 1.5rem);
     overflow-x: auto;
