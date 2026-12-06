@@ -207,10 +207,30 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  pdf:
+    name: PDF
+    needs: fast
+    if: fromJSON(needs.fast.outputs.plan).pdf
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pdf-proof.yml
+
+  image:
+    name: Image
+    needs: fast
+    if: >-
+      fromJSON(needs.fast.outputs.plan).image &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.draft == false))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pr-image-proof.yml
+
   ci-gate:
     name: Furatena CI
     if: always()
-    needs: [fast, contract, public-safety, coverage, export, browser, agent, release]
+    needs: [fast, contract, public-safety, coverage, export, browser, agent, release, pdf, image]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0

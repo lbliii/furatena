@@ -7,10 +7,12 @@ presentation and cross-surface verification.
 
 The workflow in `.github/workflows/preview-report.yml` accepts trusted
 `repository_dispatch` callbacks with event type `furatena-preview`, and also has
-a manual dispatch for recovery. Opening or synchronizing an internal,
-non-bot pull request publishes `queued`; closing it publishes `removed`. The
-workflow always checks out the default branch under `pull_request_target`, so
-untrusted PR code is never executed with write permissions.
+a manual dispatch for recovery. Where repository policy permits the trusted
+event, a ready, same-repository PR from a human author publishes `queued` when
+its changed paths affect the preview or a maintainer adds the `preview` label.
+Closing the PR or converting it to draft publishes `removed`. Railway
+configuration requires successful fast validation for the current head SHA.
+The reporter runs trusted default-branch code. [CI routing](CI.md#branch-gates-and-artifacts)
 It grants `checks: write` for the lifecycle check and `pull-requests: write`
 for the marker comment; repository contents remain read-only.
 

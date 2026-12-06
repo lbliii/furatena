@@ -31,6 +31,9 @@ ALL_LANES = MANDATORY | {
 }
 
 
+RENDER_LANES = MANDATORY | {"browser", "export", "release", "pdf", "image", "preview"}
+
+
 def selected(paths: list[str]) -> set[str]:
     return {lane for lane, required in MODULE.classify_paths(paths).items() if required}
 
@@ -40,8 +43,30 @@ def selected(paths: list[str]) -> set[str]:
     [
         ("docs/CI.md", MANDATORY),
         ("changelog.d/587.changed.md", MANDATORY),
-        ("src/furatena/catalog/record_types.py", ALL_LANES - {"browser", "pdf"}),
-        ("src/furatena/catalog/render.py", ALL_LANES),
+        (".github/AGENTS.md", MANDATORY),
+        (
+            "src/furatena/catalog/record_types.py",
+            MANDATORY | {"export", "agent", "release", "image"},
+        ),
+        ("src/furatena/catalog/render.py", RENDER_LANES),
+        ("src/furatena/catalog/develop_exports.py", RENDER_LANES),
+        ("src/furatena/catalog/glossary_data.py", RENDER_LANES),
+        (
+            "src/furatena/catalog/conditional_response.py",
+            MANDATORY | {"browser", "preview", "image", "release"},
+        ),
+        ("src/furatena/catalog/chunks.py", MANDATORY | {"agent", "image", "release"}),
+        ("src/furatena/themes/docs/views/doc.html", RENDER_LANES),
+        ("src/furatena/catalog/graph.py", ALL_LANES),
+        ("scripts/check_distributions.py", MANDATORY | {"release"}),
+        ("scripts/verify-unprivileged-image.sh", MANDATORY | {"image"}),
+        ("scripts/check_htmx4_candidate.sh", MANDATORY | {"release", "browser"}),
+        ("tests/test_mcp_catalog_search_app_browser.py", MANDATORY | {"browser"}),
+        ("tests/test_fura_cli_standalone.py", MANDATORY | {"agent"}),
+        ("src/furatena/catalog/agent_lint.py", MANDATORY | {"release", "image", "agent"}),
+        ("src/furatena/catalog/query.py", MANDATORY | {"export", "agent", "release", "image"}),
+        (".github/workflows/preview-report.yml", ALL_LANES),
+        (".dockerignore", ALL_LANES),
         ("app/theme/layouts/docs_app.html", ALL_LANES - {"coverage", "release"}),
         ("content/furatena/docs/about/roadmap.md", ALL_LANES - {"coverage", "release"}),
         ("src/furatena/catalog/access.py", ALL_LANES),
@@ -59,9 +84,25 @@ def test_path_ownership(path: str, expected: set[str]) -> None:
     assert selected([path]) == expected
 
 
+def test_core_coverage_sources_and_recipe_select_coverage() -> None:
+    baseline = json.loads((REPO / "config/core-coverage.json").read_text())
+    proof = subprocess.check_output(
+        ["make", "-ns", "ci-coverage", "PYTEST=pytest"], cwd=REPO, text=True
+    )
+    tests = {word for word in proof.split() if word.startswith("tests/") and word.endswith(".py")}
+    assert tests and baseline["modules"]
+    for path in [*baseline["modules"], *tests]:
+        assert "coverage" in selected([path]), path
+
+
 def test_pdf_owners_cover_the_pipeline_inputs() -> None:
     for path in (
+        "app/docs.yaml",
+        "content/furatena/proof/pdf-stress.md",
+        "src/furatena/catalog/render.py",
+        "src/furatena/themes/docs/views/doc.html",
         "scripts/pdf_proof.py",
+        "scripts/print_matrix.py",
         "config/pdf-proof-baseline.json",
         "tests/test_pdf_proof.py",
         "config/autodoc.yaml",
@@ -89,7 +130,7 @@ def test_two_path_statuses_union_both_ownerships(status: bytes) -> None:
     new = "docs/retired.md"
     for before, after in ((old, new), (new, old)):
         record = b"\0".join([status, os.fsencode(before), os.fsencode(after), b""])
-        assert selected(list(MODULE.parse_name_status(record))) == ALL_LANES
+        assert selected(list(MODULE.parse_name_status(record))) == RENDER_LANES
 
 
 @pytest.mark.parametrize(

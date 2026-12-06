@@ -1,81 +1,7 @@
 name: Cross-head PDF proof
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/pdf-proof.yml"
-      - ".github/workflows/pages.yml"
-      - "Makefile"
-      - "app/**"
-      - "config/pdf-proof-baseline.json"
-      - "content/**"
-      - "pyproject.toml"
-      - "scripts/pages-build.sh"
-      - "scripts/pdf_proof.py"
-      - "scripts/print_matrix.py"
-      - "src/furatena/catalog/_templates/**"
-      - "src/furatena/catalog/directives/**"
-      - "src/furatena/catalog/roles/**"
-      - "src/furatena/catalog/sources/**"
-      - "src/furatena/catalog/docs_app.py"
-      - "src/furatena/catalog/export.py"
-      - "src/furatena/catalog/freeze.py"
-      - "src/furatena/catalog/loader.py"
-      - "src/furatena/catalog/models.py"
-      - "src/furatena/catalog/pdf_export.py"
-      - "src/furatena/catalog/pdf_proof.py"
-      - "src/furatena/catalog/render.py"
-      - "src/furatena/catalog/render_context.py"
-      - "src/furatena/catalog/renderer_fingerprint.py"
-      - "src/furatena/catalog/rendering_heads.py"
-      - "src/furatena/catalog/static_export.py"
-      - "src/furatena/catalog/template_env.py"
-      - "src/furatena/catalog/theme*.py"
-      - "src/furatena/cli/commands/export.py"
-      - "src/furatena/cli/commands/freeze.py"
-      - "src/furatena/cli/commands/pdf.py"
-      - "src/furatena/themes/**"
-      - "tests/test_pdf_proof.py"
-      - "uv.lock"
-  pull_request:
-    branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
-    paths:
-      - ".github/workflows/pdf-proof.yml"
-      - ".github/workflows/pages.yml"
-      - "Makefile"
-      - "app/**"
-      - "config/pdf-proof-baseline.json"
-      - "content/**"
-      - "pyproject.toml"
-      - "scripts/pages-build.sh"
-      - "scripts/pdf_proof.py"
-      - "scripts/print_matrix.py"
-      - "src/furatena/catalog/_templates/**"
-      - "src/furatena/catalog/directives/**"
-      - "src/furatena/catalog/roles/**"
-      - "src/furatena/catalog/sources/**"
-      - "src/furatena/catalog/docs_app.py"
-      - "src/furatena/catalog/export.py"
-      - "src/furatena/catalog/freeze.py"
-      - "src/furatena/catalog/loader.py"
-      - "src/furatena/catalog/models.py"
-      - "src/furatena/catalog/pdf_export.py"
-      - "src/furatena/catalog/pdf_proof.py"
-      - "src/furatena/catalog/render.py"
-      - "src/furatena/catalog/render_context.py"
-      - "src/furatena/catalog/renderer_fingerprint.py"
-      - "src/furatena/catalog/rendering_heads.py"
-      - "src/furatena/catalog/static_export.py"
-      - "src/furatena/catalog/template_env.py"
-      - "src/furatena/catalog/theme*.py"
-      - "src/furatena/cli/commands/export.py"
-      - "src/furatena/cli/commands/freeze.py"
-      - "src/furatena/cli/commands/pdf.py"
-      - "src/furatena/themes/**"
-      - "tests/test_pdf_proof.py"
-      - "uv.lock"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -84,17 +10,9 @@ permissions:
 env:
   PYTHON_GIL: "0"
 
-concurrency:
-  group: >-
-    ${{ github.event_name == 'pull_request' &&
-    format('pdf-proof-pr-{0}', github.event.pull_request.number) ||
-    format('pdf-proof-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   proof:
     name: Browser and native PDF proof
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

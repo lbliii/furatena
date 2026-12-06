@@ -12,7 +12,9 @@ from ci_event_plan import ALWAYS, PRIMARY
 
 def verify(needs: dict) -> None:
     if not isinstance(needs, dict) or set(needs) != set(PRIMARY):
-        raise ValueError("The stable CI gate requires results for all eight primary jobs.")
+        raise ValueError(
+            "The stable CI gate requires results for all planned jobs, including the read-only PDF and image proofs."
+        )
     fast = needs["fast"]
     if not isinstance(fast, dict) or fast.get("result") != "success":
         raise ValueError("The fast job must succeed before its CI plan can be accepted.")

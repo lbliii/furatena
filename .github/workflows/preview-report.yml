@@ -2,18 +2,7 @@ name: Report Furatena PR preview
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, closed, converted_to_draft]
-    paths:
-      - .github/workflows/preview-report.yml
-      - Dockerfile
-      - app/**
-      - config/**
-      - content/**
-      - pyproject.toml
-      - scripts/railway-start.sh
-      - scripts/railway_preview_controller.py
-      - src/**
-      - uv.lock
+    types: [opened, reopened, synchronize, ready_for_review, labeled, closed, converted_to_draft]
   repository_dispatch:
     types: [furatena-preview]
   workflow_dispatch:
@@ -51,18 +40,40 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: preview-report-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.event.client_payload.pr_number }}
+  group: >-
+    ${{ github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
+    github.event.label.name != 'preview' && format('preview-ignored-label-{0}', github.run_id) ||
+    format('preview-report-{0}', github.event.pull_request.number || github.event.inputs.pr_number || github.event.client_payload.pr_number) }}
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Select preview from trusted code
+    if: github.event_name != 'pull_request_target' || github.event.action != 'labeled' || github.event.label.name == 'preview'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      report: ${{ steps.scope.outputs.report }}
+      configure: ${{ steps.scope.outputs.configure }}
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+      - id: scope
+        run: python3 scripts/ci_preview_scope.py
+
   report:
+    needs: scope
     if: >-
-      github.event_name != 'pull_request_target' ||
+      needs.scope.outputs.report == 'true' &&
+      (github.event_name != 'pull_request_target' ||
       github.event.action == 'closed' ||
       github.event.action == 'converted_to_draft' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.type != 'Bot' &&
-       github.event.pull_request.draft == false)
+       github.event.pull_request.draft == false))
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ github.token }}
@@ -94,16 +105,39 @@ jobs:
           --origin "${PREVIEW_URL}"
           --details-url "${DETAILS_URL}"
 
+  fast-proof:
+    name: Verify preview commit passed fast validation
+    needs: scope
+    if: needs.scope.outputs.configure == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Wait for the exact PR revision's fast result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.event.inputs.expected_sha }}
+        run: python3 scripts/ci_preview_fast.py
+
   railway:
-    needs: report
+    needs: [scope, report, fast-proof]
     if: >-
-      (github.event_name == 'pull_request_target' &&
+      needs.scope.outputs.configure == 'true' &&
+      ((github.event_name == 'pull_request_target' &&
        github.event.action != 'closed' &&
        github.event.action != 'converted_to_draft' &&
        github.event.pull_request.draft == false &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.type != 'Bot') ||
-      (github.event_name == 'workflow_dispatch' && inputs.configure_railway)
+      (github.event_name == 'workflow_dispatch' && inputs.configure_railway))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
