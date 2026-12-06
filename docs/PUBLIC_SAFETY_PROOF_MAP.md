@@ -83,7 +83,7 @@ Source (.md / .rst / .mdx / .html / autodoc / remote shard)
 6. MCP App UI `visibility` is not content-audience visibility.
 7. `artifact_audit` (URL/base-path) ≠ `visibility_audit` (audience canaries).
 
-## Gap backlog (feeds #584 / #585)
+## Gap backlog and completed coverage
 
 | Pri | Gap |
 | --- | --- |
