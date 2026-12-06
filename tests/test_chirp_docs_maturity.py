@@ -12,6 +12,7 @@ APP_ROOT = REPO / "app"
 sys.path.insert(0, str(REPO / "src"))
 
 from furatena.catalog.links import shell_link_attrs
+from tests.support import parse_html
 
 
 @pytest.fixture(scope="module")
@@ -34,12 +35,17 @@ class TestMaturityAssets:
 
         async def _fetch() -> str:
             resp = await docs_client.get("/")
+            assert resp.status == 200
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert "/docs-vendor/htmx.min.js" in html
-        assert "/docs-vendor/htmx-ext-preload.js" in html
-        assert '<body hx-ext="preload"' in html
+        document = parse_html(html)
+        body = document.find(".//body")
+        assert body is not None
+        assert "preload" in [item.strip() for item in body.get("hx-ext", "").split(",")]
+        script_sources = {script.get("src") for script in document.iter("script")}
+        assert "/docs-vendor/htmx.min.js?v=2.0.10" in script_sources
+        assert "/docs-vendor/htmx-ext-preload.js?v=2.1.2" in script_sources
         assert "unpkg.com" not in html
 
     def test_vendor_scripts_are_served(self, docs_client) -> None:
@@ -85,14 +91,22 @@ class TestMaturityNav:
     def test_develop_menu_links_shared_reference(self, docs_client) -> None:
         import asyncio
 
-        async def _fetch() -> str:
-            resp = await docs_client.get("/")
-            return resp.text
+        async def _follow(source: str, target: str, label: str) -> None:
+            response = await docs_client.get(source)
+            assert response.status == 200
+            links = parse_html(response.text).findall(
+                f".//a[@href='{target}'][@hx-boost='true'][@hx-target='#main']"
+            )
+            assert any(label in " ".join("".join(link.itertext()).split()) for link in links)
+            assert (await docs_client.get(target)).status == 200
 
-        html = asyncio.run(_fetch())
-        assert 'href="/shared/"' in html
-        assert 'href="/develop/catalog/"' in html
-        assert 'hx-boost="true"' in html.split('href="/shared/"')[1].split(">", 1)[0]
+        async def _walk_navigation() -> None:
+            await _follow("/", "/docs/", "Documentation and live outputs")
+            await _follow("/docs/", "/shared/", "Shared Reference")
+            await _follow("/", "/develop/", "Inspect live outputs")
+            await _follow("/develop/", "/develop/catalog/", "Catalog")
+
+        asyncio.run(_walk_navigation())
 
 
 class TestMaturityPreviewParity:
