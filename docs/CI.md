@@ -148,7 +148,8 @@ The protected image, preview, and Python package publication workflows retain
 their own provenance checks and permissions. The PDF workflow also accepts a
 manual request for its standalone proof.
 A Pages deployment requires the selected export artifact and a successful
-stable gate; the hosted PDF probe runs only after deployment. To request the
+stable gate. The read-only hosted PDF probe runs after a successful deployment,
+including when an optional validation lane was skipped. To request the
 full suite manually, select **Run workflow** in Validate and deploy Furatena.
 Select main only when you intend to redeploy Pages.
 

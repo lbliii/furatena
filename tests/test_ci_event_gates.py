@@ -319,4 +319,9 @@ def test_stable_workflow_keeps_publication_on_trusted_main_events() -> None:
         + publish
     )
     assert deploy["permissions"] == {"pages": "write", "id-token": "write"}
-    assert "permissions" not in jobs["export"] and jobs["hosted-pdf-proof"]["needs"] == ["deploy"]
+    assert "permissions" not in jobs["export"]
+    hosted = jobs["hosted-pdf-proof"]
+    assert hosted["needs"] == ["deploy"]
+    # Explicit status handling keeps skipped optional ancestors from suppressing the probe.
+    assert hosted["if"] == "always() && !cancelled() && needs.deploy.result == 'success'"
+    assert "permissions" not in hosted and workflow["permissions"] == {"contents": "read"}
