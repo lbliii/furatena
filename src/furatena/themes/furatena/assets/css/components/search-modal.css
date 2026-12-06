@@ -491,15 +491,21 @@ body.search-modal-open {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
+.search-modal__result,
 .search-modal__result-item {
+  list-style: none;
   border-radius: var(--border-radius-medium, 8px);
   border: 1px solid transparent;
   transition: all var(--transition-fast, 0.15s);
   position: relative;
 }
 
+.search-modal__result:hover,
 .search-modal__result-item:hover {
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
@@ -508,6 +514,7 @@ body.search-modal-open {
   box-shadow: var(--neumorphic-subtle);
 }
 
+.search-modal__result:has(.search-modal__result-link.is-active),
 .search-modal__result-item--selected {
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),

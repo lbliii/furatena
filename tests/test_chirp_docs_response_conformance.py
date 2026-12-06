@@ -245,6 +245,27 @@ def test_response_shape_matrix(
         assert marker not in response.text
 
 
+def test_boosted_oob_targets_exist_in_the_persistent_shell(docs_client: TestClient) -> None:
+    """htmx logs oobErrorNoTarget when a boosted fragment names a missing id."""
+
+    async def _fetch() -> tuple[str, str]:
+        full = await docs_client.get(_DOCUMENT_PATH)
+        boosted = await docs_client.boosted(_DOCUMENT_PATH, target="page-root")
+        return full.text, boosted.text
+
+    full, boosted = asyncio.run(_fetch())
+    assert 'id="chirp-shell-actions"' in full
+    assert 'id="head_meta_oob"' in full
+    assert 'id="error_meta_oob"' in full
+    assert full.index('id="chirp-shell-actions"') > full.index('id="main"')
+    assert 'class="chirpui-card__header-content"' in full
+    assert 'event.key === "/"' in full
+    for tag in re.findall(r"<[^>]*\shx-swap-oob[^>]*>", boosted):
+        match = re.search(r'\sid="([^"]+)"', tag)
+        assert match, tag
+        assert f'id="{match.group(1)}"' in full, match.group(1)
+
+
 def test_public_route_smoke_reports_compiled_transition_evidence(
     docs_client: TestClient,
 ) -> None:
