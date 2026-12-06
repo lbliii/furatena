@@ -7,6 +7,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from copy import copy
 from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Event, Lock
@@ -40,6 +41,7 @@ from furatena.catalog.incremental import (
 from furatena.catalog.models import DocNode, SectionChunk, TocEntry
 from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
 from furatena.catalog.render import DocsRenderer
+from furatena.catalog.rewrites import RewriteTable
 from furatena.catalog.safe_html import sanitize_rendered_html
 from furatena.catalog.search import SearchHit, search_nodes
 from furatena.catalog.sources import (
@@ -278,6 +280,7 @@ class DocCatalog:
         workers: int | None = None,
         i18n_config: DocsI18nConfig | None = None,
         catalog_nav: CatalogNavConfig | None = None,
+        rewrite_table: RewriteTable | None = None,
         include_private: bool = False,
         identity_meta: dict[str, str] | None = None,
     ) -> None:
@@ -308,7 +311,7 @@ class DocCatalog:
         self._raw_pages: list[dict[str, Any]] = []
         self._stubs: dict[str, NodeStub] = {}
         self._slug_to_url: dict[str, str] = {}
-        self._renderer = DocsRenderer()
+        self._renderer = DocsRenderer(rewrite_table)
         self._renderer.attach_reference_context(
             catalog=reference_catalog,
             inventory_store=inventory_store,
@@ -357,17 +360,51 @@ class DocCatalog:
         """Reindex dirty source nodes when files change (dev helper)."""
         if not self.auto_reload:
             return False
-        dirty_paths = self._collect_dirty_paths()
+        dirty_paths = self.pending_source_paths()
         if not dirty_paths:
             return False
 
+        return self._refresh_sources()
+
+    @property
+    def rewrite_table(self) -> RewriteTable:
+        return self._renderer.rewrite_table
+
+    def with_refreshed_sources(self) -> DocCatalog | None:
+        """Prepare a new shard while readers continue using the published generation."""
+        updated = copy(self)
+        updated._nodes = self._nodes.copy()
+        updated._nodes_by_url = self._nodes_by_url.copy()
+        updated._nodes_by_slug = self._nodes_by_slug.copy()
+        updated._ast_documents = self._ast_documents.copy()
+        updated._body_by_slug = self._body_by_slug.copy()
+        updated._last_invalidations = self._last_invalidations.copy()
+        updated._last_invalidation_regions = self._last_invalidation_regions.copy()
+        updated._html_cache = {}
+        updated._nav_cache = {}
+        updated._frozen_edges = None
+        updated._renderer = copy(self._renderer)
+        return updated if updated._refresh_sources() else None
+
+    def _refresh_sources(self) -> bool:
         from furatena.catalog.directives.kida_render import clear_directive_cache
 
+        previous_pages = self._raw_pages
+        self._scan_sources()
+        previous = {page["path"]: page for page in previous_pages}
+        current = {page["path"]: page for page in self._raw_pages}
+        # Author writes also reach the watcher. Keep the first publication's
+        # reload hints when that notification describes the same source.
+        dirty_paths = {
+            path
+            for path in previous.keys() | current.keys()
+            if previous.get(path) != current.get(path)
+        }
+        if not dirty_paths:
+            return False
+
         clear_directive_cache()
-        source_files = self._iter_source_files()
-        if not self._raw_pages:
-            self._scan_sources()
-        full_reload_threshold = max(1, len(source_files) // 2)
+        full_reload_threshold = max(1, len(current) // 2)
         if len(dirty_paths) > full_reload_threshold:
             dirty_slugs = self._slugs_for_paths(dirty_paths)
             self._load()
@@ -378,7 +415,7 @@ class DocCatalog:
                         {"body", "toc", "content_ir", "meta", "graph", "nav"}
                     )
         else:
-            self._reindex_paths(dirty_paths)
+            self._reindex_paths(dirty_paths, previous_pages=previous_pages)
         return True
 
     def _slugs_for_paths(self, paths: set[Path]) -> tuple[str, ...]:
@@ -398,7 +435,8 @@ class DocCatalog:
             files.extend(self.content_root.rglob(f"*{ext}"))
         return sorted(files)
 
-    def _collect_dirty_paths(self) -> set[Path]:
+    def pending_source_paths(self) -> set[Path]:
+        """Collect notifications or poll local sources when a watcher is unavailable."""
         extensions = self.source_config.tracked_extensions()
         if self._watcher is not None:
             dirty = self._watcher.drain_dirty()
@@ -479,6 +517,7 @@ class DocCatalog:
         return overlay_pages
 
     def _scan_sources(self) -> list[dict[str, Any]]:
+        self._source_mtimes = {}
         scanned = self._source_provider.enumerate(
             self.content_root,
             url_prefix=self.url_prefix,
@@ -594,7 +633,7 @@ class DocCatalog:
             nested_stack: set[str],
             nested_depth: int,
         ) -> str:
-            nested_renderer = DocsRenderer()
+            nested_renderer = DocsRenderer(self.rewrite_table)
             nested_adapter = get_content_adapter("patitas-markdown", renderer=nested_renderer)
             nested_source = PageSource(
                 path=self.content_root / nested_source_rel,
@@ -732,12 +771,17 @@ class DocCatalog:
         self._nav_cache = {}
         self._backlinks = build_backlinks(self._nodes, catalog=self)
 
-    def _reindex_paths(self, dirty_paths: set[Path]) -> None:
-        self._scan_sources()
+    def _reindex_paths(
+        self, dirty_paths: set[Path], *, previous_pages: list[dict[str, Any]] | None = None
+    ) -> None:
+        if previous_pages is None:
+            previous_pages = self._raw_pages
+            self._scan_sources()
         graph_dirty = False
-        for path in dirty_paths:
-            if not path.exists():
-                for page in list(self._raw_pages):
+        indexed_paths = {page["path"] for page in self._raw_pages}
+        for path in sorted(dirty_paths):
+            if path not in indexed_paths:
+                for page in previous_pages:
                     if page["path"] == path:
                         slug = page["slug"]
                         self._unregister_slug(slug)
@@ -772,6 +816,7 @@ class DocCatalog:
             self._finalize_graph()
         else:
             self._doc_nodes = None
+            self._doc_nodes_lang = None
 
     def invalidation_hints(self, slug: str) -> tuple[str, ...]:
         """htmx swap targets to refresh after the last incremental reindex."""
@@ -794,7 +839,7 @@ class DocCatalog:
         md_backlinks = self._compute_md_backlinks()
 
         def adapt_page(page: dict[str, Any]) -> DocNode:
-            renderer = DocsRenderer()
+            renderer = DocsRenderer(self.rewrite_table)
             return self._page_to_node(page, renderer=renderer, md_backlinks=md_backlinks)
 
         with ThreadPoolExecutor(max_workers=self._workers) as pool:
@@ -1286,6 +1331,7 @@ class DocCatalog:
         edition: str | None = None,
         lazy_html: bool = True,
         catalog_nav: CatalogNavConfig | None = None,
+        rewrite_table: RewriteTable | None = None,
     ) -> DocCatalog:
         """Load pre-rendered pages from a freeze export (fast production startup)."""
         graph_path = frozen_dir / "catalog.json"
@@ -1334,7 +1380,7 @@ class DocCatalog:
         catalog._raw_pages = []
         catalog._stubs = {}
         catalog._slug_to_url = {}
-        catalog._renderer = DocsRenderer()
+        catalog._renderer = DocsRenderer(rewrite_table)
         catalog._ast_documents = {}
         catalog._last_invalidations = {}
         catalog._last_invalidation_regions = {}
@@ -1494,6 +1540,7 @@ class DocCatalog:
         presentation_loader: Callable[[str], bytes],
         content_root: Path,
         catalog_nav: CatalogNavConfig | None = None,
+        rewrite_table: RewriteTable | None = None,
         presentation_cache_entries: int = _REMOTE_PRESENTATION_CACHE_ENTRIES,
         presentation_cache_bytes: int = _REMOTE_PRESENTATION_CACHE_BYTES,
     ) -> DocCatalog:
@@ -1531,7 +1578,7 @@ class DocCatalog:
         catalog._raw_pages = []
         catalog._stubs = {}
         catalog._slug_to_url = {}
-        catalog._renderer = DocsRenderer()
+        catalog._renderer = DocsRenderer(rewrite_table)
         catalog._ast_documents = {}
         catalog._body_by_slug = {}
         catalog._last_invalidations = {}

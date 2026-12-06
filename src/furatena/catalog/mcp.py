@@ -1277,17 +1277,8 @@ class FuraMCPServer:
         return payload
 
     def _reindex_author_result(self, result: AuthorOperationResult) -> None:
-        if not result.ok or not result.changed_files:
-            return
-        shard = getattr(self.catalog, "_shards", {}).get(result.mount)
-        if shard is None:
-            self.catalog.refresh_if_stale()
-            return
-        shard._reindex_paths({Path(path) for path in result.changed_files})
-        self.catalog._edges = None
-        self.catalog._namespaces = None
-        self.catalog._translation_index = None
-        self.catalog._finalize_federated()
+        if result.ok and result.changed_files:
+            self.catalog.apply_source_changes(result.changed_files)
 
     def _audit_record(
         self,

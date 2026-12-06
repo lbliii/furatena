@@ -311,6 +311,7 @@ ci-fast: format-check hygiene
 		tests/test_starter_repositories.py \
 		tests/test_migration_playbooks.py \
 		tests/test_benchmark_harness.py \
+		tests/test_catalog_update_boundaries.py \
 		tests/test_shard_link_reconciliation.py \
 		tests/test_shard_residency_benchmark.py \
 		tests/test_remote_shards.py \

@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 from furatena.catalog.models import DocNode
+from furatena.catalog.rewrites import RewriteTable, get_rewrite_table
 
 
-def normalize_internal_url(href: str) -> str | None:
+def normalize_internal_url(href: str, rewrite_table: RewriteTable | None = None) -> str | None:
     """Normalize an internal docs href, or return None when external/invalid."""
     from html import unescape
 
-    from furatena.catalog.directives.html import rewrite_href
-
     if not href or not href.startswith("/") or href.startswith("//"):
         return None
-    cleaned = rewrite_href(unescape(href.split("#", 1)[0].split("?", 1)[0].strip()))
+    cleaned = (rewrite_table or get_rewrite_table()).rewrite(
+        unescape(href.split("#", 1)[0].split("?", 1)[0].strip())
+    )
     if not cleaned:
         return None
     return cleaned if cleaned.endswith("/") or cleaned == "/" else f"{cleaned}/"

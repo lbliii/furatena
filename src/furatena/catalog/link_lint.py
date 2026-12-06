@@ -32,7 +32,7 @@ def check_body_link_boost(
             tag = match.group(0)
             if 'hx-boost="false"' in tag or 'data-hx-boost="false"' in tag:
                 continue
-            normalized = normalize_internal_url(href)
+            normalized = normalize_internal_url(href, getattr(catalog, "rewrite_table", None))
             if normalized is None or not should_validate_catalog_link(normalized, catalog):
                 continue
             if "hx-boost" in tag:

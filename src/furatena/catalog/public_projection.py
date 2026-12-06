@@ -1028,7 +1028,7 @@ def _clone_public_shard(
     clone._doc_nodes_lang = None
     clone._nav_cache = {}
     clone._html_cache = {}
-    clone._renderer = DocsRenderer()
+    clone._renderer = DocsRenderer(shard.rewrite_table)
     clone._source_mtimes = dict(getattr(shard, "_source_mtimes", {}))
     clone._raw_pages = list(getattr(shard, "_raw_pages", ()))
     clone._stubs = dict(getattr(shard, "_stubs", {}))

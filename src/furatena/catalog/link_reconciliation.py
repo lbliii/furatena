@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.catalog.graph import normalize_internal_url
+from furatena.catalog.rewrites import RewriteTable
 
 _SCHEMA_VERSION = 1
 _HEALTH_LINK_LIMIT = 100
@@ -74,7 +75,7 @@ def local_shard_link_snapshot(
         links = content_ir.links if content_ir is not None else ()
         seen: set[str] = set()
         for link in links:
-            target = normalize_internal_url(link.href)
+            target = normalize_internal_url(link.href, getattr(shard, "rewrite_table", None))
             if target is None or target in seen:
                 continue
             seen.add(target)
@@ -112,6 +113,7 @@ def remote_shard_link_snapshot(
     mount: str,
     edition: str,
     fingerprint: str,
+    rewrite_table: RewriteTable | None = None,
     target_mount_for_url: Callable[[str], str],
 ) -> ShardLinkSnapshot:
     """Extract link records directly from a verified DCP catalog mapping."""
@@ -131,7 +133,7 @@ def remote_shard_link_snapshot(
         for raw in links if isinstance(links, Sequence) else ():
             if not isinstance(raw, Mapping):
                 continue
-            target = normalize_internal_url(str(raw.get("href") or ""))
+            target = normalize_internal_url(str(raw.get("href") or ""), rewrite_table)
             if target is None or target in seen:
                 continue
             seen.add(target)
