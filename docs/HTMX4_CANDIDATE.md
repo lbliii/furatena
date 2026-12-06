@@ -24,12 +24,6 @@ All four shipped scripts are the exact files from the npm release `htmx.org@4.0.
 | SSE | `dist/ext/hx-sse.min.js` | `650d88a96a017a50ca0e16ffcf8663ca9ebd12a7e2e73ab22086540e5924ce5f` |
 | Preload | `dist/ext/hx-preload.min.js` | `6526defdf2cafd6a6b9f09fe39136e7af7611d103f05cc7068489ef83993f244` |
 
-## Moving the opt-in to public packages
-
-On December 5, 2026, the same Furatena replay passed with a wheel built from Chirp main at `aadb39438bc45ed81aa4efa32950e5951cf7504c`. Chromium ran the 4.0.2 browser cases, and both the Furatena wheel and source distribution completed the installed workflow. The source-built Chirp wheel still identified itself as 0.10.0. [Tested Chirp revision](https://github.com/lbliii/chirp/commit/aadb39438bc45ed81aa4efa32950e5951cf7504c)
-
-For a public opt-in, verify the versioned Chirp release wheel against Furatena, publish it, and replay from the public index. Furatena currently accepts `bengal-chirp>=0.9.0,<0.11.0`; a release in the 0.11 series needs a tested range update. Update the Furatena lock and release the Furatena package containing the self-hosted 4.0.2 assets. The default remains 2.0.10 throughout this opt-in step.
-
 ## Reproduce
 
 Run `bash scripts/check_htmx4_candidate.sh` from a committed checkout with Git and uv. The script fetches the pinned upstream commit, installs the matched Chromium build, and exercises the checked-out commit in temporary environments. Its wheel and sdist tests each install a clean site, run the live server, freeze the catalog, export under `/handbook`, and compare the served and exported bytes with the package files. The source checkout can supply an existing `PLAYWRIGHT_BROWSERS_PATH` to reuse the browser installation.
