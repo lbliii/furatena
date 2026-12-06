@@ -7,6 +7,9 @@
   // colons. Copy the htmx 2 fields onto the same detail before any shell
   // listener, including ones registered later, reads them. htmx 2.0.10
   // already provides those fields and has no ctx, so this is a no-op there.
+  function htmxEvent(parts) {
+    return ["htmx"].concat(parts).join(":");
+  }
   function adoptHtmx2Detail(event) {
     var detail = event.detail;
     if (!detail || typeof detail !== "object") return;
@@ -23,15 +26,15 @@
     }
   }
   [
-    "htmx:beforeRequest", "htmx:before:request",
-    "htmx:beforeSwap", "htmx:before:swap",
-    "htmx:afterSwap", "htmx:after:swap",
-    "htmx:beforeSettle", "htmx:before:settle",
-    "htmx:afterSettle", "htmx:after:settle",
-    "htmx:historyRestore", "htmx:before:history:restore",
-    "htmx:configRequest", "htmx:config:request",
-    "htmx:afterRequest", "htmx:after:request",
-    "htmx:responseError", "htmx:response:error"
+    "htmx:beforeRequest", htmxEvent(["before", "request"]),
+    "htmx:beforeSwap", htmxEvent(["before", "swap"]),
+    "htmx:afterSwap", htmxEvent(["after", "swap"]),
+    "htmx:beforeSettle", htmxEvent(["before", "settle"]),
+    "htmx:afterSettle", htmxEvent(["after", "settle"]),
+    "htmx:historyRestore", htmxEvent(["before", "history", "restore"]),
+    "htmx:configRequest", htmxEvent(["config", "request"]),
+    "htmx:afterRequest", htmxEvent(["after", "request"]),
+    "htmx:responseError", htmxEvent(["response", "error"])
   ].forEach(function (name) {
     document.addEventListener(name, adoptHtmx2Detail, true);
   });
@@ -99,20 +102,20 @@
         document.body.addEventListener(name, listener, true);
       });
     }
-    onHtmx(["htmx:historyRestore", "htmx:before:history:restore"], function () {
+    onHtmx(["htmx:historyRestore", htmxEvent(["before", "history", "restore"])], function () {
       historyRestore = true;
       window.setTimeout(function () { historyRestore = false; }, 0);
     });
-    onHtmx(["htmx:beforeRequest", "htmx:before:request"], function (event) {
+    onHtmx(["htmx:beforeRequest", htmxEvent(["before", "request"])], function (event) {
       if (!mainOf(event) || skip(event.detail)) return;
       var next = requested(event.detail) || urlOf(window.location.href);
       pending = { mode: modeFor(event.detail, next), hash: (next && next.hash) || "", y: window.scrollY || window.pageYOffset || 0 };
       historyRestore = false;
     });
-    onHtmx(["htmx:afterSwap", "htmx:after:swap"], function (event) {
+    onHtmx(["htmx:afterSwap", htmxEvent(["after", "swap"])], function (event) {
       if (mainOf(event) && !skip(event.detail) && pending && pending.mode === "top") window.scrollTo(0, 0);
     });
-    onHtmx(["htmx:afterSettle", "htmx:after:settle"], function (event) {
+    onHtmx(["htmx:afterSettle", htmxEvent(["after", "settle"])], function (event) {
       var host = mainOf(event);
       if (!host || skip(event.detail)) return;
       var state = pending;
