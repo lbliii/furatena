@@ -323,13 +323,14 @@ def _catalog_shard_fingerprint(
 
 
 @contextmanager
-def _export_environment(*, site_url: str | None, base_path: str) -> Iterator[None]:
-    """Scope canonical URLs and static rendering to this export, including setup failures."""
+def export_environment(*, site_url: str | None, base_path: str, static: bool) -> Iterator[None]:
+    """Scope export URLs to freeze and render; only the render phase selects static mode."""
     prior: dict[str, str | None] = {
         "FURA_BASE_URL": os.environ.get("FURA_BASE_URL"),
         "FURA_BASE_PATH": os.environ.get("FURA_BASE_PATH"),
-        "FURA_STATIC": os.environ.get("FURA_STATIC"),
     }
+    if static:
+        prior["FURA_STATIC"] = os.environ.get("FURA_STATIC")
     try:
         if site_url:
             os.environ["FURA_BASE_URL"] = site_url.rstrip("/")
@@ -337,7 +338,8 @@ def _export_environment(*, site_url: str | None, base_path: str) -> Iterator[Non
             os.environ["FURA_BASE_PATH"] = normalize_base_path(base_path)
         else:
             os.environ.pop("FURA_BASE_PATH", None)
-        os.environ["FURA_STATIC"] = "1"
+        if static:
+            os.environ["FURA_STATIC"] = "1"
         yield
     finally:
         for key, value in prior.items():
@@ -710,7 +712,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             shutil.rmtree(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-    with _export_environment(site_url=options.site_url, base_path=base_path):
+    with export_environment(site_url=options.site_url, base_path=base_path, static=True):
         page_count = 0
         skipped_count = 0
         sidecar_count = 0

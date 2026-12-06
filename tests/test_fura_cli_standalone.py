@@ -930,8 +930,10 @@ def test_query_json_uses_standard_result_envelope(tmp_path: Path, capsys) -> Non
     assert payload["data"]["results"][0]["title"] == "Get started"
 
 
-def test_freeze_and_export_json_report_outputs(tmp_path: Path, capsys) -> None:
+def test_freeze_and_export_json_report_outputs(tmp_path: Path, capsys, monkeypatch) -> None:
     app_root = tmp_path / "docs-site"
+    monkeypatch.setenv("FURA_BASE_PATH", "/parent")
+    monkeypatch.setenv("FURA_BASE_URL", "https://parent.example/parent")
 
     main(["init", str(app_root), "--name", "Acme Docs"])
     capsys.readouterr()
@@ -946,6 +948,8 @@ def test_freeze_and_export_json_report_outputs(tmp_path: Path, capsys) -> None:
     assert export_payload["ok"] is True
     assert export_payload["command"] == "export"
     assert export_payload["data"]["base_path"] == "/"
+    assert os.environ["FURA_BASE_PATH"] == "/parent"
+    assert os.environ["FURA_BASE_URL"] == "https://parent.example/parent"
     assert (app_root / "public" / "docs" / "get-started" / "index.html").is_file()
     frozen_channels = json.loads(
         (app_root / "frozen" / "channels.json").read_text(encoding="utf-8")
@@ -1342,6 +1346,8 @@ def test_export_json_reports_public_visibility_leak(
             ),
         )
 
+    monkeypatch.delenv("FURA_BASE_PATH", raising=False)
+    monkeypatch.delenv("FURA_BASE_URL", raising=False)
     monkeypatch.setattr(visibility_audit, "scan_visibility_leaks", leaked_report)
 
     try:
@@ -1352,6 +1358,8 @@ def test_export_json_reports_public_visibility_leak(
         raise AssertionError("export should fail on a public visibility leak")
     payload = json.loads(capsys.readouterr().out)
 
+    assert "FURA_BASE_PATH" not in os.environ
+    assert "FURA_BASE_URL" not in os.environ
     assert payload["summary"] == "static export blocked by public visibility leak"
     assert payload["data"]["leak_count"] == 1
     assert payload["diagnostics"][0]["rule_id"] == "fura.visibility_leak"

@@ -22,10 +22,13 @@ from furatena.cli.contracts import CommandResult, ExitCode, command_name, diagno
 
 def _run_export(args: argparse.Namespace) -> None:
     _ensure_pythonpath()
-    if args.base_url:
-        os.environ["FURA_BASE_URL"] = args.base_url
-    if args.base_path:
-        os.environ["FURA_BASE_PATH"] = args.base_path
+    from furatena.catalog.static_export import export_environment
+
+    with export_environment(site_url=args.base_url, base_path=args.base_path or "", static=False):
+        _export(args)
+
+
+def _export(args: argparse.Namespace) -> None:
     from furatena.catalog.application_roots import ApplicationRoots
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
