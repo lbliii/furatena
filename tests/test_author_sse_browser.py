@@ -467,6 +467,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
 
 @pytest.mark.browser
 @pytest.mark.browser_authoring
+@pytest.mark.browser_full
 @pytest.mark.parametrize("form_shape", ["clean", "standalone", "missing-revision"])
 async def test_legacy_studio_refresh_handles_custom_forms_and_sibling_panels(
     browser: Browser, author_server: tuple[str, Path], form_shape: str
@@ -1255,10 +1256,9 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-@pytest.mark.skipif(
-    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
-)
 @pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
 async def test_htmx4_stable_hover_click_and_history(
     browser: Browser, htmx4_author_server: tuple[str, Path]
@@ -1322,10 +1322,9 @@ async def test_htmx4_stable_hover_click_and_history(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-@pytest.mark.skipif(
-    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
-)
 @pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
 async def test_htmx4_stable_studio_draft_save_and_teardown(
     browser: Browser, htmx4_author_server: tuple[str, Path]
@@ -1418,10 +1417,9 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-@pytest.mark.skipif(
-    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
-)
 @pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "vanilla")], indirect=True)
 async def test_htmx4_stable_vanilla_navigation_without_javascript(
     browser: Browser, htmx4_author_server: tuple[str, Path]

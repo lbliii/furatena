@@ -12,15 +12,14 @@ for the pinned beta rather than the stable htmx 2 behavior.
 
 ## Reversible preview
 
-The only supported preview selector is:
+The beta5 evaluation used this selector:
 
 ```console
 FURA_HTMX_PREVIEW=4.0.0-beta5 make ci-browser-htmx4-preview
 ```
 
-Any other non-empty value fails application startup. Unset the variable to
-roll back. Stable rendering continues to use the existing vendored htmx 2
-bundle and attributes.
+Unset the variable to use the vendored htmx 2.0.10 bundle. The current
+[htmx 4.0.2 guide](HTMX4_CANDIDATE.md) describes the other supported opt-in.
 
 The preview uses Chirp's `4-preview` provisioning tier and mirrors its exact
 beta5 core, htmx-2-compat, and SSE hashes locally. Furatena adds the matching

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import os
 from pathlib import Path
 
 import pytest
@@ -32,7 +31,6 @@ _HTMX4_STABLE_SHA256 = {
     "sse": "650d88a96a017a50ca0e16ffcf8663ca9ebd12a7e2e73ab22086540e5924ce5f",
     "preload": "6526defdf2cafd6a6b9f09fe39136e7af7611d103f05cc7068489ef83993f244",
 }
-_CANDIDATE_ENV = "FURA_TEST_HTMX4_CANDIDATE"
 
 
 def _versioned_htmx_files(version: str) -> dict[str, str]:
@@ -151,10 +149,6 @@ def test_stable_legacy_core_serves_pinned_assets(monkeypatch: pytest.MonkeyPatch
     asyncio.run(check())
 
 
-@pytest.mark.skipif(
-    os.environ.get(_CANDIDATE_ENV) != "1",
-    reason="htmx 4.0.2 live integration runs only when FURA_TEST_HTMX4_CANDIDATE=1",
-)
 def test_htmx4_stable_candidate_serves_pin_and_request_shapes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
