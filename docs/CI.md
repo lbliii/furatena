@@ -345,6 +345,12 @@ and 938 across the ready revision (646 primary, 125 PDF, 167 image). These
 two events give a calibration point before artifact-specific routing.
 [Draft](https://github.com/lbliii/furatena/actions/runs/47582520714) · [Ready primary](https://github.com/lbliii/furatena/actions/runs/47582948247) · [Ready PDF](https://github.com/lbliii/furatena/actions/runs/47582948113) · [Ready image](https://github.com/lbliii/furatena/actions/runs/47582948188)
 
+The first policy-changing draft under the new routing occupied 354 seconds
+across four allocated jobs. The final ready revision reached all eleven
+proof jobs and occupied 1,020 seconds (job p50 77 seconds, p95 201).
+These runs calibrate full-policy changes. The mix of paths in ordinary
+agent work requires a separate observation. [Routed draft](https://github.com/lbliii/furatena/actions/runs/47585862174) · [Routed ready](https://github.com/lbliii/furatena/actions/runs/47587176668)
+
 ### Comparable workload and the 60% target
 
 Record consecutive, fully observed agent-work windows on either side of
