@@ -461,3 +461,5 @@ Implementing a new format requires:
 | `.md`, `.mdx` | `patitas[syntax]` (already required for Furatena) |
 
 No changes to graph export, search, or agent endpoints are required.
+
+Local reference inventories publish only records available to an anonymous export, including mount restrictions. The live `/objects.inv` endpoint, the named inventory endpoint, frozen builds and static exports share that policy. An author can still resolve an in-process reference to an unpublished item. A rebuild recomputes local records from the current catalog. An external Sphinx inventory can reuse its matching frozen copy when its source cache is unavailable.

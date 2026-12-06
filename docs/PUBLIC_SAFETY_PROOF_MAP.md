@@ -49,12 +49,12 @@ Source (.md / .rst / .mdx / .html / autodoc / remote shard)
 | Surface | Allowed / forbidden proof | Gaps |
 | --- | --- | --- |
 | Live HTML routes | `tests/test_chirp_docs_rbac.py`, `tests/test_access_isolation.py`, `tests/test_preview_security.py` | No single matrix for every route kind × four forbidden boundaries |
-| Fragments (HX) | Presentation/author boost contracts | **Missing** dedicated private-slug fragment canary |
+| Fragments (HX) | `test_public_fragments_and_pdf_use_the_export_audience` exercises a public htmx fragment and four excluded audiences | — |
 | Static export | `test_fura_cli_standalone.py` export canaries; `make ci-export` Pages build scan + `artifact_audit` | Fixture canaries not selected by `make ci-agent` `-k` filter |
 | Frozen catalog | `test_freeze_excludes_draft_pages_from_frozen_ir_and_preview` | Private/protected/archived less explicit than draft |
 | Search / suggest / semantic | RBAC, access isolation, `tests/test_retrieval_conformance.py`, author-mode public filter | `/errors/suggest` audience not named |
-| PDF | `tests/test_visibility_audit.py`, `tests/test_public_projection.py`, `tests/test_pdf_proof.py` | `make ci-pdf-proof` is fidelity-first, not full audience matrix |
-| Inventories / `objects.inv` | Link/inventory contracts; export scan if tokens leak into tree | **Thin** — no planted private role → absent `objects.inv` proof |
+| PDF | `test_public_fragments_and_pdf_use_the_export_audience` checks extracted PDF text from a catalog that includes author content | Paper and layout fidelity run separately in `make ci-pdf-proof` |
+| Inventories / `objects.inv` | `test_public_reference_inventories_use_the_export_audience` parses the published Sphinx records for live, frozen and static sites, including a static rebuild from an older freeze | External Sphinx sources retain their configured ownership |
 | DCP `catalog.json` | RBAC, author-mode filter, retrieval conformance, `agent_lint` | Schema fixtures are format-only |
 | `llms.txt` / `llms-full.txt` | Author-mode filter, export canaries, develop sample | Mount mirrors less duplicated |
 | `tools.json` | Export canaries, author-mode counts, agent lint | — |
@@ -87,10 +87,8 @@ Source (.md / .rst / .mdx / .html / autodoc / remote shard)
 
 | Pri | Gap |
 | --- | --- |
-| P0 | Own `make ci-public-safety` lane that always runs canary + projection + access proofs |
-| P0 | Explicit `objects.inv` audience proof |
-| P1 | Fragment (HX) forbidden-audience canary |
-| P1 | PDF full draft/private/protected/archived matrix |
+| Delivered | The always-on `make ci-public-safety` lane includes the inventory audience case, projection and access checks. |
+| Delivered | The fragment and PDF audience case includes public, draft, private, protected and archived inputs. |
 | P1 | `/develop/` canary for every develop export id |
 | P2 | `/errors/suggest` audience; planned channels cannot leak private URLs |
 

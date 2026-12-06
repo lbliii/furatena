@@ -87,6 +87,24 @@ class TestInventoryHttpExport:
         parsed = parse_objects_inv_bytes(raw, inventory_id="local-catalog")
         assert len(parsed) == 1
 
+    def test_missing_sphinx_cache_uses_the_matching_frozen_inventory(self, tmp_path: Path) -> None:
+        import json
+
+        spec = InventorySpec(id="reference", format="sphinx-inventory")
+        store = InventoryStore(specs=(spec,))
+        catalog = type("CatalogStub", (), {"inventory_store": store})()
+        (tmp_path / "inventories").mkdir()
+        raw = b"previously published Sphinx inventory"
+        (tmp_path / "inventories/reference.inv").write_bytes(raw)
+        index = tmp_path / "inventories.json"
+        for old_format, expected in [("dcp-catalog", None), ("sphinx-inventory", raw)]:
+            index.write_text(
+                json.dumps({"inventories": [{"id": "reference", "format": old_format}]})
+            )
+            assert inventory_bytes(catalog, "reference", frozen_dir=tmp_path) == expected
+        store.specs = ()
+        assert inventory_bytes(catalog, "reference", frozen_dir=tmp_path) is None
+
     def test_inventories_json_lists_specs(self) -> None:
         store = InventoryStore(
             entries={},

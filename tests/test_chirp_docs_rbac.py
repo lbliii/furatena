@@ -340,6 +340,156 @@ def test_public_search_snapshot_and_static_routes_filter_access(tmp_path: Path) 
     assert "/team/runbook/" not in routes
 
 
+def _write_public_export_site(tmp_path: Path) -> Path:
+    from tests.support import write_minimal_docs_yaml
+
+    app_root = tmp_path / "app"
+    content = app_root / "content"
+    team = app_root / "team"
+    content.mkdir(parents=True)
+    team.mkdir()
+    (app_root / "mounts.yaml").write_text(
+        "mounts:\n  - {id: docs, label: Docs, content_root: content, default: true}\n"
+        "  - {id: team, label: Team, content_root: team, url_prefix: /team, access: {teams: [staff]}}\n"
+    )
+    (content / "_index.md").write_text("---\ntitle: Home\n---\nWelcome.\n")
+    (content / "public.md").write_text("---\ntitle: Public\n---\nPublic sample.\n")
+    (team / "guide.md").write_text("---\ntitle: Sample team guide\n---\nTeam material.\n")
+    config = app_root / "docs.yaml"
+    write_minimal_docs_yaml(config)
+    with config.open("a", encoding="utf-8") as stream:
+        stream.write("inventories: inventories.yaml\n")
+    (app_root / "inventories.yaml").write_text(
+        "inventories:\n  - {id: docs, format: dcp-catalog}\n"
+        "  - {id: team-only, format: dcp-catalog, mount: team}\n"
+    )
+    for visibility in ("private", "draft", "archived"):
+        (content / f"sample-{visibility}-guide.md").write_text(
+            f"---\ntitle: Sample {visibility} guide\nvisibility: {visibility}\n---\nSample {visibility} paragraph.\n"
+        )
+    return config
+
+
+def test_public_reference_inventories_use_the_export_audience(tmp_path: Path) -> None:
+    import asyncio
+
+    from chirp.testing import TestClient
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+    from furatena.catalog.inventories.sphinx import parse_objects_inv_bytes, write_objects_inv_bytes
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+    from furatena.catalog.static_export import export_static_site
+
+    config = _write_public_export_site(tmp_path)
+    app_root = config.parent
+    app = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+    )
+    store = app.catalog.inventory_store
+    assert store is not None and store.lookup("doc", "sample-private-guide") is not None
+
+    def titles(raw: bytes) -> set[str]:
+        return {entry.display_name for entry in parse_objects_inv_bytes(raw)}
+
+    async def check_routes() -> None:
+        async with TestClient(app.create_app()) as client:
+            for path in ("/objects.inv", "/inventories/docs/objects.inv"):
+                response = await client.get(path)
+                assert response.status == 200 and titles(response.body) == {"Home", "Public"}
+            response = await client.get("/inventories/team-only/objects.inv")
+            assert response.status == 200 and titles(response.body) == set()
+
+    asyncio.run(check_routes())
+    frozen = tmp_path / "frozen"
+    freeze_catalog(FreezeCatalogOptions(config, app_root, tmp_path, frozen, autodoc=False))
+    assert titles((frozen / "inventories/docs.inv").read_bytes()) == {"Home", "Public"}
+    assert titles((frozen / "objects.inv").read_bytes()) == {"Home", "Public"}
+    # Model an older frozen inventory whose local records predate audience-aware serialization.
+    previous_inventory = write_objects_inv_bytes(tuple(store.entries.values()))
+    (frozen / "inventories/docs.inv").write_bytes(previous_inventory)
+    (frozen / "objects.inv").write_bytes(previous_inventory)
+    public = tmp_path / "public"
+    preview = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    export_static_site(preview, StaticExportOptions(public, frozen_dir=frozen))
+    for path in [public / "objects.inv", public / "inventories/docs/objects.inv"]:
+        assert titles(path.read_bytes()) == {"Home", "Public"}
+    assert titles((frozen / "inventories/team-only.inv").read_bytes()) == set()
+    assert titles((public / "inventories/team-only/objects.inv").read_bytes()) == set()
+
+    # Reuse a frozen tree after an inventory is retired, with all source pages unchanged.
+    (app_root / "inventories.yaml").write_text(
+        "inventories:\n  - {id: team-only, format: dcp-catalog, mount: team}\n"
+    )
+    freeze_catalog(FreezeCatalogOptions(config, app_root, tmp_path, frozen, autodoc=False))
+    assert not (frozen / "inventories/docs.inv").exists()
+    assert titles((frozen / "objects.inv").read_bytes()) == set()
+
+
+def test_public_fragments_and_pdf_use_the_export_audience(tmp_path: Path) -> None:
+    import asyncio
+
+    from chirp.testing import TestClient
+    from pypdf import PdfReader
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+
+    config = _write_public_export_site(tmp_path)
+    preview = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    hidden = (
+        "Sample private guide",
+        "Sample draft guide",
+        "Sample archived guide",
+        "Sample team guide",
+    )
+
+    async def check_fragments() -> None:
+        headers = {"HX-Request": "true", "HX-Target": "page-content"}
+        async with TestClient(preview.create_app()) as client:
+            response = await client.get("/public/", headers=headers)
+            assert response.status == 200 and "Public sample." in response.text
+            assert "<!doctype" not in response.text.lower()
+            for path in (
+                "/sample-private-guide/",
+                "/sample-draft-guide/",
+                "/sample-archived-guide/",
+                "/team/guide/",
+            ):
+                response = await client.get(path, headers=headers)
+                assert response.status in (403, 404)
+                assert all(title not in response.text for title in hidden)
+
+    asyncio.run(check_fragments())
+    author = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+    )
+    pdf = export_pdfs(
+        author.catalog, config=author.config, options=PDFExportOptions(tmp_path / "pdf")
+    )
+    reader = PdfReader(pdf.paths[0])
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    assert "Public sample." in text
+    assert all(title not in text for title in hidden)
+
+
 def test_public_mcp_resources_filter_access(tmp_path: Path) -> None:
     registry = _write_permission_output_fixture(tmp_path)
     server = FuraMCPServer(SimpleNamespace(catalog=registry, embedding_index=None))
