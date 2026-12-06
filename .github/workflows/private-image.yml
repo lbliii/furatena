@@ -129,7 +129,7 @@ jobs:
             type=sha,prefix=candidate-,format=long
           labels: |
             org.opencontainers.image.title=Furatena
-            org.opencontainers.image.description=Proprietary Furatena documentation platform runtime
+            org.opencontainers.image.description=Furatena documentation platform runtime
             org.opencontainers.image.revision=${{ github.sha }}
             com.furatena.image.channel=candidate
 
