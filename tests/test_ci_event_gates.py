@@ -12,7 +12,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
 ALWAYS = {"fast", "contract", "public-safety"}
-PRIMARY = ALWAYS | {"coverage", "export", "browser", "agent", "release"}
+PRIMARY = ALWAYS | {"coverage", "export", "browser", "agent", "release", "pdf", "image"}
 MAIN = "refs/heads/main"
 
 
@@ -76,10 +76,22 @@ def run_plan(
 
 def test_pull_request_uses_exact_payload_diff_and_applies_draft_brakes(history) -> None:
     repo, base, doc = history
-    head = commit(repo, "src/furatena/catalog/render.py", "render\n")
-    payload = {"pull_request": {"base": {"sha": base}, "head": {"sha": head}, "draft": False}}
+    head = commit(repo, "some-new-part/file.py", "uncertain impact\n")
+    local = {"full_name": "example/furatena"}
+    payload = {
+        "pull_request": {
+            "base": {"sha": base, "repo": local},
+            "head": {"sha": head, "repo": local},
+            "draft": False,
+        }
+    }
     # PR GITHUB_SHA identifies the synthetic merge commit, not pull_request.head.sha.
     assert run_plan(repo, "pull_request", payload, doc, "refs/pull/1/merge") == PRIMARY
+    payload["pull_request"]["head"]["repo"] = {"full_name": "contributor/fork"}
+    assert run_plan(repo, "pull_request", payload, doc, "refs/pull/1/merge") == PRIMARY - {"image"}
+    payload["pull_request"]["head"]["repo"] = None
+    assert run_plan(repo, "pull_request", payload, doc, "refs/pull/1/merge") == PRIMARY - {"image"}
+    payload["pull_request"]["head"]["repo"] = local
     payload["pull_request"]["draft"] = True
     assert run_plan(repo, "pull_request", payload, doc, "refs/pull/1/merge") == ALWAYS
     payload["pull_request"]["draft"] = False
@@ -121,8 +133,8 @@ def test_main_uses_the_full_push_range_and_new_branch_backstop(history) -> None:
     repo, base, doc = history
     assert run_plan(repo, "push", {"before": base, "after": doc}, doc) == ALWAYS
     head = commit(repo, "new-product/runtime.py", "unknown\n")
-    assert run_plan(repo, "push", {"before": base, "after": head}, head) == PRIMARY
-    assert run_plan(repo, "push", {"before": "0" * 40, "after": head}, head) == PRIMARY
+    assert run_plan(repo, "push", {"before": base, "after": head}, head) == PRIMARY - {"image"}
+    assert run_plan(repo, "push", {"before": "0" * 40, "after": head}, head) == PRIMARY - {"image"}
 
 
 @pytest.mark.parametrize("event", ["schedule", "workflow_dispatch"])
@@ -158,8 +170,9 @@ def test_missing_or_wrong_candidate_never_publishes_a_plan(history) -> None:
         run_plan(repo, event, payload, sha, ref, expect_error=True)
 
 
-def test_stable_gate_requires_every_selected_result_and_only_planned_skips() -> None:
-    plan = {lane: lane in ALWAYS or lane == "browser" for lane in PRIMARY}
+@pytest.mark.parametrize("heavy", ["browser", "pdf", "image"])
+def test_stable_gate_requires_every_selected_result_and_only_planned_skips(heavy: str) -> None:
+    plan = {lane: lane in ALWAYS or lane == heavy for lane in PRIMARY}
     needs = {
         lane: {"result": "success" if selected else "skipped", "outputs": {}}
         for lane, selected in plan.items()
@@ -176,7 +189,8 @@ def test_stable_gate_requires_every_selected_result_and_only_planned_skips() -> 
 
     assert gate(needs).returncode == 0
     for lane, result in (
-        ("browser", "skipped"),
+        (heavy, "skipped"),
+        (heavy, "failure"),
         ("contract", "failure"),
         ("coverage", "cancelled"),
         ("export", "success"),

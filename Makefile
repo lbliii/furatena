@@ -280,6 +280,8 @@ ci-fast: format-check hygiene
 		tests/test_publication_provider_schemas.py \
 		tests/test_ci_lanes.py \
 		tests/test_ci_event_gates.py \
+		tests/test_ci_preview_scope.py \
+		tests/test_ci_preview_fast.py \
 		tests/test_ci_path_classifier.py \
 		tests/test_ci_workflow_policy.py \
 		tests/test_capability_policy.py \

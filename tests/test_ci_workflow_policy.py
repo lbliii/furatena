@@ -8,10 +8,6 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 
-READY_PULL_REQUEST = (
-    "github.event_name != 'pull_request' || github.event.pull_request.draft == false"
-)
-
 PR_PROOF_EVENTS = {"opened", "reopened", "synchronize", "ready_for_review", "converted_to_draft"}
 
 
@@ -37,26 +33,11 @@ def test_pages_workflow_skips_expensive_lanes_on_draft_pull_requests() -> None:
     assert any("make ci-public-safety" in run for run in public_safety_runs)
 
 
-def test_private_image_workflow_skips_pull_request_proof_on_drafts() -> None:
-    workflow = yaml.safe_load(
-        (REPO / ".github" / "workflows" / "private-image.yml").read_text(encoding="utf-8")
-    )
-    pull_request = workflow["jobs"]["pull-request"]
-
+def test_private_candidate_workflow_has_no_pull_request_or_merge_group_trigger() -> None:
+    workflow = yaml.safe_load((REPO / ".github/workflows/private-image.yml").read_text())
     triggers = workflow.get("on") or workflow[True]
-    assert set(triggers["pull_request"]["types"]) == PR_PROOF_EVENTS
-    assert "github.event.pull_request.draft == false" in pull_request["if"]
-    assert "head.repo.full_name == github.repository" in pull_request["if"]
-
-
-def test_pdf_proof_workflow_skips_pull_request_proof_on_drafts() -> None:
-    workflow = yaml.safe_load(
-        (REPO / ".github" / "workflows" / "pdf-proof.yml").read_text(encoding="utf-8")
-    )
-
-    triggers = workflow.get("on") or workflow[True]
-    assert set(triggers["pull_request"]["types"]) == PR_PROOF_EVENTS
-    assert workflow["jobs"]["proof"]["if"] == READY_PULL_REQUEST
+    assert set(triggers) == {"push", "workflow_dispatch"}
+    assert triggers["push"]["branches"] == ["main"]
 
 
 def test_preview_reporting_skips_railway_on_drafts_and_removes_on_conversion() -> None:
@@ -87,19 +68,15 @@ def test_pull_request_workflows_cancel_superseded_runs_by_pr_number() -> None:
     private_image = yaml.safe_load(
         (REPO / ".github" / "workflows" / "private-image.yml").read_text(encoding="utf-8")
     )
-    pdf_proof = yaml.safe_load(
-        (REPO / ".github" / "workflows" / "pdf-proof.yml").read_text(encoding="utf-8")
-    )
-
-    for workflow, prefix in (
-        (pages, "pages-pr-"),
-        (private_image, "private-image-pr-"),
-        (pdf_proof, "pdf-proof-pr-"),
-    ):
-        concurrency = workflow["concurrency"]
-        assert "github.event.pull_request.number" in concurrency["group"]
-        assert prefix in concurrency["group"]
-        assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    concurrency = pages["concurrency"]
+    assert "github.event.pull_request.number" in concurrency["group"]
+    assert "pages-pr-" in concurrency["group"]
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    # Reusable proofs inherit cancellation from the parent event.
+    for path in ("pdf-proof.yml", "pr-image-proof.yml"):
+        proof = yaml.safe_load((REPO / ".github/workflows" / path).read_text())
+        assert "concurrency" not in proof
+    assert private_image["concurrency"]["cancel-in-progress"] is False
 
     lifecycle = private_image["concurrency"]
     assert "private-image-lifecycle" in lifecycle["group"]
