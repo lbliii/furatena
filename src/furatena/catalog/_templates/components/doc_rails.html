@@ -1,0 +1,23 @@
+{# Shared docs catalog rail and section sidebar. #}
+{% def filter_rail(label="Filters", cls="") %}
+<nav class="chirpui-filter-rail{{ " " ~ cls if cls else "" }}"
+     aria-label="{{ label }}"
+     data-chirpui-role="rail nav"
+     data-chirpui-pressure="compress"
+     data-chirpui-affinity="start"
+     data-chirpui-rhythm="stack">
+    <div class="chirpui-filter-rail__list" data-chirpui-rhythm="stack">
+        {% slot %}
+    </div>
+</nav>
+{% end %}
+
+{% def sidebar(cls="", aria_label="") %}
+<nav class="chirpui-sidebar{{ " " ~ cls if cls else "" }}"{% if aria_label %} aria-label="{{ aria_label }}"{% end %}>
+    <div class="chirpui-sidebar__header">{% slot header %}</div>
+    <div class="chirpui-sidebar__nav">
+        {% slot %}
+    </div>
+    <div class="chirpui-sidebar__footer">{% slot footer %}</div>
+</nav>
+{% end %}

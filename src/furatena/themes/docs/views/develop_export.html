@@ -1,6 +1,4 @@
 {% extends "layouts/docs_app.html" %}
-{% from "chirpui/button.html" import btn %}
-{% from "chirpui/layout.html" import cluster %}
 
 {% block app_content %}
 <section class="chirp-theme-home" aria-label="{{ develop_export.label }} preview">
@@ -11,10 +9,10 @@
         <h1 class="chirpui-hero__title">{{ develop_export.label }}</h1>
         <p class="chirpui-hero__subtitle">{{ develop_export.description }}</p>
         <div class="chirpui-hero__actions">
-          {% call cluster(gap="sm", cls="chirp-theme-home__actions") %}
-            {{ btn("Download raw", href=develop_export.raw_href, variant="primary") }}
-            {{ btn("All exports", href="/develop/", variant="secondary") }}
-          {% end %}
+          <div class="chirpui-cluster chirpui-cluster--sm chirp-theme-home__actions">
+            <a class="chirpui-btn chirpui-btn--primary" href="{{ develop_export.raw_href }}"{{ route_link_attrs(develop_export.raw_href, boost=false) | html_attrs }}>Download raw</a>
+            <a class="chirpui-btn chirpui-btn--secondary" href="/develop/"{{ route_link_attrs("/develop/") | html_attrs }}>All exports</a>
+          </div>
         </div>
       </div>
     </section>

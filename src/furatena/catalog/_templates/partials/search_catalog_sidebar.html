@@ -1,5 +1,5 @@
 {# Search catalog sidebar — icon rail + section facet filters. #}
-{% from "chirpui/workspace_primitives.html" import filter_rail %}
+{% from "components/doc_rails.html" import filter_rail %}
 {% from "partials/docs_nav_icons.html" import catalog_rail_mark, docs_icon %}
 
 <aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar">
@@ -61,4 +61,5 @@
       {% include "partials/search_facets.html" %}
     </div>
   </div>
+  <noscript><a class="docs-mobile-nav-link" href="#page-content">Return to document</a></noscript>
 </aside>

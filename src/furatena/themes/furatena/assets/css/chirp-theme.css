@@ -4547,6 +4547,21 @@
       overlay var(--chirpui-transition) allow-discrete;
   }
 
+  .chirp-theme-page-actions__menu[popover] {
+    inset: 1rem 0.5rem auto auto;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+
+  @supports (position-area: bottom span-left) {
+    .chirp-theme-page-actions__menu[popover] {
+      inset: auto;
+      position-area: bottom span-left;
+      position-try-fallbacks: flip-block, flip-inline;
+      margin-block: 0.5rem;
+    }
+  }
+
   .chirp-theme-page-actions__menu:popover-open {
     display: grid;
     gap: 0.22rem;
@@ -5197,6 +5212,21 @@
     border-top: 0;
   }
 
+  .chirpui-breadcrumbs__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chirpui-breadcrumbs__item + .chirpui-breadcrumbs__item::before {
+    content: "/" / "";
+    margin-inline-end: 0.4rem;
+    color: var(--color-text-muted);
+  }
+  .docs-mobile-nav-link { display: none; }
   .docs-sidebar-toggle {
     border-radius: 999px;
     border: 1px solid var(--color-border);
@@ -5984,6 +6014,35 @@
     .chirp-theme-docs-layout__sidebar {
       display: none;
     }
+
+    .docs-sidebar-toggle[aria-controls="docs-sidebar"],
+    .docs-mobile-nav-link {
+      position: fixed;
+      inset: auto auto max(1rem, env(safe-area-inset-bottom)) 1rem;
+      z-index: 102;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 2.75rem;
+      padding: 0.35rem 0.85rem;
+      color: var(--color-text-primary);
+      background: var(--color-bg-elevated);
+    }
+
+    .chirp-theme-docs-layout__sidebar:is([data-open], :target) {
+      display: block;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 101;
+      width: min(23rem, calc(100vw - 2.5rem));
+      max-height: 100dvh;
+      overflow: auto;
+      padding-bottom: 4.5rem;
+      background: var(--color-bg-elevated);
+      box-shadow: var(--chirpui-elevation-theme);
+    }
+
 
     .chirp-theme-docs-layout__main {
       gap: 1rem;

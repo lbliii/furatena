@@ -114,14 +114,11 @@ def _stub_docs_template_env(docs: DocsConfig, theme: DocsTheme) -> Environment:
     loaders = [FileSystemLoader(str(path)) for path in theme.template_roots]
     loaders.append(FileSystemLoader(str(docs.framework_templates_dir)))
     loaders.append(PackageLoader("chirp.templating", "macros"))
-    try:
-        import chirp_ui  # noqa: F401
-
+    if theme.legacy_chirp_ui:
         loaders.append(PackageLoader("chirp_ui", "templates"))
-    except ImportError:
-        pass
     env = Environment(loader=ChoiceLoader(loaders), auto_reload=False)
     _register_stub_filters_and_globals(env)
+    env.add_global("fura_legacy_chirp_ui", lambda: theme.legacy_chirp_ui)
     return env
 
 
@@ -150,7 +147,6 @@ def _register_stub_filters_and_globals(env: Environment) -> None:
         "fura_effects_code": lambda: "flat",
         "fura_effects_cards": lambda: "flat",
         "fura_effects_hero": lambda: "wash",
-        "fura_legacy_chirp_ui": lambda: False,
         "fura_presentation": lambda: {
             "content_digest": "lint",
             "layout": {"id": "lint", "version": "0.0.0", "source": "compatibility"},
