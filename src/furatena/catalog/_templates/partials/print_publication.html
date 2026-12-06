@@ -19,6 +19,20 @@
     return url;
   }
 
+  function printableLink(link, article) {
+    if (link.closest('[inert], [role="menu"], details:not([open]) > :not(summary), [data-print-hidden], .print-hidden') ||
+        getComputedStyle(link).visibility !== 'visible') return false;
+    // Native beforeprint can run while screen CSS still hides public tab panels.
+    var publicTabs = 'fura-doc-tabs > .fura-tab-panels > .fura-tab-panel, ' +
+      'fura-doc-tabs > .fura-tab-panels > .fura-tab-panel > .fura-tab-panel__label';
+    for (var node = link; node; node = node.parentElement) {
+      if (!(node.hidden && node.matches(publicTabs)) &&
+          (node.hidden || getComputedStyle(node).display === 'none')) return false;
+      if (node === article) break;
+    }
+    return true;
+  }
+
   function preparePrintPublication() {
     if (printState) return;
     // Prefer the authored prose. Marketing pages use articles for individual cards.
@@ -43,8 +57,7 @@
     var external = new Set();
     var visibleUrls = new Set([canonical.href]);
     article.querySelectorAll('a[href]').forEach(function (link) {
-      if (link.closest('[hidden]:not(fura-doc-tabs > .fura-tab-panels > .fura-tab-panel), [inert], [aria-hidden="true"], [role="menu"], details:not([open]) > :not(summary), [data-print-hidden], .print-hidden') ||
-          (!link.getClientRects().length || getComputedStyle(link).visibility !== 'visible')) return;
+      if (!printableLink(link, article)) return;
       var original = link.getAttribute('href');
       var url = cleanPrintUrl(original);
       if (!url) return;

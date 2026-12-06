@@ -351,6 +351,9 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                     }, {once: true})""")
                     link.evaluate("a => location.assign(a.href)")
                     page.wait_for_function("location.pathname === '/docs/'")
+                    assert page.evaluate(
+                        "JSON.parse(sessionStorage.getItem('printedPageExit'))"
+                    ) == (original), "full navigation retained print state in the original document"
                     assert page.evaluate("typeof window.printProbe === 'undefined'")
                     assert page.locator("[data-fura-print-notes]").count() == 0
                 page.close()
@@ -378,11 +381,34 @@ def _verify_scoped_print_styles(page: Page) -> None:
           <fura-doc-tabs><div class="fura-tab-panels">
             <section class="fura-tab-panel">Public tab one</section>
             <section class="fura-tab-panel" hidden>PUBLICSECONDTAB429
-              <span hidden>FURAPRIVATENESTED429</span>
+              <a href="https://example.org/tab?utm_source=proof">Tab link</a>
+              <strong class="fura-tab-panel__label" hidden><a href="https://example.org/label?gclid=proof">Label</a></strong>
+              <span hidden><a href="https://hidden.example/nested">FURAPRIVATENESTED429</a></span>
             </section>
           </div></fura-doc-tabs>`;
         (root.querySelector('article.prose') || root).append(sample);
     }""")
+    # Start with ordinary screen media to exercise Chromium's native beforeprint timing.
+    native = PdfReader(io.BytesIO(page.pdf(format="Letter")))
+    text = "".join(sheet.extract_text() for sheet in native.pages)
+    destinations = {
+        annotation.get_object().get("/A", {}).get("/URI")
+        for sheet in native.pages
+        for annotation in sheet.get("/Annots", [])
+    }
+    for url in ("https://example.org/tab", "https://example.org/label"):
+        assert url in text and url in destinations, "inactive tab lost its clean linked destination"
+    assert not any(
+        url
+        and (
+            url.startswith("https://hidden.example/")
+            or "utm_source=proof" in url
+            or "gclid=proof" in url
+        )
+        for url in destinations
+    )
+    assert "FURAPRIVATE" not in text
+    assert page.locator("[data-fura-print-notes]").count() == 0, "native afterprint left a footer"
     page.emulate_media(media="print")
     samples = page.locator("#proof-theme-extension")
     for selector in ("header", "footer", "nav", "ul", "ol", "table", "details[open] span"):
@@ -443,7 +469,7 @@ def _live_server(app_root: Path, output: Path) -> Iterator[str]:
         port_probe.bind(("127.0.0.1", 0))
         port = port_probe.getsockname()[1]
     origin = f"http://127.0.0.1:{port}"
-    env = dict(os.environ, FURA_APP_ROOT=str(app_root), FURA_BASE_URL="http://127.0.0.1")
+    env = dict(os.environ, FURA_APP_ROOT=str(app_root), FURA_BASE_URL=origin)
     env.pop("FURA_FROZEN_DIR", None)
     with (output / "live-server.log").open("w", encoding="utf-8") as log:
         process = subprocess.Popen(
