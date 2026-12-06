@@ -171,8 +171,20 @@ _RESPONSE_MATRIX = (
         "/docs/get-started/installation/",
         {},
         ("<!DOCTYPE html>", "<html", "<body", 'id="page-root"', "chirp-theme-docs-layout__article"),
-        (),
+        ('aria-labelledby="component-button-links"',),
         id="document-full",
+    ),
+    pytest.param(
+        "/docs/reference/components/",
+        {},
+        (
+            'aria-labelledby="component-button-links"',
+            'id="component-button-links"',
+            "chirp-theme-directive-admonition",
+            "<fura-doc-tabs",
+        ),
+        (),
+        id="component-reference-full",
     ),
     pytest.param(
         "/docs/get-started/installation/",
