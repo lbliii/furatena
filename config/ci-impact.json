@@ -69,6 +69,7 @@
         "src/furatena/catalog/access.py", "src/furatena/catalog/export.py",
         "src/furatena/catalog/graph.py", "src/furatena/catalog/graph_schema.py",
         "src/furatena/catalog/loader.py",
+        "tests/test_access_isolation.py",
         "tests/test_chirp_docs_graph_query.py",
         "tests/test_chirp_docs_graph_structure.py",
         "tests/test_chirp_docs_federation_and_semantic_search.py",

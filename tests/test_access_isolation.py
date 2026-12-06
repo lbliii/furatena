@@ -11,8 +11,9 @@ import pytest
 from chirp.errors import NotFound
 from chirp.testing import TestClient
 
-from furatena.catalog.access import AccessSubject
+from furatena.catalog.access import AccessPolicy, AccessRole, AccessSubject
 from furatena.catalog.docs_app import DocsApp
+from furatena.catalog.exceptions import AccessPolicyError
 from furatena.catalog.export import catalog_graph, search_json
 from furatena.catalog.gateway_identity import GatewayIdentityError, map_gateway_claims
 from furatena.catalog.mcp import FuraMCPServer, MCPAccessPolicy
@@ -23,6 +24,56 @@ from furatena.cli.main import main
 _TEAM_CANARY = "alpha-orchid-team-canary"
 _PROTECTED_CANARY = "cobalt-gate-protected-canary"
 _ADMIN_CANARY = "velvet-cipher-admin-canary"
+
+
+@pytest.mark.parametrize("parse", [AccessPolicy.from_mount_dict, AccessPolicy.from_page_meta])
+@pytest.mark.parametrize(
+    ("raw", "field"),
+    [
+        ([], "source mapping"),
+        ({"access": None}, "access"),
+        ({"access": []}, "access"),
+        ({"access": "reader"}, "access"),
+        ({"access": {"rolse": ["reader"]}}, "rolse"),
+        ({"access": {"visibility": []}}, "visibility"),
+        ({"access": {"visibility": ""}}, "visibility"),
+        ({"access": {"roles": None}}, "roles"),
+        ({"access": {"roles": "administrator"}}, "roles"),
+        ({"access": {"roles": ["reader", "mistyped"]}}, "roles"),
+        ({"access": {"roles": [1]}}, "roles"),
+        ({"access": {"roles": "reader,"}}, "roles"),
+        ({"access": {"teams": {"alpha": True}}}, "teams"),
+        ({"access": {"teams": ["alpha", " "]}}, "teams"),
+        ({"access": {"admin_only": "sometimes"}}, "admin_only"),
+        ({"admin_only": []}, "admin_only"),
+    ],
+)
+def test_malformed_declared_access_requires_an_actionable_correction(parse, raw, field):
+    with pytest.raises(AccessPolicyError, match=field):
+        parse(raw)
+
+
+@pytest.mark.parametrize("parse", [AccessPolicy.from_mount_dict, AccessPolicy.from_page_meta])
+def test_valid_policy_defaults_roles_and_teams_are_preserved(parse):
+    assert (
+        parse({})
+        == parse({"access": {"roles": [], "teams": [], "admin_only": False}})
+        == AccessPolicy()
+    )
+    policy = parse(
+        {"visibility": "private", "access": {"roles": "Reader, ADMIN", "teams": ["Staff"]}}
+    )
+    assert policy == AccessPolicy(
+        "private", frozenset({AccessRole.READER, AccessRole.ADMIN}), frozenset({"staff"})
+    )
+    assert parse({"access": {"admin_only": "yes"}}).admin_only
+    assert parse({"access": {"admin_only": "0"}}) == AccessPolicy()
+    assert parse({"visibility": "protected"}).visibility == "protected"
+
+
+def test_unknown_incoming_subject_roles_continue_to_be_ignored():
+    assert AccessSubject.from_values(roles=["reader", "external-role"]).roles == {AccessRole.READER}
+    assert AccessSubject.from_values(roles=["external-role"]).roles == {AccessRole.ANONYMOUS}
 
 
 @pytest.fixture()

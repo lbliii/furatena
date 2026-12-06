@@ -10,7 +10,7 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:9eecb4c9bc865f2edf556738ef52d2a3cc702f965171a70e9efc364f3ee50957",
+      "revision": "sha256:1878c08c5241b8799d208019dc535cbdf2b29a72cbc643f492dbf154b9095865",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
@@ -42,7 +42,7 @@
         },
         {
           "path": "src/furatena/catalog/access.py",
-          "sha256": "0eeb47dbd3ff6ac1f23b26f877fb657cd7fce4e978f6c325eddb9ec119fb49e2"
+          "sha256": "495a7db178ed946c3c92f9eb39307b203c9095b713de4532583d3d1ebf53fde3"
         }
       ]
     },

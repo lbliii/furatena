@@ -8,6 +8,8 @@ extra access policy is declared.
 The role model is applied to concrete browser, CLI, and MCP mutation boundaries
 in [AUTHOR_MUTATION_THREAT_MODEL.md](AUTHOR_MUTATION_THREAT_MODEL.md).
 
+Mount and page `access` entries are mappings. Use `visibility`, `roles`, `teams` or `admin_only`. Lists and comma-separated strings are supported for role and team names. Furatena raises `AccessPolicyError` for a malformed declaration or an unrecognized required role so the owner can correct the source. Unknown visibility names retain the administrator-only boundary.
+
 ## Roles
 
 Roles are ordered. A higher role includes the lower-role capabilities.

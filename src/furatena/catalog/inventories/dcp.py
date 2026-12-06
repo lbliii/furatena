@@ -64,7 +64,7 @@ def catalog_doc_inventory_entries(
         entries.append(
             InventoryEntry(
                 domain=domain or "doc",
-                name=node.slug,
+                name=node.slug or node.url,
                 objtype="doc",
                 uri=node.url,
                 display_name=node.title,
