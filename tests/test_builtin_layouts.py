@@ -199,6 +199,8 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
         )
 
         for page in (home, marketing):
+            assert page.text.count("window.addEventListener('beforeprint'") == 1
+            assert "function preparePrintPublication()" in page.text
             styles = re.findall(r'<link\b(?=[^>]*rel="stylesheet")[^>]*href="(/[^"]+)"', page.text)
             assert ("/docs-theme/local/styles.css" in styles) == bool(skin)
             css = []

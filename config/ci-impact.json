@@ -66,7 +66,7 @@
     },
     {
       "paths": [
-        "config/pdf-proof-baseline.json", "scripts/pdf_proof.py", "tests/test_pdf_proof.py"
+        "config/pdf-proof-baseline.json", "scripts/pdf_proof.py", "scripts/print_matrix.py", "tests/test_pdf_proof.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "coverage", "browser", "pdf", "image", "preview"]
     },
