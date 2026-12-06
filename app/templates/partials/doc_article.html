@@ -1,8 +1,8 @@
 {# Site-only specimens; use the normal docs article for every page. #}
 {% if node.slug == "docs/reference/components" %}
 {% from "components/marketing.html" import marketing_button, marketing_cluster %}
-<section class="prose chirp-theme-docs-layout__article mb-6" aria-labelledby="component-button-links">
-  <div class="docs-content chirp-theme-docs-layout__content">
+<section class="prose chirp-theme-docs-layout__article" aria-labelledby="component-button-links">
+  <div class="docs-content chirp-theme-docs-layout__content mb-6">
     <h2 id="component-button-links">Button links</h2>
     <p>Use a primary link for the next step and a secondary link for a related guide.</p>
     {% call marketing_cluster(gap="sm") %}
