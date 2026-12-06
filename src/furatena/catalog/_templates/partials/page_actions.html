@@ -1,55 +1,17 @@
-{# Page actions menu — chirp-ui Alpine popover in the hero actions slot. #}
+{# Native popover keeps page actions available with keyboard or pointer. #}
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 
 {% if node is defined and node %}
-{% set menu_id = "chirp-page-actions-" ~ (node.slug | replace("/", "-") if node.slug else "page") %}
-<div
-  id="{{ menu_id }}"
-  class="chirp-theme-page-actions chirpui-popover"
-  data-chirp-page-actions
-  x-id="['page-actions-panel']"
-  :data-open="open"
-  :data-align-x="alignX"
-  :data-align-y="alignY"
-  x-data="chirpuiPopover()"
-  x-cloak
-  @keydown.escape.prevent.stop="close($refs.trigger)"
-  @focusin.window="open && !$root.contains($event.target) && close($refs.trigger)"
-  @click.outside="close($refs.trigger)"
-  @resize.window="open && reposition()"
->
-  <button
-    class="chirp-theme-page-actions__trigger"
-    type="button"
-    x-ref="trigger"
-    aria-haspopup="dialog"
-    :aria-expanded="open.toString()"
-    :aria-controls="$id('page-actions-panel')"
-    aria-label="Open page actions"
-    title="Open page actions"
-    @click="toggle()"
-    @keydown="onTriggerKeydown($event)"
-  >
+{% let menu_id = "chirp-page-actions-" ~ (node.slug | replace("/", "-") if node.slug else "page") %}
+<div class="chirp-theme-page-actions" data-chirp-page-actions>
+  <button class="chirp-theme-page-actions__trigger" type="button"
+          popovertarget="{{ menu_id }}" aria-haspopup="dialog" aria-label="Open page actions">
     {{ docs_icon('sparkle', 15) }}
     <span>Actions</span>
-    <span
-      class="chirp-theme-page-actions__chevron"
-      aria-hidden="true"
-      :class="{ 'chirp-theme-page-actions__chevron--open': open }"
-    >{{ docs_icon('caret-down', 12) }}</span>
+    <span class="chirp-theme-page-actions__chevron" aria-hidden="true">{{ docs_icon('caret-down', 12) }}</span>
   </button>
-
-  <div
-    class="chirp-theme-page-actions__menu chirpui-popover__panel"
-    x-ref="panel"
-    :id="$id('page-actions-panel')"
-    role="dialog"
-    aria-modal="false"
-    x-show="open"
-    x-cloak
-    x-transition
-    @keydown.tab="trapFocus($event)"
-  >
+  <div id="{{ menu_id }}" class="chirp-theme-page-actions__menu"
+       popover="auto" role="dialog" aria-label="Page actions">
     <div class="chirp-theme-page-actions__header">
       <span class="chirp-theme-page-actions__mark" aria-hidden="true">{{ docs_icon('sparkle', 15) }}</span>
       <span>

@@ -3,6 +3,13 @@
 
 <button type="button" class="docs-sidebar-toggle" aria-label="Toggle navigation sidebar"
         aria-expanded="false" aria-controls="docs-sidebar">
-  {{ docs_icon('list', 20) }}
+  {{ docs_icon('list', 20) }} <span>Browse</span>
 </button>
+<noscript>
+  <style nonce="{{ csp_nonce() }}">
+    .docs-sidebar-toggle[aria-controls="docs-sidebar"] { display: none !important; }
+    body:has(#docs-sidebar:target) .docs-mobile-nav-link[href="#docs-sidebar"] { display: none; }
+  </style>
+  <a class="docs-mobile-nav-link" href="#docs-sidebar">Browse documentation</a>
+</noscript>
 <div class="docs-sidebar-overlay" aria-hidden="true"></div>

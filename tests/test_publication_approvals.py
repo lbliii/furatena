@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import threading
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -410,6 +414,115 @@ def test_concurrent_different_input_same_key_persists_exactly_one_record(
     assert len(errors) == 1
     assert errors[0].code == PublicationApprovalErrorCode.IDEMPOTENCY_CONFLICT
     assert restarted.list_records() == (accepted[0],)
+
+
+def test_approval_ref_is_invisible_until_the_writer_finishes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "approvals"
+    writer = JsonDirectoryPublicationApprovalStore(root)
+    reader = JsonDirectoryPublicationApprovalStore(root)
+    record = _service().decide(
+        sample_plan(),
+        actor=_reviewer("reviewer@example.com"),
+        decision=PublicationDecisionKind.APPROVE,
+        idempotency_key="write-boundary",
+    )
+    writing = threading.Event()
+    resume = threading.Event()
+    real_write = os.write
+
+    def pause_first_write(descriptor: int, data: memoryview) -> int:
+        if not writing.is_set():
+            writing.set()
+            assert resume.wait(5)
+        return real_write(descriptor, data)
+
+    monkeypatch.setattr(os, "write", pause_first_write)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(writer.append, record)
+        try:
+            assert writing.wait(5)
+            assert reader.get_by_idempotency(record.idempotency_key) is None
+        finally:
+            resume.set()
+        assert future.result(timeout=5) == record
+    assert reader.get_by_idempotency(record.idempotency_key) == record
+
+
+def test_interrupted_write_leaves_the_approval_retryable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JsonDirectoryPublicationApprovalStore(tmp_path)
+    record = _service().decide(
+        sample_plan(),
+        actor=_reviewer("reviewer@example.com"),
+        decision=PublicationDecisionKind.APPROVE,
+        idempotency_key="retry-write",
+    )
+
+    def fail_write(descriptor: int, data: memoryview) -> int:
+        raise OSError("injected write failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "write", fail_write)
+        with pytest.raises(OSError, match="injected write failure"):
+            store.append(record)
+    assert not tuple(store.idempotency.iterdir())
+    assert store.append(record) == record
+    assert store.get_by_idempotency(record.idempotency_key) == record
+
+
+@pytest.mark.parametrize("directory_name", ["idempotency", "records"])
+def test_replayed_decision_confirms_the_directory_after_a_sync_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, directory_name: str
+) -> None:
+    store = JsonDirectoryPublicationApprovalStore(tmp_path)
+    directory = (tmp_path / directory_name).stat()
+    real_fsync = os.fsync
+    attempts = 0
+
+    def interrupt_once(fd: int) -> None:
+        nonlocal attempts
+        if os.path.samestat(os.fstat(fd), directory):
+            attempts += 1
+            if attempts == 1:
+                raise OSError("injected directory sync failure")
+        real_fsync(fd)
+
+    def decide(store: JsonDirectoryPublicationApprovalStore) -> PublicationApprovalRecord:
+        return _service(store=store).decide(
+            sample_plan(),
+            actor=_reviewer("reviewer@example.com"),
+            decision=PublicationDecisionKind.APPROVE,
+            idempotency_key="retry-directory-sync",
+        )
+
+    monkeypatch.setattr(os, "fsync", interrupt_once)
+    with pytest.raises(OSError, match="injected directory sync failure"):
+        decide(store)
+    restarted = JsonDirectoryPublicationApprovalStore(tmp_path)
+    record = decide(restarted)
+    assert attempts >= 2
+    assert restarted.list_records() == (record,)
+
+
+def test_approval_record_mode_survives_a_restrictive_process_umask(tmp_path: Path) -> None:
+    # A subprocess isolates this process-wide setting from free-threaded test workers.
+    target = tmp_path / "record.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import os, sys\nfrom pathlib import Path\n"
+            "from furatena.catalog.publication_approvals import _write_new\n"
+            "os.umask(0o777)\n_write_new(Path(sys.argv[1]), {})",
+            str(target),
+        ],
+        check=True,
+    )
+    assert target.stat().st_mode & 0o777 == 0o600
+    assert target.read_text() == "{}\n"
 
 
 def _reviewer(actor: str) -> PublicationActor:

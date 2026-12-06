@@ -1,21 +1,22 @@
 {% extends "layouts/docs_app.html" %}
-{% from "chirpui/layout.html" import container, stack, page_header, grid %}
-{% from "chirpui/card.html" import card %}
 
 {% block app_content %}
-{% call container(max_width="72rem") %}
-{% call stack(gap="lg") %}
-{% call page_header("Documentation Portal", subtitle="Federated mounts on one hypermedia graph") %}{% end %}
-
-<p class="fura-meta">{{ page_count }} pages indexed across {{ mounts | length }} mounts.</p>
-
-{% call grid(cols=2, gap="md") %}
-  {% for mount in mounts %}
-  {% call card(title=mount.label, subtitle=(mount.page_count ~ ' pages' ~ (' · default' if mount.default else ''))) %}
-    <p><a href="{{ mount.href }}"{{ route_link_attrs(mount.href) | html_attrs }}>Open mount</a></p>
-  {% end %}
-  {% end %}
-{% end %}
-{% end %}
-{% end %}
+<section class="chirpui-container chirpui-stack chirpui-stack--lg" aria-labelledby="portal-title">
+  <header class="chirpui-page-header">
+    <h1 id="portal-title">Documentation Portal</h1>
+    <p class="chirpui-text-muted chirpui-font-sm">Federated mounts on one hypermedia graph</p>
+  </header>
+  <p class="fura-meta">{{ page_count }} pages indexed across {{ mounts | length }} mounts.</p>
+  <div class="chirpui-grid chirpui-grid--cols-2 chirpui-grid--gap-md">
+    {% for mount in mounts %}
+    <article class="chirpui-card">
+      <header class="chirpui-card__header">
+        <h2 class="chirpui-card__title">{{ mount.label }}</h2>
+        <p class="chirpui-text-muted chirpui-font-sm">{{ mount.page_count }} pages{% if mount.default %} · default{% end %}</p>
+      </header>
+      <p class="chirpui-card__body"><a href="{{ mount.href }}"{{ route_link_attrs(mount.href) | html_attrs }}>Open mount</a></p>
+    </article>
+    {% end %}
+  </div>
+</section>
 {% end %}

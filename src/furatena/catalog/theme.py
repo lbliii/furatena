@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 
 from furatena.catalog.application_roots import ApplicationRoots
@@ -38,6 +39,7 @@ class DocsTheme:
     browser_reload_dirs: tuple[Path, ...]
     presentation: PresentationRecord
     view_templates: tuple[tuple[str, str], ...]
+    legacy_chirp_ui: bool = False
 
     @classmethod
     def from_docs_config(
@@ -184,11 +186,15 @@ class DocsTheme:
         if platform_theme != theme_dir:
             template_roots.append(platform_theme)
 
-        if skin.js_dir is not None:
-            static_mounts.append(
-                ThemeAssets(url_prefix="/docs-theme/local/js", directory=skin.js_dir)
-            )
-            browser_reload_dirs.append(skin.js_dir)
+        scripts = skin.js_dir
+        if scripts is None and presentation.layout.id == "docs":
+            # The documentation layout uses the same built-in scripts with or without a skin.
+            from furatena.themes.lagoon import PACK
+
+            scripts = PACK.root / "js"
+        if scripts is not None:
+            static_mounts.append(ThemeAssets(url_prefix="/docs-theme/local/js", directory=scripts))
+            browser_reload_dirs.append(scripts)
 
         vendor_root = Path(vendor_dir())
         if (
@@ -207,6 +213,7 @@ class DocsTheme:
             browser_reload_dirs=tuple(dict.fromkeys(browser_reload_dirs)),
             presentation=presentation.record,
             view_templates=presentation.layout.templates,
+            legacy_chirp_ui=find_spec("chirp_ui") is not None,
         )
 
 

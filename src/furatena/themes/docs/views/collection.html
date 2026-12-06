@@ -1,5 +1,5 @@
 {% extends "layouts/docs_catalog.html" %}
-{% from "chirpui/breadcrumbs.html" import breadcrumbs %}
+{% from "components/doc_breadcrumbs.html" import breadcrumbs %}
 
 {% block catalog_hero_eyebrow %}
 {{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}

@@ -186,7 +186,7 @@ API version, and compatible Furatena runtime range are independent fields.
     "render_modes": ["full", "fragment"],
     "slots": ["head", "scripts", "shell", "content"],
     "semantic_hooks": ["main", "page-root"],
-    "component_api": "chirp-ui@0.11"
+    "component_api": "kida-templates@0.11"
   }
 }
 ```
