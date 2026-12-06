@@ -13,6 +13,7 @@ PYTEST = $(UV_RUN) pytest -q --tb=short
 
 CORE_COVERAGE_SOURCE = furatena.catalog.graph,furatena.catalog.graph_schema,furatena.catalog.access,furatena.catalog.export,furatena.catalog.loader
 CORE_COVERAGE_TESTS = \
+	tests/test_access_isolation.py \
 	tests/test_chirp_docs_graph_query.py \
 	tests/test_chirp_docs_graph_structure.py \
 	tests/test_chirp_docs_federation_and_semantic_search.py \

@@ -123,6 +123,9 @@ def _native_records(
     )
     records: list[dict[str, Any]] = []
     for profile, scope, selectors in commands:
+        # Both page exports use the CLI's route-based filename. The original
+        # shared download contained A4, so retain Letter in its own directory.
+        destination = native_dir / profile if profile == "page-letter" else native_dir
         command = [
             sys.executable,
             "-m",
@@ -130,7 +133,7 @@ def _native_records(
             "--app-root",
             str(app_root),
             "pdf",
-            str(native_dir),
+            str(destination),
             *selectors,
             "--live",
             "--json",

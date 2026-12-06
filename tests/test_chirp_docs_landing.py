@@ -200,13 +200,24 @@ class TestDevelopExports:
 
     def test_raw_llms_export_still_served(self, docs_client) -> None:
         import asyncio
+        import re
 
-        async def _fetch() -> None:
-            resp = await docs_client.get("/llms.txt")
-            assert resp.status == 200
-            assert b"# Furatena Documentation" in resp.body
-            assert b"\n> " in resp.body
-            assert b"\n## " in resp.body
-            assert b".md)" in resp.body
+        async def follow_index() -> None:
+            hub = await docs_client.get("/llms.txt")
+            assert hub.status == 200
+            assert "# Furatena Documentation" in hub.text
+            assert "\n> " in hub.text and "## Mount indexes" in hub.text
+            mounts = re.findall(r"^\- \[[^\]]+\]\(([^)]+)\)", hub.text, re.MULTILINE)
+            assert "/llms/furatena.txt" in mounts
+            assert all(re.fullmatch(r"/llms/[^/]+\.txt", href) for href in mounts)
 
-        asyncio.run(_fetch())
+            mount = await docs_client.get("/llms/furatena.txt")
+            assert mount.status == 200
+            link = re.search(r"^\- \[([^\]]+)\]\((/[^)]+\.md)\)", mount.text, re.MULTILINE)
+            assert link, mount.text
+            title, href = link.groups()
+            page = await docs_client.get(href)
+            assert page.status == 200 and page.content_type.startswith("text/markdown")
+            assert f"# {title}" in page.text.splitlines()
+
+        asyncio.run(follow_index())

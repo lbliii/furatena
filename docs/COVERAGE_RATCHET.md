@@ -10,13 +10,13 @@ large suites.
 2. Run branch coverage with an isolated data file and emit machine-readable JSON.
 3. Compare each module with a committed floor in `config/core-coverage.json`.
 4. Fail when a measured module falls below its floor.
-5. Also fail when coverage improves but the committed floor is not raised.
-6. Upload the JSON report so reviewers can inspect the evidence.
+5. Review sustained improvements and raise the measured module’s floor in the same change.
+6. Inspect the module totals in the hosted job log or `.coverage-core.json` after a local run.
 
 The implementation is `scripts/check_core_coverage.py`, the `CORE_COVERAGE_*`
-Makefile variables, and `make ci-coverage`. Copy all three parts together;
-copying only the percentage values loses the ownership and stale-baseline
-checks that make the ratchet trustworthy.
+Makefile variables, and `make ci-coverage`. Copy the owned test list,
+measurement command and threshold check together so the same tests exercise
+the same modules.
 
 ## Adoption recipe
 

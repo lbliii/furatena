@@ -5,7 +5,7 @@ from __future__ import annotations
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -16,6 +16,9 @@ from furatena.catalog.inventories.dcp import (
 from furatena.catalog.inventories.models import InventoryEntry, InventorySpec
 from furatena.catalog.inventories.sphinx import parse_objects_inv_bytes
 
+if TYPE_CHECKING:
+    from furatena.catalog.models import DocNode
+
 
 @dataclass
 class InventoryStore:
@@ -24,6 +27,13 @@ class InventoryStore:
     entries: dict[str, InventoryEntry] = field(default_factory=dict)
     specs: tuple[InventorySpec, ...] = ()
     role_domains: dict[str, str] = field(default_factory=dict)
+
+    # A local inventory can resolve an author's references beyond its public export.
+    public_entries: dict[str, InventoryEntry] | None = None
+
+    @property
+    def published_entries(self) -> dict[str, InventoryEntry]:
+        return self.entries if self.public_entries is None else self.public_entries
 
     def lookup(self, domain: str, name: str) -> InventoryEntry | None:
         return self.entries.get(f"{domain}:{name}")
@@ -40,7 +50,7 @@ class InventoryStore:
 
     def metadata(self) -> list[dict[str, Any]]:
         grouped: dict[str, int] = {}
-        for entry in self.entries.values():
+        for entry in self.published_entries.values():
             grouped[entry.inventory_id] = grouped.get(entry.inventory_id, 0) + 1
         return [
             {
@@ -77,14 +87,28 @@ def _fetch_inventory_url(url: str, cache_path: Path) -> bytes:
     return data
 
 
+def _local_entries(spec: InventorySpec, nodes: list[DocNode]) -> tuple[InventoryEntry, ...]:
+    return catalog_inventory_entries(
+        nodes,
+        inventory_id=spec.id,
+        mount=spec.mount,
+        domain=spec.domain or "py",
+        slug_prefix=spec.slug_prefix,
+    ) + catalog_doc_inventory_entries(nodes, inventory_id=spec.id, mount=spec.mount, domain="doc")
+
+
 def build_inventory_store(
     specs: tuple[InventorySpec, ...],
     *,
     role_domains: dict[str, str] | None = None,
-    catalog_nodes: list | None = None,
+    catalog_nodes: list[DocNode] | None = None,
+    export_nodes: list[DocNode] | None = None,
     app_root: Path | None = None,
 ) -> InventoryStore:
     entries: dict[str, InventoryEntry] = {}
+    public_entries: dict[str, InventoryEntry] | None = None
+    if export_nodes is not None and catalog_nodes is not None and export_nodes != catalog_nodes:
+        public_entries = {}
     for spec in specs:
         loaded: tuple[InventoryEntry, ...] = ()
         if spec.format == "sphinx-inventory":
@@ -102,23 +126,18 @@ def build_inventory_store(
                 continue
             loaded = parse_objects_inv_bytes(raw, inventory_id=spec.id)
         elif spec.format == "dcp-catalog" and catalog_nodes is not None:
-            loaded = catalog_inventory_entries(
-                catalog_nodes,
-                inventory_id=spec.id,
-                mount=spec.mount,
-                domain=spec.domain or "py",
-                slug_prefix=spec.slug_prefix,
+            loaded = _local_entries(spec, catalog_nodes)
+        entries.update((entry.key, entry) for entry in loaded)
+        if public_entries is not None:
+            visible = (
+                _local_entries(spec, export_nodes)
+                if spec.format == "dcp-catalog" and export_nodes is not None
+                else loaded
             )
-            loaded = loaded + catalog_doc_inventory_entries(
-                catalog_nodes,
-                inventory_id=spec.id,
-                mount=spec.mount,
-                domain="doc",
-            )
-        for entry in loaded:
-            entries[entry.key] = entry
+            public_entries.update((entry.key, entry) for entry in visible)
     return InventoryStore(
         entries=entries,
         specs=specs,
         role_domains=dict(role_domains or {}),
+        public_entries=public_entries,
     )
