@@ -125,9 +125,26 @@ class AccessPolicy:
         *,
         default_visibility: str = "public",
     ) -> AccessPolicy:
+        if raw is not None and not isinstance(raw, Mapping):
+            raise AccessPolicyError(
+                "Declare mount or page access constraints inside a source mapping."
+            )
         data = raw or {}
-        access_raw = data.get("access")
-        access = access_raw if isinstance(access_raw, Mapping) else {}
+        access = data.get("access", {})
+        if not isinstance(access, Mapping):
+            raise AccessPolicyError("Declare access as a mapping of page or mount constraints.")
+        unknown = access.keys() - {"visibility", "roles", "teams", "admin_only"}
+        if unknown:
+            names = ", ".join(sorted(map(str, unknown)))
+            raise AccessPolicyError(
+                f"Remove or correct these unrecognized fields in the access mapping: {names}."
+            )
+        if "visibility" in access and (
+            not isinstance(access["visibility"], str) or not access["visibility"].strip()
+        ):
+            raise AccessPolicyError(
+                "Declare access.visibility as a nonempty visibility name in the source."
+            )
         raw_visibility = access.get("visibility") or data.get("visibility")
         if raw_visibility:
             visibility = str(raw_visibility).strip().lower()
@@ -137,9 +154,20 @@ class AccessPolicy:
             visibility = "archived"
         else:
             visibility = str(default_visibility or "public").strip().lower()
-        teams = set(_normalize_strings(access.get("teams")))
-        admin_only = _truthy(access.get("admin_only") or data.get("admin_only"))
-        roles = _normalize_roles(access.get("roles"))
+        if not access and "admin_only" not in data:
+            return cls(visibility=visibility or "public")
+        teams = _declared_names(access, "teams")
+        role_names = _declared_names(access, "roles")
+        try:
+            roles = frozenset(AccessRole(name) for name in role_names)
+        except ValueError as exc:
+            supported = ", ".join(role.value for role in AccessRole)
+            raise AccessPolicyError(
+                f"Declare only recognized roles in access.roles. Supported roles are {supported}."
+            ) from exc
+        admin_only = _declared_admin_only(data)
+        if "admin_only" in access:
+            admin_only = _declared_admin_only(access) or admin_only
         if admin_only:
             roles = frozenset({AccessRole.ADMIN})
         return cls(
@@ -373,6 +401,39 @@ def _max_role(first: AccessRole, second: AccessRole) -> AccessRole:
 
 def _has_any_allowed_role(subject: AccessSubject, allowed: frozenset[AccessRole]) -> bool:
     return any(subject.has_role_at_least(role) for role in allowed)
+
+
+def _declared_names(access: Mapping[str, Any], field: str) -> tuple[str, ...]:
+    raw = access.get(field, ())
+    if isinstance(raw, str):
+        values = raw.split(",")
+    elif isinstance(raw, Iterable) and not isinstance(raw, (bytes, bytearray, Mapping)):
+        values = raw
+    else:
+        raise AccessPolicyError(
+            f"Declare access.{field} as names in a list or comma-separated string."
+        )
+    names = []
+    for value in values:
+        if not isinstance(value, str) or not value.strip():
+            raise AccessPolicyError(f"Every name in access.{field} must be a nonempty string.")
+        names.append(value.strip().lower())
+    return tuple(names)
+
+
+def _declared_admin_only(mapping: Mapping[str, Any]) -> bool:
+    value = mapping.get("admin_only", False)
+    if isinstance(value, bool):
+        return value
+    if type(value) is int and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        token = value.strip().lower()
+        if token in {"1", "true", "yes", "on"}:
+            return True
+        if token in {"0", "false", "no", "off"}:
+            return False
+    raise AccessPolicyError("Declare admin_only as a recognized true or false value.")
 
 
 def _normalize_roles(raw: object) -> frozenset[AccessRole]:
