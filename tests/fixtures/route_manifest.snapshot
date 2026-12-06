@@ -1,5 +1,5 @@
 # Generated pre-refactor route contract. Update intentionally with route changes.
-# handler-origins-sha256: f04e6f9d6ff17c3a629506f419b93f902c178ad2bbedbac055aaf30f509f2e18
+# handler-origins-sha256: 85d5f48a68d653efae3a4005e8ddd60953e74538126885ef8a888c60bcb9edc3
 GET|/|-|furatena|home|html-document|dynamic:view-kind|-
 GET|/_fura/content/operations/{operation_id}|-|application|content_refresh_operation|html-document|-|-
 POST|/_fura/content/refresh|-|application|content_refresh|html-document|-|-
@@ -30,8 +30,10 @@ GET|/docs/_author/page.json|-|catalog|author_page_status|json-or-fragment|-|auth
 GET|/docs/_author/source|-|catalog|author_page_source|text-or-json|-|-
 GET|/docs/_author/stale|-|catalog|author_stale|json|-|-
 GET|/docs/_author/studio|-|catalog|author_studio|html-document|views/author_studio.html|-
+POST|/docs/_author/studio/review|-|catalog|author_studio_review|html-or-json|views/author_studio.html|author_studio_workspace
 POST|/docs/_author/studio/save|-|catalog|author_studio_save|html-or-json|views/author_studio.html|author_studio_workspace
 POST|/docs/_author/transition|-|catalog|author_page_transition|form-action-or-json|-|-
+GET|/docs/_review/{pull_number}/{revision_hex}|-|catalog|author_review_preview|private-preview|-|-
 GET|/docs/{slug:path}|-|furatena|default_docs|html-document|dynamic:view-kind|-
 GET|/errors/suggest|-|application|error_suggest|html-fragment|partials/error_suggest_panel.html|error_suggest_panel
 GET|/favicon.ico|-|application|favicon|image|-|-

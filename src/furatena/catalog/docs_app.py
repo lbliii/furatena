@@ -45,6 +45,7 @@ from furatena.catalog.access import (
     evaluate_author_access,
 )
 from furatena.catalog.application_roots import ApplicationRoots
+from furatena.catalog.author_review import AuthorReviewService, author_review_from_environment
 from furatena.catalog.author_store import AuthorMutationStore, FilesystemAuthorMutationStore
 from furatena.catalog.author_truth import (
     AuthorActionCapability,
@@ -354,6 +355,9 @@ def _static_cache_control(url_prefix: str, mode: ServeMode) -> str:
     return "public, max-age=3600"
 
 
+_AUTHOR_REVIEW_UNSET = object()
+
+
 class DocsApp:
     """Hypermedia docs app: catalog graph + views + theme + shell."""
 
@@ -375,6 +379,7 @@ class DocsApp:
         observability: OperationalEventEmitter | None = None,
         remote_shards: RemoteShardMountRegistry | None = None,
         preview_grant_runtime: PreviewGrantRuntime | None = None,
+        studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET,
     ) -> None:
         self.config = config
         from furatena.catalog.public_projection import PublicProjectionInspectionCache
@@ -419,6 +424,14 @@ class DocsApp:
             else AccessSubject.anonymous()
         )
         self.author_store = author_store or FilesystemAuthorMutationStore()
+        if studio_review is _AUTHOR_REVIEW_UNSET:
+            self.author_review: AuthorReviewService | None = author_review_from_environment()
+        elif studio_review is None or isinstance(studio_review, AuthorReviewService):
+            self.author_review = studio_review
+        else:
+            raise TypeError(
+                "Pass an AuthorReviewService instance or None as the studio_review argument."
+            )
         self.author_truth_provider = author_truth_provider
         self.retrieval_feedback = retrieval_feedback or RetrievalFeedbackCollector.disabled()
         self.observability = observability or OperationalEventEmitter.from_environment()
@@ -1549,6 +1562,7 @@ class DocsApp:
         create_slug: str | None = None,
         title: str | None = None,
         saved: bool = False,
+        review_receipt: Any | None = None,
     ) -> dict[str, Any]:
         if node is not None:
             ctx = self._page_context(node, request=request)
@@ -1597,6 +1611,12 @@ class DocsApp:
         if result is not None:
             data = result.to_dict() if hasattr(result, "to_dict") else result
             diagnostics = list(data.get("diagnostics") or []) if isinstance(data, dict) else []
+        review_payload = review_receipt.to_dict() if review_receipt is not None else None
+        if isinstance(review_payload, dict):
+            review_payload = dict(review_payload)
+            review_payload["share_code"] = review_payload.pop("preview_token", "")
+        if isinstance(review_payload, dict) and not review_payload.get("ok", True):
+            diagnostics.extend(list(review_payload.get("diagnostics") or []))
 
         ctx.update(
             {
@@ -1620,6 +1640,21 @@ class DocsApp:
                     "preview_html": preview_html,
                     "visibility": visibility,
                     "save_url": "/docs/_author/studio/save",
+                    "review": {
+                        "available": self.author_review is not None and mode == "edit",
+                        "submit_url": "/docs/_author/studio/review",
+                        "repository": (
+                            self.author_review.target.repository
+                            if self.author_review is not None
+                            else ""
+                        ),
+                        "base_ref": (
+                            self.author_review.target.base_ref
+                            if self.author_review is not None
+                            else ""
+                        ),
+                        "receipt": review_payload,
+                    },
                     "page_url": getattr(node, "url", "") if node is not None else "",
                     "saved": saved,
                     "ok": not diagnostics,
@@ -2095,6 +2130,7 @@ class DocsApp:
         observability: OperationalEventEmitter | None = None,
         remote_shards: RemoteShardMountRegistry | None = None,
         preview_grant_runtime: PreviewGrantRuntime | None = None,
+        studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET,
     ) -> DocsApp:
         config = load_docs_config(docs_yaml)
         if autodoc is None:
@@ -2115,6 +2151,7 @@ class DocsApp:
             observability=observability,
             remote_shards=remote_shards,
             preview_grant_runtime=preview_grant_runtime,
+            studio_review=studio_review,
         )
 
     def refresh_remote_shards(self) -> RemoteRefreshReport:

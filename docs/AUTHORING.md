@@ -31,6 +31,10 @@ Template and rendered-content trust boundaries are inventoried in
 
 Pages with no lifecycle fields remain public by legacy default. To opt into lifecycle enforcement for public pages, set `visibility: public` and `published_at`.
 
+## Submit for review
+
+A saved Studio page can be submitted for review before a publication plan is approved. The review stays local to one configured repository, requires a different reviewer before merge, and does not publish. See [Studio submit for review](STUDIO_REVIEW.md).
+
 ## Safety Checks
 
 `fura check` reports lifecycle errors when:
