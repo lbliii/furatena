@@ -122,6 +122,13 @@ Reapply the preview label after fast succeeds if that wait expires. Removal
 and reporting do not reserve a controller or wait on that proof.
 The repository's policy governing trusted events still applies.
 
+The fast job's classification step logs one `Furatena CI plan` JSON record for
+each PR or main push. For a PR it captures the event action, draft flag,
+base SHA, head SHA, GitHub's synthetic merge SHA and the selected lanes.
+An unrecognized action is recorded as `null`. For a main push the record
+identifies the before/after commits. Use the record on the candidate run
+when checking whether a lifecycle transition received the expected proof.
+
 The stable **Furatena CI** job checks ten results against the fast job's plan,
 including the reusable read-only PDF and image proofs. Each selected job must succeed, and each unselected job must
 report a skip. Missing results or plans, failures, cancellations, and unexpected

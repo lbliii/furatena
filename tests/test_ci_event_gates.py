@@ -42,7 +42,14 @@ def history(tmp_path: Path) -> tuple[Path, str, str]:
 
 
 def run_plan(
-    repo: Path, event: str, payload: dict, sha: str, ref: str = MAIN, *, expect_error: bool = False
+    repo: Path,
+    event: str,
+    payload: dict,
+    sha: str,
+    ref: str = MAIN,
+    *,
+    expect_error: bool = False,
+    receipt: dict | None = None,
 ) -> set[str]:
     event_file = repo.parent / "event.json"
     event_file.write_text(json.dumps(payload))
@@ -65,13 +72,21 @@ def run_plan(
     lines = output.read_text().splitlines()
     assert lines[0] == "existing=true"
     if expect_error:
-        assert result.returncode and result.stderr and len(lines) == 1
+        assert result.returncode and result.stderr and len(lines) == 1 and not result.stdout
         return set()
     assert result.returncode == 0, result.stderr
     assert len(lines) == 2 and lines[1].startswith("plan=")
     plan = json.loads(lines[1].removeprefix("plan="))
     assert set(plan) == PRIMARY and all(type(value) is bool for value in plan.values())
-    return {lane for lane, selected in plan.items() if selected}
+    selected = {lane for lane, required in plan.items() if required}
+    if receipt is not None:
+        (line,) = result.stdout.splitlines()
+        prefix = "Furatena CI plan "
+        assert line.startswith(prefix)
+        assert json.loads(line[len(prefix) :]) == receipt | {"selected_lanes": sorted(selected)}
+    elif event not in {"pull_request", "push"}:
+        assert result.stdout == ""
+    return selected
 
 
 def test_pull_request_uses_exact_payload_diff_and_applies_draft_brakes(history) -> None:
@@ -97,6 +112,59 @@ def test_pull_request_uses_exact_payload_diff_and_applies_draft_brakes(history) 
     payload["pull_request"]["draft"] = False
     payload["pull_request"]["head"]["sha"] = doc
     assert run_plan(repo, "pull_request", payload, head, "refs/pull/1/merge") == ALWAYS
+
+
+@pytest.mark.parametrize(
+    ("action", "draft", "known_action"),
+    [
+        ("ready_for_review", False, "ready_for_review"),
+        ("synchronize", False, "synchronize"),
+        ("converted_to_draft", True, "converted_to_draft"),
+        ("unexpected action\nsecond line", False, None),
+    ],
+)
+def test_pr_log_receipt_captures_only_validated_planning_inputs(
+    history, action, draft, known_action
+):
+    repo, base, merge = history
+    head = commit(repo, "Makefile", "policy change")
+    local = {"full_name": "example/furatena"}
+    payload = {
+        "action": action,
+        "pull_request": {
+            "draft": draft,
+            "title": "private fixture title",
+            "body": "unlogged body",
+            "base": {"sha": base, "repo": local},
+            "head": {"sha": head, "repo": local},
+        },
+    }
+    expected = {
+        "event": "pull_request",
+        "action": known_action,
+        "draft": draft,
+        "base_sha": base,
+        "head_sha": head,
+        "github_merge_sha": merge,
+    }
+    assert run_plan(
+        repo, "pull_request", payload, merge, "refs/pull/1/merge", receipt=expected
+    ) == (ALWAYS if draft else PRIMARY)
+
+
+def test_main_push_receipt_identifies_the_measured_range(history):
+    repo, base, head = history
+    expected = {"event": "push", "before_sha": base, "after_sha": head}
+    assert (
+        run_plan(
+            repo,
+            "push",
+            {"before": base, "after": head, "pusher": {"name": "unlogged"}},
+            head,
+            receipt=expected,
+        )
+        == ALWAYS
+    )
 
 
 def test_merge_group_keeps_changes_restored_within_the_candidate(history) -> None:
