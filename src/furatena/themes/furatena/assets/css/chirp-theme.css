@@ -3425,6 +3425,7 @@
     display: grid;
     grid-column: 2;
     grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.35rem;
     min-width: 0;
     padding: clamp(0.5rem, 1vw, 1rem) clamp(1.75rem, 3vw, 3.25rem) clamp(1.75rem, 3vw, 3.25rem);
@@ -3432,6 +3433,24 @@
 
   .chirp-theme-docs-layout__hero {
     order: 1;
+  }
+
+  .chirp-theme-docs-layout__hero .chirpui-breadcrumbs__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+
+  .chirp-theme-docs-layout__hero .chirpui-breadcrumbs__item {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .chirp-theme-docs-layout__main > .fura-author-chrome {

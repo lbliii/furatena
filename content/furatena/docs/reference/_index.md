@@ -2,7 +2,7 @@
 title: Reference
 owner: platform-docs
 reviewed_at: "2026-07-07"
-description: CLI, configuration files, and glossary
+description: CLI, configuration, UI components, and glossary
 draft: false
 weight: 50
 lang: en
@@ -14,7 +14,7 @@ cascade:
   type: doc
 ---
 
-Lookup tables for the **`fura`** CLI and YAML configuration.
+Look up commands, configuration fields, and components for your documentation site.
 
 ## Pages
 
@@ -26,6 +26,7 @@ Lookup tables for the **`fura`** CLI and YAML configuration.
 | [[docs/reference/docs-yaml|docs.yaml]] | App, theme, site, views |
 | [[docs/reference/mounts-yaml|mounts.yaml]] | Content mounts and federation |
 | [[docs/reference/public-surface-inventory|Public surface inventory]] | Machine-readable documentation coverage |
+| [[docs/reference/components|Kida component reference]] | Button links, cards, callouts, and keyboard tabs |
 | [[docs/reference/glossary|Glossary]] | Furatena vocabulary |
 
 ## Machine-readable exports

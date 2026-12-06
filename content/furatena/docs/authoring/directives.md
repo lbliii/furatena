@@ -9,8 +9,7 @@ tags: [directives, patitas, cards, tabs]
 category: authoring
 ---
 
-Directives are **rich blocks inside markdown**. Furatena registers handlers that render
-to chirp-ui HTML and record directive names in Content IR for lint and agent queries.
+Directives are **rich blocks inside markdown**. Furatena renders these blocks with Kida templates and records directive names in Content IR for lint and agent queries. See the [[docs/reference/components|Kida component reference]] for working examples.
 
 ## Admonitions
 
