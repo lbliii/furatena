@@ -117,7 +117,31 @@ def test_comparison_weights_cost_by_the_baseline_workload_mix():
     assert result["baseline_runner_seconds"] == 500
     assert result["candidate_seconds_at_baseline_mix"] == 200
     assert result["reduction_percent_at_baseline_mix"] == 60
+    assert result["meets_60_percent_target"] is True
     assert result["candidate"]["code"]["revision_occupancy"]["p95_seconds"] == 140
+
+
+@pytest.mark.parametrize(("second_candidate", "meets_target"), [(40_008, False), (40_000, True)])
+def test_exact_target_applies_before_percentage_rounding(second_candidate, meets_target):
+    # Candidate mean 40,004 produces 59.996%; 40,000 produces exactly 60%.
+    seconds = {1: 100_000, 2: 40_000, 3: second_candidate}
+
+    def lookup(run_id):
+        return {
+            "event": "pull_request",
+            "workflow": "docs",
+            "head_sha": str(run_id),
+            "runner_seconds": seconds[run_id],
+        }
+
+    spec = {
+        "scope": "matched docs edits",
+        "baseline": {"docs": [[1]]},
+        "candidate": {"docs": [[2], [3]]},
+    }
+    result = usage.compare(spec, lookup)
+    assert result["reduction_percent_at_baseline_mix"] == 60.0
+    assert result["meets_60_percent_target"] is meets_target
 
 
 @pytest.mark.parametrize(

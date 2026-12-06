@@ -371,7 +371,8 @@ substituting the observed IDs. Each inner array is one revision event.
 
 Run `python3 scripts/ci_runner_usage.py compare cohorts.json`. The report
 weights candidate mean seconds per revision by the baseline count in each
-cohort and reports the reduction against original occupancy. Report the
+cohort and reports the reduction against original occupancy. The field
+`meets_60_percent_target` compares the exact ratio before display rounding. Report the
 sample counts, cohort definitions and p50/p95 alongside the result.
 A comparable post-routing window and a second observation after artifact
 reuse are still required for [#590](https://github.com/lbliii/furatena/issues/590)

@@ -10,6 +10,7 @@ import subprocess
 import sys
 from collections import Counter
 from datetime import UTC, datetime
+from fractions import Fraction
 from pathlib import Path
 
 
@@ -222,17 +223,21 @@ def compare(spec: dict, lookup) -> dict:
     original = sum(r["revision_occupancy"]["total_seconds"] for r in before.values())
     if not original:
         raise ValueError("The comparison requires positive allocated runner time in its baseline.")
-    weighted = 0.0
+    weighted = Fraction(0)
     for cohort, row in before.items():
         late = after[cohort]["revision_occupancy"]
-        weighted += late["total_seconds"] * row["revision_occupancy"]["count"] / late["count"]
+        weighted += (
+            Fraction(late["total_seconds"], late["count"]) * row["revision_occupancy"]["count"]
+        )
+    reduction_percent = 100 * (1 - weighted / original)
     return {
         "scope": scope,
         "baseline": before,
         "candidate": after,
         "baseline_runner_seconds": original,
-        "candidate_seconds_at_baseline_mix": round(weighted, 2),
-        "reduction_percent_at_baseline_mix": round(100 * (1 - weighted / original), 2),
+        "candidate_seconds_at_baseline_mix": float(round(weighted, 2)),
+        "reduction_percent_at_baseline_mix": float(round(reduction_percent, 2)),
+        "meets_60_percent_target": reduction_percent >= 60,
     }
 
 
