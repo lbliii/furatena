@@ -102,19 +102,22 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await page.route("**/*", serve)
             await page.goto(ORIGIN + first)
             await page.wait_for_function("window.htmx && window.htmx.version", timeout=5000)
-            assert (await page.evaluate("window.htmx.version")).startswith("2.")
+            assert (await page.evaluate("window.htmx.version")).startswith("4.")
             await page.evaluate("window.initialShell = document.getElementById('main')")
             link = page.locator(f'#page-content a[href="{next_url}"]').first
             # A replacement sidebar is already interactive before its deferred
             # visual enhancements run. Exercise that interval on the real swap.
-            await page.evaluate("""document.body.addEventListener('htmx:afterSwap', function activate(event) {
+            await page.evaluate("""function activate(event) {
                 if (event.detail.target?.id !== 'main') return;
                 document.body.removeEventListener('htmx:afterSwap', activate, true);
+                document.body.removeEventListener('htmx:after:swap', activate, true);
                 const menu = document.querySelector('#docs-sidebar [data-chirp-theme-menu] [popover]');
                 menu.showPopover();
                 menu.querySelector('[data-appearance="oled"]').click();
                 window.appearanceDuringSwap = document.documentElement.dataset.theme;
-            }, true)""")
+            }
+            document.body.addEventListener('htmx:afterSwap', activate, true);
+            document.body.addEventListener('htmx:after:swap', activate, true);""")
             await link.focus()
             await link.press("Enter")
             await expect(page).to_have_url(ORIGIN + next_url)

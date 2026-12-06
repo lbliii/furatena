@@ -223,7 +223,10 @@ def _htmx_assets_markup(preview_version: str | None) -> Markup:
             {
                 "noSwap": [204, 304, "5xx"],
                 "defaultTimeout": 60_000,
-                "compat": {"swapErrorResponseCodes": True},
+                "compat": {
+                    "swapErrorResponseCodes": True,
+                    "suppressInheritanceLogs": True,
+                },
             },
             separators=(",", ":"),
         ),
