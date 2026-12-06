@@ -25,9 +25,9 @@ from chirp import (
     Page,
     Request,
     Response,
+    Template,
 )
 from chirp.errors import NotFound
-from chirp.ext.chirp_ui import use_chirp_ui
 from chirp.i18n import get_locale, set_locale
 from chirp.middleware.csrf import CSRFMiddleware, get_csrf_token
 from chirp.middleware.security_headers import SecurityHeadersConfig
@@ -132,7 +132,7 @@ from furatena.catalog.shard_discovery import (
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.toc import build_toc_tree, collection_toc_items, node_toc_items
 from furatena.catalog.validation import ValidationSnapshotService
-from furatena.catalog.vendor_paths import HTMX2_VERSION, resolve_htmx_preview
+from furatena.catalog.vendor_paths import HTMX2_VERSION, HTMX4_STABLE_VERSION, resolve_htmx_preview
 from furatena.catalog.versions import channel_context
 from furatena.catalog.views import ViewRegistry
 from furatena.catalog.workers import resolve_workers
@@ -519,7 +519,8 @@ class DocsApp:
             debug=not preview,
             skip_contract_checks=skip_checks,
             htmx=True,
-            htmx_version=self.htmx_preview_version or HTMX2_VERSION,
+            csp_nonce_enabled=True,
+            htmx_version=self.htmx_preview_version or "2.0.10",
             reload_dirs=browser_reload_dirs(self.theme),
             i18n_enabled=i18n.enabled,
             i18n_supported_locales=supported_app_locales(i18n),
@@ -531,7 +532,11 @@ class DocsApp:
             workers=_server_workers(),
         )
         app = App(app_config)
-        use_chirp_ui(app)
+        if self.theme.legacy_chirp_ui:
+            from chirp.ext.chirp_ui import use_chirp_ui
+
+            use_chirp_ui(app)
+        app.template_global("fura_legacy_chirp_ui")(lambda: self.theme.legacy_chirp_ui)
         if self.preview_environment is not None:
             preview_security = (
                 PreviewGrantSecurityMiddleware(self.preview_grant_runtime)
@@ -1894,6 +1899,13 @@ class DocsApp:
         node = context.get("node")
         if node is not None and self._is_author_reload(request):
             return self._render_author_reload(view_name, request, **context)
+
+        # hx-select needs the full document, including its title and shell regions.
+        if (
+            self.htmx_preview_version == HTMX4_STABLE_VERSION
+            and request.htmx_request_type == "full"
+        ):
+            return Template(view_name, **context), 200, {"Vary": "HX-Request, HX-Request-Type"}
 
         main = Page.mounted(view_name, **context)
         if request.is_htmx and request.is_boosted and not request.is_history_restore:

@@ -1,5 +1,4 @@
 {% extends "layouts/docs_app.html" %}
-{% from "chirpui/layout.html" import stack %}
 {% from "partials/shell_nav_mega.html" import shell_mega_item %}
 
 {% block app_content %}
@@ -14,11 +13,11 @@
     </section>
 
     <section class="chirp-theme-develop__grid" aria-label="Machine-readable exports">
-      {% call stack(gap="sm") %}
+      <div class="chirpui-stack chirpui-stack--sm">
         {% for export in develop_exports %}
         {{ shell_mega_item(export.preview_href, export.label, export.description, export.icon) }}
         {% end %}
-      {% end %}
+      </div>
     </section>
   </div>
 </section>

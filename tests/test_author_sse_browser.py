@@ -14,9 +14,10 @@ import urllib.request
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from playwright.async_api import Browser, Page, async_playwright
+from playwright.async_api import Browser, Page, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
 from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
@@ -52,8 +53,9 @@ def _wait_for_server(url: str, proc: subprocess.Popen[bytes], *, timeout: float 
     raise TimeoutError(f"fura serve did not start at {url}: {last_error}")
 
 
-def _write_author_fixture(app_root: Path) -> Path:
-    copy_app_theme(app_root, APP_ROOT)
+def _write_author_fixture(app_root: Path, *, project_theme: bool = True) -> Path:
+    if project_theme:
+        copy_app_theme(app_root, APP_ROOT)
     write_minimal_docs_yaml(app_root / "docs.yaml")
     content = app_root / "content"
     docs = content / "docs"
@@ -175,12 +177,18 @@ def author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
 
 
 @pytest.fixture()
-def htmx4_author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    page = _write_author_fixture(tmp_path)
+def htmx4_author_server(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> Iterator[tuple[str, Path]]:
+    pin, layout = getattr(request, "param", ("4.0.0-beta5", "docs"))
+    page = _write_author_fixture(tmp_path, project_theme=layout == "docs")
+    if layout == "vanilla":
+        with (tmp_path / "docs.yaml").open("a", encoding="utf-8") as config:
+            config.write("\npresentation:\n  layout: vanilla\n")
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
-    env["FURA_HTMX_PREVIEW"] = "4.0.0-beta5"
+    env["FURA_HTMX_PREVIEW"] = pin
     env["PYTHONUNBUFFERED"] = "1"
     proc = subprocess.Popen(
         [
@@ -447,6 +455,12 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
         assert await editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await revision.input_value() == original_revision
         assert len(streams) == len(reloads) == 1
+        async with page.expect_response(lambda r: r.request.method == "POST") as stale_save:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await stale_save.value).status == 200
+        await page.locator('[data-author-studio-ok="false"]').wait_for()
+        assert await revision.input_value() == original_revision
+        assert "New source from another editor." in page_path.read_text()
     finally:
         await context.close()
 
@@ -545,9 +559,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
         await target.click()
         await page.wait_for_url(f"{base_url}/docs/target/")
         await page.locator("#page-root").get_by_text("Preloaded target response.").wait_for()
-        # Known beta5 blocker: the main swap succeeds, but the OOB head update
-        # does not apply after htmx 4 changes OOB ordering.
-        assert await page.title() == "Page"
+        await expect(page).to_have_title("Target")
         assert partial_headers
         # Known beta5 blocker: a targeted boosted link is classified as a full
         # request even though the response is swapped into #main.
@@ -609,10 +621,13 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
     context = await browser.new_context(viewport={"width": 1280, "height": 900})
     page = await context.new_page()
     event_requests: list[str] = []
+    reload_requests: list[str] = []
 
     def record_request(request: Any) -> None:
         if "/docs/_author/events" in request.url:
             event_requests.append(request.url)
+        if request.headers.get("hx-docs-author-reload") == "1":
+            reload_requests.append(request.url)
 
     async def delay_sse_connection(route: Any) -> None:
         await asyncio.sleep(0.25)
@@ -645,9 +660,17 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
             """
         )
         _dirty_page(page_path, "Updated through the htmx 4 SSE extension.")
-        await page.wait_for_function("window.__furaAuthorReloadCount >= 1", timeout=20_000)
+        # Beta5 can replace the document while settling the invalidation. Count the
+        # real reload request in Playwright so the observation survives navigation.
+        await _wait_for_request_count(reload_requests, timeout=20.0)
+        await (
+            page.locator("#page-root")
+            .get_by_text("Updated through the htmx 4 SSE extension.")
+            .wait_for()
+        )
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
         await asyncio.sleep(0.5)
-        assert await page.evaluate("window.__furaAuthorReloadCount") == 1
+        assert len(reload_requests) == 1
         # Known beta5 blocker: the content reload succeeds but active focus is
         # lost during v4 SSE processing. In repeated runs the control may also
         # be removed before the manual reload fetch settles.
@@ -915,6 +938,16 @@ async def test_author_truth_and_confirmation_remain_usable_without_javascript(
     try:
         response = await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         assert response is not None and response.status == 200
+
+        actions = page.get_by_role("button", name="Open page actions")
+        await actions.focus()
+        await actions.press("Enter")
+        menu = page.get_by_role("dialog", name="Page actions")
+        assert await menu.is_visible()
+        assert await menu.get_by_role("link", name="Open LLM text").is_visible()
+        await page.keyboard.press("Escape")
+        assert await menu.is_hidden()
+        assert await actions.evaluate("button => button === document.activeElement")
 
         chrome = page.locator("#fura-author-chrome")
         await chrome.wait_for()
@@ -1218,4 +1251,194 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
         await page.get_by_text("Preloaded target response.").wait_for()
     finally:
         allow_navigation.set()
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_htmx4
+@pytest.mark.skipif(
+    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
+)
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
+async def test_htmx4_stable_hover_click_and_history(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, _page_path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    await page.add_init_script("""document.addEventListener("securitypolicyviolation", e => {
+        if (e.effectiveDirective.startsWith("script-src")) {
+            (window.furaBlockedScripts ||= []).push(e.blockedURI);
+        }
+    });""")
+    try:
+        initial = await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+        assert initial is not None
+        assert "script-src 'self'" in initial.headers["content-security-policy"]
+        nonce = await page.locator("script[nonce]").first.evaluate("el => el.nonce")
+        assert nonce and f"'nonce-{nonce}'" in initial.headers["content-security-policy"]
+        assert await page.evaluate("window.furaBlockedScripts || []") == []
+        assert await page.evaluate("htmx.version") == "4.0.2"
+        initial_title = await page.title()
+        target = page.locator('#page-content a[href="/docs/target/"]').first
+        target_url = f"{base_url}/docs/target/"
+        assert await target.get_attribute("hx-select") == "#page-root"
+        async with page.expect_response(lambda r: r.url == target_url) as preload:
+            await target.hover()
+        response = await preload.value
+        assert response.request.headers["hx-request-type"] == "full"
+        assert "<html" in (await response.text()).lower()
+        assert {"hx-request", "hx-request-type"} <= {
+            field.strip().lower() for field in response.headers["vary"].split(",")
+        }
+        await target.click()
+        await page.wait_for_url(target_url)
+        await page.locator("#page-root h1").filter(has_text="Target").first.wait_for()
+        await page.wait_for_function("document.title.includes('Target')")
+        active = await page.locator('#docs-sidebar a[aria-current="page"]').evaluate_all(
+            "links => [...new Set(links.map(link => link.getAttribute('href')))]"
+        )
+        assert active == ["/docs/target/"]
+        await page.go_back(wait_until="domcontentloaded")
+        await page.wait_for_url(f"{base_url}/docs/page/")
+        await page.locator("#page-root h1").filter(has_text="Page").first.wait_for()
+        assert await page.title() == initial_title
+        active = await page.locator('#docs-sidebar a[aria-current="page"]').evaluate_all(
+            "links => [...new Set(links.map(link => link.getAttribute('href')))]"
+        )
+        assert active == ["/docs/page/"]
+        await page.goto(f"{base_url}/search")
+        async with page.expect_response(
+            lambda r: "/search?" in r.url and "q=target" in r.url
+        ) as result:
+            await page.locator("#search-page-input").fill("target")
+        result_response = await result.value
+        assert result_response.request.headers["hx-request-type"] == "partial"
+        assert "<html" not in (await result_response.text()).lower()
+        assert "hx-request-type" in result_response.headers["vary"].lower()
+        await page.locator("#search-results-panel").get_by_text("Target").first.wait_for()
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_htmx4
+@pytest.mark.skipif(
+    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
+)
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
+async def test_htmx4_stable_studio_draft_save_and_teardown(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, page_path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    streams, reloads, closed = [], [], []
+
+    def record(request: Any) -> None:
+        if "/docs/_author/events?" in request.url:
+            streams.append(request.url)
+        if request.headers.get("hx-docs-author-reload") == "1":
+            reloads.append(request.url)
+
+    def record_closed(request: Any) -> None:
+        if "/docs/_author/events?" in request.url:
+            closed.append(request.url)
+
+    page.on("request", record)
+    page.on("requestfailed", record_closed)
+    page.on("requestfinished", record_closed)
+    try:
+        await page.goto(
+            f"{base_url}/docs/_author/studio?slug=docs/page", wait_until="domcontentloaded"
+        )
+        await _wait_for_request_count(streams)
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        source = page.locator("#author-studio-source")
+        revision = page.locator('input[name="source_revision"]')
+        initial_revision = await revision.input_value()
+        draft = "---\ntitle: Page\n---\n# Page\n\nKeep my draft.\n"
+        missing_token = await page.request.post(
+            f"{base_url}/docs/_author/studio/save", form={"slug": "docs/page", "source": draft}
+        )
+        assert missing_token.status == 403
+        await source.fill(draft)
+        await source.evaluate("el => el.setSelectionRange(2, 8)")
+        _dirty_page(page_path, "Concurrent source change.")
+        await (
+            page.get_by_label("Rendered preview")
+            .get_by_text("Concurrent source change.")
+            .wait_for()
+        )
+        await page.wait_for_function("document.activeElement.id === 'author-studio-source'")
+        assert await source.input_value() == draft
+        assert await source.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
+        assert await revision.input_value() == initial_revision
+        assert len(streams) == len(reloads) == 1
+        async with page.expect_response(lambda r: r.request.method == "POST") as stale_save:
+            await page.get_by_role("button", name="Save source").click()
+        rejected = await stale_save.value
+        assert rejected.status == 409
+        assert rejected.request.headers["x-csrf-token"]
+        await page.locator('[data-author-studio-ok="false"]').wait_for()
+        assert await source.input_value() == draft
+        assert await revision.input_value() == initial_revision
+        async with page.expect_response(lambda r: r.request.method == "POST") as retry:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await retry.value).status == 409
+        assert "Concurrent source change." in page_path.read_text()
+        await page.reload(wait_until="domcontentloaded")
+        await source.fill("")
+        async with page.expect_response(lambda r: r.request.method == "POST") as invalid:
+            await page.get_by_role("button", name="Save source").click()
+        assert (await invalid.value).status == 422
+        await (
+            page.get_by_label("Save diagnostics")
+            .get_by_text("source text must not be empty")
+            .wait_for()
+        )
+        assert "Concurrent source change." in page_path.read_text()
+        await source.fill(draft)
+        async with page.expect_response(lambda r: r.request.method == "POST") as saving:
+            await page.get_by_role("button", name="Save source").click()
+        saved = await saving.value
+        assert saved.status == 200
+        assert saved.request.headers["hx-request-type"] == "partial"
+        assert saved.request.headers["x-csrf-token"]
+        await page.locator('[data-author-studio-saved="true"]').wait_for(timeout=5000)
+        assert page_path.read_text() == draft
+        await page.goto(f"{base_url}/docs/target/", wait_until="domcontentloaded")
+        await _wait_for_request_count(closed, count=2)
+        assert [parse_qs(urlsplit(url).query).get("slug") for url in closed[:2]] == [
+            ["docs/page"],
+            ["docs/page"],
+        ], (streams, closed)
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_htmx4
+@pytest.mark.skipif(
+    os.getenv("FURA_TEST_HTMX4_CANDIDATE") != "1", reason="requires pinned Chirp candidate wheel"
+)
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "vanilla")], indirect=True)
+async def test_htmx4_stable_vanilla_navigation_without_javascript(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, _page = htmx4_author_server
+    context = await browser.new_context(java_script_enabled=False)
+    page = await context.new_page()
+    try:
+        response = await page.goto(f"{base_url}/docs/page/")
+        assert response and response.ok
+        assert await page.locator('link[href*="/vanilla/"]').count() > 0
+        assert await page.locator('script[src*="/docs-vendor/"]').count() == 0
+        await page.get_by_role("link", name="Target", exact=True).first.click()
+        await page.wait_for_url(f"{base_url}/docs/target/")
+        await page.get_by_role("heading", name="Target", exact=True).first.wait_for()
+        await page.go_back()
+        await page.wait_for_url(f"{base_url}/docs/page/")
+        await page.get_by_role("heading", name="Page", exact=True).first.wait_for()
+    finally:
         await context.close()

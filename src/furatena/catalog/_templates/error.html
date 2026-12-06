@@ -1,9 +1,8 @@
 {% extends "layouts/docs_app.html" %}
-{% from "chirpui/layout.html" import cluster, container %}
 
 {% block app_content %}
 {% block error_content %}
-{% call container(max_width="52rem", cls="fura-error") %}
+<div class="chirpui-container fura-error" style="--chirpui-container-max: 52rem">
 <section class="fura-error__hero" aria-labelledby="error-headline">
   <p class="fura-error__status" aria-hidden="true">{{ error_status | default(404) }}</p>
   <h1 id="error-headline" class="fura-error__headline">{{ error_headline | default("Page not found") }}</h1>
@@ -55,13 +54,13 @@
   <div class="fura-error__panel-head">
     <h2 id="error-recovery-heading">Quick recovery</h2>
   </div>
-  {% call cluster(gap="sm", cls="fura-error__recovery") %}
+  <div class="chirpui-cluster chirpui-cluster--sm fura-error__recovery">
     {% for link in error_recovery_links | default([]) %}
     <a class="chirpui-btn{% if loop.first %} chirpui-btn--primary{% else %} chirpui-btn--secondary{% end %}"
        href="{{ link.href }}"{{ route_link_attrs(link.href) | html_attrs }}>{{ link.label }}</a>
     {% endfor %}
-  {% end %}
+  </div>
 </section>
-{% end %}
+</div>
 {% end %}
 {% end %}

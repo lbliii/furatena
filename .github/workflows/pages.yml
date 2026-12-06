@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
+  schedule:
+    - cron: "37 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -18,6 +23,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'pull_request' &&
     format('pages-pr-{0}', github.event.pull_request.number) ||
+    github.event_name == 'schedule' && format('pages-nightly-{0}', github.ref) ||
     format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -26,40 +32,17 @@ jobs:
     name: Fast lint and unit checks
     runs-on: ubuntu-latest
     outputs:
-      coverage-required: ${{ steps.scope.outputs.coverage-required }}
-      browser-required: ${{ steps.scope.outputs.browser-required }}
-      release-required: ${{ steps.scope.outputs.release-required }}
+      plan: ${{ steps.scope.outputs.plan }}
     steps:
       - uses: actions/checkout@v7.0.0
         with:
           fetch-depth: 0
       - name: Classify required CI lanes
         id: scope
-        shell: bash
         env:
-          # This step runs on the runner's stock Python before setup-uv installs 3.14t.
+          # Classify before setup-uv, on the runner's stock interpreter.
           PYTHON_GIL: "1"
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == pull_request ]]; then
-            if [[ -z "$BASE_SHA" || -z "$HEAD_SHA" ]]; then
-              echo "Missing pull-request base or head SHA for CI path classification." >&2
-              exit 1
-            fi
-            for sha in "$BASE_SHA" "$HEAD_SHA"; do
-              if ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
-                echo "Pull-request SHA ${sha} is not available in this checkout." >&2
-                exit 1
-              fi
-            done
-            git diff --name-status -z --find-renames --find-copies-harder "$BASE_SHA" "$HEAD_SHA" -- |
-              python scripts/classify_ci_paths.py --github-output "$GITHUB_OUTPUT"
-          else
-            python scripts/classify_ci_paths.py --force-all --github-output "$GITHUB_OUTPUT"
-          fi
+        run: python scripts/ci_event_plan.py
       - uses: astral-sh/setup-uv@v8.2.0
         with:
           python-version: "3.14t"
@@ -108,9 +91,7 @@ jobs:
   coverage:
     name: Core coverage ratchets
     needs: fast
-    if: >-
-      needs.fast.outputs.coverage-required == 'true' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: fromJSON(needs.fast.outputs.plan).coverage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
@@ -127,7 +108,8 @@ jobs:
 
   export:
     name: Static export artifact
-    if: github.event_name != 'pull_request'
+    needs: fast
+    if: fromJSON(needs.fast.outputs.plan).export
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
@@ -142,6 +124,7 @@ jobs:
       - name: Export lane
         run: make ci-export
       - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v3
         with:
           path: app/public
@@ -149,9 +132,7 @@ jobs:
   browser:
     name: Author browser flows
     needs: fast
-    if: >-
-      needs.fast.outputs.browser-required == 'true' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: fromJSON(needs.fast.outputs.plan).browser
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -185,7 +166,8 @@ jobs:
 
   agent:
     name: Agent and MCP contracts
-    if: github.event_name != 'pull_request'
+    needs: fast
+    if: fromJSON(needs.fast.outputs.plan).agent
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
@@ -203,9 +185,7 @@ jobs:
   release:
     name: Package and CLI smoke
     needs: fast
-    if: >-
-      needs.fast.outputs.release-required == 'true' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: fromJSON(needs.fast.outputs.plan).release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
@@ -227,10 +207,25 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  ci-gate:
+    name: Furatena CI
+    if: always()
+    needs: [fast, contract, public-safety, coverage, export, browser, agent, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.0
+      - name: Check planned job results
+        env:
+          PYTHON_GIL: "1"
+          CI_JOB_RESULTS: ${{ toJSON(needs) }}
+        run: python scripts/ci_event_gate.py
+
   deploy:
     name: Deploy GitHub Pages
-    if: github.event_name != 'pull_request'
-    needs: [fast, contract, public-safety, coverage, export, browser, agent, release]
+    needs: [ci-gate, export]
+    if: >-
+      always() && !cancelled() && needs.ci-gate.result == 'success' &&
+      needs.export.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
@@ -246,7 +241,7 @@ jobs:
 
   hosted-pdf-proof:
     name: Hosted PDF proof
-    if: github.event_name != 'pull_request'
+    if: needs.deploy.result == 'success'
     needs: [deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 10

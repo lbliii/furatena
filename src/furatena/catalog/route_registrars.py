@@ -11,7 +11,18 @@ import threading
 from collections.abc import Mapping
 from typing import Any
 
-from chirp import OOB, App, EventStream, FormAction, Fragment, Page, Request, Response, SSEEvent
+from chirp import (
+    OOB,
+    App,
+    EventStream,
+    FormAction,
+    Fragment,
+    Page,
+    Request,
+    Response,
+    SSEEvent,
+    Template,
+)
 from chirp.errors import MethodNotAllowed, NotFound, PayloadTooLarge
 from chirp.server.conditional import evaluate_conditional_response
 
@@ -78,6 +89,7 @@ from furatena.catalog.shard_discovery import (
 )
 from furatena.catalog.sitemap import sitemap_xml
 from furatena.catalog.structure_index import build_structure_index
+from furatena.catalog.vendor_paths import HTMX4_STABLE_VERSION
 from furatena.catalog.version_artifacts import versions_for_mount, versions_manifest
 from furatena.cli.authoring import (
     author_new,
@@ -648,15 +660,16 @@ def register_author_routes(docs: Any, app: App) -> None:
             saved=bool(result.ok),
         )
         status = 200 if result.ok else 409 if _author_conflict(result) else 422
+        if status == 409:
+            # A rejected draft still belongs to the revision the user edited.
+            ctx["author_studio"]["source_revision"] = expected_revision
         if request.is_htmx:
-            # htmx does not swap 4xx responses by default, but author save
-            # diagnostics need to render inline in the studio workspace.
-            return Fragment(
-                "views/author_studio.html",
-                "author_studio_workspace",
-                status=200,
-                **ctx,
-            )
+            # The stable v4 policy swaps validation errors into the form. Older
+            # clients need a successful transport status to display diagnostics.
+            fragment = Fragment("views/author_studio.html", "author_studio_workspace", **ctx)
+            if self.htmx_preview_version == HTMX4_STABLE_VERSION:
+                return fragment, status
+            return fragment
         if result.ok and node is not None:
             return Page.mounted("views/author_studio.html", **ctx)
         return _json_response({"ok": False, "data": result.to_dict()}, status=status)
@@ -890,7 +903,10 @@ def register_search_routes(docs: Any, app: App) -> None:
         lang = (request.query.get("lang") or "").strip() or None
         global_search = (request.query.get("global") or "").strip() in {"1", "true", "yes"}
         target = (request.htmx_target_id or "").strip() if request.headers.get("HX-Request") else ""
-        partial = target == "search-results-panel"
+        stable = self.htmx_preview_version == HTMX4_STABLE_VERSION
+        partial = target == "search-results-panel" and not (
+            stable and request.htmx_request_type == "full"
+        )
         ctx = self._search_context(
             request,
             query,
@@ -902,10 +918,10 @@ def register_search_routes(docs: Any, app: App) -> None:
             global_search=global_search,
             partial=partial,
         )
-        if request.headers.get("HX-Request") and target == "search-results-panel":
+        if partial:
             ctx["search_oob"] = True
             main = Fragment("search.html", "search_results", **ctx)
-            return OOB(
+            result = OOB(
                 main,
                 Fragment(
                     "partials/search_mount_rail_oob.html",
@@ -928,7 +944,14 @@ def register_search_routes(docs: Any, app: App) -> None:
                     **ctx,
                 ),
             )
-        return Page.mounted("search.html", **ctx)
+        elif stable and request.htmx_request_type == "full":
+            result = Template("search.html", **ctx)
+        else:
+            result = Page.mounted("search.html", **ctx)
+        if stable:
+            # Targeted search and full navigation share the query URL.
+            return result, 200, {"Vary": "HX-Request, HX-Request-Type, HX-Target"}
+        return result
 
     @app.route("/errors/suggest", template="partials/error_suggest_panel.html")
     def error_suggest(request: Request):

@@ -352,7 +352,11 @@ def test_browser_conflict_preserves_newer_source_and_returns_recovery(
     )
     assert conflict.status == 200
     assert "source changed after it was read" in conflict.text
-    assert _source_revision_context(conflict) == _source_revision(target)
+    assert _source_revision_context(conflict) == revision
+    assert "Reread the current source" in conflict.text
+    refreshed = asyncio.run(client.get("/docs/_author/studio?slug=docs/get-started"))
+    assert _source_revision_context(refreshed) == _source_revision(target)
+    assert "Concurrent browser note." in refreshed.text
     assert target.read_text(encoding="utf-8") == concurrent
 
     missing = asyncio.run(

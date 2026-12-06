@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -406,9 +407,7 @@ class JsonDirectoryPublicationApprovalStore:
         with self._lock:
             existing = self.get_by_idempotency(record.idempotency_key)
             if existing is not None:
-                _same_input_or_conflict(existing, record.input_digest)
-                self._materialize(existing)
-                return existing
+                return self._replay(existing, record.input_digest)
             ref_path = self.idempotency / f"{_safe(record.idempotency_key)}.json"
             try:
                 _write_new(ref_path, record.to_dict())
@@ -416,9 +415,7 @@ class JsonDirectoryPublicationApprovalStore:
                 replay = self.get_by_idempotency(record.idempotency_key)
                 if replay is None:
                     _fail(PublicationApprovalErrorCode.CORRUPT, "invalid idempotency reference")
-                _same_input_or_conflict(replay, record.input_digest)
-                self._materialize(replay)
-                return replay
+                return self._replay(replay, record.input_digest)
             self._materialize(record)
             return record
 
@@ -453,14 +450,26 @@ class JsonDirectoryPublicationApprovalStore:
             )
         )
 
+    def _replay(
+        self, existing: PublicationApprovalRecord, input_digest: str
+    ) -> PublicationApprovalRecord:
+        _same_input_or_conflict(existing, input_digest)
+        # A previous writer may have linked the reference but failed to sync its directory.
+        _sync_directory(self.idempotency)
+        self._materialize(existing)
+        return existing
+
     def _materialize(self, record: PublicationApprovalRecord) -> None:
         record_path = self.records / f"{_safe(record.record_id)}.json"
-        try:
-            _write_new(record_path, record.to_dict())
-        except FileExistsError:
-            persisted = self.get(record.record_id)
-            if persisted != record:
-                _fail(PublicationApprovalErrorCode.CORRUPT, "approval record ID collision")
+        if not record_path.exists():
+            try:
+                _write_new(record_path, record.to_dict())
+                return
+            except FileExistsError:
+                pass  # A concurrent writer published this record.
+        if self.get(record.record_id) != record:
+            _fail(PublicationApprovalErrorCode.CORRUPT, "approval record ID collision")
+        _sync_directory(self.records)
 
 
 class PublicationApprovalService:
@@ -508,7 +517,8 @@ class PublicationApprovalService:
         existing = self.store.get_by_idempotency(idempotency_key)
         if existing is not None:
             _same_input_or_conflict(existing, input_digest)
-            return existing
+            # Finish publication if the original writer stopped after claiming the key.
+            return self.store.append(existing)
         self._authorize(plan, actor, decision)
         self._validate_command(
             plan,
@@ -955,19 +965,28 @@ def _read_json(path: Path, label: str) -> Mapping[str, Any]:
 
 def _write_new(path: Path, value: Mapping[str, Any]) -> None:
     payload = canonical_json_bytes(value) + b"\n"
-    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
-        os.fchmod(descriptor, 0o600)
-        remaining = memoryview(payload)
-        while remaining:
-            written = os.write(descriptor, remaining)
-            if written <= 0:
-                raise OSError("publication approval write made no progress")
-            remaining = remaining[written:]
-        os.fsync(descriptor)
+        try:
+            os.fchmod(descriptor, 0o600)
+            remaining = memoryview(payload)
+            while remaining:
+                written = os.write(descriptor, remaining)
+                if written <= 0:
+                    raise OSError("publication approval write made no progress")
+                remaining = remaining[written:]
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        # Publish only complete data. Concurrent claims must still raise FileExistsError.
+        os.link(temporary, path)
     finally:
-        os.close(descriptor)
-    directory = os.open(path.parent, os.O_RDONLY)
+        os.unlink(temporary)
+    _sync_directory(path.parent)
+
+
+def _sync_directory(path: Path) -> None:
+    directory = os.open(path, os.O_RDONLY)
     try:
         os.fsync(directory)
     finally:

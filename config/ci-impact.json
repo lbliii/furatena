@@ -17,7 +17,8 @@
     ".github/workflows/**", ".github/schemas/**", ".github/release.yml", ".stewards/**",
     ".python-version", ".dockerignore", "Dockerfile", "LICENSE", "Makefile", "SECURITY.md",
     "pyproject.toml", "uv.lock", "railway.toml", "docs/*.json", "config/ci-impact.json",
-    "config/python.env", "scripts/classify_ci_paths.py", "scripts/prepare_release.py",
+    "config/python.env", "scripts/classify_ci_paths.py",
+    "scripts/ci_event_plan.py", "scripts/ci_event_gate.py", "tests/test_ci_event_gates.py", "scripts/prepare_release.py",
     "src/furatena/catalog/access.py", "src/furatena/catalog/capability_policy.py",
     "src/furatena/catalog/edition_*.py", "src/furatena/catalog/preview_*.py",
     "src/furatena/catalog/public*.py", "src/furatena/catalog/visibility_audit.py",
@@ -75,6 +76,10 @@
         "scripts/railway-start.sh", "scripts/verify_template_spec.py", "scripts/check_live_slo.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "export", "image", "preview"]
+    },
+    {
+      "paths": ["scripts/check_htmx4_candidate.sh"],
+      "lanes": ["fast", "contract", "public-safety", "browser", "release"]
     },
     {
       "paths": [

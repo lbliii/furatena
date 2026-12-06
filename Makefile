@@ -25,6 +25,7 @@ CORE_COVERAGE_TESTS = \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
 	tests/test_author_sse_browser.py \
+	tests/test_kida_shell_browser.py \
 	tests/test_mcp_catalog_search_app_browser.py
 BROWSER_RESULTS ?= browser-results
 PDF_PROOF_RESULTS ?= pdf-proof
@@ -278,6 +279,7 @@ ci-fast: format-check hygiene
 		tests/test_publication_provider_contracts.py \
 		tests/test_publication_provider_schemas.py \
 		tests/test_ci_lanes.py \
+		tests/test_ci_event_gates.py \
 		tests/test_ci_path_classifier.py \
 		tests/test_ci_workflow_policy.py \
 		tests/test_capability_policy.py \

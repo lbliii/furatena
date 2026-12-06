@@ -49,6 +49,21 @@ To customize a built-in, shadow only the files you own in project `templates/` o
 override pack. Installed layout files are never copied into or rewritten inside the project, so a
 Furatena upgrade cannot overwrite adopter-owned templates.
 
+### Shared documentation shell
+
+The packaged `docs` layout and the repository app use the same Kida shell and
+primary navigation. A project can override just `templates/partials/docs_shell_nav.html`
+to change the navigation while retaining the surrounding document. A project
+that replaces the full shell can extend `layouts/fura_shell.html` and implement
+its existing `head`, `scripts`, `shell`, and `content` blocks.
+
+| Installed-site hook | Behavior |
+| --- | --- |
+| `#main`, `#page-root`, `route_link_attrs(href)` | Native anchors have real destinations. Boosted document links replace `#main`’s content with the next `#page-root`, update the document title and active navigation, and focus the persistent `#main`. `data-chirp-scroll` supports `auto`, `top`, `preserve`, and `anchor`. |
+| `data-theme`, `data-style` | The appearance menu keeps the `chirpui-theme` and `chirpui-style` storage keys. The bare layout supports system, light, dark, and OLED. A script-capable skin can supply its own picker through `FuraDocsTheme`. |
+| `#chirpui-toasts` | The persistent polite live region accepts out-of-band notifications. It retains five active `.chirpui-toast` elements and supports keyboard dismissal through `.chirpui-toast__close`. Existing `theme.use` skins with Chirp UI installed retain their Alpine stack when it is available. The native stack runs in its absence and for presentation-pack installs. |
+| Theme CSS | The primary nav retains `.chirp-theme-shell__nav`, `.chirpui-navbar__brand`, and `.chirpui-navbar__links` for custom skins. The core stylesheet uses `--chirpui-text`, `--chirpui-bg`, and `--chirpui-accent` for text, background, and focus. |
+
 ## Repository-local packs
 
 Repository-local packs live anywhere below `presentation/` and require no Python package:
@@ -171,7 +186,7 @@ API version, and compatible Furatena runtime range are independent fields.
     "render_modes": ["full", "fragment"],
     "slots": ["head", "scripts", "shell", "content"],
     "semantic_hooks": ["main", "page-root"],
-    "component_api": "chirp-ui@0.11"
+    "component_api": "kida-templates@0.11"
   }
 }
 ```

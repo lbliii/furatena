@@ -50,8 +50,14 @@ Kida resolves templates **first match wins**:
 2. theme/templates/        ← theme overrides of framework partials/directives
 3. theme/                  ← shell, views (presentation surfaces)
 4. catalog/_templates/     ← framework defaults (directives, partials, search)
-5. chirp-ui templates      ← component macros
+5. chirp-ui templates      ← legacy macros, when installed
 ```
+
+Built-in sites render with Kida. Sites using `chirpui/` macros can declare
+`furatena[legacy-ui]` or keep their existing `chirp-ui` dependency. Furatena
+detects that library at startup, loads its macros and styles, and includes the
+same static assets in exports. When rebuilding a legacy deployment in an
+empty environment, include that dependency in the site’s own package list.
 
 Configure paths in `docs.yaml`:
 
@@ -171,12 +177,12 @@ View resolution (`ViewRegistry`):
 
 Linked stylesheets (in order):
 
-1. `chirpui.css` — component baseline (do not theme here)
+1. `chirpui.css` and transitions — only when the legacy component library is installed
 2. `/docs-assets/theme.{hash}.css` — bundled docs-core (`theme.id: chirp`)
 3. `/docs-theme/tokens/tokens.css` — skin pack brand variables (lagoon)
 4. `/docs-theme/generated/theme-preset.css` — measure + font stacks from `docs.yaml`
 5. `/docs-theme/local/styles.css` — skin overrides (`@layer docs.overrides`)
-6. `/docs-theme/local/directives.css` — directive skin for chirp-ui/Alpine markup (`@layer docs.directives`)
+6. `/docs-theme/local/directives.css` — directive skin for Furatena markup (`@layer docs.directives`)
 
 Author mode bundles CSS on first serve (cached in `.docs-cache/`). Freeze copies hashed assets to `frozen/assets/` and writes `renderer.fingerprint` beside the catalog export.
 
@@ -242,13 +248,13 @@ skin scripts live in the lagoon pack (`theme.use`).
 Each surface follows:
 
 ```
-Patitas handler → Kida + chirp-ui/Alpine template → directives.css → packaged theme
+Patitas handler → Furatena Kida template → directives.css → packaged theme
 ```
 
 | Layer | Owns |
 |-------|------|
 | Handlers | Parse directive options, pick template |
-| Kida templates | chirp-ui macros, `chirp-theme-directive-*` hooks |
+| Kida templates | Escaped labels, trusted child content and `chirp-theme-directive-*` hooks |
 | `directives.css` | Visual fidelity to chirp-theme for directive markup |
 | Packaged theme | Tokens, typography, code.css, TOC chrome |
 
