@@ -96,6 +96,11 @@ def _print_fixture(
         "gray => document.documentElement.classList.toggle('pdf-proof-grayscale', gray)",
         profile == "letter-grayscale",
     )
+    # Hash authored content before the generated source footer adds its deployment URL.
+    body = page.evaluate("""() => {
+        const root = document.querySelector('#page-root article.prose') || document.querySelector('#page-content');
+        return (root.querySelector('.docs-content') || root).innerText;
+    }""")
     page.evaluate("dispatchEvent(new Event('beforeprint'))")
     evidence = page.evaluate("""() => {
         const root = document.querySelector('#page-root article.prose') || document.querySelector('#page-content');
@@ -117,7 +122,6 @@ def _print_fixture(
         };
         const right = root.getBoundingClientRect().right;
         return {headings:[...root.querySelectorAll('h1,h2,h3')].filter(e=>e.checkVisibility()).map(e=>e.innerText.trim()).filter(Boolean),
-          body:(root.querySelector('.docs-content') || root).innerText,
           canonical:notes?.querySelector('a')?.href,title:notes?.querySelector('strong')?.textContent,
           sources:[...notes.querySelectorAll('ol a')].map(a=>a.href),
           tables:tables.length,overflow:tables.filter(e=>e.getBoundingClientRect().right>right+1 || e.scrollWidth>e.clientWidth+2).length,
@@ -215,8 +219,7 @@ def _print_fixture(
         "print.lifecycle",
         "print DOM or theme did not recover",
     )
-    body = " ".join(evidence.pop("body").split())
-    content_hash = hashlib.sha256(body.encode()).hexdigest()
+    content_hash = hashlib.sha256(" ".join(body.split()).encode()).hexdigest()
     w, h = [
         float(v)
         for v in (
