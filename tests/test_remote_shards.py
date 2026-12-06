@@ -875,6 +875,10 @@ def test_hub_discovery_lists_mounts_before_requesting_a_remote_catalog(tmp_path:
     alpha_catalog = _object_url(alpha, "catalog")
     beta_catalog = _object_url(beta, "catalog")
 
+    docs.app.freeze()
+    docs.app.check()
+    assert alpha_catalog not in transport.calls and beta_catalog not in transport.calls
+
     async def follow_links() -> None:
         async with TestClient(docs.create_app()) as client:
             hub = await client.get("/llms.txt")
