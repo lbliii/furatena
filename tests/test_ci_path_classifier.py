@@ -95,6 +95,7 @@ def test_pdf_owners_cover_the_pipeline_inputs() -> None:
         "src/furatena/catalog/render.py",
         "src/furatena/themes/docs/views/doc.html",
         "scripts/pdf_proof.py",
+        "scripts/print_matrix.py",
         "config/pdf-proof-baseline.json",
         "tests/test_pdf_proof.py",
         "config/autodoc.yaml",

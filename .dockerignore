@@ -43,3 +43,4 @@ scripts/extract-from-chirp.py
 scripts/lint_raise_messages.py
 scripts/pages-build.sh
 scripts/pdf_proof.py
+scripts/print_matrix.py

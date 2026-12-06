@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate
 
-from furatena.catalog.pdf_proof import analyze_raster, apply_baseline, inspect_pdf
+from furatena.catalog.pdf_proof import analyze_raster, apply_baseline, inspect_pdf, render_pdf
 
 
 def test_pdf_inspection_records_structure_text_links_and_reported_page_drift(
@@ -87,6 +88,26 @@ def test_pdf_baseline_only_allows_owned_native_renderer_gaps() -> None:
     assert [item["rule"] for item in outcome["blocking"]] == ["raster.blank-final-page"]
 
 
+def test_regenerating_a_shorter_pdf_replaces_only_its_old_rasters(tmp_path: Path) -> None:
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "proof-2.png").touch()
+    (output / "proof-card-1.png").touch()
+
+    def render(command: list[str], **_kwargs: object) -> None:
+        Path(command[-1] + "-1.png").write_bytes(b"current raster")
+
+    with (
+        patch("shutil.which", return_value="pdftoppm"),
+        patch("subprocess.run", side_effect=render),
+    ):
+        generated = render_pdf(tmp_path / "proof.pdf", output)
+
+    assert generated == (output / "proof-1.png",)
+    assert generated[0].read_bytes() == b"current raster"
+    assert sorted(p.name for p in output.iterdir()) == ["proof-1.png", "proof-card-1.png"]
+
+
 def test_raster_analysis_records_dark_and_edge_ink(tmp_path: Path) -> None:
     raster = tmp_path / "page.png"
     image = Image.new("RGB", (100, 120), "white")
@@ -110,9 +131,9 @@ def test_pdf_proof_fixture_and_workflow_cover_both_rendering_heads() -> None:
         encoding="utf-8"
     )
     workflow = (root / ".github/workflows/pdf-proof.yml").read_text(encoding="utf-8")
-    print_runtime = (root / "src/furatena/themes/lagoon/js/docs-enhance.js").read_text(
-        encoding="utf-8"
-    )
+    print_runtime = (
+        root / "src/furatena/catalog/_templates/partials/print_publication.html"
+    ).read_text(encoding="utf-8")
     baseline = json.loads((root / "config/pdf-proof-baseline.json").read_text(encoding="utf-8"))
 
     assert "FURA_PDF_PUBLIC_SENTINEL_434" in public_fixture
