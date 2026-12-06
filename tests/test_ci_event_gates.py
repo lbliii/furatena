@@ -152,6 +152,22 @@ def test_pr_log_receipt_captures_only_validated_planning_inputs(
     ) == (ALWAYS if draft else PRIMARY)
 
 
+def test_receipt_omits_unusable_merge_sha_and_normalizes_missing_action(history):
+    repo, base, head = history
+    pr = {"draft": True, "base": {"sha": base}, "head": {"sha": head}}
+    expected = {
+        "event": "pull_request",
+        "action": None,
+        "draft": True,
+        "base_sha": base,
+        "head_sha": head,
+    }
+    assert (
+        run_plan(repo, "pull_request", {"pull_request": pr}, "unusable sha", receipt=expected)
+        == ALWAYS
+    )
+
+
 def test_main_push_receipt_identifies_the_measured_range(history):
     repo, base, head = history
     expected = {"event": "push", "before_sha": base, "after_sha": head}
