@@ -877,7 +877,11 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
         assert details_box is not None
         assert read_boxes["actions"]["width"] <= viewport["width"]
         assert chrome_box["width"] <= viewport["width"]
-        assert details_box["width"] <= chrome_box["width"]
+        tray_box = await chrome.locator(".fura-author-tray").bounding_box()
+        assert tray_box is not None
+        assert 0 <= tray_box["x"] <= details_box["x"]
+        assert details_box["x"] + details_box["width"] <= tray_box["x"] + tray_box["width"]
+        assert tray_box["x"] + tray_box["width"] <= viewport["width"]
         assert await page.evaluate("document.documentElement.scrollWidth") <= viewport["width"]
         assert await page.locator("#fura-author-sse").count() == 1
         assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"
