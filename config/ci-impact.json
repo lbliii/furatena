@@ -213,6 +213,7 @@
         "src/furatena/catalog/code_blocks.py", "src/furatena/catalog/context.py",
         "src/furatena/catalog/csp.py",
         "src/furatena/catalog/diagrams.py", "src/furatena/catalog/docs_app.py",
+        "src/furatena/catalog/develop_exports.py", "src/furatena/catalog/glossary_data.py",
         "src/furatena/catalog/docs_core.py", "src/furatena/catalog/error_experience.py",
         "src/furatena/catalog/highlight.py", "src/furatena/catalog/i18n.py",
         "src/furatena/catalog/loader.py", "src/furatena/catalog/models.py",
@@ -228,6 +229,7 @@
     {
       "paths": [
         "src/furatena/catalog/dev_*.py", "src/furatena/catalog/author_*.py",
+        "src/furatena/catalog/conditional_response.py",
         "src/furatena/catalog/incremental.py", "src/furatena/catalog/watch.py",
         "src/furatena/catalog/runtime.py"
       ],
@@ -301,6 +303,7 @@
         "src/furatena/catalog/agent_*.py", "src/furatena/catalog/mcp*.py",
         "src/furatena/catalog/eval_datasets/**", "src/furatena/catalog/retrieval_*.py",
         "src/furatena/catalog/embed*.py", "src/furatena/catalog/semantic.py",
+        "src/furatena/catalog/chunks.py",
         "src/furatena/catalog/query.py", "src/furatena/catalog/loader.py",
         "src/furatena/catalog/record_types.py", "src/furatena/catalog/docs_app.py",
         "src/furatena/catalog/audit_*.py", "src/furatena/catalog/rate_limit.py",
