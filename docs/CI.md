@@ -108,7 +108,8 @@ Pages origin.
 
 The preview reporter evaluates impact in a separate read-only job using the
 trusted default-branch classifier. A shallow checkout fetches only the pinned
-commits it needs for a comparison. Label requests and cleanup skip that diff. An eligible same-repository, non-bot, ready PR requests a
+commits it needs for a comparison. Label requests and cleanup skip that diff.
+An eligible same-repository, non-bot, ready PR requests a
 preview when its changes affect preview behavior or it carries the `preview`
 label. Adding that label requests a preview without changing code. Draft
 conversion and closure can report removal without reading a diff or configuring
