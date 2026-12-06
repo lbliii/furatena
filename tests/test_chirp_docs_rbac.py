@@ -434,12 +434,13 @@ def test_public_reference_inventories_use_the_export_audience(tmp_path: Path) ->
     assert titles((frozen / "objects.inv").read_bytes()) == set()
 
 
-def test_public_fragments_and_pdf_use_the_export_audience(tmp_path: Path) -> None:
+def test_public_fragments_previews_and_pdf_use_the_export_audience(tmp_path: Path) -> None:
     import asyncio
 
     from chirp.testing import TestClient
     from pypdf import PdfReader
 
+    from furatena.catalog.develop_exports import DEVELOP_EXPORTS
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
     from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -473,6 +474,14 @@ def test_public_fragments_and_pdf_use_the_export_audience(tmp_path: Path) -> Non
                 response = await client.get(path, headers=headers)
                 assert response.status in (403, 404)
                 assert all(title not in response.text for title in hidden)
+
+            for item in DEVELOP_EXPORTS:
+                response = await client.get(item.preview_href)
+                assert response.status == 200 and item.label in response.text, item.id
+                assert all(title not in response.text for title in hidden), item.id
+            suggestions = await client.get("/errors/suggest?q=sample")
+            assert suggestions.status == 200
+            assert all(title not in suggestions.text for title in hidden)
 
     asyncio.run(check_fragments())
     author = DocsApp.from_paths(
