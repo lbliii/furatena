@@ -17,7 +17,7 @@
 {% def card_grid(cols, gap, cls="") %}
 {% set cols_class = ("chirpui-grid--cols-" ~ cols) if cols else "" %}
 {% set gap_class = ("chirpui-grid--gap-" ~ gap) if gap else "" %}
-<div class="chirpui-grid {{ cols_class }} {{ gap_class }} chirp-theme-directive-cards{% if cls %} {{ cls }}{% end %}">
+<div class="chirpui-grid {{ cols_class }} {{ gap_class }} chirp-theme-directive-cards{% if cls %} {{ cls }}{% end %}"{% if cols %} data-fura-cols="{{ cols }}"{% end %}{% if gap %} data-fura-gap="{{ gap }}"{% end %}>
   {% slot %}
 </div>
 {% end %}
