@@ -189,6 +189,10 @@
   @import url('components/locale-switcher.css');
 }
 
+@layer components {
+  @import url('components/reader-directives.css');
+}
+
 /* Media embed components */
 @layer components {
   @import url('components/_video-embed.css');

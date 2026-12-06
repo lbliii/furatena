@@ -875,6 +875,10 @@ def test_hub_discovery_lists_mounts_before_requesting_a_remote_catalog(tmp_path:
     alpha_catalog = _object_url(alpha, "catalog")
     beta_catalog = _object_url(beta, "catalog")
 
+    docs.app.freeze()
+    docs.app.check()
+    assert alpha_catalog not in transport.calls and beta_catalog not in transport.calls
+
     async def follow_links() -> None:
         async with TestClient(docs.create_app()) as client:
             hub = await client.get("/llms.txt")
@@ -1383,15 +1387,12 @@ def test_federated_query_surfaces_prescope_indexes_and_materialize_only_result_s
         )
 
     monkeypatch.setattr(docs.catalog, "_build_remote_generation_shard", record_compose)
-    from chirp.contracts import check_hypermedia_surface as real_contract_check
-
     contract_checks: list[bool] = []
 
-    def observed_contract_check(target: Any) -> Any:
-        contract_checks.append(bool(getattr(target, "_frozen", False)))
-        return real_contract_check(target)
+    def observed_contract_check(snapshot: Any, _result: Any) -> None:
+        contract_checks.append(snapshot.router is not None)
 
-    monkeypatch.setattr("chirp.contracts.check_hypermedia_surface", observed_contract_check)
+    app.register_contract_check(observed_contract_check)
     startup = _compose_serve_preflight(
         docs,
         configured_url="http://127.0.0.1:8001/",

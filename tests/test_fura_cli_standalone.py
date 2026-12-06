@@ -930,8 +930,10 @@ def test_query_json_uses_standard_result_envelope(tmp_path: Path, capsys) -> Non
     assert payload["data"]["results"][0]["title"] == "Get started"
 
 
-def test_freeze_and_export_json_report_outputs(tmp_path: Path, capsys) -> None:
+def test_freeze_and_export_json_report_outputs(tmp_path: Path, capsys, monkeypatch) -> None:
     app_root = tmp_path / "docs-site"
+    monkeypatch.setenv("FURA_BASE_PATH", "/parent")
+    monkeypatch.setenv("FURA_BASE_URL", "https://parent.example/parent")
 
     main(["init", str(app_root), "--name", "Acme Docs"])
     capsys.readouterr()
@@ -946,6 +948,8 @@ def test_freeze_and_export_json_report_outputs(tmp_path: Path, capsys) -> None:
     assert export_payload["ok"] is True
     assert export_payload["command"] == "export"
     assert export_payload["data"]["base_path"] == "/"
+    assert os.environ["FURA_BASE_PATH"] == "/parent"
+    assert os.environ["FURA_BASE_URL"] == "https://parent.example/parent"
     assert (app_root / "public" / "docs" / "get-started" / "index.html").is_file()
     frozen_channels = json.loads(
         (app_root / "frozen" / "channels.json").read_text(encoding="utf-8")
@@ -1342,6 +1346,8 @@ def test_export_json_reports_public_visibility_leak(
             ),
         )
 
+    monkeypatch.delenv("FURA_BASE_PATH", raising=False)
+    monkeypatch.delenv("FURA_BASE_URL", raising=False)
     monkeypatch.setattr(visibility_audit, "scan_visibility_leaks", leaked_report)
 
     try:
@@ -1352,11 +1358,80 @@ def test_export_json_reports_public_visibility_leak(
         raise AssertionError("export should fail on a public visibility leak")
     payload = json.loads(capsys.readouterr().out)
 
+    assert "FURA_BASE_PATH" not in os.environ
+    assert "FURA_BASE_URL" not in os.environ
     assert payload["summary"] == "static export blocked by public visibility leak"
     assert payload["data"]["leak_count"] == 1
     assert payload["diagnostics"][0]["rule_id"] == "fura.visibility_leak"
     assert payload["diagnostics"][0]["source_path"] == "tools.json"
     assert "private content" in payload["diagnostics"][0]["message"]
+
+
+def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from furatena.catalog import freeze
+
+    monkeypatch.setenv("FURA_BASE_PATH", "/caller")
+    monkeypatch.setenv("FURA_BASE_URL", "https://caller.example/caller")
+    first, second = tmp_path / "first", tmp_path / "second"
+    for root in (first, second):
+        main(["init", str(root), "--name", root.name])
+
+    first_freezing, second_requested, second_freezing, release_first = (Event() for _ in range(4))
+    real_freeze = freeze.freeze_catalog
+
+    def observe_freeze(options):
+        if options.app_root == first:
+            first_freezing.set()
+            assert release_first.wait(10)
+        else:
+            second_freezing.set()
+        assert os.environ.get("FURA_BASE_PATH") == ("/chirp" if options.app_root == first else None)
+        assert os.environ["FURA_BASE_URL"] == f"https://{options.app_root.name}.example"
+        return real_freeze(options)
+
+    monkeypatch.setattr(freeze, "freeze_catalog", observe_freeze)
+
+    def export(root: Path) -> None:
+        args = [
+            "--app-root",
+            str(root),
+            "export",
+            "--fresh",
+            "--base-url",
+            f"https://{root.name}.example",
+        ]
+        if root == second:
+            args.extend(["--base-path", ""])
+            second_requested.set()
+        main(args)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first_job = pool.submit(export, first)
+        assert first_freezing.wait(10)
+        second_job = pool.submit(export, second)
+        try:
+            assert second_requested.wait(10)
+            overlapped = second_freezing.wait(0.5)
+        finally:
+            release_first.set()
+        first_job.result(timeout=30)
+        second_job.result(timeout=30)
+
+    assert not overlapped
+    for root, prefix in ((first, "/chirp"), (second, "")):
+        manifest = json.loads(
+            (root / "public" / "export.manifest.json").read_text(encoding="utf-8")
+        )
+        assert manifest["base_path"] == (prefix or "/")
+        html = (root / "public" / "index.html").read_text(encoding="utf-8")
+        assert f'href="{prefix}/docs/get-started/"' in html
+    assert os.environ["FURA_BASE_PATH"] == "/caller"
+    assert os.environ["FURA_BASE_URL"] == "https://caller.example/caller"
 
 
 def test_freeze_excludes_draft_pages_from_frozen_ir_and_preview(tmp_path: Path, capsys) -> None:
@@ -1632,10 +1707,16 @@ def test_author_page_chrome_routes_and_status_model(tmp_path: Path) -> None:
     assert author_payload["page"].status == 200
     assert "data-fura-author-chrome" in author_payload["page"].text
     assert 'id="fura-author-sse"' in author_payload["page"].text
-    assert 'sse-connect="/docs/_author/events?slug=docs/get-started"' in author_payload["page"].text
-    assert 'sse-swap="author-invalidate"' in author_payload["page"].text
-    assert 'hx-disinherit="hx-target hx-swap"' in author_payload["page"].text
-    assert 'hx-swap="none"' in author_payload["page"].text
+    page_html = author_payload["page"].text
+    if os.environ.get("FURA_HTMX_PREVIEW", "").strip():
+        assert 'hx-sse:connect="/docs/_author/events?slug=docs/get-started"' in page_html
+        assert 'data-fura-sse-extension-active="1"' in page_html
+        assert 'sse-swap="author-invalidate"' not in page_html
+    else:
+        assert 'sse-connect="/docs/_author/events?slug=docs/get-started"' in page_html
+        assert 'sse-swap="author-invalidate"' in page_html
+        assert 'hx-disinherit="hx-target hx-swap"' in page_html
+        assert 'hx-swap="none"' in page_html
     # Packaged docs layout owns reload in docs_runtime_scripts (no HTMX sse trigger button).
     assert 'hx-trigger="sse:author-invalidate"' not in author_payload["page"].text
     assert "setupAuthorReload" in author_payload["page"].text
@@ -2330,7 +2411,17 @@ def test_author_validate_reports_lifecycle_failure(tmp_path: Path, capsys) -> No
     assert payload["exit_code"] == 2
     assert data["diagnostics"][0]["severity"] == "error"
     assert "visibility must be one of" in data["diagnostics"][0]["message"]
+    assert len(data["diagnostics"]) == 1
     assert payload["diagnostics"][0]["source_path"] == str(target)
+
+    home = app_root / "content" / "_index.md"
+    with pytest.raises(SystemExit) as exc:
+        main(["--app-root", str(app_root), "author", "validate", str(home), "--json"])
+    assert exc.value.code == 2
+    diagnostics = json.loads(capsys.readouterr().out)["diagnostics"]
+    assert len(diagnostics) == 1
+    assert "broken internal link" in diagnostics[0]["message"]
+    assert diagnostics[0]["source_path"] == str(home)
 
 
 def test_author_publish_clears_archived_visibility_conflict(tmp_path: Path, capsys) -> None:

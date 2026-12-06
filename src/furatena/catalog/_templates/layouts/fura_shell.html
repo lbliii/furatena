@@ -7,7 +7,7 @@
 {# target: body #}
 {# outlet: main #}
 <!DOCTYPE html>
-<html lang="{% block lang %}en{% end %}">
+<html lang="{% block lang %}en{% end %}"{% if not fura_legacy_chirp_ui() %} data-fura-native-directives{% end %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

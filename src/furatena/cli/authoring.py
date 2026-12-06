@@ -182,7 +182,7 @@ def author_validate(
         _validation_diagnostic(message, severity, resolved.path)
         for severity, messages in (("error", validation_errors), ("warning", validation_warnings))
         for message in messages
-        if _validation_message_applies(message, resolved.path)
+        if _validation_message_applies(message, resolved)
     )
     ok = not any(diagnostic.severity == "error" for diagnostic in diagnostics)
     visibility = visibility_state(meta)
@@ -1183,18 +1183,15 @@ def _next_actions_for(operation: str) -> tuple[str, ...]:
     return ("Preview locally with fura serve --author.",)
 
 
-def _validation_message_applies(message: str, target_path: Path) -> bool:
+def _validation_message_applies(message: str, target: ResolvedAuthorTarget) -> bool:
     source = _validation_message_source(message)
     if source is None:
         return True
-    source_path = Path(source)
-    if not source_path.is_absolute():
-        normalized_source = source_path.as_posix().strip("/")
-        return target_path.resolve().as_posix().endswith(f"/{normalized_source}")
+    source_path = target.content_root / source
     try:
-        return source_path.expanduser().resolve() == target_path.resolve()
+        return source_path.resolve() == target.path.resolve()
     except OSError:
-        return source == str(target_path)
+        return source_path == target.path
 
 
 def _validation_diagnostic(message: str, severity: str, target_path: Path) -> AuthorDiagnostic:
@@ -1217,6 +1214,9 @@ def _validation_message_source(message: str) -> str | None:
     if ": " not in message:
         return None
     source = message.split(": ", 1)[0]
-    if "/" not in source and "\\" not in source:
+    path, separator, line = source.rpartition(":")
+    if separator and line.isdecimal():
+        source = path
+    if "/" not in source and "\\" not in source and not Path(source).suffix:
         return None
     return source

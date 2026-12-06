@@ -61,6 +61,7 @@ imports**, keep **bridge** utilities, evolve **active** surfaces in `chirp-theme
 | `components/tabs-native.css` | **Dead** | Removed from bundle (Wave 2) |
 | `components/dropdowns.css` | **Dead** | Removed from bundle (Wave 2) — directives use `chirpui-collapse` |
 | `components/checklist.css` | Active | Checklist markup in corpus |
+| `components/reader-directives.css` | Active | Card grids and admonition tones for the docs layout without the legacy UI package |
 | `components/steps.css` | Active | Steps directive wrapper classes |
 | `components/target-anchor.css` | Active | Heading anchor helpers |
 | `components/buttons.css` | Active | Shared button chrome |

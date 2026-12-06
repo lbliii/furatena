@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Awaitable, Callable
 from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
 from chirp.testing import TestClient
+from playwright.async_api import Browser, Playwright, Route, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import Route, async_playwright, expect
 
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -35,6 +36,36 @@ def _packaged_site(root: Path) -> Path:
     config = root / "docs.yaml"
     config.write_text("mounts: mounts.yaml\npresentation: {layout: docs}\n", encoding="utf-8")
     return config
+
+
+async def _launch_chromium(playwright: Playwright) -> Browser:
+    try:
+        return await playwright.chromium.launch()
+    except PlaywrightError as exc:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"Chromium is unavailable: {exc}")
+
+
+def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
+    client = TestClient(docs.create_app())
+
+    async def serve(route: Route) -> None:
+        request = route.request
+        url = urlsplit(request.url)
+        if url.netloc != "shell.test":
+            await route.abort()
+            return
+        path = url.path + ("?" + url.query if url.query else "")
+        response = await client.request(request.method, path, headers=await request.all_headers())
+        await route.fulfill(
+            status=response.status,
+            content_type=response.content_type,
+            headers=dict(response.headers),
+            body=response.body_bytes,
+        )
+
+    return serve
 
 
 @pytest.mark.browser
@@ -62,30 +93,10 @@ async def test_stable_docs_shell_keyboard_and_navigation(
         autodoc=False,
         serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
     )
-    client = TestClient(docs.create_app())
-
-    async def serve(route: Route) -> None:
-        request = route.request
-        url = urlsplit(request.url)
-        if url.netloc != "shell.test":
-            await route.abort()
-            return
-        path = url.path + ("?" + url.query if url.query else "")
-        response = await client.request(request.method, path, headers=await request.all_headers())
-        await route.fulfill(
-            status=response.status,
-            content_type=response.content_type,
-            headers=dict(response.headers),
-            body=response.body_bytes,
-        )
+    serve = _serve_docs(docs)
 
     async with async_playwright() as playwright:
-        try:
-            browser = await playwright.chromium.launch()
-        except PlaywrightError as exc:
-            if os.environ.get("CI"):
-                raise
-            pytest.skip(f"Chromium is unavailable: {exc}")
+        browser = await _launch_chromium(playwright)
         try:
             page = await browser.new_page()
             await page.route("**/*", serve)
@@ -179,5 +190,77 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await native.locator(f'#page-content a[href="{next_url}"]').first.press("Enter")
             await expect(native).to_have_url(ORIGIN + next_url)
             await expect(native).to_have_title(title)
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_packaged_directives_keep_layout_without_legacy_ui(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("furatena.catalog.theme.find_spec", lambda _name: None)
+    config = _packaged_site(tmp_path)
+    article = tmp_path / "content/docs/first.md"
+    tones = {
+        "info": ("note", "info", "important", "seealso"),
+        "success": ("tip", "success"),
+        "warning": ("warning", "caution"),
+        "error": ("danger", "error"),
+        "neutral": ("example",),
+    }
+    with article.open("a", encoding="utf-8") as source:
+        for cols, gap in (
+            (1, "small"),
+            (2, "medium"),
+            (3, "large"),
+            (4, "medium"),
+            (5, "medium"),
+            (None, None),
+        ):
+            options = f":columns: {cols}\n:gap: {gap}\n" if cols else ""
+            source.write(
+                f"\n:::{{cards}}\n{options}\n:::{{card}} Card\nBody\n:::{{/card}}\n:::{{/cards}}\n"
+            )
+        for names in tones.values():
+            for name in names:
+                source.write(f"\n:::{{{name}}}\nRead this {name}.\n:::\n")
+    docs = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 1280, "height": 900}, java_script_enabled=False
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
+            grids = page.locator("#page-content .chirp-theme-directive-cards")
+            await expect(grids.first).to_have_css("display", "grid")
+            track_counts = "grids => grids.map(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length)"
+            assert await grids.evaluate_all(track_counts) == [1, 2, 3, 4, 5, 2]
+            gaps = await grids.evaluate_all(
+                "grids => grids.map(grid => parseFloat(getComputedStyle(grid).gap))"
+            )
+            assert 0 < gaps[0] < gaps[1] < gaps[2] and gaps[-1] == gaps[1]
+            callouts = page.locator("#page-content aside.chirp-theme-directive-admonition")
+            colors = await callouts.evaluate_all("""items => items.map(item => {
+                const style = getComputedStyle(item);
+                return [item.dataset.furaTone, style.borderInlineStartColor, parseFloat(style.borderInlineStartWidth)];
+            })""")
+            await expect(callouts.first).not_to_have_css("background-color", "rgba(0, 0, 0, 0)")
+            assert [tone for tone, _, _ in colors] == [
+                tone for tone, names in tones.items() for _ in names
+            ]
+            assert len({color for _, color, _ in colors}) == len(tones)
+            assert all(width > 0 for _, _, width in colors)
+            await page.set_viewport_size({"width": 390, "height": 844})
+            assert await grids.evaluate_all(track_counts) == [1] * 6
         finally:
             await browser.close()

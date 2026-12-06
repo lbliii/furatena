@@ -1,7 +1,8 @@
 {# Native callout markup for directive contexts. #}
 {% def directive_callout(title: str | None = none, variant: str = "info", kind: str = "admonition", modifier: str = "", extra_class: str = "") %}
 {% set component_class = "chirp-theme-directive-" ~ kind ~ (" chirp-theme-directive-admonition--" ~ (modifier or variant) if kind == "admonition" else "") ~ (" " ~ extra_class if extra_class else "") %}
-<aside class="chirpui-callout chirpui-callout--{{ variant }} {{ component_class }}">
+{% set callout_modifier = "chirpui-callout--" ~ variant %}
+<aside class="chirpui-callout {{ callout_modifier }} {{ component_class }}"{% if kind == "admonition" %} data-fura-tone="{{ variant }}"{% end %}>
 {% if title %}
 <header class="chirpui-callout__header">
 <p class="chirpui-callout__title chirp-theme-directive-{{ kind }}__title">{{ title }}</p>

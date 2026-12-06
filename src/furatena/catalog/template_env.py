@@ -138,6 +138,7 @@ def _register_stub_filters_and_globals(env: Environment) -> None:
             env.filters[name] = _identity
     stubs = {
         "build_toc_tree": lambda items: items,
+        "docs_branding_files": lambda: (),
         "route_link_attrs": lambda href, **kwargs: {},
         "search_partial_attrs": lambda: {},
         "search_hit_url": lambda hit: getattr(hit, "url", "/search"),

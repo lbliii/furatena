@@ -136,10 +136,13 @@ def test_pull_request_image_conformance_does_not_publish_to_ghcr() -> None:
     assert "if: github.event_name != 'pull_request'" in smoke
 
 
-def test_railway_uses_pounce_0_9_2_without_keep_alive_workaround() -> None:
+def test_railway_uses_locked_pounce_without_keep_alive_workaround() -> None:
     start = (REPO / "scripts" / "railway-start.sh").read_text(encoding="utf-8")
+    with (REPO / "uv.lock").open("rb") as lock_file:
+        locked = tomllib.load(lock_file)
+    pounce = next(package for package in locked["package"] if package["name"] == "bengal-pounce")
 
-    assert version("bengal-pounce") == "0.9.2"
+    assert version("bengal-pounce") == pounce["version"]
     assert "FURA_KEEP_ALIVE_TIMEOUT" not in start
 
 

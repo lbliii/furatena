@@ -29,7 +29,7 @@ from furatena.catalog.i18n import (
 from furatena.catalog.loader import DocCatalog
 from furatena.catalog.registry import CatalogRegistry, load_mounts
 from furatena.catalog.sitemap import sitemap_xml
-from tests.support import write_mounts_yaml
+from tests.support import parse_html, write_mounts_yaml
 
 
 def _write_docs_tree(root: Path) -> None:
@@ -337,14 +337,26 @@ class TestI18nFallback:
         )
         client = TestClient(docs.create_app())
 
-        async def _fetch() -> str:
-            resp = await client.get("/es/docs/only-en/")
-            assert resp.status == 200
-            return resp.text
+        async def _check_pages() -> None:
+            for path, fallback in (("/docs/only-en/", False), ("/es/docs/only-en/", True)):
+                response = await client.get(path)
+                assert response.status == 200
+                document = parse_html(response.text)
+                heading = document.find(".//h1")
+                assert heading is not None and "Only EN" in "".join(heading.itertext())
+                original = document.find(".//*[@role='status']//a[@hreflang='en']")
+                if fallback:
+                    assert original is not None and original.get("href") == "/docs/only-en/"
+                    banner = document.find(".//*[@role='status']//p/a[@hreflang='en']/..")
+                    assert banner is not None
+                    assert (
+                        "This page is not yet available in Español. Showing the English version."
+                        in " ".join("".join(banner.itertext()).split())
+                    )
+                else:
+                    assert original is None
 
-        html = asyncio.run(_fetch())
-        assert "chirp-theme-locale-fallback" in html
-        assert "Only EN" in html
+        asyncio.run(_check_pages())
 
 
 class TestI18nSitemapAndSearch:

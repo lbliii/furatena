@@ -535,7 +535,10 @@ class DocsApp:
         if self.theme.legacy_chirp_ui:
             from chirp.ext.chirp_ui import use_chirp_ui
 
-            use_chirp_ui(app)
+            # Local author pages prime the validation snapshot during startup. Federated
+            # sites can exercise the same shell on /search without opening a remote catalog.
+            local_author = self._is_author_mode() and not self.catalog._remote_mount_ids()
+            use_chirp_ui(app, alpine_probe_path=None if local_author else "/search")
         app.template_global("fura_legacy_chirp_ui")(lambda: self.theme.legacy_chirp_ui)
         if self.preview_environment is not None:
             preview_security = (
@@ -570,6 +573,14 @@ class DocsApp:
         app.template_global("fura_author")(lambda: self.serve.auto_reload)
         app.template_global("fura_author_mode")(lambda: self._is_author_mode())
         app.template_global("docs_stylesheets")(lambda: self.theme.stylesheet_hrefs)
+        branding_files = frozenset(
+            asset.name
+            for mount in self.theme.static_mounts
+            if mount.url_prefix == "/docs-theme/branding"
+            for asset in mount.directory.iterdir()
+            if asset.is_file()
+        )
+        app.template_global("docs_branding_files")(lambda: branding_files)
         app.template_global("fura_presentation")(self.theme.presentation.to_dict)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
         app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)
@@ -618,12 +629,10 @@ class DocsApp:
         app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)
         self._register_routes(app)
-        # Chirp's compile-time Alpine probe performs representative live GETs
-        # while holding the freeze lock. A zero-local hub may have no static
-        # home route, so the probe can otherwise walk and compose every remote
-        # mount before serving traffic. Explicit post-freeze checks and real
-        # requests keep the complete remote navigation contract.
-        self.catalog._remote_materialization_allowed = lambda: not app._freeze_lock.locked()
+        # Chirp 0.11 releases its condition lock while the freeze owner runs
+        # contract probes. Keep those requests descriptor-only until freeze
+        # finishes, then let normal requests and explicit checks load shards.
+        self.catalog._remote_materialization_allowed = lambda: app._freeze_owner is None
         return app
 
     def body_html(self, node) -> str:

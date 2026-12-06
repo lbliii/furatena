@@ -347,6 +347,9 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert "/docs-theme/branding/favicon.svg" in html
+        assert "/docs-theme/branding/favicon-32x32.png" in html
+        assert "/docs-theme/branding/favicon-16x16.png" in html
+        assert "/docs-theme/branding/apple-touch-icon.png" in html
         assert "/docs-theme/branding/site.webmanifest" in html
 
     def test_branding_assets_are_served(self, docs_client) -> None:

@@ -191,6 +191,7 @@ def _python_nodes(
     exclude = list(python_cfg.get("exclude") or [])
 
     elements: list[Any] = []
+    root = repo_root.resolve()
     for source_dir in python_cfg.get("source_dirs") or []:
         source_path = _resolve_source_dir(str(source_dir), repo_root=repo_root)
         if source_path is None:
@@ -199,7 +200,13 @@ def _python_nodes(
             exclude_patterns=_exclude_patterns_for_source(str(source_dir), exclude),
             config=python_cfg,
         )
-        elements.extend(extractor.extract(source_path))
+        # Authored exclusions are relative to the checkout. Installed packages
+        # and external source trees get a root independent of their installation path.
+        source_path = source_path.resolve()
+        local_source = not str(source_dir).strip().startswith("@") and source_path.is_relative_to(
+            root
+        )
+        elements.extend(extractor.extract(source_path, exclude_root=root if local_source else None))
 
     modules = [element for element in elements if element.element_type == "module"]
     nodes: list[DocNode] = []
