@@ -121,6 +121,13 @@ class TestViewRegistry:
         assert "Pages and Navigation" in html
         assert 'id="search-modal"' in html
         assert "nav-search-trigger" in html
+        assert 'id="chirp-shell-actions"' in html
+        css = (
+            Path(__file__).resolve().parents[1]
+            / "src/furatena/themes/furatena/assets/css/components/search-modal.css"
+        ).read_text(encoding="utf-8")
+        results_list = css.split(".search-modal__results-list", 1)[1].split("}", 1)[0]
+        assert "list-style: none" in results_list
 
     def test_tutorials_page_uses_doc_list_contract(self, docs_client) -> None:
         import asyncio
