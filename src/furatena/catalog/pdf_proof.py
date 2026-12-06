@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -169,14 +170,22 @@ def render_pdf(path: Path, output_dir: Path, *, dpi: int = 96) -> tuple[Path, ..
     if executable is None:
         raise RuntimeError("pdftoppm is required for PDF proof raster checks")
     output_dir.mkdir(parents=True, exist_ok=True)
-    prefix = output_dir / path.stem
-    subprocess.run(
-        [executable, "-png", "-r", str(dpi), str(path), str(prefix)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return tuple(sorted(output_dir.glob(f"{path.stem}-*.png")))
+    # A later export can have fewer pages or use different zero padding.
+    # Collect only this invocation's rasters before replacing earlier proof.
+    with tempfile.TemporaryDirectory(dir=output_dir) as staging:
+        subprocess.run(
+            [executable, "-png", "-r", str(dpi), str(path), str(Path(staging) / path.stem)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        generated = tuple(
+            sheet.replace(output_dir / sheet.name) for sheet in sorted(Path(staging).glob("*.png"))
+        )
+    for previous in output_dir.glob(f"{path.stem}-*.png"):
+        if previous.stem.removeprefix(path.stem + "-").isdigit() and previous not in generated:
+            previous.unlink()
+    return generated
 
 
 def analyze_raster(path: Path, *, text: str = "") -> dict[str, Any]:
