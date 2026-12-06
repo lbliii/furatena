@@ -21,10 +21,17 @@ def _module_name(path: Path, source_root: Path) -> str:
     return f"{prefix}.{'.'.join(parts)}"
 
 
-def _should_skip(path: Path, exclude_patterns: list[str]) -> bool:
-    text = str(path)
+def _should_skip(path: Path, exclude_patterns: list[str], root: Path) -> bool:
+    relative = path.relative_to(root).as_posix()
     for pattern in exclude_patterns:
-        if fnmatch.fnmatch(text, pattern) or fnmatch.fnmatch(path.name, pattern):
+        if Path(pattern).is_absolute():
+            if fnmatch.fnmatch(path.as_posix(), pattern):
+                return True
+        elif (
+            fnmatch.fnmatch(relative, pattern)
+            or fnmatch.fnmatch("/" + relative, pattern)
+            or fnmatch.fnmatch(path.name, pattern)
+        ):
             return True
     return False
 
@@ -116,25 +123,26 @@ class PythonExtractor:
         self.include_private = bool(cfg.get("include_private", False))
         self.include_special = bool(cfg.get("include_special", False))
 
-    def extract(self, source: Path) -> list[DocElement]:
+    def extract(self, source: Path, *, exclude_root: Path | None = None) -> list[DocElement]:
         """Extract documentation elements from a file or directory."""
         source = source.resolve()
+        root = exclude_root if exclude_root is not None else source.parent
         if source.is_file():
-            element = self._extract_file(source, source_root=source.parent)
+            element = self._extract_file(source, source_root=source.parent, exclude_root=root)
             return [element] if element is not None else []
         if not source.is_dir():
             return []
         elements: list[DocElement] = []
         for path in sorted(source.rglob("*.py")):
-            if _should_skip(path, self.exclude_patterns):
-                continue
-            element = self._extract_file(path, source_root=source)
+            element = self._extract_file(path, source_root=source, exclude_root=root)
             if element is not None:
                 elements.append(element)
         return elements
 
-    def _extract_file(self, path: Path, *, source_root: Path) -> DocElement | None:
-        if _should_skip(path, self.exclude_patterns):
+    def _extract_file(
+        self, path: Path, *, source_root: Path, exclude_root: Path
+    ) -> DocElement | None:
+        if _should_skip(path, self.exclude_patterns, exclude_root):
             return None
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

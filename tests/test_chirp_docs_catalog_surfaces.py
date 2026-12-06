@@ -336,6 +336,23 @@ mounts:
 
 
 class TestAutodoc:
+    def test_excludes_apply_inside_checkout_under_hidden_parent(self, tmp_path: Path) -> None:
+        repo = tmp_path / ".worktrees" / "docs"
+        source = repo / "src" / "sample"
+        config = repo / "autodoc.yaml"
+        for name in ("visible.py", ".scratch/internal.py", "generated/skip.py", "absolute.py"):
+            path = source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('"""A sample module."""', encoding="utf-8")
+        config.write_text(
+            "autodoc:\n  python:\n    source_dirs: [src/sample]\n    exclude:\n"
+            f'      - "*/.*"\n      - "src/sample/generated/*"\n      - "{(source / "absolute.py").as_posix()}"\n',
+            encoding="utf-8",
+        )
+
+        nodes = generate_autodoc_nodes(config, repo_root=repo)
+        assert {node.slug for node in nodes} == {"api", "api/sample/visible"}
+
     def test_python_autodoc_generates_module_nodes(self) -> None:
         nodes = generate_autodoc_nodes(AUTODOC_CONFIG, repo_root=REPO)
         assert len(nodes) > 10
