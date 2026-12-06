@@ -1,0 +1,763 @@
+"""Review-only handoff for a saved Studio page.
+
+An ordinary page edit can be submitted before any publication approval. The
+submission opens or updates one local review for a single configured repository.
+It does not merge, publish, or contact GitHub or Railway. A later pilot can
+replace the transport; this module is the contract that pilot must keep.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import html
+import os
+import re
+import secrets
+from collections.abc import Mapping
+from dataclasses import dataclass
+from threading import RLock
+from typing import Protocol
+
+from furatena.catalog.author_store import source_revision
+
+_REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_BASE_REF_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+_REVISION_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+_MAX_SOURCE_CHARS = 1_000_000
+_TOKEN_BYTES = 32
+
+
+class AuthorReviewError(Exception):
+    """Expected review failure with a surface name and a recovery action."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        rule_id: str,
+        next_action: str,
+        failure: str = "rejected",
+    ) -> None:
+        self.rule_id = rule_id
+        self.next_action = next_action
+        self.failure = failure
+        super().__init__(message)
+
+
+class AuthorReviewConfigError(ValueError):
+    """Raised when review configuration cannot be used safely."""
+
+
+@dataclass(frozen=True, slots=True)
+class AuthorReviewTarget:
+    """The one repository a Studio review may name."""
+
+    repository: str
+    base_ref: str
+
+    def __post_init__(self) -> None:
+        repository = _repository(self.repository)
+        base_ref = _base_ref(self.base_ref)
+        object.__setattr__(self, "repository", repository)
+        object.__setattr__(self, "base_ref", base_ref)
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewDiagnostic:
+    severity: str
+    message: str
+    rule_id: str
+    next_action: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "severity": self.severity,
+            "message": self.message,
+            "rule_id": self.rule_id,
+            "next_action": self.next_action,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewSubmission:
+    repository: str
+    base_ref: str
+    source_key: str
+    slug: str
+    source_revision: str
+    source_text: str
+    actor: str
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewRecord:
+    pull_number: int
+    repository: str
+    base_ref: str
+    source_key: str
+    slug: str
+    head_revision: str
+    source_text: str
+    state: str
+    merged: bool
+    review_required: bool
+    opened_remotely: bool
+    preview_token: str
+    submitters: tuple[tuple[str, str], ...]
+    approvals: tuple[tuple[str, str], ...]
+    invalidated_revisions: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewReceipt:
+    ok: bool
+    repository: str
+    base_ref: str
+    pull_number: int | None
+    source_revision: str
+    preview_url: str
+    preview_status: str
+    preview_token: str
+    review_required: bool
+    opened_remotely: bool
+    state: str
+    merged: bool
+    failure: str
+    diagnostics: tuple[ReviewDiagnostic, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "ok": self.ok,
+            "repository": self.repository,
+            "base_ref": self.base_ref,
+            "pull_number": self.pull_number,
+            "source_revision": self.source_revision,
+            "preview_url": self.preview_url,
+            "preview_status": self.preview_status,
+            "preview_token": self.preview_token,
+            "review_required": self.review_required,
+            "opened_remotely": self.opened_remotely,
+            "state": self.state,
+            "merged": self.merged,
+            "failure": self.failure,
+            "diagnostics": [item.to_dict() for item in self.diagnostics],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewMergeGate:
+    """Whether the current head has a review that could later allow merge.
+
+    Satisfying the gate does not publish the catalog or merge a pull request.
+    """
+
+    allowed: bool
+    publishes: bool
+    pull_number: int | None
+    head_revision: str
+    reason: str
+
+    def __post_init__(self) -> None:
+        if self.publishes:
+            raise ValueError(
+                "A review-only merge gate cannot publish the catalog or merge the review."
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class PreviewRead:
+    status: str
+    pull_number: int | None
+    requested_revision: str
+    current_revision: str
+    source_text: str
+
+
+class ReviewTransport(Protocol):
+    """Stores review-only pull identities. Implementations must not publish."""
+
+    def upsert(self, submission: ReviewSubmission) -> ReviewRecord: ...
+
+    def get(self, pull_number: int) -> ReviewRecord | None: ...
+
+    def approve(
+        self, pull_number: int, source_revision: str, *, reviewer: str
+    ) -> tuple[ReviewRecord, bool]: ...
+
+
+class MemoryReviewTransport:
+    """In-process review store for local tests and the unpiloted Studio path.
+
+    Pull numbers are local. Nothing is sent to GitHub or Railway.
+    """
+
+    def __init__(self) -> None:
+        self._lock = RLock()
+        self._next_number = 1
+        self._open: dict[tuple[str, str, str], ReviewRecord] = {}
+        self._by_number: dict[int, ReviewRecord] = {}
+
+    def upsert(self, submission: ReviewSubmission) -> ReviewRecord:
+        key = (submission.repository, submission.base_ref, submission.source_key)
+        with self._lock:
+            current = self._open.get(key)
+            if current is not None and current.state == "open":
+                if current.head_revision == submission.source_revision:
+                    return current
+                invalidated = tuple(
+                    dict.fromkeys((*current.invalidated_revisions, current.head_revision))
+                )
+                updated = ReviewRecord(
+                    pull_number=current.pull_number,
+                    repository=current.repository,
+                    base_ref=current.base_ref,
+                    source_key=current.source_key,
+                    slug=submission.slug,
+                    head_revision=submission.source_revision,
+                    source_text=submission.source_text,
+                    state="open",
+                    merged=False,
+                    review_required=True,
+                    opened_remotely=False,
+                    preview_token=secrets.token_urlsafe(_TOKEN_BYTES),
+                    submitters=(
+                        *current.submitters,
+                        (submission.source_revision, submission.actor),
+                    ),
+                    approvals=current.approvals,
+                    invalidated_revisions=invalidated,
+                )
+                self._open[key] = updated
+                self._by_number[updated.pull_number] = updated
+                return updated
+            number = self._next_number
+            self._next_number += 1
+            created = ReviewRecord(
+                pull_number=number,
+                repository=submission.repository,
+                base_ref=submission.base_ref,
+                source_key=submission.source_key,
+                slug=submission.slug,
+                head_revision=submission.source_revision,
+                source_text=submission.source_text,
+                state="open",
+                merged=False,
+                review_required=True,
+                opened_remotely=False,
+                preview_token=secrets.token_urlsafe(_TOKEN_BYTES),
+                submitters=((submission.source_revision, submission.actor),),
+                approvals=(),
+                invalidated_revisions=(),
+            )
+            self._open[key] = created
+            self._by_number[number] = created
+            return created
+
+    def get(self, pull_number: int) -> ReviewRecord | None:
+        with self._lock:
+            return self._by_number.get(pull_number)
+
+    def approve(
+        self, pull_number: int, source_revision: str, *, reviewer: str
+    ) -> tuple[ReviewRecord, bool]:
+        with self._lock:
+            current = self._by_number.get(pull_number)
+            if current is None:
+                raise AuthorReviewError(
+                    f"Review {pull_number} does not exist in the local review store.",
+                    rule_id="fura.studio_review.rejected",
+                    next_action="Submit the saved page before recording a review.",
+                )
+            submitter = dict(current.submitters).get(source_revision)
+            if submitter is None:
+                raise AuthorReviewError(
+                    "That revision was never submitted on this review.",
+                    rule_id="fura.studio_review.rejected",
+                    next_action="Approve the revision shown on the current preview.",
+                )
+            if reviewer == submitter:
+                return current, False
+            if (source_revision, reviewer) in current.approvals:
+                return current, True
+            updated = ReviewRecord(
+                pull_number=current.pull_number,
+                repository=current.repository,
+                base_ref=current.base_ref,
+                source_key=current.source_key,
+                slug=current.slug,
+                head_revision=current.head_revision,
+                source_text=current.source_text,
+                state=current.state,
+                merged=False,
+                review_required=True,
+                opened_remotely=False,
+                preview_token=current.preview_token,
+                submitters=current.submitters,
+                approvals=(*current.approvals, (source_revision, reviewer)),
+                invalidated_revisions=current.invalidated_revisions,
+            )
+            self._by_number[pull_number] = updated
+            open_key = (updated.repository, updated.base_ref, updated.source_key)
+            open_record = self._open.get(open_key)
+            if open_record is not None and open_record.pull_number == pull_number:
+                self._open[open_key] = updated
+            return updated, True
+
+    def close(self, pull_number: int) -> ReviewRecord:
+        """Close a local review so a later submission allocates a new number."""
+
+        with self._lock:
+            current = self._by_number.get(pull_number)
+            if current is None:
+                raise AuthorReviewError(
+                    f"Review {pull_number} does not exist in the local review store.",
+                    rule_id="fura.studio_review.rejected",
+                    next_action="Submit the saved page before closing a review.",
+                )
+            closed = ReviewRecord(
+                pull_number=current.pull_number,
+                repository=current.repository,
+                base_ref=current.base_ref,
+                source_key=current.source_key,
+                slug=current.slug,
+                head_revision=current.head_revision,
+                source_text="",
+                state="closed",
+                merged=False,
+                review_required=True,
+                opened_remotely=False,
+                preview_token="",
+                submitters=current.submitters,
+                approvals=current.approvals,
+                invalidated_revisions=tuple(
+                    dict.fromkeys((*current.invalidated_revisions, current.head_revision))
+                ),
+            )
+            self._by_number[pull_number] = closed
+            open_key = (closed.repository, closed.base_ref, closed.source_key)
+            open_record = self._open.get(open_key)
+            if open_record is not None and open_record.pull_number == pull_number:
+                del self._open[open_key]
+            return closed
+
+
+class AuthorReviewService:
+    """Accept saved page edits and bind a protected preview to the current head."""
+
+    def __init__(
+        self,
+        target: AuthorReviewTarget,
+        transport: ReviewTransport | None = None,
+    ) -> None:
+        self.target = target
+        self.transport = transport if transport is not None else MemoryReviewTransport()
+
+    def submit(self, submission: ReviewSubmission) -> ReviewReceipt:
+        try:
+            self._validate_submission(submission)
+            record = self.transport.upsert(submission)
+        except AuthorReviewError as error:
+            return _failed_receipt(
+                submission,
+                message=str(error),
+                rule_id=error.rule_id,
+                next_action=error.next_action,
+                failure=error.failure,
+            )
+        return _receipt(record, preview_status="current")
+
+    def read_preview(self, pull_number: int, revision_hex: str, *, token: str) -> PreviewRead:
+        if pull_number < 1:
+            return PreviewRead("absent", None, "", "", "")
+        requested = f"sha256:{revision_hex}"
+        if not _REVISION_RE.fullmatch(requested):
+            return PreviewRead("absent", pull_number, requested, "", "")
+        record = self.transport.get(pull_number)
+        if record is None or record.state != "open":
+            return PreviewRead("absent", pull_number, requested, "", "")
+        if requested != record.head_revision or requested in record.invalidated_revisions:
+            return PreviewRead("invalid", pull_number, requested, record.head_revision, "")
+        if not _token_matches(token, record.preview_token):
+            return PreviewRead("unauthorized", pull_number, requested, record.head_revision, "")
+        return PreviewRead(
+            "current",
+            pull_number,
+            requested,
+            record.head_revision,
+            record.source_text,
+        )
+
+    def record_review(
+        self, pull_number: int, source_revision: str, *, reviewer: str
+    ) -> ReviewMergeGate:
+        reviewer_name = reviewer.strip()
+        if not reviewer_name:
+            raise AuthorReviewError(
+                "A reviewer identity is required before this approval can be recorded.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Record the review as a person other than the writer.",
+            )
+        if not _REVISION_RE.fullmatch(source_revision):
+            raise AuthorReviewError(
+                "Review the exact source revision that was submitted for this page.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Use the revision shown on the current preview.",
+            )
+        _record, accepted = self.transport.approve(
+            pull_number, source_revision, reviewer=reviewer_name
+        )
+        gate = self.merge_gate(pull_number)
+        if accepted or gate.allowed:
+            return gate
+        return ReviewMergeGate(
+            allowed=False,
+            publishes=False,
+            pull_number=gate.pull_number,
+            head_revision=gate.head_revision,
+            reason=(
+                "The writer cannot approve their own revision. "
+                "Ask a different reviewer before merge."
+            ),
+        )
+
+    def merge_gate(self, pull_number: int) -> ReviewMergeGate:
+        record = self.transport.get(pull_number)
+        if record is None or record.state != "open":
+            return ReviewMergeGate(
+                allowed=False,
+                publishes=False,
+                pull_number=pull_number if record is None else record.pull_number,
+                head_revision="" if record is None else record.head_revision,
+                reason="An open review is required before merge. Submit the saved page again.",
+            )
+        submitter = dict(record.submitters).get(record.head_revision, "")
+        current_approval = any(
+            revision == record.head_revision and reviewer != submitter
+            for revision, reviewer in record.approvals
+        )
+        if current_approval:
+            return ReviewMergeGate(
+                allowed=True,
+                publishes=False,
+                pull_number=record.pull_number,
+                head_revision=record.head_revision,
+                reason=(
+                    "A different reviewer approved the current revision. "
+                    "This review does not publish or merge."
+                ),
+            )
+        stale = any(revision != record.head_revision for revision, _reviewer in record.approvals)
+        if stale:
+            reason = (
+                "An approval of a previous revision cannot publish or merge the current edit. "
+                "Review the revision the preview is serving."
+            )
+        else:
+            reason = (
+                "GitHub review is required before merge. "
+                "The submission stays open and does not publish."
+            )
+        return ReviewMergeGate(
+            allowed=False,
+            publishes=False,
+            pull_number=record.pull_number,
+            head_revision=record.head_revision,
+            reason=reason,
+        )
+
+    def close(self, pull_number: int) -> None:
+        transport = self.transport
+        closer = getattr(transport, "close", None)
+        if closer is None:
+            raise AuthorReviewError(
+                "This review transport cannot close a local review.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Use the local review transport for the pilot.",
+            )
+        closer(pull_number)
+
+    def _validate_submission(self, submission: ReviewSubmission) -> None:
+        repository = _repository(submission.repository)
+        base_ref = _base_ref(submission.base_ref)
+        if repository != self.target.repository or base_ref != self.target.base_ref:
+            raise AuthorReviewError(
+                (
+                    "Studio review is limited to "
+                    f"{self.target.repository} on {self.target.base_ref}."
+                ),
+                rule_id="fura.studio_review.rejected",
+                next_action="Submit the page to the one configured repository and base branch.",
+            )
+        if not submission.actor.strip():
+            raise AuthorReviewError(
+                "The signed-in writer is required before submitting for review.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Open Studio as a contributor and submit the saved page again.",
+            )
+        if not submission.slug.strip() or not submission.source_key.strip():
+            raise AuthorReviewError(
+                "A saved page is required before submitting for review.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Save the page in Studio, then submit that revision.",
+            )
+        if ".." in submission.source_key.split("/"):
+            raise AuthorReviewError(
+                "The page path cannot leave its mount.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Submit a page that belongs to the open catalog.",
+            )
+        if not _REVISION_RE.fullmatch(submission.source_revision):
+            raise AuthorReviewError(
+                "Submit the saved source revision.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Reload Studio and submit the revision shown after saving.",
+            )
+        if len(submission.source_text) > _MAX_SOURCE_CHARS:
+            raise AuthorReviewError(
+                "The saved page is too large to submit for review.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Shorten the page and save it before submitting again.",
+            )
+        if source_revision(submission.source_text) != submission.source_revision:
+            raise AuthorReviewError(
+                "The saved page changed before review submission.",
+                rule_id="fura.studio_review.rejected",
+                next_action="Save the page again, then submit that revision.",
+                failure="conflict",
+            )
+
+
+def author_review_from_environment(
+    environ: Mapping[str, str] | None = None,
+) -> AuthorReviewService | None:
+    """Build the local review service from explicit repository settings.
+
+    Unset settings leave the Studio control hidden. A token or a non-local
+    transport is refused so this process cannot call GitHub or Railway.
+    """
+
+    if environ is None:
+        repository = os.environ.get("FURA_STUDIO_REVIEW_REPOSITORY", "")
+        base_ref = os.environ.get("FURA_STUDIO_REVIEW_BASE", "")
+        transport_name = os.environ.get("FURA_STUDIO_REVIEW_TRANSPORT", "")
+        token = os.environ.get("FURA_STUDIO_REVIEW_TOKEN", "")
+    else:
+        repository = environ.get("FURA_STUDIO_REVIEW_REPOSITORY", "")
+        base_ref = environ.get("FURA_STUDIO_REVIEW_BASE", "")
+        transport_name = environ.get("FURA_STUDIO_REVIEW_TRANSPORT", "")
+        token = environ.get("FURA_STUDIO_REVIEW_TOKEN", "")
+    repository = repository.strip()
+    base_ref = base_ref.strip()
+    transport_name = transport_name.strip().lower()
+    if token.strip():
+        raise AuthorReviewConfigError(
+            "Unset FURA_STUDIO_REVIEW_TOKEN. This pilot keeps reviews local and does not call GitHub."
+        )
+    if transport_name not in {"", "memory"}:
+        raise AuthorReviewConfigError(
+            "Set FURA_STUDIO_REVIEW_TRANSPORT to memory or unset it. "
+            "GitHub and Railway transports are not part of this pilot."
+        )
+    if not repository and not base_ref:
+        return None
+    if not repository or not base_ref:
+        raise AuthorReviewConfigError(
+            "Set both FURA_STUDIO_REVIEW_REPOSITORY (owner/name) and "
+            "FURA_STUDIO_REVIEW_BASE before submitting a page for review."
+        )
+    try:
+        target = AuthorReviewTarget(repository, base_ref)
+    except ValueError as error:
+        raise AuthorReviewConfigError(str(error)) from error
+    return AuthorReviewService(target, MemoryReviewTransport())
+
+
+def render_submitted_body(source: str) -> str:
+    """Render the saved markdown body the reviewer is checking."""
+
+    from furatena.catalog.patitas_bridge import split_frontmatter
+    from furatena.catalog.render import DocsRenderer
+
+    try:
+        _meta, body = split_frontmatter(source)
+        renderer = DocsRenderer()
+        document, _content_ir = renderer.parse(body)
+        return str(renderer.render_document(document, source=body))
+    except AuthorReviewError:
+        raise
+    except Exception as error:
+        raise AuthorReviewError(
+            "The submitted page could not be rendered for preview.",
+            rule_id="fura.studio_review.preview",
+            next_action="Correct the saved source and submit that revision again.",
+        ) from error
+
+
+def presented_preview_token(authorization: str | None) -> str:
+    """Read a shared preview token from Bearer or Basic username ``preview``.
+
+    This matches the supported pull-request preview credential schemes and
+    does not accept the token in a query string.
+    """
+
+    if not authorization:
+        return ""
+    if authorization.startswith("Bearer "):
+        return authorization.removeprefix("Bearer ").strip()
+    if not authorization.startswith("Basic "):
+        return ""
+    encoded = authorization.removeprefix("Basic ").strip()
+    try:
+        decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
+    except binascii.Error, UnicodeDecodeError:
+        return ""
+    username, separator, password = decoded.partition(":")
+    if not separator or username != "preview":
+        return ""
+    return password
+
+
+_PREVIEW_ROBOTS = "noindex, nofollow, noarchive, nosnippet"
+PREVIEW_AUTH_REALM = 'Basic realm="Furatena pull-request preview", charset="UTF-8"'
+
+
+def preview_url(pull_number: int, source_revision: str) -> str:
+    return f"/docs/_review/{pull_number}/{source_revision.removeprefix('sha256:')}"
+
+
+def current_preview_document(*, pull_number: int, revision: str, body_html: str) -> str:
+    safe_revision = html.escape(revision, quote=True)
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        f'<meta name="robots" content="{_PREVIEW_ROBOTS}">'
+        f"<title>Review preview {safe_revision}</title></head><body>"
+        f'<p data-preview-status="current" data-preview-pull="{pull_number}" '
+        f'data-preview-revision="{safe_revision}">Reviewing revision {safe_revision}.</p>'
+        f"<article>{body_html}</article></body></html>"
+    )
+
+
+def stale_preview_document(*, pull_number: int, requested: str, current: str) -> str:
+    safe_requested = html.escape(requested, quote=True)
+    safe_current = html.escape(current, quote=True)
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        f'<meta name="robots" content="{_PREVIEW_ROBOTS}">'
+        "<title>Preview revision is no longer current</title></head><body>"
+        f'<p data-preview-status="invalid" data-preview-pull="{pull_number}" '
+        f'data-preview-revision="{safe_requested}" '
+        f'data-current-revision="{safe_current}">'
+        "This preview revision is no longer current. "
+        f"Open revision {safe_current}.</p></body></html>"
+    )
+
+
+def _receipt(record: ReviewRecord, *, preview_status: str) -> ReviewReceipt:
+    return ReviewReceipt(
+        ok=True,
+        repository=record.repository,
+        base_ref=record.base_ref,
+        pull_number=record.pull_number,
+        source_revision=record.head_revision,
+        preview_url=preview_url(record.pull_number, record.head_revision),
+        preview_status=preview_status,
+        preview_token=record.preview_token,
+        review_required=True,
+        opened_remotely=False,
+        state=record.state,
+        merged=False,
+        failure="",
+        diagnostics=(),
+    )
+
+
+def unconfigured_review_receipt(source_revision: str = "") -> ReviewReceipt:
+    """Receipt when Studio has no review repository configured."""
+
+    return ReviewReceipt(
+        ok=False,
+        repository="",
+        base_ref="",
+        pull_number=None,
+        source_revision=source_revision,
+        preview_url="",
+        preview_status="absent",
+        preview_token="",
+        review_required=True,
+        opened_remotely=False,
+        state="open",
+        merged=False,
+        failure="rejected",
+        diagnostics=(
+            ReviewDiagnostic(
+                severity="error",
+                message="Configure one GitHub repository before submitting this page for review.",
+                rule_id="fura.studio_review.rejected",
+                next_action=(
+                    "Set FURA_STUDIO_REVIEW_REPOSITORY to owner/name and "
+                    "FURA_STUDIO_REVIEW_BASE to the base branch, then submit the saved page again."
+                ),
+            ),
+        ),
+    )
+
+
+def _failed_receipt(
+    submission: ReviewSubmission,
+    *,
+    message: str,
+    rule_id: str,
+    next_action: str,
+    failure: str,
+) -> ReviewReceipt:
+    return ReviewReceipt(
+        ok=False,
+        repository=submission.repository,
+        base_ref=submission.base_ref,
+        pull_number=None,
+        source_revision=submission.source_revision,
+        preview_url="",
+        preview_status="absent",
+        preview_token="",
+        review_required=True,
+        opened_remotely=False,
+        state="open",
+        merged=False,
+        failure=failure,
+        diagnostics=(
+            ReviewDiagnostic(
+                severity="error",
+                message=message,
+                rule_id=rule_id,
+                next_action=next_action,
+            ),
+        ),
+    )
+
+
+def _repository(value: str) -> str:
+    repository = value.strip()
+    if _REPOSITORY_RE.fullmatch(repository) is None:
+        raise ValueError(
+            "Name one GitHub repository as owner/name before submitting a page for review."
+        )
+    return repository
+
+
+def _base_ref(value: str) -> str:
+    base_ref = value.strip()
+    if (
+        not base_ref
+        or base_ref.startswith("/")
+        or "//" in base_ref
+        or _BASE_REF_RE.fullmatch(base_ref) is None
+    ):
+        raise ValueError("Name the base branch for the one configured repository.")
+    return base_ref
+
+
+def _token_matches(provided: str, expected: str) -> bool:
+    if not provided or not expected:
+        return False
+    return secrets.compare_digest(provided, expected)
