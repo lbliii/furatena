@@ -67,6 +67,10 @@ document.body.classList.add("chirp-theme-shell--rail-only");
   {% block page_root %}{% end %}
   {% end %}
 </main>
+{# Chirp boosted responses swap these shell regions by id. They stay outside #main. #}
+<div id="chirp-shell-actions" hidden></div>
+<div id="head_meta_oob" hidden></div>
+<div id="error_meta_oob" hidden></div>
 <script nonce="{{ csp_nonce() }}">
 document.body.addEventListener("htmx:configRequest", function(event) {
   var meta = document.querySelector('meta[name="csrf-token"]');
