@@ -312,8 +312,8 @@ Ruff `S110`/`S112`, and ratchets statically visible raise messages against
 `docs/raise-message-baseline.txt`. It is a dependency of `make ci-fast`.
 
 The reusable per-module coverage design is documented in
-[COVERAGE_RATCHET.md](COVERAGE_RATCHET.md), including the measured-floor and
-stale-baseline rules needed to copy the lane safely.
+[COVERAGE_RATCHET.md](COVERAGE_RATCHET.md), including how to measure a module and raise
+its floor when its coverage improves.
 
 ## Core coverage ratchets
 
