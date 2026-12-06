@@ -302,10 +302,14 @@ The [first push](https://github.com/lbliii/furatena/actions/runs/47579173130)
 was cancelled 17 seconds after the replacement run was created. Converting
 the replacement PR to draft cancelled its [second push](https://github.com/lbliii/furatena/actions/runs/47579203795)
 within 16 seconds. Its [draft run](https://github.com/lbliii/furatena/actions/runs/47579288694)
-selected the three ordinary jobs and skipped heavy proof. The public repo's
-Actions policy currently prevents the separate preview reporter from
-starting on `pull_request_target`. Runtime confirmation of its preview
-removal remains pending. [GitHub startup diagnostic](https://github.com/lbliii/furatena/actions/runs/47576721070)
+selected the three ordinary jobs and skipped heavy proof. In that December 5
+sample, GitHub's default public-repository policy blocked the preview reporter
+before any job started. [GitHub startup diagnostic](https://github.com/lbliii/furatena/actions/runs/47576721070)
+
+On December 6, a repository Actions policy enabled `pull_request_target` for
+`.github/workflows/preview-report.yml`. Its allowlist also includes the reporter's
+existing `repository_dispatch` and `workflow_dispatch` events. The privileged
+jobs run trusted default-branch code. [Reporter policy and verification](GITHUB_PREVIEW_REPORTING.md#when-the-reporter-fails-before-any-job-starts)
 
 **Rollback:** Revert the workflow commits on `.github/workflows/pages.yml`,
 `.github/workflows/private-image.yml`, `.github/workflows/pr-image-proof.yml`,
