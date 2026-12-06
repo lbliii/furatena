@@ -25,6 +25,7 @@ PRIMARY = (
     "image",
 )
 ALWAYS = frozenset(("fast", "contract", "public-safety"))
+PR_ACTIONS = ("opened", "synchronize", "reopened", "ready_for_review", "converted_to_draft")
 
 
 def _git(repo: Path, *args: str) -> bytes:
@@ -133,15 +134,36 @@ def build_plan(event_name: str, payload: dict, sha: str, ref: str, repo: Path) -
     return {lane: lane in ALWAYS or (not draft and impacts[lane]) for lane in PRIMARY}
 
 
+def _log_plan(event: str, payload: dict, sha: str, plan: dict[str, bool]) -> None:
+    if event == "pull_request":
+        pr = payload["pull_request"]
+        action = payload.get("action")
+        receipt = {
+            "action": action if action in PR_ACTIONS else None,
+            "draft": pr["draft"],
+            "base_sha": pr["base"]["sha"],
+            "head_sha": pr["head"]["sha"],
+        }
+        if re.fullmatch("[0-9a-f]{40}", sha):
+            receipt["github_merge_sha"] = sha
+    elif event == "push":
+        receipt = {"before_sha": payload["before"], "after_sha": payload["after"]}
+    else:
+        return
+    receipt["event"] = event
+    receipt["selected_lanes"] = sorted(lane for lane in PRIMARY if plan[lane])
+    print("Furatena CI plan " + json.dumps(receipt, separators=(",", ":")))
+
+
 def main() -> int:
     env = os.environ
     try:
         payload = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        plan = build_plan(
-            env["GITHUB_EVENT_NAME"], payload, env["GITHUB_SHA"], env["GITHUB_REF"], Path.cwd()
-        )
+        event, sha = env["GITHUB_EVENT_NAME"], env["GITHUB_SHA"]
+        plan = build_plan(event, payload, sha, env["GITHUB_REF"], Path.cwd())
         with Path(env["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as out:
             out.write("plan=" + json.dumps(plan, separators=(",", ":")) + "\n")
+        _log_plan(event, payload, sha, plan)
     except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError) as error:
         print(
             f"Could not plan Furatena CI for {env.get('GITHUB_EVENT_NAME')!r}: {error}",

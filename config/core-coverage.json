@@ -4,8 +4,9 @@
   "python": "CPython 3.14t, PYTHON_GIL=0",
   "modules": {
     "src/furatena/catalog/access.py": {
-      "baseline_percent": 89.0,
-      "minimum_percent": 88
+      "measured_on": "2026-12-05",
+      "baseline_percent": 94.01,
+      "minimum_percent": 93
     },
     "src/furatena/catalog/export.py": {
       "baseline_percent": 90.18,

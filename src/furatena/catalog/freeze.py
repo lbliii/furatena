@@ -48,7 +48,6 @@ from furatena.catalog.freeze_incremental import (
     write_mount_fingerprint,
 )
 from furatena.catalog.identity import scoped_frozen_dir
-from furatena.catalog.inventories.sphinx import write_objects_inv_bytes
 from furatena.catalog.operation_lease import (
     OperationLease,
     operation_lease_seconds,
@@ -229,24 +228,41 @@ def _freeze_shard(registry: CatalogRegistry, mount_id: str, out_dir: Path, *, wo
     return len(jobs)
 
 
-def _freeze_inventories(registry: CatalogRegistry, out_dir: Path) -> None:
+def _freeze_inventories(
+    registry: CatalogRegistry, out_dir: Path, *, base_url: str
+) -> tuple[list[str], bool]:
+    from furatena.catalog.inventories.export import inventories_json, inventory_bytes
+
     store = registry.inventory_store
-    if store is None or not store.entries:
-        return
+    specs = store.specs if store is not None else ()
     inv_dir = out_dir / "inventories"
-    inv_dir.mkdir(parents=True, exist_ok=True)
-    grouped: dict[str, list] = {}
-    for entry in store.entries.values():
-        grouped.setdefault(entry.inventory_id, []).append(entry)
-    for inventory_id, entries in grouped.items():
-        if not inventory_id:
+    payloads: dict[Path, bytes] = {}
+    for spec in specs:
+        payload = inventory_bytes(registry, spec.id, frozen_dir=out_dir)
+        if payload is not None:
+            payloads[inv_dir / f"{spec.id}.inv"] = payload
+            if spec == specs[0]:
+                payloads[out_dir / "objects.inv"] = payload
+    changed = bool(prune_stale_files(inv_dir, set(payloads), suffixes=(".inv",)))
+    if specs:
+        metadata = inventories_json(registry, base_url=base_url)
+        if any(path.parent == inv_dir for path in payloads):
+            metadata["frozen_paths"] = sorted(
+                path.relative_to(out_dir).as_posix() for path in payloads if path.parent == inv_dir
+            )
+        payloads[out_dir / "inventories.json"] = (json.dumps(metadata, indent=2) + "\n").encode()
+    root_files = [out_dir / "inventories.json", out_dir / "objects.inv"]
+    for path in root_files:
+        if path not in payloads and path.is_file():
+            path.unlink()
+            changed = True
+    for path, payload in payloads.items():
+        if path.is_file() and path.read_bytes() == payload:
             continue
-        payload = write_objects_inv_bytes(
-            tuple(entries),
-            project=inventory_id,
-            version=registry.active_channel,
-        )
-        (inv_dir / f"{inventory_id}.inv").write_bytes(payload)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+        changed = True
+    return [path.name for path in root_files if path in payloads], changed
 
 
 def _freeze_assets(out_dir: Path, *, app_root: Path, theme_id: str, skin_pack: str | None) -> None:
@@ -579,10 +595,12 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         or current_sitemaps != expected_sitemaps
         or current_llms != expected_llms
     )
+    inventory_paths, inventories_changed = _freeze_inventories(registry, out_dir, base_url=base)
     if not failed_mounts and (
         mounts_to_freeze
         or frozen_editions
         or versions_changed
+        or inventories_changed
         or discovery_changed
         or edition_projection_changed
         or any(not (out_dir / path).is_file() for path in required_agent_sidecars)
@@ -696,7 +714,6 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             _compact_json(semantic.to_json()),
             encoding="utf-8",
         )
-        _freeze_inventories(registry, out_dir)
         artifact_paths = [*required_agent_sidecars[:-1], *mount_discovery_paths]
         artifact_paths.extend(version_artifact_paths)
         artifact_paths.extend(
@@ -704,28 +721,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             for mount in registry.mounts
             if (route_path := catalog_shard_path(mount.id)) is not None
         )
-        inventory_store = registry.inventory_store
-        if inventory_store is not None and inventory_store.entries:
-            from furatena.catalog.inventories.export import inventories_json, inventory_bytes
-
-            (out_dir / "inventories.json").write_text(
-                json.dumps(
-                    inventories_json(registry, base_url=base, frozen_dir=out_dir),
-                    indent=2,
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-            artifact_paths.append("inventories.json")
-            if inventory_store.specs:
-                default_inventory = inventory_bytes(
-                    registry,
-                    inventory_store.specs[0].id,
-                    frozen_dir=out_dir,
-                )
-                if default_inventory is not None:
-                    (out_dir / "objects.inv").write_bytes(default_inventory)
-                    artifact_paths.append("objects.inv")
+        artifact_paths.extend(inventory_paths)
         channel_payload = channel_manifest(
             registry,
             config=docs_config,

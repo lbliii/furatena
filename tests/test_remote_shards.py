@@ -857,6 +857,46 @@ def test_refresh_prunes_stale_identity_but_keeps_process_lifetime_counters(tmp_p
     assert status["shards"] == [{"identity": "alpha:latest", "mount": "alpha", "tier": "cold"}]
 
 
+def test_hub_discovery_lists_mounts_before_requesting_a_remote_catalog(tmp_path: Path) -> None:
+    import asyncio
+    import re
+
+    from chirp.testing import TestClient
+
+    alpha, alpha_objects = _artifact(tmp_path, "alpha", "v1")
+    beta, beta_objects = _artifact(tmp_path, "beta", "v1")
+    transport = MemoryTransport(alpha_objects | beta_objects)
+    _install_hub(transport, _hub([alpha, beta]))
+    remote = _registry(tmp_path, transport, RecordingVerifier())
+    remote.refresh()
+    docs = _remote_docs_app(
+        tmp_path, remote, "alpha", "beta", app_name="discovery", private_mounts=frozenset({"beta"})
+    )
+    alpha_catalog = _object_url(alpha, "catalog")
+    beta_catalog = _object_url(beta, "catalog")
+
+    async def follow_links() -> None:
+        async with TestClient(docs.create_app()) as client:
+            hub = await client.get("/llms.txt")
+            sitemap = await client.get("/sitemap.xml")
+            assert hub.status == sitemap.status == 200
+            assert "[Alpha](/llms/alpha.txt)" in hub.text
+            assert "/sitemaps/alpha.xml" in sitemap.text
+            assert "beta" not in hub.text and "beta" not in sitemap.text
+            assert alpha_catalog not in transport.calls and beta_catalog not in transport.calls
+
+            mount_index = await client.get("/llms/alpha.txt")
+            assert mount_index.status == 200
+            link = re.search(r"\]\((/alpha/[^)]+\.md)\)", mount_index.text)
+            assert link, mount_index.text
+            leaf = await client.get(link.group(1))
+            assert leaf.status == 200 and leaf.content_type.startswith("text/markdown")
+            assert "v1" in leaf.text
+            assert alpha_catalog in transport.calls and beta_catalog not in transport.calls
+
+    asyncio.run(follow_links())
+
+
 def test_catalog_registry_materializes_only_the_routed_remote_mount(tmp_path: Path) -> None:
     from furatena.catalog.registry import CatalogRegistry, MountConfig
     from furatena.catalog.sources.types import MountSourceConfig

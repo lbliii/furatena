@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from PIL import Image
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate
@@ -50,6 +52,39 @@ def test_pdf_inspection_records_structure_text_links_and_reported_page_drift(
     }
     rules = {item["rule"] for item in record["diagnostics"]}
     assert rules == {"pdf.outline", "pdf.reported-page-count", "pdf.tagged"}
+
+
+def test_native_page_profiles_retain_both_files_after_the_full_proof_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import pdf_proof
+
+    def export(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        directory = Path(command[command.index("pdf") + 1])
+        directory.mkdir(parents=True, exist_ok=True)
+        paper = command[command.index("--paper") + 1]
+        if "--page" in command:
+            filename = "page-example.pdf"
+        elif "--collection" in command:
+            filename = "collection-examples.pdf"
+        else:
+            filename = "site.pdf"
+        path = directory / filename
+        path.write_text(paper, encoding="utf-8")
+        result = {"data": {"paths": [str(path)], "page_count": 1}}
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(result))
+
+    with (
+        patch.object(pdf_proof.subprocess, "run", side_effect=export),
+        patch.object(pdf_proof, "inspect_pdf", side_effect=lambda path, **_: {"path": str(path)}),
+    ):
+        records = pdf_proof._native_records(tmp_path, tmp_path, "/example/", "examples")
+
+    files = {record["profile"]: Path(record["path"]) for record in records}
+    assert files["page-a4-grayscale"] == tmp_path / "native" / "page-example.pdf"
+    assert files["page-letter"].read_text(encoding="utf-8") == "letter"
+    assert files["page-a4-grayscale"].read_text(encoding="utf-8") == "a4"
 
 
 def test_pdf_baseline_only_allows_owned_native_renderer_gaps() -> None:

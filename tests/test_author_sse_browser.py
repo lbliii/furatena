@@ -947,7 +947,7 @@ async def test_author_truth_and_confirmation_remain_usable_without_javascript(
         assert await menu.is_visible()
         assert await menu.get_by_role("link", name="Open LLM text").is_visible()
         await page.keyboard.press("Escape")
-        assert await menu.is_hidden()
+        await expect(menu).to_be_hidden()
         assert await actions.evaluate("button => button === document.activeElement")
 
         chrome = page.locator("#fura-author-chrome")

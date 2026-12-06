@@ -977,24 +977,23 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 sidecar_count += 1
 
         if frozen_dir is not None:
-            frozen_inventories = frozen_dir / "inventories"
+            from furatena.catalog.inventories.export import inventory_bytes
+
             inventory_specs = tuple(
                 getattr(getattr(docs_app.catalog, "inventory_store", None), "specs", ())
             )
-            for spec in inventory_specs:
-                source = frozen_inventories / f"{spec.id}.inv"
-                if not source.is_file():
+            for index, spec in enumerate(inventory_specs):
+                payload = inventory_bytes(docs_app.catalog, spec.id, frozen_dir=frozen_dir)
+                if payload is None:
                     continue
-                rel = Path("inventories") / spec.id / "objects.inv"
-                target = output_dir / rel
+                relative = Path("inventories") / spec.id / "objects.inv"
+                target = output_dir / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, target)
-                written_paths.add(rel)
+                target.write_bytes(payload)
+                written_paths.add(relative)
                 sidecar_count += 1
-            if inventory_specs:
-                default_source = frozen_inventories / f"{inventory_specs[0].id}.inv"
-                if default_source.is_file():
-                    shutil.copy2(default_source, output_dir / "objects.inv")
+                if index == 0:
+                    (output_dir / "objects.inv").write_bytes(payload)
                     written_paths.add(Path("objects.inv"))
                     sidecar_count += 1
 

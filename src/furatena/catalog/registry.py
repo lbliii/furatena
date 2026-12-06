@@ -1850,6 +1850,11 @@ class CatalogRegistry:
                 specs,
                 role_domains=role_domains,
                 catalog_nodes=nodes,
+                export_nodes=(
+                    ACCESS_EVALUATOR.filter_nodes(self, nodes, permission=AccessPermission.EXPORT)
+                    if any(spec.format == "dcp-catalog" for spec in specs)
+                    else None
+                ),
                 app_root=self.app_root,
             )
             for shard in self._shards.values():

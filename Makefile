@@ -13,6 +13,7 @@ PYTEST = $(UV_RUN) pytest -q --tb=short
 
 CORE_COVERAGE_SOURCE = furatena.catalog.graph,furatena.catalog.graph_schema,furatena.catalog.access,furatena.catalog.export,furatena.catalog.loader
 CORE_COVERAGE_TESTS = \
+	tests/test_access_isolation.py \
 	tests/test_chirp_docs_graph_query.py \
 	tests/test_chirp_docs_graph_structure.py \
 	tests/test_chirp_docs_federation_and_semantic_search.py \
@@ -279,6 +280,7 @@ ci-fast: format-check hygiene
 		tests/test_publication_provider_contracts.py \
 		tests/test_publication_provider_schemas.py \
 		tests/test_ci_lanes.py \
+		tests/test_ci_cost_ratchets.py \
 		tests/test_ci_event_gates.py \
 		tests/test_ci_preview_scope.py \
 		tests/test_ci_preview_fast.py \
