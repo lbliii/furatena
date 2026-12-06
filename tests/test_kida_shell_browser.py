@@ -94,6 +94,16 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             assert (await page.evaluate("window.htmx.version")).startswith("2.")
             await page.evaluate("window.initialShell = document.getElementById('main')")
             link = page.locator(f'#page-content a[href="{next_url}"]').first
+            # A replacement sidebar is already interactive before its deferred
+            # visual enhancements run. Exercise that interval on the real swap.
+            await page.evaluate("""document.body.addEventListener('htmx:afterSwap', function activate(event) {
+                if (event.detail.target?.id !== 'main') return;
+                document.body.removeEventListener('htmx:afterSwap', activate, true);
+                const menu = document.querySelector('#docs-sidebar [data-chirp-theme-menu] [popover]');
+                menu.showPopover();
+                menu.querySelector('[data-appearance="oled"]').click();
+                window.appearanceDuringSwap = document.documentElement.dataset.theme;
+            }, true)""")
             await link.focus()
             await link.press("Enter")
             await expect(page).to_have_url(ORIGIN + next_url)
@@ -106,6 +116,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             ).to_have_count(0)
             assert await page.evaluate("window.initialShell === document.getElementById('main')")
             await expect(page.locator("#main")).to_be_focused()
+            assert await page.evaluate("window.appearanceDuringSwap") == "oled"
 
             appearance = page.get_by_role("button", name="Open appearance menu").first
             await appearance.focus()
