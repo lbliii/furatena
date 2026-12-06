@@ -279,6 +279,7 @@ ci-fast: format-check hygiene
 		tests/test_publication_provider_contracts.py \
 		tests/test_publication_provider_schemas.py \
 		tests/test_ci_lanes.py \
+		tests/test_ci_cost_ratchets.py \
 		tests/test_ci_event_gates.py \
 		tests/test_ci_preview_scope.py \
 		tests/test_ci_preview_fast.py \

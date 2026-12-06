@@ -304,6 +304,108 @@ removal remains pending. [GitHub startup diagnostic](https://github.com/lbliii/f
 `.github/workflows/pdf-proof.yml`, and `.github/workflows/preview-report.yml`
 together with their path manifest, event planner, and matched tests. No product runtime or schema migrations are involved.
 
+## CI fan-out and measured runner occupancy
+
+The fast gate tests the mandatory and maximum lanes for representative
+diffs in `tests/test_ci_cost_ratchets.py`. Operator documentation reaches
+three lanes. A standalone package verifier or one browser test reaches
+four. Product policy and unknown paths reach all eleven. These are logical
+proof owners. Eligibility still determines whether a trusted preview runs.
+
+Use Python 3.11 or later with an authenticated, read-only `gh` session.
+Select a completed interval by workflow creation time in UTC. This command
+retrieves every workflow, every attempt and all pages of job records.
+
+```sh
+python3 scripts/ci_runner_usage.py window 2026-08-03T10:07:21Z 2026-08-04T15:17:52Z
+```
+
+A workflow's occupancy is the sum of the elapsed seconds for jobs reporting
+an assigned runner, including failed and cancelled executions. Repeated
+records for the same execution across attempts count once. Jobs with no
+runner or a skipped result contribute zero. The report gives nearest-rank
+p50/p95 for allocated jobs and for workflows, including zero-runner
+workflows in the latter distribution. These figures measure reported runner
+occupancy. GitHub applies its own billing and rounding rules.
+
+| Sample | Workflows / jobs with a runner | Occupied seconds | Workflow p50 / p95 | Job p50 / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| August 3–4 historical baseline | 966 / 1,506 | 130,973 | 89 / 480 s | 82 / 203 s |
+| December 5 policy change, same head in draft and ready states | 7 / 15 | 1,279 | 125 / 646 s | 79 / 177 s |
+
+The original August audit reported 2,471 minutes. Across those same 3,491
+job records, non-skipped timestamp intervals sum to 148,233 seconds
+(2,470.55 minutes). Of that total, 16,900 seconds came from rows without
+an assigned runner and 360 from allocations repeated across attempts.
+Removing both gives 2,182.88 minutes. The baseline includes 342 workflow
+runs without an allocation. [First baseline run](https://github.com/lbliii/furatena/actions/runs/30804269108) · [Last baseline run](https://github.com/lbliii/furatena/actions/runs/30923421099)
+
+The December policy change consumed 341 seconds across the draft's workflows
+and 938 across the ready revision (646 primary, 125 PDF, 167 image). These
+two events give a calibration point before artifact-specific routing.
+[Draft](https://github.com/lbliii/furatena/actions/runs/47582520714) · [Ready primary](https://github.com/lbliii/furatena/actions/runs/47582948247) · [Ready PDF](https://github.com/lbliii/furatena/actions/runs/47582948113) · [Ready image](https://github.com/lbliii/furatena/actions/runs/47582948188)
+
+The first policy-changing draft under the new routing occupied 354 seconds
+across four allocated jobs. The final ready revision reached all eleven
+proof jobs and occupied 1,020 seconds (job p50 77 seconds, p95 201).
+These runs calibrate full-policy changes. The mix of paths in ordinary
+agent work requires a separate observation. [Routed draft](https://github.com/lbliii/furatena/actions/runs/47585862174) · [Routed ready](https://github.com/lbliii/furatena/actions/runs/47587176668)
+
+### Comparable workload and the 60% target
+
+Record consecutive, fully observed agent-work windows on either side of
+rollout. Enumerate each revision's primary workflow first and include all
+related workflows, including zero-runner failures. Group revisions by event,
+PR lifecycle and affected path class, using the same rules on both sides.
+Count superseded revisions, reruns, and all selected authorities. Record
+missing or ineligible authorities explicitly. Downstream `workflow_run`
+reporters may identify the default branch SHA even when triggered by a PR.
+Account for those in a separate event cohort or report the unmatched
+work explicitly before interpreting a comparison. Confirm mandatory proof ran
+and any selected heavy proof completed successfully.
+
+Save the scope and selected run IDs as a JSON object with this shape,
+substituting the observed IDs. Each inner array is one revision event.
+
+```json
+{
+  "scope": "Ready documentation changes, all PR workflows in the two recorded intervals",
+  "baseline": {"ready-docs": [[101, 102], [103, 104]]},
+  "candidate": {"ready-docs": [[201, 202]]}
+}
+```
+
+Run `python3 scripts/ci_runner_usage.py compare cohorts.json`. The report
+weights candidate mean seconds per revision by the baseline count in each
+cohort and reports the reduction against original occupancy. The field
+`meets_60_percent_target` compares the exact ratio before display rounding. Report the
+sample counts, cohort definitions and p50/p95 alongside the result.
+A comparable post-routing window and a second observation after artifact
+reuse are still required for [#590](https://github.com/lbliii/furatena/issues/590)
+and [#594](https://github.com/lbliii/furatena/issues/594).
+
+### Required check cutover and rollback
+
+The December 5 protection readback required `Fast lint and unit checks` and
+`Hypermedia and diagnostic contracts`, both from GitHub Actions, with the
+branch required to be up to date. An authorized repository administrator
+can stage a cutover once hosted event and cost evidence meet the issue.
+
+1. Record the current rules, including strictness and the source GitHub App.
+   Require `Furatena CI` **alongside** the existing contexts. Keep the P0
+   contexts enforced throughout verification.
+2. Verify actual eligible ready PRs, planned skips, a failed selected lane
+   and the stable result on a merge-group candidate when using merge queue.
+   Confirm mandatory fast, contract and public-safety results on the exact
+   candidate. Verify the scheduled backstop and privileged main guards.
+3. Retire the older required contexts only after the stable check is
+   observed to block incorrect results and the acceptance evidence is signed
+   off. Preserve strictness and the expected source app.
+4. To roll back, restore the original required contexts while the stable one
+   is still enforced, verify their actual results on an up-to-date revision,
+   then remove the new requirement if needed. Revert routing independently
+   and retain the full backstop.
+
 ## Repository hygiene
 
 `make hygiene` validates Towncrier fragment names and content, requires
