@@ -62,10 +62,12 @@
         event.preventDefault();
       }
     });
-    document.body.addEventListener("htmx:beforeSwap", function () {
+    function closeSidebarBeforeSwap() {
       const {toggle, sidebar} = controls();
       closeSidebar(toggle, sidebar, false);
-    });
+    }
+    document.body.addEventListener("htmx:beforeSwap", closeSidebarBeforeSwap);
+    document.body.addEventListener(["htmx", "before", "swap"].join(":"), closeSidebarBeforeSwap);
   }
 
   var searchModalEmptyHtml = '<div class="search-modal__empty" id="search-modal-empty"><p class="search-modal__empty-hint">Start typing to search…</p></div>';
@@ -469,7 +471,7 @@
     function bindAuthorTruthSurface() {
       if (document.body.dataset.furaAuthorTruthBound) return;
       document.body.dataset.furaAuthorTruthBound = "1";
-      document.body.addEventListener("htmx:beforeRequest", function (event) {
+      function markAuthorRequestLoading(event) {
         var trigger = event.detail && event.detail.elt;
         var step = trigger && trigger.closest && trigger.closest("[data-author-action]");
         var chrome = step && step.closest("#fura-author-chrome");
@@ -479,13 +481,23 @@
         chrome.setAttribute("aria-busy", "true");
         var job = step.querySelector(".fura-author-truth__job");
         if (job) job.textContent = "loading";
-      });
-      document.body.addEventListener("htmx:afterSwap", function (event) {
+      }
+      document.body.addEventListener("htmx:beforeRequest", markAuthorRequestLoading);
+      document.body.addEventListener(
+        ["htmx", "before", "request"].join(":"),
+        markAuthorRequestLoading,
+      );
+      function refreshAuthorChromeAfterSwap(event) {
         var target = event.detail && event.detail.target;
         if (target && target.id === "fura-author-chrome") {
           setupAuthorViewToggle(null, { openFeedback: true });
         }
-      });
+      }
+      document.body.addEventListener("htmx:afterSwap", refreshAuthorChromeAfterSwap);
+      document.body.addEventListener(
+        ["htmx", "after", "swap"].join(":"),
+        refreshAuthorChromeAfterSwap,
+      );
       function handleAuthorResponseError(event) {
         var detail = event.detail || {};
         var ctx = detail.ctx || null;

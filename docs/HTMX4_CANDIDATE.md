@@ -1,9 +1,11 @@
 # Verify the self-hosted htmx 4.0.2 runtime
 
-Furatena serves **htmx 2.0.10 by default**. With [Chirp 0.11.1](https://github.com/lbliii/chirp/releases/tag/v0.11.1)
-or a later 0.11 patch release, set `FURA_HTMX_PREVIEW=4.0.2` before starting Furatena to opt in.
-The `4.0.0-beta5` selector remains available for reproducing the historical
-evaluation.
+Furatena serves **htmx 4.0.2 by default**, including the self-hosted `hx-preload`
+extension. [Chirp 0.11.1](https://github.com/lbliii/chirp/releases/tag/v0.11.1)
+or a later 0.11 patch release accepts this pin. Leave `FURA_HTMX_PREVIEW` unset,
+or set it to `4.0.2`, to use that bundle. Set `FURA_HTMX_PREVIEW=2.0.10` to roll
+back for this release. The `4.0.0-beta5` selector remains available for
+reproducing the historical evaluation.
 
 ## Shipped assets
 
@@ -26,4 +28,4 @@ Studio keeps a dirty draft, its revision, selection and focus through one subscr
 
 ## Rollback and promotion
 
-Unset `FURA_HTMX_PREVIEW`, restart Furatena, and replay the [htmx 2.0.10 control](HTMX2_ROLLBACK.md). Keep this control available throughout the opt-in period and through the first verified default release. Changing Furatena's default is a separate decision that can use the verification matrix and downstream canary. The historical beta report and its observed failures remain available. [Consumer canary](https://github.com/lbliii/chirp/issues/500) · [Candidate harness](https://github.com/lbliii/chirp/issues/1049) · [Historical beta5 results](HTMX4_PREVIEW.md)
+Set `FURA_HTMX_PREVIEW=2.0.10`, restart Furatena, and replay the [htmx 2.0.10 control](HTMX2_ROLLBACK.md). Keep that rollback available through this release. The historical beta report and its observed failures remain available. [Consumer canary](https://github.com/lbliii/chirp/issues/500) · [Candidate harness](https://github.com/lbliii/chirp/issues/1049) · [Historical beta5 results](HTMX4_PREVIEW.md) · [Promotion](https://github.com/lbliii/furatena/issues/321)

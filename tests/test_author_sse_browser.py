@@ -146,6 +146,7 @@ def author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
+    env["FURA_HTMX_PREVIEW"] = "2.0.10"
     env["PYTHONUNBUFFERED"] = "1"
     proc = subprocess.Popen(
         [
