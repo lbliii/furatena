@@ -792,12 +792,14 @@ async def test_htmx_cleanup_closes_author_sse_before_the_next_page_stream(
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+@pytest.mark.parametrize("width", [320, 390])
 async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
     browser: Browser,
     author_server: tuple[str, Path],
+    width: int,
 ) -> None:
     base_url, _page_path = author_server
-    viewport = {"width": 390, "height": 844}
+    viewport = {"width": width, "height": 844}
     context = await browser.new_context(viewport=viewport, is_mobile=True)
     page = await context.new_page()
     try:
@@ -827,6 +829,16 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
             read_boxes["actions"]["y"] + read_boxes["actions"]["height"]
         )
         assert read_boxes["article"]["y"] >= read_boxes["chrome"]["y"]
+        assert await chrome.locator("#fura-author-truth-title").inner_text() == "Author"
+        breadcrumb = page.get_by_role("navigation", name="Breadcrumb", exact=True)
+        current = breadcrumb.locator('[aria-current="page"]')
+        assert await current.inner_text() == "Page"
+        assert await breadcrumb.get_by_role("link", name="Page", exact=True).count() == 0
+        assert await breadcrumb.get_by_role("link", name="Home", exact=True).is_visible()
+        workflow_box = await chrome.locator("[data-fura-author-open-workflow]").bounding_box()
+        assert workflow_box is not None
+        for box in (workflow_box, read_boxes["chrome"], read_boxes["article"]):
+            assert box["x"] + box["width"] <= viewport["width"] + 1
 
         await chrome.locator("[data-fura-author-open-workflow]").click()
         await page.wait_for_function(
