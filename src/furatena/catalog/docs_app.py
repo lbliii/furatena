@@ -618,12 +618,10 @@ class DocsApp:
         app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)
         self._register_routes(app)
-        # Chirp's compile-time Alpine probe performs representative live GETs
-        # while holding the freeze lock. A zero-local hub may have no static
-        # home route, so the probe can otherwise walk and compose every remote
-        # mount before serving traffic. Explicit post-freeze checks and real
-        # requests keep the complete remote navigation contract.
-        self.catalog._remote_materialization_allowed = lambda: not app._freeze_lock.locked()
+        # Chirp 0.11 releases its condition lock while the freeze owner runs
+        # contract probes. Keep those requests descriptor-only until freeze
+        # finishes, then let normal requests and explicit checks load shards.
+        self.catalog._remote_materialization_allowed = lambda: app._freeze_owner is None
         return app
 
     def body_html(self, node) -> str:
