@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import os
-import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -14,7 +12,6 @@ from furatena.cli.commands._shared import (
     _app_root,
     _autodoc_config,
     _docs_yaml,
-    _ensure_pythonpath,
     _repo_for_app,
 )
 from furatena.cli.contracts import (
@@ -109,37 +106,25 @@ def _content_rule_id(message: str, *, dcp_errors: list[str]) -> str:
 
 
 def _run_chirp_app_check(args: argparse.Namespace):
-    # Freeze without Chirp's debug-time terminal renderer; the explicit
-    # structured check below is the single source for every output mode.
-    skip_env = "CHIRP_SKIP_CONTRACT_CHECKS"
-    previous_skip = os.environ.get(skip_env)
-    os.environ[skip_env] = "1"
-    try:
-        if args.app:
-            from chirp.cli._resolve import resolve_app
+    if args.app:
+        from furatena.cli._app_check import check_imported_app
 
-            sys.path.insert(0, str(_app_root(args)))
-            app = resolve_app(args.app)
-        else:
-            from furatena.catalog.docs_app import DocsApp
-            from furatena.catalog.runtime import ServeConfig, ServeMode
+        return check_imported_app(_app_root(args), args.app, deploy=args.deploy)
 
-            app_root = _app_root(args)
-            repo_root = _repo_for_app(app_root)
-            docs = DocsApp.from_paths(
-                _docs_yaml(args),
-                repo_root=repo_root,
-                autodoc_config=_autodoc_config(args, repo_root),
-                autodoc=False,
-                serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
-            )
-            app = docs.app
-        app.freeze()
-    finally:
-        if previous_skip is None:
-            os.environ.pop(skip_env, None)
-        else:
-            os.environ[skip_env] = previous_skip
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+
+    app_root = _app_root(args)
+    repo_root = _repo_for_app(app_root)
+    docs = DocsApp.from_paths(
+        _docs_yaml(args),
+        repo_root=repo_root,
+        autodoc_config=_autodoc_config(args, repo_root),
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False, skip_contract_checks=True),
+    )
+    app = docs.app
+    app.freeze()
     from chirp.contracts import check_hypermedia_surface
 
     return check_hypermedia_surface(app, deploy=args.deploy)
@@ -236,11 +221,7 @@ def _agent_diagnostic(finding) -> Diagnostic:
 def _run_check(args: argparse.Namespace) -> CommandResult:
     chirp_result = None
     if not args.content_only and not args.agent_only:
-        _ensure_pythonpath()
         chirp_result = _run_chirp_app_check(args)
-    else:
-        _ensure_pythonpath()
-        sys.path.insert(0, str(_app_root(args)))
     if args.agent_only:
         errors: list[str] = []
         warnings: list[str] = []

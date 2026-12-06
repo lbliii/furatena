@@ -173,7 +173,6 @@ class TestAuthorInvalidationRegistry:
         )
         assert registry.get_by_slug("docs/page") is not None
         registry._watcher = None
-        registry._shards["chirp"]._watcher = None
 
         page.write_text("---\ntitle: Page\n---\n# Page\n\nUpdated.\n", encoding="utf-8")
         now = time.time() + 2
@@ -229,6 +228,27 @@ class TestAuthorStaleRoute:
         if htmx:
             headers["HX-Request"] = "true"
         return headers
+
+    def test_studio_refresh_acknowledges_edit_before_sse_reconnects(self, tmp_path: Path) -> None:
+        import asyncio
+        import json
+
+        docs, page = self._write_author_app(tmp_path)
+        page.write_text("---\ntitle: Page\n---\n# Page\n\nUpdated preview.\n")
+        assert docs.catalog.apply_source_changes([page])
+
+        async def refresh():
+            client = TestClient(docs.app)
+            preview = await client.get(
+                "/docs/_author/studio?slug=docs/page",
+                headers={"HX-Request": "true", "HX-Docs-Author-Reload": "1"},
+            )
+            assert preview.status == 200
+            assert "Updated preview." in preview.text
+            return await client.get("/docs/_author/stale?slug=docs/page")
+
+        status = asyncio.run(refresh())
+        assert json.loads(status.text)["current"] is None
 
     def test_author_stale_json_when_auto_reload(self, docs_config) -> None:
         import asyncio
@@ -336,7 +356,6 @@ class TestAuthorStaleRoute:
 
         docs, page = self._write_author_app(tmp_path)
         docs.catalog._watcher = None
-        docs.catalog._shards["chirp"]._watcher = None
         client = TestClient(docs.create_app())
 
         async def _exercise() -> tuple[dict[str, object], str]:

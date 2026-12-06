@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-import yaml
 
 _DEFAULT_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/chirp/docs/", "/docs/"),
@@ -42,23 +41,23 @@ def load_rewrite_table(path: Path | None) -> RewriteTable:
     """Load prefix rewrites from YAML or return legacy defaults."""
     if path is None or not path.is_file():
         return RewriteTable()
+    import yaml
+
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return load_rewrite_table_from_dict(raw)
 
 
-_ACTIVE: RewriteTable | None = None
+_DEFAULT_TABLE = RewriteTable()
+_ACTIVE = ContextVar("furatena_rewrite_table", default=_DEFAULT_TABLE)
 
 
 def get_rewrite_table() -> RewriteTable:
-    global _ACTIVE
-    if _ACTIVE is None:
-        _ACTIVE = RewriteTable()
-    return _ACTIVE
+    return _ACTIVE.get()
 
 
-def set_rewrite_table(table: RewriteTable) -> None:
-    global _ACTIVE
-    _ACTIVE = table
+def set_rewrite_table(table: RewriteTable) -> Token[RewriteTable]:
+    """Bind the table for directive callbacks during one render."""
+    return _ACTIVE.set(table)
 
 
 def load_rewrite_table_from_dict(raw: dict[str, Any] | None) -> RewriteTable:

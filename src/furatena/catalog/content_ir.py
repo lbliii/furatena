@@ -20,6 +20,7 @@ from furatena.catalog.models import (
 
 if TYPE_CHECKING:
     from furatena.catalog.models import DocNode
+    from furatena.catalog.rewrites import RewriteTable
 
 _SLUGIFY_RE = re.compile(r"[^\w\s-]")
 _WHITESPACE_RE = re.compile(r"[\s_]+")
@@ -178,24 +179,28 @@ def content_ir_record(
     return record
 
 
-def collect_content_ir_urls(content_ir: ContentIR) -> set[str]:
+def collect_content_ir_urls(
+    content_ir: ContentIR, rewrite_table: RewriteTable | None = None
+) -> set[str]:
     """Collect internal page URLs from markdown links and directive options."""
     from furatena.catalog.graph import normalize_internal_url
 
     urls: set[str] = set()
     for link in content_ir.links:
-        normalized = normalize_internal_url(link.href)
+        normalized = normalize_internal_url(link.href, rewrite_table)
         if normalized is not None:
             urls.add(normalized)
     for directive in content_ir.directives:
-        urls.update(_directive_option_urls(directive))
+        urls.update(_directive_option_urls(directive, rewrite_table))
     return urls
 
 
 _LINK_OPTION_KEYS = frozenset({"link", "href", "url", "target", "to"})
 
 
-def _directive_option_urls(directive: ContentDirective) -> set[str]:
+def _directive_option_urls(
+    directive: ContentDirective, rewrite_table: RewriteTable | None
+) -> set[str]:
     from furatena.catalog.graph import normalize_internal_url
 
     urls: set[str] = set()
@@ -203,7 +208,7 @@ def _directive_option_urls(directive: ContentDirective) -> set[str]:
     if directive.name == "card":
         link = options.get("link")
         if link:
-            normalized = normalize_internal_url(str(link))
+            normalized = normalize_internal_url(str(link), rewrite_table)
             if normalized is not None:
                 urls.add(normalized)
     for key, value in options.items():
@@ -211,7 +216,7 @@ def _directive_option_urls(directive: ContentDirective) -> set[str]:
             continue
         if not value:
             continue
-        normalized = normalize_internal_url(str(value))
+        normalized = normalize_internal_url(str(value), rewrite_table)
         if normalized is not None:
             urls.add(normalized)
     return urls
@@ -230,7 +235,7 @@ def collect_node_link_urls(
 
         _document, content_ir = DocsRenderer().parse(node.body_md)
     if content_ir is not None:
-        urls.update(collect_content_ir_urls(content_ir))
+        urls.update(collect_content_ir_urls(content_ir, getattr(catalog, "rewrite_table", None)))
         if catalog is not None:
             for directive in content_ir.directives:
                 if directive.name == "child-cards":
@@ -266,7 +271,7 @@ def _related_directive_urls(node: DocNode, catalog) -> set[str]:
         href = ref.get("href")
         if not href:
             continue
-        normalized = normalize_internal_url(str(href))
+        normalized = normalize_internal_url(str(href), getattr(catalog, "rewrite_table", None))
         if normalized is not None:
             urls.add(normalized)
     return urls

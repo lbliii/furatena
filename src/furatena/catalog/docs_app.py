@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
+    from furatena.cli.authoring import AuthorOperationResult
 
 import yaml
 from chirp import (
@@ -505,11 +506,16 @@ class DocsApp:
             str(path) for path in (*self.theme.template_roots, self.config.framework_templates_dir)
         )
         preview = self.serve.mode == ServeMode.PREVIEW
-        skip_checks = preview or os.environ.get("CHIRP_SKIP_CONTRACT_CHECKS", "").lower() in {
-            "1",
-            "true",
-            "yes",
-        }
+        skip_checks = (
+            self.serve.skip_contract_checks
+            or preview
+            or os.environ.get("CHIRP_SKIP_CONTRACT_CHECKS", "").lower()
+            in {
+                "1",
+                "true",
+                "yes",
+            }
+        )
         i18n = self.config.i18n
         locales_dir = self.config.locales_dir or self.config.root / "locales"
         environment = _runtime_environment()
@@ -1630,22 +1636,9 @@ class DocsApp:
         )
         return ctx
 
-    def _reindex_author_result(self, result: Any) -> None:
-        if not getattr(result, "ok", False):
-            return
-        mount_id = getattr(result, "mount", None)
-        changed_files = tuple(getattr(result, "changed_files", ()) or ())
-        if not mount_id or not changed_files:
-            return
-        shard = getattr(self.catalog, "_shards", {}).get(mount_id)
-        if shard is None:
-            self.catalog.refresh_if_stale()
-            return
-        shard._reindex_paths({Path(path) for path in changed_files})
-        self.catalog._edges = None
-        self.catalog._namespaces = None
-        self.catalog._translation_index = None
-        self.catalog._finalize_federated()
+    def _reindex_author_result(self, result: AuthorOperationResult) -> None:
+        if result.ok and result.changed_files:
+            self.catalog.apply_source_changes(result.changed_files)
 
     def _theme_effects_context(self) -> dict[str, str]:
         return self.render_context.theme_effects_context()
@@ -1824,8 +1817,12 @@ class DocsApp:
 
     def _author_invalidation_payload(self, slug: str | None = None) -> dict[str, Any]:
         """Current author-mode invalidation payload shared by polling and SSE."""
-        normalized = slug.strip("/") if slug else ""
         self._ensure_catalog()
+        # A long-lived SSE request needs the current snapshot for each event.
+        with self.catalog.read_snapshot(latest=True):
+            return self._read_author_invalidation(slug.strip("/") if slug else "")
+
+    def _read_author_invalidation(self, normalized: str) -> dict[str, Any]:
         entries = self.catalog.author_stale_entries(normalized or None)
         stale: list[dict[str, Any]] = []
         for entry in entries:

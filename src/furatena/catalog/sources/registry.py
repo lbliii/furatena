@@ -37,11 +37,8 @@ def get_content_adapter(
         raise KeyError(f"No content adapter registered for format: {content_format}")
 
     if adapter_cls in {PatitasMarkdownAdapter, MdxAdapter, MystMarkdownAdapter}:
-        adapter = adapter_cls(renderer=renderer)
-    else:
-        adapter = adapter_cls()
-    register_adapter(adapter)
-    return adapter
+        return adapter_cls(renderer=renderer)
+    return adapter_cls()
 
 
 def registered_formats() -> tuple[str, ...]:

@@ -136,8 +136,7 @@ def test_author_requests_reuse_snapshot_and_content_edit_refreshes_diagnostics(
         docs.app.freeze()
     if docs.catalog._watcher is not None:
         docs.catalog._watcher.stop()
-    for shard in docs.catalog._shards.values():
-        shard._watcher = None
+        docs.catalog._watcher = None
     client = TestClient(docs.create_app())
 
     async def _request(path: str):

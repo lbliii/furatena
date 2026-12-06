@@ -1387,10 +1387,14 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert (await retry.value).status == 409
         assert "Concurrent source change." in page_path.read_text()
         await page.reload(wait_until="domcontentloaded")
+        await _wait_for_request_count(streams, count=2)
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
         await source.fill("")
         async with page.expect_response(lambda r: r.request.method == "POST") as invalid:
             await page.get_by_role("button", name="Save source").click()
-        assert (await invalid.value).status == 422
+        validation = await invalid.value
+        assert validation.request.headers["hx-request-type"] == "partial"
+        assert validation.status == 422
         await (
             page.get_by_label("Save diagnostics")
             .get_by_text("source text must not be empty")
