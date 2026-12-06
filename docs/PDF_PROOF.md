@@ -14,6 +14,8 @@ Each pair runs on dark-source Letter, OLED-source A4 with backgrounds disabled a
 light-source Letter with simulated grayscale printer colors. The report records the
 checkout revision, browser version, authored text digest, page size and annotation URLs.
 The PDF workflow artifact name contains the checked-out Git revision.
+The `page-letter` report entry points to `native/page-letter/page-*.pdf`.
+The `page-a4-grayscale` entry retains `native/page-*.pdf`. Each profile has a separate raster directory.
 
 The report records:
 
