@@ -116,6 +116,7 @@ _CATALOG_OPTIONAL = frozenset(
         "fura_legacy_chirp_ui",
         "csrf_token",
         "docs_stylesheets",
+        "docs_branding_files",
         "node.toc",
         "node.description",
         "node.slug",

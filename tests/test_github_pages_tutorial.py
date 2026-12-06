@@ -43,7 +43,10 @@ def test_tutorial_commands_build_and_verify_pages_artifact(tmp_path: Path, monke
     report = audit_static_artifacts(public, base_path=BASE_PATH, site_url=SITE_URL)
     assert report.ok, [finding.format() for finding in report.findings]
     assert (public / ".nojekyll").is_file()
-    assert (public / "docs" / "get-started" / "index.html").is_file()
+    html = (public / "docs" / "get-started" / "index.html").read_text(encoding="utf-8")
+    assert f"{BASE_PATH}/docs-theme/branding/favicon.svg" in html
+    assert f"{BASE_PATH}/docs-theme/branding/site.webmanifest" in html
+    assert "favicon-32x32.png" not in html
     assert (public / "channels.json").is_file()
 
 

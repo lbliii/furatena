@@ -2,11 +2,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Linear+B&display=swap">
+{% let branding = docs_branding_files() %}
+{% if "favicon.svg" in branding %}
 <link rel="icon" type="image/svg+xml" href="/docs-theme/branding/favicon.svg">
+{% end %}
+{% if "favicon-32x32.png" in branding %}
 <link rel="icon" type="image/png" sizes="32x32" href="/docs-theme/branding/favicon-32x32.png">
+{% end %}
+{% if "favicon-16x16.png" in branding %}
 <link rel="icon" type="image/png" sizes="16x16" href="/docs-theme/branding/favicon-16x16.png">
+{% end %}
+{% if "apple-touch-icon.png" in branding %}
 <link rel="apple-touch-icon" sizes="180x180" href="/docs-theme/branding/apple-touch-icon.png">
+{% end %}
+{% if "site.webmanifest" in branding %}
 <link rel="manifest" href="/docs-theme/branding/site.webmanifest">
+{% end %}
 {% for href in docs_stylesheets() %}
 <link rel="stylesheet" href="{{ href }}">
 {% end %}

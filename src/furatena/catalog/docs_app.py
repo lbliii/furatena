@@ -570,6 +570,14 @@ class DocsApp:
         app.template_global("fura_author")(lambda: self.serve.auto_reload)
         app.template_global("fura_author_mode")(lambda: self._is_author_mode())
         app.template_global("docs_stylesheets")(lambda: self.theme.stylesheet_hrefs)
+        branding_files = frozenset(
+            asset.name
+            for mount in self.theme.static_mounts
+            if mount.url_prefix == "/docs-theme/branding"
+            for asset in mount.directory.iterdir()
+            if asset.is_file()
+        )
+        app.template_global("docs_branding_files")(lambda: branding_files)
         app.template_global("fura_presentation")(self.theme.presentation.to_dict)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
         app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)

@@ -2330,7 +2330,17 @@ def test_author_validate_reports_lifecycle_failure(tmp_path: Path, capsys) -> No
     assert payload["exit_code"] == 2
     assert data["diagnostics"][0]["severity"] == "error"
     assert "visibility must be one of" in data["diagnostics"][0]["message"]
+    assert len(data["diagnostics"]) == 1
     assert payload["diagnostics"][0]["source_path"] == str(target)
+
+    home = app_root / "content" / "_index.md"
+    with pytest.raises(SystemExit) as exc:
+        main(["--app-root", str(app_root), "author", "validate", str(home), "--json"])
+    assert exc.value.code == 2
+    diagnostics = json.loads(capsys.readouterr().out)["diagnostics"]
+    assert len(diagnostics) == 1
+    assert "broken internal link" in diagnostics[0]["message"]
+    assert diagnostics[0]["source_path"] == str(home)
 
 
 def test_author_publish_clears_archived_visibility_conflict(tmp_path: Path, capsys) -> None:
