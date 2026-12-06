@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
+from threading import RLock
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
@@ -44,6 +45,8 @@ from furatena.catalog.packaging import (
     validate_packaging_lifecycle,
 )
 from furatena.catalog.version_artifacts import public_versioned_mounts, versions_mount_url
+
+_EXPORT_LOCK = RLock()
 
 
 @dataclass(frozen=True, slots=True)
@@ -323,7 +326,14 @@ def _catalog_shard_fingerprint(
 
 
 @contextmanager
-def export_environment(*, site_url: str | None, base_path: str, static: bool) -> Iterator[None]:
+def export_urls(*, site_url: str | None, base_path: str) -> Iterator[None]:
+    """Apply one CLI export's URLs throughout its freeze and render phases."""
+    with _EXPORT_LOCK, _export_environment(site_url=site_url, base_path=base_path, static=False):
+        yield
+
+
+@contextmanager
+def _export_environment(*, site_url: str | None, base_path: str, static: bool) -> Iterator[None]:
     """Scope export URLs to freeze and render; only the render phase selects static mode."""
     prior: dict[str, str | None] = {
         "FURA_BASE_URL": os.environ.get("FURA_BASE_URL"),
@@ -712,7 +722,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             shutil.rmtree(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-    with export_environment(site_url=options.site_url, base_path=base_path, static=True):
+    with _export_environment(site_url=options.site_url, base_path=base_path, static=True):
         page_count = 0
         skipped_count = 0
         sidecar_count = 0
@@ -1080,12 +1090,17 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
 
 def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
     """Render the docs app to a static directory tree."""
-    with OperationLease(
-        docs_app.roots.state / "operation-leases",
-        "deployment",
-        resource=str(options.output_dir.resolve()),
-        timeout_seconds=operation_timeout_seconds(),
-        lease_seconds=operation_lease_seconds(),
+    # CLI exports already hold the environment lock while freezing. Acquire it
+    # before every output lease so direct and nested exports use the same order.
+    with (
+        _EXPORT_LOCK,
+        OperationLease(
+            docs_app.roots.state / "operation-leases",
+            "deployment",
+            resource=str(options.output_dir.resolve()),
+            timeout_seconds=operation_timeout_seconds(),
+            lease_seconds=operation_lease_seconds(),
+        ),
     ):
         target = options.output_dir.resolve()
         transaction = AtomicDirectoryTransaction(target, operation="export")

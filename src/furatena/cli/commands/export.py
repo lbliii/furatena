@@ -22,9 +22,9 @@ from furatena.cli.contracts import CommandResult, ExitCode, command_name, diagno
 
 def _run_export(args: argparse.Namespace) -> None:
     _ensure_pythonpath()
-    from furatena.catalog.static_export import export_environment
+    from furatena.catalog.static_export import export_urls
 
-    with export_environment(site_url=args.base_url, base_path=args.base_path or "", static=False):
+    with export_urls(site_url=args.base_url, base_path=args.base_path or ""):
         _export(args)
 
 
