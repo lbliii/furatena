@@ -85,6 +85,16 @@
     });
   }
 
+  // The OOB sidebar is usable before the next enhancement animation frame.
+  document.addEventListener('click', function (event) {
+    if (!(event.target instanceof Element)) return;
+    var btn = event.target.closest('.theme-dropdown__menu--popover[popover] [data-appearance]');
+    if (!btn) return;
+    setTheme(btn.getAttribute('data-appearance'));
+    var menu = btn.closest('.theme-dropdown__menu--popover[popover]');
+    if (typeof menu.hidePopover === 'function') menu.hidePopover();
+  });
+
   function bindMenu(menu) {
     if (boundMenus.has(menu)) {
       return;
@@ -95,17 +105,6 @@
     var triggerBtn = triggerId
       ? document.querySelector('[popovertarget="' + triggerId + '"]')
       : menu.previousElementSibling;
-
-    menu.addEventListener('click', function (event) {
-      var btn = event.target.closest('[data-appearance]');
-      if (!btn) {
-        return;
-      }
-      setTheme(btn.getAttribute('data-appearance'));
-      if (typeof menu.hidePopover === 'function') {
-        menu.hidePopover();
-      }
-    });
 
     menu.addEventListener('toggle', function (event) {
       if (event.newState === 'open') {
