@@ -247,6 +247,7 @@ configuration errors exit 3, and source conflicts exit 4. Pattern ids ending in
 | `fura.docs_quality.*`, `fura.docs_quality.exemption` | Documentation completeness or stale exemption; follow the named owner and page-type recommendation. |
 | `fura.presentation.*` | Presentation manifest, path, template, token, preview, or conformance failure; run `fura theme check PACK --json`, apply the diagnostic recovery, and regenerate references. |
 | `fura.scorecard.*` | Adoption gate is unmet; route the documented remediation to the gate owner before the next decision date. |
+| `fura.studio_review.preview`, `fura.studio_review.rejected` | Studio could not submit the saved page or render its protected preview; save the current revision and submit that review again. |
 
 Exact rule-id index:
 
@@ -257,6 +258,7 @@ Exact rule-id index:
 - `fura.agent.output_schema`, `fura.agent.parameter_description`, `fura.agent.permission_note`, `fura.agent.resource_metadata`, `fura.agent.tool_description`
 - `fura.agent_safety.private_leak`, `fura.agent_safety.stale_context`
 - `fura.api`, `fura.author`, `fura.author.authorization`, `fura.author.conflict`, `fura.author.csrf`, `fura.author.method`, `fura.author.target`
+- `fura.studio_review.preview`, `fura.studio_review.rejected`
 - `fura.check`, `fura.content`, `fura.content_deployment`, `fura.dcp`, `fura.docs_reference.drift`, `fura.evals.*`, `fura.evals.retrieval_regression`
 - `fura.docs_quality.*`, `fura.docs_quality.exemption`
 - `fura.impact.stale_public_output`, `fura.lifecycle`, `fura.mcp`, `fura.mcp.author`, `fura.mcp.privileged_token`, `fura.mcp.rate_limit`

@@ -48,6 +48,7 @@ _TEMPLATE_CONTRACTS = {
     "author_dashboard": "views/author_dashboard.html",
     "author_studio": "views/author_studio.html",
     "author_studio_save": "views/author_studio.html",
+    "author_studio_review": "views/author_studio.html",
     "search": "search.html",
     "error_suggest": "partials/error_suggest_panel.html",
     "search_suggest": "partials/search_suggest.html",
@@ -55,6 +56,7 @@ _TEMPLATE_CONTRACTS = {
 
 _FRAGMENT_CONTRACTS = {
     "author_studio_save": "author_studio_workspace",
+    "author_studio_review": "author_studio_workspace",
     "author_page_status": "author-page-chrome",
     "search": "search_results+oob-rails",
     "error_suggest": "error_suggest_panel",
@@ -66,6 +68,8 @@ _RESPONSE_CONTRACTS = {
     "author_events": "event-stream",
     "author_dashboard": "html-or-json",
     "author_studio_save": "html-or-json",
+    "author_studio_review": "html-or-json",
+    "author_review_preview": "private-preview",
     "author_page_status": "json-or-fragment",
     "author_page_source": "text-or-json",
     "author_page_transition": "form-action-or-json",
