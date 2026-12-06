@@ -1,6 +1,6 @@
 # Verify the self-hosted htmx 4.0.2 runtime
 
-Furatena serves **htmx 2.0.10 by default**. With [Chirp 0.11.0](https://github.com/lbliii/chirp/releases/tag/v0.11.0)
+Furatena serves **htmx 2.0.10 by default**. With [Chirp 0.11.1](https://github.com/lbliii/chirp/releases/tag/v0.11.1)
 or a later 0.11 patch release, set `FURA_HTMX_PREVIEW=4.0.2` before starting Furatena to opt in.
 The `4.0.0-beta5` selector remains available for reproducing the historical
 evaluation.

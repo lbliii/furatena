@@ -26,7 +26,7 @@ wheels = [
 
 [[package]]
 name = "bengal-chirp"
-version = "0.11.0"
+version = "0.11.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -34,9 +34,9 @@ dependencies = [
     { name = "kida-templates" },
     { name = "milo-cli" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/be/92/bf2bb143718b020110a7521bfa7f44948093a1013622f2b934fe4710daf6/bengal_chirp-0.11.0.tar.gz", hash = "sha256:e7545b550933a836e2663682160dfb3342bcf2cab7b13c385722619292e7e4eb", size = 1366744, upload-time = "2026-12-06T00:35:38.373Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1a/1b/2000edd3b0c990e15486e868293e01db006876addd28496b6a3df413ab38/bengal_chirp-0.11.1.tar.gz", hash = "sha256:88296cf4633e26e0545e1001f5ef2f73070af03444fea83623b221f97fec5e22", size = 1367635, upload-time = "2026-12-06T01:48:13.094Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6d/b8/4f101c00225e5472c278c3d2a9414727ab7c6bd002e0d790c1e8e5bb860d/bengal_chirp-0.11.0-py3-none-any.whl", hash = "sha256:d009f6f86ba3d3361ae244fcad3d4e007075b264650630b91a9c61561a88fc1c", size = 1097419, upload-time = "2026-12-06T00:35:36.699Z" },
+    { url = "https://files.pythonhosted.org/packages/a0/8d/03a5b7d6b92e2708a2e1f00021aa552d319ae692b065309f98ba098d6f86/bengal_chirp-0.11.1-py3-none-any.whl", hash = "sha256:7ee79dba13ee72d5fba5f3b3e2dbb72a3b787bb0d5cceb062d049f661cf88e5d", size = 1098277, upload-time = "2026-12-06T01:48:11.368Z" },
 ]
 
 [package.optional-dependencies]
@@ -320,7 +320,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bengal-chirp", extras = ["forms", "sessions"], specifier = ">=0.11.0,<0.12.0" },
+    { name = "bengal-chirp", extras = ["forms", "sessions"], specifier = ">=0.11.1,<0.12.0" },
     { name = "bengal-pounce", specifier = ">=0.9.2,<0.10.0" },
     { name = "chirp-ui", marker = "extra == 'legacy-ui'", specifier = ">=0.11.0" },
     { name = "cryptography", specifier = ">=46.0.0" },
