@@ -35,6 +35,17 @@
     },
     {
       "paths": [
+        "docs/audit/**",
+        "scripts/check_dependency_imports.py",
+        "scripts/check_internal_imports.py",
+        "scripts/dependency_import_baseline.json",
+        "scripts/graphify_baseline.py",
+        "scripts/internal_import_baseline.json"
+      ],
+      "lanes": ["fast", "contract", "public-safety"]
+    },
+    {
+      "paths": [
         "README.md"
       ],
       "lanes": ["fast", "contract", "public-safety", "release", "image"]
