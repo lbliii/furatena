@@ -1,6 +1,6 @@
 """Consume the latest released upstream stack versions in this downstream repo.
 
-DRAFT - NOT ACTIVE. Stdlib only, Python >= 3.11. Install as scripts/auto_upgrade.py.
+Stdlib only. Needs the repo Python (3.14, PEP 758 except syntax): run it with uv run --no-project python scripts/auto_upgrade.py.
 
 Upstream stack (PyPI name -> GitHub repo): kida-templates, bengal-chirp,
 bengal-pounce, milo-cli.
