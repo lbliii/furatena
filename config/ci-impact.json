@@ -35,7 +35,9 @@
     },
     {
       "paths": [
+        ".github/auto-upgrade.toml",
         "docs/audit/**",
+        "scripts/auto_upgrade.py",
         "scripts/check_dependency_imports.py",
         "scripts/check_internal_imports.py",
         "scripts/dependency_import_baseline.json",
