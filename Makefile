@@ -5,7 +5,7 @@ COVERAGE = $(FREE_THREADED) $(VENV_DIR)/bin/coverage
 PYTHON = $(FREE_THREADED) $(VENV_DIR)/bin/python
 PYTEST = $(UV_RUN) pytest -q --tb=short
 
-.PHONY: help install test lint format format-check hygiene changelog changelog-draft ty-audit ty-ratchet benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop freeze export pages-build pdf-proof check clean \
+.PHONY: help install test lint format format-check hygiene changelog changelog-draft ty-audit ty-ratchet preflight graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop freeze export pages-build pdf-proof check clean \
 	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent release gh-release \
 	ci-fast ci-contract ci-coverage ci-export ci-browser ci-browser-smoke \
 	ci-browser-authoring ci-browser-responsive ci-browser-full ci-browser-htmx4-preview \
@@ -58,6 +58,7 @@ help:
 	@echo "  make retrieval-benchmark  known-answer ranking quality/cost report"
 	@echo ""
 	@echo "CI lanes (see docs/CI.md)"
+	@echo "  make preflight    format, ruff, ty ratchet, import gates (no tests)"
 	@echo "  make ci-fast      lint + ty ratchets + core unit tests (~30s)"
 	@echo "  make ci-contract  hypermedia/content contract tests (~60s)"
 	@echo "  make ci-coverage  core per-module coverage ratchets (~60s)"
@@ -165,6 +166,18 @@ ty-audit:
 
 ty-ratchet:
 	$(UV_RUN) python scripts/check_ty_diagnostics.py
+
+preflight: format-check
+	$(UV_RUN) ruff check src tests app scripts/check_dependency_imports.py scripts/check_internal_imports.py
+	$(MAKE) ty-ratchet
+	$(UV_RUN) python scripts/check_dependency_imports.py
+	$(UV_RUN) python scripts/check_internal_imports.py
+
+graphify-baseline:
+	env -u PYTHON_GIL uv run python scripts/graphify_baseline.py --package src/furatena --graphify --out docs/audit/graphify-baseline.md
+	grep -q "graphify 0.9.112 nodes / edges" docs/audit/graphify-baseline.md
+	printf '\n' >> docs/audit/graphify-baseline.md
+	cat docs/audit/graphify-baseline-notes.md >> docs/audit/graphify-baseline.md
 
 benchmark:
 	$(UV_RUN) python scripts/benchmark_catalog.py $(BENCHMARK_ARGS)

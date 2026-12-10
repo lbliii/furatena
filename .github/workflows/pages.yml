@@ -53,6 +53,10 @@ jobs:
         run: uv sync --group dev
       - name: Fast lane
         run: make ci-fast
+      - name: Import boundaries
+        run: uv run python scripts/check_dependency_imports.py
+      - name: Internal-import ratchet
+        run: uv run python scripts/check_internal_imports.py
 
   contract:
     name: Hypermedia and diagnostic contracts

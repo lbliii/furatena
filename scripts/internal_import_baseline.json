@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "findings": [
+    {
+      "path": "src/furatena/catalog/docs_inventory.py",
+      "symbol": "furatena.cli.main._build_parser",
+      "count": 1
+    },
+    {
+      "path": "src/furatena/catalog/docs_reference.py",
+      "symbol": "furatena.cli.main._build_parser",
+      "count": 1
+    }
+  ]
+}
