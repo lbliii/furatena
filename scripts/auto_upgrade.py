@@ -18,6 +18,7 @@ Hard rules this script enforces:
   * without AUTO_UPGRADE_LIVE=true everything except commit/push/PR/issue still
     runs (lock + gates), so a dry run is an honest rehearsal
 """
+
 from __future__ import annotations
 
 import argparse
@@ -90,8 +91,15 @@ def satisfies(ver: str, spec: str) -> bool:
             up[-1] = str(int(up[-1]) + 1)
             ok = c >= 0 and vcmp(ver, ".".join(up)) < 0
         else:
-            ok = {"==": c == 0, "===": c == 0, "!=": c != 0, ">=": c >= 0,
-                  "<=": c <= 0, "<": c < 0, ">": c > 0}[op]
+            ok = {
+                "==": c == 0,
+                "===": c == 0,
+                "!=": c != 0,
+                ">=": c >= 0,
+                "<=": c <= 0,
+                "<": c < 0,
+                ">": c > 0,
+            }[op]
         if not ok:
             return False
     return True
@@ -120,7 +128,14 @@ def bump_spec(spec: str, latest: str) -> str:
 
 
 def run(cmd, *, check=True, env=None, timeout=None):
-    p = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, **(env or {})}, timeout=timeout, check=False)
+    p = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        env={**os.environ, **(env or {})},
+        timeout=timeout,
+        check=False,
+    )
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd)} -> {p.returncode}\n{p.stdout}\n{p.stderr}")
     return p
@@ -153,10 +168,16 @@ def summary(md: str) -> None:
 # ---------------------------------------------------------------- inspection
 def load_config(path: str) -> dict:
     cfg = {
-        "base": "main", "sync": "uv sync --locked --group dev", "min_release_age_minutes": 60,
-        "allow_cap_bump": True, "gate_timeout_seconds": 1800,
-        "preflight": ["make preflight"], "preflight_fallback": [], "extra_checks": [],
-        "merge_warning": "", "env": {},
+        "base": "main",
+        "sync": "uv sync --locked --group dev",
+        "min_release_age_minutes": 60,
+        "allow_cap_bump": True,
+        "gate_timeout_seconds": 1800,
+        "preflight": ["make preflight"],
+        "preflight_fallback": [],
+        "extra_checks": [],
+        "merge_warning": "",
+        "env": {},
     }
     p = Path(path)
     if p.exists():
@@ -169,7 +190,13 @@ def locked_packages(lock: Path) -> dict[str, dict]:
     out = {}
     for pkg in data.get("package", []):
         src = pkg.get("source", {})
-        kind = "registry" if "registry" in src else "git" if "git" in src else next(iter(src), "unknown")
+        kind = (
+            "registry"
+            if "registry" in src
+            else "git"
+            if "git" in src
+            else next(iter(src), "unknown")
+        )
         out[norm(pkg["name"])] = {"version": pkg.get("version"), "kind": kind, "source": src}
     return out
 
@@ -188,8 +215,16 @@ def direct_requirements(py: dict) -> list[dict]:
             continue  # direct URL / git requirement: never rewritten here
         m = REQ.match(s.strip())
         if m and norm(m["name"]) in STACK:
-            out.append({"where": where, "raw": s, "name": norm(m["name"]), "extras": m["extras"] or "",
-                        "spec": m["spec"].strip(), "tail": m["tail"] or ""})
+            out.append(
+                {
+                    "where": where,
+                    "raw": s,
+                    "name": norm(m["name"]),
+                    "extras": m["extras"] or "",
+                    "spec": m["spec"].strip(),
+                    "tail": m["tail"] or "",
+                }
+            )
     return out
 
 
@@ -216,7 +251,7 @@ def wait_for_expected() -> None:
         try:
             if ver in http_json(f"https://pypi.org/pypi/{norm(pkg)}/json")["releases"]:
                 return
-        except (OSError, ValueError, KeyError):  # PyPI not ready yet, retry
+        except OSError, ValueError, KeyError:  # PyPI not ready yet, retry
             pass
         time.sleep(30)
 
@@ -245,11 +280,23 @@ def build_plan(cfg: dict) -> dict:
         if not latest:
             continue
         ver = latest[0]
-        base = {"name": pypi, "repo": repo, "from": cur["version"], "to": ver, "uploaded": latest[1]}
+        base = {
+            "name": pypi,
+            "repo": repo,
+            "from": cur["version"],
+            "to": ver,
+            "uploaded": latest[1],
+        }
         if cur["kind"] != "registry":
             rev = cur["source"].get("git", "").split("rev=")[-1].split("#")[0]
             cmpd = gh_json(["api", f"repos/{repo}/compare/{rev}...v{ver}"], default={}) or {}
-            plan["git_pinned"].append({**base, "rev": rev, "tag_contains_pin": cmpd.get("status") in ("ahead", "identical")})
+            plan["git_pinned"].append(
+                {
+                    **base,
+                    "rev": rev,
+                    "tag_contains_pin": cmpd.get("status") in ("ahead", "identical"),
+                }
+            )
             continue
         if vcmp(cur["version"], ver) >= 0:
             plan["current"].append(base)
@@ -258,10 +305,25 @@ def build_plan(cfg: dict) -> dict:
         if bad and not cfg["allow_cap_bump"]:
             plan["blocked"].append({**base, "specs": [r["spec"] for r in bad]})
             continue
-        edits = [{"old": r["raw"], "where": r["where"],
-                  "new": f'{r["name"]}{r["extras"]}{bump_spec(r["spec"], ver)}{r["tail"]}'} for r in bad]
-        plan["changes"].append({**base, "kind": "spec+lock" if edits else "lock", "edits": edits, **release_info(repo, ver)})
-    key = ";".join(f'{c["name"]}=={c["to"]}' for c in sorted(plan["changes"], key=lambda c: c["name"]))
+        edits = [
+            {
+                "old": r["raw"],
+                "where": r["where"],
+                "new": f"{r['name']}{r['extras']}{bump_spec(r['spec'], ver)}{r['tail']}",
+            }
+            for r in bad
+        ]
+        plan["changes"].append(
+            {
+                **base,
+                "kind": "spec+lock" if edits else "lock",
+                "edits": edits,
+                **release_info(repo, ver),
+            }
+        )
+    key = ";".join(
+        f"{c['name']}=={c['to']}" for c in sorted(plan["changes"], key=lambda c: c["name"])
+    )
     plan["hash"] = hashlib.sha256(key.encode()).hexdigest()[:12] if key else ""
     plan["has_work"] = bool(plan["changes"])
     return plan
@@ -282,7 +344,9 @@ def run_gates(cfg: dict) -> dict:
     res["log"] += f"$ {cfg['sync']}\n{out[-3000:]}\n"
     if rc != 0:
         return res
-    has_target = Path("Makefile").exists() and run(["make", "-n", "preflight"], check=False).returncode == 0
+    has_target = (
+        Path("Makefile").exists() and run(["make", "-n", "preflight"], check=False).returncode == 0
+    )
     res["preflight_cmds"] = cfg["preflight"] if has_target else cfg["preflight_fallback"]
     res["preflight"] = 0
     for c in res["preflight_cmds"]:
@@ -305,68 +369,144 @@ def is_green(g: dict) -> bool:
 # ---------------------------------------------------------------- PR / issue text
 def pr_body(cfg, plan, gates) -> str:
     L = [
-        ("> Opened by the upstream auto-upgrade workflow. **Draft. Needs Lawrence's explicit approval. "
-         "Nothing here merges, tags or publishes.**"),
-        "", "## Upstream releases consumed", "",
-        "| Package | From | To | Change | Notes |", "|---|---|---|---|---|",
+        (
+            "> Opened by the upstream auto-upgrade workflow. **Draft. Needs Lawrence's explicit approval. "
+            "Nothing here merges, tags or publishes.**"
+        ),
+        "",
+        "## Upstream releases consumed",
+        "",
+        "| Package | From | To | Change | Notes |",
+        "|---|---|---|---|---|",
     ]
     for c in plan["changes"]:
-        L.append(f'| {code(c["name"])} | {c["from"]} | **{c["to"]}** | {c["kind"]} | [release]({c["url"]}) / '
-                 f'[changelog]({c["changelog"]}) / [diff](https://github.com/{c["repo"]}/compare/v{c["from"]}...v{c["to"]}) |')
+        L.append(
+            f"| {code(c['name'])} | {c['from']} | **{c['to']}** | {c['kind']} | [release]({c['url']}) / "
+            f"[changelog]({c['changelog']}) / [diff](https://github.com/{c['repo']}/compare/v{c['from']}...v{c['to']}) |"
+        )
     edits = [e for c in plan["changes"] for e in c["edits"]]
     if edits:
-        L += ["", "### Declared specifier changes (pyproject.toml)", "",
-              "These cross a pin or upper bound that was set on purpose. Review as a possible breaking change.", ""]
-        L += [f'- {code(e["old"])} -> {code(e["new"])} ({e["where"]})' for e in edits]
+        L += [
+            "",
+            "### Declared specifier changes (pyproject.toml)",
+            "",
+            "These cross a pin or upper bound that was set on purpose. Review as a possible breaking change.",
+            "",
+        ]
+        L += [f"- {code(e['old'])} -> {code(e['new'])} ({e['where']})" for e in edits]
     L += ["", "## Gates run by the workflow", ""]
-    L.append(f'- install ({code(cfg["sync"])}): {"pass" if gates["sync"] == 0 else "FAIL"}')
+    L.append(f"- install ({code(cfg['sync'])}): {'pass' if gates['sync'] == 0 else 'FAIL'}")
     cmds = " && ".join(gates["preflight_cmds"])
     if gates["sync"] == 0:
-        L.append(f'- preflight ({code(cmds) if cmds else "none available yet"}): '
-                 f'{"FAIL" if gates["preflight"] else ("pass" if cmds else "skipped")}')
-        L += [f'- {code(c)}: {"pass" if rc == 0 else "FAIL"}' for c, rc in gates["extra"]]
+        L.append(
+            f"- preflight ({code(cmds) if cmds else 'none available yet'}): "
+            f"{'FAIL' if gates['preflight'] else ('pass' if cmds else 'skipped')}"
+        )
+        L += [f"- {code(c)}: {'pass' if rc == 0 else 'FAIL'}" for c, rc in gates["extra"]]
     if not is_green(gates):
-        L += ["", "**This PR is intentionally red.** Last gate output:", "", fence(gates["log"][-3500:])]
-    L += ["", "Full CI runs on this PR through the repo's normal pull_request workflows. Review only after it is green.", ""]
+        L += [
+            "",
+            "**This PR is intentionally red.** Last gate output:",
+            "",
+            fence(gates["log"][-3500:]),
+        ]
+    L += [
+        "",
+        "Full CI runs on this PR through the repo's normal pull_request workflows. Review only after it is green.",
+        "",
+    ]
     if cfg.get("merge_warning"):
-        L += [f'> Heads-up: {cfg["merge_warning"]}', ""]
+        L += [f"> Heads-up: {cfg['merge_warning']}", ""]
     for c in plan["changes"]:
         if c["excerpt"]:
-            L += [f'<details><summary>{c["name"]} {c["to"]} release notes</summary>', "", c["excerpt"], "", "</details>", ""]
+            L += [
+                f"<details><summary>{c['name']} {c['to']} release notes</summary>",
+                "",
+                c["excerpt"],
+                "",
+                "</details>",
+                "",
+            ]
     if plan["git_pinned"]:
         L += ["## Git-pinned packages (not touched)", ""]
-        L += [f'- {code(g["name"])} pinned at {code(g["rev"][:8])}; v{g["to"]} '
-              f'{"contains" if g["tag_contains_pin"] else "does not contain"} that commit' for g in plan["git_pinned"]]
+        L += [
+            f"- {code(g['name'])} pinned at {code(g['rev'][:8])}; v{g['to']} "
+            f"{'contains' if g['tag_contains_pin'] else 'does not contain'} that commit"
+            for g in plan["git_pinned"]
+        ]
         L.append("")
-    L += [(f"**Stop the bot:** set repo variable {code('AUTO_UPGRADE_ENABLED')} to {code('false')}, edit the global flag file, "
-           f"or run {code('gh workflow disable auto-upgrade.yml')}."),
-          f"<!-- auto-upgrade:targets={plan['hash']} -->"]
+    L += [
+        (
+            f"**Stop the bot:** set repo variable {code('AUTO_UPGRADE_ENABLED')} to {code('false')}, edit the global flag file, "
+            f"or run {code('gh workflow disable auto-upgrade.yml')}."
+        ),
+        f"<!-- auto-upgrade:targets={plan['hash']} -->",
+    ]
     return "\n".join(L)
 
 
 def title(plan) -> str:
-    bits = ", ".join(f'{c["name"]} {c["from"]} -> {c["to"]}' for c in plan["changes"])
+    bits = ", ".join(f"{c['name']} {c['from']} -> {c['to']}" for c in plan["changes"])
     crossing = any(c["edits"] for c in plan["changes"])
-    return f"chore(deps): consume upstream releases: {bits}" + (" [crosses declared pin/cap]" if crossing else "")
+    return f"chore(deps): consume upstream releases: {bits}" + (
+        " [crosses declared pin/cap]" if crossing else ""
+    )
 
 
 def ensure_labels() -> None:
     for name, (color, desc) in LABELS.items():
-        run(["gh", "label", "create", name, "--color", color, "--description", desc, "--force"], check=False)
+        run(
+            ["gh", "label", "create", name, "--color", color, "--description", desc, "--force"],
+            check=False,
+        )
 
 
 def open_issue(kind: str, key: str, heading: str, body: str, live: bool) -> None:
     marker = f"[auto-upgrade:{kind}:{key}]"
-    existing = gh_json(["issue", "list", "--label", "auto-upgrade", "--state", "open", "--json", "number,title", "-L", "100"], default=[]) or []
+    existing = (
+        gh_json(
+            [
+                "issue",
+                "list",
+                "--label",
+                "auto-upgrade",
+                "--state",
+                "open",
+                "--json",
+                "number,title",
+                "-L",
+                "100",
+            ],
+            default=[],
+        )
+        or []
+    )
     hit = next((i for i in existing if marker in i["title"]), None)
     text = body + f"\n\n<!-- auto-upgrade:{kind}:{key} -->"
-    state = f"already open as #{hit['number']}, staying quiet" if hit else ("opening" if live else "dry run, would open")
+    state = (
+        f"already open as #{hit['number']}, staying quiet"
+        if hit
+        else ("opening" if live else "dry run, would open")
+    )
     summary(f"issue ({state}): {marker} {heading}" + ("" if hit or live else "\n\n" + text))
     if not live or hit:
         return  # an open issue for this exact key already exists: stay quiet
     ensure_labels()
-    run(["gh", "issue", "create", "--title", f"{marker} {heading}", "--body", text,
-         "--label", "needs-approval", "--label", "auto-upgrade"])
+    run(
+        [
+            "gh",
+            "issue",
+            "create",
+            "--title",
+            f"{marker} {heading}",
+            "--body",
+            text,
+            "--label",
+            "needs-approval",
+            "--label",
+            "auto-upgrade",
+        ]
+    )
 
 
 # ---------------------------------------------------------------- apply
@@ -377,12 +517,22 @@ def find_blockers(target_pkg: str, target_ver: str, lock: dict[str, dict]) -> li
         if name == target_pkg or info["kind"] != "registry" or not info["version"]:
             continue
         try:
-            reqs = http_json(f"https://pypi.org/pypi/{name}/{info['version']}/json")["info"].get("requires_dist") or []
-        except (OSError, ValueError, KeyError):  # best-effort diagnosis only
+            reqs = (
+                http_json(f"https://pypi.org/pypi/{name}/{info['version']}/json")["info"].get(
+                    "requires_dist"
+                )
+                or []
+            )
+        except OSError, ValueError, KeyError:  # best-effort diagnosis only
             continue
         for r in reqs:
             m = REQ.match(r.split(";")[0].strip())
-            if m and norm(m["name"]) == target_pkg and m["spec"] and not satisfies(target_ver, m["spec"]):
+            if (
+                m
+                and norm(m["name"]) == target_pkg
+                and m["spec"]
+                and not satisfies(target_ver, m["spec"])
+            ):
                 out.append(f"{name} {info['version']} requires {target_pkg}{m['spec']}")
     return out
 
@@ -409,7 +559,7 @@ def apply_changes(plan) -> list[str]:
         got = lock.get(c["name"], {}).get("version")
         if got != c["to"]:
             why = "; ".join(find_blockers(c["name"], c["to"], lock)) or "see uv lock -v"
-            short.append(f'{c["name"]} stayed at {got} (wanted {c["to"]}). Held back by: {why}')
+            short.append(f"{c['name']} stayed at {got} (wanted {c['to']}). Held back by: {why}")
     return short
 
 
@@ -418,27 +568,61 @@ def cmd_run(cfg: dict, live: bool) -> int:
     summary("## auto-upgrade plan\n" + fence(json.dumps(plan, indent=2)[:6000]))
     for g in plan["git_pinned"]:
         if g["tag_contains_pin"]:
-            open_issue("graduate", f'{g["name"]}-{g["to"]}',
-                       f'{g["name"]} {g["to"]} contains pinned commit {g["rev"][:8]}: drop the git pin',
-                       f'Released v{g["to"]} ([notes](https://github.com/{g["repo"]}/releases/tag/v{g["to"]})) contains the commit '
-                       "this repo pins via a git source or constraint. Remove the git pin and re-lock. The bot never edits git pins.", live)
+            open_issue(
+                "graduate",
+                f"{g['name']}-{g['to']}",
+                f"{g['name']} {g['to']} contains pinned commit {g['rev'][:8]}: drop the git pin",
+                f"Released v{g['to']} ([notes](https://github.com/{g['repo']}/releases/tag/v{g['to']})) contains the commit "
+                "this repo pins via a git source or constraint. Remove the git pin and re-lock. The bot never edits git pins.",
+                live,
+            )
     for b in plan["blocked"]:
-        open_issue("blocked", f'{b["name"]}-{b["to"]}', f'{b["name"]} {b["to"]} is outside the declared specifier',
-                   f'Specifiers {b["specs"]} reject {b["to"]} and allow_cap_bump=false.', live)
+        open_issue(
+            "blocked",
+            f"{b['name']}-{b['to']}",
+            f"{b['name']} {b['to']} is outside the declared specifier",
+            f"Specifiers {b['specs']} reject {b['to']} and allow_cap_bump=false.",
+            live,
+        )
     if not plan["has_work"]:
         summary("Nothing to upgrade.")
         return 0
 
     base = cfg["base"]
-    open_prs = gh_json(["pr", "list", "--head", BRANCH, "--state", "open", "--json", "number,body,isDraft"], default=[]) or []
+    open_prs = (
+        gh_json(
+            ["pr", "list", "--head", BRANCH, "--state", "open", "--json", "number,body,isDraft"],
+            default=[],
+        )
+        or []
+    )
     pr = open_prs[0] if open_prs else None
     marker = f"auto-upgrade:targets={plan['hash']}"
     if pr and marker in (pr["body"] or ""):
         summary(f"Dedup: open PR #{pr['number']} already targets {plan['hash']}.")
         return 0
-    closed = gh_json(["pr", "list", "--head", BRANCH, "--state", "closed", "--json", "number,body,mergedAt", "-L", "30"], default=[]) or []
+    closed = (
+        gh_json(
+            [
+                "pr",
+                "list",
+                "--head",
+                BRANCH,
+                "--state",
+                "closed",
+                "--json",
+                "number,body,mergedAt",
+                "-L",
+                "30",
+            ],
+            default=[],
+        )
+        or []
+    )
     if any(marker in (c["body"] or "") and not c["mergedAt"] for c in closed):
-        summary(f"Dedup: a PR for targets {plan['hash']} was closed unmerged; honouring the rejection.")
+        summary(
+            f"Dedup: a PR for targets {plan['hash']} was closed unmerged; honouring the rejection."
+        )
         return 0
 
     run(["git", "fetch", "origin", base])
@@ -447,21 +631,33 @@ def cmd_run(cfg: dict, live: bool) -> int:
     try:
         short = apply_changes(plan)
     except RuntimeError as exc:
-        open_issue("lock-failed", plan["hash"], f"cannot lock upstream upgrade {plan['hash']}",
-                   f"{code('uv lock')} failed:\n\n" + fence(str(exc)[-3000:]), live)
+        open_issue(
+            "lock-failed",
+            plan["hash"],
+            f"cannot lock upstream upgrade {plan['hash']}",
+            f"{code('uv lock')} failed:\n\n" + fence(str(exc)[-3000:]),
+            live,
+        )
         return 1
     if short:
-        open_issue("lock-partial", plan["hash"], f"resolver held back upstream upgrade {plan['hash']}",
-                   f"After {code('uv lock')} these did not reach the target (another released package pins them back). "
-                   "The bot will retry on every run and PR as soon as a release unblocks it:\n\n"
-                   + "\n".join(f"- {s}" for s in short), live)
+        open_issue(
+            "lock-partial",
+            plan["hash"],
+            f"resolver held back upstream upgrade {plan['hash']}",
+            f"After {code('uv lock')} these did not reach the target (another released package pins them back). "
+            "The bot will retry on every run and PR as soon as a release unblocks it:\n\n"
+            + "\n".join(f"- {s}" for s in short),
+            live,
+        )
         return 1
 
     gates = run_gates(cfg)
     green = is_green(gates)
     summary(f"gates: {'GREEN' if green else 'RED'}; live={live}")
     if not live:
-        summary("Dry run: no commit, push, PR or issue.\n\n" + run(["git", "diff", "--stat"]).stdout)
+        summary(
+            "Dry run: no commit, push, PR or issue.\n\n" + run(["git", "diff", "--stat"]).stdout
+        )
         return 0
 
     body = pr_body(cfg, plan, gates)
@@ -473,7 +669,16 @@ def cmd_run(cfg: dict, live: bool) -> int:
     Path(".auto-upgrade-body.md").write_text(body)
     if pr:
         n = str(pr["number"])
-        edit = ["gh", "pr", "edit", n, "--title", title(plan), "--body-file", ".auto-upgrade-body.md"]
+        edit = [
+            "gh",
+            "pr",
+            "edit",
+            n,
+            "--title",
+            title(plan),
+            "--body-file",
+            ".auto-upgrade-body.md",
+        ]
         for lab in labels:
             edit += ["--add-label", lab]
         run(edit)
@@ -481,11 +686,31 @@ def cmd_run(cfg: dict, live: bool) -> int:
             run(["gh", "pr", "edit", n, "--remove-label", "auto-upgrade:red"], check=False)
         if not pr["isDraft"]:
             run(["gh", "pr", "ready", n, "--undo"], check=False)
-        run(["gh", "pr", "comment", n, "--body",
-             f"Targets changed to {code(plan['hash'])}; bot-owned branch force-updated, PR returned to draft for re-review."])
+        run(
+            [
+                "gh",
+                "pr",
+                "comment",
+                n,
+                "--body",
+                f"Targets changed to {code(plan['hash'])}; bot-owned branch force-updated, PR returned to draft for re-review.",
+            ]
+        )
     else:
-        create = ["gh", "pr", "create", "--draft", "--base", base, "--head", BRANCH, "--title", title(plan),
-                  "--body-file", ".auto-upgrade-body.md"]
+        create = [
+            "gh",
+            "pr",
+            "create",
+            "--draft",
+            "--base",
+            base,
+            "--head",
+            BRANCH,
+            "--title",
+            title(plan),
+            "--body-file",
+            ".auto-upgrade-body.md",
+        ]
         for lab in labels:
             create += ["--label", lab]
         run(create)
