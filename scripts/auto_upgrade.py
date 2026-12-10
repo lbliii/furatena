@@ -649,7 +649,7 @@ def cmd_run(cfg: dict, live: bool) -> int:
             + "\n".join(f"- {s}" for s in short),
             live,
         )
-        return 1
+        return 0  # held back by a released package is an expected state, reported via the issue; not a failed run
 
     gates = run_gates(cfg)
     green = is_green(gates)
