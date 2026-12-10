@@ -122,3 +122,15 @@ backpressure.
 - [Release and incident runbook](docs/RELEASING.md)
 - [CI lanes](docs/CI.md)
 - [Roadmap](docs/ROADMAP.md)
+
+## Auto-upgrade bot (upstream stack)
+
+A scheduled workflow (.github/workflows/auto-upgrade.yml, engine scripts/auto_upgrade.py, config .github/auto-upgrade.toml) polls PyPI for new releases of kida-templates, bengal-chirp, bengal-pounce and milo-cli and keeps ONE rolling draft PR (branch auto-upgrade/upstream-stack, label needs-approval). It never merges, tags or publishes. Design notes live in the studio box under code-factory/auto-upgrade/SPEC.md.
+
+**Kill switch (fail-closed, three levels):**
+1. **Global:** set "enabled": false in auto-upgrade/enabled.json in the public repo lbliii/lbliii (unreadable or missing also means stop). "live": false keeps dry runs only.
+2. **Per repo:** repo variable AUTO_UPGRADE_ENABLED must be exactly true to run at all, and AUTO_UPGRADE_LIVE must be exactly true for any write (push, PR, issue). Unset means off. Stop with: gh variable set AUTO_UPGRADE_ENABLED --body false -R lbliii/<repo>
+3. **Hard:** gh workflow disable auto-upgrade.yml -R lbliii/<repo>, or suspend the GitHub App (kills all writes).
+
+Rehearse any time with: gh workflow run auto-upgrade.yml -R lbliii/<repo> -f dry_run=true
+
