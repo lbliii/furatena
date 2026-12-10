@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.14.*"
 
 [[package]]
@@ -488,11 +488,11 @@ wheels = [
 
 [[package]]
 name = "kida-templates"
-version = "0.12.0"
+version = "0.13.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/97/e8/726ec799566935572778b068921614e76151a685a8feb3f2f4e316a8ecbd/kida_templates-0.12.0.tar.gz", hash = "sha256:e784e0fbc7fc35c343c0d75f680e0af263ba06ae5f99a1ac372637036f56db57", size = 680371, upload-time = "2026-07-13T16:54:31.657Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/16/56/e7b78b7303ddb4bbcd5f7ae1420fe6e8301d4a0be25ba810d1a0b154bc19/kida_templates-0.13.1.tar.gz", hash = "sha256:ddaf920445311bf273a22bd90fcc1279fb7ac7e6b976109d3bee2a6574982943", size = 747217, upload-time = "2026-12-10T21:24:35.914Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a4/41/6676a8e92d82f60dea62a527e9e0530ca2cf370bf9fe213f5f4263c290f7/kida_templates-0.12.0-py3-none-any.whl", hash = "sha256:75a87dd444d4d08aa9b5b51f78c2ed3576a71b85192ed56b97ce22ed7a23a6e4", size = 455794, upload-time = "2026-07-13T16:54:29.935Z" },
+    { url = "https://files.pythonhosted.org/packages/a8/58/25be9dc776ef5a709ad7a551a6781b40cbd51043e9ef8d78c998adf16e30/kida_templates-0.13.1-py3-none-any.whl", hash = "sha256:af841d7c92aab73abade2670268b879197affdc3db51dd468de84684e19b73d0", size = 488487, upload-time = "2026-12-10T21:24:34.451Z" },
 ]
 
 [[package]]
@@ -527,14 +527,14 @@ wheels = [
 
 [[package]]
 name = "milo-cli"
-version = "0.4.3"
+version = "0.4.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "kida-templates" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/06/5d/07eb59bd0264a274bca03d814efe5f1b45e25d63c64185e7e1e254697997/milo_cli-0.4.3.tar.gz", hash = "sha256:e570da76f55175f613ebb943cb88a1c09e1c7e2cb7f47ecce494be334208b85c", size = 302701, upload-time = "2026-07-13T17:46:32.375Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/12/a0/e4a26e9b3c56baa68610c6944affe6c65ab753c123b641eb151ccd6ce9cf/milo_cli-0.4.4.tar.gz", hash = "sha256:240776fe34b678bfc0a83379c1fda8be5a2d61344bda9f0e626101b27b96b545", size = 299126, upload-time = "2026-12-10T21:22:13.37Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/ba/c776540be97ea91602c9b2fb571533a01dd334837a89eb6871ac4a671f22/milo_cli-0.4.3-py3-none-any.whl", hash = "sha256:3c25e8422fe8bff928791bc823a2714af39f0382b545b24ad318f2a900afc3db", size = 173556, upload-time = "2026-07-13T17:46:30.82Z" },
+    { url = "https://files.pythonhosted.org/packages/89/d0/f4fa698cbd450060b78045094069b8ac58ab3b913c14a256f02fd199f99a/milo_cli-0.4.4-py3-none-any.whl", hash = "sha256:8976a620b1013c1e2fa9970f574247036cb1ec5c47e0ebedf440a53d40c2462a", size = 175146, upload-time = "2026-12-10T21:22:11.825Z" },
 ]
 
 [[package]]
