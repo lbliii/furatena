@@ -8,6 +8,26 @@ coverage_roots = [
   "src/furatena/themes",
 ]
 
+commands = [
+  "`make preflight` checks format, ruff, import boundaries, the internal-import ratchet, and `make ty-ratchet`. It does not run tests.",
+  "`make ci-fast` is the fast lane. Later lanes include `make ci-contract`, `make ci-export`, and `make ci-release`. `make test` is the full suite.",
+  "`uv run python .stewards/project.py --check` and `uv run python .stewards/verify.py --coverage`.",
+]
+
+gotchas = [
+  "Use free-threaded CPython 3.14 with `PYTHON_GIL=0` and install development dependencies through `uv sync --group dev`.",
+  "Add `changelog.d/ISSUE.TYPE.md` for user-, operator-, security-, or documentation-visible changes.",
+  "Generated output under `app/public/`, `app/frozen/`, `app/.preview/`, `pdf-proof/`, `build/`, and `dist/` is not product source.",
+  "Public, draft, private, protected, and archived visibility is a cross-surface contract, not a template preference.",
+  "Do not add noqa, type-ignore, or baseline increases merely to pass a gate.",
+]
+
+pointers = [
+  "Nested maps are generated from `.stewards/manifest.toml`. Pillars, search policy, and stop-and-ask stay there.",
+  "Start at `docs/contributor-factory.md`. Lanes: `docs/CI.md`. Dual IR: `docs/DUAL_IR.md`.",
+  "Explicit review only: `.stewards/PROTOCOL.md`.",
+]
+
 pillars = [
   "Furatena is a hypermedia documentation catalog: one content graph serves live Chirp views, frozen catalogs, static exports, PDF, search, DCP, CLI, and agent surfaces.",
   "The dual-IR pipeline preserves source meaning separately from rendered HTML; adapters normalize formats before rendering and generated artifacts retain provenance.",
@@ -560,6 +580,7 @@ point_of_view = "Keep repository checks, builds, benchmarks, release helpers, pr
 guardrails = [
   "Scripts fail closed on contract drift, name the file or surface to fix, and avoid hidden network, credential, or destructive side effects.",
   "Baselines and generated outputs have explicit check/update modes; update modes never run accidentally in CI.",
+  "Private cross-package imports and private sibling-package imports stay inside scripts/internal_import_baseline.json and scripts/dependency_import_baseline.json.",
 ]
 owns.code = ["scripts/"]
 owns.tests = ["tests/test_ty_diagnostic_ratchet.py", "tests/test_core_coverage_policy.py", "tests/test_verify_live_artifacts.py"]
@@ -641,7 +662,7 @@ id = "root-dual-ir"
 steward = "root"
 statement = "Content IR remains the semantic source of truth while HTML IR remains a render artifact used only where presentation requires it."
 severity = "P0"
-verification = "manual"
+verification = "none"
 evidence_file = "docs/DUAL_IR.md"
 anchor = "## Target architecture"
 
