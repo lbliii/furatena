@@ -1,0 +1,111 @@
+# Installed as .github/workflows/auto-upgrade.yml in lbliii/furatena and lbliii/sunwell.
+# DRAFT - NOT ACTIVE. Nothing happens until AUTO_UPGRADE_ENABLED=true is set on the repo AND the
+# global flag file says enabled. Writes (push / PR / issue) additionally need AUTO_UPGRADE_LIVE=true.
+#
+# Never merges, tags, publishes, enables auto-merge, or touches workflows/settings.
+# Opens at most ONE rolling draft PR (branch auto-upgrade/upstream-stack, label needs-approval).
+name: Auto-upgrade upstream stack
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"          # poll PyPI every 3 hours (safety net; also the only trigger in phase 1)
+  repository_dispatch:
+    types: [upstream-release]        # phase 2: sent by kida/chirp/pounce/milo-cli after PyPI publish
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Rehearsal: lock + run gates, but no commit, push, PR or issue"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read                     # the default token never writes; writes use the GitHub App token below
+
+concurrency:
+  group: auto-upgrade                # one run at a time per repo; later runs queue instead of racing
+  cancel-in-progress: false
+
+env:
+  GLOBAL_FLAG_URL: https://raw.githubusercontent.com/lbliii/lbliii/main/auto-upgrade/enabled.json
+
+jobs:
+  upgrade:
+    if: startsWith(github.repository, 'lbliii/')    # forks never run this
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # ---- kill switches: fail CLOSED on any doubt ------------------------------------------
+      - name: Kill-switch gate
+        id: gate
+        env:
+          REPO_ENABLED: ${{ vars.AUTO_UPGRADE_ENABLED }}
+          REPO_LIVE: ${{ vars.AUTO_UPGRADE_LIVE }}
+          DISPATCH_DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          out = open(os.environ["GITHUB_OUTPUT"], "a")
+          def finish(run, live, why):
+              print(f"gate: run={run} live={live} ({why})")
+              out.write(f"run={str(run).lower()}\nlive={str(live).lower()}\n")
+              out.flush()
+              raise SystemExit(0)
+          if os.environ["REPO_ENABLED"] != "true":
+              finish(False, False, "repo variable AUTO_UPGRADE_ENABLED is not 'true'")
+          try:
+              req = urllib.request.Request(os.environ["GLOBAL_FLAG_URL"], headers={"Cache-Control": "no-cache"})
+              flag = json.load(urllib.request.urlopen(req, timeout=20))
+          except Exception as exc:
+              finish(False, False, f"global flag unreadable, failing closed: {exc}")
+          repo = flag.get("repos", {}).get(os.environ["REPO_NAME"], {})
+          if flag.get("enabled") is not True or repo.get("enabled") is False:
+              finish(False, False, "global flag (or this repo's entry) disables auto-upgrade")
+          live = (flag.get("live") is True and repo.get("live") is not False
+                  and os.environ["REPO_LIVE"] == "true" and os.environ["DISPATCH_DRY"] != "true")
+          finish(True, live, "enabled" + ("" if live else "; DRY RUN (no writes)"))
+          PY
+
+      # ---- least-privilege write token, scoped to THIS repo only ----------------------------
+      - name: Mint GitHub App token
+        id: app
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.live == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0 (SHA verified 2026-12-10)
+        with:
+          app-id: ${{ vars.AUTO_UPGRADE_APP_ID }}
+          private-key: ${{ secrets.AUTO_UPGRADE_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write          # push the bot-owned branch auto-upgrade/upstream-stack
+          permission-pull-requests: write     # draft PR + labels
+          permission-issues: write            # failure issues + labels
+
+      - name: Check out source
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          token: ${{ steps.app.outputs.token || github.token }}
+          persist-credentials: ${{ steps.gate.outputs.live == 'true' }}
+
+      - name: Install uv
+        if: steps.gate.outputs.run == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.7
+
+      - name: Install Python from .python-version
+        if: steps.gate.outputs.run == 'true'
+        run: uv python install
+
+      - name: Plan, gate, and (only when live) open or refresh the draft PR
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          AUTO_UPGRADE_LIVE: ${{ steps.gate.outputs.live }}
+          EXPECT_PACKAGE: ${{ github.event.client_payload.package }}   # hint only; PyPI stays the source of truth
+          EXPECT_VERSION: ${{ github.event.client_payload.version }}
+          GIT_AUTHOR_NAME: auto-upgrade[bot]
+          GIT_AUTHOR_EMAIL: auto-upgrade-bot@users.noreply.github.com
+          GIT_COMMITTER_NAME: auto-upgrade[bot]
+          GIT_COMMITTER_EMAIL: auto-upgrade-bot@users.noreply.github.com
+        run: python3 scripts/auto_upgrade.py run

@@ -1,0 +1,21 @@
+# Installed as .github/auto-upgrade.toml in lbliii/furatena.  DRAFT - NOT ACTIVE.
+base = "main"
+sync = "uv sync --locked --group dev"
+min_release_age_minutes = 60      # ignore releases younger than this (PyPI propagation, fast yanks)
+allow_cap_bump = true             # may rewrite a pin or upper bound; the PR is flagged when it does
+
+# Gate order: make preflight when the Makefile has it, otherwise the fallback.
+# make preflight exists on main since #662 (37f0269); the fallback only matters if it is ever removed.
+preflight = ["make preflight"]
+preflight_fallback = ["make ci-fast"]
+
+# Cheap pre-signal borrowed from kida's downstream-canaries job (same tests, released kida instead of kida main).
+extra_checks = [
+  "PYTHON_GIL=0 uv run --no-sync pytest tests/test_kida_component_seams.py tests/test_builtin_layouts.py -q",
+]
+
+# Shown in every PR body. Verified: private-image.yml runs on push to main with pyproject.toml and uv.lock in its paths filter.
+merge_warning = "Merging this to main triggers private-image.yml (pyproject.toml and uv.lock are in its paths filter), which builds a candidate image and pushes it to the private ghcr.io registry. Confirm that is acceptable before merging."
+
+[env]
+PYTHON_GIL = "0"
