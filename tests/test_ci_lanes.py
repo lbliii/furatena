@@ -28,6 +28,7 @@ def test_ci_lanes_use_shared_project_commands() -> None:
     assert "format-check:" in makefile
     assert "$(UV_RUN) ruff format --check ." in makefile
     assert "ci-fast: format-check" in makefile
+    assert "preflight: format-check" in makefile
     assert "$(UV_RUN) ruff check src tests app" in makefile
     assert "$(UV_RUN) fura check" in makefile
     assert "$(COVERAGE) run --branch" in makefile
@@ -138,6 +139,9 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
     for lane in ("fast", "contract", "public-safety"):
         assert "if" not in jobs[lane]
     assert jobs["contract"]["needs"] == jobs["public-safety"]["needs"] == "fast"
+    fast_runs = [step.get("run") for step in jobs["fast"]["steps"] if "run" in step]
+    assert "uv run python scripts/check_dependency_imports.py" in fast_runs
+    assert "uv run python scripts/check_internal_imports.py" in fast_runs
     assert jobs["fast"]["outputs"] == {"plan": "${{ steps.scope.outputs.plan }}"}
     scope = next(step for step in jobs["fast"]["steps"] if step.get("id") == "scope")
     assert scope["run"] == "python scripts/ci_event_plan.py"

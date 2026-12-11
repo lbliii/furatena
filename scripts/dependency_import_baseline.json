@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "findings": [
+    {
+      "path": "src/furatena/catalog/static_export.py",
+      "symbol": "chirp.data.database._db_var",
+      "count": 1
+    },
+    {
+      "path": "src/furatena/cli/commands/check.py",
+      "symbol": "chirp.cli._resolve.resolve_app",
+      "count": 1
+    }
+  ]
+}

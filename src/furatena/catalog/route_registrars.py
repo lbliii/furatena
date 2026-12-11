@@ -9,6 +9,7 @@ import os
 import signal
 import threading
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from chirp import (
@@ -26,6 +27,18 @@ from chirp import (
 from chirp.errors import MethodNotAllowed, NotFound, PayloadTooLarge
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog.author_review import (
+    PREVIEW_AUTH_REALM,
+    AuthorReviewError,
+    ReviewDiagnostic,
+    ReviewReceipt,
+    ReviewSubmission,
+    current_preview_document,
+    presented_preview_token,
+    render_submitted_body,
+    stale_preview_document,
+    unconfigured_review_receipt,
+)
 from furatena.catalog.build_identity import deployed_build_identity
 from furatena.catalog.catalog_shards import catalog_shard_path, is_safe_mount_id
 from furatena.catalog.channel_manifest import channel_manifest
@@ -673,6 +686,129 @@ def register_author_routes(docs: Any, app: App) -> None:
         if result.ok and node is not None:
             return Page.mounted("views/author_studio.html", **ctx)
         return _json_response({"ok": False, "data": result.to_dict()}, status=status)
+
+    @app.route(
+        "/docs/_author/studio/review",
+        methods=["POST"],
+        referenced=True,
+        template="views/author_studio.html",
+    )
+    async def author_studio_review(request: Request):
+        if not self._is_author_mode():
+            return _json_response(
+                {"ok": False, "error": "author studio review is available only in author mode"},
+                status=404,
+            )
+        self._ensure_catalog()
+        form = await request.form()
+        slug = str(form.get("slug") or "").strip().strip("/")
+        expected_revision = str(form.get("source_revision") or "").strip()
+        node = self.catalog.get_by_slug(slug) if slug else None
+        if node is None:
+            raise NotFound("Save a catalog page before submitting it for review.")
+        denied = self._browser_node_denial(node, "submit_review")
+        if denied is not None:
+            return denied
+        service = self.author_review
+        if service is None:
+            return _studio_review_response(
+                self,
+                request,
+                node,
+                unconfigured_review_receipt(expected_revision),
+            )
+        source_info = self._author_source_info(node)
+        source_path = str(getattr(node, "source_path", "") or "").replace("\\", "/").lstrip("/")
+        try:
+            source_text = Path(str(source_info["path"])).read_text(encoding="utf-8")
+        except OSError:
+            return _studio_review_response(
+                self,
+                request,
+                node,
+                ReviewReceipt(
+                    ok=False,
+                    repository="",
+                    base_ref="",
+                    pull_number=None,
+                    source_revision=expected_revision,
+                    preview_url="",
+                    preview_status="absent",
+                    preview_token="",
+                    review_required=True,
+                    opened_remotely=False,
+                    state="open",
+                    merged=False,
+                    failure="rejected",
+                    diagnostics=(
+                        ReviewDiagnostic(
+                            severity="error",
+                            message="The saved page could not be read for review.",
+                            rule_id="fura.studio_review.rejected",
+                            next_action="Save the page in Studio, then submit that revision.",
+                        ),
+                    ),
+                ),
+            )
+        receipt = service.submit(
+            ReviewSubmission(
+                repository=service.target.repository,
+                base_ref=service.target.base_ref,
+                source_key=f"{node.mount}/{source_path}",
+                slug=slug,
+                source_revision=expected_revision,
+                source_text=source_text,
+                actor=self._browser_author_subject().actor,
+            )
+        )
+        return _studio_review_response(self, request, node, receipt)
+
+    @app.route(
+        "/docs/_review/{pull_number}/{revision_hex}",
+        referenced=True,
+    )
+    def author_review_preview(request: Request, pull_number: str, revision_hex: str):
+        service = self.author_review
+        if service is None or not pull_number.isdigit() or not revision_hex:
+            raise NotFound("The protected preview for this review revision was not found.")
+        read = service.read_preview(
+            int(pull_number),
+            revision_hex,
+            token=presented_preview_token(request.headers.get("authorization")),
+        )
+        if read.status == "absent":
+            raise NotFound("The protected preview for this review revision was not found.")
+        if read.status == "unauthorized":
+            response = Response(
+                "Pull-request preview authentication required.\n",
+                status=401,
+                content_type="text/plain; charset=utf-8",
+            ).with_header("WWW-Authenticate", PREVIEW_AUTH_REALM)
+            return _with_preview_headers(response, status="unauthorized", revision="")
+        if read.status == "invalid":
+            body = stale_preview_document(
+                pull_number=int(pull_number),
+                requested=read.requested_revision,
+                current=read.current_revision,
+            )
+            response = Response(body, status=410, content_type="text/html; charset=utf-8")
+            return _with_preview_headers(response, status="invalid", revision=read.current_revision)
+        try:
+            rendered = render_submitted_body(read.source_text)
+        except AuthorReviewError as error:
+            response = Response(
+                f"{error}\n",
+                status=422,
+                content_type="text/plain; charset=utf-8",
+            )
+            return _with_preview_headers(response, status="invalid", revision=read.current_revision)
+        body = current_preview_document(
+            pull_number=int(pull_number),
+            revision=read.current_revision,
+            body_html=rendered,
+        )
+        response = Response(body, content_type="text/html; charset=utf-8")
+        return _with_preview_headers(response, status="current", revision=read.current_revision)
 
     @app.route("/docs/_author/page.json")
     def author_page_status(request: Request):
@@ -1681,6 +1817,30 @@ def register_catalog_routes(docs: Any, app: App) -> None:
 
         body = route_manifest_payload(app, catalog=self.catalog)
         return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+
+
+def _studio_review_response(docs: Any, request: Request, node: Any, receipt: ReviewReceipt):
+    status = 200 if receipt.ok else 409 if receipt.failure == "conflict" else 422
+    ctx = docs._author_studio_context(request, node=node, review_receipt=receipt)
+    if request.is_htmx:
+        fragment = Fragment("views/author_studio.html", "author_studio_workspace", **ctx)
+        if docs.htmx_preview_version == HTMX4_STABLE_VERSION:
+            return fragment, status
+        return fragment
+    if receipt.ok:
+        return Page.mounted("views/author_studio.html", **ctx)
+    return _json_response({"ok": False, "data": receipt.to_dict()}, status=status)
+
+
+def _with_preview_headers(response: Response, *, status: str, revision: str) -> Response:
+    secured = (
+        response.with_header("Cache-Control", "private, no-store")
+        .with_header("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet")
+        .with_header("X-Furatena-Preview-Status", status)
+    )
+    if revision:
+        return secured.with_header("X-Furatena-Preview-Revision", revision)
+    return secured
 
 
 def og_image(name: str) -> Response:

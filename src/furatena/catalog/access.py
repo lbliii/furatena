@@ -73,6 +73,7 @@ _AUTHOR_OPERATION_PERMISSION = {
     "unpublish": AccessPermission.PUBLISH,
     "archive": AccessPermission.ADMINISTER,
     "inspect_publication_impact": AccessPermission.PUBLISH,
+    "submit_review": AccessPermission.AUTHOR,
 }
 
 

@@ -53,6 +53,9 @@ def _assert_varies_on_htmx_request(response: Response) -> None:
 
 def test_preview_selector_accepts_exact_pins(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
+    assert resolve_htmx_preview() == HTMX4_STABLE_VERSION == "4.0.2"
+
+    monkeypatch.setenv("FURA_HTMX_PREVIEW", HTMX2_VERSION)
     assert resolve_htmx_preview() is None
 
     monkeypatch.setenv("FURA_HTMX_PREVIEW", HTMX4_PREVIEW_VERSION)
@@ -122,7 +125,7 @@ def test_preview_selects_only_the_pinned_bundle(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_stable_legacy_core_serves_pinned_assets(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
+    monkeypatch.setenv("FURA_HTMX_PREVIEW", HTMX2_VERSION)
     docs = DocsApp.from_paths(APP_ROOT / "docs.yaml", repo_root=REPO, autodoc=False)
     client = TestClient(docs.create_app())
     assets = {
@@ -158,7 +161,8 @@ def test_htmx4_stable_candidate_serves_pin_and_request_shapes(
     files = _versioned_htmx_files(HTMX4_STABLE_VERSION)
     packaged = {name: (Path(vendor_dir()) / name).read_bytes() for name in files.values()}
     policy = (
-        '{"noSwap":[204,304,"5xx"],"defaultTimeout":60000,"compat":{"swapErrorResponseCodes":true}}'
+        '{"noSwap":[204,304,"5xx"],"defaultTimeout":60000,'
+        '"compat":{"swapErrorResponseCodes":true,"suppressInheritanceLogs":true}}'
     )
 
     async def check() -> None:

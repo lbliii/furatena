@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the locked, published stack and the self-hosted htmx 4.0.2 opt-in.
+# Verify the locked, published stack and the self-hosted htmx 4.0.2 default.
 set -euo pipefail
 
 repo=$(git rev-parse --show-toplevel)
