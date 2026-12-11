@@ -1,6 +1,6 @@
 # Competitive research: developer documentation platforms
 
-Research snapshot: **2026-07-13**.
+Research snapshot: **2026-07-13**. The [feature inventory](feature-inventory/README.md) records the later capability assessment. The [product roadmap](ROADMAP.md#build-order) gives the current build order.
 
 > **Implementation note (2026-07-14):** The state audit below is a dated
 > baseline and intentionally does not count unmerged work. The
