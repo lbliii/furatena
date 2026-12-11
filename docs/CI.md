@@ -24,6 +24,11 @@ The lanes are intentionally independent so CI jobs can run in parallel and
 retain a clear failure owner. `make test` remains the full pytest suite and is
 the final local fallback when a change crosses multiple surfaces.
 
+`make preflight` is the cheap local gate: Ruff format, Ruff lint, `make ty-ratchet`,
+the sibling-package import boundary, and the internal-import ratchet. It does not
+run tests. The fast GitHub job still runs `make ci-fast`, then the two import gates.
+`make ci-fast` itself is unchanged.
+
 The contract lane also runs `fura docs-reference --check`. Parser, default,
 configuration, or environment drift fails until the generated CLI/configuration
 reference is refreshed and reviewed with the implementation change.
@@ -302,10 +307,14 @@ The [first push](https://github.com/lbliii/furatena/actions/runs/47579173130)
 was cancelled 17 seconds after the replacement run was created. Converting
 the replacement PR to draft cancelled its [second push](https://github.com/lbliii/furatena/actions/runs/47579203795)
 within 16 seconds. Its [draft run](https://github.com/lbliii/furatena/actions/runs/47579288694)
-selected the three ordinary jobs and skipped heavy proof. The public repo's
-Actions policy currently prevents the separate preview reporter from
-starting on `pull_request_target`. Runtime confirmation of its preview
-removal remains pending. [GitHub startup diagnostic](https://github.com/lbliii/furatena/actions/runs/47576721070)
+selected the three ordinary jobs and skipped heavy proof. In that December 5
+sample, GitHub's default public-repository policy blocked the preview reporter
+before any job started. [GitHub startup diagnostic](https://github.com/lbliii/furatena/actions/runs/47576721070)
+
+On December 6, a repository Actions policy enabled `pull_request_target` for
+`.github/workflows/preview-report.yml`. Its allowlist also includes the reporter's
+existing `repository_dispatch` and `workflow_dispatch` events. The privileged
+jobs run trusted default-branch code. [Reporter policy and verification](GITHUB_PREVIEW_REPORTING.md#when-the-reporter-fails-before-any-job-starts)
 
 **Rollback:** Revert the workflow commits on `.github/workflows/pages.yml`,
 `.github/workflows/private-image.yml`, `.github/workflows/pr-image-proof.yml`,

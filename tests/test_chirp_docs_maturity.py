@@ -42,10 +42,12 @@ class TestMaturityAssets:
         document = parse_html(html)
         body = document.find(".//body")
         assert body is not None
-        assert "preload" in [item.strip() for item in body.get("hx-ext", "").split(",")]
+        assert "preload" not in [item.strip() for item in body.get("hx-ext", "").split(",")]
         script_sources = {script.get("src") for script in document.iter("script")}
-        assert "/docs-vendor/htmx.min.js?v=2.0.10" in script_sources
-        assert "/docs-vendor/htmx-ext-preload.js?v=2.1.2" in script_sources
+        assert "/docs-vendor/htmx-4.0.2.min.js" in script_sources
+        assert "/docs-vendor/hx-preload-4.0.2.min.js" in script_sources
+        assert "/docs-vendor/htmx.min.js?v=2.0.10" not in script_sources
+        assert 'hx-preload="mouseover"' in html
         assert "unpkg.com" not in html
 
     def test_vendor_scripts_are_served(self, docs_client) -> None:

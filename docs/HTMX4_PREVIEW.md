@@ -18,8 +18,9 @@ The beta5 evaluation used this selector:
 FURA_HTMX_PREVIEW=4.0.0-beta5 make ci-browser-htmx4-preview
 ```
 
-Unset the variable to use the vendored htmx 2.0.10 bundle. The current
-[htmx 4.0.2 guide](HTMX4_CANDIDATE.md) describes the other supported opt-in.
+The current default is htmx 4.0.2. Set `FURA_HTMX_PREVIEW=2.0.10` to use the
+vendored htmx 2.0.10 bundle. The current
+[htmx 4.0.2 guide](HTMX4_CANDIDATE.md) describes that default and the rollback.
 
 The preview uses Chirp's `4-preview` provisioning tier and mirrors its exact
 beta5 core, htmx-2-compat, and SSE hashes locally. Furatena adds the matching
@@ -79,5 +80,5 @@ Promotion requires all of the following:
 4. The stable 2.x asset and declared managed baseline agree.
 5. The dedicated preview lane passes without compatibility-only event names.
 
-Until then, keep beta5 opt-in, leave GET/browser defaults unchanged, and roll
-back by unsetting `FURA_HTMX_PREVIEW`.
+This report records the beta5 evaluation. The shipped default is now htmx
+4.0.2. Roll back to htmx 2.0.10 with `FURA_HTMX_PREVIEW=2.0.10`.

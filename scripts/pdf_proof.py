@@ -334,11 +334,19 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                 _begin_print_probe(page)
                 link = page.locator('article a[href="/docs/"]').first
                 if boosted:
-                    page.evaluate("""document.addEventListener('htmx:configRequest', event => {
-                        if (event.detail.path === '/docs/') {
-                            window.printProbe.request = event.detail.headers['HX-Request'];
+                    page.evaluate("""(() => {
+                        function recordPrintRequest(event) {
+                            const detail = event.detail || {};
+                            const request = (detail.ctx && detail.ctx.request) || {};
+                            const headers = detail.headers || request.headers || {};
+                            const path = detail.path || request.path || request.action || "";
+                            if (path === '/docs/' || String(path).endsWith('/docs/')) {
+                                window.printProbe.request = headers['HX-Request'] || headers['hx-request'];
+                            }
                         }
-                    })""")
+                        document.addEventListener('htmx:configRequest', recordPrintRequest);
+                        document.addEventListener('htmx:config:request', recordPrintRequest);
+                    })()""")
                     link.evaluate("a => { setTimeout(() => a.click(), 0); }")
                     page.wait_for_function("!window.printProbe.article.isConnected")
                     assert page.evaluate("window.printProbe.request") == "true"

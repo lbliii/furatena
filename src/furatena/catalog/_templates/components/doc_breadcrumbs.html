@@ -2,8 +2,8 @@
 <nav aria-label="Breadcrumb" class="fura-breadcrumbs">
   <ol class="chirpui-breadcrumbs__list">
     {% for item in items %}
-    <li class="chirpui-breadcrumbs__item">
-      {% if item.get("href") %}
+    <li class="chirpui-breadcrumbs__item{% if loop.last and not loop.first %} visually-hidden{% end %}">
+      {% if item.get("href") and (not loop.last or loop.first) %}
       <a href="{{ item.href }}" class="chirpui-breadcrumbs__link"{% if loop.last %} aria-current="page"{% end %}{{ route_link_attrs(item.href) | html_attrs }}>{{ item.label }}</a>
       {% else %}
       <span class="chirpui-breadcrumbs__current"{% if loop.last %} aria-current="page"{% end %}>{{ item.label }}</span>

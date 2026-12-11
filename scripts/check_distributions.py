@@ -154,13 +154,18 @@ for identity in ("docs", "vanilla"):
 """
 
 
+def _preview_pin() -> str:
+    return os.environ.get("FURA_HTMX_PREVIEW", "").strip()
+
+
 def _smoke_vendor_files() -> tuple[str, ...]:
-    pin = os.environ.get("FURA_HTMX_PREVIEW")
-    if pin:
-        return tuple(
-            f"{role}-{pin}.min.js" for role in ("htmx", "htmx-2-compat", "hx-sse", "hx-preload")
-        )
-    return ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js")
+    pin = _preview_pin()
+    if pin == "2.0.10":
+        return ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js")
+    selected = pin or "4.0.2"
+    return tuple(
+        f"{role}-{selected}.min.js" for role in ("htmx", "htmx-2-compat", "hx-sse", "hx-preload")
+    )
 
 
 def _live_smoke_code() -> str:
@@ -228,7 +233,7 @@ async def check():
     vendor = files("furatena.catalog") / "vendor"
     for name in VENDOR_FILES:
         route = "/docs-vendor/" + name
-        ending = '"' if os.environ.get("FURA_HTMX_PREVIEW") else "?v="
+        ending = "?v=" if os.environ.get("FURA_HTMX_PREVIEW", "").strip() == "2.0.10" else '"'
         assert document.count('src="' + route + ending) == 1, route
         assert await fetch(route) == (vendor / name).read_bytes(), route
 
@@ -283,7 +288,7 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         or (app_root / "public/static/chirpui.css").exists()
     ):
         raise RuntimeError("The native site export included legacy Chirp UI styles.")
-    if os.environ.get("FURA_HTMX_PREVIEW"):
+    if os.environ.get("FURA_HTMX_PREVIEW", "").strip() not in {"", "2.0.10"}:
         for name in _smoke_vendor_files():
             if f'src="/handbook/docs-vendor/{name}"' not in page:
                 raise RuntimeError(f"subpath export did not select {name}")
@@ -387,7 +392,9 @@ def _check_isolated_install(
                 str(app_root),
                 "export",
                 "--base-path",
-                "/handbook" if child_env.get("FURA_HTMX_PREVIEW") else "",
+                "/handbook"
+                if child_env.get("FURA_HTMX_PREVIEW", "").strip() not in {"", "2.0.10"}
+                else "",
                 "--json",
             ],
             cwd=workspace,

@@ -146,6 +146,7 @@ def author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
+    env["FURA_HTMX_PREVIEW"] = "2.0.10"
     env["PYTHONUNBUFFERED"] = "1"
     proc = subprocess.Popen(
         [
@@ -792,12 +793,14 @@ async def test_htmx_cleanup_closes_author_sse_before_the_next_page_stream(
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+@pytest.mark.parametrize("width", [320, 390])
 async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
     browser: Browser,
     author_server: tuple[str, Path],
+    width: int,
 ) -> None:
     base_url, _page_path = author_server
-    viewport = {"width": 390, "height": 844}
+    viewport = {"width": width, "height": 844}
     context = await browser.new_context(viewport=viewport, is_mobile=True)
     page = await context.new_page()
     try:
@@ -827,6 +830,16 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
             read_boxes["actions"]["y"] + read_boxes["actions"]["height"]
         )
         assert read_boxes["article"]["y"] >= read_boxes["chrome"]["y"]
+        assert await chrome.locator("#fura-author-truth-title").inner_text() == "Author"
+        breadcrumb = page.get_by_role("navigation", name="Breadcrumb", exact=True)
+        current = breadcrumb.locator('[aria-current="page"]')
+        assert await current.inner_text() == "Page"
+        assert await breadcrumb.get_by_role("link", name="Page", exact=True).count() == 0
+        assert await breadcrumb.get_by_role("link", name="Home", exact=True).is_visible()
+        workflow_box = await chrome.locator("[data-fura-author-open-workflow]").bounding_box()
+        assert workflow_box is not None
+        for box in (workflow_box, read_boxes["chrome"], read_boxes["article"]):
+            assert box["x"] + box["width"] <= viewport["width"] + 1
 
         await chrome.locator("[data-fura-author-open-workflow]").click()
         await page.wait_for_function(
@@ -865,7 +878,11 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
         assert details_box is not None
         assert read_boxes["actions"]["width"] <= viewport["width"]
         assert chrome_box["width"] <= viewport["width"]
-        assert details_box["width"] <= chrome_box["width"]
+        tray_box = await chrome.locator(".fura-author-tray").bounding_box()
+        assert tray_box is not None
+        assert 0 <= tray_box["x"] <= details_box["x"]
+        assert details_box["x"] + details_box["width"] <= tray_box["x"] + tray_box["width"]
+        assert tray_box["x"] + tray_box["width"] <= viewport["width"]
         assert await page.evaluate("document.documentElement.scrollWidth") <= viewport["width"]
         assert await page.locator("#fura-author-sse").count() == 1
         assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"

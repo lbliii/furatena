@@ -67,3 +67,16 @@ On failure, send `state=failed`; the comment remains the single remediation
 location. On teardown, send `state=removed` (the close event is a fallback),
 which removes active review links from the comment and completes the check
 neutrally.
+
+## When the reporter fails before any job starts
+
+If the run summary says GitHub restricted `pull_request_target`, a repository
+administrator can enable automatic reporting under **Settings → Actions →
+Policies**. Target the exact workflow path `.github/workflows/preview-report.yml`
+and activate an event policy allowing `pull_request_target`,
+`repository_dispatch`, and `workflow_dispatch`. Keep the workflow's default-branch
+checkouts and existing token permissions. [GitHub's event policy guide](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
+
+Verify the next PR close or conversion to draft. The `pull_request_target` run
+should complete the scope and report jobs, skip the Railway job, and update
+the PR's marker comment and head check to `removed` (neutral).

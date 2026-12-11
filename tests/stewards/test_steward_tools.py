@@ -56,17 +56,27 @@ verification = "none"
     assert "STALE maps" in result.stdout
 
 
-def test_generated_root_exposes_commands_and_search_contracts() -> None:
+def test_generated_maps_keep_commands_and_line_budgets() -> None:
     root_map = (PROJECT / "AGENTS.md").read_text(encoding="utf-8")
+    manifest = (PROJECT / ".stewards" / "manifest.toml").read_text(encoding="utf-8")
 
+    assert len(root_map.splitlines()) <= 40
     assert "Do not open `.stewards/PROTOCOL.md`" in root_map
-    assert "read the root map before repository discovery" in root_map
-    assert "Before reading or searching content beneath a path" in root_map
-    assert "Search progressively" in root_map
-    assert "bounded static traversal" in root_map
-    assert "PYTHON_GIL=0" in root_map
+    assert "make preflight" in root_map
     assert "make ci-fast" in root_map
-    assert "make ci-contract" in root_map
+    assert "PYTHON_GIL=0" in root_map
+    assert "changelog.d/ISSUE.TYPE.md" in root_map
+    assert "## Pillars" not in root_map
+    assert "## Search Discipline" not in root_map
+    assert "read the root map before repository discovery" in manifest
+    for path in PROJECT.rglob("AGENTS.md"):
+        if path == PROJECT / "AGENTS.md":
+            continue
+        parts = path.relative_to(PROJECT).parts
+        if ".git" in parts or ".venv" in parts or "public" in parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert len(text.splitlines()) <= 15, path
 
 
 def test_verifier_rejects_rotted_evidence_anchor(tmp_path: Path) -> None:

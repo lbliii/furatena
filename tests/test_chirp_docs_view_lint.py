@@ -410,8 +410,12 @@ class TestAuthorStaleRoute:
         response = asyncio.run(_fetch())
         assert response.status == 200
         connects, swaps = extract_sse_attrs(response.text)
-        assert "/docs/_author/events?slug=docs/page" in connects
-        assert "author-invalidate" in swaps
+        assert "/docs/_author/events?slug=docs/page" in response.text
+        if 'hx-sse:connect="' in response.text:
+            assert 'data-fura-sse-extension-active="1"' in response.text
+        else:
+            assert "/docs/_author/events?slug=docs/page" in connects
+            assert "author-invalidate" in swaps
         assert 'window.__furaAuthorReloadMode = "sse"' in response.text
         assert "if (!startSseReload(false))" in response.text
         assert "window.__furaDocsAuthorReloadState" in response.text

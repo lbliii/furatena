@@ -772,6 +772,7 @@ def capability_for_author_operation(operation: str) -> Capability:
         "unpublish": Capability.UNPUBLISH,
         "archive": Capability.ARCHIVE,
         "inspect_publication_impact": Capability.REVIEW,
+        "submit_review": Capability.REQUEST_REVIEW,
     }
     try:
         return mapping[normalized]

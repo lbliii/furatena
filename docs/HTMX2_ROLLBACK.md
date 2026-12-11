@@ -1,6 +1,6 @@
 # Replay the htmx 2 rollback control
 
-Unset `FURA_HTMX_PREVIEW` and restart Furatena. The legacy docs shell serves one local core and loads SSE and preload from the same origin. Live and exported markup includes the package version in each script URL, so browsers with older immutable assets fetch the selected version.
+Set `FURA_HTMX_PREVIEW=2.0.10` and restart Furatena. The legacy docs shell serves one local core and loads SSE and preload from the same origin. Live and exported markup includes the package version in each script URL, so browsers with older immutable assets fetch the selected version. Unset the variable to return to the htmx 4.0.2 default.
 
 | npm release | Upstream file | File under `/docs-vendor/` | SHA-256 |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ tar -xOf "$artifacts/htmx-ext-preload-2.1.2.tgz" package/preload.js | cmp - "$ve
 Run the following from the checkout root with free-threaded CPython 3.14 and the committed `uv.lock`. The browser proof used CPython 3.14.8t, Playwright 1.61.0 and its Chromium 149.0.7827.55. The CI flag makes a missing browser fail the run.
 
 ```sh
-unset FURA_HTMX_PREVIEW
+export FURA_HTMX_PREVIEW=2.0.10
 export PYTHON_GIL=0
 uv sync --frozen --group dev
 uv run --frozen playwright install chromium

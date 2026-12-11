@@ -23,11 +23,45 @@
       {% if author_studio.page_url %}
       <a class="chirpui-btn chirpui-btn--secondary" href="{{ author_studio.page_url }}">Page</a>
       {% end %}
+      {% if author_studio.review.available %}
+      <button class="chirpui-btn chirpui-btn--secondary" form="author-studio-review" type="submit">
+        Submit for review
+      </button>
+      {% end %}
       <button class="chirpui-btn chirpui-btn--primary" form="author-studio-form" type="submit">
         {% if author_studio.mode == "create" %}Create draft{% else %}Save source{% end %}
       </button>
     </div>
   </header>
+
+  {% if author_studio.review.receipt %}
+  <section
+    class="chirp-theme-author-studio__notice"
+    data-review-ok="{{ 'true' if author_studio.review.receipt.ok else 'false' }}"
+    data-review-pull-number="{{ author_studio.review.receipt.pull_number | default('') }}"
+    data-review-revision="{{ author_studio.review.receipt.source_revision }}"
+    data-review-preview-url="{{ author_studio.review.receipt.preview_url }}"
+    data-review-share-code="{{ author_studio.review.receipt.share_code }}"
+    data-review-preview-status="{{ author_studio.review.receipt.preview_status }}"
+    data-review-required="{{ 'true' if author_studio.review.receipt.review_required else 'false' }}"
+    data-review-merged="{{ 'true' if author_studio.review.receipt.merged else 'false' }}"
+    data-review-remote="{{ 'true' if author_studio.review.receipt.opened_remotely else 'false' }}"
+  >
+    {% if author_studio.review.receipt.ok %}
+    <p>
+      Submitted for review as #{{ author_studio.review.receipt.pull_number }}
+      on {{ author_studio.review.repository }} ({{ author_studio.review.base_ref }}).
+      The reviewer is looking at revision {{ author_studio.review.receipt.source_revision }}.
+      GitHub review is required before merge. This pilot did not open a GitHub pull request
+      or a Railway preview.
+    </p>
+    <p>
+      <a href="{{ author_studio.review.receipt.preview_url }}">Protected preview</a>
+      for this revision. Share the preview token outside the pull request.
+    </p>
+    {% end %}
+  </section>
+  {% end %}
 
   {% if author_studio.saved %}
   <div class="chirp-theme-author-studio__notice" data-author-studio-saved="true">
@@ -77,6 +111,22 @@
         data-has-patitas-ast="{{ 'true' if author_studio.has_ast else 'false' }}"
       >{{ author_studio.source_text }}</textarea>
     </form>
+    {% if author_studio.review.available %}
+    <form
+      id="author-studio-review"
+      method="post"
+      action="{{ author_studio.review.submit_url }}"
+      hx-post="{{ author_studio.review.submit_url }}"
+      hx-select=""
+      hx-target="#author-studio-workspace"
+      hx-swap="outerHTML"
+    >
+      {{ csrf_field() }}
+      <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+      <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
+      <p>Submits the saved revision, not unsaved edits in the editor.</p>
+    </form>
+    {% end %}
 
     <section class="chirp-theme-author-studio__preview" aria-label="Rendered preview">
       {% if author_studio.preview_html %}
