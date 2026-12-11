@@ -1,0 +1,546 @@
+surface_id,capability_id
+cli_command:activation,activation
+cli_command:activation mark,activation
+cli_command:activation report,activation
+cli_command:activation start,activation
+cli_command:agent-diff,evals
+cli_command:api-diff,api
+cli_command:author,lifecycle
+cli_command:author archive,lifecycle
+cli_command:author draft,lifecycle
+cli_command:author edit,lifecycle
+cli_command:author inspect-public,impact
+cli_command:author new,lifecycle
+cli_command:author publish,lifecycle
+cli_command:author status,lifecycle
+cli_command:author unpublish,lifecycle
+cli_command:author validate,quality
+cli_command:check,quality
+cli_command:content,generations
+cli_command:content reconcile,generations
+cli_command:content refresh,generations
+cli_command:content rollback,generations
+cli_command:content status,generations
+cli_command:docs-inventory,quality
+cli_command:docs-quality,quality
+cli_command:docs-reference,quality
+cli_command:evals,evals
+cli_command:export,static
+cli_command:freeze,frozen
+cli_command:impact,impact
+cli_command:init,install
+cli_command:mcp,mcp
+cli_command:migrate,migration
+cli_command:pdf,pdf
+cli_command:promotion,promotion
+cli_command:promotion current,promotion
+cli_command:promotion history,promotion
+cli_command:promotion status,promotion
+cli_command:publish-shard,shards
+cli_command:query,query
+cli_command:recipes,evals
+cli_command:scorecard,activation
+cli_command:serve,runtime
+cli_command:stop,runtime
+cli_command:theme,presentation
+cli_command:theme check,presentation
+cli_command:theme conformance,presentation
+cli_command:theme diff,presentation
+cli_command:theme eject,presentation
+cli_command:theme init,presentation
+cli_command:theme inspect,presentation
+cli_command:theme list,presentation
+cli_command:theme preview,presentation
+config_field:catalog,reader
+config_field:catalog.append_unlisted,reader
+config_field:catalog.sections,reader
+config_field:catalog.sections[].href,reader
+config_field:catalog.sections[].icon,reader
+config_field:catalog.sections[].id,reader
+config_field:catalog.sections[].label,reader
+config_field:catalog.sections[].mark,reader
+config_field:catalog.sections[].pages,reader
+config_field:catalog.sections[].sections,reader
+config_field:compose,presentation
+config_field:compose[].data,presentation
+config_field:delivery,presentation
+config_field:delivery.head,presentation
+config_field:delivery.mounts,presentation
+config_field:delivery.mounts[].head,presentation
+config_field:delivery.mounts[].theme,presentation
+config_field:delivery.mounts[].theme.id,presentation
+config_field:delivery.mounts[].theme.use,presentation
+config_field:delivery.theme,presentation
+config_field:delivery.theme.id,presentation
+config_field:delivery.theme.use,presentation
+config_field:i18n,locale
+config_field:i18n.default_language,locale
+config_field:i18n.fallback_to_default,locale
+config_field:i18n.languages,locale
+config_field:i18n.languages[].code,locale
+config_field:i18n.languages[].hreflang,locale
+config_field:i18n.languages[].name,locale
+config_field:i18n.languages[].rtl,locale
+config_field:i18n.languages[].weight,locale
+config_field:i18n.locale_content_dir,locale
+config_field:i18n.strategy,locale
+config_field:identity,identity
+config_field:identity.site,identity
+config_field:identity.tenant,identity
+config_field:identity.workspace,identity
+config_field:inventories,references
+config_field:locales_dir,locale
+config_field:mounts,source
+config_field:mounts[].access,visibility
+config_field:mounts[].access.admin_only,visibility
+config_field:mounts[].access.roles,visibility
+config_field:mounts[].access.teams,visibility
+config_field:mounts[].access.visibility,visibility
+config_field:mounts[].content_root,source
+config_field:mounts[].default,source
+config_field:mounts[].editions,versions
+config_field:mounts[].editions.aliases,versions
+config_field:mounts[].editions.count,versions
+config_field:mounts[].editions.include_prereleases,versions
+config_field:mounts[].editions.overrides,versions
+config_field:mounts[].editions.overrides[].banner,versions
+config_field:mounts[].editions.overrides[].end_of_life,versions
+config_field:mounts[].editions.overrides[].release_date,versions
+config_field:mounts[].editions.overrides[].status,versions
+config_field:mounts[].editions.pattern,versions
+config_field:mounts[].editions.sort,versions
+config_field:mounts[].editions.source,versions
+config_field:mounts[].editions.strip_prefix,versions
+config_field:mounts[].id,source
+config_field:mounts[].label,source
+config_field:mounts[].source,source
+config_field:mounts[].source.default_format,formats
+config_field:mounts[].source.extensions,formats
+config_field:mounts[].source.format_map,formats
+config_field:mounts[].source.git,source
+config_field:mounts[].source.git.path,source
+config_field:mounts[].source.git.ref,source
+config_field:mounts[].source.git.repo,source
+config_field:mounts[].source.git.resolved_ref,source
+config_field:mounts[].source.git.source_url,source
+config_field:mounts[].source.git.sync_root,source
+config_field:mounts[].source.index_files,formats
+config_field:mounts[].source.provider,source
+config_field:mounts[].url_prefix,source
+config_field:overrides,presentation
+config_field:presentation,presentation
+config_field:presentation.layout,presentation
+config_field:presentation.overrides,presentation
+config_field:presentation.skin,presentation
+config_field:presentation.trusted_capabilities,presentation
+config_field:rewrites,references
+config_field:shell,presentation
+config_field:site,site
+config_field:site.description,site
+config_field:site.home,site
+config_field:site.home.aria_label,site
+config_field:site.home.brand,site
+config_field:site.home.brand.body,site
+config_field:site.home.brand.eyebrow,site
+config_field:site.home.brand.title,site
+config_field:site.home.cta,site
+config_field:site.home.cta.body,site
+config_field:site.home.cta.secondary,site
+config_field:site.home.cta.secondary.href,site
+config_field:site.home.cta.secondary.label,site
+config_field:site.home.cta.title,site
+config_field:site.home.cta_primary,site
+config_field:site.home.cta_primary.href,site
+config_field:site.home.cta_primary.label,site
+config_field:site.home.cta_secondary,site
+config_field:site.home.cta_secondary.href,site
+config_field:site.home.cta_secondary.label,site
+config_field:site.home.deployments,site
+config_field:site.home.deployments.eyebrow,site
+config_field:site.home.deployments.future,site
+config_field:site.home.deployments.future.items,site
+config_field:site.home.deployments.future.label,site
+config_field:site.home.deployments.options,site
+config_field:site.home.deployments.options[].body,site
+config_field:site.home.deployments.options[].label,site
+config_field:site.home.deployments.options[].title,site
+config_field:site.home.deployments.subtitle,site
+config_field:site.home.deployments.title,site
+config_field:site.home.explore,site
+config_field:site.home.explore.links,site
+config_field:site.home.explore.links[].href,site
+config_field:site.home.explore.links[].label,site
+config_field:site.home.explore.title,site
+config_field:site.home.exports,site
+config_field:site.home.exports.action,site
+config_field:site.home.exports.action.href,site
+config_field:site.home.exports.action.label,site
+config_field:site.home.exports.subtitle,site
+config_field:site.home.exports.title,site
+config_field:site.home.hero_points,site
+config_field:site.home.ideas,site
+config_field:site.home.ideas.eyebrow,site
+config_field:site.home.ideas.features,site
+config_field:site.home.ideas.features[].action,site
+config_field:site.home.ideas.features[].action.href,site
+config_field:site.home.ideas.features[].action.label,site
+config_field:site.home.ideas.features[].body,site
+config_field:site.home.ideas.features[].code,site
+config_field:site.home.ideas.features[].eyebrow,site
+config_field:site.home.ideas.features[].reverse,site
+config_field:site.home.ideas.features[].title,site
+config_field:site.home.ideas.subtitle,site
+config_field:site.home.ideas.title,site
+config_field:site.home.metrics,site
+config_field:site.home.metrics[].hint,site
+config_field:site.home.metrics[].label,site
+config_field:site.home.metrics[].value,site
+config_field:site.home.metrics_head,site
+config_field:site.home.metrics_head.eyebrow,site
+config_field:site.home.metrics_head.subtitle,site
+config_field:site.home.metrics_head.title,site
+config_field:site.home.pipeline,site
+config_field:site.home.pipeline.current_step,site
+config_field:site.home.pipeline.eyebrow,site
+config_field:site.home.pipeline.modes,site
+config_field:site.home.pipeline.modes[].body,site
+config_field:site.home.pipeline.modes[].subtitle,site
+config_field:site.home.pipeline.modes[].title,site
+config_field:site.home.pipeline.modes[].variant,site
+config_field:site.home.pipeline.steps,site
+config_field:site.home.pipeline.steps[].id,site
+config_field:site.home.pipeline.steps[].label,site
+config_field:site.home.pipeline.subtitle,site
+config_field:site.home.pipeline.title,site
+config_field:site.home.quick_start,site
+config_field:site.home.quick_start.caption,site
+config_field:site.home.quick_start.commands,site
+config_field:site.home.quick_start.eyebrow,site
+config_field:site.home.quick_start.title,site
+config_field:site.home.sources,site
+config_field:site.home.sources.eyebrow,site
+config_field:site.home.sources.formats,site
+config_field:site.home.sources.formats[].body,site
+config_field:site.home.sources.formats[].detail,site
+config_field:site.home.sources.formats[].label,site
+config_field:site.home.sources.note,site
+config_field:site.home.sources.subtitle,site
+config_field:site.home.sources.title,site
+config_field:site.home.stack,site
+config_field:site.home.stack.eyebrow,site
+config_field:site.home.stack.footer,site
+config_field:site.home.stack.intro,site
+config_field:site.home.stack.rows,site
+config_field:site.home.stack.rows[].description,site
+config_field:site.home.stack.rows[].here,site
+config_field:site.home.stack.rows[].href,site
+config_field:site.home.stack.rows[].mark,site
+config_field:site.home.stack.rows[].name,site
+config_field:site.home.stack.title,site
+config_field:site.home.visual,site
+config_field:site.home.visual.aria_label,site
+config_field:site.home.visual.cta_href,site
+config_field:site.home.visual.cta_label,site
+config_field:site.home.visual.description,site
+config_field:site.home.visual.eyebrow,site
+config_field:site.home.visual.feature_body,site
+config_field:site.home.visual.feature_title,site
+config_field:site.home.visual.proof_tags,site
+config_field:site.home.visual.title,site
+config_field:site.home.workflows,site
+config_field:site.home.workflows.eyebrow,site
+config_field:site.home.workflows.items,site
+config_field:site.home.workflows.items[].link,site
+config_field:site.home.workflows.items[].link.href,site
+config_field:site.home.workflows.items[].link.label,site
+config_field:site.home.workflows.items[].text,site
+config_field:site.home.workflows.title,site
+config_field:site.mark,site
+config_field:site.name,site
+config_field:site.navigation,reader
+config_field:site.navigation.develop,reader
+config_field:site.navigation.develop.dropdown_href,reader
+config_field:site.navigation.develop.links,reader
+config_field:site.navigation.develop.links[].blurb,reader
+config_field:site.navigation.develop.links[].href,reader
+config_field:site.navigation.develop.links[].icon,reader
+config_field:site.navigation.develop.links[].label,reader
+config_field:site.navigation.develop.menu_label,reader
+config_field:site.navigation.develop.overview_blurb,reader
+config_field:site.navigation.develop.overview_href,reader
+config_field:site.navigation.develop.overview_kicker,reader
+config_field:site.navigation.develop.overview_title,reader
+config_field:site.navigation.documentation,reader
+config_field:site.navigation.documentation.dropdown_href,reader
+config_field:site.navigation.documentation.links,reader
+config_field:site.navigation.documentation.links[].blurb,reader
+config_field:site.navigation.documentation.links[].href,reader
+config_field:site.navigation.documentation.links[].icon,reader
+config_field:site.navigation.documentation.links[].label,reader
+config_field:site.navigation.documentation.menu_label,reader
+config_field:site.navigation.documentation.overview_blurb,reader
+config_field:site.navigation.documentation.overview_href,reader
+config_field:site.navigation.documentation.overview_kicker,reader
+config_field:site.navigation.documentation.overview_title,reader
+config_field:site.tagline,site
+config_field:theme,presentation
+config_field:theme.effects,presentation
+config_field:theme.effects.cards,presentation
+config_field:theme.effects.code,presentation
+config_field:theme.effects.hero,presentation
+config_field:theme.fonts,presentation
+config_field:theme.fonts.display,presentation
+config_field:theme.fonts.sans,presentation
+config_field:theme.id,presentation
+config_field:theme.measure,presentation
+config_field:theme.measure.container,presentation
+config_field:theme.measure.docs,presentation
+config_field:theme.measure.prose,presentation
+config_field:theme.measure.reading,presentation
+config_field:theme.overrides,presentation
+config_field:theme.overrides.directives,presentation
+config_field:theme.overrides.fonts,presentation
+config_field:theme.overrides.js,presentation
+config_field:theme.overrides.styles,presentation
+config_field:theme.overrides.templates,presentation
+config_field:theme.overrides.tokens,presentation
+config_field:theme.styles,presentation
+config_field:theme.templates,presentation
+config_field:theme.tokens,presentation
+config_field:theme.use,presentation
+config_field:views,presentation
+deployment_profile:cloud-live,profiles
+deployment_profile:local-author,profiles
+deployment_profile:self-hosted-enterprise,profiles
+deployment_profile:static-pages,profiles
+diagnostic:chirp.*,quality
+diagnostic:chirp.templating,presentation
+diagnostic:fura.access,visibility
+diagnostic:fura.access_denied,visibility
+diagnostic:fura.agent.action_boundary,evals
+diagnostic:fura.agent.breaking_change,evals
+diagnostic:fura.agent.contract_diff,evals
+diagnostic:fura.agent.description,evals
+diagnostic:fura.agent.duplicate,evals
+diagnostic:fura.agent.input_schema,evals
+diagnostic:fura.agent.llms_description,evals
+diagnostic:fura.agent.manifest_alignment,evals
+diagnostic:fura.agent.mcp_app.*,mcpapp
+diagnostic:fura.agent.milo,evals
+diagnostic:fura.agent.mutation_boundary,evals
+diagnostic:fura.agent.output_schema,evals
+diagnostic:fura.agent.parameter_description,evals
+diagnostic:fura.agent.permission_note,evals
+diagnostic:fura.agent.resource_metadata,evals
+diagnostic:fura.agent.tool_description,evals
+diagnostic:fura.agent_safety.private_leak,visibility
+diagnostic:fura.agent_safety.stale_context,evals
+diagnostic:fura.api,api
+diagnostic:fura.author,lifecycle
+diagnostic:fura.author.authorization,lifecycle
+diagnostic:fura.author.conflict,lifecycle
+diagnostic:fura.author.csrf,lifecycle
+diagnostic:fura.author.method,lifecycle
+diagnostic:fura.author.target,lifecycle
+diagnostic:fura.catalog,ir
+diagnostic:fura.catalog_load,ir
+diagnostic:fura.check,quality
+diagnostic:fura.config,quality
+diagnostic:fura.content,quality
+diagnostic:fura.content_deployment,generations
+diagnostic:fura.content_parse,formats
+diagnostic:fura.dcp,ir
+diagnostic:fura.docs_quality.*,quality
+diagnostic:fura.docs_quality.exemption,quality
+diagnostic:fura.docs_reference.drift,quality
+diagnostic:fura.evals.*,evals
+diagnostic:fura.evals.retrieval_regression,evals
+diagnostic:fura.export,static
+diagnostic:fura.identity.*,identity
+diagnostic:fura.impact.stale_public_output,impact
+diagnostic:fura.lifecycle,lifecycle
+diagnostic:fura.mcp,mcp
+diagnostic:fura.mcp.author,mcp
+diagnostic:fura.mcp.privileged_token,mcp
+diagnostic:fura.mcp.rate_limit,mcp
+diagnostic:fura.migrate,migration
+diagnostic:fura.migrate.unmigrated_component,migration
+diagnostic:fura.migration.compat.mdx,migration
+diagnostic:fura.migration.compat.myst,migration
+diagnostic:fura.migration.compat.rst,migration
+diagnostic:fura.migration.remediation.manual,migration
+diagnostic:fura.migration.report,migration
+diagnostic:fura.migration.source_unavailable,migration
+diagnostic:fura.pdf,pdf
+diagnostic:fura.presentation.conformance,presentation
+diagnostic:fura.presentation.generated_drift,presentation
+diagnostic:fura.presentation.manifest,presentation
+diagnostic:fura.presentation.print,presentation
+diagnostic:fura.presentation.reference_preview,presentation
+diagnostic:fura.presentation.template_reachability,presentation
+diagnostic:fura.presentation.token_ownership,presentation
+diagnostic:fura.presentation.unsafe_html,presentation
+diagnostic:fura.presentation.unsafe_path,presentation
+diagnostic:fura.presentation.unused_tokens,presentation
+diagnostic:fura.public_projection,impact
+diagnostic:fura.public_projection.catalog_stale,impact
+diagnostic:fura.public_projection.incomplete,impact
+diagnostic:fura.public_projection.lifecycle_stale,impact
+diagnostic:fura.public_projection.mutated,impact
+diagnostic:fura.public_projection.node_mismatch,impact
+diagnostic:fura.public_projection.node_missing,impact
+diagnostic:fura.public_projection.operation,impact
+diagnostic:fura.public_projection.privacy_canary,impact
+diagnostic:fura.public_projection.source_stale,impact
+diagnostic:fura.publish_shard,shards
+diagnostic:fura.publish_shard.auth,shards
+diagnostic:fura.publish_shard.conflict,shards
+diagnostic:fura.publish_shard.partial,shards
+diagnostic:fura.recipes,evals
+diagnostic:fura.remote_shard,shards
+diagnostic:fura.remote_shard.fetch,shards
+diagnostic:fura.remote_shard.unavailable,shards
+diagnostic:fura.remote_shard.verify,shards
+diagnostic:fura.scorecard.*,activation
+diagnostic:fura.source_sync,source
+diagnostic:fura.visibility_leak,visibility
+mcp_resource:fura://catalog/api-operations,api
+mcp_resource:fura://catalog/channels,versions
+mcp_resource:fura://catalog/graph,ir
+mcp_resource:fura://catalog/inventories,references
+mcp_resource:fura://catalog/nodes,ir
+mcp_resource:fura://catalog/sources,source
+mcp_resource:fura://catalog/structure,ir
+mcp_resource:fura://reports/audit,identity
+mcp_resource:fura://reports/stale-impact,impact
+mcp_resource:fura://reports/validation,impact
+mcp_tool:author_apply_edit,lifecycle
+mcp_tool:author_archive,lifecycle
+mcp_tool:author_create_draft,lifecycle
+mcp_tool:author_inspect_publication_impact,impact
+mcp_tool:author_propose_edit,lifecycle
+mcp_tool:author_publish,lifecycle
+mcp_tool:author_read_source,lifecycle
+mcp_tool:author_unpublish,lifecycle
+mcp_tool:author_validate,lifecycle
+mcp_tool:diff_content_ir,ir
+mcp_tool:explain_stale_impact,impact
+mcp_tool:inspect_source_health,source
+mcp_tool:query_graph,query
+mcp_tool:retrieve_node,query
+mcp_tool:run_checks,quality
+mcp_tool:semantic_search,search
+mcp_tool:traverse_graph,query
+route:GET /,site
+route:GET /_fura/content/operations/{operation_id},generations
+route:GET /_fura/content/status,generations
+route:GET /agents.md,discovery
+route:GET /agents/,site
+route:GET /agents/{slug:path},site
+route:GET /catalog.json,ir
+route:GET /catalog/api-operations.json,api
+route:GET /catalog/artifacts.json,frozen
+route:GET /catalog/diff,ir
+route:GET /catalog/freshness.json,ops
+route:GET /catalog/mounts/{mount_id},source
+route:GET /catalog/operational-status.json,ops
+route:GET /catalog/retrieve,query
+route:GET /catalog/source-health.json,source
+route:GET /channels.json,versions
+route:GET /deployment-profiles.json,profiles
+route:GET /develop/,site
+route:GET /develop/{export_id}/,site
+route:GET /docs.md,discovery
+route:GET /docs/,reader
+route:GET /docs/_author/dashboard,studio
+route:GET /docs/_author/events,watch
+route:GET /docs/_author/page.json,studio
+route:GET /docs/_author/source,studio
+route:GET /docs/_author/stale,watch
+route:GET /docs/_author/studio,studio
+route:GET /docs/{slug:path},reader
+route:GET /errors/suggest,enhancements
+route:GET /favicon.ico,site
+route:GET /healthz,ops
+route:GET /index.md,discovery
+route:GET /index.txt,discovery
+route:GET /inventories.json,references
+route:GET /inventories/{inventory_id}/objects.inv,references
+route:GET /llms-full.txt,discovery
+route:GET /llms.txt,discovery
+route:GET /llms/{mount_file},discovery
+route:GET /meta.json,ops
+route:GET /migration.md,discovery
+route:GET /migration/,site
+route:GET /migration/{slug:path},site
+route:GET /objects.inv,references
+route:GET /og/{name},seo
+route:GET /platform.md,discovery
+route:GET /platform/,site
+route:GET /platform/{slug:path},site
+route:GET /portal/,site
+route:GET /preview-manifest.json,previews
+route:GET /proof.md,discovery
+route:GET /proof/,site
+route:GET /proof/{slug:path},site
+route:GET /readyz,ops
+route:GET /releases.md,discovery
+route:GET /releases/,site
+route:GET /releases/{slug:path},site
+route:GET /routes.json,quality
+route:GET /search,search
+route:GET /search.json,search
+route:GET /search/semantic,search
+route:GET /search/suggest,search
+route:GET /semantic.json,search
+route:GET /shared.md,discovery
+route:GET /shared/,reader
+route:GET /shared/{slug:path},reader
+route:GET /sitemap.xml,seo
+route:GET /sitemaps/{mount_file},seo
+route:GET /structure.json,ir
+route:GET /surface.json,quality
+route:GET /tools.json,discovery
+route:GET /versions.json,versions
+route:GET /versions/mounts/{mount_id},versions
+"route:GET,QUERY /catalog/query.json",query
+"route:GET,QUERY /graph/query.json",query
+route:POST /_fura/content/refresh,generations
+route:POST /_fura/content/rollback,generations
+route:POST /docs/_author/studio/save,studio
+route:POST /docs/_author/transition,lifecycle
+sidecar:/catalog.json,ir
+sidecar:/catalog/api-operations.json,api
+sidecar:/catalog/artifacts.json,frozen
+sidecar:/catalog/diff,ir
+sidecar:/catalog/freshness.json,ops
+sidecar:/catalog/mounts/{mount_id},source
+sidecar:/catalog/operational-status.json,ops
+sidecar:/catalog/query.json,query
+sidecar:/catalog/retrieve,query
+sidecar:/catalog/source-health.json,source
+sidecar:/channels.json,versions
+sidecar:/deployment-profiles.json,profiles
+sidecar:/docs/_author/events,watch
+sidecar:/docs/_author/stale,watch
+sidecar:/graph/query.json,query
+sidecar:/index.txt,discovery
+sidecar:/inventories.json,references
+sidecar:/inventories/{inventory_id}/objects.inv,references
+sidecar:/llms-full.txt,discovery
+sidecar:/llms.txt,discovery
+sidecar:/llms/{mount_file},discovery
+sidecar:/meta.json,ops
+sidecar:/objects.inv,references
+sidecar:/preview-manifest.json,previews
+sidecar:/routes.json,quality
+sidecar:/search.json,search
+sidecar:/search/semantic,search
+sidecar:/semantic.json,search
+sidecar:/sitemap.xml,seo
+sidecar:/sitemaps/{mount_file},seo
+sidecar:/structure.json,ir
+sidecar:/surface.json,quality
+sidecar:/tools.json,discovery
+sidecar:/versions.json,versions
+sidecar:/versions/mounts/{mount_id},versions

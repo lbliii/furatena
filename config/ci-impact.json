@@ -29,6 +29,7 @@
       "paths": [
         ".github/AGENTS.md", ".gitignore", ".gitkeep", ".review-screenshots/**", "AGENTS.md",
         "CLAUDE.md", "CONTRIBUTING.md", "CHANGELOG.md", "docs/*.md", "docs/*.txt", "changelog.d/**",
+        "docs/feature-inventory/*.md", "docs/feature-inventory/*.csv",
         "benchmarks/AGENTS.md", "scripts/AGENTS.md", "examples/AGENTS.md"
       ],
       "lanes": ["fast", "contract", "public-safety"]

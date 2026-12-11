@@ -1,6 +1,45 @@
 # Furatena roadmap
 
-Furatena serves live documentation, authoring tools, frozen previews and static sites from one catalog. Sites should own their presentation in Kida, HTML and CSS, and the browser runtime upgrade should preserve navigation and live editing. Choose work from the live issue hierarchy; a ready leaf should have a caller, an observable outcome and a focused check. [Issue backlog](https://github.com/lbliii/furatena/issues) · [Runtime and presentation saga](https://github.com/lbliii/furatena/issues/321)
+**Build Studio’s “Submit for review” workflow first.** Start with a team that maintains versioned developer docs in GitHub and publishes changes every week. A writer should be able to correct a page, show a reviewer exactly what readers will see, and publish the approved revision. Furatena already has the source editor, revision checks, publication plans and a PR provider interface. Making those pieces work together gives a team a reason to keep using the product after import. [Feature maturity inventory](feature-inventory/README.md) · [Publication providers](PUBLICATION_PROVIDERS.md)
+
+## What a team needs to switch
+
+| Team | What it would lose on switching today | What would justify the switch |
+| --- | --- | --- |
+| Mintlify team with writers and engineers | A browser editor with shared review, a managed site on its own domain, and visibility into searches and assistant conversations. Teams that rely on simultaneous editing also need a credible co-editing path. | A writer can ship a reviewed correction without an engineer. The team can see which reader question failed, fix the right edition, and verify that the correction reached the site and agent output. [Mintlify editor](https://www.mintlify.com/docs/editor) · [Mintlify analytics](https://www.mintlify.com/docs/analytics) |
+| Fern team publishing a versioned API | An authenticated API Explorer, working examples aligned with generated SDKs, and cited answers scoped to the reader. Some teams also depend on a particular spec format or on Fern operating their SDK releases. | A developer can make a successful call and run a matching SDK example for the chosen release. The team can keep its current SDK pipeline while moving the docs. A shared catalog can then expose the same version, visibility and change history across outputs. [Fern API Explorer](https://buildwithfern.com/learn/docs/api-references/api-explorer) · [Fern SDKs](https://buildwithfern.com/learn/sdks/overview/introduction) · [Ask Fern](https://buildwithfern.com/learn/docs/ai-features/ask-fern/overview) |
+
+## Build order
+
+These are proposed product milestones. Maturity scores describe what works today. The order below reflects how often the customer needs the workflow, the consequence of failure, and how much of it Furatena can deliver with the catalog it already has.
+
+### 1. Publish a reviewed change
+
+**Start with one configured GitHub repository.** Let a trusted Studio writer edit one page and submit it for review. Return the PR and a protected preview bound to that revision. On a subsequent edit, update the same PR and show which revision the reviewer is viewing. GitHub can handle discussion and approval in this increment. Use the existing publication workflow and supported preview access mode. [Authoring](AUTHORING.md) · [Publication workflow](PUBLICATION_WORKFLOW_SERVICE.md) · [Governed previews](GOVERNED_PR_PREVIEWS.md)
+
+**The increment passes when** a writer and a different reviewer complete the flow in their browsers. Retrying submission creates one PR. A stale approval cannot publish a newer edit, an unauthorized reader cannot see the preview, and a failed submission leaves the source recoverable. For the pilot release, connect merge to publication on the team's domain, verify the approved revision and visibility in web and agent output, and restore the prior revision. Have the team ship a second correction without maintainer help. A clean-account deployment and working rollback are prerequisites for calling this a hosted replacement. [Projection inspection](PUBLIC_PROJECTION_INSPECTION.md) · [Preview evidence still needed](RAILWAY_PR_PREVIEW_EVIDENCE.md)
+
+### 2. Answer a reader’s question and close the gap
+
+Add cited answers to the reader’s search experience using the existing edition and access filters. Show the source and version, abstain when the catalog has no answer, and give the docs owner a privacy-aware list of unanswered questions. Let the owner take one of those questions through milestone 1. A managed remote MCP endpoint is a subsequent delivery channel for the same retrieval behavior. [Retrieval benchmarks](PERFORMANCE.md) · [Feedback events](../src/furatena/catalog/retrieval_feedback.py)
+
+**Use the same corpus** to compare Furatena and the incumbent on held-out reader tasks. Record correct answer, correct edition, valid citation, time to resolution and appropriate abstention. Include restricted sources and an obsolete release with a plausible wrong answer. Keep the existing retrieval gates of at least 80% recall at three and zero private leaks. Verify that publishing a correction resolves a previously unanswered question. [Adoption gates](../content/furatena/docs/concepts/adoption-readiness-scorecard.md)
+
+### 3. Complete the API reader’s first successful call
+
+Start with one versioned OpenAPI operation, an authenticated sandbox request and an executable example from the team's existing SDK. Furatena already preserved 1,194 operations through reference generation and export in a public pilot. The remaining work is to get a reader from the reference page to a successful request and keep the sample in sync on the next release. **For an API-first Fern pilot, move this milestone directly after milestone 1.** [OpenAPI pilot](PLATFORM_PILOTS.md) · [Try-it contract](../src/furatena/catalog/autodoc/__init__.py)
+
+**The pilot succeeds when** a new developer selects an edition, makes an authorized request, understands a failed request and runs the equivalent SDK example. Change the operation in the next release and verify the reference, sample and agent inventory agree in both editions. Static export must retain a useful example with no credentials. A team whose release process requires native SDK generation or an unsupported protocol needs a verified integration before cutover.
+
+## Migration and later investments
+
+Treat migration as a one-time cutover cost for each adopter. AI assistance can accelerate component conversion and content cleanup. The historical MDX pilot measured eligibility for a deterministic converter, so its manual-review count does not estimate AI-assisted labor. During a pilot, use the customer's preferred tools, measure actual reviewer time, and check important URLs and redirects, navigation, code samples, versions and access boundaries before moving traffic. Invest in importer tooling when the same blocker recurs across independent sites. [Migration evidence](MIGRATION_PILOTS.md) · [Real-repository pilots](https://github.com/lbliii/furatena/issues/123)
+
+Full visual co-editing, native SDK generators, additional API protocols, hosted reviewer sign-in, automatic docs PRs and a broad connector catalog need a named adopter dependency or repeated evidence of lost use. A requirement can rule a buyer out today even if it ranks lower for the first cohort. The inventory records each capability's rating, evidence and next proof. [Filterable inventory](feature-inventory/capabilities.csv)
+
+## Engineering work supporting these milestones
+
+Sites own their presentation in Kida, HTML and CSS. Track implementation in the live issue hierarchy and give each increment a caller, an observable outcome and a focused check. [Issue backlog](https://github.com/lbliii/furatena/issues) · [Runtime and presentation saga](https://github.com/lbliii/furatena/issues/321)
 
 ## Runtime and presentation
 
