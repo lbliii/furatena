@@ -427,8 +427,7 @@ class TestHybridPerf:
             autodoc=False,
             serve=serve,
         )
-        for shard in docs.catalog._shards.values():
-            assert shard._watcher is not None
+        assert docs.catalog._watcher is not None
         t0 = time.perf_counter()
         for _ in range(50):
             docs.catalog.refresh_if_stale()

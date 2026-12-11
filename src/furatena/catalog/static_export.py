@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import inspect
 import json
 import os
 import shutil
@@ -15,6 +14,8 @@ from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
+
+from chirp.app.lifecycle import single_worker_lifespan
 
 if TYPE_CHECKING:
     from furatena.catalog.docs_app import DocsApp
@@ -98,43 +99,6 @@ class _ExportClient:
     def __init__(self, app: Any) -> None:
         self.app = app
 
-    async def __aenter__(self) -> _ExportClient:
-        self.app._ensure_frozen()
-        if self.app._db is not None:
-            await self.app._db.connect()
-            from chirp.data.database import _db_var
-
-            _db_var.set(self.app._db)
-            if self.app._migrations_dir is not None:
-                from chirp.data.migrate import migrate
-
-                await migrate(self.app._db, self.app._migrations_dir)
-        for hook in self.app._startup_hooks:
-            result = hook()
-            if inspect.isawaitable(result):
-                await result
-        await self.app(
-            {"type": "pounce.worker.startup", "worker_id": 0},
-            _lifecycle_receive,
-            _lifecycle_send,
-        )
-        self.app._mutable_state.ready = True
-        return self
-
-    async def __aexit__(self, *args: object) -> None:
-        self.app._mutable_state.ready = False
-        await self.app(
-            {"type": "pounce.worker.shutdown", "worker_id": 0},
-            _lifecycle_receive,
-            _lifecycle_send,
-        )
-        for hook in self.app._shutdown_hooks:
-            result = hook()
-            if inspect.isawaitable(result):
-                await result
-        if self.app._db is not None:
-            await self.app._db.disconnect()
-
     async def get(self, path: str) -> _CapturedResponse:
         path_part, separator, query_string = path.partition("?")
         scope = {
@@ -179,14 +143,6 @@ class _ExportClient:
             headers=decoded_headers,
             text=b"".join(body).decode("utf-8"),
         )
-
-
-async def _lifecycle_receive() -> dict[str, Any]:
-    return {"type": "http.disconnect"}
-
-
-async def _lifecycle_send(message: dict[str, Any]) -> None:
-    del message
 
 
 def docs_base_path() -> str:
@@ -756,7 +712,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             *_versions_mount_routes(docs_app),
         )
         client = _ExportClient(docs_app.create_app())
-        async with client:
+        async with single_worker_lifespan(client.app):
             for url_path in _collect_routes(docs_app, options):
                 fp = _route_fingerprint(
                     docs_app, url_path, renderer_fp=renderer_fp, frozen_dir=frozen_dir

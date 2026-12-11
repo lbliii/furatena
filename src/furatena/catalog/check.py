@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from furatena.catalog.config import DocsConfig
     from furatena.catalog.models import DocNode
     from furatena.catalog.registry import CatalogRegistry
+    from furatena.catalog.rewrites import RewriteTable
     from furatena.catalog.theme import DocsTheme
     from furatena.catalog.views import ViewRegistry
 
@@ -68,9 +69,10 @@ def should_validate_catalog_link(href: str, catalog: CatalogLike | None = None) 
 def check_broken_internal_links(catalog: CatalogLike) -> list[str]:
     """Return errors for markdown links that do not resolve in the catalog."""
     errors: list[str] = []
+    rewrite_table = getattr(catalog, "rewrite_table", None)
     for node in catalog.nodes:
-        for link in _page_links(node):
-            href = normalize_internal_url(str(link["href"]))
+        for link in _page_links(node, rewrite_table):
+            href = normalize_internal_url(str(link["href"]), rewrite_table)
             if href is None or not should_validate_catalog_link(href, catalog):
                 continue
             target = _resolve_catalog_target(catalog, href, source=node)
@@ -253,9 +255,10 @@ def check_cross_edition_links(
     """Flag internal links that target a page on a different edition."""
     errors: list[str] = []
     warnings: list[str] = []
+    rewrite_table = getattr(catalog, "rewrite_table", None)
     for node in catalog.nodes:
-        for link in _page_links(node):
-            href = normalize_internal_url(str(link["href"]))
+        for link in _page_links(node, rewrite_table):
+            href = normalize_internal_url(str(link["href"]), rewrite_table)
             if href is None or not should_validate_catalog_link(href, catalog):
                 continue
             target = _resolve_catalog_target(catalog, href, source=node)
@@ -487,7 +490,9 @@ def _get_registry():
     return _registry
 
 
-def _page_links(node: DocNode) -> list[dict[str, object]]:
+def _page_links(
+    node: DocNode, rewrite_table: RewriteTable | None = None
+) -> list[dict[str, object]]:
     content_ir = node.content_ir
     if content_ir is None and node.body_md:
         content_ir = _get_renderer().parse(node.body_md)[1]
@@ -500,9 +505,9 @@ def _page_links(node: DocNode) -> list[dict[str, object]]:
         markdown_hrefs = {
             normalized
             for link in content_ir.links
-            if (normalized := normalize_internal_url(link.href)) is not None
+            if (normalized := normalize_internal_url(link.href, rewrite_table)) is not None
         }
-        for href in sorted(collect_content_ir_urls(content_ir)):
+        for href in sorted(collect_content_ir_urls(content_ir, rewrite_table)):
             if href in markdown_hrefs:
                 continue
             links.append({"href": href, "text": "", "line": None})

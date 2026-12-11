@@ -18,6 +18,7 @@ from furatena.catalog.develop_exports import develop_export
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.mcp import FuraMCPServer, MCPAccessPolicy
 from furatena.catalog.runtime import ServeConfig, ServeMode
+from furatena.catalog.vendor_paths import HTMX4_STABLE_VERSION, resolve_htmx_preview
 from furatena.cli.contracts import CommandResult
 from furatena.cli.main import main, run_command
 
@@ -2109,7 +2110,10 @@ def test_author_studio_save_create_and_route_gating(tmp_path: Path) -> None:
     assert 'data-author-studio-saved="true"' in payload["saved"].text
     assert "Updated in studio." in payload["page"].text
     assert target.read_text(encoding="utf-8") == edited
-    assert payload["invalid"].status == 200
+    # Stable htmx 4 returns the validation status so the form can swap the
+    # diagnostic. Older bundles keep a successful transport status.
+    expected_invalid_status = 422 if resolve_htmx_preview() == HTMX4_STABLE_VERSION else 200
+    assert payload["invalid"].status == expected_invalid_status
     assert "source text must not be empty" in payload["invalid"].text
     assert 'data-rule-id="fura.author"' in payload["invalid"].text
     assert payload["create"].status == 200

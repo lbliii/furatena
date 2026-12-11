@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections import OrderedDict
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -112,12 +113,13 @@ class FederatedCatalogSearchHit:
 class _CatalogReadSnapshotContext:
     """Context manager that resets a read pin without rewriting exceptions."""
 
-    def __init__(self, registry: CatalogRegistry) -> None:
+    def __init__(self, registry: CatalogRegistry, *, latest: bool) -> None:
         self._registry = registry
+        self._latest = latest
         self._token: Any = None
 
     def __enter__(self) -> None:
-        self._token = self._registry._pin_read_generation()
+        self._token = self._registry._pin_read_generation(latest=self._latest)
 
     def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> bool:
         _ = exc_type, exc, traceback
@@ -443,9 +445,16 @@ class CatalogRegistry:
         remote_resident_shard_entries: int = _REMOTE_RESIDENT_SHARD_ENTRIES,
         remote_resident_shard_bytes: int = _REMOTE_RESIDENT_SHARD_BYTES,
     ) -> None:
+        from furatena.catalog.rewrites import load_rewrite_table
+
         self.repo_root = repo_root
         self.app_root = app_root or repo_root
         self.rewrites_path = rewrites_path
+        self.rewrite_table = load_rewrite_table(rewrites_path)
+        # The same remote artifact can yield different local backlink targets.
+        self._rewrite_digest = hashlib.sha256(
+            json.dumps(self.rewrite_table.rules).encode()
+        ).hexdigest()
         self.inventories_path = inventories_path
         self.autodoc_config = autodoc_config
         self.autodoc_enabled = autodoc
@@ -529,9 +538,6 @@ class CatalogRegistry:
         self._translation_index: dict[str, dict[str, str]] | None = None
         self._inventory_store = None
         self._watcher: SourceWatcher | None = None
-        from furatena.catalog.rewrites import load_rewrite_table, set_rewrite_table
-
-        set_rewrite_table(load_rewrite_table(rewrites_path))
         self._federated_slug_urls = self._prescan_federated_slugs()
         self._load_shards()
         self._reconcile_link_shards(retain_all=True, load_remote=False)
@@ -710,6 +716,7 @@ class CatalogRegistry:
             workers=self._workers,
             i18n_config=self.i18n_config,
             catalog_nav=self.catalog_nav if mount.default else None,
+            rewrite_table=self.rewrite_table,
             include_private=self.include_private,
             identity_meta=self.catalog_identity,
         )
@@ -753,6 +760,7 @@ class CatalogRegistry:
                 ),
                 content_root=mount.content_root,
                 catalog_nav=self.catalog_nav if mount.default else None,
+                rewrite_table=self.rewrite_table,
             )
             shard._federated_slug_urls = self._federated_slug_urls
             return shard
@@ -855,6 +863,7 @@ class CatalogRegistry:
                         mount=mount.id,
                         lazy_html=self.lazy_html,
                         catalog_nav=self.catalog_nav if mount.default else None,
+                        rewrite_table=self.rewrite_table,
                     )
                 except Exception as exc:
                     self._record_shard_status(mount, "failed", stage="frozen_load", error=exc)
@@ -891,6 +900,7 @@ class CatalogRegistry:
                         mount=mount.id,
                         lazy_html=self.lazy_html,
                         catalog_nav=self.catalog_nav if mount.default else None,
+                        rewrite_table=self.rewrite_table,
                     )
                 except Exception as exc:
                     self._record_shard_status(mount, "failed", stage="frozen_load", error=exc)
@@ -1016,7 +1026,8 @@ class CatalogRegistry:
                     continue
                 for remote in generation.shards.values():
                     current_keys.add(remote.identity)
-                    if self._link_index.fingerprint_for(remote.identity) == remote.fingerprint:
+                    link_fingerprint = f"{remote.fingerprint}:{self._rewrite_digest}"
+                    if self._link_index.fingerprint_for(remote.identity) == link_fingerprint:
                         self._set_pending_remote_link_shard(remote.identity, None)
                         continue
                     if load_remote:
@@ -1024,7 +1035,8 @@ class CatalogRegistry:
                             remote.catalog,
                             mount=remote.mount,
                             edition=remote.edition,
-                            fingerprint=remote.fingerprint,
+                            rewrite_table=self.rewrite_table,
+                            fingerprint=link_fingerprint,
                             target_mount_for_url=self._target_mount_for_link,
                         )
                         self._set_pending_remote_link_shard(remote.identity, None)
@@ -1057,7 +1069,8 @@ class CatalogRegistry:
                 remote.catalog,
                 mount=remote.mount,
                 edition=remote.edition,
-                fingerprint=remote.fingerprint,
+                rewrite_table=self.rewrite_table,
+                fingerprint=f"{remote.fingerprint}:{self._rewrite_digest}",
                 target_mount_for_url=self._target_mount_for_link,
             )
             backlinks = self._link_index.reconcile_with_backlinks(snapshot, edition=remote.edition)
@@ -1310,9 +1323,9 @@ class CatalogRegistry:
         finally:
             self._edition_context.reset(token)
 
-    def _pin_read_generation(self) -> Any:
+    def _pin_read_generation(self, *, latest: bool) -> Any:
         pinned = self._read_generation_context.get()
-        if pinned is not None and pinned.edition == self.active_channel:
+        if not latest and pinned is not None and pinned.edition == self.active_channel:
             return self._read_generation_context.set(pinned)
         with self._publication_lock:
             generation = self._read_generation
@@ -1340,9 +1353,9 @@ class CatalogRegistry:
                 )
             return self._read_generation_context.set(generation)
 
-    def read_snapshot(self) -> _CatalogReadSnapshotContext:
+    def read_snapshot(self, *, latest: bool = False) -> _CatalogReadSnapshotContext:
         """Pin one immutable composed shard generation for a complete request read."""
-        return _CatalogReadSnapshotContext(self)
+        return _CatalogReadSnapshotContext(self, latest=latest)
 
     def edition_ids_for(self, mount_id: str) -> tuple[str, ...]:
         """Public edition ids discovered for one mount, including ``latest``."""
@@ -1596,6 +1609,7 @@ class CatalogRegistry:
                     edition=edition,
                     lazy_html=False,
                     catalog_nav=self.catalog_nav if mount.default else None,
+                    rewrite_table=self.rewrite_table,
                 )
             else:
                 git = mount.source.git
@@ -1834,7 +1848,7 @@ class CatalogRegistry:
                 return node
         return None
 
-    def _finalize_federated(self) -> None:
+    def _finalize_federated(self, updated: dict[str, DocCatalog] | None = None) -> None:
         from furatena.catalog.inventories import build_inventory_store, load_inventories_config
 
         with self._publication_lock:
@@ -1842,11 +1856,11 @@ class CatalogRegistry:
             # mount is relevant. Cross-shard derived state is reconciled by
             # the separate incremental-link work rather than defeating lazy
             # residency here.
-            nodes = [node for shard in self._shards.values() for node in shard.nodes]
-            self._federated_backlinks = self._link_index.backlinks(self._default_channel)
-            self._translation_index = build_translation_index(tuple(nodes))
+            shards = self._shards | updated if updated else self._shards
+            nodes = [node for shard in shards.values() for node in shard.nodes]
+            translations = build_translation_index(tuple(nodes))
             specs, role_domains = load_inventories_config(self.inventories_path)
-            self._inventory_store = build_inventory_store(
+            inventory_store = build_inventory_store(
                 specs,
                 role_domains=role_domains,
                 catalog_nodes=nodes,
@@ -1857,7 +1871,21 @@ class CatalogRegistry:
                 ),
                 app_root=self.app_root,
             )
-            for shard in self._shards.values():
+            if updated:
+                self._reconcile_link_shards(mount_ids=frozenset(updated), local_shards=updated)
+                self._shards = shards
+                self._edges = None
+                self._namespaces = None
+                with self._html_cache_lock:
+                    self._html_cache.clear()
+                with self._query_graph_lock:
+                    self._query_graph_cache.clear()
+                with self._edition_projection_lock:
+                    self._edition_projection_cache = None
+            self._federated_backlinks = self._link_index.backlinks(self._default_channel)
+            self._translation_index = translations
+            self._inventory_store = inventory_store
+            for shard in shards.values():
                 shard._renderer.attach_reference_context(
                     catalog=self,
                     inventory_store=self._inventory_store,
@@ -1911,24 +1939,51 @@ class CatalogRegistry:
             extensions.update(mount.source.tracked_extensions())
         self._watcher = SourceWatcher(roots, extensions=frozenset(extensions))
         self._watcher.start()
-        for shard in self._shards.values():
-            shard.attach_watcher(self._watcher)
 
     def refresh_if_stale(self) -> bool:
-        changed_mounts: set[str] = set()
-        for mount_id, shard in self._shards.items():
-            if shard.refresh_if_stale():
-                changed_mounts.add(mount_id)
-        if changed_mounts:
-            self._edges = None
-            self._namespaces = None
-            with self._edition_projection_lock:
-                self._edition_projection_cache = None
-            with self._query_graph_lock:
-                self._query_graph_cache.clear()
-            self._reconcile_link_shards(mount_ids=frozenset(changed_mounts))
-            self._finalize_federated()
-        return bool(changed_mounts)
+        if not self.auto_reload:
+            return False
+        watcher = self._watcher
+        if watcher is None:
+            with self._publication_lock:
+                changes = {
+                    path
+                    for shard in self._shards.values()
+                    if shard.auto_reload
+                    for path in shard.pending_source_paths()
+                }
+                return self.apply_source_changes(changes)
+        dirty = watcher.drain_dirty()
+        try:
+            return self.apply_source_changes(dirty)
+        except Exception:
+            for path in dirty:
+                watcher.note_dirty(path)
+            raise
+
+    def apply_source_changes(self, paths: Iterable[Path]) -> bool:
+        """Publish one generation for an author edit or a batch of filesystem events."""
+        changed = {path.resolve() for path in paths}
+        if not changed:
+            return False
+        with self._publication_lock:
+            updated: dict[str, DocCatalog] = {}
+            for mount in self.mounts:
+                shard = self._shards.get(mount.id)
+                if shard is None or mount.source.provider == "remote-shard":
+                    continue
+                extensions = mount.source.tracked_extensions()
+                root = mount.content_root.resolve()
+                owns_changes = any(
+                    path.is_relative_to(root) and path.suffix.lower() in extensions
+                    for path in changed
+                )
+                if owns_changes and (candidate := shard.with_refreshed_sources()) is not None:
+                    updated[mount.id] = candidate
+            if not updated:
+                return False
+            self._finalize_federated(updated)
+            return True
 
     def invalidation_hints(self, slug: str) -> tuple[str, ...]:
         """htmx swap targets for the shard that owns ``slug``."""
@@ -1956,8 +2011,10 @@ class CatalogRegistry:
         """Slugs with pending invalidation hints for author-mode polling."""
         normalized = slug.strip("/") if slug else None
         entries: list[dict[str, object]] = []
+        pinned = self._read_generation_context.get()
+        shards = pinned.shards if pinned is not None else self._shards
         for mount in self.mounts:
-            shard = self._shards.get(mount.id)
+            shard = shards.get(mount.id)
             if shard is None:
                 continue
             for entry_slug, hints in shard.stale_invalidation_entries():
@@ -2143,7 +2200,7 @@ class CatalogRegistry:
         return html
 
     def backlinks_for(self, node: DocNode) -> list[dict[str, str]]:
-        key = normalize_internal_url(node.url) or node.url
+        key = normalize_internal_url(node.url, self.rewrite_table) or node.url
         pinned = self._read_generation_context.get()
         if pinned is not None:
             indexed = [dict(ref) for ref in pinned.backlinks.get(key, ())]
@@ -2614,7 +2671,7 @@ class CatalogRegistry:
 
     def edition_projection(self) -> EditionProjection:
         """Return the immutable, visibility-safe cross-edition projection."""
-        with self._edition_projection_lock:
+        with self._publication_lock, self._edition_projection_lock:
             cached = self._edition_projection_cache
             if cached is None:
                 from furatena.catalog.edition_projection import (

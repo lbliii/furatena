@@ -25,6 +25,7 @@ class ServeConfig:
     lazy_html: bool
     auto_reload: bool
     warn_stale_freeze: bool = False
+    skip_contract_checks: bool = False
 
 
 def _newest_mtime(paths: tuple[Path, ...]) -> float:

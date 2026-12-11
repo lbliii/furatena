@@ -597,6 +597,8 @@ def register_author_routes(docs: Any, app: App) -> None:
             create_slug=(request.query.get("slug") or "").strip().strip("/"),
             title=(request.query.get("title") or "").strip() or None,
         )
+        if node is not None and self._is_author_reload(request):
+            self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
 
     @app.route(

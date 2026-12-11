@@ -18,6 +18,7 @@ from furatena.catalog.references.context import (
     reset_reference_context,
     set_reference_context,
 )
+from furatena.catalog.rewrites import RewriteTable, get_rewrite_table, set_rewrite_table
 from furatena.catalog.roles.registry import create_role_registry
 
 if TYPE_CHECKING:
@@ -28,9 +29,10 @@ if TYPE_CHECKING:
 class DocsRenderer:
     """Render doc markdown to chirp-ui HTML at catalog index time."""
 
-    def __init__(self) -> None:
+    def __init__(self, rewrite_table: RewriteTable | None = None) -> None:
         from patitas import Markdown
 
+        self.rewrite_table = rewrite_table or get_rewrite_table()
         self._directive_registry = create_directive_registry()
         self._role_registry = create_role_registry()
         self._md = Markdown(
@@ -93,8 +95,8 @@ class DocsRenderer:
             directive_registry=self._directive_registry,
             role_registry=self._role_registry,
         )
-        html = renderer.render(document)
-        html = rewrite_doc_links(html)
+        with set_rewrite_table(self.rewrite_table):
+            html = rewrite_doc_links(renderer.render(document))
         return Markup(wrap_doc_html(html))
 
     def render(

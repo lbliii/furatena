@@ -29,7 +29,7 @@ class SourceWatcher:
         self._tracked: set[Path] = set()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._rescan()
+        self._rescan(initial=True)
 
     def start(self) -> None:
         if self._thread is not None or not self.roots:
@@ -70,11 +70,13 @@ class SourceWatcher:
                     files.append(path.resolve())
         return files
 
-    def _rescan(self) -> None:
+    def _rescan(self, *, initial: bool = False) -> None:
         current = set(self._iter_sources())
         removed = self._tracked - current
         with self._lock:
             self._dirty |= removed
+            if not initial:
+                self._dirty.update(current - self._tracked)
             for path in removed:
                 self._mtimes.pop(path, None)
         for path in current:
