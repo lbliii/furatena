@@ -71,6 +71,18 @@ def _imported_component_names(template: Template, env: Environment) -> set[str]:
     return names
 
 
+def _context_source(template: Template, env: Environment) -> Template:
+    """Follow a forwarding view with no block overrides to its defining view."""
+    seen: set[str] = set()
+    while template.name and template.name not in seen and not template.block_metadata():
+        seen.add(template.name)
+        parents = template.dependencies().get("extends")
+        if not parents or template.depends_on():
+            break
+        template = env.get_template(parents[0], caller=template.name)
+    return template
+
+
 def check_view_templates(
     docs: DocsConfig,
     theme: DocsTheme,
@@ -89,11 +101,13 @@ def check_view_templates(
     for template_name, kind_spec in sorted(_registered_view_templates(docs, theme).items()):
         try:
             template = env.get_template(template_name)
+            # list_blocks includes renderable blocks inherited from parent layouts.
+            blocks = set(template.list_blocks())
+            context_source = _context_source(template, env)
         except Exception as exc:
             errors.append(f"{template_name}: failed to load ({exc})")
             continue
 
-        blocks = set(template.block_metadata())
         required_blocks = kind_spec.required_blocks if kind_spec else frozenset({"page_root"})
         missing_blocks = required_blocks - blocks
         if missing_blocks:
@@ -105,7 +119,7 @@ def check_view_templates(
             continue
 
         issues = check_context_contract(
-            template,
+            context_source,
             kind_spec.required_context,
             optional=kind_spec.optional_context,
             globals=template_globals,

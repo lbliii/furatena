@@ -236,6 +236,23 @@ def test_both_layouts_pass_existing_typed_view_contract(tmp_path: Path) -> None:
         assert not errors, f"{identity}:\n" + "\n".join(errors)
 
 
+def test_view_contract_requires_a_renderable_root_in_the_layout_chain(tmp_path: Path) -> None:
+    root, config = _write_site(tmp_path)
+    view = root / "templates" / "views" / "doc.html"
+    view.parent.mkdir(parents=True)
+    for source, missing in (
+        ('{% extends "layouts/docs_catalog.html" %}{% block catalog_article %}Doc{% end %}', False),
+        ("{% block catalog_article %}Doc{% end %}", True),
+    ):
+        view.write_text(source, encoding="utf-8")
+        docs = _app(config, tmp_path)
+        errors, _ = check_view_templates(config, docs.theme, repo_root=tmp_path)
+        assert (
+            any("views/doc.html: missing required blocks: page_root" in e for e in errors)
+            == missing
+        )
+
+
 def test_vanilla_passes_theme_asset_lint_without_a_skin(tmp_path: Path) -> None:
     _app_root, docs_config = _write_site(tmp_path)
     config = replace(
