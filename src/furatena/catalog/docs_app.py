@@ -563,6 +563,13 @@ class DocsApp:
             # does not open a remote catalog.
             local_author = self._is_author_mode() and not self.catalog._remote_mount_ids()
             use_chirp_ui(app, alpine_probe_path="/portal/" if local_author else "/search")
+            if local_author:
+                # The portal probe does not render an author page. Prime validation
+                # once during contract checks, before the first author request.
+                def prime_author_validation(_snapshot: Any, _result: Any) -> None:
+                    self.validation.snapshot()
+
+                app.register_contract_check(prime_author_validation)
         app.template_global("fura_legacy_chirp_ui")(lambda: self.theme.legacy_chirp_ui)
         if self.preview_environment is not None:
             preview_security = (
