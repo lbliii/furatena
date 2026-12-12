@@ -402,6 +402,8 @@ class TestThemeHtmlContract:
         assert "chirp-theme-shell__header" in html
         assert "chirp-theme-shell__nav-dropdown" in html
         assert "chirp-theme-shell__nav-dropdown-menu" in html
+        assert "chirpui-navbar-dropdown__trigger" in html
+        assert 'querySelector(".chirpui-navbar-dropdown__trigger")' in html
         assert "chirpui-navbar-dropdown__menu" not in html
         assert "chirp-theme-shell__mega" in html
         assert "chirp-theme-home__hero-title" in html

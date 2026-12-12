@@ -204,6 +204,246 @@
     text-underline-offset: 0.16em;
   }
 
+  /* Shell chrome. These rules paint the navbar, hero, card, page fill, and
+     list that templates still mark with chirp-ui classes. They sit ahead of
+     the themed refinements below, so a home hero or page-nav card keeps its
+     later override. The dropdown trigger class stays in the markup: the site
+     menu script queries it. */
+  .chirpui-page-fill {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .chirpui-navbar {
+    display: flex;
+    align-items: center;
+    gap: var(--chirpui-spacing-lg);
+    padding: var(--chirpui-spacing) 0;
+    border-bottom: 1px solid var(--chirpui-border);
+    background: var(--chirpui-surface);
+  }
+
+  .chirpui-navbar__brand {
+    flex-shrink: 0;
+    color: var(--chirpui-text);
+    font-size: var(--chirpui-font-lg, 1.125rem);
+    font-weight: var(--chirpui-ui-font-weight-semibold, 600);
+    text-decoration: none;
+  }
+
+  .chirpui-navbar__brand:hover {
+    color: var(--chirpui-accent);
+  }
+
+  .chirpui-navbar__brand:focus-visible,
+  .chirpui-navbar__link:focus-visible,
+  .chirpui-navbar-dropdown__trigger:focus-visible {
+    outline: var(--chirpui-state-focus-outline, 2px solid var(--chirpui-accent));
+    outline-offset: var(--chirpui-state-focus-offset, 2px);
+  }
+
+  .chirpui-navbar__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--chirpui-spacing);
+  }
+
+  .chirpui-navbar__link {
+    padding: var(--chirpui-spacing-xs) var(--chirpui-spacing-sm);
+    border-radius: var(--chirpui-radius-sm);
+    color: var(--chirpui-text-muted);
+    font-size: var(--chirpui-font-sm, 0.875rem);
+    line-height: var(--chirpui-line-height-tight, 1.25);
+    text-decoration: none;
+  }
+
+  .chirpui-navbar__link:hover {
+    background: var(--chirpui-bg-subtle);
+    color: var(--chirpui-text);
+  }
+
+  .chirpui-navbar__link--active {
+    background: color-mix(in srgb, var(--chirpui-accent) 10%, transparent);
+    color: var(--chirpui-accent);
+    font-weight: var(--chirpui-ui-font-weight-semibold, 600);
+  }
+
+  .chirpui-navbar--sticky {
+    position: sticky;
+    top: 0;
+    z-index: var(--chirpui-z-sticky, 20);
+    background: var(--chirpui-surface);
+  }
+
+  .chirpui-navbar__links--end {
+    margin-inline-start: auto;
+  }
+
+  .chirpui-navbar__links--end:empty {
+    display: none;
+  }
+
+  .chirpui-navbar-dropdown {
+    position: relative;
+    display: inline-block;
+  }
+
+  .chirpui-navbar-dropdown__trigger {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .chirpui-navbar-dropdown__trigger::-webkit-details-marker {
+    display: none;
+  }
+
+  .chirpui-hero {
+    width: 100%;
+    padding: var(--chirpui-spacing-xl) var(--chirpui-spacing);
+  }
+
+  .chirpui-hero__inner {
+    max-width: var(--chirpui-container-max);
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .chirpui-hero__title {
+    margin: 0 0 var(--chirpui-spacing-sm);
+    color: var(--chirpui-text);
+    font-size: var(--chirpui-font-2xl, 1.5rem);
+    font-weight: var(--chirpui-ui-font-weight-bold, 700);
+    line-height: var(--chirpui-line-height-tight, 1.25);
+  }
+
+  .chirpui-hero__subtitle {
+    margin: 0 0 var(--chirpui-spacing);
+    color: var(--chirpui-text-muted);
+    font-size: var(--chirpui-font-lg, 1.125rem);
+    line-height: var(--chirpui-line-height-normal, 1.5);
+  }
+
+  .chirpui-hero__content {
+    margin-top: var(--chirpui-spacing);
+  }
+
+  .chirpui-hero--solid {
+    background: var(--chirpui-bg-subtle);
+  }
+
+  .chirpui-hero--page .chirpui-hero__eyebrow,
+  .chirpui-hero--page .chirpui-hero__actions,
+  .chirpui-hero--page .chirpui-hero__metadata,
+  .chirpui-hero--page .chirpui-hero__footer {
+    margin-bottom: var(--chirpui-spacing-sm);
+  }
+
+  .chirpui-hero--page .chirpui-hero__title {
+    max-inline-size: 24ch;
+    margin-inline: auto;
+  }
+
+  .chirpui-hero--page .chirpui-hero__subtitle {
+    max-inline-size: 58ch;
+    margin-inline: auto;
+  }
+
+  .chirpui-hero--page .chirpui-hero__eyebrow:empty,
+  .chirpui-hero--page .chirpui-hero__actions:empty,
+  .chirpui-hero--page .chirpui-hero__metadata:empty,
+  .chirpui-hero--page .chirpui-hero__footer:empty {
+    display: none;
+  }
+
+  .chirpui-card {
+    overflow: clip;
+    border: 1px solid var(--chirpui-border);
+    border-radius: var(--chirpui-radius);
+    background: var(--chirpui-surface);
+    box-shadow: var(--chirpui-elevation-card-rest, var(--chirpui-elevation-theme));
+  }
+
+  a.chirpui-card,
+  .chirpui-card--link,
+  .chirpui-card--linked {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .chirpui-card__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--chirpui-space-card-gap, var(--chirpui-spacing-sm));
+    padding: var(--chirpui-space-card-gap, var(--chirpui-spacing-sm))
+      var(--chirpui-space-card-padding, var(--chirpui-spacing));
+    border-bottom: 1px solid var(--chirpui-border-subtle);
+    background: color-mix(in srgb, var(--chirpui-surface) 88%, var(--chirpui-bg-subtle));
+    color: var(--chirpui-text);
+  }
+
+  .chirpui-card__header-content {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .chirpui-card__title {
+    display: block;
+    color: var(--chirpui-text);
+    font-size: var(--chirpui-font-base, 1rem);
+    font-weight: var(--chirpui-ui-font-weight-semibold, 600);
+    line-height: var(--chirpui-line-height-tight, 1.25);
+    overflow-wrap: anywhere;
+  }
+
+  .chirpui-card__body {
+    padding: var(--chirpui-space-card-padding, var(--chirpui-spacing));
+    font-size: var(--chirpui-font-base, 1rem);
+    line-height: var(--chirpui-line-height-normal, 1.5);
+  }
+
+  .chirpui-card__top-meta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--chirpui-spacing-xs);
+    padding: var(--chirpui-space-card-gap, var(--chirpui-spacing-sm))
+      var(--chirpui-space-card-padding, var(--chirpui-spacing));
+    border-bottom: 1px solid var(--chirpui-border-subtle);
+    background: color-mix(in srgb, var(--chirpui-surface) 90%, var(--chirpui-bg-subtle));
+    color: var(--chirpui-text-muted);
+    font-size: var(--chirpui-font-xs, 0.75rem);
+  }
+
+  .chirpui-card__top-meta:empty {
+    display: none;
+  }
+
+  .chirpui-card__main-link {
+    display: block;
+    flex: 1;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .chirpui-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--chirpui-spacing-xs);
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   /* The theme's base-layer `a { color: inherit }` (assets/css/base/reset.css)
      is declared in a later cascade layer than chirp-ui's `chirpui.component`,
      so it defeats `.chirpui-btn--primary { color: var(--chirpui-on-accent) }`
@@ -573,6 +813,7 @@
   }
 
   .chirp-theme-shell__nav-dropdown[open] > .chirpui-navbar-dropdown__trigger::after,
+  .chirp-theme-shell__nav-dropdown[data-open] > .chirpui-navbar-dropdown__trigger::after,
   .chirp-theme-shell__nav-dropdown:hover > .chirpui-navbar-dropdown__trigger::after,
   .chirp-theme-shell__nav-dropdown:focus-within > .chirpui-navbar-dropdown__trigger::after {
     opacity: 1;
@@ -585,6 +826,7 @@
   .chirp-theme-shell__nav-dropdown > .chirpui-navbar-dropdown__trigger:hover,
   .chirp-theme-shell__nav-dropdown:hover > .chirpui-navbar-dropdown__trigger,
   .chirp-theme-shell__nav-dropdown:focus-within > .chirpui-navbar-dropdown__trigger,
+  .chirp-theme-shell__nav-dropdown[data-open] > .chirpui-navbar-dropdown__trigger,
   .chirp-theme-shell__nav-dropdown > .chirpui-navbar-dropdown__trigger.chirpui-navbar__link--active {
     color: var(--chirpui-text);
     background: color-mix(in srgb, var(--chirpui-accent) 12%, transparent);
@@ -637,6 +879,7 @@
   }
 
   .chirp-theme-shell__nav-dropdown[open] > .chirp-theme-shell__nav-dropdown-menu,
+  .chirp-theme-shell__nav-dropdown[data-open] > .chirp-theme-shell__nav-dropdown-menu,
   .chirp-theme-shell__nav-dropdown:hover > .chirp-theme-shell__nav-dropdown-menu,
   .chirp-theme-shell__nav-dropdown:focus-within > .chirp-theme-shell__nav-dropdown-menu {
     display: block;

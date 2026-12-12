@@ -269,3 +269,82 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
             assert await grids.evaluate_all(track_counts) == [1] * 6
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_shell_chrome_paints_without_chirpui_css(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Navbar, hero, card, page fill, and list stay painted with chirpui.css absent."""
+    monkeypatch.setattr("furatena.catalog.theme.find_spec", lambda _name: None)
+    config = _packaged_site(tmp_path)
+    docs = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 1280, "height": 900})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/")
+            await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
+            html = await page.content()
+            assert 'querySelector(".chirpui-navbar-dropdown__trigger")' in html
+            navbar = page.locator(".chirpui-navbar")
+            await expect(navbar).to_have_css("display", "flex")
+            await expect(page.locator("#page-root.chirpui-page-fill")).to_have_css(
+                "display", "flex"
+            )
+            trigger = page.locator(".chirpui-navbar-dropdown__trigger").first
+            menu = page.locator(
+                "[data-fura-shell-mega] .chirp-theme-shell__nav-dropdown-menu"
+            ).first
+            await trigger.focus()
+            await expect(menu).to_be_visible()
+            await page.evaluate("""() => {
+                const dropdown = document.querySelector("[data-fura-shell-mega]");
+                dropdown.setAttribute("data-open", "");
+                document.activeElement?.blur();
+            }""")
+            await page.mouse.move(0, 0)
+            await expect(menu).to_be_visible()
+            await expect(trigger).to_have_attribute("aria-haspopup", "true")
+
+            await page.goto(ORIGIN + "/portal/")
+            card = page.locator(".chirpui-card").first
+            await expect(card).to_be_visible()
+            await expect(card).to_have_css("border-top-width", "1px")
+            await expect(card.locator(".chirpui-card__header")).to_have_css("display", "flex")
+            surface = await page.evaluate("""() => {
+                const probe = document.createElement("span");
+                probe.style.background = "var(--chirpui-surface)";
+                document.body.append(probe);
+                const value = getComputedStyle(probe).backgroundColor;
+                probe.remove();
+                return value;
+            }""")
+            await expect(card).to_have_css("background-color", surface)
+
+            await page.goto(ORIGIN + "/docs/next/")
+            hero_title = page.locator(".chirpui-hero__title").first
+            await expect(hero_title).to_be_visible()
+            text = await page.evaluate("""() => {
+                const probe = document.createElement("span");
+                probe.style.color = "var(--chirpui-text)";
+                document.body.append(probe);
+                const value = getComputedStyle(probe).color;
+                probe.remove();
+                return value;
+            }""")
+            await expect(hero_title).to_have_css("color", text)
+            listing = page.locator(".chirpui-list")
+            await expect(listing).to_have_count(1)
+            await expect(listing).to_have_css("display", "flex")
+            await expect(listing).to_have_css("list-style-type", "none")
+        finally:
+            await browser.close()
