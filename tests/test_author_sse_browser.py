@@ -181,7 +181,9 @@ def author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
 def htmx4_author_server(
     tmp_path: Path, request: pytest.FixtureRequest
 ) -> Iterator[tuple[str, Path]]:
-    pin, layout = getattr(request, "param", ("4.0.0-beta5", "docs"))
+    configured = getattr(request, "param", ("4.0.0-beta5", "docs"))
+    pin, layout = configured[0], configured[1]
+    review = len(configured) > 2 and configured[2] == "review"
     page = _write_author_fixture(tmp_path, project_theme=layout == "docs")
     if layout == "vanilla":
         with (tmp_path / "docs.yaml").open("a", encoding="utf-8") as config:
@@ -191,6 +193,11 @@ def htmx4_author_server(
     env["FURA_APP_ROOT"] = str(tmp_path)
     env["FURA_HTMX_PREVIEW"] = pin
     env["PYTHONUNBUFFERED"] = "1"
+    env.pop("FURA_STUDIO_REVIEW_TOKEN", None)
+    if review:
+        env["FURA_STUDIO_REVIEW_REPOSITORY"] = "example/docs"
+        env["FURA_STUDIO_REVIEW_BASE"] = "main"
+        env["FURA_STUDIO_REVIEW_TRANSPORT"] = "memory"
     proc = subprocess.Popen(
         [
             str(Path(sys.executable).with_name("fura")),
@@ -1433,6 +1440,64 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
             ["docs/page"],
             ["docs/page"],
         ], (streams, closed)
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_htmx4
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
+async def test_htmx4_stable_studio_submit_for_review_swaps_workspace(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, _page_path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    try:
+        await page.goto(
+            f"{base_url}/docs/_author/studio?slug=docs/page", wait_until="domcontentloaded"
+        )
+        assert await page.evaluate("htmx.version") == "4.0.2"
+        button = page.locator('button[form="author-studio-review"]')
+        await button.wait_for()
+        classes = await button.get_attribute("class") or ""
+        assert "chirpui-btn" not in classes
+        assert "chirp-theme-author-studio__button--secondary" in classes
+        painted = await button.evaluate(
+            """el => {
+              const style = getComputedStyle(el);
+              return {
+                borderTopWidth: style.borderTopWidth,
+                backgroundColor: style.backgroundColor,
+              };
+            }"""
+        )
+        assert painted["borderTopWidth"] == "1px"
+        assert painted["backgroundColor"] in {"rgba(0, 0, 0, 0)", "transparent"}
+        async with page.expect_response(
+            lambda response: (
+                response.request.method == "POST"
+                and response.url.endswith("/docs/_author/studio/review")
+            )
+        ) as submitted:
+            await button.click()
+        response = await submitted.value
+        assert response.status == 200
+        assert response.request.headers["hx-request-type"] == "partial"
+        assert response.request.headers["x-csrf-token"]
+        notice = page.locator("[data-review-ok='true']")
+        await notice.wait_for()
+        await expect(notice).to_contain_text("Submitted for review as #1")
+        preview = notice.get_by_role("link", name="Protected preview")
+        href = await preview.get_attribute("href")
+        token = await notice.get_attribute("data-review-share-code")
+        assert href is not None and token
+        assert href.startswith("/docs/_review/1/")
+        assert token not in href
+        swapped = page.locator('button[form="author-studio-review"]')
+        assert "chirpui-btn" not in (await swapped.get_attribute("class") or "")
+        assert await page.locator("#author-studio-workspace").count() == 1
     finally:
         await context.close()
 

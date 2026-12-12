@@ -286,6 +286,14 @@ def test_studio_submit_updates_the_same_review_and_protects_the_preview(tmp_path
         token, cookie = _csrf(page)
         revision = _revision(page)
         assert "Submit for review" in page.text
+        assert (
+            'class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary"'
+        ) in page.text
+        assert 'form="author-studio-review"' in page.text
+        assert 'hx-post="/docs/_author/studio/review"' in page.text
+        assert 'hx-target="#author-studio-workspace"' in page.text
+        assert 'hx-swap="outerHTML"' in page.text
+        assert 'hx-select=""' in page.text
         headers = {"Cookie": cookie, "X-CSRF-Token": token, "HX-Request": "true"}
         first_source = original + "\nFIRST_REVIEW_SENTENCE_ALPHA\n"
         saved = await client.post(
@@ -309,6 +317,9 @@ def test_studio_submit_updates_the_same_review_and_protects_the_preview(tmp_path
             },
         )
         assert submitted.status == 200
+        assert "Submitted for review as #1" in submitted.text
+        assert "Protected preview" in submitted.text
+        assert "chirp-theme-author-studio__button--secondary" in submitted.text
         assert _attr(submitted.text, "data-review-pull-number") == "1"
         assert _attr(submitted.text, "data-review-remote") == "false"
         assert _attr(submitted.text, "data-review-merged") == "false"
