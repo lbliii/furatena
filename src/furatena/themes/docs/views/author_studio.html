@@ -21,14 +21,14 @@
     </div>
     <div class="chirp-theme-author-studio__actions">
       {% if author_studio.page_url %}
-      <a class="chirpui-btn chirpui-btn--secondary" href="{{ author_studio.page_url }}">Page</a>
+      <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" href="{{ author_studio.page_url }}">Page</a>
       {% end %}
       {% if author_studio.review.available %}
       <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit">
         Submit for review
       </button>
       {% end %}
-      <button class="chirpui-btn chirpui-btn--primary" form="author-studio-form" type="submit">
+      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit">
         {% if author_studio.mode == "create" %}Create draft{% else %}Save source{% end %}
       </button>
     </div>
