@@ -1,0 +1,108 @@
+@plume 1
+title = "Page Actions"
+
+@data
+[types.Chrome]
+actions = "Actions"
+source_path = "str?"
+
+[types.Actions]
+studio = "str"
+open_source = "str?"
+
+[types.Node]
+slug = "str"
+
+[author_chrome]
+type = "Chrome?"
+input = true
+
+[canonical_url]
+type = "str?"
+input = true
+
+[llm_txt_url]
+type = "str?"
+input = true
+
+[node]
+type = "Node?"
+input = true
+
+@layout
+{# Native popover keeps page actions available with keyboard or pointer. #}
+{% block host_preamble %}{% end %}
+
+{% if node is defined and node %}
+{% let menu_id = "chirp-page-actions-" ~ (node.slug | replace("/", "-") if node.slug else "page") %}
+<div class="chirp-theme-page-actions" data-chirp-page-actions>
+  <button class="chirp-theme-page-actions__trigger" type="button"
+          popovertarget="{{ menu_id }}" aria-haspopup="dialog" aria-label="Open page actions">
+    {{ docs_icon('sparkle', 15) }}
+    <span>Actions</span>
+    <span class="chirp-theme-page-actions__chevron" aria-hidden="true">{{ docs_icon('caret-down', 12) }}</span>
+  </button>
+  <div id="{{ menu_id }}" class="chirp-theme-page-actions__menu"
+       popover="auto" role="dialog" aria-label="Page actions">
+    <div class="chirp-theme-page-actions__header">
+      <span class="chirp-theme-page-actions__mark" aria-hidden="true">{{ docs_icon('sparkle', 15) }}</span>
+      <span>
+        <strong>Page actions</strong>
+        <small>AI-ready formats and sharing</small>
+      </span>
+    </div>
+
+    <button class="chirp-theme-page-actions__item" data-action="copy-url" data-url="{{ canonical_url }}" type="button">
+      {{ docs_icon('link', 15) }}
+      <span>Copy URL</span>
+    </button>
+
+    <a href="{{ llm_txt_url }}" target="_blank" rel="noopener noreferrer" class="chirp-theme-page-actions__item">
+      {{ docs_icon('external', 15) }}
+      <span>Open LLM text</span>
+    </a>
+
+    <button class="chirp-theme-page-actions__item" data-action="copy-llm-txt" data-url="{{ llm_txt_url }}" type="button">
+      {{ docs_icon('copy', 15) }}
+      <span>Copy LLM text</span>
+    </button>
+
+    {% if author_chrome is defined and author_chrome %}
+    <div class="chirp-theme-page-actions__section">Author</div>
+    <a href="#fura-author-workflow" class="chirp-theme-page-actions__item" data-fura-author-open-workflow-link>
+      {{ docs_icon('check-circle', 15) }}
+      <span>Open state and actions</span>
+    </a>
+    <a href="{{ author_chrome.actions.studio }}" class="chirp-theme-page-actions__item">
+      {{ docs_icon('external', 15) }}
+      <span>Studio</span>
+    </a>
+    <a href="{{ author_chrome.actions.open_source }}" class="chirp-theme-page-actions__item">
+      {{ docs_icon('external', 15) }}
+      <span>Open source</span>
+    </a>
+    <button
+      class="chirp-theme-page-actions__item"
+      data-action="copy-source-path"
+      data-source-path="{{ author_chrome.source_path }}"
+      type="button"
+    >
+      {{ docs_icon('copy', 15) }}
+      <span>Copy source path</span>
+    </button>
+    {% end %}
+
+    <div class="chirp-theme-page-actions__section">Share with AI</div>
+    {% let share_prompt = "Please help me understand this documentation: " ~ llm_txt_url %}
+    <a href="https://claude.ai/new?q={{ share_prompt | urlencode }}" target="_blank" rel="noopener noreferrer" class="chirp-theme-page-actions__item" data-ai="claude">
+      <span>Claude</span>
+    </a>
+    <a href="https://chatgpt.com/?q={{ share_prompt | urlencode }}" target="_blank" rel="noopener noreferrer" class="chirp-theme-page-actions__item" data-ai="chatgpt">
+      <span>ChatGPT</span>
+    </a>
+    <a href="https://gemini.google.com/app?q={{ share_prompt | urlencode }}" target="_blank" rel="noopener noreferrer" class="chirp-theme-page-actions__item" data-ai="gemini">
+      <span>Gemini</span>
+    </a>
+  </div>
+</div>
+{% end %}

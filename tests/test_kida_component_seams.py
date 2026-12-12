@@ -217,3 +217,40 @@ def test_typed_components_are_present_in_installed_package_data() -> None:
     templates = resources.files("furatena.catalog").joinpath("_templates", "components")
     assert templates.joinpath("directive_callout.html").is_file()
     assert templates.joinpath("directive_version_notice.html").is_file()
+
+
+def test_error_panel_passes_each_result_group_to_the_suggestions_partial() -> None:
+    from types import SimpleNamespace
+
+    from furatena.catalog.semantic import HybridHit
+
+    env = _app_environment(APP_ROOT / "docs.yaml")
+    panel = env.get_template("partials/error_suggest_panel.html")
+    exact = HybridHit(
+        node=SimpleNamespace(title="Exact match", section="Guide", description="", url="/exact/"),
+        score=10,
+        snippet="keyword",
+        keyword_score=10,
+        semantic_score=0,
+    )
+    related = HybridHit(
+        node=SimpleNamespace(
+            title="Related match", section="Guide", description="", url="/related/"
+        ),
+        score=8,
+        snippet="semantic",
+        keyword_score=0,
+        semantic_score=8,
+    )
+    html = panel.render(
+        search_query="guide", hits=[], keyword_hits=[exact], semantic_hits=[related]
+    )
+    assert html.count("Exact match") == html.count("Related match") == 1
+    assert (
+        html.index("Did you mean?")
+        < html.index("Exact match")
+        < html.index("Related pages")
+        < html.index("Related match")
+    )
+    assert "suggest-empty" not in html
+    assert "suggest-empty" in panel.render(search_query="guide", hits=[])

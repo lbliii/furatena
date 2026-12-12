@@ -61,7 +61,7 @@
     {% end %}
 
     <div class="chirp-theme-page-actions__section">Share with AI</div>
-    {% set share_prompt = "Please help me understand this documentation: " ~ llm_txt_url %}
+    {% let share_prompt = "Please help me understand this documentation: " ~ llm_txt_url %}
     <a href="https://claude.ai/new?q={{ share_prompt | urlencode }}" target="_blank" rel="noopener noreferrer" class="chirp-theme-page-actions__item" data-ai="claude">
       <span>Claude</span>
     </a>

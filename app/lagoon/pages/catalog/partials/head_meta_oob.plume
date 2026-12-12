@@ -1,0 +1,19 @@
+@plume 1
+title = "Head Meta Oob"
+
+@data
+[types.Node]
+title = "str"
+
+[node]
+type = "Node?"
+input = true
+
+@layout
+{% block head_meta_oob %}
+{% if node is defined %}
+<title id="fura-document-title" hx-swap-oob="true">{{ node.title }}</title>
+{% set oob = true %}
+{% block host_head_meta %}{% end %}
+{% end %}
+{% end %}

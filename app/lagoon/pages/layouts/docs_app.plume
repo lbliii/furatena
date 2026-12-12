@@ -1,0 +1,34 @@
+@plume 1
+title = "Docs App"
+
+@data
+[app_page_cls]
+type = "str?"
+input = true
+
+[app_surface]
+type = "str?"
+input = true
+
+[chirp_docs_surface]
+type = "str?"
+input = true
+
+@layout
+{# App-surface view layout — site nav + #page-content for home, search, portal, page. #}
+{% block host_preamble %}{% end %}
+
+{% block page_root %}
+<div id="page-root" class="chirpui-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+{% block host_agent_discovery %}{% end %}
+{% block page_root_inner %}
+{% block page_content %}
+<a href="#page-content" class="skip-link">Skip to main content</a>
+{% block host_docs_shell_nav %}{% end %}
+<div id="page-content" class="{{ app_page_cls | default('') }}" data-chirp-theme-surface="{{ app_surface | default('page') }}">
+  {% block app_content %}{% end %}
+</div>
+{% end %}
+{% end %}
+</div>
+{% end %}

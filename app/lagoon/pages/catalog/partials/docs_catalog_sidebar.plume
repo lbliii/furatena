@@ -1,0 +1,10 @@
+@plume 1
+title = "Docs Catalog Sidebar"
+
+@layout
+{# Full docs catalog sidebar: icon rail + section nav. #}
+{% block host_preamble %}{% end %}
+
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar">
+  {% block host_docs_catalog_sidebar_inner %}{% end %}
+</aside>

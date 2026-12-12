@@ -1,0 +1,202 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#   "kida-templates==0.15.0",
+#   "plume-pages @ git+https://github.com/lbliii/plume.git@4e045e75981f3b4d121d3b8598807c25520ee1cc",
+# ]
+# ///
+"""Compile first-party Plume layouts for Furatena's existing Chirp template loader."""
+
+import argparse
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+from plume import Page, analyze
+from plume.layout import make_environment
+from plume.model import InputSource
+
+SOURCE = Path(__file__).resolve().parent
+ROOT = SOURCE.parents[1]
+THEMES = (ROOT / "app/theme", ROOT / "src/furatena/themes/docs")
+SPECIAL = {
+    "error": ROOT / "src/furatena/catalog/_templates/error.html",
+    "specimen": ROOT / "app/templates/partials/doc_article.html",
+}
+HOST_BLOCK = re.compile(r"{% block host_([a-z_]+) %}{% end %}")
+GLOBALS = (
+    "csp_nonce",
+    "csrf_field",
+    "fura_htmx4_preview",
+    "fura_htmx_assets",
+    "build_toc_tree",
+    "search_hit_url",
+    "search_hit_heading",
+    "docs_branding_files",
+    "docs_stylesheets",
+    "fura_author_mode",
+    "fura_author_sse_markup",
+    "fura_form_proof",
+    "fura_legacy_chirp_ui",
+    "fura_presentation",
+    "route_link_attrs",
+    "search_partial_attrs",
+    "t",
+)
+
+
+def host_only(*args: object, **kwargs: object) -> None:
+    raise RuntimeError("Chirp helpers are only callable while serving or exporting the catalog")
+
+
+def hosted_layout(path: Path, name: str, bindings: dict) -> str:
+    """Validate the standalone body before linking trusted host components.
+
+    Keep dynamic expressions for the request's Kida environment, just as
+    Plume's Chirp plugin does. Furatena supplies its own document and blocks.
+    """
+    env = make_environment()
+    for helper in GLOBALS:
+        env.globals[helper] = host_only
+    for field in (
+        "doc_body",
+        "boost_doc_links",
+        "html_attrs",
+        "node_toc_items",
+        "highlight_search",
+    ):
+        env.filters[field] = host_only
+    # This nested include inherits imports from both sidebar wrappers.
+    if name == "catalog/partials/docs_catalog_sidebar_inner":
+        for macro in ("docs_icon", "catalog_rail_mark", "filter_rail"):
+            env.globals[macro] = host_only
+    prefix = []
+    parent = bindings["parents"].get(name)
+    if parent:
+        prefix.append('{% extends "' + parent + '" %}')
+    for component, symbols in bindings["imports"].get(name, {}).items():
+        prefix.append('{% from "' + component + '" import ' + symbols + " %}")
+        for symbol in symbols.split(", "):
+            env.globals[symbol] = host_only
+
+    result = analyze(path.read_text(encoding="utf-8"), path, env=env)
+    if result.report.diagnostics:
+        raise ValueError("\n".join(d.format(str(path)) for d in result.report.diagnostics))
+    doc = result.document
+    body = result.layout_source
+    if doc is None or body is None or result.template is None:
+        raise ValueError(f"{path}: Plume did not compile the layout")
+    if doc.interactions or doc.live or doc.keeps or doc.meta.route or doc.meta.regions:
+        raise ValueError(f"{path}: routes and interactive behavior belong to the Chirp host")
+    if any(
+        item.state
+        or not isinstance(item.source, InputSource)
+        or item.source.has_default
+        or item.source.query
+        for item in doc.data
+    ):
+        raise ValueError(f"{path}: hosted pages require input fields supplied by Furatena")
+
+    def bind(match: re.Match[str]) -> str:
+        slot = match[1]
+        if slot in ("appearance", "identity", "structured_data"):
+            return (SOURCE / "host" / f"{slot}.html").read_text(encoding="utf-8").rstrip()
+        if slot not in bindings["slots"]:
+            raise ValueError(f"{path}: unknown host block {slot!r}")
+        return '{% include "' + bindings["slots"][slot] + '" %}'
+
+    if prefix:
+        preamble = "\n".join(prefix)
+        marker = "{% block host_preamble %}{% end %}"
+        body = body.replace(marker, preamble, 1) if marker in body else preamble + "\n\n" + body
+    linked = HOST_BLOCK.sub(bind, body)
+    if re.search(r"{%\s*block\s+host_", linked):
+        raise ValueError(f"{path}: host blocks must be empty and use the documented syntax")
+    return linked.rstrip("\n") + "\n"
+
+
+def compile_pages() -> dict[Path, str]:
+    bindings = tomllib.loads((SOURCE / "host.toml").read_text(encoding="utf-8"))
+    pages = SOURCE / "pages"
+    sources = {
+        f.relative_to(pages).with_suffix("").as_posix(): f for f in sorted(pages.rglob("*.plume"))
+    }
+    for section in ("parents", "imports"):
+        if missing := bindings[section].keys() - sources.keys():
+            raise ValueError(f"host.toml: {section} without a Plume source: {sorted(missing)}")
+    layouts = {name: hosted_layout(path, name, bindings) for name, path in sources.items()}
+    for alias, target in bindings["aliases"].items():
+        if alias in layouts or target.removesuffix(".html") not in sources:
+            raise ValueError(f"host.toml: invalid forwarding view {alias} -> {target}")
+        layouts[alias] = '{% extends "' + target + '" %}\n'
+
+    toolbar = Page.load(SOURCE / "toolbar.plume")
+    layouts["partials/lagoon_header"] = toolbar.render().rstrip("\n") + "\n"
+    layouts["partials/lagoon_modes"] = toolbar.render_block("modes").rstrip("\n") + "\n"
+    layouts["partials/quickstart_outputs"] = (
+        Page.load(SOURCE / "example.plume").render().rstrip("\n") + "\n"
+    )
+    # A removed source must not leave its former generated template in service.
+    for theme in THEMES:
+        existing = {
+            path.relative_to(theme).with_suffix("").as_posix() for path in theme.rglob("*.html")
+        }
+        missing = existing - layouts.keys() - {"partials/docs_runtime_scripts"}
+        if missing:
+            raise ValueError(f"{theme}: templates without Plume sources: {sorted(missing)}")
+    if missing := SPECIAL.keys() - layouts.keys():
+        raise ValueError(f"Missing Plume sources for {sorted(missing)}")
+    catalog = ROOT / "src/furatena/catalog/_templates"
+    for folder in ("layouts", "partials", "components"):
+        for template in (catalog / folder).glob("*.html"):
+            if folder == "components" and not template.name.startswith("doc_"):
+                continue
+            if template.name in (
+                "fura_shell_runtime.html",
+                "print_publication.html",
+                "directive_tabs_runtime.html",
+            ):
+                continue
+            key = template.relative_to(catalog).with_suffix("").as_posix()
+            if "catalog/" + key not in layouts:
+                raise ValueError(f"{template}: missing catalog Plume source")
+    outputs = {}
+    for name, html in layouts.items():
+        if name.startswith("catalog/"):
+            outputs[catalog / (name.removeprefix("catalog/") + ".html")] = html
+        elif name in SPECIAL:
+            outputs[SPECIAL[name]] = html
+        else:
+            for theme in THEMES:
+                outputs[theme / f"{name}.html"] = html
+    return outputs
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="report drift without writing")
+    args = parser.parse_args()
+    if sys._is_gil_enabled():
+        parser.error("Use a free-threaded Python 3.14 with PYTHON_GIL=0")
+    try:
+        outputs = compile_pages()
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    drift = False
+    for path, html in outputs.items():
+        if path.is_file() and path.read_bytes() == html.encode():
+            continue
+        if args.check:
+            print(
+                f"{path.relative_to(ROOT)} differs from Plume source. Run sh app/lagoon/render.sh"
+            )
+            drift = True
+        else:
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(html.encode())
+    return int(drift)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

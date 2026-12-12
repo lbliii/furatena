@@ -1,0 +1,15 @@
+@plume 1
+title = "Search Mount Rail Oob"
+
+@data
+[search_oob]
+type = "bool?"
+input = true
+
+@layout
+{# OOB refresh for mount rail active states after partial search swaps. #}
+{% block search_mount_rail_oob %}
+<div id="search-mount-rail-panel" class="search-scope-panel__rail search-scope-panel__rail--mounts"{% if search_oob | default(false) %} hx-swap-oob="true"{% end %}>
+  {% block host_search_mount_rail %}{% end %}
+</div>
+{% end %}
