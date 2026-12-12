@@ -1,0 +1,84 @@
+@plume 1
+title = "Read"
+
+@data
+
+[types.Block]
+k = "str"
+t = "str"
+n = "int?"
+id = "str?"
+items = "list[str]?"
+lang = "str?"
+head = "list[str]?"
+rows = "list[list[str]]?"
+[types.Toc]
+id = "str"
+t = "str"
+lvl = "int"
+[types.Lnk]
+slug = "str"
+title = "str"
+[types.Doc]
+slug = "str"
+title = "str"
+kind = "str"
+section = "str"
+summary = "str"
+status = "str"
+updated = "str"
+author = "str"
+comments = "int"
+read_min = "int"
+rev = "str"
+blocks = "list[Block]"
+toc = "list[Toc]"
+prev = "Lnk?"
+next = "Lnk?"
+[types.Item]
+slug = "str"
+title = "str"
+status = "str"
+[types.Sec]
+title = "str"
+items = "list[Item]"
+[types.Space]
+slug = "str"
+name = "str"
+tagline = "str"
+visibility = "str"
+edition = "str"
+hue = "str"
+first = "str"
+first_run = "str"
+first_op = "str?"
+mounts = "int"
+score = "int"
+live = "bool"
+tree = "list[Sec]"
+
+[space]
+type = "str"
+input = true
+
+[doc]
+type = "str"
+input = true
+
+[sp]
+type = "Space"
+shared = "spaces"
+pick = ["space"]
+
+[d]
+type = "Doc"
+shared = "docs"
+pick = ["space", "doc"]
+
+@layout
+<div class="three"><aside class="pane glass opal" aria-label="Outline"><div class="row" style="margin-bottom:6px"><a href="/spaces/{{ space }}" style="font-weight:600" class="sp">{{ sp.name }}</a><a class="ib sm" href="/spaces/{{ space }}/focus/{{ doc }}" title="Collapse outline" aria-label="Collapse outline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></a></div><div class="row small muted" style="margin:0 10px 6px"><span class="pill">{{ sp.edition }}</span><span class="pill">{{ sp.visibility }}</span></div><div class="tree">{% for s in sp.tree %}<div class="tiny sec">{{ s.title }}</div>{% for it in s.items %}<a href="/spaces/{{ space }}/read/{{ it.slug }}" class="{{ 'on' if it.slug == doc else '' }}">{{ it.title }}</a>{% end %}{% end %}</div></aside>
+<article class="paper"><div class="prose"><div class="meta"><span class="pill vio">{{ d.kind | capitalize }}</span><span class="pill {{ 'ok' if d.status == 'Public' else ('warn' if d.status == 'In review' else ('vio' if d.status == 'Internal' else '')) }}">{{ d.status }}</span><span class="small muted">{{ d.section }} · {{ d.read_min }} min read · updated {{ d.updated }} by {{ d.author }}</span></div><h1>{{ d.title }}</h1><p class="lede">{{ d.summary }}</p>{% for b in d.blocks %}{% if b.k == "h2" %}<h2 id="{{ b.id }}">{{ b.t }}</h2>{% elif b.k == "h3" %}<h3 id="{{ b.id }}">{{ b.t }}</h3>{% elif b.k == "step" %}<h2 class="step" id="{{ b.id }}"><span class="stepn">{{ b.n }}</span>{{ b.t }}</h2>{% elif b.k == "p" %}<p>{{ b.t }}</p>{% elif b.k == "code" %}<pre class="code"><span class="lang">{{ b.lang }}</span><code>{{ b.t }}</code></pre>{% elif b.k == "note" %}<aside class="callout note"><b>Note</b><p>{{ b.t }}</p></aside>{% elif b.k == "warn" %}<aside class="callout warn"><b>Warning</b><p>{{ b.t }}</p></aside>{% elif b.k == "list" %}<ul>{% for it in b.items %}<li>{{ it }}</li>{% end %}</ul>{% elif b.k == "table" %}<table class="t"><tr>{% for h in b.head %}<th>{{ h }}</th>{% end %}</tr>{% for r in b.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% end %}</tr>{% end %}</table>{% end %}{% end %}
+<div class="pn">{% if d.prev %}<a href="/spaces/{{ space }}/read/{{ d.prev.slug }}"><div class="tiny">Previous</div>{{ d.prev.title }}</a>{% else %}<span></span>{% end %}{% if d.next %}<a class="r" href="/spaces/{{ space }}/read/{{ d.next.slug }}"><div class="tiny">Next</div>{{ d.next.title }}</a>{% end %}</div></div></article>
+<aside class="pane glass" aria-label="On this page"><div class="row" style="gap:4px"><a class="ib sm on" href="/spaces/{{ space }}/read/{{ doc }}" title="Read" aria-label="Read"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/focus/{{ doc }}" title="Focus" aria-label="Focus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/edit/{{ doc }}/rich" title="Edit" aria-label="Edit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/comments/{{ doc }}/open" title="Comments" aria-label="Comments"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/history/{{ doc }}/{{ d.rev }}" title="History" aria-label="History"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/share/{{ doc }}/people" title="Share" aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></a></div><hr class="vr" style="margin:10px 0"><div class="tiny" style="margin-bottom:6px">On this page</div><nav class="toc">{% for t in d.toc %}<a class="{{ 'l3' if t.lvl == 3 else '' }}" href="#{{ t.id }}">{{ t.t }}</a>{% end %}</nav>
+{% if d.comments %}<a href="/spaces/{{ space }}/comments/{{ doc }}/open" class="row small" style="margin-top:14px"><span class="pill warn">{{ d.comments }} open</span><span class="muted">comments</span></a>{% end %}
+<div class="row" style="margin-top:14px;gap:4px"><a class="ib sm" href="/spaces/{{ space }}/publish/{{ sp.first_run }}" title="Export PDF" aria-label="Export PDF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg></a><a class="ib sm" href="/spaces/{{ space }}/publish/{{ sp.first_run }}" title="Agent view" aria-label="Agent view"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg></a></div></aside></div>

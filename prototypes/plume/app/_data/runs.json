@@ -1,0 +1,240 @@
+{
+ "halyard": [
+  {
+   "id": "run-418",
+   "kind": "Production",
+   "state": "Live",
+   "title": "Publish Deploy guide and Concepts edits",
+   "who": "Maya Chen",
+   "when": "12 min ago",
+   "dur": "48s",
+   "branch": "main",
+   "url": "docs.halyard.dev",
+   "steps": [
+    [
+     "Check corpus",
+     "ok",
+     "3.1s"
+    ],
+    [
+     "Freeze catalog",
+     "ok",
+     "6.4s"
+    ],
+    [
+     "Export static HTML",
+     "ok",
+     "21.0s"
+    ],
+    [
+     "Publish agent catalog",
+     "ok",
+     "2.2s"
+    ],
+    [
+     "Upload and swap",
+     "ok",
+     "9.7s"
+    ],
+    [
+     "Verify live SLOs",
+     "ok",
+     "5.6s"
+    ]
+   ],
+   "notes": [
+    "128 pages, 0 broken links",
+    "Agent catalog updated: /catalog.json"
+   ]
+  },
+  {
+   "id": "run-419",
+   "kind": "Preview",
+   "state": "Building",
+   "title": "Preview: Migrate from v2 to v3",
+   "who": "Dev Patel",
+   "when": "just now",
+   "dur": "22s so far",
+   "branch": "docs/migrate-v3",
+   "url": "pr-migrate-v3.preview.halyard.dev",
+   "steps": [
+    [
+     "Check corpus",
+     "ok",
+     "2.9s"
+    ],
+    [
+     "Freeze catalog",
+     "ok",
+     "6.1s"
+    ],
+    [
+     "Export static HTML",
+     "run",
+     ""
+    ],
+    [
+     "Publish agent catalog",
+     "wait",
+     ""
+    ],
+    [
+     "Upload and swap",
+     "wait",
+     ""
+    ],
+    [
+     "Verify live SLOs",
+     "wait",
+     ""
+    ]
+   ],
+   "notes": [
+    "Preview is private to reviewers"
+   ]
+  },
+  {
+   "id": "run-417",
+   "kind": "Production",
+   "state": "Failed",
+   "title": "Rename visibility_timeout",
+   "who": "Sam Rivera",
+   "when": "2 hours ago",
+   "dur": "11s",
+   "branch": "main",
+   "url": "docs.halyard.dev",
+   "steps": [
+    [
+     "Check corpus",
+     "fail",
+     "4.0s"
+    ],
+    [
+     "Freeze catalog",
+     "skip",
+     ""
+    ],
+    [
+     "Export static HTML",
+     "skip",
+     ""
+    ],
+    [
+     "Publish agent catalog",
+     "skip",
+     ""
+    ],
+    [
+     "Upload and swap",
+     "skip",
+     ""
+    ],
+    [
+     "Verify live SLOs",
+     "skip",
+     ""
+    ]
+   ],
+   "notes": [
+    "config.md line 41: link to /reference/limits matches no page",
+    "Live site kept the previous version"
+   ]
+  }
+ ],
+ "api": [
+  {
+   "id": "run-77",
+   "kind": "Production",
+   "state": "Live",
+   "title": "Regenerate from OpenAPI 2026-10-01",
+   "who": "Ana Ruiz",
+   "when": "yesterday",
+   "dur": "1m 04s",
+   "branch": "main",
+   "url": "api.halyard.dev/docs",
+   "steps": [
+    [
+     "Check corpus",
+     "ok",
+     "2.0s"
+    ],
+    [
+     "Freeze catalog",
+     "ok",
+     "8.8s"
+    ],
+    [
+     "Export static HTML",
+     "ok",
+     "40.2s"
+    ],
+    [
+     "Publish agent catalog",
+     "ok",
+     "3.1s"
+    ],
+    [
+     "Upload and swap",
+     "ok",
+     "7.0s"
+    ],
+    [
+     "Verify live SLOs",
+     "ok",
+     "3.3s"
+    ]
+   ],
+   "notes": [
+    "42 operations"
+   ]
+  }
+ ],
+ "handbook": [
+  {
+   "id": "run-12",
+   "kind": "Internal",
+   "state": "Live",
+   "title": "On-call handover checklist",
+   "who": "Lee Okafor",
+   "when": "3 hours ago",
+   "dur": "31s",
+   "branch": "main",
+   "url": "handbook.halyard.internal",
+   "steps": [
+    [
+     "Check corpus",
+     "ok",
+     "1.2s"
+    ],
+    [
+     "Freeze catalog",
+     "ok",
+     "3.0s"
+    ],
+    [
+     "Export static HTML",
+     "ok",
+     "14.4s"
+    ],
+    [
+     "Publish agent catalog",
+     "skip",
+     ""
+    ],
+    [
+     "Upload and swap",
+     "ok",
+     "6.1s"
+    ],
+    [
+     "Verify live SLOs",
+     "ok",
+     "4.9s"
+    ]
+   ],
+   "notes": [
+    "Behind SSO, not in the public index"
+   ]
+  }
+ ]
+}

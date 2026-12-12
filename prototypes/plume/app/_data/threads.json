@@ -1,0 +1,514 @@
+{
+ "halyard": {
+  "quickstart": [
+   {
+    "id": "t1",
+    "anchor": "Point your autoscaler at it rather than at CPU",
+    "author": "Dev Patel",
+    "initials": "DP",
+    "when": "10 min ago",
+    "state": "open",
+    "text": "Can we link to the metrics reference here? People will ask which exporter emits this.",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Good call, adding a link once the reference page ships.",
+      "when": "8 min ago"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t2",
+    "anchor": "Never bake a token into the image",
+    "author": "Priya Nair",
+    "initials": "PN",
+    "when": "1 hour ago",
+    "state": "open",
+    "text": "Should we mention workload identity as the preferred option on GKE and EKS?",
+    "replies": [],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t3",
+    "anchor": "about 500 messages per consumer",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "25 min ago",
+    "state": "suggestion",
+    "text": "Our benchmark numbers changed in 3.4.",
+    "replies": [],
+    "dele": "about 500 messages",
+    "ins": "about 800 messages"
+   },
+   {
+    "id": "t4",
+    "anchor": "Set terminationGracePeriodSeconds above the lease length",
+    "author": "Ana Ruiz",
+    "initials": "AR",
+    "when": "20 min ago",
+    "state": "suggestion",
+    "text": "Clearer as an instruction with a number.",
+    "replies": [],
+    "dele": "above the lease length",
+    "ins": "to at least twice the lease length"
+   },
+   {
+    "id": "t5",
+    "anchor": "Watch the dead-letter count",
+    "author": "Lee Okafor",
+    "initials": "LO",
+    "when": "yesterday",
+    "state": "resolved",
+    "text": "Add the dashboard link?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Done in r4.",
+      "when": "yesterday"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "concepts": [
+   {
+    "id": "t1",
+    "anchor": "Queues, streams, leases and ordering, ex",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "last week",
+    "state": "resolved",
+    "text": "Is this still accurate after the v3 launch?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Yes, checked against 3.4.",
+      "when": "last week"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "deploy": [
+   {
+    "id": "t1",
+    "anchor": "Point your autoscaler at it rather than at CPU",
+    "author": "Dev Patel",
+    "initials": "DP",
+    "when": "10 min ago",
+    "state": "open",
+    "text": "Can we link to the metrics reference here? People will ask which exporter emits this.",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Good call, adding a link once the reference page ships.",
+      "when": "8 min ago"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t2",
+    "anchor": "Never bake a token into the image",
+    "author": "Priya Nair",
+    "initials": "PN",
+    "when": "1 hour ago",
+    "state": "open",
+    "text": "Should we mention workload identity as the preferred option on GKE and EKS?",
+    "replies": [],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t3",
+    "anchor": "about 500 messages per consumer",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "25 min ago",
+    "state": "suggestion",
+    "text": "Our benchmark numbers changed in 3.4.",
+    "replies": [],
+    "dele": "about 500 messages",
+    "ins": "about 800 messages"
+   },
+   {
+    "id": "t4",
+    "anchor": "Set terminationGracePeriodSeconds above the lease length",
+    "author": "Ana Ruiz",
+    "initials": "AR",
+    "when": "20 min ago",
+    "state": "suggestion",
+    "text": "Clearer as an instruction with a number.",
+    "replies": [],
+    "dele": "above the lease length",
+    "ins": "to at least twice the lease length"
+   },
+   {
+    "id": "t5",
+    "anchor": "Watch the dead-letter count",
+    "author": "Lee Okafor",
+    "initials": "LO",
+    "when": "yesterday",
+    "state": "resolved",
+    "text": "Add the dashboard link?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Done in r4.",
+      "when": "yesterday"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "config": [
+   {
+    "id": "t1",
+    "anchor": "Point your autoscaler at it rather than at CPU",
+    "author": "Dev Patel",
+    "initials": "DP",
+    "when": "10 min ago",
+    "state": "open",
+    "text": "Can we link to the metrics reference here? People will ask which exporter emits this.",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Good call, adding a link once the reference page ships.",
+      "when": "8 min ago"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t2",
+    "anchor": "Never bake a token into the image",
+    "author": "Priya Nair",
+    "initials": "PN",
+    "when": "1 hour ago",
+    "state": "open",
+    "text": "Should we mention workload identity as the preferred option on GKE and EKS?",
+    "replies": [],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t3",
+    "anchor": "about 500 messages per consumer",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "25 min ago",
+    "state": "suggestion",
+    "text": "Our benchmark numbers changed in 3.4.",
+    "replies": [],
+    "dele": "about 500 messages",
+    "ins": "about 800 messages"
+   },
+   {
+    "id": "t4",
+    "anchor": "Set terminationGracePeriodSeconds above the lease length",
+    "author": "Ana Ruiz",
+    "initials": "AR",
+    "when": "20 min ago",
+    "state": "suggestion",
+    "text": "Clearer as an instruction with a number.",
+    "replies": [],
+    "dele": "above the lease length",
+    "ins": "to at least twice the lease length"
+   },
+   {
+    "id": "t5",
+    "anchor": "Watch the dead-letter count",
+    "author": "Lee Okafor",
+    "initials": "LO",
+    "when": "yesterday",
+    "state": "resolved",
+    "text": "Add the dashboard link?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Done in r4.",
+      "when": "yesterday"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "cli": [
+   {
+    "id": "t1",
+    "anchor": "Commands and flags for hal, the Halyard ",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "last week",
+    "state": "resolved",
+    "text": "Is this still accurate after the v3 launch?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Yes, checked against 3.4.",
+      "when": "last week"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "migrate-v3": [
+   {
+    "id": "t1",
+    "anchor": "Point your autoscaler at it rather than at CPU",
+    "author": "Dev Patel",
+    "initials": "DP",
+    "when": "10 min ago",
+    "state": "open",
+    "text": "Can we link to the metrics reference here? People will ask which exporter emits this.",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Good call, adding a link once the reference page ships.",
+      "when": "8 min ago"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t2",
+    "anchor": "Never bake a token into the image",
+    "author": "Priya Nair",
+    "initials": "PN",
+    "when": "1 hour ago",
+    "state": "open",
+    "text": "Should we mention workload identity as the preferred option on GKE and EKS?",
+    "replies": [],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t3",
+    "anchor": "about 500 messages per consumer",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "25 min ago",
+    "state": "suggestion",
+    "text": "Our benchmark numbers changed in 3.4.",
+    "replies": [],
+    "dele": "about 500 messages",
+    "ins": "about 800 messages"
+   },
+   {
+    "id": "t4",
+    "anchor": "Set terminationGracePeriodSeconds above the lease length",
+    "author": "Ana Ruiz",
+    "initials": "AR",
+    "when": "20 min ago",
+    "state": "suggestion",
+    "text": "Clearer as an instruction with a number.",
+    "replies": [],
+    "dele": "above the lease length",
+    "ins": "to at least twice the lease length"
+   },
+   {
+    "id": "t5",
+    "anchor": "Watch the dead-letter count",
+    "author": "Lee Okafor",
+    "initials": "LO",
+    "when": "yesterday",
+    "state": "resolved",
+    "text": "Add the dashboard link?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Done in r4.",
+      "when": "yesterday"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ]
+ },
+ "api": {
+  "overview": [
+   {
+    "id": "t1",
+    "anchor": "Base URLs, versioning and request conven",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "last week",
+    "state": "resolved",
+    "text": "Is this still accurate after the v3 launch?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Yes, checked against 3.4.",
+      "when": "last week"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "auth": [
+   {
+    "id": "t1",
+    "anchor": "Tokens, scopes and rotating credentials ",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "last week",
+    "state": "resolved",
+    "text": "Is this still accurate after the v3 launch?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Yes, checked against 3.4.",
+      "when": "last week"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "errors": [
+   {
+    "id": "t1",
+    "anchor": "Every error code the API returns and wha",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "last week",
+    "state": "resolved",
+    "text": "Is this still accurate after the v3 launch?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Yes, checked against 3.4.",
+      "when": "last week"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ]
+ },
+ "handbook": {
+  "oncall": [
+   {
+    "id": "t1",
+    "anchor": "Point your autoscaler at it rather than at CPU",
+    "author": "Dev Patel",
+    "initials": "DP",
+    "when": "10 min ago",
+    "state": "open",
+    "text": "Can we link to the metrics reference here? People will ask which exporter emits this.",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Good call, adding a link once the reference page ships.",
+      "when": "8 min ago"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t2",
+    "anchor": "Never bake a token into the image",
+    "author": "Priya Nair",
+    "initials": "PN",
+    "when": "1 hour ago",
+    "state": "open",
+    "text": "Should we mention workload identity as the preferred option on GKE and EKS?",
+    "replies": [],
+    "dele": null,
+    "ins": null
+   },
+   {
+    "id": "t3",
+    "anchor": "about 500 messages per consumer",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "25 min ago",
+    "state": "suggestion",
+    "text": "Our benchmark numbers changed in 3.4.",
+    "replies": [],
+    "dele": "about 500 messages",
+    "ins": "about 800 messages"
+   },
+   {
+    "id": "t4",
+    "anchor": "Set terminationGracePeriodSeconds above the lease length",
+    "author": "Ana Ruiz",
+    "initials": "AR",
+    "when": "20 min ago",
+    "state": "suggestion",
+    "text": "Clearer as an instruction with a number.",
+    "replies": [],
+    "dele": "above the lease length",
+    "ins": "to at least twice the lease length"
+   },
+   {
+    "id": "t5",
+    "anchor": "Watch the dead-letter count",
+    "author": "Lee Okafor",
+    "initials": "LO",
+    "when": "yesterday",
+    "state": "resolved",
+    "text": "Add the dashboard link?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Done in r4.",
+      "when": "yesterday"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ],
+  "release-process": [
+   {
+    "id": "t1",
+    "anchor": "From merged pull request to every region",
+    "author": "Sam Rivera",
+    "initials": "SR",
+    "when": "last week",
+    "state": "resolved",
+    "text": "Is this still accurate after the v3 launch?",
+    "replies": [
+     {
+      "author": "Maya Chen",
+      "initials": "MC",
+      "text": "Yes, checked against 3.4.",
+      "when": "last week"
+     }
+    ],
+    "dele": null,
+    "ins": null
+   }
+  ]
+ }
+}

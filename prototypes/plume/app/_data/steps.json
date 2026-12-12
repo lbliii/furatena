@@ -1,0 +1,50 @@
+{
+ "welcome": {
+  "slug": "welcome",
+  "title": "Welcome to Furatena",
+  "body": "Let's turn your markdown into a live docs site. It takes about three minutes.",
+  "n": 1,
+  "next": "connect",
+  "prev": null
+ },
+ "connect": {
+  "slug": "connect",
+  "title": "Connect your content",
+  "body": "Point Furatena at a GitHub repo folder, upload markdown, or start from the friendly content pack.",
+  "n": 2,
+  "next": "structure",
+  "prev": "welcome"
+ },
+ "structure": {
+  "slug": "structure",
+  "title": "Check the structure",
+  "body": "We found 42 pages in 5 sections. Furatena will build navigation from your folders.",
+  "n": 3,
+  "next": "theme",
+  "prev": "connect"
+ },
+ "theme": {
+  "slug": "theme",
+  "title": "Pick a look",
+  "body": "Opal docs keeps reading calm and puts glass on the chrome. You can change it any time.",
+  "n": 4,
+  "next": "invite",
+  "prev": "structure"
+ },
+ "invite": {
+  "slug": "invite",
+  "title": "Invite your team",
+  "body": "Contributors edit and suggest. Publishers approve what goes public.",
+  "n": 5,
+  "next": "done",
+  "prev": "theme"
+ },
+ "done": {
+  "slug": "done",
+  "title": "Your site is live",
+  "body": "docs.halyard.dev is serving. Agents can read it at /catalog.json.",
+  "n": 6,
+  "next": null,
+  "prev": "invite"
+ }
+}

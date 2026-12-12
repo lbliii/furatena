@@ -1,0 +1,140 @@
+{
+ "halyard": {
+  "slug": "halyard",
+  "tree": [
+   {
+    "title": "Get started",
+    "items": [
+     {
+      "slug": "quickstart",
+      "title": "Quickstart: your first queue",
+      "status": "Public"
+     },
+     {
+      "slug": "concepts",
+      "title": "Concepts",
+      "status": "Public"
+     }
+    ]
+   },
+   {
+    "title": "Guides",
+    "items": [
+     {
+      "slug": "deploy",
+      "title": "Deploy consumers to production",
+      "status": "In review"
+     },
+     {
+      "slug": "migrate-v3",
+      "title": "Migrate from v2 to v3",
+      "status": "Draft"
+     }
+    ]
+   },
+   {
+    "title": "Reference",
+    "items": [
+     {
+      "slug": "config",
+      "title": "Configuration reference",
+      "status": "Public"
+     },
+     {
+      "slug": "cli",
+      "title": "CLI reference",
+      "status": "Public"
+     }
+    ]
+   }
+  ],
+  "name": "Halyard Platform",
+  "tagline": "Run durable queues and event streams without running brokers.",
+  "visibility": "Public",
+  "edition": "v3",
+  "hue": "violet",
+  "first": "quickstart",
+  "first_run": "run-418",
+  "first_op": null,
+  "mounts": 3,
+  "score": 92,
+  "live": true
+ },
+ "api": {
+  "slug": "api",
+  "tree": [
+   {
+    "title": "Introduction",
+    "items": [
+     {
+      "slug": "overview",
+      "title": "API overview",
+      "status": "Public"
+     },
+     {
+      "slug": "auth",
+      "title": "Authentication",
+      "status": "Public"
+     }
+    ]
+   },
+   {
+    "title": "Reference",
+    "items": [
+     {
+      "slug": "errors",
+      "title": "Errors",
+      "status": "Public"
+     }
+    ]
+   }
+  ],
+  "name": "Halyard API",
+  "tagline": "Every endpoint, parameter and error, generated from the OpenAPI spec.",
+  "visibility": "Public",
+  "edition": "2026-10",
+  "hue": "teal",
+  "first": "overview",
+  "first_run": "run-77",
+  "first_op": "create-queue",
+  "mounts": 1,
+  "score": 97,
+  "live": true
+ },
+ "handbook": {
+  "slug": "handbook",
+  "tree": [
+   {
+    "title": "Operations",
+    "items": [
+     {
+      "slug": "oncall",
+      "title": "On-call guide",
+      "status": "Internal"
+     }
+    ]
+   },
+   {
+    "title": "Shipping",
+    "items": [
+     {
+      "slug": "release-process",
+      "title": "Release process",
+      "status": "Internal"
+     }
+    ]
+   }
+  ],
+  "name": "Engineering Handbook",
+  "tagline": "How the Halyard team ships, reviews and runs production.",
+  "visibility": "Internal",
+  "edition": "living",
+  "hue": "gold",
+  "first": "oncall",
+  "first_run": "run-12",
+  "first_op": null,
+  "mounts": 1,
+  "score": 71,
+  "live": false
+ }
+}

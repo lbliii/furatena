@@ -1,0 +1,79 @@
+{
+ "results": {
+  "slug": "results",
+  "query": "queue depth",
+  "filters": [],
+  "hits": [
+   {
+    "space": "halyard",
+    "doc": "deploy",
+    "title": "Deploy consumers to production",
+    "section": "Halyard Platform \u203a Guides",
+    "kind": "Guide",
+    "pre": "Halyard exports the backlog per ",
+    "hit": "queue depth",
+    "post": " as a metric. Point your autoscaler at it rather than at CPU."
+   },
+   {
+    "space": "halyard",
+    "doc": "config",
+    "title": "Configuration reference",
+    "section": "Halyard Platform \u203a Reference",
+    "kind": "Reference",
+    "pre": "lease \u00b7 duration \u00b7 30s \u00b7 5s to 12h. Options that control ",
+    "hit": "queue depth",
+    "post": " limits and retention."
+   },
+   {
+    "space": "api",
+    "doc": "overview",
+    "title": "API overview",
+    "section": "Halyard API \u203a Introduction",
+    "kind": "Guide",
+    "pre": "List endpoints return ",
+    "hit": "queue depth",
+    "post": " in the stats object for each queue."
+   },
+   {
+    "space": "handbook",
+    "doc": "oncall",
+    "title": "On-call guide",
+    "section": "Engineering Handbook \u203a Operations",
+    "kind": "Internal",
+    "pre": "Page when ",
+    "hit": "queue depth",
+    "post": " stays above 10,000 for five minutes."
+   }
+  ],
+  "answer": "Scale consumers on the halyard_queue_depth metric, targeting about 500 messages per consumer. See Deploy consumers to production, Scale on queue depth."
+ },
+ "filtered": {
+  "slug": "filtered",
+  "query": "queue depth",
+  "filters": [
+   "Halyard Platform",
+   "Guides",
+   "Edition v3"
+  ],
+  "hits": [
+   {
+    "space": "halyard",
+    "doc": "deploy",
+    "title": "Deploy consumers to production",
+    "section": "Halyard Platform \u203a Guides",
+    "kind": "Guide",
+    "pre": "Halyard exports the backlog per ",
+    "hit": "queue depth",
+    "post": " as a metric. Point your autoscaler at it rather than at CPU."
+   }
+  ],
+  "answer": null
+ },
+ "empty": {
+  "slug": "empty",
+  "query": "kafka connector",
+  "filters": [],
+  "hits": [],
+  "answer": null
+ }
+}

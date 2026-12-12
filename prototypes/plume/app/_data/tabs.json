@@ -1,0 +1,14 @@
+{
+ "people": {
+  "slug": "people",
+  "title": "People"
+ },
+ "link": {
+  "slug": "link",
+  "title": "Link"
+ },
+ "teams": {
+  "slug": "teams",
+  "title": "Teams"
+ }
+}

@@ -1,0 +1,72 @@
+@plume 1
+title = "New page"
+
+@data
+
+[types.Block]
+k = "str"
+t = "str"
+n = "int?"
+id = "str?"
+items = "list[str]?"
+lang = "str?"
+head = "list[str]?"
+rows = "list[list[str]]?"
+[types.Toc]
+id = "str"
+t = "str"
+lvl = "int"
+[types.Lnk]
+slug = "str"
+title = "str"
+[types.Doc]
+slug = "str"
+title = "str"
+kind = "str"
+section = "str"
+summary = "str"
+status = "str"
+updated = "str"
+author = "str"
+comments = "int"
+read_min = "int"
+rev = "str"
+blocks = "list[Block]"
+toc = "list[Toc]"
+prev = "Lnk?"
+next = "Lnk?"
+[types.Item]
+slug = "str"
+title = "str"
+status = "str"
+[types.Sec]
+title = "str"
+items = "list[Item]"
+[types.Space]
+slug = "str"
+name = "str"
+tagline = "str"
+visibility = "str"
+edition = "str"
+hue = "str"
+first = "str"
+first_run = "str"
+first_op = "str?"
+mounts = "int"
+score = "int"
+live = "bool"
+tree = "list[Sec]"
+
+[space]
+type = "str"
+input = true
+
+[sp]
+type = "Space"
+shared = "spaces"
+pick = ["space"]
+
+@layout
+<div class="glass opal sheen" style="padding:40px;text-align:center;margin-bottom:16px"><h1 style="font:600 38px var(--display)">A blank page in {{ sp.name }}</h1><p class="muted">Pick a starting shape, or press <span class="kbd">/</span> on the empty line to insert any directive.</p></div>
+<div class="cards"><a class="glass card tilt" href="/spaces/{{ space }}/edit/{{ sp.first }}/rich"><div class="tiny">Guide</div><p style="margin:8px 0 0">Explain how to do a job, with sections and callouts.</p></a><a class="glass card tilt" href="/spaces/{{ space }}/edit/{{ sp.first }}/rich"><div class="tiny">Tutorial</div><p style="margin:8px 0 0">Numbered steps that end in a working result.</p></a><a class="glass card tilt" href="/spaces/{{ space }}/edit/{{ sp.first }}/rich"><div class="tiny">Reference</div><p style="margin:8px 0 0">Tables of options, flags or endpoints.</p></a><a class="glass card tilt" href="/spaces/{{ space }}/edit/{{ sp.first }}/rich"><div class="tiny">Changelog</div><p style="margin:8px 0 0">Dated release entries.</p></a><a class="glass card tilt" href="/spaces/{{ space }}/edit/{{ sp.first }}/rich"><div class="tiny">Blank</div><p style="margin:8px 0 0">Just a title and an empty line.</p></a></div>
+<article class="paper" style="margin-top:16px"><div class="prose"><h1 class="muted" contenteditable="true">Untitled</h1><p class="muted" contenteditable="true">Start writing, or type / for blocks…</p></div></article>

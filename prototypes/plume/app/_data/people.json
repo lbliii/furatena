@@ -1,0 +1,42 @@
+[
+ {
+  "name": "Maya Chen",
+  "email": "maya@halyard.dev",
+  "role": "Admin",
+  "initials": "MC",
+  "hue": "violet",
+  "you": true
+ },
+ {
+  "name": "Dev Patel",
+  "email": "dev@halyard.dev",
+  "role": "Publisher",
+  "initials": "DP",
+  "hue": "teal",
+  "you": false
+ },
+ {
+  "name": "Sam Rivera",
+  "email": "sam@halyard.dev",
+  "role": "Contributor",
+  "initials": "SR",
+  "hue": "gold",
+  "you": false
+ },
+ {
+  "name": "Ana Ruiz",
+  "email": "ana@halyard.dev",
+  "role": "Contributor",
+  "initials": "AR",
+  "hue": "rose",
+  "you": false
+ },
+ {
+  "name": "Priya Nair",
+  "email": "priya@partner.io",
+  "role": "Reader",
+  "initials": "PN",
+  "hue": "sky",
+  "you": false
+ }
+]

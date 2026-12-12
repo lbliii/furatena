@@ -1,0 +1,1581 @@
+{
+ "halyard": {
+  "quickstart": {
+   "r5": {
+    "id": "r5",
+    "author": "Maya Chen",
+    "when": "2 hours ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Quickstart: your first queue"
+     },
+     {
+      "op": "-",
+      "t": "By the end of this tutorial you will have a running queue, a produce..."
+     },
+     {
+      "op": "+",
+      "t": "By the end of this tutorial you will have a running queue, a producer that publishes order events and a consumer that acknowledges them."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Quickstart: your first queue"
+     },
+     {
+      "op": "-",
+      "t": "You need a Halyard account and the hal CLI 3.2 ..."
+     },
+     {
+      "op": "+",
+      "t": "You need a Halyard account and the hal CLI 3.2 or newer. Check your version with hal --version."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Quickstart: your first queue"
+     },
+     {
+      "op": "-",
+      "t": "Queues live in a region and keep messages for..."
+     },
+     {
+      "op": "+",
+      "t": "Queues live in a region and keep messages for seven days by default. Name this one orders."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Quickstart: your first queue"
+     },
+     {
+      "op": "-",
+      "t": "A consumer leases a message for 30 seconds. Acknowledg..."
+     },
+     {
+      "op": "+",
+      "t": "A consumer leases a message for 30 seconds. Acknowledge it before the lease ends or it returns to the queue."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Maya Chen",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Quickstart: your first queue"
+     },
+     {
+      "op": "-",
+      "t": "By the end of this tutorial you will have a running queue, a produce..."
+     },
+     {
+      "op": "+",
+      "t": "By the end of this tutorial you will have a running queue, a producer that publishes order events and a consumer that acknowledges them."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "concepts": {
+   "r5": {
+    "id": "r5",
+    "author": "Dev Patel",
+    "when": "yesterday",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Concepts"
+     },
+     {
+      "op": "-",
+      "t": "Halyard has two kinds of channel. A queue hands each message to one consume..."
+     },
+     {
+      "op": "+",
+      "t": "Halyard has two kinds of channel. A queue hands each message to one consumer. A stream keeps an ordered log that many consumers read at their own pace."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Concepts"
+     },
+     {
+      "op": "-",
+      "t": "Messages in a queue are leased, not removed, when a consumer reads t..."
+     },
+     {
+      "op": "+",
+      "t": "Messages in a queue are leased, not removed, when a consumer reads them. The lease is the window in which the consumer must acknowledge."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Concepts"
+     },
+     {
+      "op": "-",
+      "t": "A stream is partitioned by key. Messages with the same key..."
+     },
+     {
+      "op": "+",
+      "t": "A stream is partitioned by key. Messages with the same key always land in the same partition, so their order is kept."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Concepts"
+     },
+     {
+      "op": "-",
+      "t": "Pick a key with many distinct values, such as a cus..."
+     },
+     {
+      "op": "+",
+      "t": "Pick a key with many distinct values, such as a customer id, so load spreads evenly across partitions."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Dev Patel",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Concepts"
+     },
+     {
+      "op": "-",
+      "t": "Halyard has two kinds of channel. A queue hands each message to one consume..."
+     },
+     {
+      "op": "+",
+      "t": "Halyard has two kinds of channel. A queue hands each message to one consumer. A stream keeps an ordered log that many consumers read at their own pace."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "deploy": {
+   "r5": {
+    "id": "r5",
+    "author": "Maya Chen",
+    "when": "12 minutes ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Deploy consumers to production"
+     },
+     {
+      "op": "-",
+      "t": "This guide takes the consumer from the Quickstart and runs it in production. It covers c..."
+     },
+     {
+      "op": "+",
+      "t": "This guide takes the consumer from the Quickstart and runs it in production. It covers credentials, scaling on queue depth, and rolling out new versions without losing messages."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Deploy consumers to production"
+     },
+     {
+      "op": "-",
+      "t": "Never bake a token into the image. Mount it from yo..."
+     },
+     {
+      "op": "+",
+      "t": "Never bake a token into the image. Mount it from your platform's secret store and read it at start-up."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Deploy consumers to production"
+     },
+     {
+      "op": "-",
+      "t": "Halyard exports the backlog per queue as a metric. Point your au..."
+     },
+     {
+      "op": "+",
+      "t": "Halyard exports the backlog per queue as a metric. Point your autoscaler at it rather than at CPU, which lags behind real demand."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Deploy consumers to production"
+     },
+     {
+      "op": "-",
+      "t": "A target of about 500 messages per consumer keeps..."
+     },
+     {
+      "op": "+",
+      "t": "A target of about 500 messages per consumer keeps latency under a second for typical order events."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Maya Chen",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Deploy consumers to production"
+     },
+     {
+      "op": "-",
+      "t": "This guide takes the consumer from the Quickstart and runs it in production. It covers c..."
+     },
+     {
+      "op": "+",
+      "t": "This guide takes the consumer from the Quickstart and runs it in production. It covers credentials, scaling on queue depth, and rolling out new versions without losing messages."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "config": {
+   "r5": {
+    "id": "r5",
+    "author": "Sam Rivera",
+    "when": "3 days ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Configuration reference"
+     },
+     {
+      "op": "-",
+      "t": "Options can be set at creation time with hal queues create or chang..."
+     },
+     {
+      "op": "+",
+      "t": "Options can be set at creation time with hal queues create or changed later with hal queues update. Changes apply to new messages only."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Configuration reference"
+     },
+     {
+      "op": "-",
+      "t": "Options can be set at creation time with hal queues create or chang..."
+     },
+     {
+      "op": "+",
+      "t": "Options can be set at creation time with hal queues create or changed later with hal queues update. Changes apply to new messages only."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Configuration reference"
+     },
+     {
+      "op": "-",
+      "t": "Options can be set at creation time with hal queues create or chang..."
+     },
+     {
+      "op": "+",
+      "t": "Options can be set at creation time with hal queues create or changed later with hal queues update. Changes apply to new messages only."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Configuration reference"
+     },
+     {
+      "op": "-",
+      "t": "Options can be set at creation time with hal queues create or chang..."
+     },
+     {
+      "op": "+",
+      "t": "Options can be set at creation time with hal queues create or changed later with hal queues update. Changes apply to new messages only."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Sam Rivera",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Configuration reference"
+     },
+     {
+      "op": "-",
+      "t": "Options can be set at creation time with hal queues create or chang..."
+     },
+     {
+      "op": "+",
+      "t": "Options can be set at creation time with hal queues create or changed later with hal queues update. Changes apply to new messages only."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "cli": {
+   "r5": {
+    "id": "r5",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# CLI reference"
+     },
+     {
+      "op": "-",
+      "t": "hal is a single binary. Every command accepts --json for mac..."
+     },
+     {
+      "op": "+",
+      "t": "hal is a single binary. Every command accepts --json for machine-readable output and --profile to pick a credential set."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# CLI reference"
+     },
+     {
+      "op": "-",
+      "t": "hal is a single binary. Every command accepts --json for mac..."
+     },
+     {
+      "op": "+",
+      "t": "hal is a single binary. Every command accepts --json for machine-readable output and --profile to pick a credential set."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# CLI reference"
+     },
+     {
+      "op": "-",
+      "t": "hal is a single binary. Every command accepts --json for mac..."
+     },
+     {
+      "op": "+",
+      "t": "hal is a single binary. Every command accepts --json for machine-readable output and --profile to pick a credential set."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# CLI reference"
+     },
+     {
+      "op": "-",
+      "t": "hal is a single binary. Every command accepts --json for mac..."
+     },
+     {
+      "op": "+",
+      "t": "hal is a single binary. Every command accepts --json for machine-readable output and --profile to pick a credential set."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Sam Rivera",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# CLI reference"
+     },
+     {
+      "op": "-",
+      "t": "hal is a single binary. Every command accepts --json for mac..."
+     },
+     {
+      "op": "+",
+      "t": "hal is a single binary. Every command accepts --json for machine-readable output and --profile to pick a credential set."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "migrate-v3": {
+   "r5": {
+    "id": "r5",
+    "author": "Dev Patel",
+    "when": "5 minutes ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Migrate from v2 to v3"
+     },
+     {
+      "op": "-",
+      "t": "Version 3 replaces polling with server push and renames a few opt..."
+     },
+     {
+      "op": "+",
+      "t": "Version 3 replaces polling with server push and renames a few options. You can run v2 and v3 clients side by side during the move."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Migrate from v2 to v3"
+     },
+     {
+      "op": "-",
+      "t": "Replace the polling loop with a subscription. The SDK keeps the..."
+     },
+     {
+      "op": "+",
+      "t": "Replace the polling loop with a subscription. The SDK keeps the connection open and resumes from the last acknowledged message."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Migrate from v2 to v3"
+     },
+     {
+      "op": "-",
+      "t": "This page is still a draft. The push section n..."
+     },
+     {
+      "op": "+",
+      "t": "This page is still a draft. The push section needs a code sample before it can be published."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Migrate from v2 to v3"
+     },
+     {
+      "op": "-",
+      "t": "Version 3 replaces polling with server push and renames a few opt..."
+     },
+     {
+      "op": "+",
+      "t": "Version 3 replaces polling with server push and renames a few options. You can run v2 and v3 clients side by side during the move."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Dev Patel",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Migrate from v2 to v3"
+     },
+     {
+      "op": "-",
+      "t": "Replace the polling loop with a subscription. The SDK keeps the..."
+     },
+     {
+      "op": "+",
+      "t": "Replace the polling loop with a subscription. The SDK keeps the connection open and resumes from the last acknowledged message."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  }
+ },
+ "api": {
+  "overview": {
+   "r5": {
+    "id": "r5",
+    "author": "Ana Ruiz",
+    "when": "1 day ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# API overview"
+     },
+     {
+      "op": "-",
+      "t": "The API is JSON over HTTPS. Every request is versioned with a..."
+     },
+     {
+      "op": "+",
+      "t": "The API is JSON over HTTPS. Every request is versioned with a date header so your integration never changes underneath you."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# API overview"
+     },
+     {
+      "op": "-",
+      "t": "List endpoints return a next_cursor. P..."
+     },
+     {
+      "op": "+",
+      "t": "List endpoints return a next_cursor. Pass it back as cursor until it is null."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# API overview"
+     },
+     {
+      "op": "-",
+      "t": "The API is JSON over HTTPS. Every request is versioned with a..."
+     },
+     {
+      "op": "+",
+      "t": "The API is JSON over HTTPS. Every request is versioned with a date header so your integration never changes underneath you."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# API overview"
+     },
+     {
+      "op": "-",
+      "t": "List endpoints return a next_cursor. P..."
+     },
+     {
+      "op": "+",
+      "t": "List endpoints return a next_cursor. Pass it back as cursor until it is null."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Ana Ruiz",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# API overview"
+     },
+     {
+      "op": "-",
+      "t": "The API is JSON over HTTPS. Every request is versioned with a..."
+     },
+     {
+      "op": "+",
+      "t": "The API is JSON over HTTPS. Every request is versioned with a date header so your integration never changes underneath you."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "auth": {
+   "r5": {
+    "id": "r5",
+    "author": "Ana Ruiz",
+    "when": "4 days ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Authentication"
+     },
+     {
+      "op": "-",
+      "t": "Create a token in Settings, scoped to..."
+     },
+     {
+      "op": "+",
+      "t": "Create a token in Settings, scoped to the smallest set of queues it needs."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Authentication"
+     },
+     {
+      "op": "-",
+      "t": "Create a token in Settings, scoped to..."
+     },
+     {
+      "op": "+",
+      "t": "Create a token in Settings, scoped to the smallest set of queues it needs."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Authentication"
+     },
+     {
+      "op": "-",
+      "t": "Create a token in Settings, scoped to..."
+     },
+     {
+      "op": "+",
+      "t": "Create a token in Settings, scoped to the smallest set of queues it needs."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Authentication"
+     },
+     {
+      "op": "-",
+      "t": "Create a token in Settings, scoped to..."
+     },
+     {
+      "op": "+",
+      "t": "Create a token in Settings, scoped to the smallest set of queues it needs."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Ana Ruiz",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Authentication"
+     },
+     {
+      "op": "-",
+      "t": "Create a token in Settings, scoped to..."
+     },
+     {
+      "op": "+",
+      "t": "Create a token in Settings, scoped to the smallest set of queues it needs."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "errors": {
+   "r5": {
+    "id": "r5",
+    "author": "Ana Ruiz",
+    "when": "2 weeks ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Errors"
+     },
+     {
+      "op": "-",
+      "t": "Every error code the API ret..."
+     },
+     {
+      "op": "+",
+      "t": "Every error code the API returns and what to do about it."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Errors"
+     },
+     {
+      "op": "-",
+      "t": "Every error code the API ret..."
+     },
+     {
+      "op": "+",
+      "t": "Every error code the API returns and what to do about it."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Errors"
+     },
+     {
+      "op": "-",
+      "t": "Every error code the API ret..."
+     },
+     {
+      "op": "+",
+      "t": "Every error code the API returns and what to do about it."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Errors"
+     },
+     {
+      "op": "-",
+      "t": "Every error code the API ret..."
+     },
+     {
+      "op": "+",
+      "t": "Every error code the API returns and what to do about it."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Ana Ruiz",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Errors"
+     },
+     {
+      "op": "-",
+      "t": "Every error code the API ret..."
+     },
+     {
+      "op": "+",
+      "t": "Every error code the API returns and what to do about it."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  }
+ },
+ "handbook": {
+  "oncall": {
+   "r5": {
+    "id": "r5",
+    "author": "Lee Okafor",
+    "when": "3 hours ago",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# On-call guide"
+     },
+     {
+      "op": "-",
+      "t": "Each rotation is one week, Monday to Monday. The ..."
+     },
+     {
+      "op": "+",
+      "t": "Each rotation is one week, Monday to Monday. The primary owns pages, the secondary owns follow-ups."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# On-call guide"
+     },
+     {
+      "op": "-",
+      "t": "Never fail over a region without ..."
+     },
+     {
+      "op": "+",
+      "t": "Never fail over a region without the incident commander's go-ahead."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# On-call guide"
+     },
+     {
+      "op": "-",
+      "t": "Each rotation is one week, Monday to Monday. The ..."
+     },
+     {
+      "op": "+",
+      "t": "Each rotation is one week, Monday to Monday. The primary owns pages, the secondary owns follow-ups."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# On-call guide"
+     },
+     {
+      "op": "-",
+      "t": "Never fail over a region without ..."
+     },
+     {
+      "op": "+",
+      "t": "Never fail over a region without the incident commander's go-ahead."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Lee Okafor",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# On-call guide"
+     },
+     {
+      "op": "-",
+      "t": "Each rotation is one week, Monday to Monday. The ..."
+     },
+     {
+      "op": "+",
+      "t": "Each rotation is one week, Monday to Monday. The primary owns pages, the secondary owns follow-ups."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  },
+  "release-process": {
+   "r5": {
+    "id": "r5",
+    "author": "Lee Okafor",
+    "when": "last month",
+    "msg": "Tighten rollout warning",
+    "badge": "Current",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Release process"
+     },
+     {
+      "op": "-",
+      "t": "Releases go out every weekday at ..."
+     },
+     {
+      "op": "+",
+      "t": "Releases go out every weekday at 10:00 ET through the deploy train."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "-",
+      "t": "If your grace period is short, messages may be redelivered."
+     },
+     {
+      "op": "+",
+      "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version."
+     }
+    ]
+   },
+   "r4": {
+    "id": "r4",
+    "author": "Maya Chen",
+    "when": "yesterday",
+    "msg": "Add verify section",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Release process"
+     },
+     {
+      "op": "-",
+      "t": "No releases during the last week of..."
+     },
+     {
+      "op": "+",
+      "t": "No releases during the last week of the quarter or on public holidays."
+     },
+     {
+      "op": " ",
+      "t": ""
+     },
+     {
+      "op": "+",
+      "t": "## Verify"
+     },
+     {
+      "op": "+",
+      "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout."
+     }
+    ]
+   },
+   "r3": {
+    "id": "r3",
+    "author": "Dev Patel",
+    "when": "3 days ago",
+    "msg": "Railway notes",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Release process"
+     },
+     {
+      "op": "-",
+      "t": "Releases go out every weekday at ..."
+     },
+     {
+      "op": "+",
+      "t": "Releases go out every weekday at 10:00 ET through the deploy train."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r2": {
+    "id": "r2",
+    "author": "Sam Rivera",
+    "when": "last week",
+    "msg": "Scale on queue depth",
+    "badge": "Published",
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Release process"
+     },
+     {
+      "op": "-",
+      "t": "No releases during the last week of..."
+     },
+     {
+      "op": "+",
+      "t": "No releases during the last week of the quarter or on public holidays."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   },
+   "r1": {
+    "id": "r1",
+    "author": "Lee Okafor",
+    "when": "2 weeks ago",
+    "msg": "First draft",
+    "badge": null,
+    "diff": [
+     {
+      "op": " ",
+      "t": "# Release process"
+     },
+     {
+      "op": "-",
+      "t": "Releases go out every weekday at ..."
+     },
+     {
+      "op": "+",
+      "t": "Releases go out every weekday at 10:00 ET through the deploy train."
+     },
+     {
+      "op": " ",
+      "t": ""
+     }
+    ]
+   }
+  }
+ }
+}

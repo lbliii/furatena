@@ -1,0 +1,14 @@
+{
+ "open": {
+  "slug": "open",
+  "title": "Open"
+ },
+ "resolved": {
+  "slug": "resolved",
+  "title": "Resolved"
+ },
+ "suggestions": {
+  "slug": "suggestions",
+  "title": "Suggestions"
+ }
+}

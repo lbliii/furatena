@@ -1,0 +1,42 @@
+@plume 1
+title = "API reference"
+
+@data
+[types.Op]
+method = "str"
+path = "str"
+title = "str"
+tag = "str"
+summary = "str"
+params = "list[list[str]]"
+request = "str"
+response = "str"
+status = "str"
+[types.OpSum]
+slug = "str"
+method = "str"
+title = "str"
+tag = "str"
+
+[space]
+type = "str"
+input = true
+
+[op]
+type = "str"
+input = true
+
+[ops]
+type = "list[OpSum]"
+shared = "ops"
+pick = ["space"]
+
+[cur]
+type = "Op"
+shared = "op"
+pick = ["space", "op"]
+
+@layout
+<div class="three" style="grid-template-columns:250px minmax(0,1fr) 380px"><aside class="pane glass opal"><div class="tiny" style="margin-bottom:6px">Endpoints</div>{% for o in ops %}<a href="/spaces/{{ space }}/api/{{ o.slug }}" class="row" style="padding:7px 10px;border-radius:10px;{{ 'background:#fff' if o.slug == op else '' }}"><span class="method {{ o.method }}">{{ o.method }}</span><span class="small">{{ o.title }}</span></a>{% end %}</aside>
+<article class="paper"><div class="prose"><div class="meta"><span class="pill vio">API reference</span><span class="pill">{{ cur.tag }}</span></div><h1>{{ cur.title }}</h1><p class="row" style="font:14px var(--mono)"><span class="method {{ cur.method }}">{{ cur.method }}</span>{{ cur.path }}</p><p>{{ cur.summary }}</p><h2>Parameters</h2><table class="t"><tr><th>Name</th><th>Type</th><th></th><th>Notes</th></tr>{% for p in cur.params %}<tr><td>{{ p[0] }}</td><td>{{ p[1] }}</td><td><span class="pill {{ 'warn' if p[2] == 'required' else '' }}">{{ p[2] }}</span></td><td>{{ p[3] }}</td></tr>{% end %}</table><h2>Responses</h2><p><span class="pill ok">{{ cur.status }}</span></p></div></article>
+<aside class="pane glass"><div class="tiny">Request</div><pre class="code" style="margin-top:8px"><span class="lang">json</span><code>{{ cur.request if cur.request else '(no body)' }}</code></pre><div class="tiny">Response {{ cur.status }}</div><pre class="code" style="margin-top:8px"><span class="lang">json</span><code>{{ cur.response if cur.response else '(empty)' }}</code></pre><div class="row"><input class="field small" value="hal_test_••••••••" aria-label="Token"><button class="ib pri" type="button" title="Send test request" aria-label="Send test request"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><p class="small muted" style="margin-top:8px">Try-it sends against the sandbox project.</p></aside></div>

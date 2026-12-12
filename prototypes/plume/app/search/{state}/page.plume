@@ -1,0 +1,36 @@
+@plume 1
+title = "Search \u00b7 Furatena"
+
+@data
+[types.Hit]
+space = "str"
+doc = "str"
+title = "str"
+section = "str"
+kind = "str"
+pre = "str"
+hit = "str"
+post = "str"
+[types.Search]
+slug = "str"
+query = "str"
+filters = "list[str]"
+hits = "list[Hit]"
+answer = "str?"
+
+[state]
+type = "str"
+input = true
+
+[s]
+type = "Search"
+shared = "search"
+pick = ["state"]
+
+@layout
+<div class="glass opal sheen" style="padding:22px;margin-bottom:16px"><form action="/search/results" method="get" role="search" class="row"><input class="field" style="font-size:18px;padding:13px 16px" name="q" value="{{ s.query }}" aria-label="Search"><button class="ib pri" style="width:48px;height:48px" title="Search" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></form>
+<div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="ib sm {{ 'on' if s.filters else '' }}" href="/search/{{ 'results' if s.filters else 'filtered' }}" title="Filters" aria-label="Filters"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></a>{% for f in ['Halyard Platform', 'Halyard API', 'Engineering Handbook', 'Guides', 'Reference', 'Edition v3', 'Edition v2'] %}<a href="/search/{{ 'results' if f in s.filters else 'filtered' }}" class="pill {{ 'vio' if f in s.filters else '' }}">{{ f }}</a>{% end %}</div></div>
+{% if s.answer %}<div class="glass opal" style="padding:16px 20px;margin-bottom:14px"><div class="tiny">Answer from the catalog</div><p style="margin:6px 0 0">{{ s.answer }}</p></div>{% end %}
+{% if s.hits %}<div class="small muted" style="margin:0 6px 8px">{{ s.hits | length }} results across {{ 'one space' if s.filters else 'every space you can read' }}</div>{% for h in s.hits %}<a href="/spaces/{{ h.space }}/read/{{ h.doc }}" class="paper" style="display:block;padding:18px 24px;margin-bottom:10px"><div class="row"><b style="font-size:16px" class="sp">{{ h.title }}</b><span class="pill">{{ h.kind }}</span></div><div class="small muted">{{ h.section }}</div><p style="margin:8px 0 0;font:15px/1.6 var(--read)">{{ h.pre }}<span class="hl">{{ h.hit }}</span>{{ h.post }}</p></a>{% end %}
+{% else %}<div class="paper" style="text-align:center;padding:56px"><h2 style="font:600 28px var(--display)">Nothing matches “{{ s.query }}”</h2><p class="muted">Try fewer words, check another edition, or search every space.</p><div class="row" style="justify-content:center"><a class="pill" href="/search/results">queue depth</a><a class="pill" href="/spaces/halyard/read/concepts">Concepts</a><a class="pill" href="/spaces/halyard/read/config">Configuration reference</a></div></div>{% end %}
+<div class="row small" style="justify-content:center;margin-top:14px"><a class="pill {{ 'vio' if state == 'results' else '' }}" href="/search/results">Results</a><a class="pill {{ 'vio' if state == 'filtered' else '' }}" href="/search/filtered">Filtered</a><a class="pill {{ 'vio' if state == 'empty' else '' }}" href="/search/empty">Empty</a></div>

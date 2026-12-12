@@ -1,0 +1,1333 @@
+{
+ "halyard": {
+  "quickstart": {
+   "slug": "quickstart",
+   "title": "Quickstart: your first queue",
+   "kind": "tutorial",
+   "section": "Get started",
+   "summary": "Create a queue, publish a message and consume it in under ten minutes.",
+   "status": "Public",
+   "updated": "2 hours ago",
+   "author": "Maya Chen",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "By the end of this tutorial you will have a running queue, a producer that publishes order events and a consumer that acknowledges them.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "note",
+     "t": "You need a Halyard account and the hal CLI 3.2 or newer. Check your version with hal --version.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Install the CLI",
+     "id": "install",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 1
+    },
+    {
+     "k": "code",
+     "t": "brew install halyard/tap/hal\nhal login",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Create a queue",
+     "id": "create",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 2
+    },
+    {
+     "k": "p",
+     "t": "Queues live in a region and keep messages for seven days by default. Name this one orders.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "code",
+     "t": "hal queues create orders --region us-east-2 --retention 7d",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Publish a message",
+     "id": "publish",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 3
+    },
+    {
+     "k": "code",
+     "t": "hal publish orders --body '{\"id\": 1042, \"total\": 38.50}'",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Consume and acknowledge",
+     "id": "consume",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 4
+    },
+    {
+     "k": "p",
+     "t": "A consumer leases a message for 30 seconds. Acknowledge it before the lease ends or it returns to the queue.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "code",
+     "t": "hal consume orders --ack",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "warn",
+     "t": "Unacknowledged messages are redelivered. Make your handler idempotent before you turn on parallel consumers.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Next steps",
+     "id": "next",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 5
+    },
+    {
+     "k": "list",
+     "t": "",
+     "id": null,
+     "items": [
+      "Read Concepts to understand leases and ordering",
+      "Follow the Deploy guide to run consumers on your own infrastructure",
+      "Browse the Configuration reference for every queue option"
+     ],
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 2,
+   "toc": [
+    {
+     "id": "install",
+     "t": "Install the CLI",
+     "lvl": 2
+    },
+    {
+     "id": "create",
+     "t": "Create a queue",
+     "lvl": 2
+    },
+    {
+     "id": "publish",
+     "t": "Publish a message",
+     "lvl": 2
+    },
+    {
+     "id": "consume",
+     "t": "Consume and acknowledge",
+     "lvl": 2
+    },
+    {
+     "id": "next",
+     "t": "Next steps",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": null,
+   "next": {
+    "slug": "concepts",
+    "title": "Concepts"
+   }
+  },
+  "concepts": {
+   "slug": "concepts",
+   "title": "Concepts",
+   "kind": "guide",
+   "section": "Get started",
+   "summary": "Queues, streams, leases and ordering, explained once and linked from everywhere.",
+   "status": "Public",
+   "updated": "yesterday",
+   "author": "Dev Patel",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Halyard has two kinds of channel. A queue hands each message to one consumer. A stream keeps an ordered log that many consumers read at their own pace.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Queues",
+     "id": "queues",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "Messages in a queue are leased, not removed, when a consumer reads them. The lease is the window in which the consumer must acknowledge.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Streams",
+     "id": "streams",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "A stream is partitioned by key. Messages with the same key always land in the same partition, so their order is kept.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "note",
+     "t": "Pick a key with many distinct values, such as a customer id, so load spreads evenly across partitions.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Delivery guarantees",
+     "id": "delivery",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "table",
+     "t": "",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": [
+      [
+       "Queue",
+       "At least once",
+       "None"
+      ],
+      [
+       "FIFO queue",
+       "Exactly once per group",
+       "Per group"
+      ],
+      [
+       "Stream",
+       "At least once",
+       "Per partition"
+      ]
+     ],
+     "head": [
+      "Channel",
+      "Delivery",
+      "Ordering"
+     ],
+     "n": null
+    }
+   ],
+   "comments": 0,
+   "toc": [
+    {
+     "id": "queues",
+     "t": "Queues",
+     "lvl": 2
+    },
+    {
+     "id": "streams",
+     "t": "Streams",
+     "lvl": 2
+    },
+    {
+     "id": "delivery",
+     "t": "Delivery guarantees",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": {
+    "slug": "quickstart",
+    "title": "Quickstart: your first queue"
+   },
+   "next": {
+    "slug": "deploy",
+    "title": "Deploy consumers to production"
+   }
+  },
+  "deploy": {
+   "slug": "deploy",
+   "title": "Deploy consumers to production",
+   "kind": "guide",
+   "section": "Guides",
+   "summary": "Run Halyard consumers on Kubernetes, Railway or bare VMs with safe rollouts and autoscaling.",
+   "status": "In review",
+   "updated": "12 minutes ago",
+   "author": "Maya Chen",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "This guide takes the consumer from the Quickstart and runs it in production. It covers credentials, scaling on queue depth, and rolling out new versions without losing messages.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Before you start",
+     "id": "before",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "list",
+     "t": "",
+     "id": null,
+     "items": [
+      "A queue with at least one producer",
+      "A service account with the consume role",
+      "A container image of your consumer"
+     ],
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Store credentials",
+     "id": "credentials",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "Never bake a token into the image. Mount it from your platform's secret store and read it at start-up.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "code",
+     "t": "kubectl create secret generic halyard \\\n  --from-literal=HAL_TOKEN=$HAL_TOKEN",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Scale on queue depth",
+     "id": "scale",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "Halyard exports the backlog per queue as a metric. Point your autoscaler at it rather than at CPU, which lags behind real demand.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "code",
+     "t": "metrics:\n  - type: External\n    external:\n      metric: { name: halyard_queue_depth }\n      target: { type: AverageValue, averageValue: \"500\" }",
+     "id": null,
+     "items": null,
+     "lang": "yaml",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "note",
+     "t": "A target of about 500 messages per consumer keeps latency under a second for typical order events.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h3",
+     "t": "Railway",
+     "id": "railway",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "On Railway, set HAL_TOKEN as a service variable and turn on horizontal scaling with the queue-depth template.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Roll out safely",
+     "id": "rollout",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "Drain before you stop. A consumer that receives SIGTERM should stop leasing new messages, finish its current batch and exit.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "warn",
+     "t": "If your grace period is shorter than the lease, in-flight messages will be redelivered to the new version. Set terminationGracePeriodSeconds above the lease length.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Verify",
+     "id": "verify",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "Watch the dead-letter count and consumer lag for ten minutes after each rollout. Both should stay flat.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 5,
+   "toc": [
+    {
+     "id": "before",
+     "t": "Before you start",
+     "lvl": 2
+    },
+    {
+     "id": "credentials",
+     "t": "Store credentials",
+     "lvl": 2
+    },
+    {
+     "id": "scale",
+     "t": "Scale on queue depth",
+     "lvl": 2
+    },
+    {
+     "id": "railway",
+     "t": "Railway",
+     "lvl": 3
+    },
+    {
+     "id": "rollout",
+     "t": "Roll out safely",
+     "lvl": 2
+    },
+    {
+     "id": "verify",
+     "t": "Verify",
+     "lvl": 2
+    }
+   ],
+   "read_min": 3,
+   "rev": "r5",
+   "prev": {
+    "slug": "concepts",
+    "title": "Concepts"
+   },
+   "next": {
+    "slug": "migrate-v3",
+    "title": "Migrate from v2 to v3"
+   }
+  },
+  "config": {
+   "slug": "config",
+   "title": "Configuration reference",
+   "kind": "reference",
+   "section": "Reference",
+   "summary": "Every queue and stream option, its type, default and limits.",
+   "status": "Public",
+   "updated": "3 days ago",
+   "author": "Sam Rivera",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Options can be set at creation time with hal queues create or changed later with hal queues update. Changes apply to new messages only.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Queue options",
+     "id": "queue-options",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "table",
+     "t": "",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": [
+      [
+       "retention",
+       "duration",
+       "7d",
+       "1h to 14d"
+      ],
+      [
+       "lease",
+       "duration",
+       "30s",
+       "5s to 12h"
+      ],
+      [
+       "max_receives",
+       "int",
+       "5",
+       "Then moves to the dead-letter queue"
+      ],
+      [
+       "fifo",
+       "bool",
+       "false",
+       "Cannot be changed after creation"
+      ],
+      [
+       "encryption",
+       "string",
+       "managed",
+       "managed or a KMS key ARN"
+      ]
+     ],
+     "head": [
+      "Option",
+      "Type",
+      "Default",
+      "Notes"
+     ],
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Stream options",
+     "id": "stream-options",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "table",
+     "t": "",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": [
+      [
+       "partitions",
+       "int",
+       "4",
+       "1 to 256, can only grow"
+      ],
+      [
+       "retention",
+       "duration",
+       "24h",
+       "Up to 30d on Team plans"
+      ],
+      [
+       "compaction",
+       "bool",
+       "false",
+       "Keeps the latest message per key"
+      ]
+     ],
+     "head": [
+      "Option",
+      "Type",
+      "Default",
+      "Notes"
+     ],
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Limits",
+     "id": "limits",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "list",
+     "t": "",
+     "id": null,
+     "items": [
+      "Message size up to 256 KB",
+      "Batch size up to 100 messages",
+      "10,000 queues per project"
+     ],
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 1,
+   "toc": [
+    {
+     "id": "queue-options",
+     "t": "Queue options",
+     "lvl": 2
+    },
+    {
+     "id": "stream-options",
+     "t": "Stream options",
+     "lvl": 2
+    },
+    {
+     "id": "limits",
+     "t": "Limits",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": {
+    "slug": "migrate-v3",
+    "title": "Migrate from v2 to v3"
+   },
+   "next": {
+    "slug": "cli",
+    "title": "CLI reference"
+   }
+  },
+  "cli": {
+   "slug": "cli",
+   "title": "CLI reference",
+   "kind": "reference",
+   "section": "Reference",
+   "summary": "Commands and flags for hal, the Halyard command line.",
+   "status": "Public",
+   "updated": "last week",
+   "author": "Sam Rivera",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "hal is a single binary. Every command accepts --json for machine-readable output and --profile to pick a credential set.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "hal queues",
+     "id": "queues",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "table",
+     "t": "",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": [
+      [
+       "hal queues create NAME",
+       "Create a queue"
+      ],
+      [
+       "hal queues update NAME",
+       "Change options"
+      ],
+      [
+       "hal queues purge NAME",
+       "Delete every message"
+      ],
+      [
+       "hal queues delete NAME",
+       "Delete the queue"
+      ]
+     ],
+     "head": [
+      "Command",
+      "What it does"
+     ],
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "hal publish",
+     "id": "publish",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "code",
+     "t": "hal publish QUEUE --body JSON [--key KEY] [--delay 10s]",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "hal consume",
+     "id": "consume",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "code",
+     "t": "hal consume QUEUE [--ack] [--batch 10] [--lease 60s]",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 0,
+   "toc": [
+    {
+     "id": "queues",
+     "t": "hal queues",
+     "lvl": 2
+    },
+    {
+     "id": "publish",
+     "t": "hal publish",
+     "lvl": 2
+    },
+    {
+     "id": "consume",
+     "t": "hal consume",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": {
+    "slug": "config",
+    "title": "Configuration reference"
+   },
+   "next": null
+  },
+  "migrate-v3": {
+   "slug": "migrate-v3",
+   "title": "Migrate from v2 to v3",
+   "kind": "tutorial",
+   "section": "Guides",
+   "summary": "Move producers and consumers to the v3 protocol with zero downtime.",
+   "status": "Draft",
+   "updated": "5 minutes ago",
+   "author": "Dev Patel",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Version 3 replaces polling with server push and renames a few options. You can run v2 and v3 clients side by side during the move.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Upgrade the SDK",
+     "id": "sdk",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 1
+    },
+    {
+     "k": "code",
+     "t": "pip install 'halyard>=3,<4'",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Rename options",
+     "id": "rename",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 2
+    },
+    {
+     "k": "table",
+     "t": "",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": [
+      [
+       "visibility_timeout",
+       "lease"
+      ],
+      [
+       "max_attempts",
+       "max_receives"
+      ]
+     ],
+     "head": [
+      "v2",
+      "v3"
+     ],
+     "n": null
+    },
+    {
+     "k": "step",
+     "t": "Switch consumers to push",
+     "id": "push",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": 3
+    },
+    {
+     "k": "p",
+     "t": "Replace the polling loop with a subscription. The SDK keeps the connection open and resumes from the last acknowledged message.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "warn",
+     "t": "This page is still a draft. The push section needs a code sample before it can be published.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 3,
+   "toc": [
+    {
+     "id": "sdk",
+     "t": "Upgrade the SDK",
+     "lvl": 2
+    },
+    {
+     "id": "rename",
+     "t": "Rename options",
+     "lvl": 2
+    },
+    {
+     "id": "push",
+     "t": "Switch consumers to push",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": {
+    "slug": "deploy",
+    "title": "Deploy consumers to production"
+   },
+   "next": {
+    "slug": "config",
+    "title": "Configuration reference"
+   }
+  }
+ },
+ "api": {
+  "overview": {
+   "slug": "overview",
+   "title": "API overview",
+   "kind": "guide",
+   "section": "Introduction",
+   "summary": "Base URLs, versioning and request conventions for the Halyard REST API.",
+   "status": "Public",
+   "updated": "1 day ago",
+   "author": "Ana Ruiz",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "The API is JSON over HTTPS. Every request is versioned with a date header so your integration never changes underneath you.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "code",
+     "t": "curl https://api.halyard.dev/v1/queues \\\n  -H 'Authorization: Bearer $HAL_TOKEN' \\\n  -H 'Halyard-Version: 2026-10-01'",
+     "id": null,
+     "items": null,
+     "lang": "shell",
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Pagination",
+     "id": "pagination",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "List endpoints return a next_cursor. Pass it back as cursor until it is null.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 0,
+   "toc": [
+    {
+     "id": "pagination",
+     "t": "Pagination",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": null,
+   "next": {
+    "slug": "auth",
+    "title": "Authentication"
+   }
+  },
+  "auth": {
+   "slug": "auth",
+   "title": "Authentication",
+   "kind": "guide",
+   "section": "Introduction",
+   "summary": "Tokens, scopes and rotating credentials safely.",
+   "status": "Public",
+   "updated": "4 days ago",
+   "author": "Ana Ruiz",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Create a token in Settings, scoped to the smallest set of queues it needs.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Scopes",
+     "id": "scopes",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "table",
+     "t": "",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": [
+      [
+       "queues:read",
+       "List and describe queues"
+      ],
+      [
+       "messages:write",
+       "Publish"
+      ],
+      [
+       "messages:read",
+       "Consume and acknowledge"
+      ]
+     ],
+     "head": [
+      "Scope",
+      "Allows"
+     ],
+     "n": null
+    }
+   ],
+   "comments": 0,
+   "toc": [
+    {
+     "id": "scopes",
+     "t": "Scopes",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": {
+    "slug": "overview",
+    "title": "API overview"
+   },
+   "next": {
+    "slug": "errors",
+    "title": "Errors"
+   }
+  },
+  "errors": {
+   "slug": "errors",
+   "title": "Errors",
+   "kind": "reference",
+   "section": "Reference",
+   "summary": "Every error code the API returns and what to do about it.",
+   "status": "Public",
+   "updated": "2 weeks ago",
+   "author": "Ana Ruiz",
+   "blocks": [
+    {
+     "k": "table",
+     "t": "",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": [
+      [
+       "queue_not_found",
+       "404",
+       "The queue does not exist in this region"
+      ],
+      [
+       "lease_expired",
+       "409",
+       "Acknowledged after the lease ended"
+      ],
+      [
+       "rate_limited",
+       "429",
+       "Back off and retry with jitter"
+      ]
+     ],
+     "head": [
+      "Code",
+      "Status",
+      "Meaning"
+     ],
+     "n": null
+    }
+   ],
+   "comments": 0,
+   "toc": [],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": {
+    "slug": "auth",
+    "title": "Authentication"
+   },
+   "next": null
+  }
+ },
+ "handbook": {
+  "oncall": {
+   "slug": "oncall",
+   "title": "On-call guide",
+   "kind": "guide",
+   "section": "Operations",
+   "summary": "What to do when the pager goes off, and how to hand over.",
+   "status": "Internal",
+   "updated": "3 hours ago",
+   "author": "Lee Okafor",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Each rotation is one week, Monday to Monday. The primary owns pages, the secondary owns follow-ups.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "When you are paged",
+     "id": "paged",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "list",
+     "t": "",
+     "id": null,
+     "items": [
+      "Acknowledge within five minutes",
+      "Open an incident channel",
+      "Post status every 30 minutes"
+     ],
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "warn",
+     "t": "Never fail over a region without the incident commander's go-ahead.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 1,
+   "toc": [
+    {
+     "id": "paged",
+     "t": "When you are paged",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": null,
+   "next": {
+    "slug": "release-process",
+    "title": "Release process"
+   }
+  },
+  "release-process": {
+   "slug": "release-process",
+   "title": "Release process",
+   "kind": "guide",
+   "section": "Shipping",
+   "summary": "From merged pull request to every region, with the checks in between.",
+   "status": "Internal",
+   "updated": "last month",
+   "author": "Lee Okafor",
+   "blocks": [
+    {
+     "k": "p",
+     "t": "Releases go out every weekday at 10:00 ET through the deploy train.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "h2",
+     "t": "Freeze windows",
+     "id": "freeze",
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    },
+    {
+     "k": "p",
+     "t": "No releases during the last week of the quarter or on public holidays.",
+     "id": null,
+     "items": null,
+     "lang": null,
+     "rows": null,
+     "head": null,
+     "n": null
+    }
+   ],
+   "comments": 0,
+   "toc": [
+    {
+     "id": "freeze",
+     "t": "Freeze windows",
+     "lvl": 2
+    }
+   ],
+   "read_min": 2,
+   "rev": "r5",
+   "prev": {
+    "slug": "oncall",
+    "title": "On-call guide"
+   },
+   "next": null
+  }
+ }
+}
