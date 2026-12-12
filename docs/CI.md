@@ -125,6 +125,10 @@ eligible PR, exact head commit, latest matching Pages workflow attempt and a
 successful fast job. It waits up to five minutes for queued fast proof.
 Reapply the preview label after fast succeeds if that wait expires. Removal
 and reporting do not reserve a controller or wait on that proof.
+When Railway does not create the pull-request environment, the preview check
+is neutral and the railway job succeeds. Railway creates that environment only
+for a GitHub account in the Railway workspace. Deployment, conformance, and
+production-isolation failures still fail the check.
 The repository's policy governing trusted events still applies.
 
 The fast job's classification step logs one `Furatena CI plan` JSON record for

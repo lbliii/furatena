@@ -136,8 +136,13 @@ def configure_preview(
     publish: Publisher,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
-) -> PreviewDeployment:
-    """Configure one PR environment and report ready only for its exact head SHA."""
+) -> PreviewDeployment | None:
+    """Configure one PR environment and report ready only for its exact head SHA.
+
+    A Railway workspace that never creates the pull-request environment is
+    reported as a neutral skip. Deployment, conformance, and isolation
+    failures still raise.
+    """
 
     _validate_config(config, preview_token)
     deadline = clock() + config.timeout_seconds
@@ -230,6 +235,18 @@ def configure_preview(
                 _assert_protected_service_unchanged(railway, config, protected_state)
             except PreviewControllerError as isolation_error:
                 failure = isolation_error
+        if _missing_workspace_environment(failure):
+            publish(
+                state="skipped",
+                origin="",
+                remediation=(
+                    f"{failure}. Railway creates a pull-request environment only for a "
+                    "GitHub account in the Railway workspace. This does not block the "
+                    "pull request."
+                ),
+                details_url=details_url,
+            )
+            return None
         if not failure_already_published:
             publish(
                 state="failed",
@@ -275,6 +292,10 @@ def _wait_for_environment(
             clock,
             f"Railway did not create an environment for PR #{config.pr_number}",
         )
+
+
+def _missing_workspace_environment(error: BaseException) -> bool:
+    return str(error).startswith("Railway did not create an environment for PR #")
 
 
 def _preview_environment_name(config: ControllerConfig) -> str:
@@ -665,6 +686,14 @@ def main() -> int:
                 railway=cli,
                 publish=publish,
             )
+        if deployment is None:
+            print(
+                json.dumps(
+                    {"state": "skipped", "expected_sha": config.expected_sha},
+                    indent=2,
+                )
+            )
+            return 0
         print(
             json.dumps(
                 {

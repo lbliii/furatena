@@ -2,8 +2,9 @@
 
 Furatena reports one lifecycle check and one marker-addressable pull-request
 comment per preview head SHA. Provider automation sends the portable state
-(`queued`, `building`, `ready`, `failed`, or `removed`); the reporter owns GitHub
-presentation and cross-surface verification.
+(`queued`, `building`, `ready`, `failed`, `removed`, or `skipped`); the reporter owns GitHub
+presentation and cross-surface verification. `skipped` is a neutral check: Railway did not
+create a pull-request environment, and that result does not block the pull request.
 
 The workflow in `.github/workflows/preview-report.yml` accepts trusted
 `repository_dispatch` callbacks with event type `furatena-preview`, and also has

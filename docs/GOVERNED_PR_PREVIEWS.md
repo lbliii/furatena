@@ -96,7 +96,8 @@ package dependency to a reviewed release before production use.
 
 ## Lifecycle and review
 
-Provider callbacks use `queued`, `building`, `ready`, `failed`, and `removed`.
+Provider callbacks use `queued`, `building`, `ready`, `failed`, `removed`, and `skipped`.
+`skipped` is neutral and does not block the pull request.
 Before `ready`, the reporter verifies `/readyz`, exact head/artifact SHA equality,
 HTML, negotiated Markdown, `.md`, `llms.txt`, catalog/query, search, and metadata.
 One marker comment is replaced across retries and pushes. A new head receives a

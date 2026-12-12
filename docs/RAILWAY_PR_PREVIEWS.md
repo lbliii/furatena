@@ -55,7 +55,10 @@ The controller re-reads the GitHub pull request before touching Railway. It
 rejects forks, bots, and superseded SHAs; waits for the matching Railway PR
 environment by explicit project ID and its deterministic `<repo>-pr-<number>`
 name; applies the variables through `railway environment edit`; and performs an
-explicit source redeploy. It never relies on mutable local Railway linking, so
+explicit source redeploy. When that environment never appears, the controller
+reports a neutral `skipped` check and exits successfully. Railway creates the
+environment only for a GitHub account that belongs to the Railway workspace.
+It never relies on mutable local Railway linking, so
 the workspace-scoped automation token does not need account-wide project
 discovery. A Railway success is reported as ready only when its provider
 metadata and protected manifest both match the current 40-character PR head
