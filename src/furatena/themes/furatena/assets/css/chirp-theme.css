@@ -7004,6 +7004,41 @@
   gap: 0.5rem;
 }
 
+.chirp-theme-author-studio__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--chirpui-border);
+  border-radius: var(--chirpui-radius);
+  background: transparent;
+  color: var(--chirpui-text);
+  font-family: var(--chirpui-ui-font-family);
+  font-size: var(--chirpui-font-sm, 0.875rem);
+  font-weight: var(--chirpui-font-weight-semibold, 600);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.chirp-theme-author-studio__button--secondary {
+  border-color: color-mix(in srgb, var(--chirpui-accent) 38%, var(--chirpui-border));
+  background: transparent;
+  color: var(--chirpui-text);
+}
+
+.chirp-theme-author-studio__button--secondary:hover,
+.chirp-theme-author-studio__button--secondary:focus-visible {
+  background: color-mix(in srgb, var(--chirpui-accent) 12%, transparent);
+  color: var(--chirpui-text);
+}
+
+.chirp-theme-author-studio__button:focus-visible {
+  outline: 2px solid var(--chirpui-accent);
+  outline-offset: 2px;
+}
+
 .chirp-theme-author-studio__notice,
 .chirp-theme-author-studio__diagnostic {
   border: 1px solid var(--chirpui-border);
