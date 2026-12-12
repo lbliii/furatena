@@ -1956,6 +1956,13 @@ def test_author_dashboard_lists_mount_status_and_lint_drilldown(tmp_path: Path) 
 
     assert dashboard.status == 200
     assert 'id="author-dashboard"' in dashboard.text
+    assert (
+        'class="chirp-theme-button chirp-theme-button--secondary" href="/docs/_author/dashboard?json=1"'
+    ) in dashboard.text
+    assert (
+        "chirpui-btn"
+        not in dashboard.text.split('id="author-dashboard"', 1)[1].split("</main>", 1)[0]
+    )
     assert 'data-mount-id="docs"' in dashboard.text
     assert 'data-source-format="patitas-markdown"' in dashboard.text
     assert "Top blocking errors" in dashboard.text
