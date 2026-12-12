@@ -15,7 +15,18 @@
 {% let cta = home | get("cta") %}
 
 {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and (home | get("ideas")) and (home | get("quick_start")) and (home | get("explore")) %}
+{% if (node.url ?? "/") == "/" %}
 {% include "partials/product_home.html" %}
+{% else %}
+{# Other mount roots share the home view but own their content. #}
+{% call marketing_container() %}
+<article class="chirp-theme-page__article">
+  <div class="prose docs-content chirp-theme-docs-layout__content">
+    {{ node | doc_body | boost_doc_links }}
+  </div>
+</article>
+{% end %}
+{% end %}
 {% else %}
 <div class="chirp-theme-home" aria-label="{{ home.aria_label }}">
   {% call marketing_container(max_width="80rem") %}

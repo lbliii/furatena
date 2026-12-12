@@ -135,7 +135,44 @@
     updatePopoverActiveStates(menu);
   }
 
+  // Keep one source of heading targets when the desktop page map is hidden.
+  function syncOutline() {
+    var metadata = document.querySelector('.lagoon-bar ~ .chirp-theme-docs-layout .chirpui-hero__metadata');
+    if (!metadata) return;
+    var items = document.querySelectorAll('#toc-panel .toc-link[href^="#"]');
+    var previous = metadata.querySelector('.lagoon-outline');
+    if (previous) previous.remove();
+    if (!items.length) return;
+    var outline = document.createElement('details');
+    outline.className = 'lagoon-outline';
+    var summary = document.createElement('summary');
+    summary.textContent = 'On this page';
+    var nav = document.createElement('nav');
+    nav.setAttribute('aria-label', summary.textContent);
+    items.forEach(function (item) {
+      var link = document.createElement('a');
+      link.href = item.getAttribute('href');
+      link.textContent = (item.querySelector('.chirp-theme-doc-toc__label') || item).textContent.trim();
+      nav.append(link);
+    });
+    nav.addEventListener('click', function () { outline.open = false; });
+    outline.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        outline.open = false;
+        summary.focus();
+      }
+    });
+    outline.append(summary, nav);
+    metadata.prepend(outline);
+  }
+
+  document.addEventListener('click', function (event) {
+    var open = document.querySelector('.lagoon-outline[open]');
+    if (open && !open.contains(event.target)) open.open = false;
+  });
+
   function enhance(root) {
+    syncOutline();
     syncQuickModes();
     // Retain the original fragment target when Markdown repeats the masthead.
     var title = document.querySelector('.chirp-theme-docs-layout__hero h1');

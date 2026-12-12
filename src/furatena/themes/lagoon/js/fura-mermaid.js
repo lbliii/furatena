@@ -17,7 +17,8 @@
     return fallback;
   };
 
-  var MERMAID_SRC = '/docs-vendor/mermaid.min.js';
+  // Resolve from the served script so nested Pages deployments retain their prefix.
+  var MERMAID_SRC = new URL('../../../docs-vendor/mermaid.min.js', document.currentScript.src).href;
   var loadPromise = null;
   var themeListenerBound = false;
   var themeTimer = null;
