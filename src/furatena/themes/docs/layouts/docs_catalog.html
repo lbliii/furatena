@@ -12,6 +12,9 @@
 {% let page_title = catalog_title ?? node?.title ?? '' %}
 {% let page_subtitle = catalog_subtitle ?? node?.description ?? '' %}
 <a href="#page-content" class="skip-link">{% if i18n_enabled | default(false) %}{{ t('Skip to main content') }}{% else %}Skip to main content{% end %}</a>
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
+{% include "partials/lagoon_header.html" %}
+{% end %}
 {% include "partials/locale_fallback_banner.html" %}
 {% include "partials/version_fallback_notice.html" %}
 {% include "partials/edition_lifecycle_banner.html" %}

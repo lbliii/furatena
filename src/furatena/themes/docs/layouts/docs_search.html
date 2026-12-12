@@ -6,6 +6,9 @@
 {% block page_root_inner %}
 {% block page_content %}
 <a href="#page-content" class="skip-link">Skip to main content</a>
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% include "partials/lagoon_header.html" %}
+{% end %}
 <div class="chirp-theme-docs-layout chirp-theme-docs-layout--with-toc{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('search') }}">
   {% include "partials/search_catalog_sidebar.html" %}
 

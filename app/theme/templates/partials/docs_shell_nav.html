@@ -52,6 +52,9 @@
         <span>Search</span>
         <kbd class="nav-search-shortcut">⌘K</kbd>
       </button>
+      {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+      {% include "partials/lagoon_modes.html" %}
+      {% end %}
       {% let theme_menu_id = "theme-menu-desktop" %}
       {% include "partials/theme_menu.html" %}
     </div>

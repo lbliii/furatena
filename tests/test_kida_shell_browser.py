@@ -103,6 +103,20 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await page.goto(ORIGIN + first)
             await page.wait_for_function("window.htmx && window.htmx.version", timeout=5000)
             assert (await page.evaluate("window.htmx.version")).startswith("4.")
+            if source == "repository":
+                quick = page.get_by_role("group", name="Quick appearance")
+                await quick.get_by_role("button", name="Light mode").click()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+                await expect(quick.locator('[data-lagoon-mode="light"]')).to_have_attribute(
+                    "aria-pressed", "true"
+                )
+                rail = page.locator("#docs-sidebar .chirpui-filter-rail").first
+                assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
+                await page.locator(".lagoon-search").click()
+                await expect(page.locator("#search-modal")).to_be_visible()
+                await page.keyboard.press("Escape")
+            else:
+                await expect(page.locator(".lagoon-bar")).to_have_count(0)
             await page.evaluate("window.initialShell = document.getElementById('main')")
             link = page.locator(f'#page-content a[href="{next_url}"]').first
             # A replacement sidebar is already interactive before its deferred

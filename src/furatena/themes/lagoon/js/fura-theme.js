@@ -33,6 +33,20 @@
     return THEMES.indexOf(stored) >= 0 ? stored : 'system';
   }
 
+  var darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function syncQuickModes() {
+    var mode = document.documentElement.getAttribute('data-theme') || 'system';
+    if (mode === 'system') mode = darkScheme.matches ? 'dark' : 'light';
+    if (mode === 'oled') mode = 'dark';
+    document.querySelectorAll('[data-lagoon-mode]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.lagoonMode === mode));
+    });
+  }
+
+  darkScheme.addEventListener('change', syncQuickModes);
+  window.addEventListener('themechange', syncQuickModes);
+
   function setTheme(theme) {
     if (THEMES.indexOf(theme) < 0) {
       return;
@@ -88,6 +102,11 @@
   // The OOB sidebar is usable before the next enhancement animation frame.
   document.addEventListener('click', function (event) {
     if (!(event.target instanceof Element)) return;
+    var quick = event.target.closest('[data-lagoon-mode]');
+    if (quick) {
+      setTheme(quick.dataset.lagoonMode);
+      return;
+    }
     var btn = event.target.closest('.theme-dropdown__menu--popover[popover] [data-appearance]');
     if (!btn) return;
     setTheme(btn.getAttribute('data-appearance'));
@@ -117,6 +136,13 @@
   }
 
   function enhance(root) {
+    syncQuickModes();
+    // Retain the original fragment target when Markdown repeats the masthead.
+    var title = document.querySelector('.chirp-theme-docs-layout__hero h1');
+    var first = document.querySelector('.docs-content > h1:first-child');
+    if (first && title) {
+      first.toggleAttribute('data-lagoon-repeat', first.textContent.trim() === title.textContent.trim());
+    }
     root = root || document;
     root.querySelectorAll('.theme-dropdown__menu--popover[popover]').forEach(bindMenu);
   }
