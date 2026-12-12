@@ -1,0 +1,102 @@
+@plume 1
+title = "Shell"
+
+@data
+[types.Node]
+title = "str"
+
+[types.Preview]
+pull_request_number = "int"
+head_sha = "str"
+review_url = "str"
+short_sha = "str"
+
+[error_title]
+type = "str?"
+input = true
+
+[html_lang]
+type = "str?"
+input = true
+
+[node]
+type = "Node?"
+input = true
+
+[pr_preview]
+type = "Preview?"
+input = true
+
+[site_name]
+type = "str"
+input = true
+
+@layout
+{# target: body #}
+{# outlet: main #}
+{#
+  Furatena documentation shell.
+
+  L1: minimal #main outlet + boost contract (Page.mounted → #page-root)
+  L3: page chrome lives in views (docs layout, site nav, hero) inside #page-root
+#}
+{% block host_preamble %}{% end %}
+
+{% block lang %}{{ html_lang | default('en') }}{% end %}
+
+{% block title %}{% if error_title is defined %}{{ error_title }}{% elif node is defined and node %}{{ node.title }}{% else %}{{ site_name | default('Furatena') }}{% end %}{% end %}
+
+{% block head %}
+{% if pr_preview | default(false) %}
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<style nonce="{{ csp_nonce() }}">
+.fura-pr-preview-banner{position:sticky;inset-block-start:0;z-index:1000;display:flex;justify-content:center;gap:.5rem;padding:.55rem 1rem;background:#6b4300;color:#fff;font:600 .875rem/1.4 system-ui,sans-serif;text-align:center}.fura-pr-preview-banner a{color:inherit;text-decoration:underline;text-underline-offset:.15em}.fura-pr-preview-banner code{color:inherit}
+</style>
+{% end %}
+{% if fura_form_proof() %}
+<meta name="csrf-token" content="{{ fura_form_proof() }}">
+{% end %}
+{% if fura_legacy_chirp_ui() %}
+<link rel="stylesheet" href="/static/chirpui.css">
+<link rel="stylesheet" href="/static/chirpui-transitions.css">
+{% end %}
+{% block host_appearance %}{% end %}
+{% block head_extra %}
+{% block host_docs_head_assets %}{% end %}
+{% end %}
+{% end %}
+
+{% block shell %}
+{% block host_identity %}{% end %}
+{% if pr_preview | default(false) %}
+<aside class="fura-pr-preview-banner" role="status" data-fura-pr-preview="{{ pr_preview.pull_request_number }}" data-fura-preview-sha="{{ pr_preview.head_sha }}">
+  Reviewing <a href="{{ pr_preview.review_url }}">pull request #{{ pr_preview.pull_request_number }}</a>
+  at commit <code>{{ pr_preview.short_sha }}</code>. This environment is temporary and cannot publish.
+</aside>
+{% end %}
+{% block host_search_modal %}{% end %}
+<main id="main" class="fura-main"
+      data-chirp-scroll="auto" tabindex="-1"
+      hx-boost="true" hx-target="#main" hx-swap="innerHTML" hx-select="#page-root" hx-sync="#main:replace">
+  {% block content %}
+  {% block page_root %}{% end %}
+  {% end %}
+</main>
+{# Chirp boosted responses swap these shell regions by id. They stay outside #main. #}
+<div id="chirp-shell-actions" hidden></div>
+<div id="head_meta_oob" hidden></div>
+<div id="error_meta_oob" hidden></div>
+<script nonce="{{ csp_nonce() }}">
+document.body.addEventListener("htmx:configRequest", function(event) {
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  var detail = event.detail || {};
+  var headers = detail.headers || (detail.ctx && detail.ctx.request && detail.ctx.request.headers);
+  if (meta && headers) { headers["X-CSRF-Token"] = meta.content; }
+});
+</script>
+<div id="chirpui-toasts" class="chirpui-toast-container" data-fura-notifications
+     aria-live="polite" aria-relevant="additions text"
+     {% if fura_legacy_chirp_ui() and fura_presentation().skin and fura_presentation().skin.source == "compatibility" %}x-data="chirpuiToastStack({ limit: 5 })"{% end %}></div>
+{% block host_fura_shell_runtime %}{% end %}
+{% block host_docs_runtime_scripts %}{% end %}
+{% end %}

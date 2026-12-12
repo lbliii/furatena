@@ -1,0 +1,53 @@
+@plume 1
+title = "Fura Shell"
+
+@data
+[types.Theme]
+theme_id = "str"
+theme_use = "str?"
+
+[rendering_head]
+type = "bool?"
+input = true
+
+[resolved_theme]
+type = "Theme?"
+input = true
+
+@layout
+{#- Fura document shell — minimal HTML frame for Furatena hypermedia apps.
+
+    Replaces ``chirp/layouts/shell.html`` so docs runtime does not depend on
+    Bengal's Chirp layout package. Page chrome lives in views inside ``#page-root``;
+    this file only owns the document frame, htmx bootstrap, and shell blocks.
+-#}
+{# target: body #}
+{# outlet: main #}
+<!DOCTYPE html>
+<html lang="{% block lang %}en{% end %}"{% if not fura_legacy_chirp_ui() %} data-fura-native-directives{% end %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="furatena:presentation-digest" content="{{ fura_presentation().content_digest }}">
+  <meta name="furatena:presentation-layout" content="{{ fura_presentation().layout.id }}@{{ fura_presentation().layout.version }}:{{ fura_presentation().layout.source }}">
+  {% if fura_presentation().skin %}<meta name="furatena:presentation-skin" content="{{ fura_presentation().skin.id }}@{{ fura_presentation().skin.version }}:{{ fura_presentation().skin.source }}">{% end %}
+  <title id="fura-document-title">{% block title %}{% end %}</title>
+  {% block head %}{% end %}
+  {% block scripts %}
+  {# Stable asset contract: /docs-vendor/htmx.min.js. Preview markup is selected at render time. #}
+  {{ fura_htmx_assets() }}
+  {% end %}
+</head>
+<body data-fura-presentation="{{ fura_presentation().content_digest }}"{% if not fura_htmx4_preview() %} hx-ext="preload"{% end %}{% if rendering_head | default(false) %} data-fura-rendering-head="{{ rendering_head.id }}"{% end %}{% if resolved_theme | default(false) %} data-fura-theme-id="{{ resolved_theme.theme_id }}"{% if resolved_theme.theme_use %} data-fura-theme-use="{{ resolved_theme.theme_use }}"{% end %}{% end %}>
+  {% block shell %}
+  <main id="main">
+    {% block host_agent_discovery %}{% end %}
+    {% block host_version_fallback_notice %}{% end %}
+    {% block host_edition_lifecycle_banner %}{% end %}
+    {% block content %}{% end %}
+  </main>
+  {% end %}
+  {% block sse_scope %}{% end %}
+  {% block body_after %}{% end %}
+</body>
+</html>

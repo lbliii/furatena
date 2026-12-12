@@ -1,0 +1,7 @@
+@plume 1
+title = "Doc Link"
+
+@layout
+{% def doc_link(href, label) %}
+<a href="{{ href }}"{{ route_link_attrs(href) | html_attrs }}>{{ label }}</a>
+{% end %}

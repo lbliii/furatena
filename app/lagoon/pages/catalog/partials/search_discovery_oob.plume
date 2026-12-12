@@ -1,0 +1,14 @@
+@plume 1
+title = "Search Discovery Oob"
+
+@data
+[search_oob]
+type = "bool?"
+input = true
+
+@layout
+{% block search_discovery_oob %}
+<div id="search-discovery-panel" class="search-discovery__panel"{% if search_oob | default(false) %} hx-swap-oob="true"{% end %}>
+  {% block host_search_discovery %}{% end %}
+</div>
+{% end %}

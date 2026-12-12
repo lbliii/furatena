@@ -1494,6 +1494,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_full
 @pytest.mark.browser_authoring
 @pytest.mark.browser_htmx4
 @pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)

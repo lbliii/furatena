@@ -212,7 +212,12 @@ agent: ci-agent
 
 release: ci-release
 
-ci-fast: format-check hygiene
+.PHONY: plume-check
+plume-check:
+	sh app/lagoon/render.sh --check
+	$(PYTHON) app/lagoon/verify.py
+
+ci-fast: format-check hygiene plume-check
 	$(UV_RUN) ruff check src tests app
 	$(MAKE) ty-ratchet
 	$(UV_RUN) ty check \

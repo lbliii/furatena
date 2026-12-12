@@ -1,0 +1,25 @@
+@plume 1
+title = "Error Meta Oob"
+
+@data
+[error_lead]
+type = "str?"
+input = true
+
+[error_message]
+type = "str?"
+input = true
+
+[error_title]
+type = "str?"
+input = true
+
+@layout
+{% block error_meta_oob %}
+{% if error_title is defined %}
+<title id="fura-document-title" hx-swap-oob="true">{{ error_title }}</title>
+<meta id="chirpui-doc-description" name="description" content="{{ error_title }}" hx-swap-oob="true">
+<meta id="chirpui-doc-og-title" property="og:title" content="{{ error_title }}" hx-swap-oob="true">
+<meta id="chirpui-doc-og-description" property="og:description" content="{{ error_message | default(error_lead) }}" hx-swap-oob="true">
+{% end %}
+{% end %}

@@ -1,0 +1,27 @@
+@plume 1
+title = "Author Sse"
+
+@data
+[types.Chrome]
+actions = "Actions"
+source_path = "str?"
+
+[types.Actions]
+studio = "str"
+open_source = "str?"
+
+[types.Node]
+slug = "str"
+
+[author_chrome]
+type = "Chrome?"
+input = true
+
+[node]
+type = "Node?"
+input = true
+
+@layout
+{% if author_chrome is defined and author_chrome %}
+{{ fura_author_sse_markup(node) }}
+{% end %}

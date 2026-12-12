@@ -7,7 +7,7 @@ for scheduling, not as enforced performance thresholds.
 
 | Lane | Local command | Scope | Extra dependency | Expected runtime |
 | --- | --- | --- | --- | --- |
-| Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, and core catalog/config/theme unit tests | None beyond `make install` | ~30 seconds |
+| Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, Plume template parity and failure checks, and core catalog/config/theme unit tests | First run of `make plume-check` fetches pinned Plume and Kida via uv | ~30 seconds |
 | Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
 | Public safety | `make ci-public-safety` | Visibility canaries, public-projection privacy, access isolation, RBAC, retrieval private/archived parity, preview HTML exclusion, export/freeze public-filter proofs, and the proof-map ratchet | None beyond `make install` | ≤2 runner-minutes (target) |
 | Coverage | `make ci-coverage` | Branch coverage and per-module ratchets for graph, access, export, and loader foundations | None beyond `make install` | ~60 seconds |
@@ -27,7 +27,7 @@ the final local fallback when a change crosses multiple surfaces.
 `make preflight` is the cheap local gate: Ruff format, Ruff lint, `make ty-ratchet`,
 the sibling-package import boundary, and the internal-import ratchet. It does not
 run tests. The fast GitHub job still runs `make ci-fast`, then the two import gates.
-`make ci-fast` itself is unchanged.
+The isolated Plume compiler is only needed for first-party layout development and verification.
 
 The contract lane also runs `fura docs-reference --check`. Parser, default,
 configuration, or environment drift fails until the generated CLI/configuration

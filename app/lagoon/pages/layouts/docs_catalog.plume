@@ -1,0 +1,105 @@
+@plume 1
+title = "Docs Catalog"
+
+@data
+[types.Node]
+title = "str"
+description = "str?"
+
+[types.Theme]
+theme_use = "str?"
+
+[catalog_layout_extra]
+type = "str?"
+input = true
+
+[catalog_subtitle]
+type = "str?"
+input = true
+
+[catalog_surface]
+type = "str?"
+input = true
+
+[catalog_title]
+type = "str?"
+input = true
+
+[catalog_with_toc]
+type = "bool"
+input = true
+
+[chirp_docs_surface]
+type = "str?"
+input = true
+
+[i18n_enabled]
+type = "bool?"
+input = true
+
+[node]
+type = "Node?"
+input = true
+
+[resolved_theme]
+type = "Theme?"
+input = true
+
+[site_name]
+type = "str"
+input = true
+
+@layout
+{# Catalog view layout — 3-column docs chrome with block hooks for view variants. #}
+{% block host_preamble %}{% end %}
+
+{% block page_root %}
+<div id="page-root" class="chirpui-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+{% block host_agent_discovery %}{% end %}
+{% if fura_author_mode() and node is defined and node %}
+{{ fura_author_sse_markup(node, false) }}
+{% end %}
+{% block page_root_inner %}
+{% block page_content %}
+{% let page_title = catalog_title ?? node?.title ?? '' %}
+{% let page_subtitle = catalog_subtitle ?? node?.description ?? '' %}
+<a href="#page-content" class="skip-link">{% if i18n_enabled | default(false) %}{{ t('Skip to main content') }}{% else %}Skip to main content{% end %}</a>
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
+{% block host_lagoon_header %}{% end %}
+{% end %}
+{% block host_locale_fallback_banner %}{% end %}
+{% block host_version_fallback_notice %}{% end %}
+{% block host_edition_lifecycle_banner %}{% end %}
+<div class="chirp-theme-docs-layout{{ ' chirp-theme-docs-layout--with-toc' if catalog_with_toc else '' }}{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('doc') }}">
+  <div class="chirp-theme-docs-layout__main" id="page-content">
+    <div class="chirp-theme-docs-layout__article-slot">
+      {% block catalog_article %}{% end %}
+    </div>
+
+    <section class="chirpui-hero chirpui-hero--page chirpui-hero--solid chirp-theme-docs-layout__hero">
+      <div class="chirpui-hero__inner">
+        <div class="chirpui-hero__eyebrow">{% block catalog_hero_eyebrow %}{% end %}</div>
+        {% if page_title %}
+        <h1 class="chirpui-hero__title">{{ page_title }}</h1>
+        {% end %}
+        {% if page_subtitle %}
+        <p class="chirpui-hero__subtitle">{{ page_subtitle }}</p>
+        {% end %}
+        <div class="chirpui-hero__actions">{% block host_page_actions %}{% end %}</div>
+        <div class="chirpui-hero__metadata">{% block catalog_hero_metadata %}{% end %}</div>
+      </div>
+    </section>
+
+    {% block host_author_chrome %}{% end %}
+    {% block catalog_doc_nav %}{% end %}
+  </div>
+
+  {% block host_docs_catalog_sidebar %}{% end %}
+  {% block catalog_toc_aside %}{% end %}
+</div>
+
+{% block host_docs_mobile_nav %}{% end %}
+{% end %}
+{% end %}
+</div>
+{% end %}

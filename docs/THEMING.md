@@ -2,6 +2,12 @@
 
 Furatena separates **data** (catalog graph), **views** (how nodes render), and **theme** (look-and-feel). There is no build step for production — in dev, edits reload automatically (see below).
 
+For the built-in docs layout and the product site, edit the
+[Plume sources](../app/lagoon/README.md) and run `sh app/lagoon/render.sh`.
+Commit the regenerated templates alongside their sources. Run `make plume-check`
+to check the project and packaged copies. Existing project overrides remain Kida
+templates and need no compiler.
+
 Reusable presentation extensions use the strict, versioned layout/skin/override contract in
 [PRESENTATION_PACKS.md](PRESENTATION_PACKS.md). The `theme.id`, `theme.use`, `theme/`, and
 `templates/` behaviors below remain the documented compatibility path.

@@ -1,0 +1,48 @@
+@plume 1
+title = "Error Suggest Panel"
+
+@data
+[types.Hit]
+node = "Page"
+keyword_score = "float?"
+semantic_score = "float?"
+snippet = "str?"
+
+[types.Page]
+url = "str"
+title = "str"
+section = "str?"
+description = "str?"
+mount = "str?"
+
+[hits]
+type = "list[Hit]?"
+input = true
+
+[keyword_hits]
+type = "list[Hit]?"
+input = true
+
+[semantic_hits]
+type = "list[Hit]?"
+input = true
+
+@layout
+{% block error_suggest_panel %}
+{% if keyword_hits | default(hits | default([])) | length > 0 %}
+<h3 class="fura-error__suggest-kicker">Did you mean?</h3>
+{% let hits = keyword_hits | default(hits | default([])) %}
+{% block host_keyword_suggest %}{% end %}
+{% end %}
+
+{% if semantic_hits | default([]) | length > 0 %}
+<h3 class="fura-error__suggest-kicker fura-error__suggest-kicker--semantic">Related pages</h3>
+{% let hits = semantic_hits %}
+{% block host_semantic_suggest %}{% end %}
+{% end %}
+
+{% if (keyword_hits | default(hits | default([])) | length == 0) and (semantic_hits | default([]) | length == 0) %}
+{% let hits = [] %}
+{% block host_error_suggest %}{% end %}
+{% end %}
+{% end %}

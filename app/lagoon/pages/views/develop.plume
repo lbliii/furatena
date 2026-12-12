@@ -1,0 +1,59 @@
+@plume 1
+title = "Develop"
+
+@data
+[types.Export]
+preview_href = "str"
+label = "str"
+description = "str"
+icon = "str"
+
+[types.Navigation]
+documentation = "Menu"
+develop = "Menu"
+
+[types.Menu]
+overview_title = "str"
+overview_kicker = "str"
+overview_blurb = "str"
+overview_href = "str"
+menu_label = "str"
+dropdown_href = "str"
+links = "list[NavLink]"
+
+[types.NavLink]
+label = "str"
+href = "str"
+icon = "str"
+blurb = "str"
+
+[develop_exports]
+type = "list[Export]"
+input = true
+
+[site_nav]
+type = "Navigation"
+input = true
+
+@layout
+{% block app_content %}
+<section class="chirp-theme-home" aria-label="Developer exports">
+  <div class="chirp-theme-home__spine">
+    <section class="chirpui-hero chirpui-hero--page chirp-theme-home__hero">
+      <div class="chirpui-hero__inner">
+        <div class="chirpui-hero__eyebrow">{{ site_nav.develop.overview_kicker }}</div>
+        <h1 class="chirpui-hero__title">{{ site_nav.develop.overview_title }}</h1>
+        <p class="chirpui-hero__subtitle">{{ site_nav.develop.overview_blurb }}</p>
+      </div>
+    </section>
+
+    <section class="chirp-theme-develop__grid" aria-label="Machine-readable exports">
+      <div class="chirpui-stack chirpui-stack--sm">
+        {% for export in develop_exports %}
+        {{ shell_mega_item(export.preview_href, export.label, export.description, export.icon) }}
+        {% end %}
+      </div>
+    </section>
+  </div>
+</section>
+{% end %}
