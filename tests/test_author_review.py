@@ -289,6 +289,17 @@ def test_studio_submit_updates_the_same_review_and_protects_the_preview(tmp_path
         assert (
             'class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary"'
         ) in page.text
+        assert (
+            '<a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary"'
+        ) in page.text
+        assert (
+            '<button class="chirp-theme-author-studio__button '
+            'chirp-theme-author-studio__button--primary" form="author-studio-form"'
+        ) in page.text
+        assert (
+            "chirpui-btn"
+            not in page.text.split('id="author-studio-workspace"', 1)[1].split("</main>", 1)[0]
+        )
         assert 'form="author-studio-review"' in page.text
         assert 'hx-post="/docs/_author/studio/review"' in page.text
         assert 'hx-target="#author-studio-workspace"' in page.text
@@ -320,6 +331,7 @@ def test_studio_submit_updates_the_same_review_and_protects_the_preview(tmp_path
         assert "Submitted for review as #1" in submitted.text
         assert "Protected preview" in submitted.text
         assert "chirp-theme-author-studio__button--secondary" in submitted.text
+        assert "chirp-theme-author-studio__button--primary" in submitted.text
         assert _attr(submitted.text, "data-review-pull-number") == "1"
         assert _attr(submitted.text, "data-review-remote") == "false"
         assert _attr(submitted.text, "data-review-merged") == "false"

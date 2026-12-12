@@ -1375,6 +1375,51 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         await page.goto(
             f"{base_url}/docs/_author/studio?slug=docs/page", wait_until="domcontentloaded"
         )
+        assert await page.evaluate("htmx.version") == "4.0.2"
+        actions = page.locator(".chirp-theme-author-studio__actions")
+        page_link = actions.get_by_role("link", name="Page", exact=True)
+        save = actions.locator('button[form="author-studio-form"]')
+        await save.wait_for()
+        page_classes = await page_link.get_attribute("class") or ""
+        save_classes = await save.get_attribute("class") or ""
+        assert "chirpui-btn" not in page_classes
+        assert "chirpui-btn" not in save_classes
+        assert "chirp-theme-author-studio__button--secondary" in page_classes
+        assert "chirp-theme-author-studio__button--primary" in save_classes
+        painted = await save.evaluate(
+            """el => {
+              const style = getComputedStyle(el);
+              const probe = document.createElement("span");
+              document.body.appendChild(probe);
+              probe.style.color = "var(--chirpui-accent)";
+              const accent = getComputedStyle(probe).color;
+              probe.style.color = "var(--chirpui-on-accent)";
+              const onAccent = getComputedStyle(probe).color;
+              probe.remove();
+              return {
+                borderTopWidth: style.borderTopWidth,
+                backgroundColor: style.backgroundColor,
+                color: style.color,
+                accent,
+                onAccent,
+              };
+            }"""
+        )
+        assert painted["borderTopWidth"] == "1px"
+        assert painted["backgroundColor"] == painted["accent"]
+        assert painted["color"] == painted["onAccent"]
+        assert painted["backgroundColor"] not in {"rgba(0, 0, 0, 0)", "transparent"}
+        link_paint = await page_link.evaluate(
+            """el => {
+              const style = getComputedStyle(el);
+              return {
+                textDecorationLine: style.textDecorationLine,
+                backgroundColor: style.backgroundColor,
+              };
+            }"""
+        )
+        assert link_paint["textDecorationLine"] == "none"
+        assert link_paint["backgroundColor"] in {"rgba(0, 0, 0, 0)", "transparent"}
         await _wait_for_request_count(streams)
         await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
         source = page.locator("#author-studio-source")
@@ -1434,6 +1479,10 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert saved.request.headers["x-csrf-token"]
         await page.locator('[data-author-studio-saved="true"]').wait_for(timeout=5000)
         assert page_path.read_text() == draft
+        swapped_save = page.locator('button[form="author-studio-form"]')
+        swapped_classes = await swapped_save.get_attribute("class") or ""
+        assert "chirpui-btn" not in swapped_classes
+        assert "chirp-theme-author-studio__button--primary" in swapped_classes
         await page.goto(f"{base_url}/docs/target/", wait_until="domcontentloaded")
         await _wait_for_request_count(closed, count=2)
         assert [parse_qs(urlsplit(url).query).get("slug") for url in closed[:2]] == [
