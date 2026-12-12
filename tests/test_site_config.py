@@ -34,22 +34,25 @@ class TestSiteConfig:
 
     def test_home_ctas(self, docs_config) -> None:
         home = docs_config.site.home
-        assert home.cta_primary.href == "/platform/"
-        assert home.cta_secondary.href == "/proof/"
-        assert len(home.metrics) == 3
+        assert home.cta_primary.href == "/docs/get-started/standalone-site/"
+        assert home.cta_secondary.href == "#example"
+        assert home.visual.cta_href == "/agents/"
         assert home.ideas is not None
-        assert len(home.ideas.features) == 3
-        assert home.pipeline is not None
-        assert len(home.pipeline.modes) == 3
-        assert home.stack is None
-        assert home.sources is not None
-        assert len(home.sources.formats) == 4
-        assert home.deployments is not None
-        assert len(home.deployments.options) == 2
+        assert {item.action.href for item in home.ideas.features if item.action} == {
+            "/docs/operations/freeze-and-export/",
+            "/docs/concepts/federation/",
+            "/migration/",
+        }
         assert home.quick_start is not None
-        assert home.metrics_head is not None
+        assert "uv run fura serve" in home.quick_start.commands
         assert home.explore is not None
-        assert len(home.explore.links) == 4
+        assert {link.href for link in home.explore.links} == {
+            "/platform/",
+            "/agents/",
+            "/migration/",
+            "/develop/",
+            "/proof/",
+        }
 
     def test_theme_id_furatena(self, docs_config) -> None:
         assert docs_config.theme.id == "furatena"

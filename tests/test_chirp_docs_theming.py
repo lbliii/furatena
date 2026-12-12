@@ -406,9 +406,9 @@ class TestThemeHtmlContract:
         assert 'querySelector(".chirpui-navbar-dropdown__trigger")' in html
         assert "chirpui-navbar-dropdown__menu" not in html
         assert "chirp-theme-shell__mega" in html
-        assert "chirp-theme-home__hero-title" in html
-        assert "fura-marketing-surface--glass" in html
-        assert "fura-marketing-cta-band" in html
+        assert "valley-intro" in html
+        assert "guide-sample" in html
+        assert "valley-terminal" in html
         assert "chirp-theme-shell__nav-link" in html
 
     def test_doc_page_toc_contract(self, docs_client) -> None:
@@ -457,13 +457,14 @@ class TestThemeHtmlContract:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert "chirp-theme-home" in html
-        assert "chirp-theme-home__hero" in html
-        assert "chirp-theme-home__metric-cards" in html
-        assert "Technical documentation, governed once" in html
-        assert (
-            "The content control plane for human- and agent-facing technical documentation" in html
-        )
-        assert "One corpus controls every documentation surface." in html
-        assert "chirp-theme-home__explore" in html
+        assert "lagoon-home" in html
+        assert "<h1>Your docs changed. Did your agent notice?</h1>" in html
+        assert 'href="#example"' in html
+        assert 'id="example"' in html
+        assert 'href="/docs/get-started/quickstart/"' in html
+        assert 'href="/docs/get-started/quickstart.md"' in html
+        assert 'href="/llms/furatena.txt"' in html
+        assert "uv run fura serve" in html
+        assert "Where docs fall out of sync" in html
+        assert "Run this site locally." in html
         assert "/docs-assets/theme." in html

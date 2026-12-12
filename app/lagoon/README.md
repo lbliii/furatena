@@ -1,6 +1,6 @@
-# Lagoon toolbar
+# Lagoon toolbar and homepage example
 
-Edit `toolbar.plume` and run `sh app/lagoon/render.sh` from the repository root.
+Edit `toolbar.plume` or `example.plume` and run `sh app/lagoon/render.sh` from the repository root.
 Use `sh app/lagoon/render.sh --check` to verify both sets of partials.
 Use an isolated free-threaded Python 3.14 authoring environment with
 `PYTHON_GIL=0`, Plume 0.1.0rc1 (f395030f92df077f4a2a60babf8602fb566ed544)
