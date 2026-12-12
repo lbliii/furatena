@@ -254,3 +254,57 @@ def test_error_panel_passes_each_result_group_to_the_suggestions_partial() -> No
     )
     assert "suggest-empty" not in html
     assert "suggest-empty" in panel.render(search_query="guide", hits=[])
+
+
+def test_custom_site_retains_configurable_marketing_layout() -> None:
+    from dataclasses import asdict
+
+    from furatena.catalog.config import load_docs_config
+
+    config = APP_ROOT / "docs.yaml"
+    home = asdict(load_docs_config(config).site.home)
+    home.update(
+        pipeline=dict(
+            eyebrow="Publishing",
+            title="Build steps",
+            subtitle="",
+            steps=[{"label": "Publish"}],
+            current_step=1,
+            modes=[],
+        ),
+        metrics=[dict(label="Outputs", value="3", hint="Per guide")],
+        cta=dict(title="Learn more", body="Explore the docs.", secondary=home["cta_secondary"]),
+        exports=dict(
+            title="Inspect what the control plane produces",
+            eyebrow="Exports",
+            subtitle="",
+            action=home["cta_primary"],
+        ),
+    )
+    template = _app_environment(config).get_template("views/home.html")
+    html = template.render_block(
+        "app_content",
+        site_home=home,
+        site_name="Example",
+        site_mark="E",
+        site_tagline="Guides",
+        node={"title": "Example docs", "description": "Our guides"},
+        develop_exports=[],
+    )
+    assert 'class="lagoon-home"' not in html
+    assert "chirp-theme-home__hero-title" in html
+    assert "chirp-theme-home__hero-panel" in html
+    assert "fura-marketing-container" in html
+    assert "fura-marketing-surface--glass" in html
+    assert "chirpui-surface--glass" not in html
+    assert "chirp-theme-home__product-visual" in html
+    assert "chirp-theme-home__live-dot" in html
+    assert "chirp-theme-home__hero-link" in html
+    assert "chirp-theme-home__explore" in html
+    assert "chirp-theme-home__pipeline-inline" in html
+    assert "uv run fura serve" in html
+    assert "Inspect what the control plane produces" in html
+    assert "chirp-theme-page__content" not in html
+    assert "chirp-theme-home__metric-cards" in html
+    assert "fura-marketing-cta-band" in html
+    assert "chirpui-stepper" not in html

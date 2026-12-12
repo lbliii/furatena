@@ -37,22 +37,18 @@ class TestLandingSurface:
 
         html = asyncio.run(_fetch())
         assert "/docs-theme/local/styles.css" in html
-        assert "chirp-theme-home__hero-title" in html
-        assert "chirp-theme-home__hero-panel" in html
-        assert "fura-marketing-container" in html
-        assert "fura-marketing-surface--glass" in html
-        assert "chirpui-surface--glass" not in html
-        assert "chirp-theme-home__product-visual" in html
-        assert "chirp-theme-home__live-dot" in html
-        assert "chirp-theme-home__hero-link" in html
-        assert "chirp-theme-home__explore" in html
-        assert "chirp-theme-home__pipeline-inline" in html
+        assert 'class="lagoon-home"' in html
+        assert 'class="valley-intro"' in html
+        assert 'href="#example"' in html
+        assert 'id="example"' in html
+        for output in ("page", "markdown", "index"):
+            assert f'id="guide-{output}"' in html
+            assert f'for="guide-{output}"' in html
         assert "uv run fura serve" in html
-        assert "Inspect what the control plane produces" in html
+        assert 'class="valley-uses"' in html
+        assert 'class="valley-footer"' in html
         assert "chirp-theme-page__content" not in html
-        assert "chirp-theme-home__metric-cards" in html
-        assert "fura-marketing-cta-band" in html
-        assert "chirpui-stepper" not in html
+        assert "chirp-theme-home__hero-title" not in html
 
     def test_landing_uses_owned_kida_marketing_components(self) -> None:
         home_view = (APP_ROOT / "theme" / "views" / "home.html").read_text(encoding="utf-8")
