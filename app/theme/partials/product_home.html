@@ -11,19 +11,19 @@
 
   <section id="example" class="valley-row" aria-labelledby="example-title">
     <div>
-      <p class="valley-kicker">{{ visual.eyebrow }}</p>
-      <h2 id="example-title">{{ visual.title }}</h2>
-      <p>{{ visual.description }}</p>
-      <a href="{{ visual.cta_href }}"{{ route_link_attrs(visual.cta_href) | html_attrs }}>{{ visual.cta_label }} <span aria-hidden="true">→</span></a>
+      <p class="valley-kicker">{{ home.visual.eyebrow }}</p>
+      <h2 id="example-title">{{ home.visual.title }}</h2>
+      <p>{{ home.visual.description }}</p>
+      <a href="{{ home.visual.cta_href }}"{{ route_link_attrs(home.visual.cta_href) | html_attrs }}>{{ home.visual.cta_label }} <span aria-hidden="true">→</span></a>
     </div>
     {% include "partials/quickstart_outputs.html" %}
   </section>
 
   <section class="valley-uses" aria-labelledby="use-title">
-    <p class="valley-kicker">{{ ideas.eyebrow }}</p>
-    <h2 id="use-title">{{ ideas.title }}</h2>
+    <p class="valley-kicker">{{ home.ideas.eyebrow }}</p>
+    <h2 id="use-title">{{ home.ideas.title }}</h2>
     <div>
-      {% for feature in ideas.features %}
+      {% for feature in home.ideas.features %}
       <article>
         <p class="valley-kicker">{{ feature.eyebrow }}</p>
         <h3>{{ feature.title }}</h3>
@@ -38,17 +38,17 @@
 
   <section class="valley-row" aria-labelledby="start-title">
     <div>
-      <p class="valley-kicker">{{ quick_start.eyebrow }}</p>
-      <h2 id="start-title">{{ quick_start.title }}</h2>
-      <p>{{ quick_start.caption }}</p>
+      <p class="valley-kicker">{{ home.quick_start.eyebrow }}</p>
+      <h2 id="start-title">{{ home.quick_start.title }}</h2>
+      <p>{{ home.quick_start.caption }}</p>
       <a href="/docs/get-started/installation/"{{ route_link_attrs('/docs/get-started/installation/') | html_attrs }}>Installation guide <span aria-hidden="true">→</span></a>
     </div>
-    <pre class="valley-terminal" aria-label="Run Furatena from a checkout" tabindex="0"><code>{{ quick_start.commands }}</code></pre>
+    <pre class="valley-terminal" aria-label="Run Furatena from a checkout" tabindex="0"><code>{{ home.quick_start.commands }}</code></pre>
   </section>
 
-  <nav class="valley-footer" aria-label="{{ explore.title }}">
+  <nav class="valley-footer" aria-label="{{ home.explore.title }}">
     <strong>{{ site_name }}</strong>
-    {% for link in explore.links %}
+    {% for link in home.explore.links %}
     <a href="{{ link.href }}"{{ route_link_attrs(link.href) | html_attrs }}>{{ link.label }}</a>
     {% end %}
   </nav>
