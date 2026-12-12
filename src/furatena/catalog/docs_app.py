@@ -557,10 +557,12 @@ class DocsApp:
         if self.theme.legacy_chirp_ui:
             from chirp.ext.chirp_ui import use_chirp_ui
 
-            # Local author pages prime the validation snapshot during startup. Federated
-            # sites can exercise the same shell on /search without opening a remote catalog.
+            # The shell no longer ships a chirp-ui Alpine factory, so an unscoped
+            # probe walks every GET route, including author streams. Pin one
+            # local HTML page instead. Federated sites keep /search so startup
+            # does not open a remote catalog.
             local_author = self._is_author_mode() and not self.catalog._remote_mount_ids()
-            use_chirp_ui(app, alpine_probe_path=None if local_author else "/search")
+            use_chirp_ui(app, alpine_probe_path="/portal/" if local_author else "/search")
         app.template_global("fura_legacy_chirp_ui")(lambda: self.theme.legacy_chirp_ui)
         if self.preview_environment is not None:
             preview_security = (
