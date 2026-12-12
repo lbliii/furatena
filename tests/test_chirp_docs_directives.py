@@ -449,13 +449,14 @@ import pkg
         assert "chirp-theme-directive-table" in html
         assert "Options" in html
 
-    def test_glossary_handler_renders_terms(self) -> None:
+    @pytest.mark.parametrize("mount", ["chirp", "furatena"])
+    def test_glossary_handler_renders_terms(self, mount: str) -> None:
         from patitas.stringbuilder import StringBuilder
 
         from furatena.catalog.directives.glossary import GlossaryHandler, GlossaryOptions
 
         class _Ctx:
-            content_root = REPO / "content" / "chirp"
+            content_root = REPO / "content" / mount
 
         from furatena.catalog import context as ctx_mod
 

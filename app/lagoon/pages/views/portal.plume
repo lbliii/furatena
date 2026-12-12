@@ -21,7 +21,7 @@ input = true
 <section class="chirpui-container chirpui-stack chirpui-stack--lg" aria-labelledby="portal-title">
   <header class="chirpui-page-header">
     <h1 id="portal-title">Documentation Portal</h1>
-    <p class="chirpui-text-muted chirpui-font-sm">Federated mounts on one hypermedia graph</p>
+    <p class="chirpui-text-muted chirpui-font-sm">Choose a documentation collection to browse.</p>
   </header>
   <p class="fura-meta">{{ page_count }} pages indexed across {{ mounts | length }} mounts.</p>
   <div class="chirpui-grid chirpui-grid--cols-2 chirpui-grid--gap-md">

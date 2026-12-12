@@ -397,3 +397,87 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             await expect(page.locator(".docs-content")).to_contain_text("uv run fura serve")
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+
+    frozen = tmp_path / "frozen"
+    freeze_catalog(
+        FreezeCatalogOptions(
+            docs_config=REPO / "app/docs.yaml",
+            app_root=REPO / "app",
+            repo_root=REPO,
+            output_dir=frozen,
+            workers=2,
+            autodoc=False,
+        )
+    )
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            for asset in ("styles.css", "skin/lagoon.css", "js/fura-theme.js"):
+                response = await page.goto(ORIGIN + "/docs-theme/local/" + asset)
+                assert response and response.ok
+                assert response.headers["cache-control"] == "public, no-cache"
+                assert response.headers["etag"]
+            for path, selector in (
+                ("/", ".lagoon-home"),
+                ("/agents/", ".fura-marketing-page-hero"),
+                ("/platform/", ".fura-marketing-page-hero"),
+                ("/proof/", ".fura-marketing-page-hero"),
+                ("/migration/", ".fura-marketing-page-hero"),
+                ("/docs/operations/", ".chirp-theme-docs-layout__hero"),
+                ("/shared/", ".docs-content"),
+                ("/shared/formats/html-bridge/", ".docs-content"),
+                ("/docs/reference/glossary/", ".chirp-theme-directive-glossary"),
+                ("/develop/", ".chirp-theme-develop__grid"),
+                ("/develop/catalog/", ".chirp-theme-develop__sample"),
+                ("/portal/", "#portal-title"),
+                ("/search?q=quickstart", "#search-results-panel"),
+                ("/docs/operations/check-and-lint/", ".code-header-inline"),
+            ):
+                response = await page.goto(ORIGIN + path)
+                assert response and response.ok, path
+                await expect(page.locator(selector).first).to_be_visible()
+                await expect(page.locator(".lagoon-modes")).to_have_count(1)
+                for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
+                    await page.set_viewport_size({"width": width, "height": 844})
+                    await page.locator(f'[data-lagoon-mode="{theme}"]').click()
+                    await expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                    assert await page.evaluate("""() => {
+                        const root = document.querySelector('.fura-root');
+                        return Boolean(getComputedStyle(root).getPropertyValue('--paper'))
+                            && document.documentElement.scrollWidth <= innerWidth
+                            && Array.from(document.querySelectorAll('.code-header-inline')).every(el => {
+                                const pre = el.parentElement.querySelector('pre');
+                                return !el.offsetWidth || (pre && el.getBoundingClientRect().bottom
+                                    <= pre.getBoundingClientRect().top + 1);
+                            });
+                    }"""), (path, width, theme)
+            await page.locator(".lagoon-outline summary").click()
+            await page.locator('.lagoon-outline a[href="#content-lint"]').click()
+            await expect(page).to_have_url(ORIGIN + "/docs/operations/check-and-lint/#content-lint")
+            await page.get_by_role("button", name="Toggle navigation sidebar").click()
+            link = page.locator(
+                '#docs-sidebar a.chirpui-sidebar__link[href="/docs/operations/serve-and-author/"]'
+            )
+            await expect(link).to_be_visible()
+            await link.click()
+            await expect(page).to_have_url(ORIGIN + "/docs/operations/serve-and-author/")
+            await expect(page.locator("#docs-sidebar")).to_be_hidden()
+            await expect(page.locator(".lagoon-modes")).to_have_count(1)
+            await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        finally:
+            await browser.close()

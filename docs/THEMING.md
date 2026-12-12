@@ -366,4 +366,4 @@ fura check                       # shell contract + theme HTML contract (CI)
 
 Stale detection: content newer than freeze **or** `renderer.fingerprint` mismatch → author mode automatically.
 
-Local `./run` sets `CHIRP_SKIP_CONTRACT_CHECKS=1` so first request is fast; contract checks run in CI via `fura check`. Hashed assets under `/docs-assets/` get long-lived cache headers; local theme files (`/docs-theme/local/`, tokens) use short cache in dev modes.
+Local `./run` sets `CHIRP_SKIP_CONTRACT_CHECKS=1` so first request is fast; contract checks run in CI via `fura check`. Hashed assets under `/docs-assets/` get long-lived cache headers; local theme files (`/docs-theme/local/`, tokens) use short cache in dev modes. Preview servers revalidate unversioned theme URLs with the browser before reusing cached files. After upgrading from a server that sent year-long immutable headers for these URLs, reload once with the browser cache bypassed.

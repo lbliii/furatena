@@ -23,6 +23,13 @@ views:
   portal: views/portal.html
   default: views/doc.html
 
+# Frozen catalogs keep the slug but omit authoring layout metadata.
+overrides:
+  agents: views/marketing_page.html
+  migration: views/marketing_page.html
+  platform: views/marketing_page.html
+  proof: views/marketing_page.html
+
 compose:
   collection:
     data: ../data/collections.yaml
