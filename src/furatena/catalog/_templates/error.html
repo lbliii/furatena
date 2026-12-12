@@ -56,7 +56,7 @@
   </div>
   <div class="chirpui-cluster chirpui-cluster--sm fura-error__recovery">
     {% for link in error_recovery_links | default([]) %}
-    <a class="chirpui-btn{% if loop.first %} chirpui-btn--primary{% else %} chirpui-btn--secondary{% end %}"
+    <a class="chirp-theme-button{% if loop.first %} chirp-theme-button--primary{% else %} chirp-theme-button--secondary{% end %}"
        href="{{ link.href }}"{{ route_link_attrs(link.href) | html_attrs }}>{{ link.label }}</a>
     {% endfor %}
   </div>

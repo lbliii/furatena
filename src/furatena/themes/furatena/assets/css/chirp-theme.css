@@ -6137,6 +6137,7 @@
     }
 
     .chirp-theme-home__actions .chirpui-btn,
+    .chirp-theme-home__actions .chirp-theme-button,
     .chirp-theme-home__cta-actions .chirpui-btn {
       flex: 1 1 11rem;
       justify-content: center;
@@ -7004,7 +7005,8 @@
   gap: 0.5rem;
 }
 
-.chirp-theme-author-studio__button {
+.chirp-theme-author-studio__button,
+.chirp-theme-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7022,35 +7024,43 @@
   cursor: pointer;
 }
 
-.chirp-theme-author-studio__button--secondary {
+.chirp-theme-author-studio__button--secondary,
+.chirp-theme-button--secondary {
   border-color: color-mix(in srgb, var(--chirpui-accent) 38%, var(--chirpui-border));
   background: transparent;
   color: var(--chirpui-text);
 }
 
 .chirp-theme-author-studio__button--secondary:hover,
-.chirp-theme-author-studio__button--secondary:focus-visible {
+.chirp-theme-author-studio__button--secondary:focus-visible,
+.chirp-theme-button--secondary:hover,
+.chirp-theme-button--secondary:focus-visible {
   background: color-mix(in srgb, var(--chirpui-accent) 12%, transparent);
   color: var(--chirpui-text);
 }
 
-a.chirp-theme-author-studio__button {
+a.chirp-theme-author-studio__button,
+a.chirp-theme-button {
   text-decoration: none;
 }
 
-.chirp-theme-author-studio__button--primary {
+.chirp-theme-author-studio__button--primary,
+.chirp-theme-button--primary {
   border-color: var(--chirpui-accent);
   background: var(--chirpui-accent);
   color: var(--chirpui-on-accent);
 }
 
 .chirp-theme-author-studio__button--primary:hover,
-.chirp-theme-author-studio__button--primary:focus-visible {
+.chirp-theme-author-studio__button--primary:focus-visible,
+.chirp-theme-button--primary:hover,
+.chirp-theme-button--primary:focus-visible {
   background: color-mix(in srgb, var(--chirpui-accent) 86%, var(--chirpui-text));
   color: var(--chirpui-on-accent);
 }
 
-.chirp-theme-author-studio__button:focus-visible {
+.chirp-theme-author-studio__button:focus-visible,
+.chirp-theme-button:focus-visible {
   outline: 2px solid var(--chirpui-accent);
   outline-offset: 2px;
 }

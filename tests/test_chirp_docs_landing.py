@@ -144,6 +144,11 @@ class TestDevelopExports:
         html = asyncio.run(_fetch())
         assert 'href="/llms.txt"' in html
         assert "chirp-theme-develop__sample" in html
+        assert 'class="chirp-theme-button chirp-theme-button--primary"' in html
+        assert 'class="chirp-theme-button chirp-theme-button--secondary"' in html
+        assert (
+            "chirpui-btn" not in html.split("chirpui-hero__actions", 1)[1].split("</section>", 1)[0]
+        )
 
     def test_channels_export_describes_publication_channels(self, docs_client) -> None:
         import asyncio
