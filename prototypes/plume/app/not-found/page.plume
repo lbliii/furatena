@@ -1,0 +1,7 @@
+@plume 1
+title = "Not found \u00b7 Furatena"
+
+@data
+
+@layout
+<div class="glass opal sheen" style="max-width:640px;margin:50px auto;padding:48px;text-align:center"><div style="font:600 96px/1 var(--display);background:var(--rim);-webkit-background-clip:text;background-clip:text;color:transparent">404</div><h1 style="font:600 30px var(--display)">This page drifted away</h1><p class="muted">It may have moved to another edition or been archived. Search, or jump to a space.</p><form action="/search/results" method="get" role="search"><input class="field" name="q" placeholder="Search every space" aria-label="Search"></form><div class="row" style="justify-content:center;margin-top:16px"><a class="pill" href="/spaces/halyard">Halyard Platform</a><a class="pill" href="/spaces/api">Halyard API</a><a class="pill" href="/home">Home</a></div></div>

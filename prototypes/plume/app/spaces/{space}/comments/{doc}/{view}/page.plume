@@ -1,0 +1,109 @@
+@plume 1
+title = "Comments"
+
+@data
+
+[types.Block]
+k = "str"
+t = "str"
+n = "int?"
+id = "str?"
+items = "list[str]?"
+lang = "str?"
+head = "list[str]?"
+rows = "list[list[str]]?"
+[types.Toc]
+id = "str"
+t = "str"
+lvl = "int"
+[types.Lnk]
+slug = "str"
+title = "str"
+[types.Doc]
+slug = "str"
+title = "str"
+kind = "str"
+section = "str"
+summary = "str"
+status = "str"
+updated = "str"
+author = "str"
+comments = "int"
+read_min = "int"
+rev = "str"
+blocks = "list[Block]"
+toc = "list[Toc]"
+prev = "Lnk?"
+next = "Lnk?"
+[types.Item]
+slug = "str"
+title = "str"
+status = "str"
+[types.Sec]
+title = "str"
+items = "list[Item]"
+[types.Space]
+slug = "str"
+name = "str"
+tagline = "str"
+visibility = "str"
+edition = "str"
+hue = "str"
+first = "str"
+first_run = "str"
+first_op = "str?"
+mounts = "int"
+score = "int"
+live = "bool"
+tree = "list[Sec]"
+[types.Reply]
+author = "str"
+initials = "str"
+text = "str"
+when = "str"
+[types.Thread]
+id = "str"
+anchor = "str"
+author = "str"
+initials = "str"
+when = "str"
+state = "str"
+text = "str"
+replies = "list[Reply]"
+dele = "str?"
+ins = "str?"
+
+[space]
+type = "str"
+input = true
+
+[doc]
+type = "str"
+input = true
+
+[view]
+type = "str"
+input = true
+
+[d]
+type = "Doc"
+shared = "docs"
+pick = ["space", "doc"]
+
+[threads]
+type = "list[Thread]"
+shared = "threads"
+pick = ["space", "doc"]
+
+[f]
+type = "Lnk"
+shared = "filters"
+pick = ["view"]
+
+@layout
+<div class="two"><article class="paper"><div class="prose"><div class="meta"><span class="pill vio">{{ d.kind | capitalize }}</span><span class="pill {{ 'ok' if d.status == 'Public' else ('warn' if d.status == 'In review' else ('vio' if d.status == 'Internal' else '')) }}">{{ d.status }}</span><span class="small muted">{{ d.section }} · {{ d.read_min }} min read · updated {{ d.updated }} by {{ d.author }}</span></div><h1>{{ d.title }}</h1><p class="lede">{{ d.summary }}</p><div class="tiny" style="margin:18px 0 8px">{{ f.title }} on this page</div>{% for th in threads %}{% if (view == 'suggestions' and th.state == 'suggestion') or th.state == view %}<p><mark class="c">{{ th.anchor }}</mark>{% if th.dele %} <del>{{ th.dele }}</del> <ins>{{ th.ins }}</ins>{% end %}</p>{% end %}{% end %}{% for b in d.blocks %}{% if b.k == "h2" %}<h2 id="{{ b.id }}">{{ b.t }}</h2>{% elif b.k == "h3" %}<h3 id="{{ b.id }}">{{ b.t }}</h3>{% elif b.k == "step" %}<h2 class="step" id="{{ b.id }}"><span class="stepn">{{ b.n }}</span>{{ b.t }}</h2>{% elif b.k == "p" %}<p>{{ b.t }}</p>{% elif b.k == "code" %}<pre class="code"><span class="lang">{{ b.lang }}</span><code>{{ b.t }}</code></pre>{% elif b.k == "note" %}<aside class="callout note"><b>Note</b><p>{{ b.t }}</p></aside>{% elif b.k == "warn" %}<aside class="callout warn"><b>Warning</b><p>{{ b.t }}</p></aside>{% elif b.k == "list" %}<ul>{% for it in b.items %}<li>{{ it }}</li>{% end %}</ul>{% elif b.k == "table" %}<table class="t"><tr>{% for h in b.head %}<th>{{ h }}</th>{% end %}</tr>{% for r in b.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% end %}</tr>{% end %}</table>{% end %}{% end %}</div></article>
+<aside class="pane glass opal"><div class="row" style="margin-bottom:12px"><div class="row" style="gap:4px"><a class="ib sm " href="/spaces/{{ space }}/read/{{ doc }}" title="Read" aria-label="Read"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/focus/{{ doc }}" title="Focus" aria-label="Focus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/edit/{{ doc }}/rich" title="Edit" aria-label="Edit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></a><a class="ib sm on" href="/spaces/{{ space }}/comments/{{ doc }}/open" title="Comments" aria-label="Comments"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/history/{{ doc }}/{{ d.rev }}" title="History" aria-label="History"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a><a class="ib sm " href="/spaces/{{ space }}/share/{{ doc }}/people" title="Share" aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></a></div></div><nav class="tabs" style="margin-bottom:12px">{% for k in ['open', 'resolved', 'suggestions'] %}<a class="{{ 'on' if view == k else '' }}" href="/spaces/{{ space }}/comments/{{ doc }}/{{ k }}">{{ k | capitalize }}</a>{% end %}</nav>
+{% for th in threads %}{% if (view == 'suggestions' and th.state == 'suggestion') or th.state == view %}<div class="glass" style="padding:12px 14px;margin-bottom:10px;background:rgba(255,255,255,.8)"><div class="row"><span class="av {{ 'teal' if th.initials == 'DP' else ('gold' if th.initials == 'SR' else ('rose' if th.initials == 'AR' else ('sky' if th.initials == 'PN' else ''))) }}">{{ th.initials }}</span><b class="small">{{ th.author }}</b><span class="small muted sp">{{ th.when }}</span>{% if th.state == 'open' %}<button class="ib sm ok" type="button" title="Resolve" aria-label="Resolve"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>{% elif th.state == 'resolved' %}<button class="ib sm" type="button" title="Reopen" aria-label="Reopen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>{% else %}<button class="ib sm ok" type="button" title="Accept suggestion" aria-label="Accept suggestion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button><button class="ib sm no" type="button" title="Reject suggestion" aria-label="Reject suggestion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>{% end %}</div>
+<div class="small muted" style="margin:6px 0;border-left:2px solid #e9c46a;padding-left:8px">{{ th.anchor }}</div>{% if th.dele %}<div class="small" style="margin-bottom:6px"><del>{{ th.dele }}</del> <ins>{{ th.ins }}</ins></div>{% end %}<div class="small">{{ th.text }}</div>
+{% for r in th.replies %}<div class="row small" style="margin-top:8px;align-items:flex-start"><span class="av" style="width:22px;height:22px;font-size:9px">{{ r.initials }}</span><div><b>{{ r.author }}</b> <span class="muted">{{ r.when }}</span><div>{{ r.text }}</div></div></div>{% end %}
+{% if th.state != 'resolved' %}<input class="field small" style="margin-top:8px" placeholder="Reply" aria-label="Reply">{% end %}</div>{% end %}{% end %}</aside></div>

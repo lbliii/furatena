@@ -1,0 +1,27 @@
+{
+ "rich": {
+  "slug": "rich",
+  "title": "Rich",
+  "status": "Saved"
+ },
+ "split": {
+  "slug": "split",
+  "title": "Split",
+  "status": "Saved"
+ },
+ "source": {
+  "slug": "source",
+  "title": "Source",
+  "status": "Saved"
+ },
+ "saving": {
+  "slug": "saving",
+  "title": "Rich",
+  "status": "Saving"
+ },
+ "conflict": {
+  "slug": "conflict",
+  "title": "Rich",
+  "status": "Conflict"
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "workspace": {
+  "slug": "workspace",
+  "title": "Workspace",
+  "team": false,
+  "body": ""
+ },
+ "account": {
+  "slug": "account",
+  "title": "Account",
+  "team": false,
+  "body": ""
+ },
+ "theme": {
+  "slug": "theme",
+  "title": "Theme",
+  "team": false,
+  "body": ""
+ },
+ "agents": {
+  "slug": "agents",
+  "title": "Agents and API",
+  "team": false,
+  "body": ""
+ },
+ "sso": {
+  "slug": "sso",
+  "title": "Single sign-on",
+  "team": true,
+  "body": ""
+ },
+ "roles": {
+  "slug": "roles",
+  "title": "Roles",
+  "team": true,
+  "body": ""
+ },
+ "audit": {
+  "slug": "audit",
+  "title": "Audit log",
+  "team": true,
+  "body": ""
+ },
+ "billing": {
+  "slug": "billing",
+  "title": "Billing",
+  "team": true,
+  "body": ""
+ }
+}

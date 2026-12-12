@@ -1,0 +1,22 @@
+[
+ {
+  "name": "Docs",
+  "members": 6,
+  "role": "Publisher"
+ },
+ {
+  "name": "Platform engineering",
+  "members": 14,
+  "role": "Contributor"
+ },
+ {
+  "name": "Support",
+  "members": 9,
+  "role": "Reader"
+ },
+ {
+  "name": "Everyone at Halyard",
+  "members": 86,
+  "role": "Reader"
+ }
+]

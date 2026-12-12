@@ -1,0 +1,34 @@
+{
+ "api": [
+  {
+   "slug": "create-queue",
+   "method": "POST",
+   "title": "Create a queue",
+   "tag": "Queues"
+  },
+  {
+   "slug": "list-queues",
+   "method": "GET",
+   "title": "List queues",
+   "tag": "Queues"
+  },
+  {
+   "slug": "delete-queue",
+   "method": "DELETE",
+   "title": "Delete a queue",
+   "tag": "Queues"
+  },
+  {
+   "slug": "publish",
+   "method": "POST",
+   "title": "Publish messages",
+   "tag": "Messages"
+  },
+  {
+   "slug": "consume",
+   "method": "POST",
+   "title": "Lease messages",
+   "tag": "Messages"
+  }
+ ]
+}

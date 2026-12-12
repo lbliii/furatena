@@ -1,0 +1,130 @@
+{
+ "api": {
+  "create-queue": {
+   "method": "POST",
+   "path": "/v1/queues",
+   "title": "Create a queue",
+   "tag": "Queues",
+   "summary": "Creates a queue in the region of the token's project.",
+   "params": [
+    [
+     "name",
+     "string",
+     "required",
+     "Lowercase letters, digits and hyphens"
+    ],
+    [
+     "retention",
+     "duration",
+     "optional",
+     "Default 7d"
+    ],
+    [
+     "fifo",
+     "boolean",
+     "optional",
+     "Default false"
+    ]
+   ],
+   "request": "{\n  \"name\": \"orders\",\n  \"retention\": \"7d\"\n}",
+   "response": "{\n  \"id\": \"q_8f2c\",\n  \"name\": \"orders\",\n  \"region\": \"us-east-2\",\n  \"created_at\": \"2026-12-12T15:02:11Z\"\n}",
+   "status": "201"
+  },
+  "list-queues": {
+   "method": "GET",
+   "path": "/v1/queues",
+   "title": "List queues",
+   "tag": "Queues",
+   "summary": "Returns queues in the project, newest first.",
+   "params": [
+    [
+     "cursor",
+     "string",
+     "optional",
+     "From next_cursor"
+    ],
+    [
+     "limit",
+     "integer",
+     "optional",
+     "1 to 100, default 20"
+    ]
+   ],
+   "request": "",
+   "response": "{\n  \"data\": [{ \"id\": \"q_8f2c\", \"name\": \"orders\" }],\n  \"next_cursor\": null\n}",
+   "status": "200"
+  },
+  "delete-queue": {
+   "method": "DELETE",
+   "path": "/v1/queues/{id}",
+   "title": "Delete a queue",
+   "tag": "Queues",
+   "summary": "Deletes the queue and every message in it. This cannot be undone.",
+   "params": [
+    [
+     "id",
+     "string",
+     "required",
+     "Queue id"
+    ]
+   ],
+   "request": "",
+   "response": "",
+   "status": "204"
+  },
+  "publish": {
+   "method": "POST",
+   "path": "/v1/queues/{id}/messages",
+   "title": "Publish messages",
+   "tag": "Messages",
+   "summary": "Publishes up to 100 messages in one call.",
+   "params": [
+    [
+     "id",
+     "string",
+     "required",
+     "Queue id"
+    ],
+    [
+     "messages",
+     "array",
+     "required",
+     "Each has body and optional key"
+    ]
+   ],
+   "request": "{\n  \"messages\": [{ \"body\": { \"id\": 1042 } }]\n}",
+   "response": "{\n  \"accepted\": 1\n}",
+   "status": "202"
+  },
+  "consume": {
+   "method": "POST",
+   "path": "/v1/queues/{id}/leases",
+   "title": "Lease messages",
+   "tag": "Messages",
+   "summary": "Leases messages for the given duration.",
+   "params": [
+    [
+     "id",
+     "string",
+     "required",
+     "Queue id"
+    ],
+    [
+     "max",
+     "integer",
+     "optional",
+     "1 to 100"
+    ],
+    [
+     "lease",
+     "duration",
+     "optional",
+     "Default 30s"
+    ]
+   ],
+   "request": "{\n  \"max\": 10\n}",
+   "response": "{\n  \"messages\": [{ \"receipt\": \"r_19a\", \"body\": { \"id\": 1042 } }]\n}",
+   "status": "200"
+  }
+ }
+}

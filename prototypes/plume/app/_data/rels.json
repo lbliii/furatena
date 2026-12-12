@@ -1,0 +1,78 @@
+{
+ "halyard": [
+  {
+   "ver": "3.4.0",
+   "date": "Dec 10, 2026",
+   "items": [
+    [
+     "Added",
+     "Queue-depth autoscaling template for Railway"
+    ],
+    [
+     "Added",
+     "Exactly-once FIFO groups"
+    ],
+    [
+     "Fixed",
+     "Leases no longer expire early after a broker failover"
+    ]
+   ]
+  },
+  {
+   "ver": "3.3.2",
+   "date": "Nov 21, 2026",
+   "items": [
+    [
+     "Fixed",
+     "hal consume --batch ignored values above 50"
+    ],
+    [
+     "Changed",
+     "Default retention for streams raised to 24h"
+    ]
+   ]
+  },
+  {
+   "ver": "3.3.0",
+   "date": "Nov 2, 2026",
+   "items": [
+    [
+     "Added",
+     "Stream compaction"
+    ],
+    [
+     "Deprecated",
+     "visibility_timeout, use lease"
+    ]
+   ]
+  }
+ ],
+ "api": [
+  {
+   "ver": "2026-10-01",
+   "date": "Oct 1, 2026",
+   "items": [
+    [
+     "Added",
+     "Batch publish up to 100 messages"
+    ],
+    [
+     "Changed",
+     "Errors now include a docs_url field"
+    ]
+   ]
+  }
+ ],
+ "handbook": [
+  {
+   "ver": "Week 50",
+   "date": "Dec 7, 2026",
+   "items": [
+    [
+     "Changed",
+     "On-call handover moved to Monday 11:00"
+    ]
+   ]
+  }
+ ]
+}

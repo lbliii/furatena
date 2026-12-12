@@ -1,0 +1,41 @@
+@plume 1
+title = "Publish"
+
+@data
+[types.Run]
+id = "str"
+kind = "str"
+state = "str"
+title = "str"
+who = "str"
+when = "str"
+dur = "str"
+branch = "str"
+url = "str"
+steps = "list[list[str]]"
+notes = "list[str]"
+
+[space]
+type = "str"
+input = true
+
+[run]
+type = "str"
+input = true
+
+[runs]
+type = "list[Run]"
+shared = "runs"
+pick = ["space"]
+
+[cur]
+type = "Run"
+shared = "runs_by_id"
+pick = ["space", "run"]
+
+@layout
+<div class="twol"><aside class="pane glass opal"><div class="tiny" style="margin-bottom:8px">Publish runs</div>{% for r in runs %}<a href="/spaces/{{ space }}/publish/{{ r.id }}" style="display:block;padding:10px;border-radius:12px;margin-bottom:4px;{{ 'background:#fff;box-shadow:inset 3px 0 0 var(--accent)' if r.id == run else '' }}"><span class="row"><span class="dot {{ 'live' if r.state == 'Live' else ('run' if r.state == 'Building' else 'bad') }}"></span><b class="small sp">{{ r.title }}</b></span><span class="small muted">{{ r.kind }} · {{ r.when }}</span></a>{% end %}</aside>
+<section><div class="glass opal sheen" style="padding:22px 24px;margin-bottom:14px"><div class="row"><span class="pill {{ 'ok' if cur.state == 'Live' else ('warn' if cur.state == 'Building' else 'bad') }}">{{ cur.state }}</span><span class="pill">{{ cur.kind }}</span><span class="sp"></span><span class="small muted">{{ cur.dur }}</span></div><h2 style="margin:10px 0 4px;font:600 26px var(--display)">{{ cur.title }}</h2><div class="small muted">{{ cur.who }} · {{ cur.when }} · {{ cur.branch }} · {{ cur.url }}</div></div>
+<div class="glass" style="padding:8px 18px">{% for s in cur.steps %}<div class="row" style="padding:10px 0;border-bottom:1px solid var(--fine)"><span class="dot {{ 'ok' if s[1] == 'ok' else ('run' if s[1] == 'run' else ('bad' if s[1] == 'fail' else '')) }}"></span><span class="sp">{{ s[0] }}</span><span class="small muted">{{ s[2] if s[2] else s[1] }}</span></div>{% end %}</div>
+<div class="glass" style="padding:14px 18px;margin-top:14px">{% for n in cur.notes %}<p class="small" style="margin:4px 0">{{ n }}</p>{% end %}</div>
+<div class="row" style="margin-top:14px"><button class="ib" type="button" title="Run again" aria-label="Run again"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="ib" type="button" title="Roll back to previous version" aria-label="Roll back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ib" type="button" title="Download PDF" aria-label="Download PDF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg></button><button class="ib" type="button" title="Open agent catalog" aria-label="Agent catalog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg></button></div></section></div>

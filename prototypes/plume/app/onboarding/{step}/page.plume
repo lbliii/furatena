@@ -1,0 +1,23 @@
+@plume 1
+title = "Get started \u00b7 Furatena"
+
+@data
+[types.Step]
+slug = "str"
+title = "str"
+body = "str"
+n = "int"
+next = "str?"
+prev = "str?"
+
+[step]
+type = "str"
+input = true
+
+[o]
+type = "Step"
+shared = "steps"
+pick = ["step"]
+
+@layout
+<div class="glass opal sheen tilt" style="max-width:720px;margin:30px auto;padding:40px 44px;text-align:center"><div class="row" style="justify-content:center;gap:8px;margin-bottom:20px">{% for i in range(1, 7) %}<span class="dot {{ 'ok' if i <= o.n else '' }}" style="width:10px;height:10px"></span>{% end %}</div><div class="tiny">Step {{ o.n }} of 6</div><h1 style="font:600 40px/1.1 var(--display);margin:10px 0">{{ o.title }}</h1><p class="lede" style="font-size:17px">{{ o.body }}</p><div style="margin:22px 0">{% if step == 'connect' %}<div class="cards" style="grid-template-columns:repeat(3,1fr)"><div class="glass card tilt"><div class="tiny">GitHub</div><p style="margin:8px 0 0">lbliii/halyard-docs · /docs</p></div><div class="glass card tilt"><div class="tiny">Upload</div><p style="margin:8px 0 0">Drop a folder of .md files</p></div><div class="glass card tilt"><div class="tiny">Content pack</div><p style="margin:8px 0 0">A starter IA for products</p></div></div>{% end %}{% if step == 'structure' %}<div class="paper" style="padding:18px 24px;text-align:left"><div class="tree"><div class="tiny sec">Get started</div><a>Quickstart</a><a>Concepts</a><div class="tiny sec">Guides</div><a>Deploy consumers</a><a>Migrate from v2</a><div class="tiny sec">Reference</div><a>Configuration</a><a>CLI</a></div></div>{% end %}{% if step == 'theme' %}<div class="row" style="justify-content:center;gap:16px"><div class="sw" style="background:var(--opal);width:64px;height:64px"></div><div class="sw" style="background:#f7f5ef;width:64px;height:64px"></div><div class="sw" style="background:#16141f;width:64px;height:64px"></div></div>{% end %}{% if step == 'invite' %}<div class="row"><input class="field" placeholder="dev@halyard.dev, sam@halyard.dev" aria-label="Emails"><select class="field"><option>Contributor</option><option>Publisher</option></select></div>{% end %}{% if step == 'done' %}<div class="row" style="justify-content:center"><a class="ib pri" style="width:48px;height:48px" href="/home" title="Go to workspace" aria-label="Go to workspace"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a><a class="ib" style="width:48px;height:48px" href="/spaces/halyard" title="Open the space" aria-label="Open the space"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></a></div>{% end %}</div><div class="row" style="justify-content:center">{% if o.prev %}<a class="ib" href="/onboarding/{{ o.prev }}" title="Back" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>{% end %}{% if o.next %}<a class="ib pri" style="width:48px;height:48px" href="/onboarding/{{ o.next }}" title="Continue" aria-label="Continue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>{% end %}</div></div>
