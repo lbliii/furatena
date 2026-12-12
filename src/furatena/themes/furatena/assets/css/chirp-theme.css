@@ -444,6 +444,151 @@
     list-style: none;
   }
 
+  /* Portal and page-nav grids. Directive card grids keep the native
+     :where() rules, so these selectors skip that class. */
+  .chirpui-container {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: min(var(--chirpui-container-max), 90vw);
+    margin-inline: auto;
+    padding-inline: var(--chirpui-spacing);
+  }
+
+  .chirpui-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--chirpui-spacing);
+  }
+
+  .chirpui-stack--sm { gap: var(--chirpui-spacing-sm); }
+  .chirpui-stack--lg { gap: var(--chirpui-spacing-lg); }
+
+  .chirpui-cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--chirpui-spacing);
+  }
+
+  .chirpui-cluster--sm { gap: var(--chirpui-spacing-sm); }
+
+  .chirpui-grid:not(.chirp-theme-directive-cards) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: var(--chirpui-spacing);
+  }
+
+  .chirpui-grid:not(.chirp-theme-directive-cards) > * {
+    min-width: 0;
+  }
+
+  .chirpui-grid--cols-2:not(.chirp-theme-directive-cards) {
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  }
+
+  .chirpui-grid--gap-md:not(.chirp-theme-directive-cards) {
+    gap: var(--chirpui-spacing-md);
+  }
+
+  .chirpui-page-header {
+    margin: 0 0 var(--chirpui-spacing);
+  }
+
+  .chirpui-page-header h1 {
+    margin: 0;
+    color: var(--chirpui-text);
+  }
+
+  .chirpui-text-muted { color: var(--chirpui-text-muted); }
+  .chirpui-font-sm { font-size: var(--chirpui-font-sm, 0.875rem); }
+  .chirpui-font-xs { font-size: var(--chirpui-font-xs, 0.75rem); }
+  .chirpui-font-mono { font-family: var(--chirpui-mono-font-family); }
+
+  .chirpui-breadcrumbs__item {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .chirpui-breadcrumbs__link {
+    color: var(--chirpui-accent);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .chirpui-breadcrumbs__link:hover {
+    color: var(--chirpui-accent-hover);
+    text-decoration: underline;
+  }
+
+  .chirpui-breadcrumbs__link:focus-visible {
+    outline: var(--chirpui-state-focus-outline, 2px solid var(--chirpui-accent));
+    outline-offset: var(--chirpui-state-focus-offset, 2px);
+  }
+
+  .chirpui-breadcrumbs__current {
+    color: var(--chirpui-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .chirpui-toast-container {
+    position: fixed;
+    inset-block-start: var(--chirpui-spacing);
+    inset-inline-end: var(--chirpui-spacing);
+    z-index: var(--chirpui-z-toast, 40);
+    display: flex;
+    flex-direction: column;
+    gap: var(--chirpui-spacing-sm);
+    max-width: min(22rem, calc(100vw - 2rem));
+    pointer-events: none;
+  }
+
+  .chirpui-toast {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--chirpui-spacing-sm);
+    padding: var(--chirpui-spacing-sm) var(--chirpui-spacing);
+    border: 1px solid var(--chirpui-border);
+    border-radius: var(--chirpui-radius-sm);
+    background: var(--chirpui-surface);
+    color: var(--chirpui-text);
+    font-size: var(--chirpui-font-sm, 0.875rem);
+    line-height: var(--chirpui-line-height-normal, 1.5);
+    box-shadow: var(--chirpui-elevation-theme);
+    pointer-events: auto;
+  }
+
+  .chirpui-toast--dismissing {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+
+  .chirpui-toast__close {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .chirpui-toast__close:focus-visible {
+    outline: var(--chirpui-state-focus-outline, 2px solid var(--chirpui-accent));
+    outline-offset: var(--chirpui-state-focus-offset, 2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chirpui-toast,
+    .chirpui-toast--dismissing {
+      transition: none;
+      transform: none;
+    }
+  }
+
   /* The theme's base-layer `a { color: inherit }` (assets/css/base/reset.css)
      is declared in a later cascade layer than chirp-ui's `chirpui.component`,
      so it defeats `.chirpui-btn--primary { color: var(--chirpui-on-accent) }`
@@ -5509,6 +5654,10 @@
     content: "/" / "";
     margin-inline-end: 0.4rem;
     color: var(--color-text-muted);
+  }
+
+  .chirpui-breadcrumbs__item:not(:last-child)::after {
+    content: none;
   }
   .docs-mobile-nav-link { display: none; }
   .docs-sidebar-toggle {

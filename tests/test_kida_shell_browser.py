@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 from collections.abc import Awaitable, Callable
-from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -160,11 +159,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await expect(page.locator("#docs-sidebar")).to_be_hidden()
             await expect(toggle).to_be_focused()
             await page.set_viewport_size({"width": 1280, "height": 900})
-            factory = await notifications.get_attribute("x-data")
-            if source == "repository" and find_spec("chirp_ui") is not None:
-                assert factory == "chirpuiToastStack({ limit: 5 })"
-            else:
-                assert factory is None
+            assert await notifications.get_attribute("x-data") is None
             await notifications.evaluate("""stack => {
                 for (let i = 0; i < 6; i++) {
                     const note = document.createElement('div');
@@ -329,6 +324,10 @@ async def test_shell_chrome_paints_without_chirpui_css(
                 return value;
             }""")
             await expect(card).to_have_css("background-color", surface)
+            portal_grid = page.locator(".chirpui-grid")
+            await expect(portal_grid).to_have_css("display", "grid")
+            gap = await portal_grid.evaluate("node => parseFloat(getComputedStyle(node).gap)")
+            assert gap > 0
 
             await page.goto(ORIGIN + "/docs/next/")
             hero_title = page.locator(".chirpui-hero__title").first
@@ -346,5 +345,42 @@ async def test_shell_chrome_paints_without_chirpui_css(
             await expect(listing).to_have_count(1)
             await expect(listing).to_have_css("display", "flex")
             await expect(listing).to_have_css("list-style-type", "none")
+            crumbs = page.locator(".chirpui-breadcrumbs__list")
+            await expect(crumbs).to_have_css("display", "flex")
+            await expect(crumbs).to_have_css("list-style-type", "none")
+            accent = await page.evaluate("""() => {
+                const probe = document.createElement("span");
+                probe.style.color = "var(--chirpui-accent)";
+                document.body.append(probe);
+                const value = getComputedStyle(probe).color;
+                probe.remove();
+                return value;
+            }""")
+            await expect(page.locator(".chirpui-breadcrumbs__link").first).to_have_css(
+                "color", accent
+            )
+
+            notes = page.locator("#chirpui-toasts")
+            await expect(notes).to_have_css("position", "fixed")
+            assert await notes.get_attribute("x-data") is None
+            await notes.evaluate("""stack => {
+                for (let i = 0; i < 6; i++) {
+                    const note = document.createElement("div");
+                    note.className = "chirpui-toast";
+                    note.textContent = "Update " + i;
+                    const dismiss = document.createElement("button");
+                    dismiss.type = "button";
+                    dismiss.className = "chirpui-toast__close";
+                    dismiss.textContent = "Dismiss";
+                    note.append(dismiss);
+                    stack.append(note);
+                }
+            }""")
+            await expect(notes.locator(".chirpui-toast")).to_have_count(5)
+            await expect(notes.locator(".chirpui-toast").first).to_have_css(
+                "border-top-width", "1px"
+            )
+            await notes.get_by_role("button", name="Dismiss").first.click()
+            await expect(notes.locator(".chirpui-toast")).to_have_count(4)
         finally:
             await browser.close()

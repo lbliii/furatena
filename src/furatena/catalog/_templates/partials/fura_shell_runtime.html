@@ -133,25 +133,9 @@
       const active = stack.querySelectorAll(".chirpui-toast:not(.chirpui-toast--dismissing)");
       Array.from(active).slice(0, -5).forEach(toast => toast.remove());
     }
-    // Compatibility skins can keep their existing Alpine toast stack.
-    let observer;
-    function selectStackOwner() {
-      const alpineStack = stack.hasAttribute("x-data") && window.Alpine?.$data?.(stack);
-      if (typeof alpineStack?.enforceLimit === "function") {
-        observer?.disconnect();
-        observer = null;
-        return;
-      }
-      if (!observer) {
-        observer = new MutationObserver(trim);
-        observer.observe(stack, { childList: true });
-        trim();
-      }
-    }
-    selectStackOwner();
-    if (stack.hasAttribute("x-data")) {
-      document.addEventListener("alpine:initialized", selectStackOwner, { once: true });
-    }
+    const observer = new MutationObserver(trim);
+    observer.observe(stack, { childList: true });
+    trim();
     stack.addEventListener("click", function (event) {
       var source = event.target && event.target.closest && event.target.closest(".chirpui-toast__close");
       var toast = source && source.closest(".chirpui-toast");
