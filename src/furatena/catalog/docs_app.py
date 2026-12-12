@@ -341,17 +341,13 @@ def _active_form_proof() -> str:
 
 def _static_cache_control(url_prefix: str, mode: ServeMode) -> str:
     """Cache-Control for docs theme static mounts."""
-    if url_prefix.startswith("/docs-assets"):
-        return _IMMUTABLE_CACHE
-    if url_prefix == "/docs-vendor":
+    if url_prefix.startswith("/docs-assets") or url_prefix == "/docs-vendor":
         return _IMMUTABLE_CACHE
     # Unlike the bundled CSS, these URLs survive a new deployment. Reuse a
     # cached body only after validating its ETag against the current release.
     if mode == ServeMode.PREVIEW and url_prefix.startswith("/docs-theme/"):
         return "public, no-cache"
-    if url_prefix == "/docs-theme/branding":
-        return "public, max-age=86400"
-    if url_prefix.startswith("/docs-theme/js"):
+    if url_prefix == "/docs-theme/branding" or url_prefix.startswith("/docs-theme/js"):
         return "public, max-age=86400"
     if url_prefix in (
         "/docs-theme/local",
