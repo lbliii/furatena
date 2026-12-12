@@ -191,6 +191,45 @@ class Publisher:
         }
 
 
+def test_missing_railway_environment_does_not_block_the_pull_request() -> None:
+    class MissingEnvironment(FakeRailway):
+        def __call__(
+            self,
+            arguments: Sequence[str],
+            input_payload: Mapping[str, object] | None,
+        ) -> Any:
+            call = tuple(arguments)
+            self.calls.append((call, input_payload))
+            if call[0] == "status":
+                return {"environments": {"edges": []}}
+            raise AssertionError(call)
+
+    now = {"t": 0.0}
+
+    def clock() -> float:
+        return now["t"]
+
+    def sleep(seconds: float) -> None:
+        now["t"] += seconds
+
+    publisher = Publisher()
+    result = configure_preview(
+        _config(),
+        preview_token=TOKEN,
+        railway=MissingEnvironment(),
+        publish=publisher,
+        sleep=sleep,
+        clock=clock,
+    )
+
+    assert result is None
+    assert [call["state"] for call in publisher.calls] == ["building", "skipped"]
+    remediation = publisher.calls[-1]["remediation"]
+    assert isinstance(remediation, str)
+    assert "Railway workspace" in remediation
+    assert "does not block the pull request" in remediation
+
+
 def test_controller_seals_token_and_publishes_only_exact_sha() -> None:
     railway = FakeRailway()
     publisher = Publisher()

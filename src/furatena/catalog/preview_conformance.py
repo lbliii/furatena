@@ -276,7 +276,7 @@ def preview_comment_markdown(
     """Render the one marker-addressable GitHub PR comment."""
 
     normalized = state.strip().lower()
-    icon = {"ready": "✅", "failed": "❌", "removed": "🧹"}.get(normalized, "⏳")
+    icon = {"ready": "✅", "failed": "❌", "removed": "🧹", "skipped": "⏭️"}.get(normalized, "⏳")
     lines = [
         "<!-- furatena-preview -->",
         f"## {icon} Furatena preview: {normalized}",

@@ -16,6 +16,7 @@ from furatena.catalog.preview_conformance import (
     inspect_preview,
     preview_comment_markdown,
 )
+from furatena.catalog.preview_reporting import _check_payload, _check_summary
 from tests.preview_support import HEAD_SHA, sample_ready_manifest, sample_surfaces
 
 
@@ -145,6 +146,22 @@ def test_comment_is_idempotently_addressable_and_never_contains_the_token() -> N
     assert "`llms.txt`" in comment
     assert "Provider diagnostics" in comment
     assert "review-token" not in comment
+
+
+def test_skipped_preview_check_is_neutral_and_names_the_workspace_gate() -> None:
+    comment = preview_comment_markdown(
+        "skipped",
+        HEAD_SHA,
+        remediation=(
+            "Railway did not create an environment for PR #1. This does not block the pull request."
+        ),
+    )
+    payload = _check_payload("skipped", HEAD_SHA, "external", "", _check_summary("skipped", None))
+
+    assert "skipped" in comment
+    assert "does not block the pull request" in comment
+    assert payload["status"] == "completed"
+    assert payload["conclusion"] == "neutral"
 
 
 def test_removed_comment_does_not_present_a_stale_url() -> None:

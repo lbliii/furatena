@@ -160,6 +160,7 @@ def _check_payload(
             "ready": "success",
             "failed": "failure",
             "removed": "neutral",
+            "skipped": "neutral",
         }.get(state, "neutral")
     return payload
 
@@ -170,6 +171,10 @@ def _check_summary(state: str, result: PreviewConformanceResult | None) -> str:
             "queued": "Preview request accepted for the current PR head.",
             "building": "Preview is building for the current PR head.",
             "removed": "Preview environment and review URLs were removed.",
+            "skipped": (
+                "Railway did not create a pull-request environment. "
+                "This check does not block the pull request."
+            ),
             "failed": "Preview failed. See the idempotent PR comment for remediation.",
         }.get(state, f"Preview lifecycle state: {state}.")
     passed = sum(check.ok for check in result.checks)
@@ -211,7 +216,9 @@ class _GitHubAPI:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--state", choices=("queued", "building", "ready", "failed", "removed"), required=True
+        "--state",
+        choices=("queued", "building", "ready", "failed", "removed", "skipped"),
+        required=True,
     )
     parser.add_argument("--origin", default="")
     parser.add_argument("--expected-sha", required=True)

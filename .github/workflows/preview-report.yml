@@ -15,7 +15,7 @@ on:
         description: Preview lifecycle state
         required: true
         type: choice
-        options: [queued, building, ready, failed, removed]
+        options: [queued, building, ready, failed, removed, skipped]
       expected_sha:
         description: Full pull-request head SHA
         required: true
