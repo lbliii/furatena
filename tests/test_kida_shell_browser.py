@@ -362,3 +362,38 @@ async def test_shell_chrome_paints_without_chirpui_css(
             await expect(listing).to_have_css("list-style-type", "none")
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_homepage_compares_quickstart_outputs() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 844})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/")
+            await page.locator('.valley-links a[href="#example"]').click()
+            await expect(page).to_have_url(ORIGIN + "/#example")
+            await expect(page.locator(".guide-page")).to_be_visible()
+            await page.get_by_role("radio", name="Web page").press("ArrowRight")
+            await expect(page.locator(".guide-markdown")).to_be_visible()
+            await expect(page.locator(".guide-page")).to_be_hidden()
+            await expect(page.locator(".guide-markdown")).to_contain_text("uv run fura serve")
+            await page.locator('label[for="guide-index"]').click()
+            await expect(page.locator(".guide-index")).to_be_visible()
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await page.set_viewport_size({"width": 1280, "height": 900})
+            await page.locator('label[for="guide-page"]').click()
+            await page.locator(".guide-page a").click()
+            await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
+            await expect(page.locator(".docs-content")).to_contain_text("uv run fura serve")
+        finally:
+            await browser.close()

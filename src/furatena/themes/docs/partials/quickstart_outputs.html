@@ -1,0 +1,50 @@
+<fieldset class="guide-sample">
+  <legend class="visually-hidden">Choose a Quickstart excerpt</legend>
+  <input type="radio" name="guide-format" id="guide-page" checked>
+  <label for="guide-page">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 7h16M5 5h1m1 0h1"/></svg>
+    Web page
+  </label>
+  <input type="radio" name="guide-format" id="guide-markdown">
+  <label for="guide-markdown">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 5-5 5 5 5m8-10 5 5-5 5M12 3 8 17"/></svg>
+    Markdown
+  </label>
+  <input type="radio" name="guide-format" id="guide-index">
+  <label for="guide-index">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4" r="2.5"/><circle cx="4" cy="15" r="2.5"/><circle cx="16" cy="15" r="2.5"/><path d="M10 7v3H4v2m6-2h6v2"/></svg>
+    Agent index
+  </label>
+
+  <div class="guide-panel guide-page">
+    <div>
+      <p class="guide-path">Get started <span aria-hidden="true">/</span> Quickstart</p>
+      <h3>Start the server</h3>
+      <p>From the repository root:</p>
+      <pre><code>uv run fura serve</code></pre>
+    </div>
+    <a href="/docs/get-started/quickstart/">Read the full guide <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="guide-panel guide-markdown">
+    <div>
+      <p class="guide-path">quickstart.md</p>
+      <pre><code><strong>## Start the server</strong>
+
+From the repository root:
+
+```bash
+uv run fura serve
+```</code></pre>
+    </div>
+    <a href="/docs/get-started/quickstart.md" hx-boost="false">Open the Markdown <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="guide-panel guide-index">
+    <div>
+      <p class="guide-path">llms / furatena.txt</p>
+      <h3>Quickstart</h3>
+      <p>Run fura serve and edit your first documentation page</p>
+      <code>/docs/get-started/quickstart.md</code>
+    </div>
+    <a href="/llms/furatena.txt" hx-boost="false">Open the agent index <span aria-hidden="true">↗</span></a>
+  </div>
+</fieldset>

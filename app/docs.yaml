@@ -73,8 +73,7 @@ site:
   name: Furatena
   tagline: Technical documentation, governed once
   description: >
-    Build one governed knowledge graph from your technical sources, then publish
-    consistent documentation for developers and precise context for AI agents.
+    Publish a docs site, clean Markdown and an index for AI agents from the same source files.
   mark: "𐂛"
   home:
     data: ../data/home.yaml

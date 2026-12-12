@@ -389,7 +389,7 @@ def test_content_route_head_matches_get_metadata(
     (
         (
             "/index.md",
-            "# The content control plane for human- and agent-facing technical documentation",
+            "# Your docs changed. Did your agent notice?",
         ),
         ("/docs.md", "# Build with the Furatena content control plane"),
         ("/docs/get-started/installation.md", "# Installation"),
@@ -452,9 +452,7 @@ def test_home_page_supports_markdown_content_negotiation(docs_client: TestClient
     assert response.status == 200
     assert response.content_type.startswith("text/markdown")
     assert response.header("Vary") == "Accept"
-    assert response.text.startswith(
-        "# The content control plane for human- and agent-facing technical documentation"
-    )
+    assert response.text.startswith("# Your docs changed. Did your agent notice?")
 
 
 def test_content_pages_advertise_agent_discovery_resources(docs_client: TestClient) -> None:
@@ -713,3 +711,24 @@ def test_catalog_responses_front_load_content_before_navigation(
     toc = response.text.index('id="toc-panel"')
     assert article < sidebar < toc
     assert article / len(response.text) < 0.2
+
+
+def test_homepage_example_agrees_with_published_quickstart(docs_client: TestClient) -> None:
+    async def _read(path: str) -> str:
+        response = await docs_client.get(path)
+        assert response.status == 200
+        return response.text
+
+    home = asyncio.run(_read("/"))
+    markdown = asyncio.run(_read("/docs/get-started/quickstart.md"))
+    index = asyncio.run(_read("/llms/furatena.txt"))
+    excerpt = re.search(
+        r'<div class="guide-panel guide-markdown">.*?<code>(.*?)</code>', home, re.S
+    )
+    assert excerpt is not None
+    snippet = re.sub(r"</?strong>", "", excerpt.group(1))
+    assert snippet in markdown
+    entry = next(line for line in index.splitlines() if line.startswith("- [Quickstart]("))
+    target, summary = entry.removeprefix("- [Quickstart](").split("): ", 1)
+    assert f'href="{target}"' in home
+    assert f"<p>{summary}</p>" in home

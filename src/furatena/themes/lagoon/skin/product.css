@@ -1,0 +1,282 @@
+/* Product homepage. Keep the example operable with browser-native radios,
+   including static exports and environments with scripting disabled. */
+.lagoon-home {
+  --sample-bg: light-dark(#fbfefc, #0d191c);
+  --sample-code: light-dark(#e6f2ec, #081114);
+  --type-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --gutter: clamp(24px, 5vw, 76px);
+  width: min(1240px, 94%);
+  margin: clamp(18px, 2vw, 30px) auto 0;
+  color: var(--ink);
+  font: 16px/1.62 var(--interface);
+}
+.lagoon-home :is(h1,h2,h3,p,pre,fieldset) { margin: 0; }
+.lagoon-home :is(h1,h2) {
+  color: inherit;
+  font: 700 clamp(34px, 3vw, 44px)/1.09 var(--book);
+  letter-spacing: -.042em;
+  text-wrap: balance;
+}
+.lagoon-home h3 {
+  font: 650 21px/1.25 var(--interface);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  color: inherit;
+}
+.lagoon-home a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--jade);
+  font: 600 14px/1.45 var(--interface);
+  text-decoration: none;
+}
+.lagoon-home a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lagoon-home a span { font-size: 17px; line-height: 1; }
+.lagoon-home :focus-visible,
+.guide-sample input:focus-visible + label {
+  outline: 2px solid var(--jade);
+  outline-offset: 4px;
+}
+.lagoon-home .valley-kicker {
+  font: 600 11px/1.4 var(--type-mono);
+  color: var(--jade);
+  letter-spacing: .105em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.valley-intro {
+  padding: clamp(48px, 5vw, 70px) var(--gutter);
+  border-radius: 12px;
+  background-color: var(--shade);
+  background-image:
+    linear-gradient(90deg, var(--shade) 0%, var(--shade) max(8%, 100% - 1180px),
+      color-mix(in srgb, var(--shade) 85%, transparent) 35%, transparent 72%),
+    var(--scene);
+  background-size: 100% 100%, min(1180px, 100%) 100%;
+  background-position: right center;
+  background-repeat: no-repeat;
+  color: #fffef6;
+}
+.valley-intro .valley-kicker { color: #ffdf95; margin-bottom: 23px; }
+
+.valley-intro h1 {
+  max-width: 19.8ch;
+  font-size: clamp(42px, 5vw, 68px);
+  line-height: 1.01;
+  letter-spacing: -.047em;
+}
+.valley-intro .valley-summary {
+  color: #e2f3ee;
+  margin: 22px 0 28px;
+  max-width: min(52%, 540px);
+  font: 400 clamp(17px, 1.35vw, 19px)/1.54 var(--interface);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.valley-links { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.valley-links a { color: #f2fcf7; min-height: 42px; }
+.valley-links .valley-primary {
+  background: #8af1cd;
+  color: #073d34;
+  border-radius: 6px;
+  padding: 10px 17px;
+  gap: 16px;
+}
+.valley-links .valley-primary:hover { background: #acf8de; text-decoration: none; }
+.valley-links a:focus-visible { outline-color: #ffdf95; }
+.valley-row, .valley-uses, .valley-footer { margin-inline: var(--gutter); }
+.valley-row, .valley-uses {
+  padding-block: clamp(50px, 5vw, 78px);
+  scroll-margin-top: 52px;
+  border-bottom: 1px solid var(--rule);
+}
+.valley-row {
+  display: grid;
+  grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
+  align-items: center;
+  gap: clamp(38px, 6vw, 96px);
+}
+.valley-row > div > p:not(.valley-kicker),
+.valley-uses article > p:not(.valley-kicker) {
+  margin-block: 16px 20px;
+  color: var(--muted);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.guide-sample {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto 1fr;
+  min-inline-size: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--sample-bg);
+  box-shadow: 0 12px 40px #06191409;
+}
+.guide-sample input {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.guide-sample label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 2px;
+  cursor: pointer;
+  font: 550 13px/1.4 var(--interface);
+  color: var(--muted);
+  border-bottom: 1px solid var(--rule);
+}
+.guide-sample label svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+.guide-sample input:checked + label {
+  color: var(--jade);
+  border-color: currentColor;
+  box-shadow: inset 0 -1px currentColor;
+}
+.guide-sample label:hover { color: var(--jade); }
+.guide-panel {
+  display: none;
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  min-height: 270px;
+  gap: 20px;
+  padding: 26px 30px;
+}
+#guide-page:checked ~ .guide-page,
+#guide-markdown:checked ~ .guide-markdown,
+#guide-index:checked ~ .guide-index { display: flex; }
+.guide-panel > div { width: 100%; }
+.guide-panel .guide-path {
+  color: var(--muted);
+  font: 12px/1.4 var(--type-mono);
+  margin-bottom: 16px;
+}
+.guide-path span { padding-inline: 6px; }
+.guide-panel h3 { margin-bottom: 6px; }
+.guide-panel a { font-size: 13px; }
+.guide-panel pre, .lagoon-home .valley-terminal {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lagoon-home :is(.guide-panel,.valley-terminal) code {
+  display: block;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: 13px/1.58 var(--type-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.guide-panel code strong { color: var(--jade); }
+.guide-page p:not(.guide-path) { font: 17px/1.55 var(--book); }
+.guide-page pre, .guide-index > div > code {
+  margin-top: 13px;
+  padding: 12px 14px;
+  background: var(--sample-code);
+  border-radius: 5px;
+}
+.guide-page pre code::before { content: "$ "; color: var(--jade); }
+.guide-index > div > code { font-size: 12px; }
+.valley-uses > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(26px, 4vw, 66px);
+  margin-top: 36px;
+}
+.valley-uses article {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  border-top: 1px solid var(--rule);
+  padding-top: 24px;
+}
+.valley-uses article .valley-kicker { margin-bottom: 12px; color: var(--muted); }
+.valley-uses article > p:not(.valley-kicker) { font-size: 15px; }
+.valley-uses article a { margin-top: auto; }
+.lagoon-home .valley-terminal {
+  background: #09191b;
+  color: #e2f3ee;
+  padding: clamp(22px, 3vw, 36px);
+  border: 1px solid #203739;
+  border-radius: 10px;
+}
+.lagoon-home .valley-terminal code { line-height: 2; }
+.valley-terminal::before {
+  content: "TERMINAL";
+  display: block;
+  margin-bottom: 14px;
+  color: #83edca;
+  font: 600 11px/1.4 var(--type-mono);
+  letter-spacing: .1em;
+}
+.valley-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  padding-block: 32px 52px;
+}
+.valley-footer strong { font: bold 22px var(--book); margin-right: auto; }
+.valley-footer a { color: var(--muted); font-size: 13px; }
+@media (max-width: 980px) {
+  .lagoon-home { --gutter: 32px; }
+  .valley-intro { background-size: 100% 100%, 100% 100%; }
+  .valley-intro .valley-summary { max-width: 65%; }
+  .valley-row { gap: 32px; }
+  .guide-panel { padding: 22px; }
+  .guide-sample label svg { display: none; }
+}
+@media (max-width: 780px) {
+  .valley-row, .valley-uses > div { grid-template-columns: 1fr; }
+  .valley-row, .valley-uses { padding-block: 38px; }
+  .valley-uses article { padding-top: 19px; }
+  .valley-footer strong { width: 100%; }
+  .valley-intro {
+    padding-block: 160px 34px;
+    background-image: linear-gradient(0deg, var(--shade) calc(100% - 220px), transparent calc(100% - 94px)), var(--scene);
+    background-size: 100% 100%, max(100%, 660px) 220px;
+    background-position: 84% top;
+  }
+  .valley-intro .valley-summary { max-width: 100%; margin-block: 17px 22px; }
+  .valley-intro .valley-kicker { margin-bottom: 16px; }
+}
+@media (max-width: 540px) {
+  .lagoon-home { --gutter: 21px; width: calc(100% - 24px); margin-top: 12px; }
+  .valley-intro h1 { font-size: clamp(34px, 9vw, 43px); }
+  .valley-intro .valley-kicker { font-size: 10px; }
+  .valley-links { gap: 9px 16px; }
+  .valley-links a { font-size: 13px; gap: 5px; }
+  .valley-links .valley-primary { padding-inline: 10px; gap: 6px; }
+  .valley-row, .valley-uses, .valley-footer { margin-inline: 9px; }
+  .guide-sample label { font-size: 12px; }
+  .guide-panel { padding: 18px; }
+  .valley-footer { gap: 14px 22px; }
+}
+@media print {
+  .guide-sample label, .guide-sample input { display: none; }
+  .guide-sample, .guide-sample .guide-panel { display: block; }
+  .valley-intro, .lagoon-home .valley-terminal { color: black; background: none; }
+}

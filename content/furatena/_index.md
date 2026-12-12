@@ -1,6 +1,6 @@
 ---
-title: The content control plane for human- and agent-facing technical documentation
-description: Build one governed knowledge graph from your technical sources, then publish consistent documentation and policy-aware agent context from the same corpus.
+title: Your docs changed. Did your agent notice?
+description: Furatena builds a docs site, clean Markdown and an index for AI agents from the same files in your repo. One edit updates all three when you publish.
 layout: home
 weight: 100
 type: page
