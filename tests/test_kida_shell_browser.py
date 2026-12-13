@@ -382,7 +382,7 @@ async def test_shell_chrome_paints_without_chirpui_css(
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-async def test_homepage_compares_quickstart_outputs() -> None:
+async def test_gilded_home_report_and_navigation() -> None:
     docs = DocsApp.from_paths(
         REPO / "app" / "docs.yaml",
         repo_root=REPO,
@@ -395,9 +395,17 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             page = await browser.new_page(viewport={"width": 390, "height": 844})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
-            intro = page.locator("header.valley-intro")
+            intro = page.locator("header.valley-intro .art")
+            await page.locator('footer a[href="/#design"]').click()
+            await expect(page.locator("#design")).to_be_visible()
+            await expect(intro).to_be_hidden()
+            await page.locator('[data-state="missed"]').click()
+            await expect(page.locator('[data-sample="missed"]')).to_be_visible()
+            await page.go_back()
+            await expect(page.locator("#design")).to_be_hidden()
+            await expect(intro).to_be_visible()
             await expect(page.locator(".fura-shell-nav .brand-mark")).to_have_css(
-                "background-image", re.compile(r"ridge[.]svg")
+                "background-image", re.compile(r"ridge(-light)?[.]svg")
             )
             for theme, scene in (("light", "day"), ("dark", "night")):
                 await page.emulate_media(color_scheme=theme)
@@ -417,44 +425,43 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             await expect(page.locator(".result-history .before").first).to_be_hidden()
             await page.locator('label[for="unsupported"]').click()
             await expect(page.locator(".result-unsupported .after").first).to_be_visible()
-            await page.locator('.valley-links a[href="#example"]').click()
-            await expect(page).to_have_url(ORIGIN + "/#example")
-            await expect(page.locator(".guide-page")).to_be_visible()
-            await page.get_by_role("radio", name="Web page").press("ArrowRight")
-            await expect(page.locator(".guide-markdown")).to_be_visible()
-            await expect(page.locator(".guide-page")).to_be_hidden()
-            await expect(page.locator(".guide-markdown")).to_contain_text("uv run fura serve")
-            await page.locator('label[for="guide-index"]').click()
-            await expect(page.locator(".guide-index")).to_be_visible()
-            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            await page.set_viewport_size({"width": 1280, "height": 900})
-            await page.locator('label[for="guide-page"]').click()
-            await page.locator(".guide-page a").click()
-            await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
-            await expect(page.locator(".docs-content")).to_contain_text("uv run fura serve")
+            await page.get_by_role("link", name="See the platform").click()
+            await expect(page).to_have_url(ORIGIN + "/platform/")
+            await page.get_by_role("tab", name="Markdown").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text(
+                "uv run fura serve"
+            )
+            await page.get_by_role("tab", name="Catalog").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("quickstart")
             await page.goto(ORIGIN + "/")
-            await page.set_viewport_size({"width": 768, "height": 900})
-            for label in ("Product", "Resources", "Use cases"):
+            await page.set_viewport_size({"width": 960, "height": 900})
+            await page.get_by_role("button", name="Open appearance menu").click()
+            await page.get_by_role("button", name="Engraved").click()
+            await expect(intro).to_have_css("background-image", re.compile("engraved-night"))
+            await page.reload()
+            await expect(page.locator("html")).to_have_attribute("data-finish", "Engraved")
+            for label in ("Product", "Use cases"):
                 await page.get_by_role("button", name=label, exact=True).hover()
-                menu = page.locator(".chirp-theme-shell__nav-dropdown-menu:visible")
+                menu = page.locator("#gilded-links details[open] .drop")
                 await expect(menu).to_be_visible()
                 bounds = await menu.bounding_box()
-                assert bounds and 0 <= bounds["x"] <= 768 - bounds["width"], label
+                assert bounds and 0 <= bounds["x"] <= 960 - bounds["width"], label
                 await page.mouse.move(0, 400)
             await page.get_by_role("button", name="Use cases").click()
-            await page.locator(
-                '.chirp-theme-shell__desktop-nav a[href="/use-cases/api-changes/"]'
-            ).click()
+            # WebKit can focus the main landmark before dispatching the link click.
+            await page.locator("#main").focus()
+            await expect(page.locator("#gilded-links .drop:visible")).to_be_visible()
+            await page.locator('#gilded-links a[href="/use-cases/api-changes/"]').click()
             await expect(page.locator(".story-case h1")).to_contain_text("Catch a breaking change")
             await page.get_by_role("tab", name="After").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("destination")
             await page.set_viewport_size({"width": 390, "height": 844})
             await page.get_by_role("button", name="Open site menu").click()
-            await expect(page.locator(".valley-shortcuts a").first).to_be_visible()
-            assert await page.locator(".valley-shortcuts a").evaluate_all(
+            await expect(page.locator("#gilded-links > a").first).to_be_visible()
+            assert await page.locator("#gilded-links > a").evaluate_all(
                 "links => links.every(link => link.offsetHeight >= 44)"
             )
-            await page.locator('#fura-shell-mobile-nav a[href="/enterprise/"]').click()
+            await page.locator('#gilded-links a[href="/enterprise/"]').click()
             await page.get_by_role("tab", name="Compute").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")
         finally:
@@ -521,6 +528,8 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                 assert response and response.ok, path
                 await expect(page.locator(selector).first).to_be_visible()
                 await expect(page.locator(".lagoon-modes")).to_have_count(1)
+                await expect(page.locator("#gilded-links")).to_have_count(1)
+                await expect(page.locator(".valley-footer")).to_have_count(1)
                 for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
                     await page.set_viewport_size({"width": width, "height": 844})
                     quick = page.get_by_role("switch", name="Dark mode")
@@ -528,20 +537,21 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                         await quick.click()
                     await expect(page.locator("html")).to_have_attribute("data-theme", theme)
                     if path == "/docs/operations/check-and-lint/":
-                        hero = page.locator(".chirp-theme-docs-layout__hero .chirpui-hero__inner")
-                        layers = await hero.evaluate(
-                            "el => getComputedStyle(el, '::before').backgroundImage"
-                        )
+                        hero = page.locator(".gilded-field-guide > div")
+                        layers = await hero.evaluate("el => getComputedStyle(el).backgroundImage")
                         scene = "night" if theme == "dark" else "day"
-                        assert f"gilded-{scene}.svg" in layers and f"valley-{scene}.svg" in layers
+                        assert f"engraved-{scene}.svg" in layers
                     assert await page.evaluate("""() => {
                         const root = document.querySelector('.fura-root');
                         return Boolean(getComputedStyle(root).getPropertyValue('--paper'))
                             && document.documentElement.scrollWidth <= innerWidth
                             && Array.from(document.querySelectorAll('.code-header-inline')).every(el => {
                                 const pre = el.parentElement.querySelector('pre');
-                                return !el.offsetWidth || (pre && el.getBoundingClientRect().bottom
-                                    <= pre.getBoundingClientRect().top + 1);
+                                if (!el.offsetWidth) return true;
+                                const box = el.getBoundingClientRect();
+                                const code = pre?.getBoundingClientRect();
+                                return code && (box.bottom <= code.top + 1 ||
+                                    box.left >= code.right - parseFloat(getComputedStyle(pre).paddingRight));
                             });
                     }"""), (path, width, theme)
             await page.set_viewport_size({"width": 390, "height": 844})
@@ -550,6 +560,10 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
             search = dialog.get_by_role("combobox")
             await expect(search).to_be_focused()
             await expect(dialog.locator(".lagoon-shortcuts")).to_be_visible()
+            await dialog.get_by_role("button", name="Product", exact=True).click()
+            await search.fill("Publishing")
+            await expect(dialog.get_by_role("option")).to_contain_text("Publishing")
+            await dialog.get_by_role("button", name="All", exact=True).click()
             await search.fill("quickstart")
             active = dialog.locator('[role="option"][aria-selected="true"]')
             await expect(active).to_contain_text("Quickstart")
@@ -676,7 +690,7 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
                     await page.wait_for_function(
                         """() => {
                         const box = s => document.querySelector(s).getBoundingClientRect();
-                        const bar = box('.lagoon-bar');
+                        const bar = box('.lagoon-bar .bar');
                         const left = box('#docs-sidebar');
                         const right = box('.lagoon-guide');
                         const hero = box('.chirp-theme-docs-layout__hero');
@@ -754,7 +768,8 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
 
 @pytest.mark.browser
 @pytest.mark.browser_full
-async def test_lagoon_static_code_copy() -> None:
+@pytest.mark.parametrize("static", [True, False])
+async def test_lagoon_code_copy(static: bool) -> None:
     async with async_playwright() as playwright:
         browser = await _launch_chromium(playwright)
         try:
@@ -771,6 +786,8 @@ async def test_lagoon_static_code_copy() -> None:
                     </article>
                   </div>
                 </body>""")
+            if not static:
+                await page.evaluate("document.body.removeAttribute('data-fura-static')")
             await page.evaluate("""() => {
                 window.FuraDocsUtils = {copyToClipboard: async text => { window.copied = text; }};
             }""")

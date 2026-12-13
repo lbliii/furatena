@@ -228,6 +228,16 @@
     });
 
     var empty = els.modal.querySelector("#search-modal-empty");
+    if (empty) els.modal.addEventListener("keydown", function (event) {
+      if (empty.hidden || event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+      var shortcuts = Array.from(empty.querySelectorAll(".lagoon-shortcuts a:not([hidden])"));
+      var current = shortcuts.indexOf(event.target);
+      if (!shortcuts.length || (current < 0 && event.target !== els.input)) return;
+      event.preventDefault();
+      var next = current + (event.key === "ArrowDown" ? 1 : -1);
+      if (next < -1) next = shortcuts.length - 1;
+      (shortcuts[next] || els.input).focus();
+    });
     var status = els.modal.querySelector(".search-modal__status");
     var full = els.modal.querySelector(".lagoon-all-results");
     function sizeForKeyboard() {
@@ -237,6 +247,49 @@
       }
     }
     window.visualViewport?.addEventListener("resize", sizeForKeyboard);
+    var scopes = els.modal.querySelector(".search-scopes");
+    var scope = "All";
+    function storyLinks(query) {
+      var fragment = document.createDocumentFragment();
+      document.querySelectorAll("#gilded-links details").forEach(function (menu) {
+        var group = menu.querySelector("summary").textContent.trim();
+        if (scope !== "All" && scope !== group) return;
+        menu.querySelectorAll(".drop a").forEach(function (item) {
+          var title = item.querySelector("strong").textContent;
+          var detail = item.querySelector("small").textContent;
+          if (query && !(title + " " + detail).toLowerCase().includes(query.toLowerCase())) return;
+          var link = document.createElement("a");
+          link.href = item.href;
+          var badge = document.createElement("small");
+          badge.textContent = group;
+          var name = document.createElement("strong");
+          name.textContent = title;
+          var description = document.createElement("span");
+          description.textContent = detail;
+          link.append(badge, name, description);
+          link.dataset.story = group;
+          if (query) {
+            link.className = "search-modal__result-link";
+            link.setAttribute("role", "option");
+          }
+          fragment.append(link);
+        });
+      });
+      return fragment;
+    }
+    if (scopes) {
+      els.input.placeholder = "Search guides, products and use cases";
+      scopes.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-search-scope]");
+        if (!button) return;
+        scope = button.dataset.searchScope;
+        scopes.querySelectorAll("button").forEach(function (el) {
+          el.setAttribute("aria-pressed", String(el === button));
+        });
+        els.input.dispatchEvent(new Event("input"));
+        els.input.focus();
+      });
+    }
     var searchPath = window.FURA_STATIC ? window.FURA_STATIC.basePath + "/search/" : full && full.getAttribute("href");
     els.input.addEventListener("input", function () {
       sizeForKeyboard();
@@ -251,6 +304,20 @@
         full.textContent = query ? "View all results" : "Full search";
       }
       if (status) status.textContent = query ? "Searching…" : "";
+      if (scopes && empty) {
+        var list = empty.querySelector(".lagoon-shortcuts");
+        list.querySelectorAll("[data-story]").forEach(function (link) { link.remove(); });
+        list.querySelectorAll("a").forEach(function (link) {
+          link.hidden = scope !== "Docs" && scope !== "All";
+        });
+        if (!query) list.append(storyLinks(""));
+        if (query && scope !== "Docs" && scope !== "All") {
+          els.results.append(storyLinks(query));
+          status.textContent = els.results.children.length ? "" : "No matches in this section.";
+          setSearchModalActiveIndex(0);
+          return;
+        }
+      }
       if (!query) return;
       searchModalSuggestTimer = window.setTimeout(async function () {
         try {
@@ -267,7 +334,19 @@
           if (request !== searchRequest || !els.modal.open) return;
           if (typeof content === "string") els.results.innerHTML = content;
           else els.results.replaceChildren(content);
-          if (status) status.textContent = "";
+          if (scopes) {
+            var stories = storyLinks(query);
+            var urls = new Set(Array.from(document.querySelectorAll("#gilded-links details a"), function (a) {return a.pathname;}));
+            searchModalResultLinks(els.results).forEach(function (link) {
+              if (urls.has(link.pathname) && (scope === "Docs" ||
+                  Array.from(stories.children).some(function (item) {return item.pathname === link.pathname;}))) {
+                (link.closest("li") || link).remove();
+              }
+            });
+            if (!searchModalResultLinks(els.results).length) els.results.replaceChildren();
+            if (scope === "All") els.results.append(stories);
+          }
+          if (status) status.textContent = searchModalResultLinks(els.results).length ? "" : "No matches. Try a different keyword.";
           setSearchModalActiveIndex(0);
         } catch (error) {
           if (request === searchRequest && status) {

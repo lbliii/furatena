@@ -72,10 +72,17 @@ def check_broken_internal_links(catalog: CatalogLike) -> list[str]:
     rewrite_table = getattr(catalog, "rewrite_table", None)
     for node in catalog.nodes:
         for link in _page_links(node, rewrite_table):
-            href = normalize_internal_url(str(link["href"]), rewrite_table)
+            raw_href = str(link["href"])
+            href = normalize_internal_url(raw_href, rewrite_table)
             if href is None or not should_validate_catalog_link(href, catalog):
                 continue
             target = _resolve_catalog_target(catalog, href, source=node)
+            # Generated Markdown aliases point to a catalog page. Normalization
+            # adds a slash, so distinguish a real .md link from a .md/ slug.
+            path = raw_href.split("?", 1)[0].split("#", 1)[0]
+            if target is None and path.endswith(".md") and href.endswith(".md/"):
+                page = href.removesuffix(".md/") + "/"
+                target = _resolve_catalog_target(catalog, page, source=node)
             if target is None:
                 location = _format_location(node, link.get("line"))
                 label = link.get("text") or href

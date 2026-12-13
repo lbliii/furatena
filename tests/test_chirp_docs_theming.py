@@ -383,7 +383,7 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert 'class="skip-link"' in html
-        assert "fura-shell-nav" not in html
+        assert 'id="gilded-links"' in html
         rendered_markup = html.split("<script", 1)[0]
         assert 'class="version-selector"' not in rendered_markup
         assert "data-docs-version-select" not in rendered_markup
@@ -399,17 +399,13 @@ class TestThemeHtmlContract:
         assert "fura-shell-nav" in html
         assert "Furatena" in html
         assert 'brand-word">Chirp' not in html
-        assert "chirp-theme-shell__header" in html
-        assert "chirp-theme-shell__nav-dropdown" in html
-        assert "chirp-theme-shell__nav-dropdown-menu" in html
-        assert "chirpui-navbar-dropdown__trigger" in html
-        assert 'querySelector(".chirpui-navbar-dropdown__trigger")' in html
-        assert "chirpui-navbar-dropdown__menu" not in html
-        assert "chirp-theme-shell__mega" in html
+        assert 'id="gilded-links"' in html
+        assert 'id="gilded-appearance"' in html
+        assert 'class="drop"' in html
+        assert 'name="gilded-menu"' in html
+        assert "chirp-theme-shell__mega" not in html
         assert "valley-intro" in html
-        assert "guide-sample" in html
-        assert "valley-terminal" in html
-        assert "chirp-theme-shell__nav-link" in html
+        assert "valley-footer" in html
 
     def test_doc_page_toc_contract(self, docs_client) -> None:
         import asyncio
@@ -458,13 +454,12 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert "lagoon-home" in html
-        assert "<h1>What do agents learn from your docs?</h1>" in html
-        assert 'href="#example"' in html
-        assert 'id="example"' in html
-        assert 'href="/docs/get-started/quickstart/"' in html
-        assert 'href="/docs/get-started/quickstart.md"' in html
-        assert 'href="/llms/furatena.txt"' in html
-        assert "uv run fura serve" in html
+        assert "<h1>What do agents learn <br><em>from your docs?</em></h1>" in html
+        assert 'href="#report"' in html
+        assert 'id="report"' in html
+        assert 'href="/platform/"' in html
+        assert 'href="/docs/get-started/installation/"' in html
         assert "From the first draft to the" in html
-        assert "Run this site locally." in html
+        assert "Different releases." in html
+        assert "valley-terminal" not in html
         assert "/docs-assets/theme." in html

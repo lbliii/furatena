@@ -21,6 +21,8 @@ class TestShellBoostHrefs:
 
     def test_asset_paths_do_not_boost(self) -> None:
         assert not is_shell_boost_href("/llms.txt")
+        assert not is_shell_boost_href("/docs/quickstart.md?lang=en#example")
+        assert shell_link_attrs("/docs/quickstart.md") == {"hx-boost": "false"}
         assert not is_shell_boost_href("/catalog.json")
         assert not is_shell_boost_href("/search.json")
         assert not is_shell_boost_href("/tools.json")

@@ -8,13 +8,15 @@ draft: false
 lang: en
 keywords:
 - Local setup
-- From the repository
+- From a checkout
 category: product
 ---
 
-## Start with a working site.
+## Run the example catalog.
 
-Use Git, uv and free-threaded Python 3.14. Run each step in the same checkout. The environment syntax below is for macOS and Linux.
+Use Git, uv and free-threaded Python 3.14. Run the evaluation in another terminal from the same directory while the site is running. The commands use macOS or Linux shell syntax.
+
+[Installation guide](/docs/get-started/installation/)
 
 ::::{tabs}
 :::{tab} Setup
@@ -33,9 +35,9 @@ uv sync --group dev
 :::{tab} Serve
 Terminal
 
-**Preview the docs**
+**Preview the site**
 
-Open http://127.0.0.1:8001/ in your browser.
+Open the local URL printed in the terminal. Look for the installation guide in search.
 
 ```text
 PYTHON_GIL=0 uv run fura serve
@@ -44,18 +46,12 @@ PYTHON_GIL=0 uv run fura serve
 :::{tab} Evaluate
 Second terminal
 
-**Check the results**
+**Check the evidence**
 
-From the same repository, review the results for each test question.
+Inspect the known questions and ranking results. This local check requires no model key.
 
 ```text
 PYTHON_GIL=0 uv run fura evals --json
 ```
 :::{/tab}
 ::::{/tabs}
-
-1. **Read the quickstart** Find the instructions for starting the server.
-2. **Edit the guide** Save a change in content/furatena/docs/get-started/quickstart.md and check the preview.
-3. **Run the checks again** Compare the sources returned before and after your edit.
-
-[Developer onboarding](/use-cases/developer-onboarding/) · [Installation guide](/docs/get-started/installation/)

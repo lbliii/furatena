@@ -54,6 +54,12 @@
   </div>
 
   <div class="chirp-theme-doc-catalog__secondary" data-chirp-theme-doc-nav="sections">
+    {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+    <div class="gilded-field-guide">
+      <button type="button" class="nav-search-trigger">{{ docs_icon("magnifying-glass", 16) }} Search <kbd>⌘ K</kbd></button>
+      <div><span>Field guide</span><strong>Furatena</strong></div>
+    </div>
+    {% end %}
     {% include "partials/locale_switcher.html" %}
     {% include "partials/version_selector.html" %}
     {% include "partials/docs_sidebar.html" %}

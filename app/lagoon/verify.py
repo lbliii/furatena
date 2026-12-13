@@ -52,7 +52,7 @@ def verify(root: Path) -> None:
     removed = bound.rename(bound.with_suffix(".removed"))
     render(source, error="imports without a Plume source: ['partials/product_home']")
     removed.rename(bound)
-    partial = source / "pages/partials/retrieval_example.plume"
+    partial = source / "pages/partials/gilded_icons.plume"
     partial.rename(partial.with_suffix(".removed"))
     render(source, error="without Plume sources")
 

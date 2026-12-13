@@ -10,7 +10,7 @@ from kida.template import Markup
 
 _OPENING_A_RE = re.compile(r'<a\s+href="(/[^"#][^"]*)"([^>]*)>', re.IGNORECASE)
 _URI_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
-_ASSET_PATH_SUFFIXES = (".json", ".txt", ".xml", ".inv")
+_ASSET_PATH_SUFFIXES = (".json", ".txt", ".xml", ".inv", ".md")
 _ASSET_PATHS = frozenset(
     {
         "/objects.inv",

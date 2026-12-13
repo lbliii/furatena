@@ -1,0 +1,56 @@
+{% from "partials/gilded_icons.html" import gilt_icon %}
+
+<section class="wrap design" id="design" aria-label="Design system" tabindex="-1">
+  <div class="label">{{ gilt_icon("spark") }} Design system</div>
+  <h1>Valley <em>in detail.</em></h1>
+  <p class="lead">Compare the finishes across the site. Switch the light with the sun or moon in the header.</p>
+  <div class="looks">
+    {% for finish in ["Valley", "Gilded", "Engraved"] %}
+    <button type="button" data-look="{{ finish }}"><i></i><strong>{{ finish }}</strong></button>
+    {% end %}
+  </div>
+  <div class="inventory">
+  <div><h2>Color</h2>
+  <p>Gold marks a selection or draws the eye along a path. Green carries actions and positive results. Coral signals issues.</p></div>
+  <div class="chips">
+    {% for token in ["ink", "quiet", "accent", "gold", "issue", "card"] %}
+    <div><i data-swatch="{{ token }}"></i><small>{{ token }}</small><small data-token="{{ token }}"></small></div>
+    {% end %}
+  </div>
+  <div><h2>Controls</h2>
+  <p>Try the tabs, keyboard focus and copy action.</p></div>
+  <div class="frame">
+    <div class="runs" role="group" aria-label="Result state">
+      <button type="button" data-state="found" aria-pressed="true">Found</button>
+      <button type="button" data-state="missed" aria-pressed="false">Missed</button>
+      <button type="button" data-state="empty" aria-pressed="false">Empty</button>
+    </div>
+    <section data-sample="found">
+      <div class="result"><span class="ok">{{ gilt_icon("check") }} Source found</span></div>
+      <h3>Verify the install</h3>
+      <div class="code"><code>uv run fura --help</code><button type="button" aria-label="Copy command">{{ gilt_icon("copy") }}</button></div>
+      <a class="source" href="/docs/get-started/installation/">Read the guide {{ gilt_icon("arrow") }}</a>
+    </section>
+    <section data-sample="missed" hidden>
+      <div class="result"><span class="warning">{{ gilt_icon("alert") }} Source missed</span></div>
+      <h3>Release history</h3>
+      <p>The expected page didn’t appear in the first three results.</p>
+      <a href="/#report" class="source">Compare runs {{ gilt_icon("arrow") }}</a>
+    </section>
+    <section data-sample="empty" hidden>
+      <div class="result"><span>{{ gilt_icon("search") }} No matches</span></div>
+      <h3>Try a broader search</h3>
+      <button type="button" class="source nav-search-trigger">Search the site {{ gilt_icon("arrow") }}</button>
+    </section>
+  </div>
+  <div><h2>Follow a task</h2>
+  <p>Compare recorded results, read a guide or try the commands on your machine.</p></div>
+  <div class="list">
+    <a href="/#report">{{ gilt_icon("agents") }} Compare retrieval results {{ gilt_icon("arrow") }}</a>
+    <a href="/platform/">{{ gilt_icon("publishing") }} Trace a guide to its outputs {{ gilt_icon("arrow") }}</a>
+    <a href="/docs/get-started/installation/">{{ gilt_icon("reader") }} Read the installation guide {{ gilt_icon("arrow") }}</a>
+    <a href="/enterprise/">{{ gilt_icon("editions") }} Compare two teams’ releases {{ gilt_icon("arrow") }}</a>
+    <a href="/start/">{{ gilt_icon("onboarding") }} Try the setup flow {{ gilt_icon("arrow") }}</a>
+  </div>
+  </div>
+</section>

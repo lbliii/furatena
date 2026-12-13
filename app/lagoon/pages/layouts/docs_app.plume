@@ -2,6 +2,10 @@
 title = "Docs App"
 
 @data
+[site_name]
+type = "str?"
+input = true
+
 [app_page_cls]
 type = "str?"
 input = true
@@ -28,6 +32,9 @@ input = true
 <div id="page-content" class="{{ app_page_cls | default('') }}" data-chirp-theme-surface="{{ app_surface | default('page') }}">
   {% block app_content %}{% end %}
 </div>
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% block host_gilded_footer %}{% end %}
+{% end %}
 {% end %}
 {% end %}
 </div>
