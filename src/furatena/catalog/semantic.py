@@ -43,6 +43,11 @@ class HybridHit:
     anchor: str = ""
     heading: str = ""
 
+    @property
+    def url(self) -> str:
+        """Keep the same section target in scoped and semantic search."""
+        return f"{self.node.url}#{self.anchor}" if self.anchor else self.node.url
+
 
 @dataclass(frozen=True, slots=True)
 class HybridSearchResult:
@@ -546,9 +551,7 @@ def _search_response(
         "results": [
             {
                 "node_id": hit.node.node_id,
-                "url": _absolute_url(
-                    base_url, f"{hit.node.url}#{hit.anchor}" if hit.anchor else hit.node.url
-                ),
+                "url": _absolute_url(base_url, hit.url),
                 "title": hit.node.title,
                 "snippet": hit.snippet,
                 "score": hit.score,
