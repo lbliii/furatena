@@ -266,6 +266,24 @@ Patitas handler → Furatena Kida template → directives.css → packaged theme
 
 Code fences and code-tabs panels are wrapped server-side via `directives/code_block.html` (copy button markup is in HTML; JS only handles clicks).
 
+## Lagoon reader
+
+The Furatena site uses a centered reading column, a section tree and a page outline.
+On smaller screens, **Browse** opens the tree and **On this page** opens the outline.
+The book icon lists the major sections. Type there to find a page in the current
+tree, including collapsed branches. Use catalog search to find pages across spaces.
+
+**Focus mode** hides navigation until you choose **Show navigation**. **Page formats**
+loads Markdown on demand and offers browser printing. **Backlinks** uses the
+catalog's incoming links and the links already visible in the article. **Agent view**
+opens the page in Markdown or the documentation index. Studio appears only when
+the page supplies author controls.
+
+The grid icon opens **Your spaces**. When the browser supplies the referring
+documentation page from this site, **Continue reading** returns to its path.
+The reader stores no browsing history. The moon and sun switch changes the
+color mode. The appearance menu also offers system and OLED modes.
+
 ## Runtime enhancements
 
 Page chrome inside `#page-root` is ephemeral — it swaps on boosted navigation.
@@ -285,6 +303,7 @@ Registered modules (`theme/js/docs-enhance.js`):
 | `body-surface` | Mirror `#page-root` surface → body classes | document |
 | `code-copy` | Clipboard clicks on `[data-fura-copy-code]` | document (once) |
 | `page-actions` | Copy URL / LLM text and AI share actions (`chirpuiPopover`) |
+| `lagoon-reader` | Section filter, focus mode, page connections and Markdown preview | `#page-root` |
 | `toc` | Scroll-spy + active section (`fura-toc.js`) | `#page-root` |
 | `docs-nav` | Sidebar disclosure (`fura-nav.js`) | `#page-root` |
 

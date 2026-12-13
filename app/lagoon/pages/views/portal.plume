@@ -16,11 +16,33 @@ input = true
 type = "int"
 input = true
 
+[site_name]
+type = "str"
+input = true
+
 @layout
 {% block app_content %}
-<section class="chirpui-container chirpui-stack chirpui-stack--lg" aria-labelledby="portal-title">
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+<section class="lagoon-workspace" aria-labelledby="portal-title">
+  <header>
+    <p>Workspace</p>
+    <h1 id="portal-title">Your spaces</h1>
+    <span>{{ page_count }} pages across {{ mounts | length }} spaces</span>
+  </header>
+  <div>
+    {% for mount in mounts %}
+    <a href="{{ mount.href }}"{{ route_link_attrs(mount.href) | html_attrs }}>
+      <strong>{{ mount.label }}</strong>
+      <span>{{ mount.page_count }} pages{% if mount.default %} · Default{% end %}</span>
+    </a>
+    {% end %}
+  </div>
+  <a data-reader-resume hidden>Continue reading</a>
+</section>
+{% else %}
+<section class="chirpui-container chirpui-stack chirpui-stack--lg" aria-labelledby="catalog-title">
   <header class="chirpui-page-header">
-    <h1 id="portal-title">Documentation Portal</h1>
+    <h1 id="catalog-title">Documentation Portal</h1>
     <p class="chirpui-text-muted chirpui-font-sm">Choose a documentation collection to browse.</p>
   </header>
   <p class="fura-meta">{{ page_count }} pages indexed across {{ mounts | length }} mounts.</p>
@@ -36,4 +58,5 @@ input = true
     {% end %}
   </div>
 </section>
+{% end %}
 {% end %}

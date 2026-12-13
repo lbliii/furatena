@@ -27,7 +27,7 @@ input = true
 
 {% let items = toc_items ?? (node | node_toc_items if node is defined else ()) %}
 {% let panel_title = toc_panel_title ?? (node.title if node is defined else '') %}
-{% let panel_eyebrow = toc_panel_eyebrow ?? 'Page map' %}
+{% let panel_eyebrow = toc_panel_eyebrow ?? 'On this page' %}
 
 {% if items | length > 0 %}
 {% let nested_items = build_toc_tree(items) %}

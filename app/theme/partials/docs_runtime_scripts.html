@@ -78,8 +78,13 @@
       const {toggle, sidebar} = controls();
       closeSidebar(toggle, sidebar, false);
     }
-    window.matchMedia("(min-width: 64rem)").addEventListener("change", closeSidebarBeforeSwap);
-    window.matchMedia("(min-width: 768px)").addEventListener("change", function () {
+    // A queued change on entering mobile can arrive after the first menu click.
+    // Only dismiss a mobile control when crossing back to desktop.
+    window.matchMedia("(min-width: 64rem)").addEventListener("change", function (event) {
+      if (event.matches) closeSidebarBeforeSwap();
+    });
+    window.matchMedia("(min-width: 768px)").addEventListener("change", function (event) {
+      if (!event.matches) return;
       var openMenu = document.querySelector('.chirp-theme-shell__mobile-toggle[aria-expanded="true"]');
       if (openMenu) openMenu.click();
     });
@@ -193,13 +198,16 @@
     });
 
     els.modal.addEventListener("close", function () {
+      // Native close events are queued. A newer dialog or a newly focused
+      // link already owns keyboard input when the event finally arrives.
+      if (els.modal.open) return;
       ++searchRequest;
       window.clearTimeout(searchModalSuggestTimer);
       document.body.classList.remove("search-modal-open");
       searchModalActiveIndex = -1;
       var restore = searchReturnFocus;
       searchReturnFocus = null;
-      if (restore && restore !== document.body && typeof restore.focus === "function" && document.contains(restore)) {
+      if (document.activeElement === document.body && restore && document.contains(restore)) {
         restore.focus();
       }
     });

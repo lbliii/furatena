@@ -41,7 +41,8 @@ def verify(root: Path) -> None:
     if package.read_text(encoding="utf-8") != "drift":
         raise RuntimeError("Invalid source partially updated the output")
     page.write_text(
-        original.replace("{{ mount.label }}", "{% block host_unknown %}{% end %}"), encoding="utf-8"
+        original.replace("{{ mount.label }}", "{% block host_unknown %}{% end %}", 1),
+        encoding="utf-8",
     )
     render(source, error="unknown host block")
     page.write_text(original, encoding="utf-8")

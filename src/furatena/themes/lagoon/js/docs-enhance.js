@@ -339,6 +339,156 @@
     },
   });
 
+  // Only the current reader's authorized links participate. Searching here
+  // never expands a collapsed branch or mutates the user's navigation state.
+  function sectionFinder(guide) {
+    var sheet = guide.querySelector('#reader-sections');
+    var sections = Array.from(sheet.querySelectorAll('a'));
+    var pages = Array.from(document.querySelectorAll('#docs-sidebar .chirp-theme-docs-nav a'));
+    var field = document.createElement('input');
+    field.type = 'search';
+    field.placeholder = 'Filter sections and pages here';
+    field.setAttribute('aria-label', 'Filter sections and current tree');
+    var results = document.createElement('div');
+    sheet.querySelector('h2').after(field);
+    sheet.append(results);
+    function filter() {
+      var query = field.value.toLowerCase().trim();
+      var matches = 0;
+      results.replaceChildren();
+      sections.forEach(function (link) {
+        link.hidden = query !== '' && !link.textContent.toLowerCase().includes(query);
+        if (!link.hidden) matches++;
+      });
+      if (!query) return;
+      var visited = new Set(sections.map(function (link) { return link.href; }));
+      pages.forEach(function (page) {
+        var label = page.textContent.trim();
+        if (visited.has(page.href) || !label.toLowerCase().includes(query)) return;
+        var path = [];
+        var parent = page.closest('.chirp-theme-docs-nav__section-links');
+        while (parent) {
+          var heading = parent.parentElement.querySelector(':scope > a, :scope > .chirp-theme-docs-nav__section-header .chirp-theme-docs-nav__summary-link');
+          if (heading) path.unshift(heading.textContent.trim());
+          parent = parent.parentElement.closest('.chirp-theme-docs-nav__section-links');
+        }
+        var link = document.createElement('a');
+        link.href = page.href;
+        link.textContent = label;
+        if (path.length) {
+          var trail = document.createElement('small');
+          trail.textContent = path.join(' / ');
+          link.append(trail);
+        }
+        results.append(link);
+        visited.add(page.href);
+        matches++;
+      });
+      if (!matches) results.textContent = 'No matches here. Search the catalog for other pages.';
+    }
+    field.addEventListener('input', filter);
+    field.autofocus = true;
+    sheet.addEventListener('beforetoggle', function (event) {
+      if (event.newState === 'open') {
+        field.value = '';
+        filter();
+      }
+    });
+  }
+
+  function pageConnections(guide, article) {
+    var outgoing = guide.querySelector('[data-reader-outgoing]');
+    var seen = new Set();
+    article.querySelectorAll('.chirp-theme-docs-layout__content a[href]').forEach(function (ref) {
+      if (ref.origin !== location.origin || ref.pathname === location.pathname ||
+          seen.has(ref.pathname) || !ref.textContent.trim()) return;
+      var link = document.createElement('a');
+      link.href = ref.href;
+      link.textContent = ref.textContent.trim();
+      outgoing.append(link);
+      seen.add(ref.pathname);
+    });
+    outgoing.hidden = seen.size === 0;
+  }
+
+  // Use the same Markdown sidecars for live, frozen and prefixed static
+  // pages. Never treat a sign-in page or a redirect as document content.
+  async function readMarkdown(page, signal) {
+    var url = new URL(page, location.href);
+    url.pathname = url.pathname.replace(/\/?$/, '/index.md');
+    url.search = url.hash = '';
+    var response = await fetch(url, { mode: 'same-origin', redirect: 'error', signal: signal });
+    if (!response.ok || /html/i.test(response.headers.get('Content-Type') || '')) {
+      throw new Error('Markdown unavailable');
+    }
+    return response.text();
+  }
+
+  function previewMarkdown(guide) {
+    var sheet = guide.querySelector('#reader-formats');
+    var preview = sheet.querySelector('pre');
+    var print = sheet.querySelector('[data-reader-print]');
+    print.hidden = false;
+    print.addEventListener('click', function () {
+      sheet.hidePopover();
+      window.print();
+    });
+    var request;
+    sheet.addEventListener('toggle', async function (event) {
+      if (request) request.abort();
+      if (event.newState !== 'open') return;
+      request = new AbortController();
+      preview.hidden = false;
+      preview.textContent = 'Loading Markdown…';
+      try {
+        preview.textContent = await readMarkdown(location.href, request.signal);
+      } catch (error) {
+        if (error.name !== 'AbortError') preview.textContent = 'Preview unavailable. Use Open Markdown to retry.';
+      }
+    });
+  }
+
+  function restoreReaderLink() {
+    var resume = document.querySelector('[data-reader-resume]');
+    if (resume && document.referrer) {
+      var previous = new URL(document.referrer);
+      var base = location.pathname.replace(/portal\/?$/, '');
+      if (previous.origin === location.origin && previous.pathname.startsWith(base + 'docs/') &&
+          !previous.pathname.includes('/_') && previous.pathname.endsWith('/')) {
+        resume.href = previous.pathname;
+        resume.hidden = false;
+      }
+    }
+  }
+
+  window.addEventListener('pageshow', restoreReaderLink);
+
+  function enhanceReader() {
+    restoreReaderLink();
+    var guide = document.querySelector('.lagoon-guide');
+    var article = document.querySelector('#page-content .chirp-theme-docs-layout__article-slot');
+    if (!guide || !article || guide.dataset.ready) return;
+    guide.dataset.ready = 'true';
+    var words = article.textContent.trim().split(/\s+/).length;
+    var time = document.querySelector('[data-reader-time]');
+    if (time) time.textContent = Math.ceil(words / 220) + ' min read';
+    var focus = guide.querySelector('[data-reader-focus]');
+    focus.hidden = false;
+    focus.addEventListener('click', function () {
+      var active = focus.getAttribute('aria-pressed') !== 'true';
+      focus.setAttribute('aria-pressed', String(active));
+      focus.title = active ? 'Show navigation' : 'Focus mode';
+      focus.setAttribute('aria-label', focus.title);
+    });
+    sectionFinder(guide);
+    previewMarkdown(guide);
+    guide.querySelector('#reader-links').addEventListener('beforetoggle', function (event) {
+      if (event.newState === 'open') pageConnections(guide, article);
+    }, { once: true });
+  }
+
+  register('lagoon-reader', { enhance: enhanceReader });
+
   register('toc', {
     enhance: function (root) {
       if (window.FuraDocsTOC) {
