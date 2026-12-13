@@ -698,7 +698,7 @@ def search_hit_url(hit: HybridHit, index: EmbeddingIndex | None = None) -> str:
             return chunk.url
         if hit.chunk_id and "#" in hit.chunk_id:
             anchor = hit.chunk_id.rsplit("#", 1)[1]
-            if anchor and anchor != "summary":
+            if anchor and anchor not in {"summary", "body"}:
                 base = chunk.url if chunk.url.endswith("/") else f"{chunk.url}/"
                 return f"{base.rstrip('/')}#{anchor}"
         return chunk.url

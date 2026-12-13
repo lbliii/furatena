@@ -30,6 +30,7 @@ input = true
 {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
 <div class="lagoon-bar">{% block host_gilded_nav %}{% end %}</div>
 {% end %}
+{% block host_docs_mobile_nav %}{% end %}
 <div class="chirp-theme-docs-layout chirp-theme-docs-layout--with-toc{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('search') }}">
   {% block host_search_catalog_sidebar %}{% end %}
 
@@ -46,7 +47,6 @@ input = true
   {% end %}
 </div>
 
-{% block host_docs_mobile_nav %}{% end %}
 {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
 {% block host_gilded_footer %}{% end %}
 {% end %}
