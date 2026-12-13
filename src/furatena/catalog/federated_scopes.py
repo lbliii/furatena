@@ -242,6 +242,7 @@ def scoped_search(
     include_eol: bool = False,
 ) -> ScopedResult:
     """Rank within each selected index, then apply the global limit after merging."""
+    from furatena.catalog.registry import _search_pinned_shards
     from furatena.catalog.semantic import (
         HybridHit,
         HybridSearchResult,
@@ -265,7 +266,8 @@ def scoped_search(
     for item in sources:
         if query and item.shard:
             try:
-                remote_hits = catalog._search_pinned_shards(
+                remote_hits = _search_pinned_shards(
+                    catalog,
                     query,
                     {item.mount: item.shard},
                     item.edition,

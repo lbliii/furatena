@@ -415,6 +415,98 @@ def load_mounts(config_path: Path, *, repo_root: Path) -> tuple[MountConfig, ...
     return tuple(mounts)
 
 
+def _search_pinned_shards(
+    catalog: CatalogRegistry,
+    query: str,
+    scoped_shards: dict[str, Any],
+    target_edition: str,
+    *,
+    limit: int,
+    subject: AccessSubject | None,
+    include_private: bool,
+    section: str | None,
+    tag: str | None,
+    lang: str | None,
+    url_prefix: str | None,
+    status: str | None,
+    include_preview: bool,
+    include_eol: bool,
+) -> tuple[FederatedCatalogSearchHit, ...]:
+    """Use the same verified descriptors for search, materialization and authorization."""
+    if catalog.remote_shards is None:
+        return ()
+    exact_search = getattr(catalog.remote_shards, "_search_generations", None)
+    if callable(exact_search):
+        result = exact_search(
+            query,
+            shards=tuple(scoped_shards.values()),
+            limit=max(limit * 2, 16),
+            status=status,
+            include_preview=include_preview,
+            include_eol=include_eol,
+        )
+    else:
+        result = catalog.remote_shards.search(
+            query,
+            mounts=set(scoped_shards),
+            edition=target_edition,
+            limit=max(limit * 2, 16),
+            status=status,
+            include_preview=include_preview,
+            include_eol=include_eol,
+        )
+    hits: list[FederatedCatalogSearchHit] = []
+    for hit in result.hits:
+        shard = scoped_shards.get(hit.mount)
+        if shard is None or getattr(shard, "fingerprint", None) != hit.shard_fingerprint:
+            continue
+        if hit.node_id not in shard.public_node_ids:
+            continue
+        mount_configs = getattr(catalog, "_mount_by_id", None)
+        if isinstance(mount_configs, Mapping):
+            mount_config = mount_configs.get(hit.mount)
+            if mount_config is None:
+                continue
+            remote_catalog = catalog._build_remote_generation_shard(
+                mount_config,
+                shard,
+                route_edition=hit.edition,
+                admission_edition=target_edition,
+            )
+            _mount_id, _edition_id, slug = hit.node_id.split(":", 2)
+            node = remote_catalog.get_by_slug("" if slug == "index" else slug)
+        else:
+            node = catalog.get_by_node_id(hit.node_id)
+        if node is None or node.mount != hit.mount or node.edition != hit.edition:
+            continue
+        if not include_private and not catalog.can_access_node(
+            node,
+            subject,
+            permission=AccessPermission.SEARCH,
+        ):
+            continue
+        if section is not None and node.section != section:
+            continue
+        if tag is not None and tag not in node.tags:
+            continue
+        if lang is not None and node.lang != lang:
+            continue
+        if url_prefix is not None and not node.url.startswith(url_prefix):
+            continue
+        hits.append(
+            FederatedCatalogSearchHit(
+                node=node,
+                score=hit.score,
+                snippet=hit.snippet,
+                keyword_score=hit.keyword_score,
+                tfidf_score=hit.tfidf_score,
+            )
+        )
+        if len(hits) >= limit:
+            break
+    return tuple(hits)
+
+
 class CatalogRegistry:
     """Federated documentation graph composed of per-mount catalog shards."""
 
@@ -2544,7 +2636,8 @@ class CatalogRegistry:
                 scoped_shards[mount_id] = shard
         if not scoped_shards:
             return ()
-        return self._search_pinned_shards(
+        return _search_pinned_shards(
+            self,
             query,
             scoped_shards,
             target_edition,
@@ -2559,97 +2652,6 @@ class CatalogRegistry:
             include_preview=include_preview,
             include_eol=include_eol,
         )
-
-    def _search_pinned_shards(
-        self,
-        query: str,
-        scoped_shards: dict[str, Any],
-        target_edition: str,
-        *,
-        limit: int,
-        subject: AccessSubject | None,
-        include_private: bool,
-        section: str | None,
-        tag: str | None,
-        lang: str | None,
-        url_prefix: str | None,
-        status: str | None,
-        include_preview: bool,
-        include_eol: bool,
-    ) -> tuple[FederatedCatalogSearchHit, ...]:
-        """Use the same verified descriptors for search, materialization and authorization."""
-        if self.remote_shards is None:
-            return ()
-        exact_search = getattr(self.remote_shards, "_search_generations", None)
-        if callable(exact_search):
-            result = exact_search(
-                query,
-                shards=tuple(scoped_shards.values()),
-                limit=max(limit * 2, 16),
-                status=status,
-                include_preview=include_preview,
-                include_eol=include_eol,
-            )
-        else:
-            result = self.remote_shards.search(
-                query,
-                mounts=set(scoped_shards),
-                edition=target_edition,
-                limit=max(limit * 2, 16),
-                status=status,
-                include_preview=include_preview,
-                include_eol=include_eol,
-            )
-        hits: list[FederatedCatalogSearchHit] = []
-        for hit in result.hits:
-            shard = scoped_shards.get(hit.mount)
-            if shard is None or getattr(shard, "fingerprint", None) != hit.shard_fingerprint:
-                continue
-            if hit.node_id not in shard.public_node_ids:
-                continue
-            mount_configs = getattr(self, "_mount_by_id", None)
-            if isinstance(mount_configs, Mapping):
-                mount_config = mount_configs.get(hit.mount)
-                if mount_config is None:
-                    continue
-                remote_catalog = self._build_remote_generation_shard(
-                    mount_config,
-                    shard,
-                    route_edition=hit.edition,
-                    admission_edition=target_edition,
-                )
-                _mount_id, _edition_id, slug = hit.node_id.split(":", 2)
-                node = remote_catalog.get_by_slug("" if slug == "index" else slug)
-            else:
-                node = self.get_by_node_id(hit.node_id)
-            if node is None or node.mount != hit.mount or node.edition != hit.edition:
-                continue
-            if not include_private and not self.can_access_node(
-                node,
-                subject,
-                permission=AccessPermission.SEARCH,
-            ):
-                continue
-            if section is not None and node.section != section:
-                continue
-            if tag is not None and tag not in node.tags:
-                continue
-            if lang is not None and node.lang != lang:
-                continue
-            if url_prefix is not None and not node.url.startswith(url_prefix):
-                continue
-            hits.append(
-                FederatedCatalogSearchHit(
-                    node=node,
-                    score=hit.score,
-                    snippet=hit.snippet,
-                    keyword_score=hit.keyword_score,
-                    tfidf_score=hit.tfidf_score,
-                )
-            )
-            if len(hits) >= limit:
-                break
-        return tuple(hits)
 
     def _remote_mount_ids(self) -> set[str]:
         return {mount.id for mount in self.mounts if mount.source.provider == "remote-shard"}
