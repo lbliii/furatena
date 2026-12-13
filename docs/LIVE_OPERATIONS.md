@@ -1,7 +1,6 @@
 # Live SLOs and no-SSH operations
 
-The official Railway demo is operated from public HTTP contracts, immutable
-image/content receipts, Railway's control plane, and GitHub Actions evidence.
+The official Railway demo is operated from public HTTP contracts, build and catalog receipts, Railway's control plane, and GitHub Actions evidence.
 Routine diagnosis and recovery never require a shell in the running container.
 
 ## Objectives and alert thresholds
@@ -16,12 +15,23 @@ threshold that fails one scheduled run are:
 | Representative-HTML latency | p95 at most 1,000 ms | sampled p95 exceeds 1,000 ms |
 | Catalog freshness | 100% fresh observations | `/catalog/freshness.json` is not `ok=true`, `status=fresh` |
 | Complete bulk-artifact verification | 100% | any required artifact is absent, truncated, malformed, or inconsistent |
-| Runtime identity | 100% exact private-image identity | distribution or exact `sha256:` digest is absent |
-| Content identity | 100% active managed-content identity | active generation or exact resolved Git commit is absent |
+| Runtime identity | Exact Git build | The Git commit baked into the build differs from the Railway deployment commit or either is missing |
+| Content identity | Exact bundled catalog | The embedded revision differs from the build or the downloaded catalog fails its SHA-256 check |
+
+The production and staging services use the `railway-git-embedded` profile.
+The Docker build records the full Git revision and the SHA-256 of the frozen
+public catalog outside the writable volume. The probe compares that revision
+with the runtime commit and hashes the response bytes from `/catalog.json`.
+A Git revision identifies source. It does not attest an OCI image digest.
+The separate private-image template uses `--identity-profile private-image-managed`
+to require an exact image digest, active generation and resolved Git commit.
+The operator selects the profile. Missing evidence never switches profiles.
 
 The GitHub evidence monitor runs every six hours. Each run retains an immutable
 JSON receipt for 30 days and opens or updates one operational-alert issue after
 any failed gate. A later passing run closes the alert with its recovery receipt.
+Use the default origin for production recovery. Runs with an origin override
+preserve evidence without changing the production alert.
 The committed schedule bounds repository CI cost and supplies audit evidence;
 it is not a low-latency uptime service. Use a dedicated five-minute external
 probe before offering a contractual availability or response-time SLA.
@@ -45,7 +55,7 @@ python scripts/verify-live-artifacts.py "$ORIGIN"
 
 ## Ownership, response, and communication
 
-The maintainer who promoted the active stable digest owns the initial response.
+The maintainer who deployed the current release owns the initial response.
 The repository owner is the escalation owner when that maintainer is unavailable
 or the failure crosses Railway, GHCR, DNS, or GitHub boundaries.
 
@@ -70,7 +80,7 @@ as planned maintenance; do not delete them or silently remove them from the
 
 ## Safe alert and evidence payloads
 
-An alert names only the service, exact image digest, active content revision,
+An alert names only the service, runtime commit or image digest, active content revision,
 content fingerprint, failed check, remediation, and immutable workflow receipt.
 Those identifiers are sufficient to select a rollback target. Alerts and
 receipts must not contain request authorization, registry credentials, refresh
@@ -95,15 +105,20 @@ curl --fail --silent "$ORIGIN/healthz"
 curl --fail --silent "$ORIGIN/readyz"
 curl --fail --silent "$ORIGIN/catalog/freshness.json"
 curl --fail --silent "$ORIGIN/meta.json"
-curl --fail --silent "$ORIGIN/_fura/content/status"
+curl --fail --silent "$ORIGIN/catalog.json" | shasum -a 256
 railway deployment list --service furatena --environment production --json
 railway logs --service furatena --environment production --json
 ```
 
-`/meta.json` joins the private-image digest, commercial image version/channel,
-source commit, server dependency versions, active content generation and Git
-commit, and frozen fingerprint. The content status route never returns refresh
-tokens or registry credentials.
+For Git deployments, compare the successful Railway deployment commit with
+`build.git_sha`, both commits under `build.railway` and `build.content.resolved_ref`
+in `/meta.json`. Compare the downloaded checksum with `build.content.catalog_sha256`.
+A mismatch calls for restoring the known-good deployment as a unit and repeating
+the probe. The frozen fingerprint identifies catalog structure, so it cannot
+replace the byte comparison.
+
+Independent image and content rollback instructions below apply to the
+private-image template. Only managed content exposes `/_fura/content/status`.
 
 For every incident, preserve the failed monitor receipt, alert timestamps,
 Railway deployment ID/state, relevant redacted logs and metrics, active and

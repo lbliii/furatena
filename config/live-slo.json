@@ -10,8 +10,7 @@
     "home_p95_milliseconds": 1000,
     "freshness_status": "fresh",
     "artifact_integrity_percent": 100.0,
-    "private_image_identity": true,
-    "managed_content_identity": true
+    "identity_profile": "railway-git-embedded"
   },
   "service_level": {
     "window_days": 30,

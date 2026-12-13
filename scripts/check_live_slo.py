@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import statistics
 import subprocess
 import sys
@@ -54,16 +55,104 @@ def _percentile(values: list[float], quantile: float) -> float:
     return ordered[rank]
 
 
-def _normalize_artifact_result(value: Any) -> dict[str, int] | None:
+def _normalize_artifact_result(value: Any) -> dict[str, int | str] | None:
     if not isinstance(value, dict):
         return None
-    result: dict[str, int] = {}
+    result: dict[str, int | str] = {}
     for field in ARTIFACT_RESULT_FIELDS:
         field_value = value.get(field)
         if type(field_value) is not int or field_value < 0:
             return None
         result[field] = field_value
+    digest = value.get("catalog_sha256")
+    if isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest):
+        result["catalog_sha256"] = digest
     return result
+
+
+def _identity_alerts(
+    objectives: dict[str, Any], build: dict[str, Any], artifact: dict[str, Any]
+) -> list[tuple[str, str, str]]:
+    """Choose required evidence from operator policy, never the probed response."""
+    profile = objectives.get("identity_profile")
+    if (
+        profile is None
+        and objectives.get("private_image_identity")
+        and objectives.get("managed_content_identity")
+    ):
+        profile = "private-image-managed"
+    content = build.get("content")
+    content = content if isinstance(content, dict) else {}
+    alerts = []
+    if profile == "railway-git-embedded":
+        receipt = build.get("railway")
+        commit = build.get("git_sha")
+        valid_commit = isinstance(commit, str) and re.fullmatch("[0-9a-f]{40}", commit)
+        if not (
+            build.get("distribution") == "source"
+            and valid_commit
+            and isinstance(receipt, dict)
+            and receipt.get("build_commit") == commit == receipt.get("deployment_commit")
+        ):
+            alerts.append(
+                (
+                    "image_identity",
+                    "The baked Git revision and Railway deployment commit are missing or disagree",
+                    "Compare the selected Railway commit to the build receipt and redeploy the intended Git revision.",
+                )
+            )
+        digest = artifact.get("catalog_sha256")
+        if not (
+            valid_commit
+            and content.get("status") == "embedded"
+            and content.get("generation") is None
+            and content.get("resolved_ref") == commit
+            and digest
+            and content.get("catalog_sha256") == digest
+        ):
+            alerts.append(
+                (
+                    "content_identity",
+                    "The served catalog does not match the embedded build receipt",
+                    "Check the catalog download and deploy the app and frozen docs together from the intended commit.",
+                )
+            )
+    elif profile == "private-image-managed":
+        image = build.get("image")
+        if not (
+            build.get("distribution") == "private-image"
+            and isinstance(image, dict)
+            and re.fullmatch("sha256:[0-9a-f]{64}", str(image.get("digest")))
+        ):
+            alerts.append(
+                (
+                    "image_identity",
+                    "/meta.json does not prove an exact private-image digest",
+                    "Select a promoted private-image digest and set the matching runtime identity variables before redeploying.",
+                )
+            )
+        if not (
+            content.get("status") == "active"
+            and isinstance(content.get("generation"), str)
+            and content["generation"].strip()
+            and re.fullmatch("[0-9a-f]{40}", str(content.get("resolved_ref")))
+        ):
+            alerts.append(
+                (
+                    "content_identity",
+                    "/meta.json does not prove an active managed-content generation",
+                    "Restore the last known good managed-content generation or repair and retry the content refresh.",
+                )
+            )
+    else:
+        alerts.append(
+            (
+                "identity_policy",
+                "Unknown deployment identity profile",
+                "Restore the reviewed identity profile in the monitor policy.",
+            )
+        )
+    return alerts
 
 
 def evaluate_live_slo(
@@ -177,25 +266,6 @@ def evaluate_live_slo(
         meta = {}
     build = meta.get("build") if isinstance(meta, dict) else None
     build = build if isinstance(build, dict) else {}
-    if objectives.get("private_image_identity"):
-        digest = str((build.get("image") or {}).get("digest") or "")
-        if build.get("distribution") != "private-image" or not (
-            digest.startswith("sha256:") and len(digest) == 71
-        ):
-            fail(
-                "image_identity",
-                "/meta.json does not prove an exact private-image digest",
-                "Select a promoted private-image digest and set the matching runtime identity variables before redeploying.",
-            )
-    if objectives.get("managed_content_identity"):
-        content = build.get("content") or {}
-        if content.get("status") != "active" or not content.get("resolved_ref"):
-            fail(
-                "content_identity",
-                "/meta.json does not prove an active managed-content generation",
-                "Restore the last known good managed-content generation or repair and retry the content refresh.",
-            )
-
     if artifact_verifier is None:
         verifier_timeout = max(timeout * 6, 60)
         try:
@@ -260,6 +330,8 @@ def evaluate_live_slo(
         except ARTIFACT_VERIFIER_ERRORS:
             artifact = {"error": "bulk-artifact verifier failed"}
             artifact_ok = False
+    for alert in _identity_alerts(objectives, build, artifact):
+        fail(*alert)
     artifact_integrity = 100.0 if artifact_ok else 0.0
     if artifact_integrity < float(objectives["artifact_integrity_percent"]):
         fail(
@@ -299,11 +371,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config" / "live-slo.json")
     parser.add_argument("--origin")
+    parser.add_argument(
+        "--identity-profile", choices=("railway-git-embedded", "private-image-managed")
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
     if args.origin:
         config["origin"] = args.origin
+    if args.identity_profile:
+        config["objectives"]["identity_profile"] = args.identity_profile
     report = evaluate_live_slo(config)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
