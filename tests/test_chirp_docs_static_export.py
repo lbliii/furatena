@@ -322,6 +322,15 @@ class TestFullStaticExportSmoke:
                 assert (skin / f"{finish}-{scene}.svg").is_file()
         assert (skin / "ribbon.svg").is_file()
         assert (skin / "stories.css").is_file()
+        assert (skin / "explorer.css").is_file()
+        assert (skin.parent / "js/catalog-explorer.js").is_file()
+        reader = (out / "docs/get-started/quickstart/index.html").read_text()
+        assert 'href="/furatena/catalog.json"' in reader
+        assert 'data-catalog-explorer="connections"' in reader
+        assert 'data-catalog-explorer="passages"' in reader
+        portal = (out / "portal/index.html").read_text()
+        assert 'data-catalog-explorer="map"' in portal
+        assert (out / "semantic.json").is_file()
         for mark in ("ridge", "ridge-small-dark", "ridge-small-light"):
             assert (skin / f"{mark}.svg").is_file()
         assert (skin / "ridge.svg").read_bytes() == (
