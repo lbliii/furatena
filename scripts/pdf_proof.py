@@ -362,8 +362,10 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                             label: link.textContent, footer: article.querySelectorAll('[data-fura-print-notes]').length
                         }));
                     }, {once: true})""")
-                    link.evaluate("a => location.assign(a.href)")
-                    page.wait_for_url(origin + "/docs/")
+                    destination = link.evaluate("a => a.href")
+                    assert destination == origin + "/docs/"
+                    page.goto(destination, wait_until="domcontentloaded")
+                    assert page.url == destination
                     assert page.evaluate(
                         "JSON.parse(sessionStorage.getItem('printedPageExit'))"
                     ) == (original), "full navigation retained print state in the original document"
