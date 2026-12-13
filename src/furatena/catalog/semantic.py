@@ -40,6 +40,8 @@ class HybridHit:
     keyword_score: float
     semantic_score: float
     chunk_id: str | None = None
+    anchor: str = ""
+    heading: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,6 +243,7 @@ def hybrid_search(
     keyword_hits = search_nodes(
         nodes,
         task or query,
+        profiles=getattr(catalog, "profiles", None),
         limit=limit * 2,
         documents=documents,
         status_for=node_status,
@@ -259,6 +262,8 @@ def hybrid_search(
             score=float(hit.score),
             snippet=hit.snippet,
             keyword_score=hit.score,
+            anchor=hit.anchor,
+            heading=hit.heading,
             semantic_score=0.0,
         )
 
@@ -315,8 +320,12 @@ def hybrid_search(
                 score=existing.keyword_score + sem_score,
                 snippet=existing.snippet or sem_hit.chunk.text[:240],
                 keyword_score=existing.keyword_score,
+                anchor=existing.anchor,
+                heading=existing.heading,
                 semantic_score=sem_score,
-                chunk_id=sem_hit.chunk.chunk_id,
+                chunk_id=sem_hit.chunk.chunk_id
+                if not existing.anchor or sem_hit.chunk.url.endswith("#" + existing.anchor)
+                else None,
             )
         else:
             combined[node.node_id] = HybridHit(
@@ -537,7 +546,9 @@ def _search_response(
         "results": [
             {
                 "node_id": hit.node.node_id,
-                "url": _absolute_url(base_url, hit.node.url),
+                "url": _absolute_url(
+                    base_url, f"{hit.node.url}#{hit.anchor}" if hit.anchor else hit.node.url
+                ),
                 "title": hit.node.title,
                 "snippet": hit.snippet,
                 "score": hit.score,

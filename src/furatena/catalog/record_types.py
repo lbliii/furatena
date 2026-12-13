@@ -25,6 +25,7 @@ class ProvenanceRecord(TypedDict, total=False):
 
 
 class PageRecord(TypedDict, total=False):
+    profile: str
     node_id: str
     url: str
     slug: str
@@ -155,6 +156,8 @@ class GraphQueryRecord(TypedDict, total=False):
 
 
 class SearchSectionRecord(TypedDict):
+    role: NotRequired[str]
+    role_terms: NotRequired[list[str]]
     id: str
     heading: str
     anchor: str
@@ -163,6 +166,7 @@ class SearchSectionRecord(TypedDict):
 
 
 class SearchEntryRecord(TypedDict, total=False):
+    profile: str
     node_id: str
     url: str
     title: str

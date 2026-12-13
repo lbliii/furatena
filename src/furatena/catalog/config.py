@@ -9,6 +9,7 @@ from typing import Any
 import yaml
 
 from furatena.catalog.catalog_nav import CatalogNavConfig, parse_catalog_nav
+from furatena.catalog.content_profiles import ContentProfile, parse_profiles, starters
 from furatena.catalog.i18n import DocsI18nConfig, load_i18n_config
 
 _EFFECTS_CODE = frozenset({"flat", "subtle", "glow"})
@@ -397,6 +398,7 @@ class DocsConfig:
     inventories_path: Path | None = None
     i18n: DocsI18nConfig = field(default_factory=DocsI18nConfig)
     locales_dir: Path | None = None
+    profiles: dict[str, ContentProfile] = field(default_factory=starters)
 
     @property
     def theme_dir(self) -> Path:
@@ -1225,6 +1227,7 @@ def load_docs_config(path: Path) -> DocsConfig:
 
     return DocsConfig(
         root=root,
+        profiles=parse_profiles(raw.get("profiles", {})),
         shell=str(raw.get("shell") or "shell.html"),
         views=views,
         overrides=overrides,

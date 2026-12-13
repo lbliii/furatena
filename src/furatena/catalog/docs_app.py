@@ -66,6 +66,7 @@ from furatena.catalog.conditional_response import (
     ConditionalResponseMiddleware,
 )
 from furatena.catalog.config import DocsConfig, load_docs_config
+from furatena.catalog.content_profiles import ContentProfile, studio_guidance
 from furatena.catalog.csp import GoogleFontsCSPMiddleware
 from furatena.catalog.deployment_profiles import deployment_profiles_manifest
 from furatena.catalog.dev_banner import configure_pounce_display_defaults
@@ -452,6 +453,7 @@ class DocsApp:
             catalog_nav=config.catalog,
             site_mark=config.site.mark,
             catalog_identity=config.identity.to_meta(),
+            profiles=config.profiles,
             state_root=self.roots.state / "source-sync-state",
             remote_shards=remote_shards,
         )
@@ -1585,6 +1587,8 @@ class DocsApp:
         saved: bool = False,
         review_receipt: Any | None = None,
     ) -> dict[str, Any]:
+        fresh = node is None and source_text is None
+        selected = self.config.profiles.get(request.query.get("profile") or "") if fresh else None
         if node is not None:
             ctx = self._page_context(node, request=request)
             read_result, current_source = author_read_source(
@@ -1608,7 +1612,9 @@ class DocsApp:
             slug = (create_slug or (request.query.get("slug") or "")).strip().strip("/")
             page_title = title or _title_from_slug(slug)
             source_text = (
-                source_text if source_text is not None else _compose_draft_source(slug, page_title)
+                source_text
+                if source_text is not None
+                else _compose_draft_source(slug, page_title, profile=selected)
             )
             ctx = {
                 **self._site_context(),
@@ -1648,6 +1654,8 @@ class DocsApp:
                 "catalog_subtitle": page_title,
                 "author_studio": {
                     "mode": mode,
+                    "profile_choices": tuple(self.config.profiles) if fresh else (),
+                    "guidance": studio_guidance(self.config.profiles, source_text or ""),
                     "slug": slug,
                     "title": page_title,
                     "source_text": source_text or "",
@@ -2248,16 +2256,19 @@ def _title_from_slug(slug: str) -> str:
     return leaf.replace("-", " ").replace("_", " ").title()
 
 
-def _compose_draft_source(slug: str, title: str | None = None) -> str:
+def _compose_draft_source(
+    slug: str, title: str | None = None, *, profile: ContentProfile | None = None
+) -> str:
     page_title = title or _title_from_slug(slug)
     meta = {
         "title": page_title,
+        **({"profile": profile.name} if profile else {}),
         "draft": True,
         "visibility": "draft",
         "updated_at": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
     }
     front = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True).strip()
-    return f"---\n{front}\n---\n\n# {page_title}\n"
+    return f"---\n{front}\n---\n\n# {page_title}\n" + (profile.outline() if profile else "")
 
 
 def _draft_source_text(source_text: str, *, slug: str, title: str | None = None) -> str:

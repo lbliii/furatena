@@ -187,6 +187,7 @@
         "mount": { "type": "string" },
         "edition": { "type": "string" },
         "section_root": { "type": "boolean" },
+        "profile": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
         "body_md": { "type": "string" },
         "body_source": { "type": "string" },
         "body_text": { "type": "string" },

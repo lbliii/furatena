@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, cast
 if TYPE_CHECKING:
     from patitas.nodes import Document
 
+    from furatena.catalog.content_profiles import ContentProfile
     from furatena.catalog.edition_projection import EditionPageResolution, EditionProjection
     from furatena.catalog.inventories import InventoryStore
     from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
@@ -531,6 +532,7 @@ class CatalogRegistry:
         catalog_nav: CatalogNavConfig | None = None,
         site_mark: str = "𐂛",
         catalog_identity: dict[str, str] | None = None,
+        profiles: dict[str, ContentProfile] | None = None,
         source_sync_state: SourceSyncStateStore | None = None,
         state_root: Path | None = None,
         remote_shards: RemoteShardMountRegistry | None = None,
@@ -543,6 +545,9 @@ class CatalogRegistry:
         self.repo_root = repo_root
         self.app_root = app_root or repo_root
         self._search_scopes = load_search_scopes(self.app_root / "search-scopes.json")
+        from furatena.catalog.content_profiles import starters
+
+        self.profiles = starters() if profiles is None else profiles
         self.rewrites_path = rewrites_path
         self.rewrite_table = load_rewrite_table(rewrites_path)
         # The same remote artifact can yield different local backlink targets.
@@ -2587,6 +2592,7 @@ class CatalogRegistry:
             query,
             limit=limit * 2,
             documents=self._local_ast_documents(),
+            profiles=self.profiles,
             status_for=lambda node: self.edition_status_for(node.mount, node.edition),
             status=status,
             include_preview=include_preview,

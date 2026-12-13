@@ -274,7 +274,8 @@ VIEW_KINDS: tuple[ViewKindSpec, ...] = (
         False,
         "Simple marketing/content page inside the app surface (extends home by default).",
         required_context=_APP_CONTEXT | frozenset({"node"}),
-        optional_context=_APP_OPTIONAL | frozenset({"node.url"}),
+        optional_context=_APP_OPTIONAL
+        | frozenset({"node.url", "node.body_md", "home_body_has_title"}),
     ),
     ViewKindSpec(
         "home",
@@ -284,7 +285,8 @@ VIEW_KINDS: tuple[ViewKindSpec, ...] = (
         False,
         "Site home — app surface with optional site nav; no docs catalog rail.",
         required_context=_APP_CONTEXT | frozenset({"node"}),
-        optional_context=_APP_OPTIONAL | frozenset({"node.url"}),
+        optional_context=_APP_OPTIONAL
+        | frozenset({"node.url", "node.body_md", "home_body_has_title"}),
     ),
     ViewKindSpec(
         "portal",

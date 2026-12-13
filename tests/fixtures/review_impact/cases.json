@@ -1,0 +1,194 @@
+{
+  "destination": {
+    "kind": "link",
+    "page": "configuration",
+    "lines": [
+      14,
+      14
+    ],
+    "edit": [
+      "/docs/reference/api/",
+      "/docs/reference/filters/"
+    ],
+    "anchor": "bytecode_cache",
+    "ir": [
+      "link:removed",
+      "link:added"
+    ],
+    "changed": [
+      "html",
+      "markdown",
+      "catalog",
+      "llms"
+    ]
+  },
+  "warning": {
+    "kind": "scope",
+    "page": "fragment",
+    "lines": [
+      18,
+      21
+    ],
+    "values": [
+      "Create the project files",
+      "Run it"
+    ],
+    "anchor": "build-and-run",
+    "ir": [
+      "directive:moved",
+      "directive:moved"
+    ],
+    "changed": [
+      "html",
+      "markdown",
+      "catalog"
+    ]
+  },
+  "command": {
+    "kind": "code",
+    "page": "installation",
+    "lines": [
+      12,
+      12
+    ],
+    "edit": [
+      "uv add kida-templates",
+      "uv add kida-templates --dev"
+    ],
+    "anchor": "install",
+    "ir": [
+      "section:changed"
+    ],
+    "changed": [
+      "html",
+      "markdown",
+      "search",
+      "catalog",
+      "llms"
+    ]
+  },
+  "inherited": {
+    "kind": "default",
+    "page": "installation",
+    "values": [
+      "guides",
+      "operations"
+    ],
+    "origin": "DocCatalog.identity_meta.site",
+    "anchor": "unknown",
+    "ir": [],
+    "changed": [
+      "search",
+      "catalog"
+    ]
+  },
+  "title": {
+    "kind": "title",
+    "page": "installation",
+    "lines": [
+      2,
+      2
+    ],
+    "edit": [
+      "title: Installation",
+      "title: Install Kida with uv"
+    ],
+    "anchor": "unknown",
+    "ir": [],
+    "changed": [
+      "html",
+      "markdown",
+      "search",
+      "catalog",
+      "llms"
+    ]
+  },
+  "reflow": {
+    "kind": "reflow",
+    "page": "configuration",
+    "lines": [
+      8,
+      8
+    ],
+    "edit": [
+      "files. Pair\nit with",
+      "files.\nPair it with"
+    ],
+    "anchor": "bytecode_cache",
+    "ir": [],
+    "changed": [
+      "html",
+      "markdown",
+      "catalog"
+    ]
+  },
+  "edition": {
+    "kind": "edition",
+    "page": "configuration",
+    "values": [
+      "1.0.0",
+      "latest"
+    ],
+    "origin": "catalog edition",
+    "anchor": "unknown",
+    "ir": [],
+    "changed": [
+      "search",
+      "catalog",
+      "llms"
+    ]
+  },
+  "visibility": {
+    "kind": "visibility",
+    "page": "installation",
+    "lines": [
+      3,
+      4
+    ],
+    "edit": [
+      "description: Install Kida using pip, uv, or from source",
+      "description: Install Kida using pip, uv, or from source\nvisibility: private"
+    ],
+    "anchor": "unknown",
+    "ir": [
+      "section:removed",
+      "heading:removed",
+      "directive:removed",
+      "directive:removed"
+    ],
+    "changed": [
+      "html",
+      "markdown",
+      "search",
+      "catalog",
+      "llms"
+    ],
+    "values": [
+      "public",
+      "unknown"
+    ]
+  },
+  "prose": {
+    "kind": "prose",
+    "page": "configuration",
+    "lines": [
+      11,
+      11
+    ],
+    "edit": [
+      "A missing manifest entry",
+      "An absent manifest entry"
+    ],
+    "anchor": "bytecode_cache",
+    "ir": [
+      "section:changed"
+    ],
+    "changed": [
+      "html",
+      "markdown",
+      "search",
+      "catalog",
+      "llms"
+    ]
+  }
+}

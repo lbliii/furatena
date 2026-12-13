@@ -37,6 +37,7 @@ def _run_query(args: argparse.Namespace) -> None:
         rewrites_path=config.rewrites_path,
         inventories_path=config.inventories_path,
         catalog_identity=config.identity.to_meta(),
+        profiles=config.profiles,
         autodoc=not args.no_autodoc,
         autodoc_config=autodoc_config,
     )

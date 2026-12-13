@@ -171,11 +171,17 @@ def _config_surfaces() -> list[PublicSurface]:
         for item in fields(config_type):
             if not prefix and item.name == "root":
                 continue
+            # A profile name is a mapping key. The resolved starters are
+            # runtime defaults, not serialized configuration examples.
+            if prefix == ("profiles[]",) and item.name == "name":
+                continue
             name = _config_name(item.name)
             path = (*prefix, name)
             dotted = ".".join(path)
             required = item.default is MISSING and item.default_factory is MISSING
-            if item.default is not MISSING:
+            if dotted == "profiles":
+                default = {}
+            elif item.default is not MISSING:
                 default = _jsonable(item.default)
             elif item.default_factory is not MISSING:
                 try:
@@ -193,10 +199,20 @@ def _config_surfaces() -> list[PublicSurface]:
                     contract={
                         "type": str(item.type),
                         "default": default,
-                        "required": required,
+                        "required": required and dotted != "profiles[].sections",
                     },
                 )
             )
+            if dotted == "profiles":
+                surfaces.append(
+                    PublicSurface(
+                        kind="config_field",
+                        name="profiles[].extends",
+                        implementation="furatena.catalog.content_profiles:parse_profiles",
+                        aliases=("profiles[].extends",),
+                        contract={"type": "str", "default": None, "required": False},
+                    )
+                )
             for nested_type, collection in nested_types(hints.get(item.name, item.type)):
                 nested_prefix = (*prefix, f"{name}[]" if collection else name)
                 walk(nested_type, nested_prefix)

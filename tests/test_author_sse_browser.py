@@ -1018,6 +1018,42 @@ async def test_author_truth_and_confirmation_remain_usable_without_javascript(
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
+async def test_studio_profile_outline_and_saved_guidance(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context(viewport={"width": 390, "height": 844})
+    page = await context.new_page()
+    page.set_default_timeout(10000)
+    target = page_path.parent / "profiled.md"
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?new=1&slug=docs/profiled&title=Profiled")
+        await page.get_by_label("Content profile").select_option("reference")
+        await page.get_by_role("button", name="Start fresh").click()
+        panel = page.locator('[data-content-profile="reference"]')
+        await panel.wait_for()
+        assert not target.exists()
+        source = page.locator("#author-studio-source")
+        outline = await source.input_value()
+        assert "profile: reference" in outline and "## Syntax" in outline
+        assert "Add content under Syntax" in await panel.inner_text()
+        assert await page.evaluate("document.documentElement.scrollWidth") <= 390
+        await source.fill(outline.replace("## Syntax", "## Syntax\n\nUse the command."))
+        await _submit_studio(page, button_name="Create draft")
+        assert "Outline complete" in await panel.inner_text()
+        assert "profile: reference" in target.read_text()
+        assert "visibility: draft" in target.read_text()
+        await source.fill(outline.replace("## Syntax", "## Other"))
+        await _submit_studio(page, button_name="Save source")
+        await panel.get_by_text("Add a Syntax section").wait_for()
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 async def test_author_studio_save_and_create_refresh_preview(
     browser: Browser,
     author_server: tuple[str, Path],

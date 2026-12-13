@@ -15,7 +15,14 @@ from furatena.catalog.access import (
 )
 from furatena.catalog.content_ir import content_ir_record
 from furatena.catalog.graph_schema import graph_node_records
-from furatena.catalog.patitas_bridge import excerpt_text, llm_text, plain_text, section_texts
+from furatena.catalog.patitas_bridge import (
+    excerpt_text,
+    intro_titles,
+    llm_text,
+    plain_text,
+    search_excerpt,
+    section_texts,
+)
 from furatena.catalog.record_types import (
     CatalogGraphRecord,
     EdgeRecord,
@@ -32,6 +39,7 @@ from furatena.catalog.text import sections_record
 if TYPE_CHECKING:
     from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.loader import DocCatalog
+    from furatena.catalog.registry import CatalogRegistry
 
 
 class CatalogExport(Protocol):
@@ -182,6 +190,8 @@ def _page_record(
         "backlinks": backlinks,
     }
     if schema_version >= 3:
+        if isinstance(node.meta.get("profile"), str):
+            record["profile"] = node.meta["profile"]
         record["content_format"] = node.content_format
         record["source_kind"] = "generated" if source_kind != "markdown" else "filesystem"
     content = content_ir_record(node.content_ir, schema_version=schema_version)
@@ -246,7 +256,7 @@ def _string_or_none(value: Any) -> str | None:
     return str(value)
 
 
-def _last_indexed_at(catalog: CatalogExport | DocCatalog, node) -> str | None:
+def _last_indexed_at(catalog: CatalogExport | DocCatalog | CatalogRegistry, node) -> str | None:
     epoch = os.environ.get("SOURCE_DATE_EPOCH")
     if epoch is not None and node.meta.get("source_provider") == "filesystem":
         from furatena.catalog.exceptions import CatalogConfigError
@@ -275,7 +285,7 @@ def _last_indexed_at(catalog: CatalogExport | DocCatalog, node) -> str | None:
 
 
 def _provenance_record(
-    catalog: CatalogExport | DocCatalog,
+    catalog: CatalogExport | DocCatalog | CatalogRegistry,
     node,
     *,
     source_kind: Any,
@@ -310,7 +320,7 @@ def _provenance_record(
 
 
 def provenance_record(
-    catalog: CatalogExport | DocCatalog,
+    catalog: CatalogExport | DocCatalog | CatalogRegistry,
     node: Any,
 ) -> ProvenanceRecord:
     """Return the shared provenance shape used by retrieval surfaces."""
@@ -382,7 +392,7 @@ def meta_json(
 
 
 def _api_agent_operation(
-    catalog: CatalogExport | DocCatalog,
+    catalog: CatalogExport | DocCatalog | CatalogRegistry,
     node: Any,
     *,
     base_url: str = "",
@@ -657,7 +667,7 @@ def llms_full_txt(
 
 
 def search_json(
-    catalog: DocCatalog,
+    catalog: DocCatalog | CatalogRegistry,
     *,
     base_url: str = "",
     include_private: bool = False,
@@ -667,6 +677,13 @@ def search_json(
     include_eol: bool = False,
 ) -> SearchIndexRecord:
     """Machine-readable search index for tools and agents."""
+    from patitas.nodes import Document
+
+    from furatena.catalog.content_profiles import search_rules, starters
+
+    profiles = getattr(catalog, "profiles", None)
+    if profiles is None:
+        profiles = starters()
     entries: list[SearchEntryRecord] = []
     sections: set[str] = set()
     tags: set[str] = set()
@@ -698,32 +715,55 @@ def search_json(
         document = None
         if isinstance(documents, dict):
             document = documents.get(node.node_id) or documents.get(node.slug)
+        # HTML and RST adapters store ContentIR in the native document slot.
+        if not isinstance(document, Document):
+            document = None
         body_text = (
             node.body_text.strip()
             or plain_text(node, document, source=node.body_md)
             or node.description
         )
         blocks: list[SearchSectionRecord] = []
+        intro = intro_titles(document, node.body_md)
+        compact: dict[str, str] = {}
+        if (
+            document is not None
+            and node.content_ir
+            and node.content_ir.directives
+            and any(len(section.text) > 500 for section in node.sections)
+        ):
+            compact = {
+                anchor: body
+                for anchor, _, body in section_texts(
+                    document, source=node.body_md, content_ir=node.content_ir, max_chars=500
+                )
+            }
         if node.sections:
             for section in node.sections:
                 blocks.append(
                     {
                         "id": section.id,
                         "heading": section.heading,
-                        "anchor": section.id,
+                        "anchor": section.id if section.heading else "",
                         "depth": section.depth,
-                        "body": section.text[:500],
+                        "body": (
+                            compact.get(section.id, section.text[:500])
+                            if section.heading
+                            else search_excerpt(section.text, intro, 500)
+                        ),
                     }
                 )
         elif document is not None:
-            for anchor, heading, section_body in section_texts(document, source=node.body_md):
+            for anchor, heading, section_body in section_texts(
+                document, source=node.body_md, max_chars=500
+            ):
                 blocks.append(
                     {
                         "id": anchor,
                         "heading": heading,
                         "anchor": anchor,
                         "depth": 2,
-                        "body": section_body[:500],
+                        "body": section_body,
                     }
                 )
         if not blocks:
@@ -748,7 +788,7 @@ def search_json(
             "title": node.title,
             "description": node.description,
             "section": node.section,
-            "snippet": body_text[:240],
+            "snippet": search_excerpt(body_text, intro, 240),
             "mount": node.mount,
             "edition": node.edition,
             "edition_status": _edition_status(catalog, node),
@@ -762,6 +802,13 @@ def search_json(
         if api_agent_operation is not None:
             entry["api_operation"] = api_agent_operation
         if blocks:
+            rules = search_rules(node, profiles)
+            for block in blocks:
+                rule = rules.get(block["anchor"])
+                if rule:
+                    entry["profile"] = node.meta["profile"]
+                    block["role"] = rule.role
+                    block["role_terms"] = list(rule.terms)
             entry["sections"] = blocks
         entries.append(entry)
 
@@ -780,7 +827,7 @@ def search_json(
 
 
 def search_json_for_query(
-    catalog: DocCatalog,
+    catalog: DocCatalog | CatalogRegistry,
     query: str,
     *,
     base_url: str = "",
@@ -815,6 +862,7 @@ def search_json_for_query(
             ),
             query,
             limit=limit,
+            profiles=getattr(catalog, "profiles", None),
             documents=catalog.ast_documents()
             if hasattr(catalog, "ast_documents")
             else getattr(catalog, "_ast_documents", None),
@@ -837,7 +885,7 @@ def _query_entries(
         "results": [
             {
                 "node_id": hit.node.node_id,
-                "url": _absolute_url(base_url, hit.node.url),
+                "url": _absolute_url(base_url, hit.url),
                 "title": hit.node.title,
                 "description": hit.node.description,
                 "section": hit.node.section,

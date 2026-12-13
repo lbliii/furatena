@@ -177,7 +177,7 @@ def _run_public_inspection(
         raise SystemExit(int(result.exit_code))
 
 
-def _run_author(args: argparse.Namespace) -> None:
+def _run_author(args: argparse.Namespace) -> CommandResult | None:
     _ensure_pythonpath()
     sys.path.insert(0, str(_app_root(args)))
     from furatena.catalog.access import AccessSubject
@@ -203,6 +203,37 @@ def _run_author(args: argparse.Namespace) -> None:
         roles=["admin"],
     )
     store = FilesystemAuthorMutationStore()
+
+    if command == "profiles":
+        from furatena.catalog.content_profiles import profile_report
+        from furatena.catalog.lifecycle import lifecycle_records
+        from furatena.catalog.registry import CatalogRegistry
+
+        registry = CatalogRegistry(
+            mounts, repo_root=repo, app_root=app_root, autodoc=False, profiles=config.profiles
+        )
+        records, errors = lifecycle_records(registry)
+        report = profile_report(config.profiles, records)
+        summary = f"{report['conforming']} conforming / {report['profiled']} profiled / {report['total']} source pages"
+        lines = [summary]
+        for profile in config.profiles.values():
+            labels = ", ".join(s.label + ("*" if s.required else "") for s in profile.sections)
+            lines.append(f"{profile.name} ({profile.severity})  {labels}")
+        lines.append("* Required section")
+        for page in report["pages"]:
+            for finding in page["findings"]:
+                lines.append(
+                    f"{page['mount']}/{page['source']}  {page['profile']}  {finding['message']}"
+                )
+        return CommandResult(
+            command=command_name(args),
+            ok=not errors,
+            exit_code=ExitCode.SOURCE_ERROR if errors else ExitCode.SUCCESS,
+            summary=summary,
+            data=report,
+            diagnostics=tuple(Diagnostic(severity="error", message=e) for e in errors),
+            terminal_lines=tuple([*lines, *errors]),
+        )
 
     if command == "inspect-public":
         _run_public_inspection(
@@ -240,12 +271,20 @@ def _run_author(args: argparse.Namespace) -> None:
                 store=store,
             )
     elif command == "new":
+        from furatena.catalog.exceptions import CatalogConfigError
+
+        profile = config.profiles.get(args.profile) if args.profile else None
+        if args.profile and profile is None:
+            raise CatalogConfigError(
+                f"Unknown or disabled content profile {args.profile!r}. Run fura author profiles."
+            )
         result = author_new(
             args.slug,
             mounts=mounts,
             subject=subject,
             mount_id=mount_id,
             title=args.title,
+            profile=profile,
             dry_run=args.dry_run,
             confirmed=args.yes,
             store=store,
@@ -328,6 +367,15 @@ def configure(sub: Any) -> None:
     author_new_cmd.add_argument(
         "slug", help="Page slug under the selected mount, e.g. docs/new-page"
     )
+    profiles = author_sub.add_parser(
+        "profiles", help="List section conventions and report local coverage"
+    )
+    profiles.add_argument(
+        "--json", action="store_true", help="Emit profiles, headings and findings"
+    )
+    profiles.set_defaults(handler=_run_author)
+
+    author_new_cmd.add_argument("--profile", help="Generate headings from a content profile")
     author_new_cmd.add_argument("--title", default=None, help="Page title (default from slug)")
     author_new_cmd.add_argument("--mount", default=None, help="Mount id from mounts.yaml")
     author_new_cmd.add_argument("--dry-run", action="store_true", help="Preview without writing")

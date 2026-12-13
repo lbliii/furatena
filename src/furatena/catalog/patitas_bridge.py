@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from html import unescape
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from patitas.nodes import Document
+    from patitas.nodes import Document, Node
 
     from furatena.catalog.models import ContentIR, DocNode
 
@@ -60,10 +61,63 @@ def document_for_node(
     return None
 
 
+def search_text(node: Node, source: str, titles: list[str] | None = None) -> str:
+    """Include visible callout labels without changing Patitas text or heading IDs."""
+    from patitas import extract_text
+    from patitas.nodes import BlockQuote, Directive, Document, FootnoteDef, List, ListItem
+
+    from furatena.catalog.directives.admonition import AdmonitionHandler
+
+    if isinstance(node, List):
+        return " ".join(search_text(item, source, titles) for item in node.items)
+    if isinstance(node, (Document, BlockQuote, ListItem)):
+        return " ".join(search_text(child, source, titles) for child in node.children)
+    if isinstance(node, (Directive, FootnoteDef)):
+        title = ""
+        if isinstance(node, Directive) and node.name in AdmonitionHandler.names and node.title:
+            from furatena.catalog.directives.html import render_inline_text
+
+            # Markup concatenation would escape the surrounding plain text.
+            title = unescape(str(render_inline_text(node.title).striptags()))
+            if title and titles is not None:
+                titles.append(title)
+        body = "".join(search_text(child, source, titles) for child in node.children)
+        return f"{title} {body}".strip() if title else body
+    return extract_text(node, source=source)
+
+
+def intro_titles(document: Document | None, source: str) -> list[str]:
+    """Callouts before the first heading belong to the page, not its first section."""
+    from patitas.nodes import BlockQuote, Directive, FootnoteDef, Heading, List
+
+    titles: list[str] = []
+    if document is not None:
+        for block in document.children:
+            if isinstance(block, Heading):
+                break
+            if isinstance(block, (BlockQuote, Directive, FootnoteDef, List)):
+                search_text(block, source, titles)
+    return titles
+
+
+def search_excerpt(text: str, titles: list[str], limit: int) -> str:
+    """Reserve space for titles that would otherwise fall outside a bounded excerpt."""
+    if len(text) <= limit or not titles:
+        return text[:limit]
+    end = limit
+    suffix = ""
+    for title in reversed(titles):
+        if title in text[:end] or title in suffix:
+            continue
+        suffix = " … " + title + suffix
+        end = max(0, limit - len(suffix))
+    if not suffix:
+        return text[:limit]
+    return (text[:end].rstrip() + suffix).removeprefix(" … ")[:limit]
+
+
 def plain_text(node: DocNode, document: Document | None = None, *, source: str = "") -> str:
     """Extract searchable plain text from a node via Patitas ``extract_text``."""
-    from patitas import extract_text
-
     doc = document or document_for_node(node)
     body = source or node.body_md
     if doc is None and body:
@@ -72,7 +126,7 @@ def plain_text(node: DocNode, document: Document | None = None, *, source: str =
         doc, _ = DocsRenderer().parse(body)
     if doc is None:
         return (node.description or "").strip()
-    return extract_text(doc, source=body).strip()
+    return search_text(doc, body).strip()
 
 
 def excerpt_text(
@@ -175,13 +229,13 @@ def section_texts(
     def flush() -> None:
         if not current_heading or not current_blocks:
             return
-        text = "\n\n".join(
-            extract_text(block, source=source).strip()
-            for block in current_blocks
-            if extract_text(block, source=source).strip()
-        ).strip()
+        titles: list[str] = []
+        parts = (search_text(block, source, titles).strip() for block in current_blocks)
+        text = "\n\n".join(part for part in parts if part)
         if text:
-            sections.append((current_anchor, current_heading, text[:max_chars]))
+            sections.append(
+                (current_anchor, current_heading, search_excerpt(text, titles, max_chars))
+            )
 
     for block in document.children:
         if isinstance(block, Heading):

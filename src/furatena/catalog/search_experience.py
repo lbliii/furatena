@@ -14,6 +14,7 @@ from furatena.catalog.semantic import HybridHit, HybridSearchResult, hybrid_sear
 if TYPE_CHECKING:
     from patitas.nodes import Document
 
+    from furatena.catalog.embedding_providers import EmbeddingSearchIndex
     from furatena.catalog.embeddings import EmbeddingIndex, SemanticHit
     from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.registry import CatalogRegistry
@@ -685,13 +686,19 @@ def build_search_page_cards(
     return cards
 
 
-def chunk_for_hit(hit: HybridHit, index: EmbeddingIndex | None) -> object | None:
+def chunk_for_hit(
+    hit: HybridHit, index: EmbeddingIndex | EmbeddingSearchIndex | None
+) -> object | None:
     if index is None or not hit.chunk_id:
         return None
     return index.get_chunk(hit.chunk_id)
 
 
-def search_hit_url(hit: HybridHit, index: EmbeddingIndex | None = None) -> str:
+def search_hit_url(
+    hit: HybridHit, index: EmbeddingIndex | EmbeddingSearchIndex | None = None
+) -> str:
+    if getattr(hit, "anchor", ""):
+        return f"{hit.node.url}#{hit.anchor}"
     chunk = chunk_for_hit(hit, index)
     if chunk is not None:
         if "#" in chunk.url:
@@ -705,7 +712,11 @@ def search_hit_url(hit: HybridHit, index: EmbeddingIndex | None = None) -> str:
     return hit.node.url
 
 
-def search_hit_heading(hit: HybridHit, index: EmbeddingIndex | None = None) -> str | None:
+def search_hit_heading(
+    hit: HybridHit, index: EmbeddingIndex | EmbeddingSearchIndex | None = None
+) -> str | None:
+    if getattr(hit, "heading", ""):
+        return hit.heading
     chunk = chunk_for_hit(hit, index)
     if chunk is None:
         return None

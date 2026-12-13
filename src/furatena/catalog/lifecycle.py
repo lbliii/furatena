@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from furatena.catalog.content_profiles import ContentProfile, assess
+
 _ALLOWED_VISIBILITY = frozenset({"public", "private", "internal", "draft", "unlisted", "archived"})
 _DATE_FIELDS = ("published_at", "updated_at", "expires_at", "archived_at")
 _MD_LINK_RE = re.compile(r"\]\((/[^)#?]+)(?:[)#?][^)]*)?\)")
@@ -27,11 +29,16 @@ class SourceLifecycleRecord:
     mount: str
     meta: dict[str, Any]
     body: str
+    body_offset: int = 0
 
 
-def check_lifecycle_sources(catalog: Any) -> tuple[list[str], list[str]]:
+def check_lifecycle_sources(
+    catalog: Any, *, profiles: dict[str, ContentProfile] | None = None, public_only: bool = True
+) -> tuple[list[str], list[str]]:
     """Validate lifecycle front matter and draft/private reachability."""
     records, parse_errors = _collect_lifecycle_records(catalog)
+    if profiles is None:
+        profiles = getattr(catalog, "profiles", None)
     errors: list[str] = list(parse_errors)
     warnings: list[str] = []
 
@@ -39,6 +46,17 @@ def check_lifecycle_sources(catalog: Any) -> tuple[list[str], list[str]]:
         record_errors, record_warnings = lint_lifecycle_record(record)
         errors.extend(record_errors)
         warnings.extend(record_warnings)
+        if profiles is None or "profile" not in record.meta:
+            continue
+        if public_only and not is_public_meta(record.meta):
+            continue
+        report = assess(profiles, record.meta["profile"], record.body, offset=record.body_offset)
+        target = errors if report.severity == "error" else warnings
+        for finding in report.findings:
+            line = f":{finding.line}" if finding.line else ""
+            target.append(
+                f"{record.source_path}{line}: [profile.{finding.code}] {report.profile}: {finding.message}"
+            )
 
     errors.extend(_check_private_target_links(records))
     return sorted(errors), sorted(warnings)
@@ -260,6 +278,9 @@ def _scan_root(
                 mount=mount_id,
                 meta=dict(meta),
                 body=body,
+                body_offset=source.count("\n", 0, source.rfind(body))
+                if "profile" in meta and body
+                else 0,
             )
         )
     return records, errors

@@ -403,6 +403,7 @@ def _content_digest(node: DocNode) -> str:
         "tags": sorted(node.tags),
         "lang": node.lang,
         "translation_key": node.translation_key,
+        **({"profile": node.meta["profile"]} if "profile" in node.meta else {}),
         "content_format": node.content_format,
         "body_source": node.body_source,
         "body_text": node.body_text,
