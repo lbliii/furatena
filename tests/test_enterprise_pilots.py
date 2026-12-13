@@ -197,3 +197,91 @@ def test_collection_coverage_and_independent_pins(inventory: dict[str, Any]) -> 
     sources = preview(inventory)["collections"]["field-support"]["sources"]
     assert sources["networking@3.1"] == ["compute", "robotics"]
     assert "networking@2.8" not in sources
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        '{"products":{"a":{"a":"latest"},"a":{"a":"old"}}}',
+        '{"products":{"a":{"a":"latest"}},"families":{"x":["missing"]}}',
+        '{"products":{"a":{"a":"latest"}},"groups":{"x":["x"]}}',
+        '{"products":{"a":{"a":"latest"}},"collections":{"a":["a"]}}',
+        '{"products":{"a":{"a":""}}}',
+        '{"products":{"a":{"a":"latest"}},"groups":{"x":[]}}',
+    ],
+)
+def test_malformed_search_plans_fail_closed(tmp_path: Path, invalid: str) -> None:
+    from furatena.catalog.federated_scopes import load_search_scopes
+
+    plan = tmp_path / "search-scopes.json"
+    plan.write_text(invalid)
+    with pytest.raises(ValueError, match="search-scopes"):
+        load_search_scopes(plan)
+
+
+def test_bengal_search_plan_is_portable_and_opt_in(tmp_path: Path) -> None:
+    import asyncio
+    from urllib.parse import urlsplit
+
+    import yaml
+    from chirp.testing import TestClient
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.mcp import FuraMCPServer
+
+    pilot = ROOT / "config/pilots/bengal"
+    assert not (ROOT / "app/search-scopes.json").exists()
+    config = yaml.safe_load((pilot / "mounts.yaml").read_text())
+    for mount in config["mounts"]:
+        name = mount["id"]
+        assert mount.pop("source")["repo"] == f"https://github.com/lbliii/{name}.git"
+        mount["content_root"] = name
+        root = tmp_path / name
+        root.mkdir()
+        (root / "intro.md").write_text(
+            f"---\ntitle: {name.title()} introduction\n---\n\nLearn about {name} here."
+        )
+    (tmp_path / "mounts.yaml").write_text(yaml.safe_dump(config))
+    (tmp_path / "docs.yaml").write_text("mounts: mounts.yaml\ntheme:\n  use: lagoon\n")
+    (tmp_path / "search-scopes.json").write_bytes((pilot / "search-scopes.json").read_bytes())
+    docs = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path, autodoc=False)
+    server = FuraMCPServer(docs)
+
+    async def run() -> None:
+        async with TestClient(docs.create_app()) as client:
+            for scope, expected in {
+                "plume": {"plume"},
+                "web-runtime": {"chirp", "pounce"},
+                "content-tools": {"patitas", "rosettes"},
+                "build-a-site": {"chirp", "patitas", "rosettes", "plume"},
+                "bengal-stack": {"chirp", "patitas", "rosettes", "plume", "pounce"},
+            }.items():
+                result = server.call_tool(
+                    "semantic_search", {"query": "introduction", "scope": scope}
+                )["structuredContent"]
+                response = await client.get(f"/search/semantic?q=introduction&scope={scope}")
+                body = json.loads(response.text)
+                assert body["filters"] == result["filters"]
+                assert body["coverage"] == result["coverage"]
+                assert [r["node_id"] for r in body["results"]] == [
+                    r["node_id"] for r in result["results"]
+                ]
+                assert {r["mount"] for r in body["results"]} == expected
+                page = await client.get(f"/search?q=introduction&scope={scope}")
+                cards = page.text.split('class="search-product-card__title">')[1:]
+                assert [part.split('href="', 1)[1].split('"', 1)[0] for part in cards] == [
+                    urlsplit(r["url"]).path for r in body["results"]
+                ]
+            reader = await client.get("/search?q=introduction&scope=web-runtime&global=1")
+            assert reader.status == 200
+            assert 'name="scope" value="web-runtime"' in reader.text
+            assert "scope=web-runtime&amp;mount=chirp" in reader.text
+            assert "/pounce/intro/" in reader.text
+            assert 'href="/plume/intro/"' not in reader.text
+            blank = await client.get("/search?scope=web-runtime")
+            assert 'href="/plume/intro/"' not in blank.text
+            original = await client.get("/search/semantic?q=introduction")
+            assert "coverage" not in json.loads(original.text)
+            assert "scope" not in json.loads(original.text)["filters"]
+
+    asyncio.run(run())

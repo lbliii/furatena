@@ -14,6 +14,7 @@ from threading import RLock
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
     from furatena.cli.authoring import AuthorOperationResult
 
@@ -1007,6 +1008,7 @@ class DocsApp:
         )
 
     def _edition_semantic_search(self, request: Request, segment: str) -> Response:
+        from furatena.catalog.route_registrars import _request_scope
         from furatena.catalog.semantic import semantic_search_json
 
         _mount, route = self._edition_route_for_request(request, segment)
@@ -1016,6 +1018,9 @@ class DocsApp:
         if mismatch is not None:
             return mismatch
         query = (request.query.get("q") or "").strip()
+        scoped = _request_scope(self, request, query, edition=route.edition, semantic=True)
+        if isinstance(scoped, Response):
+            return scoped
         if not query:
             payload = {"schema_version": 1, "query": "", "count": 0, "results": []}
         else:
@@ -1764,6 +1769,7 @@ class DocsApp:
         global_search: bool = False,
         limit: int = 24,
         partial: bool = False,
+        scoped: ScopedResult | None = None,
     ) -> dict[str, Any]:
         section_value = section or ""
         mount_value = mount or ""
@@ -1774,6 +1780,7 @@ class DocsApp:
             self.catalog,
             self.embedding_index,
             query=query,
+            scoped=scoped,
             section=section_value,
             mount=mount_value,
             tag=tag_value,
@@ -1799,6 +1806,7 @@ class DocsApp:
                     "edition": channel_value,
                     "lang": page_lang,
                     "global": global_search,
+                    **({"scope": scoped.scope} if scoped else {}),
                 },
             )
         layout = {

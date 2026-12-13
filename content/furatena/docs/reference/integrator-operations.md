@@ -30,6 +30,21 @@ default to `anonymous`, apply actor, tenant, burst, and sensitive-tool limits pl
 `--author --include-private`; writes default to `dry_run=true` and require both
 `dry_run=false` and `confirmed=true`.
 
+### Search a product family
+
+On a live app with a configured collection called `support`, send
+`{"query":"networking","scope":"support"}` to `semantic_search` or visit
+`/search/semantic?q=networking&scope=support`. The same scope works on the
+reader search page, suggestions and ranked `/search.json` queries. Omit the
+scope to use the usual catalog search. An unknown name returns an invalid
+parameter error. Additional mount and edition filters narrow the selection.
+
+Check `coverage.complete` before interpreting an empty answer. A false value
+means at least one eligible source was unavailable. Each entry in
+`coverage.sources` lists the mount, resolved edition, consuming products and,
+for remote sources, the selected artifact fingerprint. Keep distinct editions
+separate when answering a version-specific question.
+
 ### Tools
 
 “Required input” and “input properties” are the active JSON Schema names.
@@ -37,7 +52,7 @@ default to `anonymous`, apply actor, tenant, burst, and sensitive-tool limits pl
 
 | Tool | Required input | Input properties | Required output | Contract |
 |---|---|---|---|---|
-| `semantic_search` | `query` | `edition`, `include_eol`, `include_preview`, `limit`, `mount`, `query`, `status`, `tag`, `url_prefix` | `query`, `ranking`, `filters`, `count`, `results` | Hybrid keyword and semantic retrieval; `limit` is 1–50 and filters are echoed in the result. |
+| `semantic_search` | `query` | `edition`, `include_eol`, `include_preview`, `limit`, `mount`, `query`, `scope`, `status`, `tag`, `url_prefix` | `query`, `ranking`, `filters`, `count`, `results` | Hybrid retrieval accepts a `limit` of 1–50 and echoes filters. An optional named `scope` selects a product, family, group or collection and adds `coverage` to the result. |
 | `retrieve_node` | `node_id` | `include_eol`, `node_id` | `node_id`, `chunks`, `backlinks`, `api_operation` | Retrieve one accessible catalog node and its context. |
 | `query_graph` | none | `edition`, `edge`, `edge_kind`, `format`, `from`, `include_eol`, `include_preview`, `include_private`, `kind`, `lang`, `limit`, `link_edge`, `linked_from`, `linked_to`, `locale`, `mount`, `offset`, `owner`, `source`, `status`, `tag`, `target`, `team`, `to` | `query`, `page_count`, `edge_count`, `total`, `edge_total`, `limit`, `offset`, `next_offset`, `pages`, `edges`, `graph_nodes` | Filter and paginate pages plus their DCP edges; private inclusion is bounded by session policy. |
 | `traverse_graph` | none | `direction`, `limit`, `node_id`, `url` | `node`, `direction`, `results` | Traverse `neighbors`, `backlinks`, `children`, or `outbound`; limit is 1–100. |

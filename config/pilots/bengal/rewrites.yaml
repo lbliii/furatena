@@ -1,0 +1,4 @@
+# Chirp's generated machine-readable index has a mount-specific Furatena route.
+prefixes:
+  - from: /chirp/llms.txt
+    to: /llms/chirp.txt

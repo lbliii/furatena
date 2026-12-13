@@ -128,6 +128,7 @@ class FilesystemScanner:
 
         wikilink_re = re.compile(r"\[\[(?:([^:\]|]+):)?([^|\]]+)(?:\|([^\]]+))?\]\]")
         federated = federated_slug_urls or {}
+        public_local = {page.slug for page in pages if is_public_meta(page.meta)}
 
         def replace(body: str, url_map: dict[str, str]) -> str:
             def sub(match: re.Match[str]) -> str:
@@ -147,6 +148,9 @@ class FilesystemScanner:
                 else:
                     slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
                     href = url_map.get(slug) or federated.get(slug)
+                    # Some libraries keep release notes beside their docs tree.
+                    if not href and raw_path and raw_path in public_local:
+                        href = url_map.get(raw_path)
                 if not href:
                     href = f"/{slug}/" if slug else "/"
                 text = label or raw_path.rsplit("/", 1)[-1].replace("-", " ").title()

@@ -113,6 +113,69 @@ class TestMountSourceConfig:
 
 
 class TestFilesystemScanner:
+    def test_unqualified_wikilinks_use_public_local_pages_as_last_resort(
+        self, tmp_path: Path
+    ) -> None:
+        for slug in (
+            "releases/one",
+            "releases/two",
+            "docs/releases/two",
+            "releases/three",
+            "releases/four",
+        ):
+            page = tmp_path / f"{slug}.md"
+            page.parent.mkdir(parents=True, exist_ok=True)
+            page.write_text("---\ntitle: Guide\n---\n\nExample\n")
+        (tmp_path / "releases/hidden.md").write_text(
+            "---\ntitle: Hidden\ndraft: true\n---\n\nPrivate\n"
+        )
+        (tmp_path / "index.md").write_text(
+            "[[releases/one|One]] [[releases/two|Two]] [[releases/three|Three]] "
+            "[[other:releases/four|Four]] [[releases/hidden|Hidden]] [[missing|Missing]]"
+        )
+        scanner = FilesystemScanner(MountSourceConfig())
+        pages = scanner.scan(tmp_path, url_prefix="/library", include_private=True)
+        resolved = scanner.resolve_wikilinks(
+            pages,
+            scanner.build_slug_to_url(pages),
+            federated_slug_urls={"docs/releases/three": "/existing/three/"},
+        )
+        body = next(p.body for p in resolved if p.slug == "index")
+        assert "[One](/library/releases/one/)" in body
+        assert "[Two](/library/docs/releases/two/)" in body
+        assert "[Three](/existing/three/)" in body
+        assert "[Four](/library/releases/four/)" not in body
+        assert "[Hidden](/library/releases/hidden/)" not in body
+        assert "[Missing](/docs/missing/)" in body
+
+    def test_release_wikilink_survives_render_and_graph_export(self, tmp_path: Path) -> None:
+        releases = tmp_path / "releases"
+        releases.mkdir()
+        (releases / "_index.md").write_text(
+            "---\ntitle: Releases\n---\n\n[[releases/0.4.0|Read release]]"
+        )
+        (releases / "0.4.0.md").write_text("---\ntitle: Release\n---\n\nNotes")
+        catalog = DocCatalog(tmp_path, autodoc=False, mount="library", url_prefix="/library")
+        node = catalog.get_by_slug("releases")
+        assert node is not None and node.content_ir is not None
+        assert node.content_ir.links[0].href == "/library/releases/0.4.0/"
+        assert 'href="/library/releases/0.4.0/"' in catalog.body_html(node)
+        graph = catalog_graph(catalog, schema_version=3)
+        page = next(row for row in graph["pages"] if row["slug"] == "releases")
+        assert "/library/releases/0.4.0/" in page["body_md"]
+        assert page["provenance"]["path"] == "releases/_index.md"
+        assert catalog_graph(catalog, schema_version=3) == graph
+
+        preferred = tmp_path / "docs/releases/0.4.0.md"
+        preferred.parent.mkdir(parents=True)
+        preferred.write_text("---\ntitle: Preferred\n---\n\nUpdated notes")
+        refreshed = catalog.with_refreshed_sources()
+        assert refreshed is not None
+        updated = refreshed.get_by_slug("releases")
+        assert updated is not None and updated.content_ir is not None
+        assert updated.content_ir.links[0].href == "/library/docs/releases/0.4.0/"
+        assert node.content_ir.links[0].href == "/library/releases/0.4.0/"
+
     def test_scan_indexes_markdown(self, tmp_path: Path) -> None:
         docs = tmp_path / "docs"
         docs.mkdir()

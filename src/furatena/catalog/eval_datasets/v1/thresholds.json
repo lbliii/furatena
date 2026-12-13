@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "policy_id": "furatena-retrieval-ratchet",
-  "version": "1.1.17",
+  "version": "1.1.18",
   "dataset_id": "furatena-known-answers",
-  "dataset_version": "1.1.16",
+  "dataset_version": "1.1.17",
   "measured_on": "2026-12-13",
   "runtime": "CPython 3.14t, PYTHON_GIL=0",
   "platforms": ["darwin-arm64", "linux-x86_64"],

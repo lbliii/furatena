@@ -29,6 +29,7 @@ from furatena.catalog.search import search_nodes
 from furatena.catalog.text import sections_record
 
 if TYPE_CHECKING:
+    from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.loader import DocCatalog
 
 
@@ -269,6 +270,7 @@ def _provenance_record(
     node,
     *,
     source_kind: Any,
+    edition_status: str | None = None,
 ) -> ProvenanceRecord:
     meta = node.meta
     provider = _string_or_none(_meta_value(meta, "source_provider", "provider")) or (
@@ -289,7 +291,7 @@ def _provenance_record(
         "team": team,
         "mount": node.mount,
         "edition": node.edition,
-        "edition_status": _edition_status(catalog, node),
+        "edition_status": edition_status or _edition_status(catalog, node),
         "tenant": _string_or_none(_meta_value(meta, "tenant")),
         "workspace": _string_or_none(_meta_value(meta, "workspace")),
         "site": _string_or_none(_meta_value(meta, "site")),
@@ -812,8 +814,15 @@ def search_json_for_query(
             include_preview=include_preview,
             include_eol=include_eol,
         )
+    return _query_entries(catalog, query, hits, base_url=base_url)
+
+
+def _query_entries(
+    catalog: Any, query: str, hits: Any, *, base_url: str, scoped: ScopedResult | None = None
+) -> dict[str, Any]:
     return {
         "version": 1,
+        **({"scope": scoped.scope, "coverage": scoped.coverage()} if scoped else {}),
         "query": query,
         "count": len(hits),
         "results": [
@@ -827,9 +836,16 @@ def search_json_for_query(
                 "score": hit.score,
                 "mount": hit.node.mount,
                 "edition": hit.node.edition,
-                "edition_status": _edition_status(catalog, hit.node),
+                "edition_status": scoped.status_for(catalog, hit.node)
+                if scoped
+                else _edition_status(catalog, hit.node),
                 "tags": sorted(hit.node.tags),
-                "provenance": provenance_record(catalog, hit.node),
+                "provenance": _provenance_record(
+                    catalog,
+                    hit.node,
+                    source_kind=hit.node.meta.get("source", "markdown"),
+                    edition_status=scoped.status_for(catalog, hit.node) if scoped else None,
+                ),
                 **(
                     {"api_operation": api_operation}
                     if (

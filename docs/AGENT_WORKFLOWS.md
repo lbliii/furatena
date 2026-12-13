@@ -110,6 +110,44 @@ Use the [retrieval architecture](RETRIEVAL_ARCHITECTURE.md) to trace the first
 point where a result diverges. Start from the repository root with the
 [development dependencies](../CONTRIBUTING.md#set-up) installed.
 
+### Search the Bengal libraries
+
+Run the [isolated pilot](../config/pilots/bengal) from the repository root.
+The first run fetches public Git sources. A temporary app directory keeps
+their checkouts outside the Furatena source tree. Leave the server running
+while trying the URLs below.
+
+```sh
+export PYTHON_GIL=0
+pilot="$(mktemp -d)"
+cp config/pilots/bengal/*.yaml config/pilots/bengal/search-scopes.json "$pilot/"
+uv run fura --app-root "$pilot" check --content-only --json
+uv run fura --app-root "$pilot" serve --author --no-autodoc
+```
+
+| Search page | What to verify |
+| --- | --- |
+| `/search?scope=web-runtime&q=ASGI` | Only Chirp and Pounce participate. |
+| `/search?scope=content-tools&q=highlighting` | Rosettes and Patitas participate. |
+| `/search?scope=build-a-site&q=components` | Plume's component notes appear alongside Chirp, Patitas and Rosettes. Pounce is outside this collection. |
+| `/search?scope=bengal-stack&q=installation` | All five libraries participate. A library can be searched without matching. |
+
+The pilot uses the public documentation trees of Chirp, Pounce, Patitas
+and Rosettes, plus Plume's public design notes. These branches move.
+Record the Git revisions before comparing results across runs.
+
+In the same shell environment, use `uv run fura --app-root "$pilot" mcp --author`
+as a local MCP launch command. Call `semantic_search` with
+`{"scope":"build-a-site","query":"components"}`. Compare the ordered
+`results[].node_id` and `coverage` with
+`/search/semantic?scope=build-a-site&q=components`. Check the cited
+page before concluding that a match answers the question.
+
+Run the deterministic checks offline with
+`uv run pytest tests/test_enterprise_pilots.py tests/test_remote_shards.py -k 'search_plan or product_scopes'`.
+The [architecture notes](RETRIEVAL_ARCHITECTURE.md#search-across-product-boundaries)
+explain partial results, permissions and incompatible dependency editions.
+
 ### Run the public questions
 
 ```sh

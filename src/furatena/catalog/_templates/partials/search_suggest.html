@@ -28,13 +28,13 @@
 <p class="search-modal__view-all-wrap">
   <a id="search-modal-view-all"
      class="search-modal__view-all"
-     href="/search?q={{ search_query | urlencode }}"
+     href="/search?q={{ search_query | urlencode }}{% if search_scope | default('') %}&amp;scope={{ search_scope | urlencode }}{% end %}"
      {{ route_link_attrs('/search') | html_attrs }}>View all results on search page</a>
 </p>
 {% elif search_query %}
 <p class="search-modal__no-results-text">No results for “{{ search_query }}”.</p>
 <p class="search-modal__view-all-wrap">
-  <a class="search-modal__view-all" href="/search?q={{ search_query | urlencode }}"{{ route_link_attrs('/search') | html_attrs }}>Open full search</a>
+  <a class="search-modal__view-all" href="/search?q={{ search_query | urlencode }}{% if search_scope | default('') %}&amp;scope={{ search_scope | urlencode }}{% end %}"{{ route_link_attrs('/search') | html_attrs }}>Open full search</a>
 </p>
 {% end %}
 {% end %}
