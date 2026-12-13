@@ -64,6 +64,8 @@ _FRAGMENT_CONTRACTS = {
 }
 
 _RESPONSE_CONTRACTS = {
+    "author_settings": "private-settings",
+    "author_settings_update": "json",
     "author_stale": "json",
     "author_events": "event-stream",
     "author_dashboard": "html-or-json",

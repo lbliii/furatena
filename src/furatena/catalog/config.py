@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from furatena.catalog.brand import Brand, read_brand
 from furatena.catalog.catalog_nav import CatalogNavConfig, parse_catalog_nav
 from furatena.catalog.i18n import DocsI18nConfig, load_i18n_config
+from furatena.catalog.settings_store import settings_path
 
 _EFFECTS_CODE = frozenset({"flat", "subtle", "glow"})
 _EFFECTS_CARDS = frozenset({"flat", "elevated"})
@@ -397,6 +399,10 @@ class DocsConfig:
     inventories_path: Path | None = None
     i18n: DocsI18nConfig = field(default_factory=DocsI18nConfig)
     locales_dir: Path | None = None
+    brand_path: Path | None = None
+    standards_path: Path | None = None
+    settings_review: bool = False
+    brand: Brand | None = None
 
     @property
     def theme_dir(self) -> Path:
@@ -1223,8 +1229,21 @@ def load_docs_config(path: Path) -> DocsConfig:
     identity = _parse_identity_config(raw, site_raw=site_raw)
     delivery = _parse_delivery_config(raw.get("delivery"))
 
+    if type(raw.get("settings_review", False)) is not bool:
+        raise ValueError("Set settings_review to true or false in docs.yaml.")
+    brand_path = settings_path(root, raw.get("brand"), "brand")
+    standards_path = settings_path(root, raw.get("standards"), "standards")
+    brand = None
+    if brand_path is not None:
+        brand = read_brand(brand_path, site=identity.site, team=identity.workspace)
+        site = replace(site, name=brand.name, mark="" if brand.logo else site.mark)
+        theme = replace(theme, fonts=ThemeFontsConfig(sans=brand.body, display=brand.headings))
     return DocsConfig(
         root=root,
+        settings_review=raw.get("settings_review", False),
+        brand=brand,
+        brand_path=brand_path,
+        standards_path=standards_path,
         shell=str(raw.get("shell") or "shell.html"),
         views=views,
         overrides=overrides,

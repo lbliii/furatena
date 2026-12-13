@@ -1,0 +1,394 @@
+"""Validate site brand files and materialize only the resolved public presentation."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import os
+import re
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree
+
+from furatena.catalog._brand_colors import Palette
+from furatena.catalog.settings_store import (
+    check_path,
+    key,
+    label,
+    mapping,
+    parse_settings,
+    read_source,
+)
+
+PREFIX = "/docs-theme/kit"
+PAIRS = {
+    "Forest": ("#14634B", "#87DCB4"),
+    "Lagoon": ("#087280", "#83E6EA"),
+    "Cobalt": ("#325FD4", "#9AB8FF"),
+    "Iris": ("#7843C7", "#CCAAFF"),
+    "Berry": ("#BB3663", "#FFAACA"),
+    "Ember": ("#BD5019", "#FFB488"),
+    "Graphite": ("#303942", "#DFE3E8"),
+}
+FAMILIES = (
+    "Arial",
+    "Georgia",
+    "Verdana",
+    "Helvetica",
+    "Trebuchet MS",
+    "Times New Roman",
+    "system-ui",
+)
+_FILES = {"logo", "dark_logo", "favicon"}
+_FONT = re.compile(r"[\w][\w .-]{0,79}")
+_SVG_NS = "{http://www.w3.org/2000/svg}"
+
+
+def initial_brand(name: str) -> dict[str, Any]:
+    return {
+        "version": 1,
+        "identity": {
+            "name": name,
+            "logo": "",
+            "dark_logo": "",
+            "favicon": "",
+            "show_credit": False,
+        },
+        "colors": {
+            "light": {"accent": "#14634B", "background": "#FFFFFF", "text": "#182E26"},
+            "dark": {"accent": "#87DCB4", "background": "#10251F", "text": "#EBF5EF"},
+        },
+        "fonts": {"headings": "Georgia", "body": "Arial"},
+        "font_files": {},
+    }
+
+
+def _svg(data: bytes) -> None:
+    # Serve only a small, passive SVG subset. External references, style sheets,
+    # animations, scripts and foreign namespaces are excluded even on direct reads.
+    try:
+        text = data.decode("utf-8").strip()
+        if "<!" in text or "<?" in text:
+            raise ValueError("Export the logo as a plain SVG without declarations.")
+        root = ElementTree.fromstring(text)
+    except (UnicodeError, ElementTree.ParseError) as exc:
+        raise ValueError("Upload a valid UTF-8 SVG logo.") from exc
+    if root.tag != _SVG_NS + "svg":
+        raise ValueError("Include the SVG namespace on the logo.")
+    tags = {
+        "svg",
+        "g",
+        "title",
+        "desc",
+        "path",
+        "rect",
+        "circle",
+        "ellipse",
+        "polygon",
+        "polyline",
+        "line",
+    }
+    attributes = set(
+        [
+            "viewBox",
+            "width",
+            "height",
+            "transform",
+            "fill",
+            "fill-rule",
+            "stroke",
+            "stroke-width",
+            "stroke-linejoin",
+            "stroke-linecap",
+            "stroke-opacity",
+            "fill-opacity",
+            "opacity",
+            "d",
+            "x",
+            "y",
+            "x1",
+            "y1",
+            "x2",
+            "y2",
+            "rx",
+            "ry",
+            "r",
+            "cx",
+            "cy",
+            "points",
+            "preserveAspectRatio",
+        ]
+    )
+    for element in root.iter():
+        if element.tag.removeprefix(_SVG_NS) not in tags or not element.tag.startswith(_SVG_NS):
+            raise ValueError("Use plain SVG shapes or upload a PNG instead.")
+        for attr, value in element.attrib.items():
+            if (
+                attr not in attributes
+                or not re.fullmatch(r"[a-zA-Z0-9#.,%+() /-]*", value)
+                or "url" in value.lower()
+            ):
+                raise ValueError(
+                    "Remove external references, styling and active SVG attributes or upload a PNG."
+                )
+
+
+def validate_asset(name: str, data: bytes, *, font: bool) -> None:
+    if not data or len(data) > (3_000_000 if font else 1_000_000):
+        raise ValueError("Choose a nonempty logo up to 1 MB or WOFF2 font up to 3 MB.")
+    ext = Path(name).suffix.lower()
+    if font:
+        if (
+            ext != ".woff2"
+            or len(data) < 48
+            or not data.startswith(b"wOF2")
+            or int.from_bytes(data[8:12]) != len(data)
+        ):
+            raise ValueError("Choose a valid WOFF2 file for the brand font.")
+    elif ext == ".svg":
+        _svg(data)
+    elif ext in {".png", ".webp"}:
+        from io import BytesIO
+
+        from PIL import Image
+
+        try:
+            with Image.open(BytesIO(data), formats=[ext[1:].upper()]) as image:
+                if max(image.size) > 4096 or getattr(image, "is_animated", False):
+                    raise ValueError("Use a still logo up to 4096 pixels per side.")
+                image.verify()
+        except (OSError, Image.DecompressionBombError, SyntaxError) as exc:
+            raise ValueError("Choose a valid PNG or WebP image for the brand.") from exc
+    else:
+        raise ValueError("Use an SVG, PNG or WebP image for the brand.")
+
+
+def upload_asset(folder: Path, file_name: str, encoded: str, *, font: bool) -> str:
+    """Publish only the content-addressed file, never the client-supplied path."""
+    if len(encoded) > 4_000_000:
+        raise ValueError("Choose a smaller image or font file to upload.")
+    data = base64.b64decode(encoded, validate=True)
+    validate_asset(file_name, data, font=font)
+    name = hashlib.sha256(data).hexdigest() + Path(file_name).suffix.lower()
+    target = folder / "assets" / name
+    if folder.is_symlink():
+        raise ValueError("The brand folder cannot be a symbolic link.")
+    check_path(target)
+    _write_asset(target, data)
+    return "assets/" + name
+
+
+def _write_asset(path: Path, data: bytes) -> None:
+    if path.is_file() and path.read_bytes() == data:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        handle.write(data)
+    try:
+        os.replace(handle.name, path)
+    finally:
+        Path(handle.name).unlink(missing_ok=True)
+
+
+def _asset(folder: Path, value: object, *, font: bool = False) -> tuple[str, bytes]:
+    if not isinstance(value, str) or not value.startswith("assets/"):
+        raise ValueError("Reference a kit asset as assets/filename.")
+    path = folder / "assets" / key(value[7:], "asset name")
+    check_path(path)
+    if not path.is_file() or path.stat().st_size > 3_000_000:
+        raise ValueError(f"Add {value} to the brand kit or choose a smaller file.")
+    data = path.read_bytes()
+    validate_asset(path.name, data, font=font)
+    return hashlib.sha256(data).hexdigest() + path.suffix.lower(), data
+
+
+def _choices(raw: object, allowed: tuple[str, ...], field_name: str) -> tuple[str, ...]:
+    if (
+        not isinstance(raw, list)
+        or not raw
+        or not all(isinstance(v, str) and v in allowed for v in raw)
+    ):
+        raise ValueError(f"Choose permitted values for {field_name} from {', '.join(allowed)}.")
+    return tuple(dict.fromkeys(str(v) for v in raw))
+
+
+def resolve_rules(data: dict[str, Any], site: str, team: str) -> dict[str, Any]:
+    """Compute permitted choices from the trusted site binding. A child may only narrow."""
+    policy = mapping(data["governance"], "governance", "rules teams sites")
+    rules = mapping(policy.get("rules"), "rules", "accent headings")
+    teams = mapping(policy.get("teams"), "teams")
+    sites = mapping(policy.get("sites"), "sites")
+    if site not in sites or team not in teams:
+        raise ValueError("Bind the current site and workspace in the brand governance policy.")
+    bindings = {}
+    for name, raw in sites.items():
+        binding = mapping(raw, key(name, "site"), "team overrides")
+        owner = key(binding.get("team"), "site team")
+        if owner not in teams or (name == site and owner != team):
+            raise ValueError(f"Correct the trusted team assignment for site {name}.")
+        group = mapping(teams[owner], owner, "defaults allow lock")
+        defaults = mapping(group.get("defaults", {}), "team defaults", "accent headings")
+        grants = mapping(group.get("allow", {}), "team choices", "accent headings")
+        locks = group.get("lock", [])
+        if not isinstance(locks, list) or not all(k in ("accent", "headings") for k in locks):
+            raise ValueError("Lock only accent or headings at team scope.")
+        overrides = mapping(binding.get("overrides", {}), "site overrides", "accent headings")
+        fields = {}
+        for k, library in (
+            ("accent", tuple(PAIRS)),
+            ("headings", (*FAMILIES, *data.get("font_files", {}))),
+        ):
+            rule = mapping(rules.get(k), k, "value allow")
+            value = rule.get("value")
+            allowed = _choices(rule.get("allow", [value]), library, k)
+            if value not in allowed:
+                raise ValueError(f"Select an approved organization default for {k}.")
+            locked = "organization" if len(allowed) == 1 else ""
+            if k in grants:
+                allowed = _choices(grants[k], allowed, f"{owner}.{k}")
+            if k in defaults:
+                if locked or defaults[k] not in allowed:
+                    raise ValueError(f"Remove or correct the {k} override for team {owner}.")
+                value = defaults[k]
+            if value not in allowed:
+                raise ValueError(f"Select a permitted {k} default for team {owner}.")
+            if not locked and (k in locks or len(allowed) == 1):
+                locked = owner
+            if k in overrides and (locked or overrides[k] not in allowed):
+                raise ValueError(
+                    f"Remove or correct the {k} override for site {name}. Locked or outside the approved choices."
+                )
+            fields[k] = {
+                "value": overrides.get(k, value),
+                "default": value,
+                "allowed": list(allowed),
+                "locked_by": locked,
+            }
+        bindings[name] = fields
+    return bindings
+
+
+@dataclass(frozen=True, slots=True)
+class Brand:
+    name: str
+    light: Palette
+    dark: Palette
+    headings: str
+    body: str
+    logo: str
+    dark_logo: str
+    favicon: str
+    show_credit: bool
+    fonts: tuple[tuple[str, str], ...]
+    assets: tuple[tuple[str, bytes], ...] = field(repr=False)
+
+    def stylesheet(self) -> str:
+        def rules(selector: str, p: Palette, dark: bool) -> str:
+            return f"""{selector} {{
+ color-scheme: {"dark" if dark else "light"};
+ --fura-accent:{p.accent}; --fura-accent-hover:{p.accent}; --fura-on-accent:{p.on_accent};
+ --fura-bg:{p.background}; --fura-text:{p.text}; --fura-surface:{p.background};
+ --color-primary:{p.accent}; --color-text-link:{p.accent}; --color-text:{p.text};
+ --vanilla-bg:{p.background}; --vanilla-text:{p.text}; --vanilla-link:{p.accent};
+ --kit-logo:url("{self.dark_logo if dark else self.logo}");
+}}"""
+
+        faces = "\n".join(
+            f'@font-face{{font-family:"{name}";src:url("{url}") format("woff2");font-display:swap}}'
+            for name, url in self.fonts
+        )
+        base = rules(":root", self.light, False)
+        dark = rules(':root[data-theme="dark"],:root[data-theme="oled"]', self.dark, True)
+        auto = rules(':root:not([data-theme]),:root[data-theme="system"]', self.dark, True)
+        logo = (
+            ""
+            if not self.logo
+            else """.brand-mark,.chirp-theme-home__mark,.vanilla-brand::before{
+content:"";display:inline-block;width:1.45em;height:1.45em;vertical-align:middle;margin-right:.35em;
+background:var(--kit-logo) center/contain no-repeat;mask:none;color:transparent;font-size:inherit;overflow:hidden}"""
+        )
+        return f"""{faces}
+{base}
+{dark}
+@media(prefers-color-scheme:dark){{{auto}}}
+:root{{--font-display:"{self.headings}",sans-serif;--font-display-default:var(--font-display);--font-family-sans:"{self.body}",sans-serif}}
+body{{background-color:var(--fura-bg);color:var(--fura-text);font-family:var(--font-family-sans)}}
+h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
+{logo}
+@media print{{{rules(":root", self.light, False)}}}
+"""
+
+    def materialize(self, cache: Path) -> Path:
+        css = self.stylesheet().encode()
+        root = cache / "kits" / hashlib.sha256(css).hexdigest()
+        for name, data in self.assets:
+            _write_asset(root / name, data)
+        _write_asset(root / "brand.css", css)
+        return root
+
+
+def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -> Brand:
+    mapping(data, "brand", "version identity colors fonts font_files governance")
+    identity = mapping(data.get("identity"), "identity", "name logo dark_logo favicon show_credit")
+    name = label(identity.get("name"), "site name")
+    if type(identity.get("show_credit", False)) is not bool:
+        raise ValueError("Set show_credit to true or false in the brand identity.")
+    colors = mapping(data.get("colors"), "colors", "light dark")
+    fonts = mapping(data.get("fonts"), "fonts", "headings body")
+    files = mapping(data.get("font_files", {}), "font_files")
+    if len(files) > 20:
+        raise ValueError("Keep at most 20 fonts in the brand library.")
+    for family in (*files, fonts.get("headings"), fonts.get("body")):
+        if not isinstance(family, str) or not _FONT.fullmatch(family):
+            raise ValueError("Choose a plain font family name for headings and body.")
+    selected = None
+    headings = fonts["headings"]
+    if "governance" in data:
+        bindings = resolve_rules(data, site, team)
+        selected = bindings[site]
+        headings = selected["headings"]["value"]
+    palettes = []
+    for i, mode in enumerate(("light", "dark")):
+        values = mapping(colors.get(mode), mode, "accent background text").copy()
+        if selected:
+            values["accent"] = PAIRS[selected["accent"]["value"]][i]
+        palettes.append(
+            Palette.checked(
+                accent=values.get("accent"),
+                background=values.get("background"),
+                text=values.get("text"),
+                field="colors." + mode,
+            )
+        )
+    public = {}
+
+    def load(value: object, font: bool = False) -> str:
+        filename, body = _asset(path.parent, value, font=font)
+        public[filename] = body
+        return PREFIX + "/" + filename
+
+    images = {k: load(identity[k]) if identity.get(k) else "" for k in sorted(_FILES)}
+    faces = tuple(
+        (family, load(files[family], True))
+        for family in sorted({headings, fonts["body"]})
+        if family in files
+    )
+    return Brand(
+        name,
+        palettes[0],
+        palettes[1],
+        headings,
+        fonts["body"],
+        images["logo"],
+        images["dark_logo"] or images["logo"],
+        images["favicon"] or images["logo"],
+        identity.get("show_credit", False),
+        faces,
+        tuple(sorted(public.items())),
+    )
+
+
+def read_brand(path: Path, *, site: str, team: str) -> Brand:
+    return brand_from_data(path, parse_settings(read_source(path)), site=site, team=team)

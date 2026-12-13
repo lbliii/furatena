@@ -596,6 +596,29 @@ def register_author_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
 
+    if self._is_author_mode() and (self.config.brand_path or self.config.standards_path):
+        from chirp.middleware.csrf import get_csrf_token
+
+        from furatena.catalog.access import AccessRole
+        from furatena.catalog.site_settings import operate, screen
+
+        @app.route("/docs/_author/settings", referenced=True)
+        def author_settings(request: Request):
+            if not self._browser_author_subject().has_role_at_least(AccessRole.READER):
+                return Response("Author sign-in required", status=403)
+            return screen(str(request.query.get("asset") or ""), get_csrf_token())
+
+        @app.route("/docs/_author/settings", methods=["POST"], referenced=True)
+        async def author_settings_update(request: Request):
+            subject = self._browser_author_subject()
+            try:
+                payload = await request.json()
+            except ValueError, RecursionError:
+                return _json_response({"error": "Send a JSON settings request."}, status=400)
+            return await asyncio.to_thread(
+                operate, self.config, subject, payload, managed=self.roots.managed
+            )
+
     @app.route("/docs/_author/stale")
     def author_stale(request: Request):
         if not self.serve.auto_reload:

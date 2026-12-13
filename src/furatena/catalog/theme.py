@@ -7,6 +7,7 @@ from pathlib import Path
 
 from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.assets import bundle_css, load_assets_manifest
+from furatena.catalog.brand import PREFIX
 from furatena.catalog.config import DocsConfig, ThemeConfig
 from furatena.catalog.presentation_pack import (
     PresentationPack,
@@ -186,6 +187,12 @@ class DocsTheme:
             static_mounts=static_mounts,
             browser_reload_dirs=browser_reload_dirs,
         )
+
+        if docs.brand:
+            static_mounts.append(
+                ThemeAssets(url_prefix=PREFIX, directory=docs.brand.materialize(cache_dir))
+            )
+            stylesheet_hrefs.append(PREFIX + "/brand.css")
 
         template_roots: list[Path] = list(presentation.override_template_roots)
         if skin.templates is not None:

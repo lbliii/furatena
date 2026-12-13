@@ -595,7 +595,16 @@ class DocsApp:
             for asset in mount.directory.iterdir()
             if asset.is_file()
         )
-        app.template_global("docs_branding_files")(lambda: branding_files)
+        app.template_global("docs_branding_files")(
+            lambda: () if self.config.brand else branding_files
+        )
+        app.template_global("fura_brand")(lambda: self.config.brand)
+        app.template_global("fura_settings")(
+            lambda: (
+                self._is_author_mode()
+                and bool(self.config.brand_path or self.config.standards_path)
+            )
+        )
         app.template_global("fura_presentation")(self.theme.presentation.to_dict)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
         app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)

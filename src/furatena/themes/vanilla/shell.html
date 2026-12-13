@@ -3,6 +3,7 @@
 {% block title %}{% if node %}{{ node.title }} · {% end %}{{ site_name }}{% end %}
 
 {% block head %}
+{% if fura_brand() and fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
 {% if canonical_url | default('') %}<link rel="canonical" href="{{ canonical_url }}">{% end %}
 {% for href in docs_stylesheets() %}
 <link rel="stylesheet" href="{{ href }}">
@@ -27,5 +28,6 @@
 </main>
 <footer class="vanilla-footer">
   <p>{{ site_name }} · <a href="/llms.txt">Plain-text catalog</a></p>
+  {% if fura_brand() and fura_brand().show_credit %}<p>Powered by Furatena</p>{% end %}
 </footer>
 {% end %}

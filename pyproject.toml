@@ -86,6 +86,7 @@ where = ["src"]
   "eval_datasets/**/*.json",
   "eval_datasets/**/*.md",
   "mcp_app_assets/*.html",
+  "settings_assets/*",
   "_templates/**/*.html",
   "vendor/*.js",
 ]

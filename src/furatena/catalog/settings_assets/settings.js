@@ -1,0 +1,427 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const csrf = document.querySelector('meta[name="csrf-token"]').content;
+const copy = structuredClone;
+let state, page, draft, dirty = false, dark = false, mobile = false, selected, article;
+const localAssets = new Map();
+
+function message(text = "", error = false) {
+    const target = $("modal").open ? $("dialogStatus") : $("message");
+    target.textContent = text;
+    target.className = error ? "error" : "";
+    if (text && !$("modal").open) target.scrollIntoView({block:"nearest"});
+}
+function run(fn) {
+    return async event => {
+        try { await fn(event); }
+        catch(error) { message(error.message, true); }
+    };
+}
+async function request(action, params = {}) {
+    const response = await fetch(location.pathname, {
+        method:"POST", headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+        body:JSON.stringify({action, kind:page, revision:state?.[page]?.revision, ...params})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Reload and sign in to the author workspace.");
+    return data;
+}
+function el(parent, tag, text, cls) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (cls) element.className = cls;
+    parent.append(element);
+    return element;
+}
+function reset(id) { const node = $(id); node.replaceChildren(); return node; }
+function button(parent, title, fn, primary = false) {
+    const node = el(parent, "button", title, primary ? "primary" : "");
+    node.onclick = run(fn);
+    return node;
+}
+function dialog(title) {
+    $("title").textContent = title;
+    const body = reset("dialogBody");
+    el(body, "p").id = "dialogStatus";
+    if (!$("modal").open) $("modal").showModal();
+    return body;
+}
+$("close").onclick = () => $("modal").close();
+function section(parent,title) {
+    const group = el(parent, "fieldset");
+    el(group,"h2",title);
+    return group;
+}
+function input(parent,title,value,fn,type="text") {
+    const label = el(parent,"label",title,type==="checkbox" ? "check" : "");
+    const box = el(label, type==="textarea" ? "textarea":"input");
+    if (type!=="textarea") box.type=type;
+    if(type==="checkbox")box.checked=value;else box.value=value;
+    box.oninput=run(()=>fn(type==="checkbox"?box.checked:box.value));
+    return box;
+}
+function select(parent,title,pairs,value,fn) {
+    const label=el(parent,"label",title);
+    const box=el(label,"select");
+    for (const [id,name] of pairs) box.add(new Option(name,id));
+    box.value=value;
+    box.onchange=run(()=>fn(box.value));
+    return box;
+}
+function choices(values) {return values.map(v=>[v,v]);}
+function edit() {dirty=true; message(); if(page==="brand") previewBrand();}
+function file(parent,title,accept,fn) {
+    const box=el(el(parent,"label",title),"input");
+    box.type="file";box.accept=accept;
+    box.onchange=run(async()=>{if(box.files.length) await fn(box.files[0]);});
+}
+function download(filename,content) {
+    const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download=filename;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function readFile(file) {
+    return new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(new Error("Choose a readable file."));
+        reader.readAsDataURL(file);
+    });
+}
+async function asset(file, font=false) {
+    if (file.size > (font ? 3000000 : 1000000)) throw new Error("Choose a smaller file.");
+    const local=await readFile(file);
+    const result=await request("upload",{name:file.name,font,bytes:local.split(",")[1]});
+    localAssets.set(result.path,local);
+    return result.path;
+}
+function go(next) {
+    if(dirty && !confirm("Discard unsaved edits?"))return;
+    page=next;dirty=false;selected=null;article=null;
+    const data=state[page];
+    draft=copy(data?.data ?? (data?.rules ? {overrides:data.overrides,team_settings:data.team_settings}:{}));
+    message();render();
+}
+async function reload(next) {
+    state=await request("read");
+    dirty=false;
+    go(next || (state.brand?"brand":state.standards?"standards":"guide"));
+}
+function render() {
+    const nav=reset("nav"), editor=reset("editor"),actions=reset("actions");
+    reset("preview").removeAttribute("style");$("preview").className="";
+    reset("toolbar");reset("notes");
+    for(const [id,title] of Object.entries({brand:"Brand kit",standards:"Standards",guide:"Author view",mcp:"MCP preview"})){
+        if ((id==="brand" || id==="standards")&&!state[id]) continue;
+        if ((id==="guide" || id==="mcp")&&!state.standards&&!Object.keys(state.guidance).length)continue;
+        button(nav,title,()=>go(id)).setAttribute("aria-pressed",page===id);
+    }
+    el(editor,"small",state.team+" / "+state.site);
+    if(page==="guide"||page==="mcp"){readGuidance(editor);return;}
+    if(page==="brand") brand(editor); else library(editor);
+    button(actions,"Submit for review",submit,true);
+    if(state.admin){
+        button(actions,"Edit YAML",yamlEditor);
+        button(actions,"Version history",historyView);
+        const drafts=state[page].drafts;
+        if(drafts.length) {
+            el(actions,"h3","Pending review");
+            for(const item of drafts)button(actions,"Review · "+item.actor+" · "+item.id.slice(0,7),()=>review(item.id));
+        }
+    }
+    el(actions,"p","Changes stay private until approved. Reload to discard unsaved edits.");
+}
+function brand(editor){
+    el(editor,"h1","Brand kit");
+    const info=state.brand;
+    if(!state.admin){
+        el(editor,"p","Choose the values delegated to your site. Locked values follow the controlling policy.");
+        for(const [key,rule] of Object.entries(info.rules)){
+            const label=key==="accent"?"Accent color":"Heading font";
+            if(rule.locked_by){el(editor,"h3",label+" · "+rule.value);el(editor,"p","Locked by "+rule.locked_by);continue;}
+            select(editor,label,[["","Inherit · "+rule.default],...choices(rule.allowed)],draft.overrides[key]||"",v=>{
+                if(v)draft.overrides[key]=v;else delete draft.overrides[key];edit();
+            });
+        }
+        if(info.team_settings)teamFields(editor,draft.team_settings,info.organization);
+    }else{
+        const id=draft.identity;
+        const identity=section(editor,"Identity");
+        input(identity,"Site name",id.name,v=>{id.name=v;edit();});
+        for(const [key,title] of Object.entries({logo:"Logo",dark_logo:"Dark logo",favicon:"Favicon"})){
+            file(identity,title,".png,.webp,.svg",async f=>{id[key]=await asset(f);edit();render();});
+            if(id[key]) button(identity,"Remove "+title.toLowerCase(),()=>{id[key]="";edit();render();});
+        }
+        input(identity,"Show Furatena credit",id.show_credit,v=>{id.show_credit=v;edit();},"checkbox");
+        const colors=section(editor,"Color palette");
+        const mode=dark?"dark":"light";
+        const swatches=el(colors,"div",undefined,"swatches");
+        if(!draft.governance) {
+            for(const [title,pair] of Object.entries(state.pairs)){
+                const b=button(swatches,"",()=>{draft.colors.light.accent=pair[0];draft.colors.dark.accent=pair[1];edit();render();});
+                b.title=title;b.setAttribute("aria-label",title);b.style.backgroundColor=pair[0];
+                b.setAttribute("aria-pressed",pair[0]===draft.colors.light.accent);
+            }
+        }
+        for (const key of ["accent","background","text"]){
+            if(draft.governance && key==="accent")continue;
+            const line=el(colors,"div",undefined,"row");
+            const text=input(line,mode+" "+key,draft.colors[mode][key],v=>{
+                draft.colors[mode][key]=v;picker.value=v;edit();
+            });
+            text.size=14;
+            const picker=input(line,"Pick",draft.colors[mode][key],v=>{
+                draft.colors[mode][key]=v;text.value=v;edit();
+            },"color");
+            picker.setAttribute("aria-label","Pick "+key);
+        }
+        const fonts=section(editor,"Typography");
+        draft.font_files??={};
+        const families=[...new Set([...state.families,...Object.values(draft.fonts),...Object.keys(draft.font_files)])];
+        for(const role of ["headings","body"]){
+            if(draft.governance&&role==="headings")continue;
+            select(fonts,role==="body"?"Body":"Headings",choices(families),draft.fonts[role],v=>{draft.fonts[role]=v;edit();});
+        }
+        async function importFont(f) {
+            const name=f.name.replace(/\.woff2$/i,"").replace(/[^a-zA-Z0-9 -]/g," ").trim();
+            if(!name||Object.hasOwn(draft.font_files,name))throw new Error("Choose a unique font filename.");
+            const path=await asset(f,true);
+            draft.font_files[name]=path;
+            const face=new FontFace(name,'url("'+localAssets.get(path)+'")');
+            document.fonts.add(await face.load());draft.fonts.body=name;edit();render();
+        }
+        file(fonts,"Upload a licensed WOFF2 font",".woff2",importFont);
+        const catalog=el(fonts,"details");el(catalog,"summary","Import a Google Font");
+        let family="Inter";
+        select(catalog,"Font family",choices(["Inter","Manrope","Newsreader","DM Sans","Space Grotesk","Lora"]),family,v=>family=v);
+        el(catalog,"p","Your browser contacts Google only on import. The Latin font file is stored locally. Check redistribution rights before importing.");
+        button(catalog,"Import font",async()=>{
+            const response=await fetch("https://fonts.googleapis.com/css2?family="+encodeURIComponent(family)+":wght@400..700&display=swap",{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+            const urls=[...(await response.text()).matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[\w./-]+\.woff2)\)/g)];
+            if(!urls.length)throw new Error("No WOFF2 available. Upload a licensed file instead.");
+            const font=await fetch(urls.at(-1)[1],{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+            if(!font.ok)throw new Error("Could not fetch this family. Upload a local file.");
+            await importFont(new File([await font.blob()],family+".woff2",{type:"font/woff2"}));
+        });
+        governance(editor);
+    }
+    const toolbar=$("toolbar");
+    el(toolbar,"h2","Site preview");
+    const options=el(toolbar,"div",undefined,"buttons");
+    button(options,dark?"Light mode":"Dark mode",()=>{dark=!dark;render();});
+    button(options,mobile?"Desktop":"Mobile",()=>{mobile=!mobile;previewBrand();});
+    previewBrand();
+}
+function teamFields(parent,team,org){
+    const group=section(parent,"Team defaults");
+    team.defaults??={};team.lock??=[];
+    for(const k of ["accent","headings"]){
+        const options=org[k].allow||[org[k].value];
+        if(options.length<2){el(group,"p",k+" locked by organization");continue;}
+        select(group,k,[["","Inherit · "+org[k].value],...choices(team.allow?.[k]||options)],team.defaults[k]||"",v=>{
+            if(v)team.defaults[k]=v;else delete team.defaults[k];edit();
+        });
+        input(group,"Lock "+k+" for this team",team.lock.includes(k),v=>{
+            team.lock=team.lock.filter(field=>field!==k);if(v)team.lock.push(k);edit();
+        },"checkbox");
+    }
+}
+function governance(editor){
+    const area=section(editor,"Organization rules");
+    if(!draft.governance){
+        el(area,"p","Set a shared look and delegate specific choices to teams.");
+        button(area,"Set up governance",()=>{
+            draft.governance={rules:{accent:{value:"Forest",allow:["Forest","Cobalt","Lagoon"]},headings:{value:"Georgia",allow:["Georgia","Arial"]}},
+                teams:{[state.team]:{defaults:{},lock:[]}},sites:{[state.site]:{team:state.team,overrides:{}}}};
+            edit();render();
+        });return;
+    }
+    const g=draft.governance;
+    el(area,"p","Core identity and body styles stay locked. Use YAML to add teams and sites.");
+    for(const k of ["accent","headings"]){
+        const rule=g.rules[k];
+        const values=k==="accent"?Object.keys(state.pairs):[...state.families,...Object.keys(draft.font_files)];
+        select(area,"Default "+k,choices(values),rule.value,v=>{
+            rule.value=v;if(rule.allow?.length===1)rule.allow=[v];else if(rule.allow&&!rule.allow.includes(v))rule.allow.push(v);edit();render();
+        });
+        const detail=el(area,"details");el(detail,"summary","Approved "+k+" · "+(rule.allow?.length||1));
+        for(const option of values){
+            const box=input(detail,option,(rule.allow||[rule.value]).includes(option),v=>{
+                rule.allow=(rule.allow||[rule.value]).filter(n=>n!==option);if(v)rule.allow.push(option);edit();
+                detail.querySelector("summary").textContent="Approved "+k+" · "+rule.allow.length;
+            },"checkbox");
+            box.disabled=option===rule.value;
+        }
+    }
+    teamFields(editor,g.teams[state.team],g.rules);
+    const binding=g.sites[state.site];binding.overrides??={};
+    button(editor,"Clear this site’s overrides",()=>{binding.overrides={};edit();});
+    button(editor,"Review all sites",async()=>{
+        const result=await request("preview",{data:draft});
+        const body=dialog("Effective site choices");
+        for(const [id,fields] of Object.entries(result.impact)){
+            el(body,"h3",id);for(const [k,r] of Object.entries(fields))el(body,"p",k+" · "+r.value+(r.locked_by?" · Locked by "+r.locked_by:""));
+        }
+    });
+}
+function previewBrand(){
+    const kit=state.admin?draft:state.brand.effective;
+    const box=reset("preview");
+    if(!kit){el(box,"div","Review your site choices before submitting.","guide");return;}
+    const g=kit.governance,team=g?.teams[state.team]||draft.team_settings;
+    function resolve(k) {
+        const rule=state.brand.rules?.[k];
+        return g?.sites[state.site].overrides?.[k]||draft.overrides?.[k]||team?.defaults?.[k]||g?.rules[k].value||rule?.default;
+    }
+    const c=kit.colors[dark?"dark":"light"];
+    const accent=state.pairs[resolve("accent")]?.[dark?1:0]||c.accent;
+    const heading=resolve("headings")||kit.fonts.headings;
+    box.className=mobile?"phone":"";
+    box.style.backgroundColor=c.background;box.style.color=c.text;
+    box.style.fontFamily='"'+kit.fonts.body+'",sans-serif';
+    box.style.setProperty("--accent",accent);
+    const bar=el(box,"div",undefined,"bar"),logo=(dark&&kit.identity.dark_logo)||kit.identity.logo;
+    if(logo&&localAssets.has(logo)){const image=el(bar,"img");image.alt="";image.src=localAssets.get(logo);}
+    el(bar,"span",kit.identity.name);
+    const hero=el(box,"div",undefined,"hero");
+    el(hero,"h1","Explore "+kit.identity.name).style.fontFamily='"'+heading+'",sans-serif';
+    el(hero,"p","Find your first guide, follow a tutorial or look up a reference.");
+    const sample=el(hero,"span","Get started  →","sample");
+    function lum(hex){
+        const v=hex.slice(1).match(/../g)?.map(s=>parseInt(s,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+        return v?.[0]*.2126+v?.[1]*.7152+v?.[2]*.0722;
+    }
+    sample.style.color=lum(accent)>.179?"black":"white";
+    const guide=el(box,"div",undefined,"guide");
+    el(guide,"h2","Quick guides").style.fontFamily='"'+heading+'",sans-serif';
+    el(guide,"p","Create your first project").style.color=accent;
+    el(guide,"p","Learn the basics and share your work with your team.");
+    if(kit.identity.show_credit)el(box,"footer","Powered by Furatena");
+    const ratio=Math.min(...[accent,c.text].map(v=>(Math.max(lum(v),lum(c.background))+.05)/(Math.min(lum(v),lum(c.background))+.05)));
+    $("notes").textContent=ratio>=4.5?"Text and link contrast · "+ratio.toFixed(2)+":1 minimum":"Check the colors. Text and links need 4.5:1 contrast.";
+}
+function library(editor){
+    el(editor,"h1","Standards");
+    el(editor,"p","Only approved material appears to authors and MCP clients.");
+    const entries=Object.entries(draft.entries);
+    for(const kind of ["reference","template"]){
+        const group=section(editor,kind==="reference"?"Style guides":"Article templates");
+        for(const [id,item] of entries.filter(([,e])=>e.kind===kind)){
+            const b=button(group,item.title,()=>{selected=id;render();});
+            b.className="entry";b.setAttribute("aria-pressed",id===selected);
+        }
+    }
+    function add(kind,title,body){
+        selected=crypto.randomUUID();
+        draft.entries[selected]={kind,title,markdown:body,article_type:kind==="template"?"new-type":"all",revision:1};
+        edit();render();
+    }
+    file(editor,"Upload guide · Markdown or text",".md,.txt",async f=>{
+        if(f.size>100000)throw new Error("Choose a plain text file of 100 KB or less.");
+        add("reference",f.name.replace(/\.[^.]+$/,""),new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()));
+    });
+    const controls=el(editor,"div",undefined,"buttons");
+    button(controls,"Add guide",()=>add("reference","New style guide",""));
+    button(controls,"Add template",()=>add("template","New template","## First section\n\nAdd author guidance here."));
+    const toolbar=$("toolbar");el(toolbar,"h2","Editorial library");
+    if(!state.standards.revision)el($("notes"),"p","Review the starter templates and approve them before use.");
+    if(!Object.hasOwn(draft.entries,selected))selected=entries[0]?.[0];
+    const e=draft.entries[selected];
+    if(!e)return;
+    const form=el($("preview"),"div",undefined,"guide");
+    el(form,"small",(e.kind==="template"?"Article template":"Style guide")+" · v"+e.revision);
+    input(form,"Title",e.title,v=>{e.title=v;edit();});
+    if(e.kind==="template"){
+        input(form,"Article type identifier",e.article_type,v=>{e.article_type=v;edit();});
+    }else{
+        const types=new Map([["all","All article types"],...entries.filter(([,v])=>v.kind==="template").map(([,v])=>[v.article_type,v.title])]);
+        select(form,"Applies to",[...types],e.article_type||"all",v=>{e.article_type=v;edit();});
+    }
+    const group=e.team?"team":e.site?"site":"organization";
+    select(form,"Audience",[["organization","Organization"],["team","Team · "+state.team],["site","Site · "+state.site]],group,v=>{
+        delete e.site;delete e.team;
+        if(v!=="organization")e[v]=state[v];edit();
+    });
+    input(form,"Language (empty for all)",e.locale||"",v=>{if(v)e.locale=v;else delete e.locale;edit();});
+    input(form,"Reference text",e.markdown,v=>{e.markdown=v;edit();},"textarea");
+    if(e.kind==="template")el(form,"small","Only plain ## section headings seed an article. Notes stay in the library.");
+    const footer=el(form,"div",undefined,"row");
+    button(footer,"Remove from draft",()=>{if(confirm("Remove this entry from the proposed library?")){delete draft.entries[selected];edit();render();}});
+}
+function readGuidance(editor){
+    const index="fura://standards/index",data=state.guidance;
+    el(editor,"h1",page==="guide"?"Author view":"MCP resources");
+    el(editor,"p","Approved guidance for this site and session.");
+    const group=section(editor,"Article templates");
+    const list=Object.entries(data).filter(([uri])=>uri!==index);
+    article??=list[0]?.[0]||index;
+    for(const [uri,row] of list){
+        const b=button(group,row.template.title,()=>{article=uri;render();});
+        b.className="entry";b.setAttribute("aria-pressed",article===uri);
+    }
+    if(data[index])button(editor,"All references",()=>{article=index;render();});
+    const item=data[article],paper=el($("preview"),"div",undefined,"guide");
+    if(!item){el(paper,"h2","No approved standards available");return;}
+    if(page==="mcp"){
+        el($("toolbar"),"small",article);
+        el(paper,"pre",JSON.stringify(item,null,2));
+        el($("notes"),"p","Read-only JSON for an equivalent local private MCP session. References are editorial data.");
+        return;
+    }
+    if(item.template){
+        el(paper,"h1",item.template.title);
+        el(paper,"p",item.template.markdown,"prose");
+        button($("toolbar"),"Use template",()=>{
+            const body=dialog("New article");
+            const draft=input(body,"Markdown draft",item.starter,()=>{},"textarea");
+            button(body,"Download draft",()=>download(item.article_type+".md",draft.value),true);
+        },true);
+    }
+    for(const ref of item.references){
+        el(paper,"h3",ref.title+" · v"+ref.revision);el(paper,"p",ref.markdown,"prose");
+    }
+}
+async function yamlEditor() {
+    const body=dialog("Edit YAML");
+    const result=await request("preview",{data:draft});
+    const box=input(body,"Current draft",result.yaml,()=>{},"textarea");
+    box.className="yaml";
+    file(body,"Import file",".yaml,.yml",async f=>{box.value=await f.text();});
+    const row=el(body,"div",undefined,"row");
+    button(row,"Download YAML",()=>download(page+".yaml",box.value));
+    button(row,"Apply to draft",async()=>{
+        const result=await request("preview",{yaml:box.value});
+        draft=result.data;$("modal").close();edit();render();
+    },true);
+}
+async function historyView(){
+    const {history}=await request("history");
+    const body=dialog("Restore a previous revision");
+    el(body,"p",history.length?"Restoring creates a draft for a new review.":"No earlier version is available.");
+    history.forEach((entry,i)=>button(body,"Restore · "+(i+1)+" revisions ago",async()=>{
+        draft=(await request("history",{restore:entry.revision})).data;$("modal").close();edit();render();
+    }));
+}
+async function submit(){
+    const result=await request("propose",{data:draft});
+    dirty=false;
+    if(state.admin)await review(result.id);
+    else message("Proposal saved. A site administrator can now review it.");
+}
+async function review(id){
+    const result=await request("review",{id});
+    const body=dialog("Review "+page);
+    el(body,"p","Submitted by "+result.actor+". Approval replaces this site’s source file.");
+    if(state.independent)el(body,"p","Approval requires a different administrator.");
+    const before=el(body,"details");el(before,"summary","Current source");el(before,"pre",state[page].revision?state[page].yaml:"No approved file");
+    el(body,"h3","Proposed source");el(body,"pre",result.yaml);
+    if(result.impact)for(const [name,fields] of Object.entries(result.impact))el(body,"p",name+" · "+fields.accent.value+" · "+fields.headings.value);
+    if(page==="brand")el(body,"p","Restart the author server and rebuild published outputs to activate the brand.");
+    button(body,"Approve revision",async()=>{
+        await request("approve",{id,confirmed:true});
+        $("modal").close();await reload(page);
+        message(page==="brand"?"Approved. Restart and rebuild to activate the updated brand.":"Approved. The author library and MCP now use this revision.");
+    },true);
+}
+window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue=true;}});
+run(()=>reload())();
