@@ -1565,6 +1565,46 @@ async def test_studio_review_keeps_unsaved_edits(
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_authoring
+@pytest.mark.parametrize(
+    "htmx4_author_server", [("4.0.2", "docs", "review"), ("4.0.2", "docs")], indirect=True
+)
+async def test_studio_defers_metadata_reload_with_unsaved_edits(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        editor = page.locator("#author-studio-source")
+        saved = await editor.input_value()
+        draft = saved + "\nA draft in progress.\n"
+        await editor.fill(draft)
+        assert not await page.evaluate(
+            """() => window.dispatchEvent(new Event("beforeunload", {cancelable:true}))"""
+        )
+        path.write_text("---\ntitle: Revised title\n---\n# Revised heading\n\nOther text.\n")
+        await expect(editor).to_have_attribute("data-reload-pending", "", timeout=10000)
+        assert await page.evaluate("window.__furaAuthorLastReloadKind") == "full"
+        await expect(editor).to_have_value(draft)
+        await expect(
+            page.get_by_text("The page changed. Copy your edits before reloading.")
+        ).to_be_visible()
+        review = page.locator('button[form="author-studio-review"]')
+        if await review.count():
+            await editor.fill(saved)
+            await expect(review).to_be_disabled()
+        await page.reload()
+        await expect(editor).to_have_value(path.read_text())
+        await expect(editor).not_to_have_attribute("data-reload-pending", "")
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
 @pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
 async def test_studio_review_without_script_preserves_editor(
     browser: Browser, htmx4_author_server: tuple[str, Path]

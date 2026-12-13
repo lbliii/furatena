@@ -179,6 +179,9 @@ input = true
       <input type="hidden" name="title" value="{{ author_studio.title }}">
       <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
       <label for="author-studio-source">Source</label>
+      {% if not author_studio.review.available %}
+      <small hidden id="studio-reload-warning" role="alert">The page changed. Copy your edits before reloading.</small>
+      {% end %}
       <textarea
         id="author-studio-source"
         name="source"
