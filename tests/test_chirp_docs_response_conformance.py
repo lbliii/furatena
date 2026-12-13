@@ -740,3 +740,36 @@ def test_publishing_example_agrees_with_published_quickstart(docs_client: TestCl
     target, summary = entry.removeprefix("- [Quickstart](").split("): ", 1)
     assert f'href="{target}" hx-boost="false"' in source
     assert f"<p>{summary}</p>" in catalog
+
+
+def test_railway_git_build_receipt_is_independent_of_runtime_variables(
+    docs_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog import build_identity
+
+    receipt = tmp_path / "railway-build"
+    monkeypatch.setattr(build_identity, "_RAILWAY_BUILD", receipt)
+    monkeypatch.setenv("FURA_CONTENT_STATE_ROOT", str(tmp_path))
+    monkeypatch.delenv("FURA_CONTENT_REPOSITORY", raising=False)
+    monkeypatch.delenv("FURA_ACTIVE_CONTENT_GENERATION", raising=False)
+    monkeypatch.setenv("FURA_BUILD_GIT_SHA", "b" * 40)
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "c" * 40)
+    monkeypatch.setenv("FURA_DISTRIBUTION", "private-image")
+    receipt.write_text("b" * 40 + "\n" + "d" * 64 + "  /app/app/frozen/catalog.json\n")
+
+    async def fetch():
+        return json.loads((await docs_client.get("/meta.json")).text)["build"]
+
+    build = asyncio.run(fetch())
+    assert build["distribution"] == "source"
+    assert build["railway"] == {"build_commit": "b" * 40, "deployment_commit": "c" * 40}
+    assert build["content"] == {
+        "status": "embedded",
+        "generation": None,
+        "resolved_ref": "b" * 40,
+        "catalog_sha256": "d" * 64,
+    }
+    monkeypatch.setenv("FURA_CONTENT_REPOSITORY", "https://example.org/docs.git")
+    assert asyncio.run(fetch())["content"]["status"] == "unknown"
+    receipt.write_text("broken")
+    assert "railway" not in asyncio.run(fetch())

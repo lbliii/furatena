@@ -74,6 +74,11 @@ COPY . .
 RUN uv sync --locked --no-dev --python 3.14t \
     && python -c 'import os, sys; from furatena.catalog.docs_app import DocsApp; assert os.path.realpath(sys.executable).startswith("/opt/python/"), "Furatena requires the application-owned interpreter"; assert not sys._is_gil_enabled(), "Furatena requires a GIL-disabled runtime"' \
     && fura --app-root /app/app freeze --full --workers 1 \
+    && if [ -n "$RAILWAY_GIT_COMMIT_SHA" ]; then \
+        test "$RAILWAY_GIT_COMMIT_SHA" = "$FURA_BUILD_GIT_SHA" \
+        && printf '%s\n' "$RAILWAY_GIT_COMMIT_SHA" > /opt/furatena-railway-build \
+        && sha256sum /app/app/frozen/catalog.json >> /opt/furatena-railway-build; \
+    fi \
     && chown -R "$FURA_RUNTIME_UID:$FURA_RUNTIME_GID" /app/app/.docs-cache \
     && install -d --mode 0750 --owner "$FURA_RUNTIME_UID" \
         --group "$FURA_RUNTIME_GID" /app/.context \

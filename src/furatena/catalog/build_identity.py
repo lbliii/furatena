@@ -11,7 +11,24 @@ from typing import Any
 
 from furatena.catalog.channel_manifest import catalog_fingerprint
 
+_RAILWAY_BUILD = Path("/opt/furatena-railway-build")
 _PACKAGES = ("bengal-chirp", "bengal-pounce")
+
+
+def _railway_build() -> tuple[str, str] | None:
+    """Read the immutable Git build receipt outside the mounted data volume."""
+    try:
+        commit, checksum = _RAILWAY_BUILD.read_text(encoding="ascii").splitlines()
+    except OSError, ValueError:
+        return None
+    digest, _, name = checksum.partition("  ")
+    if (
+        name != "/app/app/frozen/catalog.json"
+        or not re.fullmatch(r"[0-9a-f]{40}", commit)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+    ):
+        return None
+    return commit, digest
 
 
 def _content_identity() -> dict[str, Any]:
@@ -24,8 +41,13 @@ def _content_identity() -> dict[str, Any]:
         receipt = root / "active" / "receipt.json"
     try:
         payload = json.loads(receipt.read_text(encoding="utf-8"))
-    except OSError, json.JSONDecodeError:
-        return {"status": "embedded", "generation": None, "resolved_ref": None}
+    except OSError, ValueError:
+        managed = running_generation or os.environ.get("FURA_CONTENT_REPOSITORY", "").strip()
+        return {
+            "status": "unknown" if managed else "embedded",
+            "generation": None,
+            "resolved_ref": None,
+        }
     if not isinstance(payload, dict):
         return {"status": "unknown", "generation": None, "resolved_ref": None}
     selected_generation = _selected_generation(root)
@@ -66,8 +88,12 @@ def deployed_build_identity(catalog: Any) -> dict[str, Any]:
         or os.environ.get("RAILWAY_GIT_COMMIT_SHA")
         or "unknown"
     ).strip()
-    return {
-        "content": _content_identity(),
+    receipt = _railway_build()
+    content = _content_identity()
+    if receipt and content["status"] == "embedded":
+        content.update(resolved_ref=receipt[0], catalog_sha256=receipt[1])
+    build: dict[str, Any] = {
+        "content": content,
         "distribution": os.environ.get("FURA_DISTRIBUTION", "source").strip() or "source",
         "git_sha": git_sha or "unknown",
         "image": {
@@ -78,3 +104,11 @@ def deployed_build_identity(catalog: Any) -> dict[str, Any]:
         "packages": {distribution: _package_version(distribution) for distribution in _PACKAGES},
         "freeze_fingerprint": catalog_fingerprint(catalog),
     }
+    if receipt:
+        build["distribution"] = "source"
+        deployed = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "").strip()
+        build["railway"] = {
+            "build_commit": receipt[0],
+            "deployment_commit": deployed if re.fullmatch(r"[0-9a-f]{40}", deployed) else None,
+        }
+    return build
