@@ -6,7 +6,7 @@ Keep Markdown in your repository. Furatena builds a browsable site, a searchable
 catalog and a clean Markdown copy from the same source. Serve the site live or
 publish a static export.
 
-[Try a guide](content/furatena/docs/get-started/one-edit.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Architecture](docs/DUAL_IR.md) · [Support](docs/COMPATIBILITY.md)
+[Try a guide](content/furatena/docs/get-started/one-edit.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Architecture](docs/DUAL_IR.md) · [Stack publishing guide](docs/STACK_PUBLISHING.md) · [Support](docs/COMPATIBILITY.md)
 
 ## Check a published edit
 
