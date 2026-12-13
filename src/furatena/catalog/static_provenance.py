@@ -96,7 +96,7 @@ def static_build_inputs(
     if source is not None and (
         not source.is_dir() or not mount or sources.get(mount) != _tree(source)
     ):
-        raise ValueError("source does not match the selected application mount")
+        raise ValueError("source does not match the selected application mount.")
     autodoc = repo / "config/autodoc.yaml"
     api = [_tree(path) for path in autodoc_input_paths(autodoc, repo_root=repo)]
     configuration = [
