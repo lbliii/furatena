@@ -1,0 +1,60 @@
+{
+  "publisher": "997df9da28d7d1a9ecdd2da175551753bc0786dc",
+  "origin": "https://lbliii.github.io",
+  "sites": {
+    "kida": {
+      "source": "d291b81ad10bcf3ff5f9656eeb745c3c215ab869",
+      "branch": "main",
+      "base_path": "/kida",
+      "guide": "docs/get-started/"
+    },
+    "chirp": {
+      "source": "d0c1f8baeed7fce9c24eea111b2b625ab5cf7a02",
+      "branch": "main",
+      "base_path": "/chirp",
+      "guide": "docs/get-started/search/"
+    },
+    "patitas": {
+      "source": "5333ae5757786afedd9331be2e245412416b7230",
+      "branch": "main",
+      "base_path": "/patitas",
+      "guide": "docs/get-started/"
+    },
+    "rosettes": {
+      "source": "fe6a2aa0a65caf54494d2edca9d49fe9799c02e7",
+      "branch": "main",
+      "base_path": "/rosettes",
+      "guide": "docs/get-started/"
+    },
+    "pounce": {
+      "source": "0f6419673ac71a404e2db31bdd18d501f0465b6c",
+      "branch": "main",
+      "base_path": "/pounce",
+      "guide": "docs/get-started/"
+    },
+    "zoomies": {
+      "source": "13eae6bfb93034f814ccb5c6420c2c84ebf3a926",
+      "branch": "main",
+      "base_path": "/zoomies",
+      "guide": "docs/get-started/"
+    },
+    "milo-cli": {
+      "source": "4e742fce828085e88b3fd5da273056f2107087c7",
+      "branch": "main",
+      "base_path": "/milo-cli",
+      "guide": "docs/get-started/"
+    },
+    "plume": {
+      "source": "a16dda48b80f11fc4dacfe7129f282792ce3dc03",
+      "branch": "master",
+      "base_path": "/plume",
+      "guide": "docs/get-started/"
+    },
+    "chirp-ui": {
+      "source": "1493ed8af7df88878d2a31cf1efce3ced3c37a74",
+      "branch": "main",
+      "base_path": "/chirp-ui",
+      "guide": "docs/get-started/app-owned-field/"
+    }
+  }
+}
