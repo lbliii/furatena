@@ -20,6 +20,23 @@ has_ast = "bool"
 preview_html = "str?"
 source_regions = "list[Region]"
 diagnostics = "list[Diagnostic]"
+profile_choices = "list[str]"
+guidance = "ProfileGuidance?"
+
+[types.ProfileGuidance]
+profile = "str"
+findings = "list[ProfileFinding]"
+outline = "list[ProfileSection]"
+
+[types.ProfileFinding]
+code = "str"
+line = "int?"
+message = "str"
+
+[types.ProfileSection]
+label = "str"
+required = "bool"
+headings = "str"
 
 [types.Review]
 available = "bool"
@@ -109,6 +126,47 @@ input = true
       {% end %}
     </div>
   </header>
+
+  {% if author_studio.profile_choices %}
+  <form method="get" action="/docs/_author/studio" class="chirp-theme-author-studio__notice" hx-boost="false">
+    <input type="hidden" name="new" value="1">
+    <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+    <input type="hidden" name="title" value="{{ author_studio.title }}">
+    <label for="studio-profile">Content profile</label>
+    <select name="profile" id="studio-profile" class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary">
+      <option value="">Blank page</option>
+      {% for name in author_studio.profile_choices %}
+      <option value="{{ name }}"{% if author_studio.guidance and author_studio.guidance.profile == name %} selected{% end %}>{{ name }}</option>
+      {% end %}
+    </select>
+    <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" type="submit" aria-describedby="studio-reset-hint">Start fresh</button>
+    <small id="studio-reset-hint">Opens a new outline and discards unsaved edits.</small>
+  </form>
+  {% end %}
+
+  {% if author_studio.guidance %}
+  <details class="chirp-theme-author-studio__notice" data-content-profile="{{ author_studio.guidance.profile }}"{% if author_studio.guidance.findings %} open{% end %}>
+    <summary><strong>{{ author_studio.guidance.profile | title }}</strong> · {% if author_studio.guidance.findings %}Review sections{% else %}Outline complete{% end %}</summary>
+    {% if author_studio.guidance.findings %}
+    <ul>
+      {% for item in author_studio.guidance.findings %}
+      <li data-rule-id="fura.profile.{{ item.code }}">{% if item.line %}<small>Line {{ item.line }} · </small>{% end %}<span>{{ item.message }}</span></li>
+      {% end %}
+    </ul>
+    {% end %}
+    {% if author_studio.guidance.outline %}
+    <details{% if not author_studio.guidance.findings %} open{% end %}>
+      <summary>Expected sections in order</summary>
+      <ol>
+        {% for section in author_studio.guidance.outline %}
+        <li><strong>{{ section.label }}</strong>{% if not section.required %} (optional){% end %}{% if section.headings and section.headings != section.label %} — {{ section.headings }}{% end %}</li>
+        {% end %}
+      </ol>
+    </details>
+    {% end %}
+    <small>Save to check your edits.</small>
+  </details>
+  {% end %}
 
   {% if author_studio.review.receipt %}
   <section
