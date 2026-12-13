@@ -110,8 +110,17 @@ a site or changes page access.
 Live and static layouts use the selected assets and a generated stylesheet.
 Freezing saves the resolved public kit for that site. PDF exports use the
 site title and author, with the light accent and a PNG or WebP cover logo
-in color mode. PDFs use built-in print fonts. Browser styles and SVG marks
-do not transfer to the PDF renderer.
+in color mode. Color and grayscale PDFs embed subsets of the selected
+heading and body WOFF2 files, including fonts imported from Google Fonts.
+Exports run offline and frozen builds use the saved kit. A variable font uses
+a weight of 400 for body text and 700 for headings and bold text, limited to
+its available range. A static file supplies one face. Code stays monospaced.
+
+Choose files that cover your languages and permit embedding and subsetting.
+An unreadable or restricted face stops the export. Replace the file and
+rebuild the kit. A family name without a file uses a built-in serif or sans
+print face. For an exact match, supply the licensed file in `font_files`.
+Browser styles and SVG marks do not transfer to the PDF renderer.
 
 ## Writing guidance
 
@@ -161,9 +170,9 @@ Launch the local stdio server with a trusted role and team.
 fura mcp --author --standards --role reader --team field --tenant example --site manual
 ```
 
-The standards switch grants no private page access. Remote sessions, public
-previews and sessions without an explicit role get no standards resources.
-The same authorization applies to discovery and reads. Restart a long-lived
+The standards switch grants no private page access. Public previews and
+sessions without an explicit role get no standards resources. The same
+authorization applies to discovery and reads. Restart a long-lived local
 Milo session to discover newly added URIs. Resource bodies refresh on read.
 Responses exceeding the session output limit are omitted.
 
@@ -180,3 +189,62 @@ For a reusable writing skill, give the client this recipe.
 The version 1 JSON index lists available templates and guides. A template
 response includes the article type, locale, template, starter and reference
 descriptors. Each guide response includes its own approved Markdown.
+
+
+## Enterprise remote MCP
+
+For multi-user access, mount the dedicated ASGI application behind your
+enterprise gateway. It serves the same approved standards URIs over Milo's
+stateless MCP HTTP transport. It registers no catalog or mutation tools.
+A public reader deployment never mounts it automatically.
+
+```python
+from furatena.catalog.mcp_standards import standards_http_app
+
+# Supply the author DocsApp and the deployment's access-token verifier.
+application = standards_http_app(
+    docs,
+    verify_bearer=verify_access_token,
+    protected_resource_metadata={
+        "resource": "https://docs.example.org/mcp/standards",
+        "authorization_servers": ["https://sso.example.org"],
+    },
+)
+```
+
+Serve the application at its configured resource URL. Route the associated
+OAuth protected resource metadata path to the same application. Use TLS.
+The synchronous verifier receives a bearer token and returns verified
+claims or `None`. Have the identity provider validate the token, issuer,
+audience for this resource, expiry, revocation and read entitlement.
+Never derive claims from unverified headers or request arguments.
+
+Each request requires an actor, roles, tenant, workspace and site. The
+deployment identity must match all three scope fields. A reader sees the
+organization and site references for their language. A team reference
+also requires membership in the current workspace or an administrator role.
+Pass `gateway_policy` to configure trusted claim aliases and allowed roles.
+The endpoint resolves the library afresh on every request, sets private
+no-store responses and records authorization outcomes without guide bodies
+or bearer tokens. For multiple workers, pass shared `audit_store` and
+`rate_limit_store` implementations. The defaults are process-local.
+
+### Single-principal stdio bridge
+
+For a gateway that launches one isolated process per signed-in user, the
+existing `--remote` policy supports a credentialed read tool. Set a unique
+`FURA_MCP_STANDARDS_TOKEN` in that process's secret environment. Bind the
+following arguments from the authenticated session.
+
+```sh
+fura mcp --author --remote --standards --actor editor --role reader \
+  --tenant example --workspace field --site manual --team field
+```
+
+The gateway injects the separate `token` argument into each
+`read_documentation_standards` call. Omit `uri` to discover the index,
+then pass an authorized URI. Keep credentials out of prompts. The bridge
+never lists protected standards through unauthenticated resource discovery.
+Its read credential cannot be the privileged author token. Terminate the
+process and rotate its credential when access changes or the session ends.
+Use the HTTP application for shared servers.

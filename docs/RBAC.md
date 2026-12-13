@@ -1,6 +1,6 @@
 # RBAC Model
 
-For organization, workspace and site settings permissions, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
+For organization, workspace, site settings and remote standards permissions, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
 
 Furatena uses one small role-based access model for browser routes, static and
 agent exports, authoring, and administration. The model is intentionally
