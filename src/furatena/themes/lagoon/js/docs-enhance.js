@@ -563,6 +563,22 @@
     };
   };
 
+  document.addEventListener('click', async function (event) {
+    const link = event.target.closest('.lagoon-guide a[data-catalog-explorer], .lagoon-workspace a[data-catalog-explorer]');
+    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey || !window.HTMLDialogElement) return;
+    event.preventDefault();
+    try {
+      const explorer = await import('./catalog-explorer.js');
+      if (link.isConnected && !document.querySelector('dialog.catalog-explorer')) {
+        explorer.openExplorer(link);
+      }
+    } catch (error) {
+      console.warn('Catalog explorer unavailable. Opening catalog.json.', error);
+      if (link.isConnected) location.assign(link.href);
+    }
+  });
+
   (function bootstrapEnhancements() {
     var run = function () {
       refresh(document.getElementById('page-root') || document);

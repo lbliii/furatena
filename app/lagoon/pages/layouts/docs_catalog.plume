@@ -180,6 +180,7 @@ input = true
   <section id="reader-links" class="lagoon-sheet" popover aria-label="Page connections">
     <button type="button" popovertarget="reader-links" popovertargetaction="hide" aria-label="Close">×</button>
     <h2>Page connections</h2>
+    <a href="/catalog.json" hx-boost="false" data-catalog-explorer="connections">Catalog explorer</a>
     <h3>Links to this page</h3>
     {% if backlinks is defined and backlinks %}
     {% for ref in backlinks %}
@@ -194,6 +195,7 @@ input = true
   <section id="reader-agent" class="lagoon-sheet" popover aria-label="Agent view">
     <button type="button" popovertarget="reader-agent" popovertargetaction="hide" aria-label="Close">×</button>
     <h2>Agent view</h2>
+    <a href="/catalog.json" hx-boost="false" data-catalog-explorer="passages">AI passages</a>
     <a href="./index.md" hx-boost="false">This page in Markdown</a>
     <a href="{{ llms_url }}" hx-boost="false">Documentation index · llms.txt</a>
   </section>
