@@ -12,4 +12,4 @@ This example was retired with ChirpUI. [Read the original source](https://github
 
 Run `uv run pytest examples/standalone/contacts`. Keep the edit form inside a narrow swap target when you move it into the generated shell.
 
-See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/tutorials/full-application-journey|Full application journey]].
+See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/build-apps/ui-extensions/app-shell|Build an app shell]].

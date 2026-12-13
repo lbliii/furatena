@@ -12,4 +12,4 @@ This example was retired with ChirpUI. [Read the original source](https://github
 
 Use `examples/standalone/kanban`. The board demonstrates CSRF, task mutations, out-of-band counters and live updates.
 
-See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/tutorials/full-application-journey|Full application journey]].
+See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/build-apps/ui-extensions/app-shell|Build an app shell]].

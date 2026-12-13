@@ -12,4 +12,4 @@ This example was retired with ChirpUI. [Read the original source](https://github
 
 Use `examples/standalone/dashboard_live` for a live dashboard. Verify the first response before testing subsequent SSE updates.
 
-See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/tutorials/full-application-journey|Full application journey]].
+See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/build-apps/ui-extensions/app-shell|Build an app shell]].

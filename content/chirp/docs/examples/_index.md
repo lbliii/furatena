@@ -27,7 +27,6 @@ Run an example from the repository root with `PYTHONPATH=src python examples/sta
 | [[docs/examples/suspense-dashboard|Suspense dashboard]] | First paint and deferred panels |
 | [[docs/examples/sse|Server-sent events]] | Updates after a page loads |
 | [[docs/examples/llm-minimal|LLM minimal]] | Streaming tokens without a remote service |
-| [[docs/tutorials/full-application-journey|Full application journey]] | Persisted mutations, forms, Kanban and export |
 
 For persistent navigation, generate `chirp new project --shell` and follow [[docs/build-apps/ui-extensions/app-shell|App shells]]. [Browse all runnable examples](https://github.com/lbliii/chirp/tree/main/examples/standalone).
 

@@ -12,4 +12,4 @@ This example was retired with ChirpUI. [Read the original source](https://github
 
 Use `examples/standalone/llm_minimal` to compare a streaming template and an event stream without a model server.
 
-See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/tutorials/full-application-journey|Full application journey]].
+See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/build-apps/ui-extensions/app-shell|Build an app shell]].

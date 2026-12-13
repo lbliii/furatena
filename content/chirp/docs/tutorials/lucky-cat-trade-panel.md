@@ -12,4 +12,4 @@ This example was retired with ChirpUI. [Read the original source](https://github
 
 Start with the task form in `examples/standalone/kanban`. Preserve the POST URL, CSRF field, validation message and OOB target when replacing an existing panel.
 
-See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/tutorials/full-application-journey|Full application journey]].
+See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]] and [[docs/build-apps/ui-extensions/app-shell|Build an app shell]].
