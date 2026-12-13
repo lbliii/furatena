@@ -153,7 +153,10 @@ def section_texts(
     from patitas import extract_text
     from patitas.nodes import Block, Heading
 
-    from furatena.catalog.content_ir import slugify_heading
+    from furatena.catalog.content_ir import MarkdownHeadings
+
+    headings = MarkdownHeadings()
+    headings.visit(document)
 
     sections: list[tuple[str, str, str]] = []
     current_anchor = ""
@@ -174,8 +177,9 @@ def section_texts(
     for block in document.children:
         if isinstance(block, Heading):
             flush()
-            current_heading = extract_text(block, source=source).strip()
-            current_anchor = block.explicit_id or slugify_heading(current_heading)
+            heading = headings.by_node[id(block)]
+            current_heading = heading.text.strip()
+            current_anchor = heading.anchor
             current_blocks = []
             if block.level > max_level:
                 current_heading = ""

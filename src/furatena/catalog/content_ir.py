@@ -7,7 +7,9 @@ import re
 from dataclasses import asdict, is_dataclass
 from typing import TYPE_CHECKING, Any
 
+from patitas import extract_text
 from patitas.nodes import Directive, Document, FencedCode, Heading, Link, Node, Text
+from patitas.utils.text import slugify
 from patitas.visitor import BaseVisitor
 
 from furatena.catalog.models import (
@@ -64,26 +66,38 @@ def _directive_options(node: Directive) -> dict[str, Any]:
     return {}
 
 
-class _ContentIRVisitor(BaseVisitor[None]):
+class MarkdownHeadings(BaseVisitor[None]):
+    """Index headings in render order, including nested and repeated headings."""
+
+    def __init__(self) -> None:
+        self.by_node: dict[int, ContentHeading] = {}
+        self._seen: set[str] = set()
+        self._next: dict[str, int] = {}
+
+    def visit_heading(self, node: Heading) -> None:
+        # Match Patitas HtmlRenderer, including collisions with explicit IDs.
+        text = extract_text(node)
+        base = node.explicit_id or slugify(text)
+        anchor = base
+        count = self._next.get(base, 1)
+        while anchor in self._seen:
+            anchor = f"{base}-{count}"
+            count += 1
+        self._next[base] = count
+        self._seen.add(anchor)
+        self.by_node[id(node)] = ContentHeading(
+            level=int(node.level), text=text, anchor=anchor, line=_node_line(node)
+        )
+
+
+class _ContentIRVisitor(MarkdownHeadings):
     """Collect headings, links, and directives via Patitas visitor dispatch."""
 
     def __init__(self) -> None:
-        self.headings: list[ContentHeading] = []
+        super().__init__()
         self.links: list[ContentLink] = []
         self.directives: list[ContentDirective] = []
         self.features: set[str] = set()
-
-    def visit_heading(self, node: Heading) -> None:
-        text = _inline_text(node)
-        anchor = node.explicit_id or slugify_heading(text)
-        self.headings.append(
-            ContentHeading(
-                level=int(node.level),
-                text=text,
-                anchor=anchor,
-                line=_node_line(node),
-            )
-        )
 
     def visit_link(self, node: Link) -> None:
         self.links.append(
@@ -115,7 +129,7 @@ def extract_content_ir(document: Document) -> ContentIR:
     visitor = _ContentIRVisitor()
     visitor.visit(document)
     return ContentIR(
-        headings=tuple(visitor.headings),
+        headings=tuple(visitor.by_node.values()),
         links=tuple(visitor.links),
         directives=tuple(visitor.directives),
         features=frozenset(visitor.features),

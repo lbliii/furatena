@@ -126,15 +126,20 @@ class FilesystemScanner:
         """Resolve markdown wikilinks, including mount-qualified targets."""
         import re
 
-        wikilink_re = re.compile(r"\[\[(?:([^:\]|]+):)?([^|\]]+)(?:\|([^\]]+))?\]\]")
+        wikilink_re = re.compile(r"\[\[(?:([^:?#\]|]+):)?([^|\]]+)(?:\|([^\]]+))?\]\]")
         federated = federated_slug_urls or {}
         public_local = {page.slug for page in pages if is_public_meta(page.meta)}
 
         def replace(body: str, url_map: dict[str, str]) -> str:
             def sub(match: re.Match[str]) -> str:
                 mount = match.group(1)
-                raw_path = match.group(2).strip("/")
+                target = match.group(2)
+                path = target.partition("#")[0].partition("?")[0]
+                suffix = target[len(path) :]
+                raw_path = path.strip("/")
                 label = match.group(3)
+                if not mount and not path and suffix:
+                    return f"[{label or suffix[1:]}]({suffix})"
                 if mount:
                     slug_candidates = [raw_path]
                     if not raw_path.startswith("docs/"):
@@ -154,7 +159,7 @@ class FilesystemScanner:
                 if not href:
                     href = f"/{slug}/" if slug else "/"
                 text = label or raw_path.rsplit("/", 1)[-1].replace("-", " ").title()
-                return f"[{text}]({href})"
+                return f"[{text}]({href}{suffix})"
 
             return wikilink_re.sub(sub, body)
 

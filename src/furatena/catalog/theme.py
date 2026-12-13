@@ -26,6 +26,8 @@ class ThemeAssets:
 
     url_prefix: str
     directory: Path
+    # Cache-backed mounts share storage across builds. Export only the selected file.
+    export_file: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,8 +109,12 @@ class DocsTheme:
         elif packaged is not None:
             css_dir, fonts_dir, branding_dir = packaged
             entry = css_dir / "style.css"
-            _bundle_path, digest = bundle_css(entry, cache_dir=cache_dir)
-            static_mounts.append(ThemeAssets(url_prefix="/docs-assets", directory=cache_dir))
+            bundle_path, digest = bundle_css(entry, cache_dir=cache_dir)
+            static_mounts.append(
+                ThemeAssets(
+                    url_prefix="/docs-assets", directory=cache_dir, export_file=bundle_path.name
+                )
+            )
             stylesheet_hrefs.append(f"/docs-assets/theme.{digest}.css")
             if fonts_dir is not None and skin.fonts_dir is None:
                 static_mounts.append(
@@ -141,7 +147,11 @@ class DocsTheme:
             preset_path = write_theme_preset(theme_cfg, cache_dir=cache_dir)
             if preset_path.is_file():
                 static_mounts.append(
-                    ThemeAssets(url_prefix="/docs-theme/generated", directory=cache_dir)
+                    ThemeAssets(
+                        url_prefix="/docs-theme/generated",
+                        directory=cache_dir,
+                        export_file=preset_path.name,
+                    )
                 )
                 stylesheet_hrefs.append("/docs-theme/generated/theme-preset.css")
 

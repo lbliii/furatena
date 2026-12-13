@@ -269,7 +269,7 @@ def build_graph_edges(
         from furatena.catalog.graph import extract_page_links
 
         link_urls = extract_page_links(node, catalog=catalog)
-        for target_url in link_urls:
+        for target_url in sorted(link_urls):
             target_id = id_by_url.get(target_url)
             if target_id is None:
                 continue
