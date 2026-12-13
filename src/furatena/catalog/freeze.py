@@ -40,6 +40,7 @@ from furatena.catalog.export import (
     surface_json,
     tools_manifest,
 )
+from furatena.catalog.freeze_documents import write_document_scope
 from furatena.catalog.freeze_incremental import (
     mount_content_fingerprint,
     mount_source_statuses,
@@ -181,6 +182,7 @@ def _freeze_shard(registry: CatalogRegistry, mount_id: str, out_dir: Path, *, wo
 
     graph = catalog_graph(shard)
     graph["mount"] = mount_id
+    write_document_scope(mount_dir, shard, {page["node_id"] for page in graph["pages"]})
     (mount_dir / "catalog.json").write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
 
     jobs: list[tuple[Path, Path, str, str, str | None]] = []

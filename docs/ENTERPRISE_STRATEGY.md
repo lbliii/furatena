@@ -93,6 +93,10 @@ Keep these dimensions separate. A high format score cannot establish model under
 
 ## Run the pilots
 
+The [retrieval architecture](RETRIEVAL_ARCHITECTURE.md) traces how a page
+becomes a citation. The [developer walkthrough](AGENT_WORKFLOWS.md#verify-a-retrieval-change)
+compares live and frozen results and explains how to investigate a mismatch.
+
 From the checkout with development dependencies installed, run each command independently.
 
 ```sh
