@@ -280,8 +280,18 @@ async def _wait_for_request_count(
     raise AssertionError("expected browser request was not observed")
 
 
+async def _wait_for_window_state(page: Page, predicate: str, *, timeout: float = 30) -> None:
+    """Poll the application directly without Playwright's in-page eval under CSP."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if await page.evaluate(predicate):
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"Browser state did not settle: {predicate}")
+
+
 async def _wait_for_htmx(page: Page) -> None:
-    await page.wait_for_function("window.__furaHtmxReady === true", timeout=10_000)
+    await _wait_for_window_state(page, "window.__furaHtmxReady === true", timeout=10)
 
 
 async def _submit_studio(page: Page, *, button_name: str) -> None:
@@ -436,7 +446,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
         assert await page.evaluate("htmx.version") == "2.0.10"
         assert await page.locator('script[data-chirp="htmx"]').count() == 1
         await _wait_for_request_count(streams)
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         editor = page.locator("#author-studio-source")
         revision = page.locator('input[name="source_revision"]')
         original_revision = await revision.input_value()
@@ -450,9 +460,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
             .get_by_text("New source from another editor.")
             .wait_for()
         )
-        await page.wait_for_function(
-            "document.activeElement.id === 'author-studio-source'", timeout=5_000
-        )
+        await expect(editor).to_be_focused(timeout=5_000)
         assert await editor.input_value() == draft
         assert await editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await revision.input_value() == original_revision
@@ -479,7 +487,7 @@ async def test_legacy_studio_refresh_handles_custom_forms_and_sibling_panels(
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         editor = page.locator("#author-studio-source")
         if form_shape == "standalone":
             await editor.evaluate("el => el.form.replaceWith(el)")
@@ -606,7 +614,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
         response = await response_info.value
         assert response.status == 404
         assert response.request.headers["x-csrf-token"]
-        await page.wait_for_function("window.__furaHtmx4ErrorStatus === 404")
+        await _wait_for_window_state(page, "window.__furaHtmx4ErrorStatus === 404")
         await page.locator("#page-root").get_by_text("404").first.wait_for()
     finally:
         await context.close()
@@ -640,12 +648,12 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
     await page.route("**/docs/_author/events?**", delay_sse_connection)
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         marker = page.locator("#fura-author-sse")
         assert await marker.get_attribute("hx-sse:connect")
         assert await marker.get_attribute("data-fura-sse-extension-active") == "1"
-        await page.wait_for_function(
-            "document.getElementById('fura-author-sse')._htmx?.sse != null"
+        await _wait_for_window_state(
+            page, "document.getElementById('fura-author-sse')._htmx?.sse != null"
         )
         await asyncio.sleep(0.1)
         assert len(event_requests) == 1
@@ -671,7 +679,7 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
             .get_by_text("Updated through the htmx 4 SSE extension.")
             .wait_for()
         )
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await asyncio.sleep(0.5)
         assert len(reload_requests) == 1
         # Known beta5 blocker: the content reload succeeds but active focus is
@@ -707,7 +715,7 @@ async def test_author_eventsource_fallback_owns_one_stream_without_htmx_sse(
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests)
         await asyncio.sleep(0.25)
         assert len(event_requests) == 1
@@ -717,7 +725,7 @@ async def test_author_eventsource_fallback_owns_one_stream_without_htmx_sse(
         )
 
         _dirty_page(page_path, "Updated through the EventSource compatibility fallback.")
-        await page.wait_for_function("window.__furaAuthorReloadCount === 1", timeout=20_000)
+        await _wait_for_window_state(page, "window.__furaAuthorReloadCount === 1", timeout=20)
         await (
             page.locator("#page-root")
             .get_by_text("Updated through the EventSource compatibility fallback.")
@@ -760,7 +768,7 @@ async def test_htmx_cleanup_closes_author_sse_before_the_next_page_stream(
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests)
         assert len(event_requests) == 1
 
@@ -779,7 +787,7 @@ async def test_htmx_cleanup_closes_author_sse_before_the_next_page_stream(
 
         await page.goto(f"{base_url}/docs/target/", wait_until="domcontentloaded")
         await page.locator("#page-root").get_by_text("Preloaded target response.").wait_for()
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests, count=2)
         await asyncio.sleep(0.25)
 
@@ -806,7 +814,7 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
 
         chrome = page.locator("#fura-author-chrome")
         actions = page.locator("[data-chirp-page-actions]").first
@@ -843,8 +851,8 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
             assert box["x"] + box["width"] <= viewport["width"] + 1
 
         await chrome.locator("[data-fura-author-open-workflow]").click()
-        await page.wait_for_function(
-            "document.getElementById('fura-author-chrome')?.getAttribute('data-fura-author-tray-open') === 'true'"
+        await expect(page.locator("#fura-author-chrome")).to_have_attribute(
+            "data-fura-author-tray-open", "true"
         )
 
         details = chrome.locator(".fura-author-chrome__details")
@@ -906,11 +914,10 @@ async def test_author_htmx_failure_keeps_status_focus_recovery_and_one_sse_owner
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await page.locator("[data-fura-author-open-workflow]").click()
-        await page.wait_for_function(
-            "document.getElementById('fura-author-chrome')?.getAttribute("
-            "'data-fura-author-tray-open') === 'true'"
+        await expect(page.locator("#fura-author-chrome")).to_have_attribute(
+            "data-fura-author-tray-open", "true"
         )
         confirmation = page.locator('[data-author-action="mark_draft"] .fura-author-truth__confirm')
         await confirmation.locator("summary").click()
@@ -929,9 +936,7 @@ async def test_author_htmx_failure_keeps_status_focus_recovery_and_one_sse_owner
 
         feedback = page.locator("#fura-author-feedback")
         await feedback.wait_for()
-        await page.wait_for_function(
-            "document.activeElement && document.activeElement.id === 'fura-author-feedback'"
-        )
+        await expect(feedback).to_be_focused()
         assert await feedback.get_attribute("data-author-feedback-ok") == "false"
         assert await page.locator("#fura-author-sse").count() == 1
         assert page_path.read_bytes() == source_before
@@ -1096,10 +1101,7 @@ async def test_search_result_navigates_to_document(
         await result.wait_for()
         await result.click()
         # Boosted navigation updates history with pushState instead of a full load event.
-        await page.wait_for_function(
-            "url => window.location.href === url",
-            arg=f"{base_url}/docs/page/",
-        )
+        await page.wait_for_url(f"{base_url}/docs/page/")
         await page.locator("#page-root").get_by_text("Hello from browser SSE.").wait_for()
     finally:
         await context.close()
@@ -1141,9 +1143,7 @@ async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
         await target.wait_for()
-        await page.wait_for_function(
-            "document.querySelector('#page-content a[href=\\\"/docs/target/\\\"]').preloadState === 'READY'"
-        )
+        await expect(target).to_have_js_property("preloadState", "READY")
         assert await target.get_attribute("hx-boost") == "true"
         assert await target.get_attribute("preload") == "mouseover"
 
@@ -1158,9 +1158,7 @@ async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
         preload_response = await response_info.value
         assert preload_response.ok
         assert preload_response.headers.get("cache-control") == "private, max-age=60"
-        await page.wait_for_function(
-            "document.querySelector('#page-content a[href=\\\"/docs/target/\\\"]').preloadState === 'DONE'"
-        )
+        await expect(target).to_have_js_property("preloadState", "DONE")
         assert len(target_requests) == 1
 
         await target.click()
@@ -1253,9 +1251,7 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
         await page.route(target_url, delay_navigation)
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
-        await page.wait_for_function(
-            """document.querySelector('#page-content a[href="/docs/target/"]').preloadState === "READY" """
-        )
+        await expect(target).to_have_js_property("preloadState", "READY")
         # Click during the extension's 100 ms hover delay, before the preload is issued.
         await target.evaluate(
             """link => {
@@ -1312,7 +1308,7 @@ async def test_htmx4_stable_hover_click_and_history(
         await target.click()
         await page.wait_for_url(target_url)
         await page.locator("#page-root h1").filter(has_text="Target").first.wait_for()
-        await page.wait_for_function("document.title.includes('Target')")
+        await expect(page).to_have_title(re.compile("Target"))
         active = await page.locator('#docs-sidebar a[aria-current="page"]').evaluate_all(
             "links => [...new Set(links.map(link => link.getAttribute('href')))]"
         )
@@ -1415,7 +1411,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert link_paint["textDecorationLine"] == "none"
         assert link_paint["backgroundColor"] in {"rgba(0, 0, 0, 0)", "transparent"}
         await _wait_for_request_count(streams)
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         source = page.locator("#author-studio-source")
         revision = page.locator('input[name="source_revision"]')
         initial_revision = await revision.input_value()
@@ -1432,7 +1428,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
             .get_by_text("Concurrent source change.")
             .wait_for()
         )
-        await page.wait_for_function("document.activeElement.id === 'author-studio-source'")
+        await expect(source).to_be_focused()
         assert await source.input_value() == draft
         assert await source.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await revision.input_value() == initial_revision
@@ -1451,7 +1447,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert "Concurrent source change." in page_path.read_text()
         await page.reload(wait_until="domcontentloaded")
         await _wait_for_request_count(streams, count=2)
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await source.fill("")
         async with page.expect_response(lambda r: r.request.method == "POST") as invalid:
             await page.get_by_role("button", name="Save source").click()
@@ -1589,7 +1585,7 @@ async def test_studio_defers_metadata_reload_with_unsaved_edits(
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         editor = page.locator("#author-studio-source")
         saved = await editor.input_value()
         draft = saved + "\nA draft in progress.\n"
