@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from furatena.catalog.exceptions import ExportError
 
@@ -19,6 +20,11 @@ class VisibilityCanary:
     source_path: str
     boundary: str
     tokens: tuple[str, ...]
+    # Route context is only populated for catalog-derived identities.
+    # Explicit tokens and protected prose retain literal matching.
+    route_slug: str = ""
+    route_url: str = ""
+    public_history: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +97,15 @@ def visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]:
     from furatena.catalog.lifecycle import is_public_meta, lifecycle_records
 
     records, _errors = lifecycle_records(catalog)
+    # Only the export-authorized projection can establish that another
+    # edition of this exact document is public.
+    histories: dict[tuple[str, str, str], list[str]] = {}
+    projection = getattr(catalog, "edition_projection", None)
+    if callable(projection) and any(not is_public_meta(r.meta) for r in records):
+        for page in projection().pages:
+            if page.edition != "latest":
+                key = (page.mount, page.slug, page.source_path)
+                histories.setdefault(key, []).append(page.url)
     public_text = "\n".join(
         "\n".join(
             (
@@ -108,15 +123,19 @@ def visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]:
     for record in records:
         if is_public_meta(record.meta):
             continue
-        tokens = tuple(
-            dict.fromkeys(token for token in _candidate_tokens(record) if token not in public_text)
-        )
+        candidates = _candidate_tokens(record)
+        tokens = tuple(dict.fromkeys(token for token in candidates if token not in public_text))
         if tokens:
             canaries.append(
                 VisibilityCanary(
                     source_path=record.source_path,
                     boundary=_boundary(record.meta),
                     tokens=tokens,
+                    route_slug=record.slug if candidates.count(record.slug) == 1 else "",
+                    route_url=record.url if candidates.count(record.url) == 1 else "",
+                    public_history=tuple(
+                        histories.get((record.mount, record.slug, record.source_path), ())
+                    ),
                 )
             )
     return tuple(canaries)
@@ -177,6 +196,92 @@ def _token_forms(token: str) -> tuple[str, ...]:
     )
 
 
+def _contains_slug(text: str, slug: str, suffix: str) -> bool:
+    """Match route segments, relative targets and record values, not property names."""
+    if slug not in text:
+        return False
+    word = re.escape(slug)
+    # Full routes and source paths have their own literal canaries. Also
+    # catch a trailing path segment, a node ID, or a relative URL.
+    end = r"""(?=$|[/#?&)"'<>\s]|\.(?:html?|md|txt)\b)"""
+    if re.search(rf"(?:^|[/:]){word}{end}", text):
+        return True
+    if suffix == ".css":
+        # The author theme styles lifecycle badges by state. Only remove
+        # exact selectors, never href selectors, url() targets or paths.
+        state = rf"""\[\s*data-author-(?:state|visibility)\s*=\s*(["']?){word}\1\s*\]"""
+        text = re.sub(state, "", text)
+    if suffix in {".css", ".js", ".mjs"}:
+        # Property names and stylesheet declarations aren't route values.
+        target = (
+            r"""(?:=|\b(?:url|fetch|import|open)\("""
+            r"""|\b(?:slug|url|href|src|path)["']?\s*:)\s*["']?"""
+        )
+        return bool(re.search(target + word + end, text))
+    # JSON keys and dotted property names aren't values. Include quoted
+    # targets, Markdown destinations, plain text and escaped JSON in HTML.
+    # In HTML and JSON a bare word inside a sentence is not a route.
+    # Keep value boundaries (including padded attributes) and references
+    # with an explicit delimiter. Plain text artifacts stay conservative.
+    start = r"""(?:^|[>\s=("'\[])"""
+    if suffix in {".html", ".htm", ".json"}:
+        start = rf"""(?:(?:^|[>=("'\[])\s*|\s(?={word}(?!\s)))"""
+    value = rf"""{start}{word}{end}(?!["']\s*:)"""
+    return bool(re.search(value, html.unescape(text)))
+
+
+def _without_public_routes(text: str, routes: tuple[str, ...]) -> str:
+    """Exclude only the historical page and its own download aliases."""
+    for route in routes:
+        stem = route.strip("/")
+        if not stem or stem not in text:
+            continue
+        pattern = (
+            rf"(?<![\w.-]){re.escape(stem)}"
+            r"""(?:/index\.(?:html|md|txt)|/|\.md)?(?=$|[?#"'<>\s)])"""
+        )
+        text = re.sub(pattern, " ", text)
+    return text
+
+
+def _matches(canary: VisibilityCanary, token: str, text: str, routes: str, path: Path) -> bool:
+    slug = canary.route_slug
+    if token not in (slug, canary.route_url, canary.source_path) or not slug:
+        return any(form in text for form in _token_forms(token))
+    if token.isascii() and "%" not in token:
+        text = routes
+    if token not in text and token.isascii() and token.isidentifier():
+        return False
+    if canary.public_history:
+        text = _without_public_routes(text, canary.public_history)
+        # Only the edition projection and an actual public historical page
+        # carry the shared identity as metadata. A latest URL is still private.
+        projection = path.as_posix() == "edition-projection.json"
+        historical_page = any(
+            path.as_posix() == f"{route.strip('/')}/index.html" for route in canary.public_history
+        )
+        if projection and token in (slug, canary.source_path):
+            field = "slug" if token == slug else "source_path"
+            text = re.sub(rf'"{field}"\s*:\s*{re.escape(json.dumps(token))}', "", text)
+        if historical_page and token == slug:
+            # The docs shell records this public edition's own identity on
+            # the body. Keep every link and other attribute in the scan.
+            text = re.sub(
+                rf'(<body\b[^>]*?\s)data-fura-slug="{re.escape(slug)}"(?=[\s>])',
+                r"\1",
+                text,
+                count=1,
+            )
+        if token == slug and (projection or historical_page):
+            # An edition-qualified node ID or a page's own slug is not a
+            # link. Check for current IDs, links and relative downloads.
+            target = r"""(?:[=(]["']?|["']/|:latest:|["'](?:url|href|slug)["']\s*:\s*["'])"""
+            return bool(re.search(target + re.escape(token) + r"""(?=$|[/#?"')<>\s])""", text))
+    if token == slug and token.isascii() and token.isidentifier():
+        return _contains_slug(text, token, path.suffix.lower())
+    return any(form in text for form in _token_forms(token))
+
+
 def scan_visibility_leaks(
     output_dir: Path,
     canaries: tuple[VisibilityCanary, ...] | list[VisibilityCanary],
@@ -186,17 +291,22 @@ def scan_visibility_leaks(
     normalized_canaries = tuple(canaries)
     findings: list[VisibilityLeakFinding] = []
     scanned = 0
+    check_routes = any(canary.route_slug for canary in normalized_canaries)
     for path in sorted(root.rglob("*")):
         if not path.is_file():
             continue
         scanned += 1
         text = _artifact_text(path)
+        relative = path.relative_to(root)
+        # Decode route escapes once per artifact. Prose and explicit canaries
+        # are always checked against the original text.
+        routes = unquote(text) if check_routes and "%" in text else text
         for canary in normalized_canaries:
             for token in canary.tokens:
-                if any(form in text for form in _token_forms(token)):
+                if _matches(canary, token, text, routes, relative):
                     findings.append(
                         VisibilityLeakFinding(
-                            artifact=path.relative_to(root),
+                            artifact=relative,
                             source_path=canary.source_path,
                             boundary=canary.boundary,
                             token=token,

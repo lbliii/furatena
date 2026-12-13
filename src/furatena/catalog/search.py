@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from furatena.catalog.content_profiles import ContentProfile, normalize, search_rules, starters
 from furatena.catalog.edition_lifecycle import lifecycle_rank_multiplier, lifecycle_statuses
 from furatena.catalog.models import DocNode
 from furatena.catalog.patitas_bridge import excerpt_text, plain_text
@@ -49,6 +50,12 @@ class SearchHit:
     node: DocNode
     score: float
     snippet: str
+    anchor: str = ""
+    heading: str = ""
+
+    @property
+    def url(self) -> str:
+        return f"{self.node.url}#{self.anchor}" if self.anchor else self.node.url
 
 
 def search_nodes(
@@ -56,6 +63,7 @@ def search_nodes(
     query: str,
     *,
     limit: int = 12,
+    profiles: dict[str, ContentProfile] | None = None,
     documents: dict[str, Document] | None = None,
     status_for: Callable[[DocNode], str] | None = None,
     status: str | None = None,
@@ -83,6 +91,10 @@ def search_nodes(
         include_eol=include_eol,
     )
     ranked: list[tuple[DocNode, float]] = []
+    if profiles is None:
+        profiles = starters()
+    sections = {}
+    normalized_query = f" {normalize(needle)} "
     for node in nodes:
         node_status = (
             status_for(node)
@@ -140,6 +152,27 @@ def search_nodes(
             if term in toc_l:
                 score += 6
 
+        # Prefer the specific section the reader named, while page terms
+        # still distinguish two guides with the same editorial vocabulary.
+        if "profile" in node.meta:
+            rules = search_rules(node, profiles)
+            best = 0
+            for section in node.sections:
+                rule = rules.get(section.id)
+                if not rule or not any(
+                    f" {normalize(term)} " in normalized_query for term in rule.terms
+                ):
+                    continue
+                # Page-title words do not distinguish repeated sections.
+                # Prefer an explicit heading, then context, then source order.
+                weight = 14 + (12 if f" {normalize(section.heading)} " in normalized_query else 0)
+                weight += sum(
+                    3 for term in terms if term not in title_l and term in section.text.lower()
+                )
+                if weight > best:
+                    sections[node.node_id] = section
+                    best = weight
+            score += best
         if score:
             ranked.append((node, round(score * lifecycle_rank_multiplier(node_status), 4)))
 
@@ -148,7 +181,11 @@ def search_nodes(
         SearchHit(
             node=node,
             score=score,
-            snippet=_snippet(
+            anchor=sections[node.node_id].id if node.node_id in sections else "",
+            heading=sections[node.node_id].heading if node.node_id in sections else "",
+            snippet=sections[node.node_id].text[:240]
+            if node.node_id in sections
+            else _snippet(
                 node,
                 needle,
                 terms,

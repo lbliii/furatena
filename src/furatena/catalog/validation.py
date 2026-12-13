@@ -86,6 +86,7 @@ class ValidationSnapshotService:
             errors, warnings = check_catalog_content(
                 self.catalog,
                 views=self.views,
+                docs=self.docs,
                 inventory_store=self.catalog.inventory_store,
             )
             self._content_results[generation] = (tuple(errors), tuple(warnings))

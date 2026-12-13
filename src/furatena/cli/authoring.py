@@ -24,6 +24,7 @@ from furatena.catalog.author_store import (
     AuthorSourceSnapshot,
     source_revision,
 )
+from furatena.catalog.content_profiles import ContentProfile
 from furatena.catalog.lifecycle import is_public_meta, visibility_state
 from furatena.catalog.sources.parse import parse_source_text
 
@@ -247,6 +248,7 @@ def author_new(
     subject: AccessSubject,
     mount_id: str | None = None,
     title: str | None = None,
+    profile: ContentProfile | None = None,
     dry_run: bool = False,
     confirmed: bool = False,
     store: AuthorMutationStore | None = None,
@@ -290,11 +292,12 @@ def author_new(
     new_body = _compose_source(
         {
             "title": page_title,
+            **({"profile": profile.name} if profile else {}),
             "draft": True,
             "visibility": "draft",
             "updated_at": _now_iso(),
         },
-        f"# {page_title}\n",
+        f"# {page_title}\n" + (profile.outline() if profile else ""),
     )
     diff = _diff("", new_body, fromfile="/dev/null", tofile=str(target))
     changed = () if dry_run else (target,)

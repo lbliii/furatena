@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from furatena.catalog.ast_store import ast_roundtrip_error
 from furatena.catalog.content_lint import lint_page_ast
+from furatena.catalog.content_profiles import starters
 from furatena.catalog.directives.manifest import (
     check_manifest_registry_alignment,
     validate_directive_manifest,
@@ -324,6 +325,7 @@ def check_catalog(
     content_errors, content_warnings = check_catalog_content(
         catalog,
         views=views,
+        docs=docs,
         strict_views=strict_views,
         strict_edition_links=strict_edition_links,
         inventory_store=inventory_store,
@@ -346,6 +348,7 @@ def check_catalog(
 def check_catalog_content(
     catalog: CatalogLike,
     *,
+    docs: DocsConfig | None = None,
     views: ViewRegistry | None = None,
     strict_views: bool = False,
     strict_edition_links: bool = False,
@@ -364,7 +367,10 @@ def check_catalog_content(
     fm_errors, fm_warnings = check_front_matter(catalog, views=views)
     errors.extend(fm_errors)
     warnings = lint_warnings + fm_warnings
-    lifecycle_errors, lifecycle_warnings = check_lifecycle_sources(catalog)
+    profiles = docs.profiles if docs else getattr(catalog, "profiles", starters())
+    lifecycle_errors, lifecycle_warnings = check_lifecycle_sources(
+        catalog, profiles=profiles, public_only=False
+    )
     errors.extend(lifecycle_errors)
     warnings.extend(lifecycle_warnings)
     cross_errors, cross_warnings = check_cross_edition_links(

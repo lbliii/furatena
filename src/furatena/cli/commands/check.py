@@ -50,6 +50,7 @@ def _run_docs_content_check(
         rewrites_path=config.rewrites_path,
         inventories_path=config.inventories_path,
         catalog_identity=config.identity.to_meta(),
+        profiles=config.profiles,
         autodoc=False,
         autodoc_config=autodoc_config,
     )
@@ -82,6 +83,8 @@ def _run_docs_content_check(
 def _content_rule_id(message: str, *, dcp_errors: list[str]) -> str:
     if message in dcp_errors:
         return "fura.dcp"
+    if "[profile." in message:
+        return "fura.profile." + message.split("[profile.", 1)[1].split("]", 1)[0]
     if (
         "OpenAPI" in message
         or "operationId" in message

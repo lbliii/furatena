@@ -34,6 +34,14 @@
       });
   }
 
+  function namesRole(section, needle) {
+    if (!section.role_terms) return false;
+    var query = " " + needle.trim().replace(/\s+/g, " ") + " ";
+    return section.role_terms.some(function (term) {
+      return query.includes(" " + term.toLowerCase().trim().replace(/\s+/g, " ") + " ");
+    });
+  }
+
   function scoreSection(section, needle, terms) {
     var heading = (section.heading || "").toLowerCase();
     var body = (section.body || "").toLowerCase();
@@ -46,14 +54,33 @@
     return score;
   }
 
+  // A full phrase in one section should beat isolated words in many sections.
+  function hasPhrase(text, needle) {
+    return /\s/.test(needle) && (text || "").toLowerCase().includes(needle);
+  }
+
   function bestSectionMatch(entry, needle, terms) {
     var best = null;
     (entry.sections || []).forEach(function (section) {
       var score = scoreSection(section, needle, terms);
-      if (score > 0 && (!best || score > best.score)) {
-        best = { section: section, score: score };
+      var role = namesRole(section, needle);
+      if (role) {
+        var title = (entry.title || "").toLowerCase();
+        var heading = (section.heading || "").toLowerCase();
+        var body = (section.body || "").toLowerCase();
+        score = 14 + ((" " + needle + " ").includes(" " + heading + " ") ? 12 : 0);
+        terms.forEach(function (term) {
+          if (!title.includes(term) && body.includes(term)) score += 3;
+        });
+      }
+      var phrase = role || hasPhrase(section.heading, needle) || hasPhrase(section.body, needle);
+      if (score > 0 && (!best || (role && !best.role) ||
+          (role === best.role && ((phrase && !best.phrase) ||
+          (phrase === best.phrase && score > best.score))))) {
+        best = { section: section, score: score, phrase: phrase, role: role };
       }
     });
+    if (best && !best.phrase && hasPhrase(entry.snippet, needle)) return null;
     return best;
   }
 
@@ -63,6 +90,7 @@
     var snippet = (entry.snippet || "").toLowerCase();
     var score = 0;
     if (needle && title.indexOf(needle) >= 0) score += 20;
+    if ((entry.sections || []).some(function (section) { return namesRole(section, needle); })) score += 14;
     terms.forEach(function (term) {
       if (title.indexOf(term) >= 0) score += 8;
       if (desc.indexOf(term) >= 0) score += 5;
@@ -78,10 +106,15 @@
     if (sectionMatch && sectionMatch.section) {
       var heading = sectionMatch.section.heading || "";
       var body = sectionMatch.section.body || "";
+      if (hasPhrase(body, needle)) {
+        var offset = Math.max(0, body.toLowerCase().indexOf(needle) - 55);
+        if (offset) body = "…" + body.slice(offset);
+      }
       if (heading && body) return heading + " — " + body.slice(0, 160);
       if (body) return body.slice(0, 180);
       if (heading) return heading;
     }
+    if (hasPhrase(entry.snippet, needle)) return entry.snippet;
     if (entry.description) return entry.description;
     if (entry.snippet) return entry.snippet;
     var sections = entry.sections || [];
@@ -105,6 +138,8 @@
         var sectionMatch = bestSectionMatch(entry, needle, terms);
         return {
           entry: entry,
+          phrase: hasPhrase(entry.title, needle) || hasPhrase(entry.snippet, needle) ||
+            hasPhrase(entry.description, needle) || Boolean(sectionMatch && sectionMatch.phrase),
           score: scoreEntry(entry, needle, terms),
           snippet: resultSnippet(entry, needle, terms, sectionMatch),
           sectionMatch: sectionMatch,
@@ -114,7 +149,7 @@
         return hit.score > 0;
       })
       .sort(function (a, b) {
-        return b.score - a.score || (a.entry.title || "").localeCompare(b.entry.title || "");
+        return Number(b.phrase) - Number(a.phrase) || b.score - a.score || (a.entry.title || "").localeCompare(b.entry.title || "");
       })
       .slice(0, limit || 12);
   }

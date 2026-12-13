@@ -9,6 +9,7 @@ from furatena.catalog.models import SectionChunk
 from furatena.catalog.patitas_bridge import (
     document_for_node,
     excerpt_text,
+    intro_titles,
     meta_description,
 )
 
@@ -61,6 +62,11 @@ def chunk_node(
     )
     if not base_text:
         base_text = excerpt_text(node, document, source=node.body_md, max_chars=500)
+    # A headingless page already has a full body chunk.
+    if node.sections and node.sections[0].heading:
+        for title in intro_titles(document, node.body_md):
+            if title not in base_text:
+                base_text = f"{base_text} {title}".strip()
     if base_text:
         chunks.append(
             DocChunk(

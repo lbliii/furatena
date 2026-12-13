@@ -39,6 +39,14 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "Installation",
             "# Installation\n\nInstall the package.\n\n## Installation",
         ),
+        (
+            "callouts",
+            "Reader hints",
+            "## Testing\n\n"
+            + "Context. " * 100
+            + "\n\n:::{tip} Zircon boundary\nKeep the existing pin.\n:::\n",
+        ),
+        ("partial", "Zircon introduction", "## Zircon\n\nOther boundary text."),
         ("different", "Reference", "# Read the API\n\n## Details"),
         ("later", "Notes", "Read this first.\n\n# Notes"),
         ("choices", "Choices", _cards("1-2-3")),
@@ -268,3 +276,15 @@ def test_wide_diagram_scrolls_locally_and_fits_print(page: Page) -> None:
     page.emulate_media(media="print")
     diagram = page.locator(".mermaid-wrapper .mermaid").first
     assert diagram.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+
+
+@pytest.mark.browser
+def test_callout_phrase_opens_its_section(page: Page) -> None:
+    _visit(page, "search/?q=Zircon%20boundary")
+    result = page.locator("#search-results-panel .search-page__result-link").first
+    result.wait_for()
+    assert result.get_attribute("href") == "/manual/docs/callouts/#testing"
+    assert "Zircon boundary" in result.inner_text()
+    result.click()
+    assert page.locator("#main aside .fura-callout__title").inner_text() == "Zircon boundary"
+    assert page.url == _ORIGIN + "/manual/docs/callouts/#testing"
