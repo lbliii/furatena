@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.cookies import SimpleCookie
@@ -224,11 +225,25 @@ def test_web_roundtrip_and_draft_boundaries(auth, monkeypatch):
             )
             h["cookie"] = "__Host-fura-person=" + session.value
             assert (await c.get(call, headers=h)).status == 400
+            page = await c.get(PATH, headers=h)
+            assert "same-origin" in [v for k, v in page.headers if k.lower() == "referrer-policy"]
+            scope = re.search('name="workspace_id" value="([0-9a-f]+)"', page.text)
+            assert scope
+            fields = {"title": "<danger>", "body": "draft-canary", "workspace_id": scope[1]}
+            assert (await c.post(PATH + "/draft", headers=h, data=fields)).status == 303
+            # A second tab changes the browser's session before an open form is submitted.
+            monkeypatch.setattr(oauth.Provider, "identify", lambda *_: ("another", "Other"))
+            work = logged(auth, "work", "another")
+            switched = h | {"cookie": "__Host-fura-person=" + work}
+            assert "future members" in (await c.get(PATH, headers=switched)).text
+            for payload in (fields, fields | {"document_id": "old", "revision": "1"}):
+                assert (await c.post(PATH + "/draft", headers=switched, data=payload)).status == 409
             assert (
-                await c.post(
-                    PATH + "/draft", headers=h, data={"title": "<danger>", "body": "draft-canary"}
-                )
-            ).status == 303
+                auth.action(work, "documents", {"workspace_id": auth.context(work)["home"]})[
+                    "documents"
+                ]
+                == []
+            )
             page = await c.get(PATH, headers=h)
             assert "&lt;danger&gt;" in page.text
             result = await c.get("/search/semantic?q=draft-canary", headers=h)
@@ -237,3 +252,15 @@ def test_web_roundtrip_and_draft_boundaries(auth, monkeypatch):
             assert "Continue with GitHub" in (await c.get(PATH, headers=h)).text
 
     asyncio.run(run())
+
+
+def test_quota_never_prevents_logout(auth, monkeypatch):
+    monkeypatch.setattr(oauth.Provider, "identify", lambda *_: ("person", "Person"))
+    monkeypatch.setattr(time, "time", lambda: 1000000)
+    token = logged(auth, "github", "one")
+    with pytest.raises(TeamError) as rejected:
+        for _ in range(121):
+            auth.action(token, "me", {})
+    assert rejected.value.status == 429
+    auth.action(token, "logout", {})
+    assert auth.context(token) is None

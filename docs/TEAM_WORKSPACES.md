@@ -78,7 +78,7 @@ or scripts on the same origin can act with the visitor's session.
    setting and redeploy to turn off browser access. Revoke affected sessions
    before re-enabling a disabled provider.
 
-Each first sign-in creates a private draft workspace. GitHub contributors
+Each first sign-in creates a draft workspace. Work accounts can invite other members who can read its entire draft history. GitHub contributors
 can create, list, read and revise their own drafts. They cannot invite
 others or grant themselves shared team access. A public contribution still
 uses the upstream repository's pull request process. Drafts do not change

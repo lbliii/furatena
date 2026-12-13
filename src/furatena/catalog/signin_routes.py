@@ -20,7 +20,7 @@ _SESSION = "__Host-fura-person"
 _FLOW = "__Host-fura-flow"
 _HEADERS = (
     ("Cache-Control", "private, no-store"),
-    ("Referrer-Policy", "no-referrer"),
+    ("Referrer-Policy", "same-origin"),
     ("X-Robots-Tag", "noindex, nofollow"),
     ("X-Frame-Options", "DENY"),
     (
@@ -77,7 +77,11 @@ def _home(auth: SignIn, token: str, document: str) -> Response:
     body = f"<h1>My drafts</h1><p>{name} · {'Company SSO' if work else 'GitHub'}"
     if context["linked"]:
         body += " · Connected profile"
-    body += "</p><p>Saving a draft keeps it private. Open a pull request in the source repository to propose a public change.</p>"
+    body += "</p>"
+    if work:
+        body += "<p>Current and future members of this workspace can read all drafts and their history.</p>"
+    else:
+        body += "<p>Only you can read these drafts. Open a pull request in the source repository to propose a public change.</p>"
     docs = auth.action(token, "documents", space)["documents"]
     for item in docs:
         body += f'<p><a href="{ROOT}?draft={item["document_id"]}">{escape(item["title"])}</a> · Revision {item["revision"]}</p>'
@@ -92,9 +96,10 @@ def _home(auth: SignIn, token: str, document: str) -> Response:
         )
     body += (
         f'<form action="{ROOT}/draft" method="post">{hidden}'
+        f'<input type="hidden" name="workspace_id" value="{context["home"]}">'
         f'<label>Title<input name="title" required maxlength="100" value="{title}"></label>'
         f'<label>Markdown<textarea name="body" rows="7" required maxlength="65536">{content}</textarea></label>'
-        '<button class="primary">Save private draft</button></form>'
+        f'<button class="primary">{"Save work draft" if work else "Save private draft"}</button></form>'
     )
     if not work and "work" in auth.providers and not context["linked"]:
         body += "<p>Connect a new work identity to this profile. Your personal and work drafts stay separate.</p>"
@@ -182,6 +187,11 @@ def register_signin(app: App, auth: SignIn) -> None:
                 if not context:
                     raise TeamError(401, "Sign in before saving a draft.")
                 form = await request.form()
+                if form.get("workspace_id") != context["home"]:
+                    raise TeamError(
+                        409,
+                        "Your workspace changed. Sign back into the original workspace before saving.",
+                    )
                 data = {
                     "workspace_id": context["home"],
                     "title": form.get("title"),

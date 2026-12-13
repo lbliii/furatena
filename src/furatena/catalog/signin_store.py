@@ -56,9 +56,9 @@ class SignIn:
         github = self.providers.get("github")
         if provider.name == "work" and github:
             row = db.execute(
-                """SELECT profile FROM sign_in_session s JOIN sessions t USING(token)
-                JOIN sign_in_identity i ON i.actor=t.account
-                WHERE s.token=? AND s.realm=? AND t.expires>? AND s.created>?""",
+                """SELECT profile FROM browser_sessions s
+                JOIN sign_in_identity i ON i.actor=s.account
+                WHERE s.token=? AND s.realm=? AND s.expires>? AND s.created>?""",
                 (link, github.realm, now, now - 300),
             ).fetchone()
             if row:
@@ -122,15 +122,17 @@ class SignIn:
                     (home, actor, provider.name, now),
                 )
             token = secrets.token_urlsafe(32)
-            db.execute("DELETE FROM sessions WHERE token=? OR expires<=?", (_digest(current), now))
             db.execute(
-                """DELETE FROM sessions WHERE account=? AND token IN
-                (SELECT token FROM sessions WHERE account=? ORDER BY rowid DESC LIMIT -1 OFFSET 9)""",
+                "DELETE FROM browser_sessions WHERE token=? OR expires<=?", (_digest(current), now)
+            )
+            db.execute(
+                """DELETE FROM browser_sessions WHERE account=? AND token IN
+                (SELECT token FROM browser_sessions WHERE account=? ORDER BY rowid DESC LIMIT -1 OFFSET 9)""",
                 (actor, actor),
             )
-            db.execute("INSERT INTO sessions VALUES(?,?,?)", (_digest(token), actor, now + 1800))
             db.execute(
-                "INSERT INTO sign_in_session VALUES(?,?,?)", (_digest(token), provider.realm, now)
+                "INSERT INTO browser_sessions VALUES(?,?,?,?,?)",
+                (_digest(token), provider.realm, now, actor, now + 1800),
             )
             db.commit()
         return token
@@ -142,9 +144,9 @@ class SignIn:
             row = db.execute(
                 """SELECT realm,actor,home,accounts.name,
                 (SELECT count(*) FROM sign_in_identity p WHERE p.profile=i.profile) AS linked
-                FROM sign_in_session s JOIN sessions t USING(token)
-                JOIN sign_in_identity i ON i.actor=t.account JOIN accounts ON accounts.id=i.actor
-                WHERE s.token=? AND t.expires>?""",
+                FROM browser_sessions s
+                JOIN sign_in_identity i ON i.actor=s.account JOIN accounts ON accounts.id=i.actor
+                WHERE s.token=? AND s.expires>?""",
                 (_digest(token), int(time.time())),
             ).fetchone()
         if row:
@@ -173,4 +175,4 @@ class SignIn:
             "documents",
         }:
             raise TeamError(403, "Sign in with the required provider.")
-        return self.store.execute(action, token, body, browser=True)
+        return self.store._execute(action, token, body, browser=True)

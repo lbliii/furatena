@@ -27,8 +27,11 @@ CREATE TABLE IF NOT EXISTS sign_in_identity(
  issuer TEXT NOT NULL, subject TEXT NOT NULL, actor TEXT UNIQUE REFERENCES accounts,
  profile TEXT NOT NULL, home TEXT UNIQUE REFERENCES workspaces,
  PRIMARY KEY(issuer,subject), UNIQUE(profile,issuer));
-CREATE TABLE IF NOT EXISTS sign_in_session(
- token BLOB PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, realm TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS browser_sessions(
+ token BLOB PRIMARY KEY, realm TEXT NOT NULL, created INTEGER NOT NULL,
+ account TEXT NOT NULL REFERENCES accounts, expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS browser_sessions_expiry ON browser_sessions(expires);
+CREATE INDEX IF NOT EXISTS browser_sessions_account ON browser_sessions(account);
 CREATE TABLE IF NOT EXISTS members(
     workspace TEXT REFERENCES workspaces, account TEXT REFERENCES accounts,
     role TEXT NOT NULL CHECK(role IN ('owner','editor','reviewer','reader')),
@@ -141,8 +144,11 @@ class TeamStore:
         db.execute("PRAGMA max_page_count=131072")
         return db
 
-    def execute(
-        self, action: str, token: str, data: dict[str, Any], *, browser: bool = False
+    def execute(self, action: str, token: str, data: dict[str, Any]) -> dict[str, Any]:
+        return self._execute(action, token, data, browser=False)
+
+    def _execute(
+        self, action: str, token: str, data: dict[str, Any], *, browser: bool
     ) -> dict[str, Any]:
         fields = _FIELDS.get(action)
         if fields is None:
@@ -175,16 +181,7 @@ class TeamStore:
                 if count > limit:
                     raise TeamError(429, "Workspace requests are limited. Retry later.")
                 db.execute("BEGIN IMMEDIATE")
-            # A browser cookie cannot double as a standalone API credential.
-            if (
-                not browser
-                and action not in {"signup", "login", "rotate"}
-                and db.execute(
-                    "SELECT 1 FROM sign_in_session WHERE token=?", (_digest(token),)
-                ).fetchone()
-            ):
-                raise TeamError(401, "Use the browser sign-in for this account.")
-            result = _Request(db, now, action, data).run(token)
+            result = _Request(db, now, action, data).run(token, browser=browser)
             db.commit()
             return result
 
@@ -217,7 +214,7 @@ class _Request:
         self.db.execute("INSERT INTO sessions VALUES(?,?,?)", (_digest(token), self.actor, expires))
         return {"account_id": self.actor, "session": token, "expires": expires}
 
-    def run(self, token: str) -> dict[str, Any]:
+    def run(self, token: str, *, browser: bool) -> dict[str, Any]:
         db = self.db
         if self.action == "signup":
             self.actor, self.space = _id(), _id()
@@ -239,12 +236,22 @@ class _Request:
             ).fetchone()
         else:
             account = db.execute(
-                "SELECT account FROM sessions WHERE token=? AND expires>?",
+                "SELECT account FROM browser_sessions WHERE token=? AND expires>?"
+                if browser
+                else "SELECT account FROM sessions WHERE token=? AND expires>?",
                 (_digest(token), self.now),
             ).fetchone()
         if not account:
             raise TeamError(401, "Sign in with a valid account key and use your current session.")
         self.actor = account[0]
+        if self.action == "logout":
+            db.execute(
+                "DELETE FROM browser_sessions WHERE token=?"
+                if browser
+                else "DELETE FROM sessions WHERE token=?",
+                (_digest(token),),
+            )
+            return {}
         bucket = self.now // 60
         category = "account/" + self.actor
         db.execute("DELETE FROM limits WHERE bucket<? AND category LIKE 'account/%'", (bucket,))
@@ -262,9 +269,6 @@ class _Request:
             raise TeamError(429, "Wait a minute before sending more workspace requests.")
         if self.action == "login":
             return self._session()
-        if self.action == "logout":
-            db.execute("DELETE FROM sessions WHERE token=?", (_digest(token),))
-            return {}
         if self.action == "rotate":
             key = secrets.token_urlsafe(32)
             db.execute("UPDATE accounts SET key_hash=? WHERE id=?", (_digest(key), self.actor))
