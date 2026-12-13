@@ -651,6 +651,21 @@
   #page-root:has(.lagoon-modes) .fura-error__suggest-link:hover {background:var(--selection)}
   #page-root:has(.lagoon-modes) :is(.chirp-theme-author-dashboard__workspace,.chirp-theme-author-studio__workspace) {color:var(--ink);font-family:var(--interface);min-width:0;overflow-wrap:anywhere}
   #page-root:has(.lagoon-modes) :is(.chirp-theme-author-studio__header,.chirp-theme-author-dashboard__header) {gap:16px;flex-wrap:wrap}
+  #page-root:has(.lagoon-modes) #author-studio-review {
+    margin:6px 0 0;color:var(--muted);text-align:end;font:13px/1.45 var(--interface)
+  }
+  #page-root:has(.lagoon-modes) #studio-review-hint {font:inherit}
+  #page-root:has(.lagoon-modes) button[form="author-studio-review"]:disabled {
+    color:var(--muted);border-color:var(--rule);cursor:not-allowed;background:transparent;
+  }
+  @media (max-width:900px) {
+    #page-root:has(.lagoon-modes) #author-studio-review {text-align:start}
+    #page-root:has(.lagoon-modes) .chirp-theme-author-studio__header {grid-template-columns:minmax(0,1fr)}
+    #page-root:has(.lagoon-modes) .chirp-theme-author-studio__actions:has([form="author-studio-review"]) {
+      display:grid;grid-template-columns:auto 1fr auto;gap:6px;
+    }
+    #page-root:has(.lagoon-modes) .chirp-theme-author-studio__button {padding-inline:6px}
+  }
   #page-root:has(.lagoon-modes) .chirp-theme-author-dashboard__workspace :is(article,section,header,header > div,.chirp-theme-author-dashboard__diagnostic > div) {min-width:0;max-width:100%}
   #page-root:has(.lagoon-modes) .chirp-theme-author-dashboard__workspace h2 {font:600 19px/1.4 var(--interface);letter-spacing:-.025em;margin:0}
   #page-root:has(.lagoon-modes) .chirp-theme-author-dashboard__workspace :is(strong,code) {overflow-wrap:anywhere;white-space:normal}

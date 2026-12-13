@@ -1496,6 +1496,139 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
+@pytest.mark.parametrize(
+    "htmx4_author_server",
+    [("4.0.2", "docs", "review"), ("2.0.10", "docs", "review")],
+    indirect=True,
+)
+async def test_studio_review_keeps_unsaved_edits(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, path = htmx4_author_server
+    context = await browser.new_context(viewport={"width": 320, "height": 640}, is_mobile=True)
+    page = await context.new_page()
+    posts: list[str] = []
+    page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        source = page.locator("#author-studio-source")
+        review = page.locator('button[form="author-studio-review"]')
+        hint = page.locator("#studio-review-hint")
+        original = await source.input_value()
+        draft = original + "\nAn unsaved paragraph.\n"
+        await source.fill(draft)
+        await expect(review).to_be_disabled()
+        await expect(hint).to_contain_text("Save changes")
+        assert await page.evaluate("document.documentElement.scrollWidth") <= 320
+        assert await page.locator("#author-studio-review").evaluate(
+            """form => {
+                const event = new Event("submit", {bubbles: true, cancelable: true});
+                return !form.dispatchEvent(event);
+            }"""
+        )
+        assert not posts
+        assert path.read_text() == original
+        assert await source.input_value() == draft
+        await source.fill(original)
+        await expect(review).to_be_enabled()
+        await source.fill(draft)
+        await page.get_by_role("button", name="Save source").click()
+        await expect(review).to_be_enabled()
+        assert path.read_text() == draft
+        await expect(hint).to_contain_text("saved revision")
+        await page.set_viewport_size({"width": 1280, "height": 900})
+        preview = page.get_by_label("Rendered preview")
+        editor = page.locator("#author-studio-form")
+        left, right = await editor.bounding_box(), await preview.bounding_box()
+        assert left and right and abs(left["y"] - right["y"]) < 2
+        assert left["x"] + left["width"] <= right["x"]
+
+        pending = []
+
+        async def inspect_pending_review(route: Any) -> None:
+            pending.append(await source.is_disabled())
+            await route.continue_()
+
+        await page.route("**/_author/studio/review", inspect_pending_review)
+        await review.click()
+        await page.locator('[data-review-ok="true"]').wait_for(timeout=5000)
+        assert pending == [True]
+        await expect(source).to_be_enabled()
+        await expect(source).to_have_value(draft)
+        await source.fill(original)
+        await expect(review).to_be_disabled()
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
+@pytest.mark.parametrize(
+    "htmx4_author_server", [("4.0.2", "docs", "review"), ("4.0.2", "docs")], indirect=True
+)
+async def test_studio_defers_metadata_reload_with_unsaved_edits(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        editor = page.locator("#author-studio-source")
+        saved = await editor.input_value()
+        draft = saved + "\nA draft in progress.\n"
+        await editor.fill(draft)
+        assert not await page.evaluate(
+            """() => window.dispatchEvent(new Event("beforeunload", {cancelable:true}))"""
+        )
+        path.write_text("---\ntitle: Revised title\n---\n# Revised heading\n\nOther text.\n")
+        await expect(editor).to_have_attribute("data-reload-pending", "", timeout=10000)
+        assert await page.evaluate("window.__furaAuthorLastReloadKind") == "full"
+        await expect(editor).to_have_value(draft)
+        await expect(
+            page.get_by_text("The page changed. Copy your edits before reloading.")
+        ).to_be_visible()
+        review = page.locator('button[form="author-studio-review"]')
+        if await review.count():
+            await editor.fill(saved)
+            await expect(review).to_be_disabled()
+        await page.reload()
+        await expect(editor).to_have_value(path.read_text())
+        await expect(editor).not_to_have_attribute("data-reload-pending", "")
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
+async def test_studio_review_without_script_preserves_editor(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, path = htmx4_author_server
+    context = await browser.new_context(java_script_enabled=False)
+    page = await context.new_page()
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        original = path.read_text()
+        source = page.locator("#author-studio-source")
+        await source.fill("Unsaved changes")
+        async with context.expect_page(timeout=5000) as receipt:
+            await page.get_by_role("button", name="Submit for review").click()
+        await (await receipt.value).locator('[data-review-ok="true"]').wait_for(timeout=5000)
+        assert await source.input_value() == "Unsaved changes"
+        assert path.read_text() == original
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
 @pytest.mark.browser_htmx4
 @pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
 async def test_htmx4_stable_studio_submit_for_review_swaps_workspace(

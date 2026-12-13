@@ -382,7 +382,65 @@
   }
 
   {% if fura_author_mode() %}
+  function studioHasDraft(editor) {
+    var workspace = editor.closest("#author-studio-workspace");
+    // A rejected save re-renders the draft as the new textarea default.
+    return editor.value !== editor.defaultValue ||
+      !!(workspace && workspace.dataset.authorStudioOk === "false" &&
+        !workspace.querySelector("[data-review-ok]"));
+  }
+
+  function syncStudioReview() {
+    var form = document.getElementById("author-studio-review");
+    if (!form) return true;
+    var editor = document.getElementById("author-studio-source");
+    var button = document.querySelector('button[form="author-studio-review"]');
+    var hint = document.getElementById("studio-review-hint");
+    var workspace = form.closest("#author-studio-workspace");
+    if (!editor || !button || !hint || !workspace) return true;
+    // A live refresh can retain the original editor beside a newer review form.
+    var sourceRevision = editor.form && editor.form.elements.namedItem("source_revision");
+    var reviewRevision = form.elements.namedItem("source_revision");
+    var stale = editor.hasAttribute("data-reload-pending") ||
+      (sourceRevision && reviewRevision && sourceRevision.value !== reviewRevision.value);
+    var dirty = stale || studioHasDraft(editor);
+    var saved = workspace.querySelector("[data-author-studio-saved]");
+    if (saved) saved.hidden = dirty;
+    button.disabled = dirty;
+    var message = dirty ? "Save changes before submitting for review." : "Review uses the saved revision.";
+    if (stale) message = "The page changed. Copy your edits before reloading.";
+    if (hint.textContent !== message) hint.textContent = message;
+    return !dirty;
+  }
+
+  function bindStudioReview() {
+    var form = document.getElementById("author-studio-review");
+    if (!form) return;
+    // Keep edits from racing a review response that replaces the workspace.
+    var disable = window.htmx && htmx.version && htmx.version.startsWith("4.") ? "hx-disable" : "hx-disabled-elt";
+    form.setAttribute(disable, "#author-studio-source");
+    syncStudioReview();
+  }
+
+  document.addEventListener("input", function (event) {
+    if (event.target.id === "author-studio-source") syncStudioReview();
+  });
+  document.addEventListener("submit", function (event) {
+    if (event.target.id !== "author-studio-review" || syncStudioReview()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  window.addEventListener("pageshow", bindStudioReview);
+  // A development server or the browser can navigate outside the author refresh path.
+  window.addEventListener("beforeunload", function (event) {
+    var editor = document.getElementById("author-studio-source");
+    if (!(editor instanceof HTMLTextAreaElement) || !studioHasDraft(editor)) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
+
   function setupAuthorReload() {
+    bindStudioReview();
     var state = window.__furaDocsAuthorReloadState || {
       reloading: false,
       pollTimer: null,
@@ -643,6 +701,15 @@
     }
 
     function requestHardReload() {
+      // Metadata changes require a full navigation. A dirty editor cannot travel with it.
+      var editor = document.getElementById("author-studio-source");
+      if (editor instanceof HTMLTextAreaElement && studioHasDraft(editor)) {
+        editor.setAttribute("data-reload-pending", "");
+        var warning = document.getElementById("studio-reload-warning");
+        if (warning) warning.hidden = false;
+        syncStudioReview();
+        return;
+      }
       if (window.location && typeof window.location.reload === "function") {
         window.location.reload();
       }
@@ -663,7 +730,7 @@
       var editor = document.getElementById("author-studio-source");
       var incoming = template.content.querySelector("#author-studio-source");
       if (editor instanceof HTMLTextAreaElement && incoming instanceof HTMLTextAreaElement &&
-          editor.value !== editor.defaultValue) {
+          studioHasDraft(editor)) {
         var currentStudio = editor.closest("[data-author-studio-slug]");
         var nextStudio = incoming.closest("[data-author-studio-slug]");
         if (currentStudio && nextStudio && currentStudio.dataset.authorStudioSlug &&
@@ -685,6 +752,7 @@
         fallback.replaceChildren(template.content);
         root = fallback;
       }
+      bindStudioReview();
       if (root && window.htmx && typeof htmx.process === "function") {
         htmx.process(root);
       }
