@@ -1,14 +1,14 @@
 {% def card_contents(title, subtitle="", badge="", icon=none, body=none) %}
 <header class="chirpui-card__header">
+  {% if icon %}<span class="chirpui-card__icon" aria-hidden="true">{{ icon }}</span>{% end %}
   {% if badge %}<span class="chirpui-badge">{{ badge }}</span>{% end %}
   <div class="chirpui-card__header-content">
     {% if title %}<span class="chirpui-card__title">{{ title }}</span>{% end %}
     {% if subtitle %}<p class="chirpui-text-muted chirpui-font-sm">{{ subtitle }}</p>{% end %}
   </div>
 </header>
-{% if body or icon %}
+{% if body %}
 <div class="chirpui-card__body">
-  {% if icon %}<span class="chirpui-card__icon" aria-hidden="true">{{ icon }}</span>{% end %}
   {{ body }}
 </div>
 {% end %}

@@ -941,3 +941,47 @@ async def test_lagoon_catalog_explorer_follows_published_records() -> None:
             await expect(explorer.locator("pre")).to_contain_text("Run fura serve")
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_lagoon_code_controls_clear_first_line_in_tabs_and_steps(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text(
+        "mounts: mounts.yaml\npresentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+    )
+    command = "git clone https://example.org/some-long-organization/some-long-repository.git"
+    with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as source:
+        for group, child in (("tabs", "tab"), ("steps", "step")):
+            source.write(
+                f"\n:::{{{group}}}\n:::{{{child}}} Install\n\n```bash\n{command}\n```\n"
+                f":::{{/{child}}}\n:::{{/{group}}}\n"
+            )
+    docs = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 844})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            blocks = page.locator(".docs-content .code-block-wrapper")
+            await expect(blocks).to_have_count(2)
+            for block in await blocks.all():
+                await expect(block.locator("[data-fura-copy-code]")).to_be_visible()
+                assert await block.evaluate("""block => {
+                    const pre = block.querySelector('pre');
+                    const range = document.createRange();
+                    range.selectNodeContents(pre.querySelector('code'));
+                    const first = range.getClientRects()[0];
+                    const controls = block.querySelector('.code-header-inline').getBoundingClientRect();
+                    pre.scrollLeft = pre.scrollWidth;
+                    return controls.bottom <= first.top && pre.scrollLeft > 0;
+                }""")
+        finally:
+            await browser.close()
