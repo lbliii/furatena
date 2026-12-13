@@ -20,6 +20,20 @@ the accepted published-shard and remote hub extension.
 4. **v2 compatibility** — v3 records include legacy `body_md`, `source`, `ast_path`,
    and `content.directives` aliases during transition.
 
+## Content profiles
+
+A v3 page may carry a lowercase `profile` identifier from explicit Markdown
+front matter. A missing identifier means there is no convention to apply.
+The identifier survives a frozen catalog reload. No v2 field changes.
+
+The public search index can additionally include a page `profile` and
+section `role` and `role_terms` fields. For example, a section headed
+*Before you begin* can have role `prerequisites`. The existing section
+anchor remains the link target. These fields describe indexed public
+sections only. They carry no author checklist, private source report or
+permission grant. Existing consumers can ignore the fields. Rebuild
+older catalogs to populate them.
+
 ## Version policy
 
 DCP follows a conservative compatibility model for external consumers:

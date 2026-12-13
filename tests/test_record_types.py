@@ -23,6 +23,7 @@ from furatena.catalog.record_types import (
     PageRecord,
     SearchIndexRecord,
 )
+from furatena.catalog.registry import CatalogRegistry
 
 
 def _stable_bytes(payload: object) -> bytes:
@@ -35,7 +36,9 @@ def _stable_bytes(payload: object) -> bytes:
 
 
 def _type_hints(function):
-    return get_type_hints(function, localns={"DocCatalog": DocCatalog})
+    return get_type_hints(
+        function, localns={"DocCatalog": DocCatalog, "CatalogRegistry": CatalogRegistry}
+    )
 
 
 def test_boundary_functions_publish_typed_records() -> None:

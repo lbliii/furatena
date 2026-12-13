@@ -685,6 +685,11 @@ def register_author_routes(docs: Any, app: App) -> None:
             denied = self._browser_author_denial("new")
             if denied is not None:
                 return denied
+            if (
+                request.query.get("profile")
+                and request.query.get("profile") not in self.config.profiles
+            ):
+                return Response("Unknown or disabled content profile", status=400)
         elif node is not None:
             denied = self._browser_node_denial(node, "read")
             if denied is not None:

@@ -463,6 +463,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         rewrites_path=docs_config.rewrites_path,
         inventories_path=docs_config.inventories_path,
         catalog_identity=docs_config.identity.to_meta(),
+        profiles=docs_config.profiles,
         autodoc_config=options.autodoc_config,
         autodoc=options.autodoc,
         workers=worker_count,
@@ -529,7 +530,9 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 total += _freeze_shard(registry, mount.id, out_dir, workers=worker_count)
                 mount_dir = out_dir / "mounts" / mount.id
                 shard = registry._shards[mount.id]
-                fingerprint = mount_content_fingerprint(shard, mount.content_root)
+                fingerprint = mount_content_fingerprint(
+                    shard, mount.content_root, profiles=registry.profiles
+                )
                 write_mount_fingerprint(mount_dir, fingerprint)
                 status["content_fingerprint"] = fingerprint
                 set_mount_freeze_status(status, "frozen")

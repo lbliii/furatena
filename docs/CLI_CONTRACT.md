@@ -13,6 +13,19 @@ console entry point applies presentation and exit-code behavior afterward.
 This keeps command logic fast and deterministic in-process while a small
 subprocess smoke suite verifies the installed `fura` entry point itself.
 
+## Authoring conventions
+
+`fura author profiles --json` is a local source inventory. Its `data`
+contains resolved `profiles`, counts for `total`, `profiled` and `conforming`,
+and a `pages` list of matched headings and findings. The count covers source
+pages across the configured mounts, including drafts. Keep that report private.
+Use `fura check --content-only --json` as the gate. Profile diagnostic IDs
+start with `fura.profile.`. See the
+[content profiles guide](../content/furatena/docs/authoring/content-profiles.md)
+for examples and the draft command.
+
+## JSON results
+
 Fura commands that support `--json` emit one stable JSON object:
 
 ```json

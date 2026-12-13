@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 from furatena.catalog.ast_store import document_from_json
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.catalog_nav import CatalogNavConfig, resolve_doc_sections, section_index_slug
+from furatena.catalog.code_blocks import inert_code_blocks
 from furatena.catalog.content_ir import collect_content_ir_urls, content_ir_from_record
 from furatena.catalog.context import NodeStub
 from furatena.catalog.exceptions import CatalogError
@@ -875,9 +876,13 @@ class DocCatalog:
     def _load_pages_parallel(self, raw_pages: list[dict[str, Any]]) -> None:
         md_backlinks = self._compute_md_backlinks()
 
+        # Thread context inheritance depends on the interpreter configuration.
+        inert = inert_code_blocks.get()
+
         def adapt_page(page: dict[str, Any]) -> DocNode:
-            renderer = DocsRenderer(self.rewrite_table)
-            return self._page_to_node(page, renderer=renderer, md_backlinks=md_backlinks)
+            with inert_code_blocks.set(inert):
+                renderer = DocsRenderer(self.rewrite_table)
+                return self._page_to_node(page, renderer=renderer, md_backlinks=md_backlinks)
 
         with ThreadPoolExecutor(max_workers=self._workers) as pool:
             for node in pool.map(adapt_page, raw_pages):
@@ -1492,6 +1497,7 @@ class DocCatalog:
                 "implements",
                 "last_indexed_at",
                 "owner",
+                "profile",
                 "provider",
                 "repo",
                 "requires",
@@ -1679,6 +1685,7 @@ class DocCatalog:
                 "implements",
                 "last_indexed_at",
                 "owner",
+                "profile",
                 "provider",
                 "repo",
                 "requires",

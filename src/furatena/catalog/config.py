@@ -10,6 +10,7 @@ import yaml
 
 from furatena.catalog.brand import Brand, read_brand
 from furatena.catalog.catalog_nav import CatalogNavConfig, parse_catalog_nav
+from furatena.catalog.content_profiles import ContentProfile, parse_profiles, starters
 from furatena.catalog.i18n import DocsI18nConfig, load_i18n_config
 from furatena.catalog.settings_store import settings_path
 
@@ -399,6 +400,7 @@ class DocsConfig:
     inventories_path: Path | None = None
     i18n: DocsI18nConfig = field(default_factory=DocsI18nConfig)
     locales_dir: Path | None = None
+    profiles: dict[str, ContentProfile] = field(default_factory=starters)
     brand_path: Path | None = None
     standards_path: Path | None = None
     settings_review: bool = False
@@ -1240,6 +1242,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         theme = replace(theme, fonts=ThemeFontsConfig(sans=brand.body, display=brand.headings))
     return DocsConfig(
         root=root,
+        profiles=parse_profiles(raw.get("profiles", {})),
         settings_review=raw.get("settings_review", False),
         brand=brand,
         brand_path=brand_path,

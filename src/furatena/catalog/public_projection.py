@@ -1214,6 +1214,7 @@ def _visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]:
                 source_path=node.source_path,
                 boundary=boundary if boundary != "public" else "protected",
                 tokens=tokens,
+                route_slug=node.slug if values.count(node.slug) == 1 else "",
             )
         )
     return tuple(canaries)

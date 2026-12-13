@@ -1,0 +1,70 @@
+{
+  "configuration": {
+    "site": "kida",
+    "source": "d291b81ad10bcf3ff5f9656eeb745c3c215ab869",
+    "path": "site/content/docs/reference/configuration.md",
+    "lines": [
+      [
+        1,
+        3
+      ],
+      [
+        164,
+        165
+      ],
+      [
+        190,
+        197
+      ]
+    ],
+    "sha256": "583efb7e603661f2ccdfc4dd65c8db693098ca4708469978820e0461452784cc"
+  },
+  "installation": {
+    "site": "kida",
+    "source": "d291b81ad10bcf3ff5f9656eeb745c3c215ab869",
+    "path": "site/content/docs/get-started/installation.md",
+    "lines": [
+      [
+        1,
+        3
+      ],
+      [
+        27,
+        36
+      ],
+      [
+        63,
+        63
+      ]
+    ],
+    "sha256": "97bf5ca37730cbad52f7101851610a7efe953cf8f2a46f75b6d2a4f4e51f41c3"
+  },
+  "fragment": {
+    "site": "chirp",
+    "source": "d0c1f8baeed7fce9c24eea111b2b625ab5cf7a02",
+    "path": "site/content/docs/get-started/first-fragment-app.md",
+    "lines": [
+      [
+        1,
+        3
+      ],
+      [
+        29,
+        40
+      ],
+      [
+        166,
+        171
+      ],
+      [
+        137,
+        144
+      ],
+      [
+        151,
+        152
+      ]
+    ],
+    "sha256": "b7e83483176ae8bd8196895cbb348182d279e1fcf107d5feb3248b52ada23394"
+  }
+}
