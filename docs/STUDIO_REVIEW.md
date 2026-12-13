@@ -9,7 +9,9 @@ Set both of these to show **Submit for review** in Studio:
 
 Leave `FURA_STUDIO_REVIEW_TRANSPORT` unset or set it to `memory`. The local transport assigns a pull number in this process and reuses that number when the same page is submitted again. Unset `FURA_STUDIO_REVIEW_TOKEN`. This pilot does not read a GitHub token and does not deploy a preview to Railway.
 
-The writer must save the page first. Submit for review sends the saved revision, not unsaved text in the editor. A contributor, publisher, or admin can submit. A reader cannot.
+A contributor, publisher, or admin can submit a saved revision. A reader cannot. Studio disables **Submit for review** while you have unsaved changes. Save the page or undo your edits to enable the button. If a live update replaces the saved revision, copy your edits before reloading and reconcile them with the new source.
+
+Without JavaScript, the button submits the last saved revision and opens the receipt in a new tab. Save first to include your changes. The original tab keeps your unsaved text.
 
 `POST /docs/_author/studio/review` returns the local pull number, the source revision, and a protected preview URL. Retrying the same revision returns the same pull number and the same preview token. A later saved edit updates that same open review, rotates the preview token, and marks the previous revision's preview invalid. Closing a review makes the next submission allocate a new number.
 

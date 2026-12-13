@@ -382,7 +382,51 @@
   }
 
   {% if fura_author_mode() %}
+  function syncStudioReview() {
+    var form = document.getElementById("author-studio-review");
+    if (!form) return true;
+    var editor = document.getElementById("author-studio-source");
+    var button = document.querySelector('button[form="author-studio-review"]');
+    var hint = document.getElementById("studio-review-hint");
+    var workspace = form.closest("#author-studio-workspace");
+    if (!editor || !button || !hint || !workspace) return true;
+    var failedSave = workspace.dataset.authorStudioOk === "false" &&
+      !workspace.querySelector("[data-review-ok]");
+    // A live refresh can retain the original editor beside a newer review form.
+    var sourceRevision = editor.form && editor.form.elements.namedItem("source_revision");
+    var reviewRevision = form.elements.namedItem("source_revision");
+    var stale = sourceRevision && reviewRevision && sourceRevision.value !== reviewRevision.value;
+    var dirty = failedSave || stale || editor.value !== editor.defaultValue;
+    var saved = workspace.querySelector("[data-author-studio-saved]");
+    if (saved) saved.hidden = dirty;
+    button.disabled = dirty;
+    var message = dirty ? "Save changes before submitting for review." : "Review uses the saved revision.";
+    if (stale) message = "The page changed. Copy your edits before reloading.";
+    if (hint.textContent !== message) hint.textContent = message;
+    return !dirty;
+  }
+
+  function bindStudioReview() {
+    var form = document.getElementById("author-studio-review");
+    if (!form) return;
+    // Keep edits from racing a review response that replaces the workspace.
+    var disable = window.htmx && htmx.version && htmx.version.startsWith("4.") ? "hx-disable" : "hx-disabled-elt";
+    form.setAttribute(disable, "#author-studio-source");
+    syncStudioReview();
+  }
+
+  document.addEventListener("input", function (event) {
+    if (event.target.id === "author-studio-source") syncStudioReview();
+  });
+  document.addEventListener("submit", function (event) {
+    if (event.target.id !== "author-studio-review" || syncStudioReview()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  window.addEventListener("pageshow", bindStudioReview);
+
   function setupAuthorReload() {
+    bindStudioReview();
     var state = window.__furaDocsAuthorReloadState || {
       reloading: false,
       pollTimer: null,
@@ -685,6 +729,7 @@
         fallback.replaceChildren(template.content);
         root = fallback;
       }
+      bindStudioReview();
       if (root && window.htmx && typeof htmx.process === "function") {
         htmx.process(root);
       }

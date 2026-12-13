@@ -19,18 +19,38 @@
       <code>{{ author_studio.source_path }}</code>
       {% end %}
     </div>
-    <div class="chirp-theme-author-studio__actions">
-      {% if author_studio.page_url %}
-      <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" href="{{ author_studio.page_url }}">Page</a>
-      {% end %}
+    <div>
+      <div class="chirp-theme-author-studio__actions">
+        {% if author_studio.page_url %}
+        <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" href="{{ author_studio.page_url }}">Page</a>
+        {% end %}
+        {% if author_studio.review.available %}
+        <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit"
+          formtarget="_blank" aria-describedby="studio-review-hint">
+          Submit for review
+        </button>
+        {% end %}
+        <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit">
+          {% if author_studio.mode == "create" %}Create draft{% else %}Save source{% end %}
+        </button>
+      </div>
       {% if author_studio.review.available %}
-      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit">
-        Submit for review
-      </button>
+      <form
+        id="author-studio-review"
+        method="post"
+        action="{{ author_studio.review.submit_url }}"
+        hx-post="{{ author_studio.review.submit_url }}"
+        hx-select=""
+        hx-target="#author-studio-workspace"
+        hx-swap="outerHTML"
+      >
+        {{ csrf_field() }}
+        <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+        <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
+        <small id="studio-review-hint" role="status">Review uses the saved revision.</small>
+        <noscript>Save changes first. Review opens in a new tab.</noscript>
+      </form>
       {% end %}
-      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit">
-        {% if author_studio.mode == "create" %}Create draft{% else %}Save source{% end %}
-      </button>
     </div>
   </header>
 
@@ -111,23 +131,6 @@
         data-has-patitas-ast="{{ 'true' if author_studio.has_ast else 'false' }}"
       >{{ author_studio.source_text }}</textarea>
     </form>
-    {% if author_studio.review.available %}
-    <form
-      id="author-studio-review"
-      method="post"
-      action="{{ author_studio.review.submit_url }}"
-      hx-post="{{ author_studio.review.submit_url }}"
-      hx-select=""
-      hx-target="#author-studio-workspace"
-      hx-swap="outerHTML"
-    >
-      {{ csrf_field() }}
-      <input type="hidden" name="slug" value="{{ author_studio.slug }}">
-      <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
-      <p>Submits the saved revision, not unsaved edits in the editor.</p>
-    </form>
-    {% end %}
-
     <section class="chirp-theme-author-studio__preview" aria-label="Rendered preview">
       {% if author_studio.preview_html %}
       <article class="prose chirp-theme-docs-layout__article">
