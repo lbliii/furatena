@@ -9,13 +9,13 @@
       "guide": "docs/get-started/"
     },
     "chirp": {
-      "source": "05ccf1a6652c22c080e3af4041e28b9b6b8399c0",
+      "source": "29bda7cfd98d058e48d6df5816eca763783d7fe1",
       "branch": "main",
       "base_path": "/chirp",
       "guide": "docs/get-started/search/"
     },
     "patitas": {
-      "source": "5333ae5757786afedd9331be2e245412416b7230",
+      "source": "d7aea62aa59c81fa406f945ff16f29a4543fa705",
       "branch": "main",
       "base_path": "/patitas",
       "guide": "docs/get-started/"
