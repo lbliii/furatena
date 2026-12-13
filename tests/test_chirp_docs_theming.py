@@ -168,9 +168,9 @@ class TestThemeHeroContract:
             return resp.text
 
         css = asyncio.run(_fetch())
-        assert '@import url("skin/fonts.css")' in css
-        assert '@import url("skin/hero.css")' in css
-        assert '@import url("effects.css")' in css
+        assert '@import url("skin/fonts.css?v=' in css
+        assert '@import url("skin/hero.css?v=' in css
+        assert '@import url("effects.css?v=' in css
 
         assert "skin/product.css" not in css
         assert "skin/stories.css" not in css
@@ -486,3 +486,33 @@ class TestThemeHtmlContract:
         assert "Different releases." in html
         assert "valley-terminal" not in html
         assert "/docs-assets/theme." in html
+
+
+async def test_release_marker_and_asset_cache_policy(docs_client) -> None:
+    import json
+    import re
+
+    page = await docs_client.get("/docs/")
+    marker = await docs_client.get("/docs-assets/release.json")
+    assert marker.status == 200
+    assert marker.header("Cache-Control") == "no-store"
+    assert json.loads(marker.text) == {"release": page.header("X-Furatena-Release")}
+    assert f'content="{page.header("X-Furatena-Release")}"' in page.text
+    assert page.header("Cache-Control") == "private, no-cache"
+    for asset in ("local/js/docs-enhance.js", "local/styles.css", "branding/favicon.svg"):
+        path = "/docs-theme/" + asset
+        match = re.search(re.escape(path) + r"\?v=[0-9a-f]{12}", page.text)
+        assert match
+        fresh = await docs_client.get(match[0])
+        assert fresh.status == 200
+        assert "immutable" in fresh.header("Cache-Control")
+        assert (await docs_client.get(path + "?v=wrong")).header(
+            "Cache-Control"
+        ) == "public, no-cache"
+        if asset.endswith(".js"):
+            assert "catalog-explorer.js?v=" in fresh.text
+        if asset.endswith(".css"):
+            assert "skin/fonts.css?v=" in fresh.text
+            assert (
+                await docs_client.get(match[0], headers={"If-None-Match": fresh.header("ETag")})
+            ).status == 304

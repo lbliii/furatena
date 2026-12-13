@@ -7,24 +7,6 @@
 (function () {
   'use strict';
 
-  // Retry an interrupted theme download once, in place to retain cascade order.
-  window.addEventListener('load', () => {
-    for (const link of document.head.querySelectorAll('link[rel="stylesheet"]')) {
-      if (link.disabled) continue;
-      const url = new URL(link.href);
-      if (url.origin !== location.origin || !url.pathname.includes('/docs-theme/local/')) continue;
-      if (!url.searchParams.has('v') || url.searchParams.has('retry')) continue;
-      // Chromium may expose a sheet with inaccessible rules after a failed request.
-      try {
-        if (link.sheet?.cssRules.length) continue;
-      } catch (error) {
-        if (error.name !== 'SecurityError') continue;
-      }
-      url.searchParams.set('retry', '1');
-      link.href = url.href;
-    }
-  }, {once: true});
-
   var THEME_KEY = 'fura-theme';
   var THEMES = ['system', 'light', 'dark', 'oled'];
   var boundMenus = new WeakSet();

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -114,9 +116,12 @@ def test_incremental_preserves_only_deployable_assets(tmp_path: Path) -> None:
             (public / "docs-theme/local/AGENTS.md").write_text("stale")
             _export(root, "--incremental", *args)
         web = json.loads((public / "docs-theme" / manifest_path).read_text())
+        version = hashlib.sha256(
+            (public / "docs-theme/branding/favicon.svg").read_bytes()
+        ).hexdigest()[:12]
         assert [icon["src"] for icon in web["icons"]] == [
-            "/manual/docs-theme/branding/favicon.svg",
-            "favicon.svg",
+            f"/manual/docs-theme/branding/favicon.svg?v={version}",
+            f"favicon.svg?v={version}",
         ]
         manifest = json.loads((public / "export.manifest.json").read_text())
         files = {p.relative_to(public) for p in public.rglob("*") if p.is_file()}
@@ -131,6 +136,20 @@ def test_incremental_preserves_only_deployable_assets(tmp_path: Path) -> None:
         assert set(map(Path, manifest["paths"])) == files - {Path("export.manifest.json")}
         for artifact in manifest["artifacts"]:
             assert artifact["bytes"] == (public / artifact["path"]).stat().st_size
+
+    marker = public / "docs-assets/release.json"
+    previous = json.loads(marker.read_text())["release"]
+    icon = root / "theme/assets/branding/favicon.svg"
+    icon.write_text(icon.read_text().replace("<svg ", "<svg  ", 1))
+    os.utime(icon, (1, 1))
+    _export(root, "--incremental", "--frozen", str(root / "frozen"), *args)
+    assert json.loads(marker.read_text())["release"] == previous
+    _export(root, "--incremental", *args)
+    current = json.loads(marker.read_text())["release"]
+    assert current != previous
+    html = (public / "docs/get-started/index.html").read_text()
+    assert f'name="furatena:release" content="{current}"' in html
+    assert f"favicon.svg?v={hashlib.sha256(icon.read_bytes()).hexdigest()[:12]}" in html
 
 
 def test_already_scoped_markdown_and_network_paths() -> None:

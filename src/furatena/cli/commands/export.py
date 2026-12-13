@@ -33,7 +33,7 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
     from furatena.catalog.autodoc_cache import autodoc_needs_refresh
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
-    from furatena.catalog.runtime import ServeConfig, ServeMode
+    from furatena.catalog.runtime import ServeConfig, ServeMode, renderer_is_stale
     from furatena.catalog.static_export import (
         StaticExportLifecycleError,
         StaticExportOptions,
@@ -82,7 +82,10 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
         or (
             not args.frozen
             and not configured_frozen
-            and autodoc_needs_refresh(frozen, config_path=autodoc_config, repo_root=repo_root)
+            and (
+                autodoc_needs_refresh(frozen, config_path=autodoc_config, repo_root=repo_root)
+                or renderer_is_stale(app_root, frozen, config_path=_docs_yaml(args))
+            )
         )
     ):
         freeze_catalog(

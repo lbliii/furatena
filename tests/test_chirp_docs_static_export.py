@@ -377,6 +377,16 @@ class TestFullStaticExportSmoke:
         assert (skin / "explorer.css").is_file()
         assert (skin.parent / "js/catalog-explorer.js").is_file()
         reader = (out / "docs/get-started/quickstart/index.html").read_text()
+        release = json.loads((out / "docs-assets/release.json").read_text())["release"]
+        assert release == docs.asset_release.identity
+        assert f'<meta name="furatena:release" content="{release}">' in home
+        assert f'<meta name="furatena:release" content="{release}">' in reader
+        assert 'src="/furatena/docs-theme/local/js/fura-static-search.js?v=' in reader
+        assert "skin/fonts.css?v=" in (skin.parent / "styles.css").read_text()
+        assert "inter-400.woff2?v=" in (skin / "fonts.css").read_text()
+        assert "ridge.svg?v=" in (skin / "stories.css").read_text()
+        assert "catalog-explorer.js?v=" in (skin.parent / "js/docs-enhance.js").read_text()
+        assert "mermaid.min.js?v=" in (skin.parent / "js/fura-mermaid.js").read_text()
         assert "fura-root" in reader.partition("<body ")[2].partition(">")[0]
         assert "fura-root" in home.partition("<body ")[2].partition(">")[0]
         assert 'href="/furatena/catalog.json"' in reader
