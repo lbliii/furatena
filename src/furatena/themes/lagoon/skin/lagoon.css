@@ -1062,7 +1062,7 @@
       border:0;background:none;margin:14px 0; border-block:1px solid var(--rule);padding-block:12px;
     }
     #toc-panel :is(.toc-sidebar,.toc-scroll-container,.toc-nav) {height:auto;max-height:none;overflow:visible}
-    .chirp-theme-doc-toc__eyebrow, .lagoon-explore strong {
+    .chirp-theme-doc-toc__eyebrow {
       display:block; color:var(--muted); font:700 11px/1.5 var(--interface);
       letter-spacing:.12em;text-transform:uppercase;
     }
@@ -1087,19 +1087,22 @@
       flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:13px;
       min-height:0;padding-block:6px;line-height:1.45;
     }
-    .lagoon-explore strong {margin:6px 5px}
-    .lagoon-tools {display:flex;gap:4px;align-items:center;justify-content:flex-start;flex-wrap:wrap}
+    .lagoon-tools,.lagoon-explore {display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+    .lagoon-explore strong, :is(.lagoon-tools,.lagoon-explore) button span {display:none}
     :is(.lagoon-tools,.lagoon-explore) :is(button,a) {
       display:inline-flex; align-items:center;justify-content:center; gap:8px; min-height:36px;
-      padding:6px 8px; border:0; border-radius:5px; background:none; color:var(--jade);
+      min-width:34px; padding:6px 8px; border:0; border-radius:5px; background:none; color:var(--muted);
       cursor:pointer;text-decoration:none;font:600 13px/1.4 var(--interface);
     }
-    .lagoon-explore button {display:flex;justify-content:flex-start;width:100%}
     .lagoon-tools .lagoon-studio {font-size:12px}
-    .lagoon-tools button[popovertarget] span {display:none}
-    .lagoon-tools :is(button,a) {color:var(--muted);min-width:34px}
     .lagoon-guide svg {height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
-    .lagoon-guide :is(a,button):is(:hover,:focus-visible,[aria-current]) {background:var(--selection);color:var(--jade)}
+    .lagoon-guide :is(a,button):is(:hover,:focus-visible,:active,[aria-current]),
+    .lagoon-guide:has(#reader-sections:popover-open) .lagoon-tools [popovertarget="reader-sections"],
+    .lagoon-guide:has(#reader-formats:popover-open) .lagoon-explore [popovertarget="reader-formats"],
+    .lagoon-guide:has(#reader-links:popover-open) .lagoon-explore [popovertarget="reader-links"],
+    .lagoon-guide:has(#reader-agent:popover-open) .lagoon-explore [popovertarget="reader-agent"] {
+      background:var(--selection);color:var(--jade)
+    }
     .lagoon-guide :is(button,a,input):focus-visible {outline:2px solid var(--jade);outline-offset:1px}
     .lagoon-guide [hidden], .lagoon-guide .lagoon-sheet [hidden] {display:none}
     .lagoon-guide #toc-panel {overflow:visible}
@@ -1174,12 +1177,9 @@
     }
     @media (width < 80rem) {
       .lagoon-guide #toc-panel {display:none}
-      .lagoon-guide, .lagoon-explore {display:flex;align-items:center;justify-content:space-around;gap:3px}
-      .lagoon-guide {padding:0 2px}
-      .lagoon-tools,.lagoon-explore {flex:1;flex-wrap:nowrap}
-      .lagoon-explore strong,.lagoon-byline {display:none}
-      .lagoon-tools {justify-content:space-around}
-      .lagoon-explore button {justify-content:center}
+      .lagoon-guide {display:flex;align-items:center;gap:4px;padding:0 2px}
+      .lagoon-tools,.lagoon-explore {flex:1;flex-wrap:nowrap;justify-content:space-around}
+      .lagoon-byline {display:none}
       .lagoon-outline nav {width:min(370px,100vw - 76px);background:var(--sheet)}
     }
     @media (width < 64rem) {
@@ -1197,12 +1197,9 @@
         .chirpui-hero__subtitle {font-size:19px;margin-top:7px}
         .chirpui-hero__metadata,.chirpui-hero__actions {margin-top:10px}
       }
-      .lagoon-tools,.lagoon-explore {justify-content:space-around}
     }
     @media (max-width:48rem) {
-      :is(.lagoon-explore,.lagoon-tools) button span {display:none}
-      .lagoon-explore button {width:auto}
-      .lagoon-tools button[popovertarget] {padding-inline:9px}
+      :is(.lagoon-tools,.lagoon-explore) button[popovertarget] {padding-inline:9px}
       .lagoon-tools:has(.lagoon-studio) {flex:1.55}
       .lagoon-tools .lagoon-studio {padding-inline:5px;font-size:12px}
       .lagoon-guide button {min-height:38px}

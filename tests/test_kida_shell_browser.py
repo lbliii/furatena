@@ -643,6 +643,29 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
             await expect(page.locator("#toc-panel")).to_be_hidden()
             await page.get_by_role("button", name="Show navigation").click()
             await expect(current).to_be_visible()
+            sections = page.get_by_role("button", name="All sections")
+            muted = await sections.evaluate("el => getComputedStyle(el).color")
+            await sections.hover()
+            accent = await sections.evaluate("""async el => {
+                await Promise.all(el.getAnimations().map(animation => animation.finished));
+                return getComputedStyle(el).color;
+            }""")
+            assert accent != muted
+            await page.mouse.move(0, 0)
+            for name in ("Page formats", "Backlinks", "Agent view"):
+                tool = page.get_by_role("button", name=name, exact=True)
+                await expect(tool).to_have_attribute("title", name)
+                await expect(tool.locator("svg")).to_be_visible()
+                await expect(tool.locator("span")).to_be_hidden()
+                await expect(tool).to_have_css("color", muted)
+                await tool.hover()
+                await expect(tool).to_have_css("color", accent)
+                await tool.click()
+                await page.mouse.move(0, 0)
+                await expect(tool).to_have_css("color", accent)
+                await page.keyboard.press("Escape")
+                await tool.blur()
+                await expect(tool).to_have_css("color", muted)
             await page.get_by_role("button", name="Page formats").click()
             await expect(page.locator("[data-reader-markdown]")).to_contain_text("Glossary")
             await page.keyboard.press("Escape")
