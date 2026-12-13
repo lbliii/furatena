@@ -120,10 +120,12 @@ def export_pdfs(
         for node in nodes
         if (banner := edition_banner_context(catalog, node).get("edition_banner")) is not None
     }
+    brand = getattr(config, "brand", None)
     _write_pdf(
         path,
         nodes,
-        site_name=options.site_name,
+        site_name=brand.name if brand else options.site_name,
+        brand=brand,
         target=target,
         base_url=options.base_url,
         paper=options.paper,
@@ -295,6 +297,7 @@ def _write_pdf(
     base_url: str,
     paper: str,
     grayscale: bool,
+    brand: Any = None,
     lifecycle_banners: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     paper_key = paper.strip().lower()
@@ -306,12 +309,14 @@ def _write_pdf(
     callout_border = colors.HexColor("#686868" if grayscale else "#64748b")
     table_header = colors.HexColor("#e5e5e5" if grayscale else "#e2e8f0")
     table_grid = colors.HexColor("#999999" if grayscale else "#94a3b8")
+    title_color = colors.HexColor(brand.light.accent) if brand and not grayscale else colors.black
     styles = getSampleStyleSheet()
     styles.add(
         ParagraphStyle(
             name="FuraTitle",
             parent=styles["Title"],
             fontName="Helvetica-Bold",
+            textColor=title_color,
             fontSize=22,
             leading=26,
             spaceAfter=12,
@@ -382,6 +387,15 @@ def _write_pdf(
         _tag(Paragraph(f"PDF export: {escape(target)}", styles["FuraMeta"]), "P", tag_records),
         Spacer(1, 0.1 * inch),
     ]
+    if brand and brand.logo.endswith((".png", ".webp")) and not grayscale:
+        from io import BytesIO
+
+        from reportlab.platypus import Image as CoverImage
+
+        data = dict(brand.assets)[brand.logo.rsplit("/", 1)[1]]
+        story.insert(
+            0, CoverImage(BytesIO(data), width=1.5 * inch, height=0.6 * inch, kind="proportional")
+        )
     for index, node in enumerate(nodes):
         if index:
             story.append(PageBreak())
@@ -407,7 +421,7 @@ def _write_pdf(
         topMargin=0.7 * inch,
         bottomMargin=0.7 * inch,
         title=title,
-        author="Furatena",
+        author=site_name if brand else "Furatena",
         subject=subject,
         keywords="documentation, publication, PDF",
     )

@@ -1,5 +1,7 @@
 # Furatena theming
 
+For visual controls, YAML kits, fonts and team locks, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
+
 Furatena separates **data** (catalog graph), **views** (how nodes render), and **theme** (look-and-feel). There is no build step for production — in dev, edits reload automatically (see below).
 
 For the built-in docs layout and the product site, edit the

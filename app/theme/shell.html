@@ -69,6 +69,7 @@
   {% block page_root %}{% end %}
   {% end %}
 </main>
+{% if fura_brand() and fura_brand().show_credit %}<footer class="fura-credit">Powered by Furatena</footer>{% end %}
 {# Chirp boosted responses swap these shell regions by id. They stay outside #main. #}
 <div id="chirp-shell-actions" hidden></div>
 <div id="head_meta_oob" hidden></div>

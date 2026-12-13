@@ -169,7 +169,7 @@ def _config_surfaces() -> list[PublicSurface]:
     def walk(config_type: type[object], prefix: tuple[str, ...] = ()) -> None:
         hints = get_type_hints(config_type)
         for item in fields(config_type):
-            if not prefix and item.name == "root":
+            if not prefix and item.name in {"root", "brand"}:  # Resolved objects, not YAML keys.
                 continue
             name = _config_name(item.name)
             path = (*prefix, name)

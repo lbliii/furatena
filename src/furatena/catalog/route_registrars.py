@@ -20,12 +20,12 @@ from chirp import (
     FormAction,
     Fragment,
     Page,
-    Request,
-    Response,
     SSEEvent,
     Template,
 )
 from chirp.errors import MethodNotAllowed, NotFound, PayloadTooLarge
+from chirp.http.request import Request
+from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
 from furatena.catalog.author_review import (
@@ -595,6 +595,29 @@ def register_public_routes(docs: Any, app: App) -> None:
 def register_author_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
+
+    if self._is_author_mode() and (self.config.brand_path or self.config.standards_path):
+        from chirp.middleware.csrf import get_csrf_token
+
+        from furatena.catalog.access import AccessRole
+        from furatena.catalog.site_settings import operate, screen
+
+        @app.route("/docs/_author/settings", referenced=True)
+        def author_settings(request: Request):
+            if not self._browser_author_subject().has_role_at_least(AccessRole.READER):
+                return Response("Author sign-in required", status=403)
+            return screen(str(request.query.get("asset") or ""), get_csrf_token())
+
+        @app.route("/docs/_author/settings", methods=["POST"], referenced=True)
+        async def author_settings_update(request: Request):
+            subject = self._browser_author_subject()
+            try:
+                payload = await request.json()
+            except ValueError, RecursionError:
+                return _json_response({"error": "Send a JSON settings request."}, status=400)
+            return await asyncio.to_thread(
+                operate, self.config, subject, payload, managed=self.roots.managed
+            )
 
     @app.route("/docs/_author/stale")
     def author_stale(request: Request):
@@ -2020,6 +2043,12 @@ def register_error_routes(docs: Any, app: App) -> None:
 
     @app.route("/favicon.ico", referenced=False)
     def favicon():
+        if kit := self.config.brand:
+            if not kit.favicon:
+                raise NotFound("This brand has no icon. Add a favicon to the kit.")
+            name = kit.favicon.rsplit("/", 1)[1]
+            kind = {"svg": "image/svg+xml", "png": "image/png", "webp": "image/webp"}
+            return Response(dict(kit.assets)[name], content_type=kind[name.rsplit(".", 1)[1]])
         branding_dir = next(
             (
                 mount.directory

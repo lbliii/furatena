@@ -66,6 +66,7 @@ def _run_mcp(args: argparse.Namespace) -> None:
         tenant=args.tenant,
         site=args.site,
         allow_private=allow_private,
+        allow_standards=args.standards,
         roles=frozenset(AccessRole(role) for role in args.role),
         teams=frozenset(args.team),
         privileged_tokens=privileged_tokens,
@@ -155,6 +156,11 @@ def configure(sub: Any) -> None:
         "--include-private",
         action="store_true",
         help="In author mode, expose draft/private nodes through MCP resources and tools",
+    )
+    mcp.add_argument(
+        "--standards",
+        action="store_true",
+        help="Expose approved writing guidance to an explicit local author role without granting private catalog access",
     )
     mcp.add_argument(
         "--remote", action="store_true", help="Apply remote MCP auth, audit, and safety policy"
