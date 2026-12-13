@@ -109,10 +109,27 @@ class CardHandler:
         title = render_inline_text(node.title or "Card")
         subtitle = render_inline_text(opts.description) if opts.description else ""
         if opts.link:
+            from urllib.parse import urlsplit
+
+            from furatena.catalog.context import get_render_context
+            from furatena.catalog.graph import resolve_page_href
+
+            href = opts.link
+            ctx = get_render_context()
+            if (
+                ctx
+                and href.startswith(("./", "../"))
+                and (source := ctx.stubs.get(ctx.current_slug))
+            ):
+                target = urlsplit(resolve_page_href(href, source.url))
+                if not target.scheme and not target.netloc and target.path.startswith("/"):
+                    path = target.path.rstrip("/") + "/"
+                    if any(stub.url == path for stub in ctx.stubs.values()):
+                        href = target._replace(path=path).geturl()
             sb.append(
                 render_directive(
                     "card_link",
-                    href=rewrite_href(opts.link),
+                    href=rewrite_href(href),
                     title=title,
                     subtitle=subtitle,
                     badge_text=opts.badge,

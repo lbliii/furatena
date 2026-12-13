@@ -109,12 +109,16 @@ def check_content_lint(catalog: CatalogLike) -> tuple[list[str], list[str]]:
         source = node.source_path or node.slug or node.url
         if node.body_md:
             document, content_ir = renderer.parse(node.body_md)
+            backlinks = getattr(catalog, "backlinks_for", None)
             page_errors, page_warnings = lint_page_ast(
                 document,
                 content_ir,
                 registry,
                 source=source,
                 body=node.body_md,
+                has_backlinks=bool(backlinks(node))
+                if backlinks and "{related}" in node.body_md
+                else None,
             )
             errors.extend(page_errors)
             warnings.extend(page_warnings)

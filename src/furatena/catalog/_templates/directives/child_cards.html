@@ -7,6 +7,7 @@
 <a href="{{ card.href }}" class="chirpui-card chirpui-card--link chirpui-resource-card chirp-theme-directive-card chirp-theme-directive-card--child chirp-theme-directive-card--{{ card.type | default('page') }}">
   <header class="chirpui-card__header">
     <div class="chirpui-card__header-content">
+      {% if card.icon %}{{ card.icon }}{% end %}
       <span class="chirpui-card__title">{{ card.title }}</span>
     </div>
   </header>

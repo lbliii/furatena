@@ -146,6 +146,8 @@ class RelatedHandler:
                     if opts.limit > 0:
                         links = links[: opts.limit]
 
+        if not body and not links:
+            return
         title = render_inline_text(opts.section_title or node.title or "Related")
         sb.append(
             render_directive(

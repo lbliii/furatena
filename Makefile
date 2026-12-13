@@ -397,6 +397,7 @@ ci-export:
 		tests/test_chirp_docs_static_export.py \
 		tests/test_subpath_portability.py \
 		tests/test_toc_heading_ids.py \
+		tests/test_catalog_navigation.py \
 		tests/test_portable_autodoc.py \
 		tests/test_reproducible_catalog.py \
 		tests/test_static_artifact_audit.py \

@@ -114,7 +114,19 @@ Pull terms from `data/glossary.yaml`:
 :::
 ```
 
-`child-cards` auto-lists direct child pages of the current section.
+`child-cards` lists direct public children by weight and then title.
+Choose `:include: pages` for individual pages, `:include: sections` for
+section indexes and Python packages, or `:include: all` for both.
+Use `:fields: title` for a compact list or add `description` and `icon`
+separated by commas. Markdown downloads keep the selected links and descriptions.
+
+An authored API index can introduce generated packages with these cards.
+The authored introduction takes precedence over the automatic index.
+
+A `related` block without a body lists incoming links from public pages.
+A card linking to `./install` on a section index counts once, even when
+that page also links to the guide in prose. If no links point to the page,
+the checker warns and the reader omits the empty list.
 
 ## Validation
 

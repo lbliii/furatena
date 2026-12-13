@@ -8,7 +8,7 @@ from pathlib import Path
 
 from kida.template import Markup
 
-_ICONS_DIR = Path(__file__).resolve().parents[1] / "theme" / "assets" / "icons"
+_ICONS_DIR = Path(__file__).resolve().parents[2] / "themes" / "furatena" / "assets" / "icons"
 
 _RE_WIDTH_HEIGHT = re.compile(r'\s+(width|height)="[^"]*"')
 _RE_CLASS = re.compile(r'\s+class="[^"]*"')
