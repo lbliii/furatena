@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "config/pilots/release-channels.json"
 
 
-def _script(name: str) -> Any:
-    spec = spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+def _script(name: str, directory: Path = ROOT / "scripts") -> Any:
+    spec = spec_from_file_location(name, directory / f"{name}.py")
     assert spec and spec.loader
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -285,3 +285,65 @@ def test_bengal_search_plan_is_portable_and_opt_in(tmp_path: Path) -> None:
             assert "scope" not in json.loads(original.text)["filters"]
 
     asyncio.run(run())
+
+
+def test_bengal_release_pins_are_exact_and_isolated(tmp_path: Path) -> None:
+    import yaml
+
+    release = _script("release", ROOT / "config/pilots/bengal")
+
+    pinned = release.load_pins(release.HERE / "pins.json")
+    release.prepare(tmp_path, pinned)
+    app = yaml.safe_load((tmp_path / "mounts.yaml").read_text())
+    views = yaml.safe_load((tmp_path / "docs.yaml").read_text())["views"]
+    assert views["home"] == views["doc"]
+    landing, *libraries = app["mounts"]
+    assert landing["default"] and not any(m["default"] for m in libraries)
+    assert {m["id"]: m["source"]["ref"] for m in libraries} == pinned
+    assert release.load_pins(tmp_path / "pins.json") == pinned
+    home = (tmp_path / "landing/_index.md").read_text()
+    assert all(pin in home for pin in pinned.values())
+    assert "scope=bengal-stack" in home
+    tracks = yaml.safe_load((release.HERE / "mounts.yaml").read_text())["mounts"]
+    for library in tracks:
+        source = library["source"]
+        repo = source["repo"].removesuffix(".git")
+        assert f"{repo}/edit/{source['ref']}/{source['path']}/" in home
+    for invalid in ({}, pinned | {"plume": "master"}, pinned | {"other": "d" * 40}):
+        path = tmp_path / "invalid.json"
+        path.write_text(json.dumps(invalid))
+        with pytest.raises(ValueError, match="full Git commits"):
+            release.load_pins(path)
+    path.write_text('{"chirp":"first","chirp":"last"}')
+    with pytest.raises(ValueError, match="exactly one"):
+        release.load_pins(path)
+
+
+def test_bengal_refresh_preserves_other_owners_and_holds_failed_builds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = _script("release", ROOT / "config/pilots/bengal")
+
+    previous = release.load_pins(release.HERE / "pins.json")
+    git = Mock(return_value=subprocess.CompletedProcess([], 0, "a" * 40 + "\trefs/heads/master\n"))
+    monkeypatch.setattr(release.subprocess, "run", git)
+    candidate = release.resolve_heads(previous, ["plume", "plume"])
+    assert candidate == previous | {"plume": "a" * 40}
+    assert candidate["plume"] != previous["plume"]
+    assert git.call_count == 1
+    git.return_value.stdout = "b" * 40 + "\trefs/heads/main\n"
+    with pytest.raises(ValueError, match="upstream branch"):
+        release.resolve_heads(previous, ["plume"])
+    git.side_effect = subprocess.CalledProcessError(1, "git")
+    with pytest.raises(subprocess.CalledProcessError):
+        release.resolve_heads(previous, ["plume"])
+    active = tmp_path / "active"
+    active.mkdir()
+    (active / "index.md").write_text("known good")
+    with pytest.raises(ValueError, match="new output"):
+        release.build(active, candidate)
+    git.side_effect = subprocess.CalledProcessError(1, "fura")
+    with pytest.raises(subprocess.CalledProcessError):
+        release.build(tmp_path / "candidate", candidate)
+    assert list(tmp_path.iterdir()) == [active]
+    assert (active / "index.md").read_text() == "known good"
