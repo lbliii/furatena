@@ -85,9 +85,8 @@
       var surface = (pageRoot && pageRoot.getAttribute('data-fura-surface')) || 'app';
       var body = document.body;
       if (!body) return;
-      if (!body.classList.contains('chirp-theme-shell')) {
-        body.classList.add('chirp-theme-shell');
-      }
+      // Older history responses may predate the server-rendered shell classes.
+      body.classList.add('chirp-theme-shell', 'fura-root');
       BODY_SHELL_CLASSES.forEach(function (cls) {
         body.classList.remove(cls);
       });

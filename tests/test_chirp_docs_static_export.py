@@ -377,6 +377,8 @@ class TestFullStaticExportSmoke:
         assert (skin / "explorer.css").is_file()
         assert (skin.parent / "js/catalog-explorer.js").is_file()
         reader = (out / "docs/get-started/quickstart/index.html").read_text()
+        assert "fura-root" in reader.partition("<body ")[2].partition(">")[0]
+        assert "fura-root" in home.partition("<body ")[2].partition(">")[0]
         assert 'href="/furatena/catalog.json"' in reader
         assert 'data-catalog-explorer="connections"' in reader
         assert 'data-catalog-explorer="passages"' in reader
