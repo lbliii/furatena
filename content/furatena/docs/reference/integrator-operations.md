@@ -130,14 +130,23 @@ preserve room for additional pages without changing the public prefix.
 
 | Stable route identifier | Purpose |
 |---|---|
-| `route:GET /platform.md` | Markdown representation of the content-control-plane overview. |
-| `route:GET /platform/{slug:path}` | Platform overview and future product-detail pages. |
-| `route:GET /agents.md` | Markdown representation of the agent-delivery overview. |
-| `route:GET /agents/{slug:path}` | Agent delivery and governance pages. |
-| `route:GET /migration.md` | Markdown representation of the migration overview. |
+| `route:GET /platform.md` | Markdown for [Publishing](/platform/). |
+| `route:GET /platform/{slug:path}` | Publishing and [governed previews](/platform/governed-pr-previews/). |
+| `route:GET /agents.md` | Markdown for [Agent readiness](/agents/). |
+| `route:GET /agents/{slug:path}` | Retrieval examples and local MCP evidence. |
+| `route:GET /product.md` | Reserved section alias. Use the individual product’s Markdown URL. |
+| `route:GET /product/{slug:path}` | [Editions](/product/editions/) and [Studio](/product/studio/), including `/product/editions.md` and `/product/studio.md`. |
+| `route:GET /use-cases.md` | Reserved section alias. Use the individual use case’s Markdown URL. |
+| `route:GET /use-cases/{slug:path}` | [Onboarding](/use-cases/developer-onboarding/), [API changes](/use-cases/api-changes/) and [support](/use-cases/technical-support/). |
+| `route:GET /enterprise/` | [Enterprise planning pilot](/enterprise/) with synthetic releases. |
+| `route:GET /enterprise.md` | Markdown for the enterprise example. |
+| `route:GET /enterprise/{slug:path}` | Enterprise section dispatcher. The pilot lives at the section root. |
+| `route:GET /start.md` | Markdown for [local setup](/start/). |
+| `route:GET /start/{slug:path}` | Local setup, preview and evaluation commands. |
+| `route:GET /migration.md` | Markdown for [Migration](/migration/). |
 | `route:GET /migration/{slug:path}` | Migration workflow and source-specific guidance. |
-| `route:GET /proof.md` | Markdown representation of the platform-proof overview. |
-| `route:GET /proof/{slug:path}` | Inspectable proof, pilot, and methodology pages. |
+| `route:GET /proof.md` | Markdown for [published evidence](/proof/). |
+| `route:GET /proof/{slug:path}` | Search methodology and publication fixtures. |
 
 | URL | Media/shape | Stable schema or purpose |
 |---|---|---|

@@ -50,7 +50,14 @@ class TestSiteConfig:
         assert {link.href for link in home.explore.links} == {
             "/platform/",
             "/agents/",
+            "/product/editions/",
+            "/product/studio/",
+            "/use-cases/developer-onboarding/",
+            "/use-cases/api-changes/",
+            "/use-cases/technical-support/",
             "/migration/",
+            "/enterprise/",
+            "/start/",
             "/develop/",
             "/proof/",
         }

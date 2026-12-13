@@ -15,6 +15,7 @@ from furatena.catalog.docs_quality import (
     _broken_link_findings,
     _freshness_findings,
     _orphan_findings,
+    _public_navigation,
     _snippet_findings,
     _snippet_semantic_errors,
     build_docs_quality_report,
@@ -51,9 +52,9 @@ def test_repository_docs_quality_gate_is_clean(docs_app: DocsApp) -> None:
     assert report["findings"] == []
     assert report["unused_exemptions"] == []
     assert report["summary"] == {
-        "finding_count": 14,
+        "finding_count": 10,
         "active_count": 0,
-        "exempted_count": 14,
+        "exempted_count": 10,
         "unused_exemption_count": 0,
     }
     assert {item["disposition"] for item in report["exemptions"]} == {
@@ -121,6 +122,21 @@ def test_broken_link_and_orphan_detectors_are_actionable(monkeypatch: pytest.Mon
     orphan = _orphan_findings(fake_docs)
     assert orphan[0].rule_id == "fura.docs_quality.orphan"
     assert orphan[0].recommended_page_type == "explanation"
+
+
+def test_home_navigation_counts_public_product_pages_only(docs_app: DocsApp) -> None:
+    def node(url: str, layout: str, mount: str = "site") -> SimpleNamespace:
+        return SimpleNamespace(url=url, mount=mount, layout=layout)
+
+    home = node("/", "home")
+    product = node("/enterprise/", "marketing_page")
+    guide = node("/agents/", "doc")
+    other_mount = node("/migration/", "marketing_page", "other")
+    unlisted = node("/missing/", "marketing_page")
+    assert product.url not in _public_navigation(docs_app, [product])
+    urls = _public_navigation(docs_app, [home, product, guide, other_mount, unlisted])
+    assert product.url in urls
+    assert urls.isdisjoint({guide.url, other_mount.url, unlisted.url})
 
 
 def test_exemptions_require_exact_reasoned_dispositions(tmp_path: Path) -> None:

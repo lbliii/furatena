@@ -66,8 +66,22 @@ explore:
       href: /platform/
     - label: Agent readiness
       href: /agents/
+    - label: Editions
+      href: /product/editions/
+    - label: Studio
+      href: /product/studio/
+    - label: Developer onboarding
+      href: /use-cases/developer-onboarding/
+    - label: API changes
+      href: /use-cases/api-changes/
+    - label: Technical support
+      href: /use-cases/technical-support/
     - label: Migration
       href: /migration/
+    - label: Enterprise
+      href: /enterprise/
+    - label: Get started
+      href: /start/
     - label: Published outputs
       href: /develop/
     - label: Inspect the evidence

@@ -57,7 +57,7 @@ Selected fields from the page record.
 ::::{/tabs}
 
 1. **Keep Git as the source** Review a correction in the same repository as the product.
-2. **Preview the change** Run the site locally. Check the guide, links and generated reference together.
+2. **Preview the change** Check the guide locally or share a [pull-request preview](/platform/governed-pr-previews/).
 3. **Publish a snapshot** Freeze the catalog and export portable files for your own host.
 
 [Agent readiness](/agents/) · [Get started](/start/)

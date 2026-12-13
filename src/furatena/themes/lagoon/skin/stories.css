@@ -367,3 +367,14 @@
 #page-root .valley-story .docs-content > :is(p, ol) { font-family: var(--interface); color: var(--muted); }
 #page-root .valley-story .docs-content > h2 { font: 600 clamp(27px, 3vw, 42px)/1.16 var(--interface); }
 #page-root .valley-story .docs-content > h2 a[href^="#"] { display: none; }
+
+.lagoon-home .valley-footer {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-template-rows: auto repeat(4, auto);
+}
+.valley-footer strong { grid-column: 1 / -1; grid-row: 1; }
+@media (max-width: 660px) {
+  .lagoon-home .valley-footer { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(6, auto); }
+}
