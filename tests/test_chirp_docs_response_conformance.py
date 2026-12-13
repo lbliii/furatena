@@ -389,8 +389,10 @@ def test_content_route_head_matches_get_metadata(
     (
         (
             "/index.md",
-            "# Your docs changed. Did your agent notice?",
+            "# What do agents learn from your docs?",
         ),
+        ("/product.md", "# From draft to delivery."),
+        ("/use-cases.md", "# Where do readers get stuck?"),
         ("/docs.md", "# Build with the Furatena content control plane"),
         ("/docs/get-started/installation.md", "# Installation"),
         ("/docs/get-started/installation/index.md", "# Installation"),
@@ -452,7 +454,7 @@ def test_home_page_supports_markdown_content_negotiation(docs_client: TestClient
     assert response.status == 200
     assert response.content_type.startswith("text/markdown")
     assert response.header("Vary") == "Accept"
-    assert response.text.startswith("# Your docs changed. Did your agent notice?")
+    assert response.text.startswith("# What do agents learn from your docs?")
 
 
 def test_content_pages_advertise_agent_discovery_resources(docs_client: TestClient) -> None:

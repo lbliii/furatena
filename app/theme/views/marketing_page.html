@@ -1,7 +1,81 @@
 {% extends "layouts/docs_app.html" %}
+{% from "partials/docs_nav_icons.html" import docs_icon %}
 {% from "components/marketing.html" import marketing_container, marketing_page_hero, marketing_stack %}
 
+{% def story_header(kind: str, group: str, name: str, line: str, accent: str, summary: str, action: str, guide: str) %}
+<header class="story-hero {% if group == "Product" %}story-product{% elif kind == "enterprise" %}valley-intro{% else %}story-case{% end %}">
+  <div>
+    <p class="valley-kicker">{{ group }} / {{ name }}</p>
+    <h1>{{ line }} <em>{{ accent }}</em></h1>
+    <p class="valley-summary">{{ summary }}</p>
+    <div class="valley-links">
+      <a class="valley-primary" href="#example" hx-boost="false">{{ action }} <span aria-hidden="true">↓</span></a>
+      <a href="{{ guide }}" hx-boost="false">{% if kind == "enterprise" %}Read the strategy{% elif kind == "start" %}View GitHub{% else %}Read the guide{% end %} <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  {% if group == "Product" %}
+  <div class="figure" aria-hidden="true">
+    {% if kind == "publishing" %}
+    <svg viewBox="0 0 480 320">
+    <path class="trunk" d="M149 160H211Q235 160 235 136V76Q235 52 259 52H305M149 160H305M149 160H211Q235 160 235 184V244Q235 268 259 268H305"/>
+    <path class="dash" d="M82 68V34M82 286V252M16 160H1"/>
+    <circle cx="235" cy="160" r="6"/><circle cx="235" cy="160" r="13" class="ring"/></svg>
+    <div class="origin">{{ docs_icon("pencil", 20) }}<span>guide.md</span></div>
+    <div class="targets"><span>{{ docs_icon("book-open", 20) }}Reader</span><span>{{ docs_icon("code", 20) }}Catalog</span><span>{{ docs_icon("search", 20) }}MCP</span></div>
+    {% elif kind == "agents" %}
+    <svg viewBox="0 0 480 320"><path d="M66 73V262H126"/><path class="dash" d="M66 162H126M66 74H126"/><circle cx="66" cy="162" r="6"/><circle cx="66" cy="262" r="6"/></svg>
+    <div class="query">{{ docs_icon("search", 20) }} Where is the release history?</div>
+    <div class="find hit1"><small>01</small>{{ docs_icon("check-circle", 20) }}<strong>Releases</strong><code>/releases/</code></div>
+    <div class="find hit2"><small>02</small>{{ docs_icon("code", 20) }}<strong>Operation lease</strong><code>/api/…</code></div>
+    {% elif kind == "editions" %}
+    <svg viewBox="0 0 480 320"><path d="M36 66H435M127 66C195 66 147 160 216 160H435M40 66C115 66 58 254 137 254H435"/>
+    <circle cx="127" cy="66" r="6"/><circle cx="40" cy="66" r="6"/><circle cx="209" cy="66" r="6"/><circle cx="219" cy="160" r="6"/><circle cx="151" cy="254" r="6"/><circle cx="235" cy="254" r="6"/>
+    <path class="dash" d="M40 66H0M219 160V290"/></svg>
+    <div class="tracks"><span>{{ docs_icon("layers", 20) }} main <small>Latest</small></span><span>{{ docs_icon("check-circle", 20) }} v3.1 <small>Stable</small></span><span>{{ docs_icon("book-open", 20) }} v2.8 <small>Legacy</small></span></div>
+    {% elif kind == "studio" %}
+    <div class="paper"><div>{{ docs_icon("pencil", 20) }} Quickstart.md <small>Draft</small></div><h3>Start the app</h3><div class="add">+ &nbsp; From the repository root, run</div><code>uv run fura serve</code></div>
+    <span class="note">{{ docs_icon("check-circle", 20) }} Saved for review</span>
+    {% end %}
+  </div>
+  {% end %}
+</header>
+{% end %}
+
 {% block app_content %}
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and node.url in ["/platform/", "/agents/", "/migration/", "/product/editions/", "/product/studio/", "/use-cases/developer-onboarding/", "/use-cases/api-changes/", "/use-cases/technical-support/", "/enterprise/", "/start/", "/proof/", "/product/", "/use-cases/"] %}
+<article class="lagoon-home valley-story">
+  {% if node.url == "/platform/" %}
+  {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Reach every reader.", node.description ?? "", "Compare outputs", "/docs/operations/freeze-and-export/") }}
+  {% elif node.url == "/agents/" %}
+  {{ story_header("agents", "Product", "Agent readiness", "What did the", "agent actually find?", node.description ?? "", "Inspect the report", "/docs/operations/consume-agent-outputs/") }}
+  {% elif node.url == "/product/editions/" %}
+  {{ story_header("editions", "Product", "Editions", "One product.", "Several right answers.", node.description ?? "", "Compare editions", "https://github.com/lbliii/furatena/blob/main/docs/EDITIONS.md") }}
+  {% elif node.url == "/product/studio/" %}
+  {{ story_header("studio", "Product", "Studio", "Review the change", "in context.", node.description ?? "", "Review a sample", "https://github.com/lbliii/furatena/blob/main/docs/STUDIO_REVIEW.md") }}
+  {% elif node.url == "/use-cases/developer-onboarding/" %}
+  {{ story_header("onboarding", "Use cases", "Developer onboarding", "Get developers to", "a working example.", node.description ?? "", "Try the quickstart", "/docs/get-started/quickstart/") }}
+  {% elif node.url == "/use-cases/api-changes/" %}
+  {{ story_header("api", "Use cases", "API changes", "Catch a breaking change", "before readers do.", node.description ?? "", "Compare two specs", "/docs/operations/migrate-from-js-docs/#openapi-workflow") }}
+  {% elif node.url == "/use-cases/technical-support/" %}
+  {{ story_header("support", "Use cases", "Technical support", "Give support a link", "that stays right.", node.description ?? "", "Follow a ticket", "https://github.com/lbliii/furatena/blob/main/docs/EDITIONS.md") }}
+  {% elif node.url == "/migration/" %}
+  {{ story_header("migration", "Use cases", "Migration", "Keep the guides.", "Plan the move.", node.description ?? "", "See a dry run", "/docs/operations/migrate-from-js-docs/") }}
+  {% elif node.url == "/enterprise/" %}
+  {{ story_header("enterprise", "Enterprise", "Planning pilot", "Let teams ship", "at their own pace.", node.description ?? "", "Explore the pilot", "https://github.com/lbliii/furatena/blob/main/docs/ENTERPRISE_STRATEGY.md") }}
+  {% elif node.url == "/start/" %}
+  {{ story_header("start", "Get started", "Local setup", "Try Furatena", "on your machine.", node.description ?? "", "Set up locally", "https://github.com/lbliii/furatena") }}
+  {% else %}
+  <header class="story-hero story-case">
+    <p class="valley-kicker">{% if node.url == "/product/" %}Product{% elif node.url == "/use-cases/" %}Use cases{% else %}Published evidence{% end %}</p>
+    <h1>{{ node.title }}</h1>
+    <p class="valley-summary">{{ node.description }}</p>
+  </header>
+  {% end %}
+  <div id="example" class="docs-content {% if node.url == "/proof/" %}valley-proof{% elif node.url in ["/product/", "/use-cases/"] %}story-directory{% else %}valley-study{% end %}">
+    {{ node | doc_body | boost_doc_links }}
+  </div>
+</article>
+{% else %}
 <div class="chirp-theme-page">
 {% call marketing_container() %}
 {% call marketing_stack(gap="xl") %}
@@ -25,4 +99,5 @@
 {% end %}
 {% end %}
 </div>
+{% end %}
 {% end %}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Awaitable, Callable
 from importlib.util import find_spec
 from pathlib import Path
@@ -394,6 +395,28 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             page = await browser.new_page(viewport={"width": 390, "height": 844})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
+            intro = page.locator("header.valley-intro")
+            await expect(page.locator(".fura-shell-nav .brand-mark")).to_have_css(
+                "background-image", re.compile(r"ridge[.]svg")
+            )
+            for theme, scene in (("light", "day"), ("dark", "night")):
+                await page.emulate_media(color_scheme=theme)
+                await expect(intro).to_have_css(
+                    "background-image", re.compile(rf"gilded-{scene}\.svg.*valley-{scene}\.svg")
+                )
+                await intro.evaluate("el => el.dataset.lagoonFinish = 'engraved'")
+                await expect(intro).to_have_css(
+                    "background-image", re.compile(rf"engraved-{scene}\.svg")
+                )
+                await intro.evaluate("el => delete el.dataset.lagoonFinish")
+            await page.locator('a[href="#report"]').click()
+            await page.locator('label[for="history"]').click()
+            await expect(page.locator(".result-history .before").first).to_be_visible()
+            await page.get_by_role("radio", name="Baseline").press("ArrowRight")
+            await expect(page.locator(".result-history .after").first).to_be_visible()
+            await expect(page.locator(".result-history .before").first).to_be_hidden()
+            await page.locator('label[for="unsupported"]').click()
+            await expect(page.locator(".result-unsupported .after").first).to_be_visible()
             await page.locator('.valley-links a[href="#example"]').click()
             await expect(page).to_have_url(ORIGIN + "/#example")
             await expect(page.locator(".guide-page")).to_be_visible()
@@ -409,6 +432,31 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             await page.locator(".guide-page a").click()
             await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
             await expect(page.locator(".docs-content")).to_contain_text("uv run fura serve")
+            await page.goto(ORIGIN + "/")
+            await page.set_viewport_size({"width": 768, "height": 900})
+            for label in ("Product", "Resources", "Use cases"):
+                await page.get_by_role("button", name=label, exact=True).hover()
+                menu = page.locator(".chirp-theme-shell__nav-dropdown-menu:visible")
+                await expect(menu).to_be_visible()
+                bounds = await menu.bounding_box()
+                assert bounds and 0 <= bounds["x"] <= 768 - bounds["width"], label
+                await page.mouse.move(0, 400)
+            await page.get_by_role("button", name="Use cases").click()
+            await page.locator(
+                '.chirp-theme-shell__desktop-nav a[href="/use-cases/api-changes/"]'
+            ).click()
+            await expect(page.locator(".story-case h1")).to_contain_text("Catch a breaking change")
+            await page.get_by_role("tab", name="After").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("destination")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await page.get_by_role("button", name="Open site menu").click()
+            await expect(page.locator(".valley-shortcuts a").first).to_be_visible()
+            assert await page.locator(".valley-shortcuts a").evaluate_all(
+                "links => links.every(link => link.offsetHeight >= 44)"
+            )
+            await page.locator('#fura-shell-mobile-nav a[href="/enterprise/"]').click()
+            await page.get_by_role("tab", name="Compute").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")
         finally:
             await browser.close()
 
@@ -448,10 +496,17 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                 assert response.headers["etag"]
             for path, selector in (
                 ("/", ".lagoon-home"),
-                ("/agents/", ".fura-marketing-page-hero"),
-                ("/platform/", ".fura-marketing-page-hero"),
-                ("/proof/", ".fura-marketing-page-hero"),
-                ("/migration/", ".fura-marketing-page-hero"),
+                ("/agents/", ".story-hero"),
+                ("/platform/", ".story-hero"),
+                ("/proof/", ".story-hero"),
+                ("/migration/", ".story-hero"),
+                ("/product/editions/", ".valley-study"),
+                ("/product/studio/", ".valley-study"),
+                ("/use-cases/developer-onboarding/", ".valley-study"),
+                ("/use-cases/api-changes/", ".valley-study"),
+                ("/use-cases/technical-support/", ".valley-study"),
+                ("/enterprise/", ".valley-study"),
+                ("/start/", ".valley-study"),
                 ("/docs/operations/", ".chirp-theme-docs-layout__hero"),
                 ("/shared/", ".docs-content"),
                 ("/shared/formats/html-bridge/", ".docs-content"),
@@ -472,6 +527,13 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                     if await quick.is_checked() != (theme == "dark"):
                         await quick.click()
                     await expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                    if path == "/docs/operations/check-and-lint/":
+                        hero = page.locator(".chirp-theme-docs-layout__hero .chirpui-hero__inner")
+                        layers = await hero.evaluate(
+                            "el => getComputedStyle(el, '::before').backgroundImage"
+                        )
+                        scene = "night" if theme == "dark" else "day"
+                        assert f"gilded-{scene}.svg" in layers and f"valley-{scene}.svg" in layers
                     assert await page.evaluate("""() => {
                         const root = document.querySelector('.fura-root');
                         return Boolean(getComputedStyle(root).getPropertyValue('--paper'))

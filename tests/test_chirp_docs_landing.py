@@ -85,10 +85,31 @@ class TestLandingSurface:
     @pytest.mark.parametrize(
         ("path", "heading", "content_marker"),
         (
-            ("/platform/", "One control plane for technical knowledge", "The control-plane model"),
-            ("/agents/", "Governed documentation for agents", "Context needs policy"),
-            ("/migration/", "Understand migration risk", "A migration workflow"),
-            ("/proof/", "Inspect the platform proof", "Follow one corpus into its outputs"),
+            ("/platform/", "Publish one guide.", "One edit travels with the page."),
+            ("/agents/", "What did the", "Read the evidence behind a result."),
+            ("/product/editions/", "One product.", "The command depends on the edition."),
+            ("/product/studio/", "Review the change", "One instruction, before and after."),
+            (
+                "/use-cases/developer-onboarding/",
+                "Get developers to",
+                "From checkout to a running site.",
+            ),
+            (
+                "/use-cases/api-changes/",
+                "Catch a breaking change",
+                "Follow a field change through the docs.",
+            ),
+            (
+                "/use-cases/technical-support/",
+                "Give support a link",
+                "The same error, two different fixes.",
+            ),
+            ("/migration/", "Keep the guides.", "Account for the hard parts first."),
+            ("/enterprise/", "Let teams ship", "Two products share one network guide."),
+            ("/start/", "Try Furatena", "Start with a working site."),
+            ("/product/", "From draft to delivery", "Review an edit"),
+            ("/use-cases/", "Where do readers get stuck?", "Follow a new required field"),
+            ("/proof/", "Follow a guide from source", "Inspect the published files"),
         ),
     )
     def test_marketing_pages_render_their_own_content(
@@ -108,7 +129,11 @@ class TestLandingSurface:
         html = asyncio.run(_fetch())
         assert heading in html
         assert content_marker in html
-        assert "chirp-theme-page__article" in html
+        assert "valley-story" in html
+        if path in {"/product/", "/use-cases/"}:
+            assert "story-directory" in html
+        elif path != "/proof/":
+            assert "fura-doc-tabs" in html
         assert "Documentation is no longer one website" not in html
 
 

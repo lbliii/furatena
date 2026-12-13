@@ -90,6 +90,7 @@ where = ["src"]
   "vendor/*.js",
 ]
 "furatena.themes.lagoon" = [
+  "skin/*.svg",
   "*.css",
   "skin/*.css",
   "js/*.js",

@@ -28,20 +28,21 @@ class TestSiteConfig:
         product_hrefs = {link.href for link in nav.documentation.links}
         resource_hrefs = {link.href for link in nav.develop.links}
         assert nav.documentation.overview_href == "/platform/"
-        assert product_hrefs == {"/agents/", "/migration/", "/proof/"}
+        assert product_hrefs == {"/agents/", "/product/editions/", "/product/studio/"}
         assert "/docs/get-started/" in resource_hrefs
         assert "/docs/operations/consume-agent-outputs/" in resource_hrefs
 
     def test_home_ctas(self, docs_config) -> None:
         home = docs_config.site.home
-        assert home.cta_primary.href == "/docs/get-started/standalone-site/"
+        assert home.cta_primary.href == "#report"
         assert home.cta_secondary.href == "#example"
         assert home.visual.cta_href == "/agents/"
         assert home.ideas is not None
         assert {item.action.href for item in home.ideas.features if item.action} == {
-            "/docs/operations/freeze-and-export/",
-            "/docs/concepts/federation/",
-            "/migration/",
+            "/platform/",
+            "/agents/",
+            "/product/editions/",
+            "/product/studio/",
         }
         assert home.quick_start is not None
         assert "uv run fura serve" in home.quick_start.commands
@@ -49,7 +50,17 @@ class TestSiteConfig:
         assert {link.href for link in home.explore.links} == {
             "/platform/",
             "/agents/",
+            "/product/editions/",
+            "/product/studio/",
+            "/use-cases/developer-onboarding/",
+            "/use-cases/api-changes/",
+            "/use-cases/technical-support/",
             "/migration/",
+            "/product/",
+            "/use-cases/",
+            "/docs/",
+            "/enterprise/",
+            "/start/",
             "/develop/",
             "/proof/",
         }

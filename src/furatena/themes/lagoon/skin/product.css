@@ -1,7 +1,7 @@
 /* Product homepage. Keep the example operable with browser-native radios,
    including static exports and environments with scripting disabled. */
 .lagoon-home {
-  --sample-bg: light-dark(#fbfefc, #0d191c);
+  --sample-bg: light-dark(#fffef9, #0c2424);
   --sample-code: light-dark(#e6f2ec, #081114);
   --type-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --gutter: clamp(24px, 5vw, 76px);
@@ -40,34 +40,42 @@
 }
 .lagoon-home .valley-kicker {
   font: 600 11px/1.4 var(--type-mono);
-  color: var(--jade);
+  color: var(--gold);
   letter-spacing: .105em;
   text-transform: uppercase;
   margin-bottom: 16px;
 }
 .valley-intro {
+  --mist: light-dark(#f8f9ef, #061a1b);
+  --heading: light-dark(#082f29, #f4fcf5);
   padding: clamp(48px, 5vw, 70px) var(--gutter);
   border-radius: 12px;
-  background-color: var(--shade);
+  background-color: var(--mist);
   background-image:
-    linear-gradient(90deg, var(--shade) 0%, var(--shade) max(8%, 100% - 1180px),
-      color-mix(in srgb, var(--shade) 85%, transparent) 35%, transparent 72%),
+    linear-gradient(90deg, var(--mist) 6%,
+      color-mix(in srgb, var(--mist) 95%, transparent) 30%,
+      color-mix(in srgb, var(--mist) 78%, transparent) 49%, transparent 74%),
     var(--scene);
-  background-size: 100% 100%, min(1180px, 100%) 100%;
-  background-position: right center;
+  background-size: cover;
+  background-position: 78% 26.6667%;
   background-repeat: no-repeat;
-  color: #fffef6;
+  color: var(--heading);
+  box-shadow: inset 0 0 0 1px var(--fine);
 }
-.valley-intro .valley-kicker { color: #ffdf95; margin-bottom: 23px; }
-
+.valley-intro .valley-kicker { margin-bottom: 23px; }
+.valley-intro .valley-kicker::before { content: "✦"; margin-right: 10px; }
 .valley-intro h1 {
-  max-width: 19.8ch;
-  font-size: clamp(42px, 5vw, 68px);
-  line-height: 1.01;
+  max-width: 56%;
+  font: italic clamp(42px, 5.1vw, 68px)/1.03 var(--book);
   letter-spacing: -.047em;
+  color: light-dark(#06634f,#a2efce);
+}
+.valley-intro h1::first-line {
+  font: 600 .9em/1.09 var(--interface);
+  color: var(--heading);
 }
 .valley-intro .valley-summary {
-  color: #e2f3ee;
+  color: color-mix(in srgb, var(--heading) 88%, transparent);
   margin: 22px 0 28px;
   max-width: min(52%, 540px);
   font: 400 clamp(17px, 1.35vw, 19px)/1.54 var(--interface);
@@ -75,16 +83,16 @@
   overflow-wrap: anywhere;
 }
 .valley-links { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
-.valley-links a { color: #f2fcf7; min-height: 42px; }
+.valley-links a { color: var(--heading); min-height: 42px; }
 .valley-links .valley-primary {
-  background: #8af1cd;
-  color: #073d34;
+  background: var(--foil) left bottom / 100% 2px no-repeat, light-dark(#054f42, #8fe7bf);
+  color: light-dark(#fff, #073d34);
   border-radius: 6px;
-  padding: 10px 17px;
+  padding: 11px 17px;
   gap: 16px;
 }
-.valley-links .valley-primary:hover { background: #acf8de; text-decoration: none; }
-.valley-links a:focus-visible { outline-color: #ffdf95; }
+.valley-links .valley-primary:hover { filter: brightness(1.08); text-decoration: none; }
+.valley-links a:focus-visible { outline-color: var(--gold); }
 .valley-row, .valley-uses, .valley-footer { margin-inline: var(--gutter); }
 .valley-row, .valley-uses {
   padding-block: clamp(50px, 5vw, 78px);
@@ -110,7 +118,7 @@
   grid-template-rows: auto 1fr;
   min-inline-size: 0;
   padding: 0;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--fine);
   border-radius: 10px;
   background: var(--sample-bg);
   box-shadow: 0 12px 40px #06191409;
@@ -143,7 +151,7 @@
   stroke-width: 1.5;
 }
 .guide-sample input:checked + label {
-  color: var(--jade);
+  color: var(--gold);
   border-color: currentColor;
   box-shadow: inset 0 -1px currentColor;
 }
@@ -210,6 +218,7 @@
   display: flex;
   flex-direction: column;
   align-items: start;
+  background: var(--foil) left top / 46px 2px no-repeat;
   border-top: 1px solid var(--rule);
   padding-top: 24px;
 }
@@ -221,6 +230,7 @@
   color: #e2f3ee;
   padding: clamp(22px, 3vw, 36px);
   border: 1px solid #203739;
+  border-inline-start: 2px solid #d5b36c;
   border-radius: 10px;
 }
 .lagoon-home .valley-terminal code { line-height: 2; }
@@ -241,9 +251,23 @@
 }
 .valley-footer strong { font: bold 22px var(--book); margin-right: auto; }
 .valley-footer a { color: var(--muted); font-size: 13px; }
+@media screen and (min-width: 981px) {
+  .valley-uses { position: relative; }
+  .valley-uses::before {
+    content: "";
+    position: absolute;
+    inset: 24px 0 auto auto;
+    width: 36%;
+    height: 120px;
+    mask: url("ribbon.svg") center / 100% 100%;
+    background: linear-gradient(90deg, transparent, var(--filament) 40%, transparent);
+    pointer-events: none;
+  }
+  .valley-uses h2 { max-width: 65%; }
+}
 @media (max-width: 980px) {
   .lagoon-home { --gutter: 32px; }
-  .valley-intro { background-size: 100% 100%, 100% 100%; }
+  .valley-intro h1 { max-width: 65%; }
   .valley-intro .valley-summary { max-width: 65%; }
   .valley-row { gap: 32px; }
   .guide-panel { padding: 22px; }
@@ -255,11 +279,13 @@
   .valley-uses article { padding-top: 19px; }
   .valley-footer strong { width: 100%; }
   .valley-intro {
-    padding-block: 160px 34px;
-    background-image: linear-gradient(0deg, var(--shade) calc(100% - 220px), transparent calc(100% - 94px)), var(--scene);
-    background-size: 100% 100%, max(100%, 660px) 220px;
-    background-position: 84% top;
+    --landscape-height: clamp(198px, 38vw, 264px);
+    padding-block: 35px var(--landscape-height);
+    background-image: linear-gradient(var(--mist) calc(100% - var(--landscape-height)), transparent calc(100% - clamp(145px, 29vw, 215px))), var(--scene);
+    background-size: 100% 100%, auto var(--landscape-height), auto var(--landscape-height);
+    background-position: 78% bottom;
   }
+  .valley-intro h1 { max-width: 100%; }
   .valley-intro .valley-summary { max-width: 100%; margin-block: 17px 22px; }
   .valley-intro .valley-kicker { margin-bottom: 16px; }
 }
@@ -278,5 +304,5 @@
 @media print {
   .guide-sample label, .guide-sample input { display: none; }
   .guide-sample, .guide-sample .guide-panel { display: block; }
-  .valley-intro, .lagoon-home .valley-terminal { color: black; background: none; }
+  .valley-intro, .valley-intro h1, .valley-intro h1::first-line, .lagoon-home .valley-terminal { color: black; background: none; }
 }

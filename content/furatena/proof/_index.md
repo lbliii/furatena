@@ -1,82 +1,42 @@
 ---
-title: Inspect the platform proof
-description: Explore Furatena's live graph, artifacts, migration pilots, API-reference scale, retrieval evaluation, and declared deployment boundaries.
+title: Follow a guide from source to search.
+description: Inspect this site’s published files and reproduce a local search.
 layout: marketing_page
 type: page
 weight: 50
 draft: false
 lang: en
-keywords: [Furatena proof, documentation graph, agent artifacts, migration benchmark, documentation platform]
+keywords: [Furatena proof, documentation graph, agent artifacts, retrieval evaluation, documentation platform]
 category: product
 ---
 
-Furatena should be evaluated through inspectable artifacts and reproducible workflows,
-not a checklist of AI features. This dogfood site is built by Furatena and publishes the
-same contracts that power its human pages, search, references, and agent surfaces.
+## Inspect the published files
 
-Research snapshot: **2026-07-13**.
+Open the [documentation index](/docs/) and compare it with [the Markdown](/docs.md).
+Pick a page in [the catalog](/catalog.json) and trace its headings in [the structure index](/structure.json).
+Use [the semantic index](/semantic.json) to see which passages a search client can retrieve.
 
-## Follow one corpus into its outputs
+## Check what an agent can reach
 
-| Output | Inspect it | What it proves |
+[Discovery instructions](/llms.txt) and [tool descriptions](/tools.json) travel with a static export.
+A static host serves files. Running a query requires a search client or a live service.
+The [delivery guide](/docs/concepts/static-vs-live-agent-readiness/) explains the differences.
+
+## Read the sample report
+
+The [homepage report](/#report) shows three cases from the same public corpus in two recorded runs of the Furatena known-answer suite. Both used local MCP search on the latest edition.
+
+| Task | Baseline | Recheck |
 |---|---|---|
-| Human documentation | [Documentation](/docs/) | The graph renders a navigable documentation experience |
-| Markdown representation | [Documentation index as Markdown](/docs.md) | Human pages retain a clean machine-readable representation |
-| Catalog graph | [`catalog.json`](/catalog.json) | Nodes, metadata, relationships, and source identity are serialized |
-| Structure and retrieval | [`structure.json`](/structure.json) and [`semantic.json`](/semantic.json) | Section structure and retrieval chunks derive from the same corpus |
-| Agent discovery | [`tools.json`](/tools.json) and [`llms.txt`](/llms.txt) | Agent operations and corpus entry points ship with the release |
-| Routes and channels | [`routes.json`](/routes.json) and [`channels.json`](/channels.json) | Browser and publication surfaces declare their contracts |
-| Cross-reference inventory | [`objects.inv`](/objects.inv) | Technical references remain usable outside the rendered site |
+| Install Furatena | Installation guide ranked second | Ranked first |
+| Find release notes | Release index absent from the top three | Ranked first |
+| Ask for an unsupported feature | Unrelated sources returned | No sources returned |
 
-The current committed public artifact contains 257 catalog pages, 2,063 graph edges, 58
-declared application routes, and 1,060 static files. Counts are a scope indicator, not a
-quality metric; the useful proof is that the outputs can be inspected and compared.
+The recheck included guides outside the docs directory and filtered weak matches. Rankings can change as the corpus changes.
 
-## Migration proof
+## Run a search check
 
-The migration pilots cover 981 Markdown, MDX, MyST, and RST sources with a 91.5% clean
-first pass. The reports retain the difficult part: 629 MDX files required manual
-treatment rather than being labeled as safely reversible. See [the migration model and
-full boundary](/migration/).
+[Run the evaluation suite](/start/) from a checkout. Compare the top results with the guide you expected.
+A good ranking tells you that the source is within reach. Verify the instructions separately on the target release.
 
-## API-reference proof
-
-A fixed GitHub REST OpenAPI corpus exercised approximately 1,200 operations and paths,
-including generated pages, examples, schemas, source metadata, static sidecars, and a
-breaking-change comparison across versions. A separate Flask/Werkzeug/local pilot
-exercised multi-mount references and verified that a private sentinel appeared in zero
-public artifacts.
-
-## Agent and retrieval proof
-
-The repository includes deterministic known-answer fixtures, tool-selection checks,
-contract-diff tooling, and filters for mount, edition, tag, URL, and access. The current
-baseline is intentionally small—six positive retrieval cases—so it is engineering
-telemetry rather than a broad quality claim.
-
-The important safety invariant is shared filtering: public browser search, static
-exports, catalogs, tools, and MCP resources derive visibility decisions from the same
-access boundary.
-
-## Deployment boundaries are part of the proof
-
-| Surface | What it provides | Boundary |
-|---|---|---|
-| Static site | Complete browsable pages and bulk machine-readable artifacts | No runtime query or MCP transport |
-| Deployed application | Content negotiation, query, search, retrieval, and health endpoints | Current proof uses a frozen catalog that changes through redeploy |
-| Local MCP process | Catalog resources, retrieval tools, graph traversal, checks, and guarded author operations | Operated separately from the deployed web service |
-| Local author mode | Dashboard, source inspection, validation, save/create, and lifecycle workflows | Remote use requires a trusted gateway identity integration |
-
-These distinctions prevent discovery metadata from being mistaken for a running
-service, or a dynamic preview from being described as continuous content synchronization.
-
-## Reproduce the workflow
-
-The technical [platform proof](/docs/concepts/platform-proof/) walks through source
-adapters, graph construction, live authoring, static export, search, and agent artifacts.
-The [static-versus-live readiness report](/docs/concepts/static-vs-live-agent-readiness/)
-documents which capabilities are available through each channel.
-The [cross-head PDF publication proof](/proof/pdf-stress/) exposes the exact semantic
-fixture used by the browser and native PDF conformance workflow.
-
-[Explore the platform architecture](/platform/) or [read the implementation docs](/docs/).
+[Explore the implementation](/docs/concepts/platform-proof/) · [Inspect the PDF fixture](/proof/pdf-stress/)

@@ -46,7 +46,13 @@ def verify(root: Path) -> None:
     )
     render(source, error="unknown host block")
     page.write_text(original, encoding="utf-8")
-    partial = source / "pages/partials/product_home.plume"
+    # A bound partial fails during host import validation, before the
+    # generated-template sweep can detect an orphaned output.
+    bound = source / "pages/partials/product_home.plume"
+    removed = bound.rename(bound.with_suffix(".removed"))
+    render(source, error="imports without a Plume source: ['partials/product_home']")
+    removed.rename(bound)
+    partial = source / "pages/partials/retrieval_example.plume"
     partial.rename(partial.with_suffix(".removed"))
     render(source, error="without Plume sources")
 

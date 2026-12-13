@@ -6,6 +6,10 @@
   @view-transition { navigation: none; }
 
   .fura-root:has(.lagoon-modes) {
+    --gold: light-dark(#85500e, #f5d38c);
+    --filament: light-dark(#99621d, #d5b36c);
+    --fine: color-mix(in srgb, var(--filament) 35%, var(--rule));
+    --foil: linear-gradient(100deg, #9e6c2c, #ffe999 24%, #d39943 47%, #fff5bd 68%, #c3893c);
     --bar-height: 52px;
     --book: Charter, "Bitstream Charter", Georgia, serif;
     --interface: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -17,8 +21,9 @@
     --paper: light-dark(#edf5f1, #080f12);
     --ink: light-dark(#19382f, #d1e1e0);
     --scene: var(--valley-day);
+    --event-scene: url("engraved-day.svg");
+    --ridge-home: url("ridge-small-light.svg");
     --shade: #033b32;
-    --art-width: min(100%, 575px);
     --inset: clamp(24px, 4vw, 58px);
     color-scheme: light dark;
     background: var(--paper);
@@ -29,18 +34,24 @@
   html:is([data-theme="dark"], [data-theme="oled"]) .fura-root {
     color-scheme: dark;
     --scene: var(--valley-night);
+    --event-scene: url("engraved-night.svg");
+    --ridge-home: url("ridge-small-dark.svg");
     --shade: #081c20;
-    --art-width: min(100%, 659px);
   }
   html[data-theme="oled"] .fura-root { --paper: #000; }
   @media (prefers-color-scheme: dark) {
     html[data-theme="system"] .fura-root {
       --scene: var(--valley-night);
+      --event-scene: url("engraved-night.svg");
+      --ridge-home: url("ridge-small-dark.svg");
       --shade: #081c20;
-      --art-width: min(100%, 659px);
     }
   }
 
+  /* Explicit event treatment. Keep the choice on the swapped page, not the shell. */
+  .fura-root:has(.lagoon-modes) [data-lagoon-finish="engraved"] {
+    --scene: var(--event-scene);
+  }
   .fura-main:has(.lagoon-modes) { background: var(--paper); }
   .lagoon-bar, .chirp-theme-shell__header:has(.lagoon-modes) {
     position: sticky;
@@ -64,7 +75,7 @@
     align-items: center;
     gap: 8px;
     color: #fafff7;
-    font: 700 22px/1 var(--book);
+    font: 700 22px/1 "Outfit", var(--interface);
     letter-spacing: -.04em;
     text-decoration: none;
     justify-self: start;
@@ -74,7 +85,7 @@
     width: 28px;
     height: 28px;
     flex: none;
-    background: var(--valley-mark) center / contain no-repeat;
+    background: url("ridge.svg") center / contain no-repeat;
     font-size: 0;
     border: none;
   }
@@ -112,7 +123,7 @@
   .lagoon-modes button {
     display:grid; place-items:center;
     padding:0; width:36px; height:36px; border:none;
-    color:#e1f4ed; background:transparent; border-radius:5px; cursor:pointer;
+    color:#f5d38c; background:transparent; border-radius:5px; cursor:pointer;
   }
   .lagoon-modes button:hover, .lagoon-search:hover { background: #ffffff15; }
   .lagoon-modes [aria-checked="false"] .day, .lagoon-modes [aria-checked="true"] .night {display:none}
@@ -149,9 +160,9 @@
     height: 100%;
     border-radius: 9px;
     background-color: var(--shade);
-    background-image: linear-gradient(90deg, var(--shade) 0%, var(--shade) max(8%, 100% - var(--art-width) + 16px), color-mix(in srgb, var(--shade) 72%, transparent) 45%, transparent 76%), var(--scene);
-    background-size: 100% 100%, var(--art-width) 100%;
-    background-position: right center;
+    background-image: linear-gradient(90deg, var(--shade) 0%, color-mix(in srgb, var(--shade) 85%, transparent) 41%, transparent 76%), var(--scene);
+    background-size: cover;
+    background-position: 78% 26.6667%;
     background-repeat: no-repeat;
   }
   #page-root:has(.lagoon-modes) :is(.chirp-theme-docs-layout__hero .chirpui-hero__inner,.fura-marketing-page-hero__inner)::before { z-index: -1; }
@@ -223,7 +234,6 @@
   #page-root:has(.lagoon-modes) .fura-marketing-page-hero { margin-top: 20px; margin-bottom: 18px; }
   #page-root:has(.lagoon-modes) .chirp-theme-home__hero-copy {
     padding: clamp(22px, 3vw, 44px);
-    background-size: 100% 100%, 100% 100%;
     background-image: linear-gradient(90deg, var(--shade), color-mix(in srgb, var(--shade) 85%, transparent) 45%, transparent 76%), var(--scene);
   }
   #page-root:has(.lagoon-modes) .chirp-theme-home__hero-copy :is(h1,p,a,li,span) { color: #fffef5; }
@@ -294,7 +304,7 @@
   }
   .lagoon-bar ~ .chirp-theme-docs-layout .chirp-theme-doc-catalog__primary a[href$="/"][aria-label="Home"] .chirpui-filter-rail__mark {
     font-size: 0;
-    background: var(--valley-mark) center / 22px no-repeat;
+    background: var(--ridge-home) center / 22px no-repeat;
   }
   .lagoon-bar ~ .chirp-theme-docs-layout .chirpui-breadcrumbs__item:has(.chirpui-breadcrumbs__current) { display: none; }
   .lagoon-bar ~ .chirp-theme-docs-layout .chirpui-breadcrumbs__link {
@@ -368,7 +378,7 @@
     #page-root:has(.lagoon-modes) .chirp-theme-home__hero-copy {
       background-position: 83% top;
       background-repeat: no-repeat;
-      background-size: 100% 100%, 640px 204px;
+      background-size: 100% 100%, auto 204px, auto 204px;
       background-image: linear-gradient(0deg, var(--shade) calc(100% - 204px), color-mix(in srgb, var(--shade) 85%, transparent) calc(100% - 130px), transparent calc(100% - 58px)), var(--scene);
       padding-top: 100px;
     }
@@ -381,11 +391,6 @@
     #page-root:has(.lagoon-modes) :is(.chirpui-hero__title,.fura-marketing-page-hero__title) { font-size: 30px; }
   }
   @media (max-width: 40rem) {
-    .fura-root:has(.lagoon-modes) { --inset: 17px; --art-width: 100%; }
-    #page-root:has(.lagoon-modes) :is(.chirp-theme-docs-layout__hero .chirpui-hero__inner,.fura-marketing-page-hero__inner)::before {
-      background-size: 100% 100%, 550px 100%;
-      background-position: 84% 50%;
-    }
     #page-root:has(.lagoon-modes) :is(.chirp-theme-docs-layout__hero .chirpui-hero__title,.fura-marketing-page-hero__title) {
       font-size: 28px;
       max-width: 72%;
@@ -445,6 +450,9 @@
     padding:0; border:1px solid var(--rule); border-radius:8px; box-shadow:none;
     background:light-dark(#f8fcfa,#071114); color:var(--ink);
   }
+  #page-root:has(.lagoon-modes) :is(.code-block-wrapper,.docs-content > pre:has(> code)) {
+    border-inline-start:2px solid var(--filament);
+  }
   #page-root:has(.lagoon-modes) .code-block-wrapper::before {content:none}
   #page-root:has(.lagoon-modes) .code-block-wrapper .code-header-inline {
     order:-1; display:flex; align-items:center; justify-content:space-between;
@@ -503,7 +511,7 @@
     background:none;box-shadow:none;border-radius:0;font:400 12.5px/1.5 var(--interface);color:var(--muted);
   }
   #page-root:has(.lagoon-modes) .chirp-theme-doc-toc__link:is(:hover,[aria-current="true"],[aria-current="location"],.active,.is-active) {
-    color:var(--jade);border-left:2px solid;padding-left:11px;
+    color:var(--jade);border-left:2px solid var(--filament);padding-left:11px;
   }
   #page-root:has(.lagoon-modes) .chirp-theme-doc-toc__link::before {content:none}
   #page-root:has(.lagoon-modes) .chirp-theme-docs-layout__toc .toc-progress {display:none}
@@ -785,19 +793,19 @@
         position:relative;inset:auto;display:flex;flex-direction:column;overflow:hidden;
         width:min(620px,calc(100% - 32px));height:auto;min-height:0;max-height:min(660px,82dvh);
         margin:10dvh auto 0;padding:0;background:var(--surface);border:1px solid var(--rule);
-        border-radius:14px;box-shadow:var(--ui-shadow);transform:none;backdrop-filter:none;
+        border-radius:14px;box-shadow:var(--ui-shadow), inset 0 2px var(--filament);transform:none;backdrop-filter:none;
       }
       .search-modal__header,.search-modal__footer {
         display:flex;align-items:center;gap:12px;flex:none;padding:10px 16px;
         background:transparent;box-shadow:none;border:0;
       }
       .search-modal__header {border-bottom:1px solid var(--rule)}
-      .search-modal__header:focus-within {border-color:var(--jade)}
+      .search-modal__header:focus-within {border-color:var(--filament)}
       .search-modal__input-wrapper {
         display:flex;align-items:center;padding:0;gap:12px;min-width:0;flex:1;box-shadow:none;
         border:none;outline:none;background:none;
       }
-      .search-modal__icon {position:static;transform:none;color:var(--jade);display:grid;flex:none}
+      .search-modal__icon {position:static;transform:none;color:var(--gold);display:grid;flex:none}
       .search-modal__input {
         appearance:none;background:none;border:none;border-radius:0;padding:0;
         color:var(--ink);font:400 17px/1.5 var(--interface);caret-color:var(--jade);
@@ -836,6 +844,7 @@
       :is(.search-modal__result-link,.lagoon-shortcuts a,.search-modal__close):is(.is-active,:hover,:focus-visible) {
         background:var(--selection);color:var(--jade);
       }
+      .search-modal__result-link:is(.is-active,[aria-selected="true"]) {box-shadow:inset 2px 0 var(--filament)}
       .search-modal__view-all-wrap {display:none}
       .search-modal__no-results-text,.search-modal__status:not(:empty) {
         margin:0;padding:26px 14px;text-align:center;color:var(--muted);overflow-wrap:anywhere;
@@ -956,6 +965,7 @@
     :is(.search-shell-mount-rail__item,.search-shell-scope-rail__item) {
       display:block;background:transparent;color:var(--ink);border:0;border-radius:6px;padding:8px 9px;min-width:0;min-height:0;
       &:is(:hover,.is-active) {color:var(--jade);background:var(--selection)}
+      &.is-active {box-shadow:inset 2px 0 var(--filament)}
     }
     :is(.search-shell-mount-rail__body,.search-shell-scope-rail__body) {display:flex;flex-direction:row;text-align:left;align-items:center;justify-content:space-between;gap:6px}
     :is(.search-shell-mount-rail__label,.search-shell-scope-rail__label) {font:500 13px/1.45 var(--interface);color:inherit;text-transform:capitalize;white-space:normal;overflow-wrap:anywhere}
@@ -986,14 +996,14 @@
    columns. At smaller widths its tools move above the article. */
 @media screen {
   .fura-root:has(.lagoon-guide, .lagoon-workspace) {
-    --sheet: light-dark(#fffefa, #101d20);
+    --sheet: light-dark(#fffef9, #0b2020);
     --panel: light-dark(#f7fffbdf, #102326ef);
     --edge: light-dark(#ffffffdd, #244044);
     --depth: 0 9px 23px #032c2410, 0 1px 3px #0528200c;
     --gutter: clamp(10px, 1.25vw, 20px);
     --inset: clamp(24px, 3vw, 48px);
     --bar-height: 60px;
-    --bar: light-dark(#043c32, #0b2527);
+    --bar: light-dark(#043c32, #081e1f);
     --paper: light-dark(#eff5f2, #0a1417);
     --wash: radial-gradient(90% 80% at 100% 0%,light-dark(#dcefe9,#0b2424),transparent),
             radial-gradient(85% 72% at 0% 0%,light-dark(#e0efe8,#102321),transparent);
@@ -1125,14 +1135,14 @@
     }
     #docs-sidebar .chirp-theme-docs-nav__section-links {min-width:0;gap:2px}
     #docs-sidebar .chirp-theme-docs-nav__section {margin:0}
-    #docs-sidebar .chirpui-filter-rail__item[aria-current] {color:var(--jade);background:var(--selection);border-radius:5px}
+    #docs-sidebar .chirpui-filter-rail__item[aria-current] {box-shadow:inset 0 -2px var(--filament);color:var(--jade);background:var(--selection);border-radius:5px}
     #docs-sidebar .chirpui-filter-rail__item svg {width:19px;height:19px}
     #docs-sidebar .chirp-theme-doc-catalog-rail__group--actions .nav-search-trigger {display:none}
     #docs-sidebar .chirp-theme-docs-nav__section--has-toggle > .chirp-theme-docs-nav__section-links {
       margin-left:9px; padding-left:4px; border-left:1px solid var(--rule);
     }
     #docs-sidebar .chirp-theme-docs-nav__section--depth-0 > .chirp-theme-docs-nav__summary-link {font-size:15px;font-weight:650}
-    #docs-sidebar .chirp-theme-docs-nav a[aria-current="page"] {box-shadow:inset 3px 0 var(--jade);border-radius:5px}
+    #docs-sidebar .chirp-theme-docs-nav a[aria-current="page"] {box-shadow:inset 2px 0 var(--filament);border-radius:5px}
     @media (min-width:64rem) {
       .chirp-theme-docs-layout {grid-template-columns:clamp(278px,23vw,350px) minmax(0,1fr)}
       #page-content {grid-column:2}
@@ -1229,7 +1239,7 @@
   }
   #page-root .lagoon-workspace {
     box-sizing:border-box;width:100%;max-width:1020px;margin:clamp(18px,5vw,72px) auto;padding:0 18px;color:var(--ink);
-    header {background:linear-gradient(90deg,var(--shade) 25%,transparent 95%),var(--scene) right center / cover;border-radius:9px;padding:clamp(24px,4vw,50px);color:#fffdf7}
+    header {background:linear-gradient(90deg,var(--shade) 25%,transparent 95%),var(--scene);background-size:cover;background-position:78% 26.6667%;border-radius:9px;padding:clamp(24px,4vw,50px);color:#fffdf7}
     header p {font:700 11px var(--interface);letter-spacing:.14em;text-transform:uppercase;color:#ffdf95}
     #portal-title {font:700 clamp(32px,4vw,46px)/1.1 var(--book);letter-spacing:-.035em;margin:10px 0 18px;color:#fffdf7}
     > div {margin-block:18px}
