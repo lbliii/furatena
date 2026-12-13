@@ -65,6 +65,9 @@
         <kbd class="nav-search-shortcut">⌘K</kbd>
       </button>
       {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+      {% if signin_enabled | default(false) %}
+      <a class="chirp-theme-shell__nav-link" href="/_fura/v1/signin" hx-boost="false">Sign in</a>
+      {% end %}
       <a class="valley-start" href="/start/"{{ route_link_attrs("/start/") | html_attrs }}>Get started</a>
       {% include "partials/lagoon_modes.html" %}
       {% end %}
@@ -92,6 +95,9 @@
 
     {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
     <div class="valley-shortcuts">
+      {% if signin_enabled | default(false) %}
+      <a class="chirp-theme-shell__mobile-link" href="/_fura/v1/signin" hx-boost="false">Sign in</a>
+      {% end %}
       <a class="chirp-theme-shell__mobile-link" href="/start/"{{ route_link_attrs("/start/") | html_attrs }}>Get started</a>
       <a class="chirp-theme-shell__mobile-link" href="/docs/"{{ route_link_attrs("/docs/") | html_attrs }}>Docs</a>
       <a class="chirp-theme-shell__mobile-link" href="/enterprise/"{{ route_link_attrs("/enterprise/") | html_attrs }}>Enterprise</a>
