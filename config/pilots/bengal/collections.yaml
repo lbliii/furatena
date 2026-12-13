@@ -1,0 +1,7 @@
+get-started:
+  title: Get started with Chirp
+  description: Install Chirp and set up a project.
+  nodes:
+    - docs/get-started
+    - docs/get-started/installation
+    - docs/get-started/project-layout

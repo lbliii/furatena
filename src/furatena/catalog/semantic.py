@@ -12,12 +12,15 @@ from furatena.catalog.chunks import chunk_node
 from furatena.catalog.edition_lifecycle import lifecycle_rank_multiplier, lifecycle_statuses
 from furatena.catalog.embedding_providers import EmbeddingSearchIndex
 from furatena.catalog.embeddings import SemanticHit
-from furatena.catalog.export import provenance_record
+from furatena.catalog.export import _provenance_record
 from furatena.catalog.search import search_nodes
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from patitas.nodes import Document
 
+    from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.models import DocNode
     from furatena.catalog.registry import CatalogRegistry
 
@@ -143,6 +146,25 @@ def _supports_task(hit: HybridHit, terms: tuple[str, ...]) -> bool:
     # Require neighboring topic terms as well as overall coverage. Matching
     # only the first and last words of a three-word topic is weak evidence.
     return sum(matches) * 3 >= len(terms) * 2 and any(a and b for a, b in pairwise(matches))
+
+
+def _rank_guarded(hits: Iterable[HybridHit], query: str = "") -> list[HybridHit]:
+    if query:
+        task = _HOW_TO.sub("", query.strip())
+        terms = _task_terms(task) if task != query.strip() else ()
+        if len(terms) >= 3:
+            hits = [hit for hit in hits if _supports_task(hit, terms)]
+    return sorted(
+        hits,
+        key=lambda hit: (
+            -int(hit.keyword_score > 0),
+            -hit.keyword_score,
+            -hit.semantic_score if hit.keyword_score == 0 else 0.0,
+            hit.node.weight,
+            hit.node.title.lower(),
+            hit.node.node_id,
+        ),
+    )
 
 
 def hybrid_search(
@@ -311,17 +333,7 @@ def hybrid_search(
         if len(terms) >= 3:
             combined = {key: hit for key, hit in combined.items() if _supports_task(hit, terms)}
             semantic_hits = tuple(hit for hit in semantic_hits if hit.chunk.node_id in combined)
-        hits = sorted(
-            combined.values(),
-            key=lambda hit: (
-                -int(hit.keyword_score > 0),
-                -hit.keyword_score,
-                -hit.semantic_score if hit.keyword_score == 0 else 0.0,
-                hit.node.weight,
-                hit.node.title.lower(),
-                hit.node.node_id,
-            ),
-        )
+        hits = _rank_guarded(combined.values())
     else:
         hits = sorted(
             combined.values(),
@@ -471,13 +483,47 @@ def semantic_search_json(
         include_preview=include_preview,
         include_eol=include_eol,
     )
+    return _search_response(
+        catalog,
+        result,
+        query,
+        base_url=base_url,
+        mount=mount,
+        edition=edition,
+        tag=tag,
+        url_prefix=url_prefix,
+        include_private=include_private,
+        status=status,
+        include_preview=include_preview,
+        include_eol=include_eol,
+    )
+
+
+def _search_response(
+    catalog: CatalogRegistry,
+    result: HybridSearchResult,
+    query: str,
+    *,
+    base_url: str,
+    mount: str | None,
+    edition: str | None,
+    tag: str | None,
+    url_prefix: str | None,
+    include_private: bool,
+    status: str | None,
+    include_preview: bool,
+    include_eol: bool,
+    scoped: ScopedResult | None = None,
+) -> dict[str, Any]:
     hits = result.hits
     return {
         "schema_version": 1,
         "query": query,
         "mode": "hybrid",
         "ranking": result.ranking,
+        **({"coverage": scoped.coverage()} if scoped else {}),
         "filters": {
+            **({"scope": scoped.scope} if scoped else {}),
             "mount": mount,
             "edition": edition,
             "tag": tag,
@@ -501,12 +547,19 @@ def semantic_search_json(
                 "mount": hit.node.mount,
                 "edition": hit.node.edition,
                 "edition_status": (
-                    catalog.edition_status_for(hit.node.mount, hit.node.edition)
+                    scoped.status_for(catalog, hit.node)
+                    if scoped
+                    else catalog.edition_status_for(hit.node.mount, hit.node.edition)
                     if hasattr(catalog, "edition_status_for")
                     else ("current" if hit.node.edition == "latest" else "legacy")
                 ),
                 "tags": sorted(hit.node.tags),
-                "provenance": provenance_record(catalog, hit.node),
+                "provenance": _provenance_record(
+                    catalog,
+                    hit.node,
+                    source_kind=hit.node.meta.get("source", "markdown"),
+                    edition_status=scoped.status_for(catalog, hit.node) if scoped else None,
+                ),
             }
             for hit in hits
         ],

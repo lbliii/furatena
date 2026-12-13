@@ -445,10 +445,12 @@ class CatalogRegistry:
         remote_resident_shard_entries: int = _REMOTE_RESIDENT_SHARD_ENTRIES,
         remote_resident_shard_bytes: int = _REMOTE_RESIDENT_SHARD_BYTES,
     ) -> None:
+        from furatena.catalog.federated_scopes import load_search_scopes
         from furatena.catalog.rewrites import load_rewrite_table
 
         self.repo_root = repo_root
         self.app_root = app_root or repo_root
+        self._search_scopes = load_search_scopes(self.app_root / "search-scopes.json")
         self.rewrites_path = rewrites_path
         self.rewrite_table = load_rewrite_table(rewrites_path)
         # The same remote artifact can yield different local backlink targets.
@@ -2541,6 +2543,42 @@ class CatalogRegistry:
             if shard.public_node_ids:
                 scoped_shards[mount_id] = shard
         if not scoped_shards:
+            return ()
+        return self._search_pinned_shards(
+            query,
+            scoped_shards,
+            target_edition,
+            limit=limit,
+            subject=subject,
+            include_private=include_private,
+            section=section,
+            tag=tag,
+            lang=lang,
+            url_prefix=url_prefix,
+            status=status,
+            include_preview=include_preview,
+            include_eol=include_eol,
+        )
+
+    def _search_pinned_shards(
+        self,
+        query: str,
+        scoped_shards: dict[str, Any],
+        target_edition: str,
+        *,
+        limit: int,
+        subject: AccessSubject | None,
+        include_private: bool,
+        section: str | None,
+        tag: str | None,
+        lang: str | None,
+        url_prefix: str | None,
+        status: str | None,
+        include_preview: bool,
+        include_eol: bool,
+    ) -> tuple[FederatedCatalogSearchHit, ...]:
+        """Use the same verified descriptors for search, materialization and authorization."""
+        if self.remote_shards is None:
             return ()
         exact_search = getattr(self.remote_shards, "_search_generations", None)
         if callable(exact_search):

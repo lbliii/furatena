@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from patitas.nodes import Document
 
     from furatena.catalog.embeddings import EmbeddingIndex, SemanticHit
+    from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.registry import CatalogRegistry
 
 
@@ -145,8 +146,38 @@ def build_search_catalog_snapshot(
     )
 
 
+def _scope_snapshot(
+    catalog: CatalogRegistry, scoped: ScopedResult, subject: AccessSubject | None
+) -> SearchCatalogSnapshot:
+    nodes = []
+    counts: dict[str, int] = {}
+    for item in scoped.sources:
+        if item.shard:
+            counts[item.mount] = counts.get(item.mount, 0) + len(item.shard.public_node_ids)
+        else:
+            with catalog.use_edition(item.edition):
+                shard = catalog._active_shard(item.mount)
+                if shard is not None:
+                    nodes.extend(
+                        accessible_nodes(
+                            catalog,
+                            shard.doc_nodes(),
+                            subject=subject,
+                            permission=AccessPermission.SEARCH,
+                            include_private=False,
+                        )
+                    )
+    return SearchCatalogSnapshot(
+        tuple(nodes),
+        len(nodes) + sum(counts.values()),
+        {m.id: m.label for m in catalog.mounts},
+        counts,
+    )
+
+
 def build_search_url(
     *,
+    scope: str = "",
     query: str = "",
     section: str = "",
     mount: str = "",
@@ -158,6 +189,8 @@ def build_search_url(
     from urllib.parse import urlencode
 
     params: dict[str, str] = {}
+    if scope:
+        params["scope"] = scope
     if mount:
         params["mount"] = mount
     if section:
@@ -207,6 +240,7 @@ def search_nav_attrs(href: str) -> dict[str, str]:
 def search_mount_rail_items(
     catalog: CatalogRegistry,
     *,
+    scope: str = "",
     snapshot: SearchCatalogSnapshot | None = None,
     active_mount: str = "",
     query: str = "",
@@ -222,6 +256,7 @@ def search_mount_rail_items(
 
     total = sum(counts.values())
     filters = {
+        "scope": scope,
         "query": query,
         "section": section,
         "tag": tag,
@@ -259,6 +294,7 @@ def search_mount_rail_items(
 def search_scope_rail_items(
     catalog: CatalogRegistry,
     *,
+    scope: str = "",
     snapshot: SearchCatalogSnapshot | None = None,
     active_section: str = "",
     active_mount: str = "",
@@ -273,6 +309,7 @@ def search_scope_rail_items(
 
     total = sum(counts.values())
     filters = {
+        "scope": scope,
         "query": query,
         "mount": active_mount,
         "tag": tag,
@@ -310,6 +347,7 @@ def search_scope_rail_items(
 def search_discovery_sections(
     catalog: CatalogRegistry,
     *,
+    scope: str = "",
     snapshot: SearchCatalogSnapshot | None = None,
     scope_rail: list[dict[str, str | int | bool | dict[str, str]]] | None = None,
     query: str = "",
@@ -322,6 +360,7 @@ def search_discovery_sections(
     """Section entry tiles for browse / empty-state discovery."""
     items = scope_rail or search_scope_rail_items(
         catalog,
+        scope=scope,
         snapshot=snapshot,
         active_section="",
         active_mount=active_mount,
@@ -337,6 +376,7 @@ def search_discovery_sections(
 def search_topic_links(
     tags: tuple[str, ...] | list[str],
     *,
+    scope: str = "",
     query: str = "",
     section: str = "",
     mount: str = "",
@@ -349,6 +389,7 @@ def search_topic_links(
     links: list[dict[str, str | bool | dict[str, str]]] = []
     for tag in tags[:limit]:
         href = build_search_url(
+            scope=scope,
             query=query,
             section=section,
             mount=mount,
@@ -371,6 +412,7 @@ def search_topic_links(
 def search_edition_links(
     channels: tuple[object, ...] | list[object],
     *,
+    scope: str = "",
     active_channel: str = "",
     query: str = "",
     section: str = "",
@@ -384,6 +426,7 @@ def search_edition_links(
         channel_id = getattr(channel, "id", str(channel))
         label = getattr(channel, "label", channel_id)
         href = build_search_url(
+            scope=scope,
             query=query,
             section=section,
             mount=mount,
@@ -406,6 +449,7 @@ def search_edition_links(
 def search_result_section_links(
     groups: list[SearchHitGroup],
     *,
+    scope: str = "",
     query: str = "",
     active_section: str = "",
     mount: str = "",
@@ -418,6 +462,7 @@ def search_result_section_links(
     for group in groups:
         section = group.label if group.label != "Documentation" else ""
         href = build_search_url(
+            scope=scope,
             query=query,
             section=section,
             mount=mount,
@@ -571,6 +616,7 @@ def build_search_page_cards(
     *,
     index: EmbeddingIndex | None = None,
     matches_per_page: int = 3,
+    preserve_rank: bool = False,
 ) -> list[SearchPageCard]:
     """Aggregate hybrid hits into Fern-style product cards with chunk footers."""
     semantic_by_node: dict[str, list[SemanticHit]] = {}
@@ -627,6 +673,8 @@ def build_search_page_cards(
                 tag_labels=tuple(sorted(node.tags)[:4]),
             )
         )
+    if preserve_rank:
+        return cards
     cards.sort(
         key=lambda card: (
             -card.score,
@@ -679,6 +727,7 @@ def search_section_options(
 def search_facet_links(
     catalog: CatalogRegistry,
     *,
+    scope: str = "",
     snapshot: SearchCatalogSnapshot | None = None,
     query: str = "",
     active_section: str = "",
@@ -690,6 +739,7 @@ def search_facet_links(
     """Pre-built facet nav links for sidebar HTMX filtering."""
     snap = snapshot or build_search_catalog_snapshot(catalog)
     all_href = build_search_url(
+        scope=scope,
         query=query,
         mount=mount,
         tag=tag,
@@ -707,6 +757,7 @@ def search_facet_links(
     ]
     for option in search_section_options(catalog, snapshot=snap):
         href = build_search_url(
+            scope=scope,
             query=query,
             section=option["value"],
             mount=mount,
@@ -727,6 +778,7 @@ def search_facet_links(
 
 def search_popular_links(
     *,
+    scope: str = "",
     queries: tuple[str, ...] = ("htmx", "installation", "streaming"),
     section: str = "",
     mount: str = "",
@@ -738,6 +790,7 @@ def search_popular_links(
     links: list[dict[str, str | dict[str, str]]] = []
     for query in queries:
         href = build_search_url(
+            scope=scope,
             query=query,
             section=section,
             mount=mount,
@@ -757,6 +810,7 @@ def search_popular_links(
 
 def search_aside_links(
     *,
+    scope: str = "",
     queries: tuple[str, ...] = ("htmx", "hypermedia", "streaming"),
     section: str = "",
     mount: str = "",
@@ -767,6 +821,7 @@ def search_aside_links(
     links: list[dict[str, str | dict[str, str]]] = []
     for query in queries:
         href = build_search_url(
+            scope=scope,
             query=query,
             section=section,
             mount=mount,
@@ -814,6 +869,7 @@ def build_search_workspace_context(
     catalog: CatalogRegistry,
     index: EmbeddingIndex,
     *,
+    scoped: ScopedResult | None = None,
     query: str = "",
     section: str = "",
     mount: str = "",
@@ -828,34 +884,47 @@ def build_search_workspace_context(
     include_private: bool = False,
 ) -> dict[str, object]:
     """Build search workspace template context with one catalog snapshot and one hybrid query."""
-    snapshot = build_search_catalog_snapshot(
-        catalog,
-        subject=subject,
-        include_private=include_private,
+    from furatena.catalog.federated_scopes import visible_scopes
+
+    scope = scoped.scope if scoped else ""
+    if scoped:
+        global_search = False
+    snapshot = (
+        _scope_snapshot(catalog, scoped, subject)
+        if scoped
+        else build_search_catalog_snapshot(
+            catalog,
+            subject=subject,
+            include_private=include_private,
+        )
     )
-    documents = catalog._local_ast_documents()
+    documents = None if scoped else catalog._local_ast_documents()
     effective_lang = lang or None
     if effective_lang is None and catalog.i18n_config.enabled:
         effective_lang = catalog.i18n_config.default_language
     search_result = (
-        hybrid_search_hits(
-            catalog,
-            index,
-            query,
-            limit=limit,
-            section=section or None,
-            mount=mount or None,
-            tag=tag or None,
-            channel=channel or None,
-            lang=effective_lang,
-            global_search=global_search,
-            documents=documents,
-            include_federated=include_federated,
-            subject=subject,
-            include_private=include_private,
+        scoped.result
+        if scoped
+        else (
+            hybrid_search_hits(
+                catalog,
+                index,
+                query,
+                limit=limit,
+                section=section or None,
+                mount=mount or None,
+                tag=tag or None,
+                channel=channel or None,
+                lang=effective_lang,
+                global_search=global_search,
+                documents=documents,
+                include_federated=include_federated,
+                subject=subject,
+                include_private=include_private,
+            )
+            if query
+            else None
         )
-        if query
-        else None
     )
     hits = list(search_result.hits) if search_result is not None else []
     hit_groups = group_search_hits(hits)
@@ -865,6 +934,7 @@ def build_search_workspace_context(
             search_result.semantic_hits,
             query,
             index=index,
+            preserve_rank=scoped is not None,
         )
     else:
         page_cards = build_search_browse_cards(
@@ -879,6 +949,7 @@ def build_search_workspace_context(
 
     scope_rail = search_scope_rail_items(
         catalog,
+        scope=scope,
         snapshot=snapshot,
         active_section=section,
         active_mount=mount,
@@ -889,6 +960,7 @@ def build_search_workspace_context(
     )
     mount_rail = search_mount_rail_items(
         catalog,
+        scope=scope,
         snapshot=snapshot,
         active_mount=mount,
         query=query,
@@ -916,16 +988,29 @@ def build_search_workspace_context(
             channel=channel,
             global_search=True,
         )
-        if query
+        if query and not scoped
         else ""
     )
 
     ctx: dict[str, object] = {
+        "search_scope": scope,
+        "search_incomplete": scoped is not None and not scoped.complete,
+        "search_named_links": [
+            {
+                "label": name.replace("-", " ").title(),
+                "value": name,
+                "href": build_search_url(query=query, scope=name),
+            }
+            for name in visible_scopes(catalog, subject)
+        ]
+        if include_federated
+        else [],
         "hits": hits,
         "search_hit_groups": hit_groups,
         "search_page_cards": page_cards,
         "search_result_section_links": search_result_section_links(
             hit_groups,
+            scope=scope,
             query=query,
             active_section=section,
             mount=mount,
@@ -935,6 +1020,7 @@ def build_search_workspace_context(
         ),
         "search_discovery_sections": search_discovery_sections(
             catalog,
+            scope=scope,
             snapshot=snapshot,
             scope_rail=scope_rail,
             query=query,
@@ -954,6 +1040,7 @@ def build_search_workspace_context(
         "search_global_expand_nav_attrs": (search_nav_attrs(expand_url) if expand_url else {}),
         "search_reset_nav_attrs": search_nav_attrs("/search"),
         "search_popular_links": search_popular_links(
+            scope=scope,
             section=section,
             mount=mount,
             tag=tag,
@@ -962,6 +1049,7 @@ def build_search_workspace_context(
         ),
         "search_aside_links": (
             search_aside_links(
+                scope=scope,
                 section=section,
                 mount=mount,
                 tag=tag,
@@ -974,6 +1062,7 @@ def build_search_workspace_context(
         "search_mount_rail": mount_rail,
         "search_topic_links": search_topic_links(
             spotlight.top_tags,
+            scope=scope,
             query=query,
             section=section,
             mount=mount,
@@ -983,6 +1072,7 @@ def build_search_workspace_context(
         ),
         "search_edition_links": search_edition_links(
             catalog.channels,
+            scope=scope,
             active_channel=channel,
             query=query,
             section=section,
@@ -997,6 +1087,7 @@ def build_search_workspace_context(
         ctx["search_sections"] = search_section_options(catalog, snapshot=snapshot)
         ctx["search_facet_links"] = search_facet_links(
             catalog,
+            scope=scope,
             snapshot=snapshot,
             query=query,
             active_section=section,

@@ -50,6 +50,8 @@ If checks fail, keep the previous passing snapshot and show its age and the fail
 
 ## Make hosted MCP an evidence service
 
+The [Bengal search pilot](AGENT_WORKFLOWS.md#search-the-bengal-libraries) exercises public scope selection with independent documentation sources. Its [search contract](RETRIEVAL_ARCHITECTURE.md#search-across-product-boundaries) covers one live query. Identity, release automation and evidence that survives a later refresh remain separate milestones.
+
 Start with read-only product questions. Offer the same resolution to a browser, a second developer portal and a Model Context Protocol (MCP) client. A login to an author workspace alone confers no published access.
 
 1. **Resolve.** Begin with product, installed version or channel, language and optional collection. Expand product, family, group, selected groups or organization. Intersect with current entitlements before contacting a source. An empty scope stays empty. Bind authorized index revisions and policy revision for the request.

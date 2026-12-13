@@ -287,12 +287,15 @@ def _remote_docs_app(
     *mount_ids: str,
     app_name: str,
     private_mounts: frozenset[str] = frozenset(),
+    scopes: dict[str, Any] | None = None,
 ) -> Any:
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.runtime import ServeConfig, ServeMode
 
     app_root = tmp_path / app_name
     app_root.mkdir()
+    if scopes:
+        (app_root / "search-scopes.json").write_text(json.dumps(scopes))
     (app_root / "docs.yaml").write_text(
         """shell: shell.html
 views:
@@ -1937,3 +1940,132 @@ def test_remote_presentation_cache_is_bounded_evicts_and_never_caches_failures(
     assert _presentation_cache_stats(flaky)["flights"] == 0
     assert flaky.body_html(flaky.nodes[0])
     assert attempts == 2
+
+
+def test_product_scopes_bind_independent_public_indexes(tmp_path: Path) -> None:
+    import asyncio
+
+    from chirp.testing import TestClient
+
+    from furatena.catalog.mcp import FuraMCPServer, MCPError
+
+    assets = [
+        _artifact(tmp_path, "robotics", "needle-robotics"),
+        _artifact(tmp_path, "compute", "needle-compute"),
+        _artifact(tmp_path, "networking", "needle-v2", edition="2.8", lifecycle_status="legacy"),
+        _artifact(tmp_path, "networking", "needle-v3", edition="3.1"),
+        _artifact(tmp_path, "networking", "needle-retired", edition="1.0", lifecycle_status="eol"),
+        _artifact(tmp_path, "secret", "needle-hidden"),
+    ]
+    objects = {k: v for _, files in assets for k, v in files.items()}
+    transport = MemoryTransport(objects)
+    _install_hub(transport, _hub([manifest for manifest, _ in assets]))
+    registry = _registry(tmp_path, transport, RecordingVerifier())
+    registry.refresh()
+    transport.calls.clear()
+    config = {
+        "products": {
+            "robotics": {"robotics": "latest", "networking": "2.8"},
+            "compute": {"compute": "latest", "networking": "3.1", "secret": "latest"},
+            "networking": {"networking": "latest"},
+            "historic": {"historic": "latest", "networking": "1.0"},
+            "secret": {"secret": "latest", "networking": "2.8"},
+        },
+        "families": {"field": ["robotics", "robotics"]},
+        "groups": {"equipment": ["field", "compute"]},
+        "collections": {
+            "support": ["equipment", "field", "networking"],
+            "partial": ["equipment", "networking", "historic"],
+        },
+    }
+
+    def portal(name: str) -> Any:
+        return _remote_docs_app(
+            tmp_path,
+            registry,
+            "robotics",
+            "compute",
+            "networking",
+            "secret",
+            app_name=name,
+            private_mounts=frozenset({"secret"}),
+            scopes=config,
+        )
+
+    docs = portal("enterprise")
+    server = FuraMCPServer(docs)
+
+    def search(scope: str, **filters: Any) -> Any:
+        return server.call_tool("semantic_search", {"query": "needle", "scope": scope, **filters})[
+            "structuredContent"
+        ]
+
+    for invalid in ("unknown", "", "secret"):
+        with pytest.raises(MCPError):
+            search(invalid)
+    with pytest.raises(MCPError, match="lifecycle"):
+        search("field", status="other")
+    assert search("field", mount="compute")["results"] == []
+    assert search("field", edition="3.1")["results"] == []
+    registry.max_search_fanout = 2
+    with pytest.raises(MCPError, match="source limit"):
+        search("support")
+    assert not set(transport.calls) & {_object_url(manifest, "search") for manifest, _ in assets}
+    registry.max_search_fanout = 16
+    field = search("field")
+    assert {r["node_id"] for r in field["results"]} == {
+        "robotics:latest:guide",
+        "networking:2.8:guide",
+    }
+    assert _object_url(assets[3][0], "search") not in transport.calls
+    support = search("support")
+    assert support["count"] == 4
+    assert support["coverage"]["complete"] is True
+    assert len(support["coverage"]["sources"]) == 4
+    assert all(item["fingerprint"] for item in support["coverage"]["sources"])
+    current = next(item for item in support["coverage"]["sources"] if item["edition"] == "3.1")
+    assert current["products"] == ["compute", "networking"]
+    assert "secret" not in json.dumps(support)
+    assert search("support", limit=1)["results"] == support["results"][:1]
+    assert search("partial")["coverage"]["complete"] is False
+    assert search("historic")["results"] == []
+    assert _object_url(assets[4][0], "search") not in transport.calls
+    assert search("historic", include_eol=True)["results"][0]["edition"] == "1.0"
+    assert _object_url(assets[5][0], "search") not in transport.calls
+
+    async def check_reader() -> None:
+        async with TestClient(docs.create_app()) as client:
+            for path in ("/search", "/search/semantic", "/search.json", "/search/suggest"):
+                bad = await client.get(path + "?q=needle&scope=unknown")
+                assert bad.status == 400
+                response = await client.get(path + "?q=needle&scope=support")
+                assert response.status == 200, response.text[:450]
+                if path in ("/search/semantic", "/search.json"):
+                    data = json.loads(response.text)
+                    assert data["coverage"] == support["coverage"]
+                    assert [r["node_id"] for r in data["results"]] == [
+                        r["node_id"] for r in support["results"]
+                    ]
+                elif path == "/search":
+                    assert 'name="scope" value="support"' in response.text
+                    assert "2.8" in response.text and "3.1" in response.text
+                    assert "needle-hidden" not in response.text
+                else:
+                    assert "scope=support" in response.text
+            partial = await client.get(
+                "/search?q=needle&scope=partial",
+                headers={"HX-Request": "true", "HX-Target": "search-results-panel"},
+            )
+            assert "Partial results" in partial.text
+            empty = await client.get("/search.json?scope=field")
+            assert json.loads(empty.text)["results"] == []
+
+    asyncio.run(check_reader())
+    config["products"]["compute"]["networking"] = "2.8"
+    other = FuraMCPServer(portal("rollback"))
+    changed = other.call_tool("semantic_search", {"query": "needle", "scope": "compute"})[
+        "structuredContent"
+    ]
+    assert {r["edition"] for r in changed["results"]} == {"latest", "2.8"}
+    assert search("field") == field
+    assert search("support") == support

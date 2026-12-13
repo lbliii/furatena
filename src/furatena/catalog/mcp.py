@@ -34,7 +34,8 @@ from furatena.catalog.content_ir_diff import (
     diff_content_ir,
 )
 from furatena.catalog.embedding_providers import build_embedding_index
-from furatena.catalog.export import catalog_graph, provenance_record
+from furatena.catalog.export import catalog_graph
+from furatena.catalog.federated_scopes import ScopeError, scoped_search
 from furatena.catalog.impact import stale_impact_report
 from furatena.catalog.inventories.export import inventories_json
 from furatena.catalog.mcp_apps import (
@@ -63,7 +64,7 @@ from furatena.catalog.rate_limit import (
 from furatena.catalog.record_types import MCPResourceContentRecord, MCPToolResultRecord
 from furatena.catalog.registry import load_mounts
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
-from furatena.catalog.semantic import hybrid_search, retrieve_node
+from furatena.catalog.semantic import _search_response, hybrid_search, retrieve_node
 from furatena.catalog.structure_index import build_structure_index
 from furatena.cli.authoring import (
     AuthorOperationResult,
@@ -359,6 +360,9 @@ class FuraMCPServer:
                             default=12,
                             minimum=1,
                             maximum=50,
+                        ),
+                        "scope": _string_schema(
+                            "Optional named product, family, group or collection."
                         ),
                         "mount": _string_schema("Optional mount id used to scope search results."),
                         "edition": _string_schema(
@@ -1390,64 +1394,59 @@ class FuraMCPServer:
             raise MCPError(-32602, "semantic_search requires query")
         limit = _bounded_int(arguments.get("limit"), default=12, low=1, high=50)
         edition = _optional_str(arguments.get("edition"))
-        edition_scope = self.catalog.use_edition(edition) if edition else nullcontext()
-        with edition_scope:
-            result = hybrid_search(
-                self.catalog,
-                self._embedding_index_for(edition),
-                query,
-                limit=limit,
-                mount=_optional_str(arguments.get("mount")),
-                edition=edition,
-                tag=_optional_str(arguments.get("tag")),
-                url_prefix=_optional_str(arguments.get("url_prefix")),
-                include_private=False,
-                subject=self.access_subject,
-                status=_optional_str(arguments.get("status")),
-                include_preview=bool(arguments.get("include_preview")),
-                include_eol=bool(arguments.get("include_eol")),
-            )
-        hits = [
-            {
-                "node_id": hit.node.node_id,
-                "url": _absolute_url(self.base_url, hit.node.url),
-                "title": hit.node.title,
-                "snippet": hit.snippet,
-                "score": hit.score,
-                "keyword_score": hit.keyword_score,
-                "semantic_score": hit.semantic_score,
-                "chunk_id": hit.chunk_id,
-                "mount": hit.node.mount,
-                "edition": hit.node.edition,
-                "edition_status": self.catalog.edition_status_for(hit.node.mount, hit.node.edition),
-                "tags": sorted(hit.node.tags),
-                "provenance": provenance_record(self.catalog, hit.node),
-            }
-            for hit in result.hits
-        ]
-        payload = {
-            "schema_version": 1,
-            "query": query,
-            "mode": "hybrid",
-            "ranking": result.ranking,
-            "filters": {
-                "mount": _optional_str(arguments.get("mount")),
-                "edition": _optional_str(arguments.get("edition")),
-                "tag": _optional_str(arguments.get("tag")),
-                "url_prefix": _optional_str(arguments.get("url_prefix")),
-                "include_private": self.include_private,
-                "status": _optional_str(arguments.get("status")),
-                "include_preview": bool(arguments.get("include_preview")),
-                "include_eol": bool(arguments.get("include_eol")),
-            },
-            "count": len(hits),
-            "results": hits,
+        filters: dict[str, Any] = {
+            "mount": _optional_str(arguments.get("mount")),
+            "edition": edition,
+            "tag": _optional_str(arguments.get("tag")),
+            "url_prefix": _optional_str(arguments.get("url_prefix")),
+            "status": _optional_str(arguments.get("status")),
+            "include_preview": bool(arguments.get("include_preview")),
+            "include_eol": bool(arguments.get("include_eol")),
         }
+        scoped = None
+        if "scope" in arguments:
+            scope = arguments["scope"]
+            if not isinstance(scope, str) or not scope.strip():
+                raise MCPError(-32602, "Choose a named search scope or omit scope.")
+            try:
+                scoped = scoped_search(
+                    self.catalog,
+                    self._embedding_index_for,
+                    query,
+                    scope=scope.strip(),
+                    limit=limit,
+                    subject=self.access_subject,
+                    **filters,
+                )
+            except ScopeError as exc:
+                raise MCPError(-32602, str(exc)) from exc
+            result = scoped.result
+        else:
+            edition_scope = self.catalog.use_edition(edition) if edition else nullcontext()
+            with edition_scope:
+                result = hybrid_search(
+                    self.catalog,
+                    self._embedding_index_for(edition),
+                    query,
+                    limit=limit,
+                    include_private=False,
+                    subject=self.access_subject,
+                    **filters,
+                )
+        payload = _search_response(
+            self.catalog,
+            result,
+            query,
+            base_url=self.base_url,
+            include_private=self.include_private if scoped is None else False,
+            scoped=scoped,
+            **filters,
+        )
         self.retrieval_feedback.record_query(
             query,
             tenant=self.policy.tenant or "default",
             surface=f"mcp:{self.policy.transport}",
-            result_count=len(hits),
+            result_count=payload["count"],
             metadata=payload["filters"],
         )
         return payload
@@ -1788,12 +1787,14 @@ def build_milo_cli(server: FuraMCPServer) -> CLI:
         status: str = "",
         include_preview: bool = False,
         include_eol: bool = False,
+        scope: str = "",
     ) -> dict:
         return _milo_tool_payload(
             server,
             "semantic_search",
             {
                 "query": query,
+                **({"scope": scope} if scope else {}),
                 "limit": limit,
                 "mount": mount,
                 "edition": edition,

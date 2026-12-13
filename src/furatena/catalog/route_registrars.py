@@ -74,6 +74,7 @@ from furatena.catalog.docs_app import (
 )
 from furatena.catalog.error_experience import recovery_hits_for_query
 from furatena.catalog.export import (
+    _query_entries,
     api_operations_json,
     catalog_graph,
     llms_full_txt,
@@ -85,6 +86,7 @@ from furatena.catalog.export import (
 from furatena.catalog.export import (
     llms_txt as llms_index_txt,
 )
+from furatena.catalog.federated_scopes import ScopedResult, ScopeError, scoped_search
 from furatena.catalog.graph_schema import EdgeKind
 from furatena.catalog.operational_status import operational_status, process_health
 from furatena.catalog.public_projection import inspect_public_transition
@@ -95,7 +97,12 @@ from furatena.catalog.query import (
 )
 from furatena.catalog.railway_preview import runtime_railway_preview_manifest
 from furatena.catalog.runtime import ServeMode
-from furatena.catalog.semantic import retrieve_node, semantic_index_json, semantic_search_json
+from furatena.catalog.semantic import (
+    _search_response,
+    retrieve_node,
+    semantic_index_json,
+    semantic_search_json,
+)
 from furatena.catalog.shard_discovery import (
     discovery_mount_id,
     llms_hub_txt,
@@ -1082,6 +1089,62 @@ def register_author_routes(docs: Any, app: App) -> None:
         return FormAction(refreshed.url)
 
 
+def _request_scope(
+    docs: Any,
+    request: Request,
+    query: str,
+    *,
+    limit: int = 12,
+    edition: str | None = None,
+    semantic: bool = False,
+) -> ScopedResult | Response | None:
+    """Omitting scope retains the original route. Invalid scopes never fall back to it."""
+    scope = request.query.get("scope")
+    if scope is None:
+        return None
+    try:
+        filters: dict[str, Any] = {
+            "mount": (request.query.get("mount") or "").strip() or None,
+            "edition": edition
+            or (request.query.get("edition") or request.query.get("channel") or "").strip()
+            or None,
+            "tag": (request.query.get("tag") or "").strip() or None,
+            "url_prefix": (request.query.get("url_prefix") or "").strip() or None,
+            "status": (request.query.get("status") or "").strip() or None,
+            "include_preview": _query_bool(request, "include_preview", default=False),
+            "include_eol": _query_bool(request, "include_eol", default=False),
+        }
+        scoped = scoped_search(
+            docs.catalog,
+            docs._edition_embedding_index,
+            query,
+            scope=scope.strip(),
+            limit=limit,
+            subject=docs._output_access_subject(request),
+            section=(request.query.get("section") or "").strip() or None,
+            lang=(request.query.get("lang") or "").strip() or None,
+            **filters,
+        )
+    except ScopeError as exc:
+        return Response(
+            json.dumps({"error": str(exc)}),
+            status=400,
+            content_type="application/json; charset=utf-8",
+        )
+    if semantic:
+        body = _search_response(
+            docs.catalog,
+            scoped.result,
+            query,
+            base_url=docs._site_base(request),
+            include_private=False,
+            scoped=scoped,
+            **filters,
+        )
+        return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+    return scoped
+
+
 def register_search_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
@@ -1101,6 +1164,9 @@ def register_search_routes(docs: Any, app: App) -> None:
         partial = target == "search-results-panel" and not (
             stable and request.htmx_request_type == "full"
         )
+        scoped = _request_scope(self, request, query)
+        if isinstance(scoped, Response):
+            return scoped
         ctx = self._search_context(
             request,
             query,
@@ -1111,6 +1177,7 @@ def register_search_routes(docs: Any, app: App) -> None:
             lang=lang,
             global_search=global_search,
             partial=partial,
+            scoped=scoped,
         )
         if partial:
             ctx["search_oob"] = True
@@ -1168,20 +1235,28 @@ def register_search_routes(docs: Any, app: App) -> None:
         self._ensure_catalog()
         query = (request.query.get("q") or "").strip()
         section = (request.query.get("section") or "").strip() or None
+        scoped = _request_scope(self, request, query, limit=6)
+        if isinstance(scoped, Response):
+            return scoped
         hits = (
-            self._search_hits(
-                query,
-                limit=6,
-                section=section,
-                subject=self._output_access_subject(request),
-                include_private=self._include_private_output(request),
+            list(scoped.result.hits)
+            if scoped
+            else (
+                self._search_hits(
+                    query,
+                    limit=6,
+                    section=section,
+                    subject=self._output_access_subject(request),
+                    include_private=self._include_private_output(request),
+                )
+                if query
+                else []
             )
-            if query
-            else []
         )
         return Fragment(
             "partials/search_suggest.html",
             "search_suggest",
+            search_scope=scoped.scope if scoped else "",
             search_query=query,
             hits=hits,
         )
@@ -1195,7 +1270,14 @@ def register_search_routes(docs: Any, app: App) -> None:
         status = (request.query.get("status") or "").strip() or None
         include_preview = _query_bool(request, "include_preview", default=False)
         include_eol = _query_bool(request, "include_eol", default=False)
-        if query:
+        scoped = _request_scope(self, request, query)
+        if isinstance(scoped, Response):
+            return scoped
+        if scoped:
+            body = _query_entries(
+                self.catalog, query, scoped.result.hits, base_url=base, scoped=scoped
+            )
+        elif query:
             from furatena.catalog.export import search_json_for_query
 
             body = search_json_for_query(
@@ -1351,6 +1433,9 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         self._ensure_catalog()
         base = self._site_base(request)
         query = (request.query.get("q") or "").strip()
+        scoped = _request_scope(self, request, query, semantic=True)
+        if isinstance(scoped, Response):
+            return scoped
         mount = (request.query.get("mount") or "").strip() or None
         edition = (request.query.get("edition") or "").strip() or None
         tag = (request.query.get("tag") or "").strip() or None
