@@ -22,7 +22,7 @@ inputs to one review. Publishing continues to follow each project's default bran
 
 The [versioned corpus pilot](B_STACK_PILOT.md) remains a separate experiment.
 The new manifest has no production mount or deploy hook. It excludes Bengal SSG
-and Purr. Chirp UI is included for existing users. Plume starts with an
+and Purr. Chirp UI is retired from the active build. Plume starts with an
 unversioned guide. These snapshots describe branch docs, with no guarantee
 that a tagged release has identical APIs.
 
@@ -54,13 +54,12 @@ cd "$work/source"
 "$bin/python" site/verify_pages.py
 ```
 
-Inspect `$FURA_OUTPUT_ROOT/pages`. The project workflow is authoritative for
-extra build steps such as the Chirp UI manifest. A draft review never requires
-a live deployment.
+Inspect `$FURA_OUTPUT_ROOT/pages`. Check the project workflow for any additional build steps.
+Review the artifact locally before deployment.
 
 ## Before promotion
 
-Start with Kida, then Chirp. Compare the manifest's guide path with its Markdown
+Start with Rosettes and Milo. Compare the manifest's guide path with its Markdown
 copy, search result and catalog record. Follow an old incoming link including
 its heading anchor, check a code sample, and verify that unpublished material
 and machine-local paths are absent. A successful path redirect alone cannot

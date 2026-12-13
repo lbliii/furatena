@@ -10,12 +10,12 @@ publish a static export.
 
 ## Check a published edit
 
-Use Python 3.14 in a fresh virtual environment. This example uses the published
+Use free-threaded Python 3.14 in a fresh virtual environment. This example uses the published
 package. Keep the publisher separate from the libraries you document so their
 dependency ranges can evolve independently.
 
 ```sh
-pip install furatena==0.1.1
+pip install furatena==0.3.0
 fura init manual --name "Release guide"
 cd manual
 printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md

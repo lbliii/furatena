@@ -28,5 +28,5 @@ Kida components and CSS.
 
 ## Maintain an existing integration
 
-[Chirp UI reference](https://lbliii.github.io/chirp-ui/docs/) covers existing
+Chirp UI is deprecated. The [Chirp UI reference](https://lbliii.github.io/chirp-ui/docs/) covers existing
 components and assets. Check the versions your application uses before replacing a field.

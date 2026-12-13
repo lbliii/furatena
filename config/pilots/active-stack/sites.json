@@ -1,15 +1,15 @@
 {
-  "publisher": "997df9da28d7d1a9ecdd2da175551753bc0786dc",
+  "publisher": "v0.3.0",
   "origin": "https://lbliii.github.io",
   "sites": {
     "kida": {
-      "source": "d291b81ad10bcf3ff5f9656eeb745c3c215ab869",
+      "source": "53df6044fdf0c51ecaab473c6db5e5bc63f1b962",
       "branch": "main",
       "base_path": "/kida",
       "guide": "docs/get-started/"
     },
     "chirp": {
-      "source": "d0c1f8baeed7fce9c24eea111b2b625ab5cf7a02",
+      "source": "e14684656c634c554bfe0e05e7ff952fadfdd714",
       "branch": "main",
       "base_path": "/chirp",
       "guide": "docs/get-started/search/"
@@ -27,7 +27,7 @@
       "guide": "docs/get-started/"
     },
     "pounce": {
-      "source": "0f6419673ac71a404e2db31bdd18d501f0465b6c",
+      "source": "e51f6ba353941f3420532aadc5ca89ddf454d7d8",
       "branch": "main",
       "base_path": "/pounce",
       "guide": "docs/get-started/"
@@ -49,12 +49,6 @@
       "branch": "master",
       "base_path": "/plume",
       "guide": "docs/get-started/"
-    },
-    "chirp-ui": {
-      "source": "1493ed8af7df88878d2a31cf1efce3ced3c37a74",
-      "branch": "main",
-      "base_path": "/chirp-ui",
-      "guide": "docs/get-started/app-owned-field/"
     }
   }
 }
