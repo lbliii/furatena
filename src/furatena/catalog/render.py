@@ -72,9 +72,15 @@ class DocsRenderer:
         if region is None:
             return self.parse(source)
 
+        edit_start, edit_end, new_length = region
+        if hasattr(self._md, "parse_incremental"):
+            document = self._md.parse_incremental(
+                source, previous, edit_start, edit_end, new_length
+            )
+            return document, extract_content_ir(document)
+
         from patitas.incremental import parse_incremental
 
-        edit_start, edit_end, new_length = region
         document = parse_incremental(
             source,
             previous,

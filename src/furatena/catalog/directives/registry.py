@@ -43,4 +43,6 @@ def create_directive_registry() -> DirectiveRegistry:
     builder.register(ListTableHandler())
     builder.register(IncludeHandler())
     builder.register(LiteralIncludeHandler())
+    if hasattr(DirectiveRegistry, "compact_groups"):
+        return builder.build(compact_groups=("cards", "steps", "tabs", "tab-set"))
     return builder.build()

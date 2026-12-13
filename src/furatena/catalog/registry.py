@@ -1195,6 +1195,19 @@ class CatalogRegistry:
         with self._pending_remote_link_shards_lock:
             return dict(self._pending_remote_link_shards)
 
+    def compact_group_errors(self) -> tuple[str, ...]:
+        """Keep failed mounts visible to validation and freeze, even with no indexed pages."""
+        errors = []
+        for mount in self.mounts:
+            status = self._shard_status.get(mount.id, {})
+            failure = status.get("error", {})
+            if (
+                status.get("status") == "failed"
+                and failure.get("context", {}).get("operation") == "parse_compact_group"
+            ):
+                errors.append(f"{mount.id}: {failure['message']}")
+        return tuple(errors)
+
     def source_health(self, *, mount: str | None = None) -> dict[str, Any]:
         """Per-mount source/index health for admin UI, CI, and MCP callers."""
         mount_filter = mount.strip() if mount else None

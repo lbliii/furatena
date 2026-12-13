@@ -322,8 +322,12 @@ def check_catalog_content(
     inventory_store=None,
 ) -> tuple[list[str], list[str]]:
     """Run checks whose results depend on the indexed catalog generation."""
+    from furatena.catalog.registry import CatalogRegistry
+
     edition_strict = strict_edition_links or strict_views
     errors = check_broken_internal_links(catalog)
+    if isinstance(catalog, CatalogRegistry):
+        errors.extend(catalog.compact_group_errors())
     errors.extend(check_unresolved_references(catalog, inventory_store=inventory_store))
     lint_errors, lint_warnings = check_content_lint(catalog)
     errors.extend(lint_errors)

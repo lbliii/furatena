@@ -10,6 +10,7 @@ from patitas.directives.contracts import DirectiveContract
 from patitas.directives.options import StyledOptions
 from patitas.nodes import Directive
 
+from furatena.catalog.directives import require_group_items
 from furatena.catalog.directives.html import render_inline_text
 from furatena.catalog.directives.kida_render import render_directive, trusted_renderer_html
 
@@ -61,6 +62,7 @@ class StepsHandler:
         children: Sequence[Block],
         location: SourceLocation,
     ) -> Directive[Any]:
+        require_group_items(name, children)
         start = options.start
         processed: list[Block] = []
         step_num = start
