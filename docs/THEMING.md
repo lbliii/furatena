@@ -284,6 +284,14 @@ documentation page from this site, **Continue reading** returns to its path.
 The reader stores no browsing history. The moon and sun switch changes the
 color mode. The appearance menu also offers system and OLED modes.
 
+Open **Catalog explorer** from **Your spaces** to follow links between sections.
+Select a section to explore its pages, or search by page title or path. **Backlinks**
+opens the explorer at the current page. **Connections** shows incoming and outgoing
+links. **Node** shows the hierarchy and source details. **JSON** shows the page
+record from `catalog.json`. **Agent view → AI passages** loads the exact indexed
+text for that node from `semantic.json`. The explorer requests each file only
+when needed and discards the session when closed.
+
 ## Runtime enhancements
 
 Page chrome inside `#page-root` is ephemeral — it swaps on boosted navigation.

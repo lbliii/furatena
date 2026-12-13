@@ -850,3 +850,77 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
             assert "/search/suggest" not in requests
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_lagoon_catalog_explorer_follows_published_records() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 865, "height": 865})
+            await page.route("**/*", _serve_docs(docs))
+            requests: list[str] = []
+            page.on("request", lambda req: requests.append(urlsplit(req.url).path))
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
+            assert "/catalog.json" not in requests
+            backlinks = page.get_by_role("button", name="Backlinks", exact=True)
+            await backlinks.click()
+            await page.locator("#reader-links [data-catalog-explorer]").click()
+            explorer = page.get_by_role("dialog", name="Catalog explorer")
+            title = explorer.locator("h2")
+            await expect(title).to_have_text("Quickstart")
+            await expect(explorer.locator(".ce-graph path").first).to_be_visible()
+            await explorer.locator(".ce-row").filter(has_text="Project layout").first.click()
+            await expect(title).to_have_text("Project layout")
+            await explorer.get_by_text("Back", exact=True).click()
+            await explorer.get_by_text("Node", exact=True).click()
+            await expect(explorer.locator("dl")).to_contain_text("docs/get-started/quickstart.md")
+            await expect(explorer.locator(".ce-row").first).to_be_visible()
+            await explorer.get_by_text("JSON", exact=True).click()
+            await expect(explorer.locator("pre")).to_contain_text('"node_id"')
+            assert "/semantic.json" not in requests
+            await explorer.get_by_text("AI passages", exact=True).click()
+            await explorer.locator(".ce-row").filter(has_text="Start the server").first.click()
+            await expect(explorer.locator("pre")).to_contain_text("fura serve")
+            await expect(explorer.locator('a[href$="semantic.json"]')).to_be_visible()
+            await page.keyboard.press("Escape")
+            await expect(backlinks).to_be_focused()
+            await page.goto(ORIGIN + "/portal/")
+            await page.locator('[data-catalog-explorer="map"]').click()
+            await expect(title).to_have_text("Catalog map")
+            await explorer.locator(".ce-row").filter(has_text="Get Started").first.click()
+            await expect(title).to_have_text("Get Started")
+            await explorer.locator("input").fill("quickstart")
+            await explorer.locator(".ce-row").first.click()
+            await expect(title).to_have_text("Quickstart")
+            for width in (320, 680, 681, 865, 1440, 5120):
+                await page.set_viewport_size({"width": width, "height": 780})
+                assert await explorer.evaluate("""dialog => [dialog,
+                    dialog.querySelector('.ce-body'), dialog.querySelector('.ce-footer')
+                ].every(el => el.scrollWidth <= el.clientWidth + 1)""")
+            await explorer.get_by_text("Read page").click()
+            await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
+            await page.route("**/catalog.json", lambda route: route.fulfill(status=503))
+            await page.get_by_role("button", name="Agent view", exact=True).click()
+            await page.locator("#reader-agent [data-catalog-explorer]").click()
+            await expect(explorer.get_by_role("alert")).to_contain_text("catalog.json")
+            await page.unroute("**/catalog.json")
+            await page.route("**/semantic.json", lambda route: route.fulfill(json={"chunks": []}))
+            await explorer.get_by_text("Try again").click()
+            await expect(title).to_have_text("Quickstart")
+            await expect(explorer).to_contain_text("No indexed passages")
+            await page.keyboard.press("Escape")
+            await page.unroute("**/semantic.json")
+            await page.get_by_role("button", name="Agent view", exact=True).click()
+            await page.locator("#reader-agent [data-catalog-explorer]").click()
+            await expect(explorer.locator("pre")).to_contain_text("Run fura serve")
+        finally:
+            await browser.close()
