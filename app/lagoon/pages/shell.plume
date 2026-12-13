@@ -78,10 +78,6 @@ input = true
 {% if fura_form_proof() %}
 <meta name="csrf-token" content="{{ fura_form_proof() }}">
 {% end %}
-{% if fura_legacy_chirp_ui() %}
-<link rel="stylesheet" href="/static/chirpui.css">
-<link rel="stylesheet" href="/static/chirpui-transitions.css">
-{% end %}
 {% block host_appearance %}{% end %}
 {% block head_extra %}
 {% block host_docs_head_assets %}{% end %}
@@ -117,9 +113,8 @@ document.body.addEventListener("htmx:configRequest", function(event) {
   if (meta && headers) { headers["X-CSRF-Token"] = meta.content; }
 });
 </script>
-<div id="chirpui-toasts" class="chirpui-toast-container" data-fura-notifications
-     aria-live="polite" aria-relevant="additions text"
-     {% if fura_legacy_chirp_ui() and fura_presentation().skin and fura_presentation().skin.source == "compatibility" %}x-data="chirpuiToastStack({ limit: 5 })"{% end %}></div>
+<div id="fura-toasts" class="fura-toast-container" data-fura-notifications
+     aria-live="polite" aria-relevant="additions text"></div>
 {% block host_fura_shell_runtime %}{% end %}
 {% block host_docs_runtime_scripts %}{% end %}
 {% end %}

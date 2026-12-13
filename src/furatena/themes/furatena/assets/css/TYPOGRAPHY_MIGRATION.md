@@ -20,7 +20,7 @@
 
 3. **Future parity verticals**
    - Resume-specific copied CSS is no longer part of the active theme asset
-     graph. When resume output returns, it should use Chirp UI-native tokens
+     graph. When resume output returns, it should use Furatena-native tokens
      directly instead of restoring the old file.
 
 ### JavaScript Files Updated

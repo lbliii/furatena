@@ -55,7 +55,7 @@
 .chirp-theme-floating-top.back-to-top {
   box-sizing: border-box;
   bottom: max(1.25rem, env(safe-area-inset-bottom));
-  left: var(--chirpui-floating-top-left, 50vw);
+  left: var(--fura-floating-top-left, 50vw);
   right: auto;
   width: 2.35rem;
   height: 2.35rem;
@@ -64,14 +64,14 @@
   max-width: 2.35rem;
   max-height: 2.35rem;
   padding: 0;
-  border-color: color-mix(in srgb, var(--chirpui-accent) 24%, var(--color-border));
+  border-color: color-mix(in srgb, var(--fura-accent) 24%, var(--color-border));
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--color-bg-elevated) 90%, transparent),
     color-mix(in srgb, var(--color-bg-secondary) 84%, transparent)
   );
   color: var(--color-text-primary);
-  box-shadow: 0 14px 44px color-mix(in srgb, var(--chirpui-bg) 36%, transparent);
+  box-shadow: 0 14px 44px color-mix(in srgb, var(--fura-bg) 36%, transparent);
   transform: translate3d(-50%, 0.65rem, 0) scale(0.94);
 }
 
@@ -103,10 +103,10 @@
 }
 
 .chirp-theme-floating-top.back-to-top:hover {
-  border-color: color-mix(in srgb, var(--chirpui-accent) 28%, transparent);
-  background: color-mix(in srgb, var(--chirpui-accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--fura-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--fura-accent) 9%, transparent);
   color: var(--color-text-primary);
-  box-shadow: 0 16px 48px color-mix(in srgb, var(--chirpui-bg) 42%, transparent);
+  box-shadow: 0 16px 48px color-mix(in srgb, var(--fura-bg) 42%, transparent);
   transform: translate3d(-50%, -0.1rem, 0) scale(1);
 }
 

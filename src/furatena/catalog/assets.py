@@ -187,7 +187,7 @@ _PINNED = re.compile(r"/docs-vendor/(?:htmx(?:-2-compat)?|hx-sse|hx-preload)-\d+
 
 def _web_files(theme: DocsTheme) -> dict[str, Path]:
     files: dict[str, Path] = {}
-    for mount in theme.web_mounts:
+    for mount in theme.static_mounts:
         root = mount.directory
         candidates = (root / mount.export_file,) if mount.export_file else root.rglob("*")
         for path in candidates:

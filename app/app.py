@@ -20,10 +20,6 @@ if str(REPO / "src") not in sys.path:
 def _require_deps() -> None:
     missing: list[str] = []
     try:
-        import chirp_ui  # noqa: F401
-    except ImportError:
-        missing.append("chirp-ui")
-    try:
         import patitas  # noqa: F401
     except ImportError:
         missing.append("patitas (chirp[markdown])")

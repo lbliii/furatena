@@ -471,7 +471,7 @@ def _copy_theme_assets(
     (output_dir / marker).parent.mkdir(parents=True, exist_ok=True)
     (output_dir / marker).write_text(release.marker, encoding="utf-8")
     written_paths.add(marker)
-    return len(docs_app.theme.web_mounts)
+    return len(docs_app.theme.static_mounts)
 
 
 def _copy_frozen_sidecar(

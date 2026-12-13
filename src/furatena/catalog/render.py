@@ -1,4 +1,4 @@
-"""Markdown rendering with chirp-ui native Patitas directives."""
+"""Markdown rendering with Furatena native Patitas directives."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 
 class DocsRenderer:
-    """Render doc markdown to chirp-ui HTML at catalog index time."""
+    """Render doc markdown to Furatena HTML at catalog index time."""
 
     def __init__(self, rewrite_table: RewriteTable | None = None) -> None:
         from patitas import Markdown

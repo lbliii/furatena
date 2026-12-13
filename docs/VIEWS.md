@@ -193,7 +193,6 @@ Template loader stack (**first match wins**):
 2. theme/templates/        ← theme shadows of framework partials/directives
 3. theme/                  ← shell.html, views/, theme partials
 4. catalog/_templates/     ← framework defaults (directives, partials, search)
-5. chirp-ui                ← component macros
 ```
 
 | Path | Put here |
@@ -272,7 +271,7 @@ mechanisms compose markup — each with different **context scoping**:
 |-----------|---------|-------------------|
 | `{% extends %}` / `{% block %}` | Full page render context | Page layouts (`theme/layouts/`) |
 | `{% include %}` | Inherits context at the include site | Partials that need `node`, `nav_items`, … |
-| `{% def %}` / `{% call %}` / `{% slot %}` | Def params + **slot bodies only** inherit caller context | chirp-ui components (`page_hero`, `card`, …) |
+| `{% def %}` / `{% call %}` / `{% slot %}` | Def params + **slot bodies only** inherit caller context | local components (`page_hero`, `card`, …) |
 
 ### Rules of thumb
 
@@ -287,7 +286,7 @@ mechanisms compose markup — each with different **context scoping**:
    inside the `{% def %}` itself (including `{% include %}` there) runs in the
    def's isolated scope. Prefer `{% include %}` from views or block layouts.
 
-3. **Use chirp-ui macros for parameterized UI, not page data.** `{% call page_hero(title=...) %}` is correct — explicit args, optional slots. Calling a nested `{% def %}` that reads ambient `node` from inside a slot is not.
+3. **Pass explicit arguments to component macros.** `{% call page_hero(title=...) %}` is correct — explicit args, optional slots. Calling a nested `{% def %}` that reads ambient `node` from inside a slot is not.
 
 4. **Optional variables — use `??` / `?.`, not `is defined`.** Kida raises
    [K-RUN-001](https://lbliii.github.io/kida/docs/errors/) on undefined names.

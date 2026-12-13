@@ -39,12 +39,11 @@ Effect presets map to `data-fura-effects-*` attributes on `<html>`.
 
 Author mode loads (in order):
 
-1. `/static/chirpui.css` — chirp-ui components
-2. `/docs-assets/theme.{hash}.css` — bundled docs-core from `theme.id`
+1. `/docs-assets/theme.{hash}.css` — bundled docs-core from `theme.id`
+2. `/docs-theme/generated/theme-preset.css` — from `measure` + `fonts`
 3. `/docs-theme/tokens/tokens.css` — lagoon tokens
-4. `/docs-theme/generated/theme-preset.css` — from `measure` + `fonts`
-5. `/docs-theme/local/styles.css` — lagoon skin
-6. `/docs-theme/local/directives.css` — directive skin
+4. `/docs-theme/local/styles.css` — lagoon skin
+5. `/docs-theme/local/directives.css` — directive skin
 
 ## Override tokens without forking
 

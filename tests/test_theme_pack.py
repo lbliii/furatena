@@ -76,7 +76,6 @@ def test_asset_release_tracks_nested_dependencies_without_rekeying_siblings(
         DocsTheme.from_docs_config(docs_config),
         template_roots=(),
         static_mounts=(ThemeAssets(prefix, tmp_path),),
-        legacy_chirp_ui=False,
     )
     (tmp_path / "styles.css").write_text('@import "nested.css" screen;')
     (tmp_path / "nested.css").write_text(

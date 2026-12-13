@@ -39,7 +39,7 @@ myapp/
       page.html       # Dashboard template
   static/
     style.css         # CSS, JS, images
-    theme.css         # Optional ChirpUI token overrides
+    css/              # Application theme and component styles
   migrations/         # SQL migration files (empty to start)
     README.md
   tests/

@@ -4,33 +4,12 @@
 
 The shipped surface is the bespoke `chirp-theme.css` (active palette + every
 `.chirp-theme-*` rule), composed over a retained Bengal token/base/component
-baseline. chirp-theme.css overrides the chirp-ui component library
-(`--chirpui-*` tokens + classes) emitted by `library_asset_tags()`.
-
----
-
-## ⚠️ Important: Cascade layers & override contract
-
-`chirpui.css` (loaded first) declares
-`@layer chirpui.reset, chirpui.token, chirpui.base, chirpui.component, chirpui.utility`.
-`style.css` then declares its own layers and pins the active theme last:
-
-```css
-@layer tokens, base, utilities, components, pages, chirp-theme;
-```
-
-`chirp-theme.css` wraps **all** of its rules — including the `:root` /
-`[data-theme="dark"]` token blocks — in `@layer chirp-theme { … }`. Because that
-layer is declared after every chirpui and theme layer, the theme fully restyles
-the chirp-ui baseline **and stays overridable**: a downstream site wins by
-adding an even-later layer, e.g. `@layer app.overrides { … }`, with no
-specificity tricks. The contrast-checked `--chirpui-on-accent` pairing rides
-inside the layer so it travels with the theme (enforced by
-`tests/test_theme_token_parity.py`).
+baseline. All component styles ship with Furatena. The `chirp-theme` layer
+follows the bundled base rules. Add a later layer for application overrides.
 
 **Key principles:**
 1. New theme CSS goes in `chirp-theme.css` (the `chirp-theme` layer).
-2. Author new rules against the public `--chirpui-*` token namespace; the legacy
+2. Author new rules against the public `--fura-*` token namespace; the legacy
    `--color-*` bridge in `tokens/semantic.css` is being migrated away (issue
    #173) and is steward-frozen so it can only shrink.
 3. Scope selectors to a `.chirp-theme-*` block; test with nested components.
@@ -73,7 +52,7 @@ css/
 ├── tokens/
 │   ├── foundation.css    # Primitive values (color scales, sizes, fonts)
 │   ├── typography.css    # Typography tokens
-│   └── semantic.css      # Purpose-based --color-* tokens + chirpui bridge
+│   └── semantic.css      # Purpose-based --color-* tokens + Furatena bridge
 ├── base/
 │   ├── reset.css         # CSS reset
 │   ├── typography.css    # Text styling
@@ -187,17 +166,17 @@ Maps foundation tokens to semantic purposes:
 ## Dark Mode
 
 The **active** dark palette lives in `chirp-theme.css` (the shipped surface),
-which redefines the `--chirpui-*` tokens and the legacy `--color-*` aliases for
+which redefines the `--fura-*` tokens and the legacy `--color-*` aliases for
 `[data-theme="dark"]`:
 
 ```css
 @layer chirp-theme {
   [data-theme="dark"] {
-    --chirpui-text: #e8efea;
-    --chirpui-accent: #2dd4bf;
-    /* A theme that overrides --chirpui-accent MUST pair it with a
-       contrast-checked --chirpui-on-accent (enforced by the parity test). */
-    --chirpui-on-accent: #0a1012;
+    --fura-text: #e8efea;
+    --fura-accent: #2dd4bf;
+    /* A theme that overrides --fura-accent MUST pair it with a
+       contrast-checked --fura-on-accent (enforced by the parity test). */
+    --fura-on-accent: #0a1012;
     /* ... legacy --color-* aliases remapped onto the above */
   }
 }
@@ -210,29 +189,29 @@ token system; `chirp-theme.css` overrides it via the late `chirp-theme` layer.
 ## Adding New Tokens
 
 ### For New Colors (active theme):
-1. Define the value as a `--chirpui-*` token in `chirp-theme.css`'s `:root`
+1. Define the value as a `--fura-*` token in `chirp-theme.css`'s `:root`
    (and `[data-theme="dark"]`) — this is the active palette.
 2. If a `--color-*` alias is needed for retained baseline CSS, map it in the
    same block.
 
 ### For New Components (active theme):
 1. Add `.chirp-theme-*` rules to `chirp-theme.css` (the `chirp-theme` layer).
-2. Author against the public `--chirpui-*` namespace; fall back to a `--color-*`
-   alias only for tokens with no chirpui equivalent.
+2. Author against the public `--fura-*` namespace; fall back to a `--color-*`
+   alias only for tokens with no Furatena equivalent.
 
 > Retained baseline files (`components/`, `layouts/`, `semantic.css`) still use
 > the `--color-*` semantic tokens; new bespoke work belongs in `chirp-theme.css`.
 
-## Migration: legacy `--color-*` → public `--chirpui-*`
+## Migration: legacy `--color-*` → public `--fura-*`
 
 `chirp-theme.css` historically styled itself through the legacy `--color-*`
-namespace. It is migrating onto the public `--chirpui-*` tokens (issue #173) so
-upstream chirp-ui token changes reach theme components directly. The migration
+namespace. It is migrating onto the public `--fura-*` tokens (issue #173) so
+upstream Furatena token changes reach theme components directly. The migration
 is **incremental**:
 
-- New rules author against `--chirpui-*` directly.
-- `tokens/semantic.css` documents the 1:1 legacy→chirpui mapping and remains the
-  bridge for not-yet-migrated rules and tokens with no chirpui equivalent.
+- New rules author against `--fura-*` directly.
+- `tokens/semantic.css` documents the 1:1 legacy→Furatena mapping and remains the
+  bridge for not-yet-migrated rules and tokens with no Furatena equivalent.
 - `tests/test_theme_token_parity.py` freezes the legacy reference count at a
   ceiling that may only shrink, blocking any **new** legacy color token.
 
@@ -253,7 +232,7 @@ is **incremental**:
 ## Performance
 
 - **Semantic tokens:** ~240 `--color-*`/`--space-*`/etc. definitions in
-  `semantic.css`, plus the active `--chirpui-*` palette in `chirp-theme.css`.
+  `semantic.css`, plus the active `--fura-*` palette in `chirp-theme.css`.
 - **Build:** concat-from-`@import`, stdlib-only — no preprocessor step.
 - **Runtime:** cascade-layer ordering resolves overrides without specificity
   inflation; optimized CSS custom property cascade.

@@ -40,7 +40,7 @@ Edit CSS or templates and save — you should see changes within a second or two
 
 | Tier | What you change | Where | Effort |
 |------|-----------------|-------|--------|
-| **1. Tokens** | CSS variables (`--chirpui-accent`, fonts) | lagoon pack `tokens.css` (or override) | ~5 min |
+| **1. Tokens** | CSS variables (`--fura-accent`, fonts) | lagoon pack `tokens.css` (or override) | ~5 min |
 | **2. Skin** | Layout spacing, hero, TOC, search chrome | lagoon pack `styles.css` + `skin/*` | ~1 hour |
 | **3. Templates** | Markup for views, partials, directives | See loader stack below | ~1 day |
 | **4. Theme package** | Ship a reusable theme others can `use:` | `furatena.themes` entry point + optional overrides | days |
@@ -56,14 +56,13 @@ Kida resolves templates **first match wins**:
 2. theme/templates/        ← theme overrides of framework partials/directives
 3. theme/                  ← shell, views (presentation surfaces)
 4. catalog/_templates/     ← framework defaults (directives, partials, search)
-5. chirp-ui templates      ← legacy macros, when installed
 ```
 
-Built-in sites render with Kida. Sites using `chirpui/` macros can declare
-`furatena[legacy-ui]` or keep their existing `chirp-ui` dependency. Furatena
-detects that library at startup, loads its macros and styles, and includes the
-same static assets in exports. When rebuilding a legacy deployment in an
-empty environment, include that dependency in the site’s own package list.
+Furatena supplies its own templates and CSS. Remove the old UI extra and move
+custom component imports to your project's `templates/components/`. Theme
+overrides now target `.fura-*` and `--fura-*`. Update saved theme preferences
+and out-of-band notification targets to `fura-theme` and `#fura-toasts`.
+Installing an unrelated package cannot change the shell or the export.
 
 Configure paths in `docs.yaml`:
 
@@ -183,12 +182,11 @@ View resolution (`ViewRegistry`):
 
 Linked stylesheets (in order):
 
-1. `chirpui.css` and transitions — only when the legacy component library is installed
-2. `/docs-assets/theme.{hash}.css` — bundled docs-core (`theme.id: chirp`)
+1. `/docs-assets/theme.{hash}.css` — bundled docs-core (`theme.id: chirp`)
+2. `/docs-theme/generated/theme-preset.css` — measure + font stacks from `docs.yaml`
 3. `/docs-theme/tokens/tokens.css` — skin pack brand variables (lagoon)
-4. `/docs-theme/generated/theme-preset.css` — measure + font stacks from `docs.yaml`
-5. `/docs-theme/local/styles.css` — skin overrides (`@layer docs.overrides`)
-6. `/docs-theme/local/directives.css` — directive skin for Furatena markup (`@layer docs.directives`)
+4. `/docs-theme/local/styles.css` — skin overrides (`@layer docs.overrides`)
+5. `/docs-theme/local/directives.css` — directive skin for Furatena markup (`@layer docs.directives`)
 
 Author mode bundles CSS on first serve (cached in `.docs-cache/`). Freeze copies hashed assets to `frozen/assets/` and writes `renderer.fingerprint` beside the catalog export.
 
@@ -238,11 +236,11 @@ Packaged bundle module status: [`BUNDLE_INVENTORY.md`](../src/furatena/themes/fu
 
 | Concern | Variables |
 |---------|-----------|
-| Brand | `--chirpui-accent`, `--chirpui-accent-secondary`, `--chirpui-on-accent` |
-| Surfaces | `--chirpui-bg`, `--chirpui-surface`, `--chirpui-border` |
+| Brand | `--fura-accent`, `--fura-accent-secondary`, `--fura-on-accent` |
+| Surfaces | `--fura-bg`, `--fura-surface`, `--fura-border` |
 | Hero wash | `--color-primary`, `--color-primary-light` (structure in `styles.css`) |
-| Code | `--color-bg-code`, `--chirpui-code-bg` |
-| Measure | `--chirpui-prose-max-width`, `--chirpui-docs-reading-measure`, `--chirpui-container-max` |
+| Code | `--color-bg-code`, `--fura-code-bg` |
+| Measure | `--fura-prose-max-width`, `--fura-docs-reading-measure`, `--fura-container-max` |
 | Effects | `--fura-effect-code-*`, `--fura-effect-card-*` (set by presets) |
 
 Edit `theme/tokens.css` only — never `:root` without a theme selector (breaks dark mode).
@@ -310,7 +308,7 @@ Registered modules (`theme/js/docs-enhance.js`):
 |--------|------|-------|
 | `body-surface` | Mirror `#page-root` surface → body classes | document |
 | `code-copy` | Clipboard clicks on `[data-fura-copy-code]` | document (once) |
-| `page-actions` | Copy URL / LLM text and AI share actions (`chirpuiPopover`) |
+| `page-actions` | Copy URL / LLM text and AI share actions (`page actions`) |
 | `lagoon-reader` | Section filter, focus mode, page connections and Markdown preview | `#page-root` |
 | `toc` | Scroll-spy + active section (`fura-toc.js`) | `#page-root` |
 | `docs-nav` | Sidebar disclosure (`fura-nav.js`) | `#page-root` |

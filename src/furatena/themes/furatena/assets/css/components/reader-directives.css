@@ -1,5 +1,5 @@
 /**
- * First-party directive layout when chirp-ui is not installed.
+ * First-party directive layout for all layouts.
  * :where() keeps specificity at zero so a shipped skin still wins.
  */
 
@@ -41,7 +41,7 @@
   }
 }
 
-/* Explicit legacy breakpoints apply with both the native and Chirp UI grids. */
+/* Explicit breakpoints override automatic grid sizing. */
 .chirp-theme-directive-cards:is([data-fura-cols="1"], [data-fura-cols="1-2"], [data-fura-cols="1-2-3"]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

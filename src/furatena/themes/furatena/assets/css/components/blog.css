@@ -1,12 +1,12 @@
 /**
  * Blog integration styles.
  *
- * Blog cards are rendered with Chirp UI resource_card/grid/stack primitives.
+ * Blog cards are rendered with Furatena resource_card/grid/stack primitives.
  * This file only keeps Bengal theme spacing and article-reading integration.
  */
 
 .chirp-theme-blog-article {
-  max-width: var(--chirpui-prose-max-width);
+  max-width: var(--fura-prose-max-width);
   margin-inline: auto;
 }
 
@@ -15,9 +15,9 @@
 }
 
 .chirp-theme-blog-article__footer {
-  margin-top: var(--chirpui-spacing-xl);
-  padding-top: var(--chirpui-spacing);
-  border-top: 1px solid var(--chirpui-border-subtle);
+  margin-top: var(--fura-spacing-xl);
+  padding-top: var(--fura-spacing);
+  border-top: 1px solid var(--fura-border-subtle);
 }
 
 .chirp-theme-blog__featured-grid .chirp-theme-post-card--featured {
@@ -28,9 +28,9 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border: 1px solid var(--chirpui-border-subtle);
-  border-radius: var(--chirpui-radius);
-  background: var(--chirpui-surface-alt);
+  border: 1px solid var(--fura-border-subtle);
+  border-radius: var(--fura-radius);
+  background: var(--fura-surface-alt);
 }
 
 .chirp-theme-post-card--compact .chirp-theme-post-card__image {
@@ -38,9 +38,9 @@
 }
 
 .chirp-theme-post-card__excerpt {
-  color: var(--chirpui-text-muted);
-  font-size: var(--chirpui-font-sm);
-  line-height: var(--chirpui-line-height-normal);
+  color: var(--fura-text-muted);
+  font-size: var(--fura-font-sm);
+  line-height: var(--fura-line-height-normal);
 }
 
 .chirp-theme-post-card__excerpt > :first-child {
@@ -64,33 +64,33 @@
 
 /* Byline row inside the hero metadata slot — plain muted text, no pill. */
 .chirp-theme-blog__hero .chirp-theme-blog-meta {
-  gap: var(--chirpui-spacing-xs);
+  gap: var(--fura-spacing-xs);
 }
 
 .chirp-theme-blog-article__footer {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--chirpui-spacing-sm);
+  gap: var(--fura-spacing-sm);
   align-items: center;
 }
 
 .chirp-theme-author-bio {
-  margin-top: var(--chirpui-spacing-xl);
+  margin-top: var(--fura-spacing-xl);
 }
 
 .chirp-theme-social-share {
-  margin-top: var(--chirpui-spacing-lg);
+  margin-top: var(--fura-spacing-lg);
 }
 
 .related-posts {
-  margin-top: var(--chirpui-spacing-xl);
+  margin-top: var(--fura-spacing-xl);
 }
 
 .related-posts h2 {
-  margin: 0 0 var(--chirpui-spacing);
-  color: var(--chirpui-text);
+  margin: 0 0 var(--fura-spacing);
+  color: var(--fura-text);
   font-family: var(--font-display);
-  font-size: var(--chirpui-font-xl);
+  font-size: var(--fura-font-xl);
   letter-spacing: -0.01em;
 }
 

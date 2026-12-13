@@ -303,7 +303,7 @@
     if (!stack || stack.hasAttribute("data-fura-notes-bound")) return;
     stack.setAttribute("data-fura-notes-bound", "");
     function trim() {
-      const active = stack.querySelectorAll(".chirpui-toast:not(.chirpui-toast--dismissing)");
+      const active = stack.querySelectorAll(".fura-toast:not(.fura-toast--dismissing)");
       Array.from(active).slice(0, -5).forEach(toast => toast.remove());
     }
     // Compatibility skins can keep their existing Alpine toast stack.
@@ -326,15 +326,15 @@
       document.addEventListener("alpine:initialized", selectStackOwner, { once: true });
     }
     stack.addEventListener("click", function (event) {
-      var source = event.target && event.target.closest && event.target.closest(".chirpui-toast__close");
-      var toast = source && source.closest(".chirpui-toast");
-      if (event.defaultPrevented || !toast || toast.classList.contains("chirpui-toast--dismissing")) return;
+      var source = event.target && event.target.closest && event.target.closest(".fura-toast__close");
+      var toast = source && source.closest(".fura-toast");
+      if (event.defaultPrevented || !toast || toast.classList.contains("fura-toast--dismissing")) return;
       event.preventDefault();
-      toast.classList.add("chirpui-toast--dismissing");
+      toast.classList.add("fura-toast--dismissing");
       window.setTimeout(function () { toast.remove(); }, 200);
     });
   }
-  bindNotes(document.getElementById("chirpui-toasts"));
+  bindNotes(document.getElementById("fura-toasts"));
 
   // Script-capable skins can provide their own picker. Bare docs owns this fallback.
   document.addEventListener('click', function (event) {
@@ -345,7 +345,7 @@
     if (!['system', 'light', 'dark', 'oled'].includes(theme)) return;
     document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem('chirpui-theme', theme);
+      localStorage.setItem('fura-theme', theme);
     } catch {
       // Browsers with storage disabled keep this appearance for the current page.
     }

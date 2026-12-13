@@ -23,7 +23,7 @@ input = true
 {% block host_preamble %}{% end %}
 
 {% block page_root %}
-<div id="page-root" class="chirpui-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+<div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
 {% block host_agent_discovery %}{% end %}
 {% block page_root_inner %}
 {% block page_content %}
