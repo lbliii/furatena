@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -44,6 +45,7 @@ def test_paginated_query_and_search_subset_are_valid(monkeypatch: pytest.MonkeyP
     )
 
     assert verifier.verify_live_artifacts("https://example.test") == {
+        "catalog_sha256": hashlib.sha256(payloads["/catalog.json"]).hexdigest(),
         "page_count": 3,
         "query_page_count": 2,
         "search_page_count": 2,

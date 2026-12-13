@@ -61,7 +61,11 @@ def _healthy_request(origin: str, path: str, *, timeout: float):
                 "build": {
                     "distribution": "private-image",
                     "image": {"digest": f"sha256:{'a' * 64}"},
-                    "content": {"status": "active", "resolved_ref": "b" * 40},
+                    "content": {
+                        "status": "active",
+                        "generation": "release-a",
+                        "resolved_ref": "b" * 40,
+                    },
                 }
             }
         ).encode()
@@ -91,7 +95,11 @@ def test_live_slo_accepts_complete_digest_identified_service() -> None:
                     "build": {
                         "distribution": "private-image",
                         "image": {"digest": f"sha256:{'a' * 64}"},
-                        "content": {"status": "active", "resolved_ref": "b" * 40},
+                        "content": {
+                            "status": "active",
+                            "generation": "release-a",
+                            "resolved_ref": "b" * 40,
+                        },
                     }
                 }
             ).encode()
@@ -165,7 +173,11 @@ def test_live_slo_preserves_report_when_bulk_artifact_verifier_times_out(
                     "build": {
                         "distribution": "private-image",
                         "image": {"digest": f"sha256:{'a' * 64}"},
-                        "content": {"status": "active", "resolved_ref": "b" * 40},
+                        "content": {
+                            "status": "active",
+                            "generation": "release-a",
+                            "resolved_ref": "b" * 40,
+                        },
                     }
                 }
             ).encode()
@@ -226,7 +238,11 @@ def test_live_slo_fails_closed_on_health_and_freshness_contracts() -> None:
                         "build": {
                             "distribution": "private-image",
                             "image": {"digest": f"sha256:{'a' * 64}"},
-                            "content": {"status": "active", "resolved_ref": "b" * 40},
+                            "content": {
+                                "status": "active",
+                                "generation": "release-a",
+                                "resolved_ref": "b" * 40,
+                            },
                         }
                     }
                 ).encode(),
@@ -410,6 +426,9 @@ def test_monitor_preserves_evidence_and_routes_alerts_through_github_issues() ->
     assert "gh issue comment" in workflow
     assert "gh issue close" in workflow
     assert "jq -r '.service // \"unknown\"'" in workflow
+    assert ".build.git_sha" in workflow
+    assert ".artifact.catalog_sha256" in workflow
+    assert workflow.count("&& !inputs.origin") == 2
     assert ".build.image.digest" in workflow
     assert ".build.content.resolved_ref" in workflow
     assert ".build.freeze_fingerprint" in workflow
@@ -426,3 +445,65 @@ def test_monitor_preserves_evidence_and_routes_alerts_through_github_issues() ->
         "freshness_percent": 100.0,
         "artifact_integrity_percent": 100.0,
     }
+
+
+def test_railway_policy_binds_runtime_commit_and_delivered_catalog() -> None:
+    module = _module()
+    config = _config()
+    policy = json.loads((ROOT / "config" / "live-slo.json").read_text())
+    config["objectives"] = policy["objectives"]
+    commit = "b" * 40
+    digest = "c" * 64
+    build = {
+        "distribution": "source",
+        "git_sha": commit,
+        "railway": {"build_commit": commit, "deployment_commit": commit},
+        "content": {"status": "embedded", "resolved_ref": commit, "catalog_sha256": digest},
+    }
+    artifact = _artifact_result() | {"catalog_sha256": digest}
+
+    def request(origin, path, *, timeout):
+        if path == "/meta.json":
+            return 200, json.dumps({"build": build}).encode(), 20.0
+        return _healthy_request(origin, path, timeout=timeout)
+
+    def checks():
+        result = module.evaluate_live_slo(
+            config, requester=request, artifact_verifier=lambda origin, timeout: artifact
+        )
+        return {a["check"] for a in result["alerts"]}
+
+    assert not checks()
+    build["railway"]["deployment_commit"] = "e" * 40
+    assert checks() == {"image_identity"}
+    build["railway"]["deployment_commit"] = commit
+    build["railway"]["build_commit"] = None
+    assert checks() == {"image_identity"}
+    build["railway"]["build_commit"] = commit
+    build["content"]["resolved_ref"] = "d" * 40
+    assert checks() == {"content_identity"}
+    build["content"]["resolved_ref"] = commit
+    artifact["catalog_sha256"] = "a" * 64
+    assert checks() == {"content_identity"}
+    artifact.pop("catalog_sha256")
+    assert checks() == {"content_identity"}
+    config["objectives"]["identity_profile"] = "private-image-managed"
+    assert checks() == {"image_identity", "content_identity"}
+    config["objectives"]["identity_profile"] = "other"
+    assert checks() == {"identity_policy"}
+
+
+def test_railway_template_still_requires_both_managed_identities() -> None:
+    workflow = (ROOT / ".github/workflows/railway-template-conformance.yml").read_text()
+    assert "--identity-profile private-image-managed" in workflow
+    module = _module()
+    alerts = module._identity_alerts(
+        _config()["objectives"],
+        {
+            "distribution": "private-image",
+            "image": {"digest": "sha256:" + "X" * 64},
+            "content": {"status": "active", "resolved_ref": "main"},
+        },
+        {},
+    )
+    assert {item[0] for item in alerts} == {"image_identity", "content_identity"}
