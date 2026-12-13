@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS sessions(
     token BLOB PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts, expires INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
 CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sign_in_identity(
+ issuer TEXT NOT NULL, subject TEXT NOT NULL, actor TEXT UNIQUE REFERENCES accounts,
+ profile TEXT NOT NULL, home TEXT UNIQUE REFERENCES workspaces,
+ PRIMARY KEY(issuer,subject), UNIQUE(profile,issuer));
+CREATE TABLE IF NOT EXISTS sign_in_session(
+ token BLOB PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, realm TEXT NOT NULL, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS members(
     workspace TEXT REFERENCES workspaces, account TEXT REFERENCES accounts,
     role TEXT NOT NULL CHECK(role IN ('owner','editor','reviewer','reader')),
@@ -135,7 +141,9 @@ class TeamStore:
         db.execute("PRAGMA max_page_count=131072")
         return db
 
-    def execute(self, action: str, token: str, data: dict[str, Any]) -> dict[str, Any]:
+    def execute(
+        self, action: str, token: str, data: dict[str, Any], *, browser: bool = False
+    ) -> dict[str, Any]:
         fields = _FIELDS.get(action)
         if fields is None:
             raise TeamError(404, "Choose a supported workspace action.")
@@ -167,6 +175,15 @@ class TeamStore:
                 if count > limit:
                     raise TeamError(429, "Workspace requests are limited. Retry later.")
                 db.execute("BEGIN IMMEDIATE")
+            # A browser cookie cannot double as a standalone API credential.
+            if (
+                not browser
+                and action not in {"signup", "login", "rotate"}
+                and db.execute(
+                    "SELECT 1 FROM sign_in_session WHERE token=?", (_digest(token),)
+                ).fetchone()
+            ):
+                raise TeamError(401, "Use the browser sign-in for this account.")
             result = _Request(db, now, action, data).run(token)
             db.commit()
             return result
@@ -281,6 +298,17 @@ class _Request:
         if not invite:
             raise TeamError(404, "Ask for a new invitation.")
         self.space = invite["workspace"]
+        required = self.db.execute(
+            "SELECT issuer FROM sign_in_identity WHERE home=?", (self.space,)
+        ).fetchone()
+        bound = self.db.execute(
+            """SELECT issuer FROM sign_in_identity WHERE actor=?""",
+            (self.actor,),
+        ).fetchone()
+        if (required or bound) and (
+            not required or not bound or required["issuer"] != bound["issuer"]
+        ):
+            raise TeamError(403, "Use an account from the invited workspace's sign-in provider.")
         if self.db.execute(
             "SELECT 1 FROM members WHERE workspace=? AND account=?", (self.space, self.actor)
         ).fetchone():

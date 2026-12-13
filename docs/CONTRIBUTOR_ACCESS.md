@@ -1,6 +1,6 @@
 # Sign in once, contribute where allowed
 
-**Design proposal.** A visitor can read a public guide, propose a fix with
+**Access model and rollout.** A visitor can read a public guide, propose a fix with
 GitHub, then switch to company SSO to review a private guide. Each action
 has its own access check. Being a public contributor never implies being
 an employee.
@@ -11,14 +11,18 @@ The [Bengal reader](AGENT_WORKFLOWS.md#verify-a-bengal-release) links each
 starter guide to the [GitHub editor](https://docs.github.com/en/repositories/working-with-files/managing-files/editing-files).
 GitHub handles sign-in, forks and pull requests. Maintainers decide what
 to merge. The published reader changes only after a reviewed snapshot.
-The reader stores no accounts. A GitHub login does not create a Furatena
-session.
+The isolated reader stores no accounts. Its GitHub editor links do not
+create a Furatena session.
 
 The optional [workspace backend](TEAM_WORKSPACES.md) issues an account key,
 creates a separate workspace on signup and supports invitations. The
 [trusted gateway](TRUSTED_GATEWAY_IDENTITY.md) is a separate integration.
-Direct GitHub login, organization SSO, group sync and automatic contributor
-enrollment below are proposed capabilities.
+The [browser pilot](TEAM_WORKSPACES.md#browser-sign-in) supports GitHub,
+one group-gated OIDC issuer, explicit profile linking and automatic
+enrollment in a private draft workspace. Use GitHub first if you intend
+to link a new work identity. Existing independent profiles remain separate.
+The remaining journeys describe the target design. Directory sync,
+multi-organization routing and public promotion remain proposals.
 
 ## Three customer journeys
 
