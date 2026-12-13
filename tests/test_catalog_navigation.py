@@ -177,3 +177,13 @@ def test_portable_card_selection_after_freeze(tmp_path: Path) -> None:
         assert "[Intro](/reader/docs/example/intro/)" in text
         assert "Details" not in text and "[Topic]" not in text
         assert text.count(":::{child-cards}") == 1
+
+
+def test_snapshot_exporter_uses_the_same_authored_backlinks() -> None:
+    from furatena.catalog.loader import _build_md_backlinks
+
+    cards = ":::{cards}\n:::{card} Install\n:link: ./install\n:::{/card}\n:::{/cards}"
+    pages = [("/guide/", "guide", "Guide", cards + "\n\n[Install](./install#details)")]
+    assert _build_md_backlinks(pages, {"/guide/", "/guide/install/"}) == {
+        "/guide/install/": [{"href": "/guide/", "title": "Guide"}]
+    }

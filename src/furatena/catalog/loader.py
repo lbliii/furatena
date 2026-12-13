@@ -225,6 +225,33 @@ def _docs_slug_prefix(lang: str | None, config: DocsI18nConfig) -> str:
     return f"{lang}/"
 
 
+def _build_md_backlinks(
+    pages: list[tuple[str, str, str, str]],
+    valid_urls: set[str],
+    *,
+    renderer: DocsRenderer | None = None,
+    formats: dict[str, str] | None = None,
+) -> dict[str, list[dict[str, str]]]:
+    """Resolve authored backlinks for the catalog and Patitas snapshot exporter."""
+    renderer = renderer or DocsRenderer()
+    formats = formats or {}
+    incoming: dict[str, list[dict[str, str]]] = {}
+    for url, slug, title, body in pages:
+        if not body:
+            continue
+        adapter = get_content_adapter(formats.get(slug, "patitas-markdown"), renderer=renderer)
+        _, ir = adapter.parse(body)
+        if ir is None:
+            continue
+        targets = collect_content_ir_urls(ir, renderer.rewrite_table, source_url=url)
+        for target in targets & valid_urls:
+            if target != _normalize_url(url):
+                incoming.setdefault(target, []).append({"href": url, "title": title})
+    for refs in incoming.values():
+        refs.sort(key=lambda ref: ref["title"].lower())
+    return incoming
+
+
 class DocCatalog:
     """In-memory documentation graph."""
 
@@ -558,23 +585,19 @@ class DocCatalog:
         # Only a related block needs references before the normal render pass.
         if not any("{related}" in page["body"] for page in self._raw_pages):
             return {}
-        valid_urls = {_normalize_url(page["url"]) for page in self._raw_pages}
-        incoming: dict[str, list[dict[str, str]]] = {}
+        pages = []
+        formats = {}
         for page in self._raw_pages:
             stub = self._stubs[page["slug"]]
-            if not stub.public or not page["body"]:
-                continue
-            adapter = get_content_adapter(page["content_format"], renderer=self._renderer)
-            _, ir = adapter.parse(page["body"])
-            if ir is None:
-                continue
-            targets = collect_content_ir_urls(ir, self.rewrite_table, source_url=stub.url)
-            for target in targets & valid_urls:
-                if target != _normalize_url(stub.url):
-                    incoming.setdefault(target, []).append({"href": stub.url, "title": stub.title})
-        for refs in incoming.values():
-            refs.sort(key=lambda ref: ref["title"].lower())
-        return incoming
+            if stub.public:
+                pages.append((stub.url, page["slug"], stub.title, page["body"]))
+                formats[page["slug"]] = page["content_format"]
+        return _build_md_backlinks(
+            pages,
+            {_normalize_url(url) for url, _, _, _ in pages},
+            renderer=self._renderer,
+            formats=formats,
+        )
 
     def _page_to_node(
         self,
