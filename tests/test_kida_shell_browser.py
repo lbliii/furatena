@@ -498,6 +498,61 @@ async def test_gilded_home_report_and_navigation() -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+async def test_gilded_mobile_partial_styles() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 393, "height": 850}, has_touch=True)
+            await page.route("**/*", _serve_docs(docs))
+            # A client with unusable old cache entries must get fresh assets.
+            await page.route(
+                re.compile(r"/docs-theme/local/(?:styles|skin/product|skin/stories)\.css$"),
+                lambda route: route.abort(),
+            )
+            await page.goto(ORIGIN + "/")
+            bar = page.locator(".gilded-header .bar")
+            assert 44 <= await bar.evaluate("el => el.offsetHeight") <= 80
+            await expect(page.locator("#design")).to_be_hidden()
+            await page.get_by_role("button", name="Open site menu").tap()
+            await expect(page.locator("#gilded-links summary").first).to_be_visible()
+
+            # A transient download failure recovers in place, including the base path.
+            await page.route(
+                re.compile(r"/skin/product\.css\?v=[a-f0-9]+$"), lambda route: route.abort()
+            )
+            await page.reload()
+            await expect(page.locator('link[href*="product.css?"][href$="retry=1"]')).to_have_count(
+                1
+            )
+            await expect(bar).to_have_css("height", "59px")
+
+            # Losing the current screen styles must not expand icons or expose two views.
+            await page.route(
+                re.compile(r"/skin/(?:product|stories)\.css\?"), lambda route: route.abort()
+            )
+            await page.reload()
+            await expect(page.locator("#design")).to_be_hidden()
+            await page.get_by_role("button", name="Open site menu").tap()
+            chevron = page.locator("#gilded-links summary svg").first
+            await expect(chevron).to_be_visible()
+            await expect(chevron).to_have_css("height", "18px")
+            await page.goto(ORIGIN + "/#design")
+            await expect(page.locator("#design")).to_be_visible()
+            await expect(page.locator(".lagoon-home")).to_be_hidden()
+            await expect(page.locator("#design .label svg").first).to_have_css("width", "18px")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
 async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
 

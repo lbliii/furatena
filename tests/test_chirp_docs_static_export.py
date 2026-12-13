@@ -370,7 +370,10 @@ class TestFullStaticExportSmoke:
             for scene in ("day", "night"):
                 assert (skin / f"{finish}-{scene}.svg").is_file()
         assert (skin / "ribbon.svg").is_file()
-        assert (skin / "stories.css").is_file()
+        home = (out / "index.html").read_text()
+        for name in ("product.css", "stories.css"):
+            assert (skin / name).is_file()
+            assert f'href="/furatena/docs-theme/local/skin/{name}?v=' in home
         assert (skin / "explorer.css").is_file()
         assert (skin.parent / "js/catalog-explorer.js").is_file()
         reader = (out / "docs/get-started/quickstart/index.html").read_text()

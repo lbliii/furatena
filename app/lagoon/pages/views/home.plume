@@ -14,6 +14,11 @@ content_type = "str"
 url = "str?"
 title = "str"
 description = "str?"
+body_md = "str?"
+
+[home_body_has_title]
+type = "bool"
+input = true
 
 [develop_exports]
 type = "list[Export]"
@@ -77,7 +82,13 @@ input = true
             {{ site_name }}
             <span class="chirp-theme-home__hero-tagline">{{ site_tagline }}</span>
           </p>
+          {% if home_body_has_title ?? false %}
+          <div class="prose docs-content chirp-theme-docs-layout__content">
+            {{ node | doc_body | boost_doc_links }}
+          </div>
+          {% else %}
           <h1 class="chirp-theme-home__hero-title">{{ node.title }}</h1>
+          {% end %}
           <p class="chirp-theme-home__hero-lede">{{ node.description }}</p>
           {% call marketing_cluster(gap="sm", extra_class="chirp-theme-home__actions") %}
             {{ marketing_button(home.cta_primary.label, home.cta_primary.href) }}
@@ -122,6 +133,14 @@ input = true
           </div>
         {% end %}
       </section>
+
+      {% if node?.body_md and not (home_body_has_title ?? false) %}
+      <article class="chirp-theme-page__article">
+        <div class="prose docs-content chirp-theme-docs-layout__content">
+          {{ node | doc_body | boost_doc_links }}
+        </div>
+      </article>
+      {% end %}
 
       {% if home.metrics %}
       <section class="chirp-theme-home__section chirp-theme-home__metrics" aria-labelledby="home-metrics-title">

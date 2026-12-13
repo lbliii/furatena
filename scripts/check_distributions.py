@@ -116,6 +116,7 @@ assert not sys._is_gil_enabled(), "distribution smoke unexpectedly enabled the G
 
 import furatena
 from furatena.catalog.config import DocsConfig, ThemeConfig
+from furatena.catalog.directives.icons import render_icon_html
 from furatena.catalog.presentation_pack import discover_presentation_packs
 from furatena.catalog.view_kinds import VIEW_KINDS
 from furatena.cli.main import main
@@ -123,6 +124,7 @@ from furatena.cli.main import main
 package_file = pathlib.Path(furatena.__file__).resolve()
 assert repo not in package_file.parents, f"furatena imported from checkout: {{package_file}}"
 assert callable(main)
+assert "icon-book" in render_icon_html("book"), "installed directive icons are missing"
 assert importlib.metadata.version("furatena") == {expected_version!r}
 
 root = importlib.resources.files("furatena")

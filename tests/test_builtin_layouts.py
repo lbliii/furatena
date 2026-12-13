@@ -202,7 +202,9 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
             assert page.text.count("window.addEventListener('beforeprint'") == 1
             assert "function preparePrintPublication()" in page.text
             styles = re.findall(r'<link\b(?=[^>]*rel="stylesheet")[^>]*href="(/[^"]+)"', page.text)
-            assert ("/docs-theme/local/styles.css" in styles) == bool(skin)
+            assert any(
+                href.partition("?")[0] == "/docs-theme/local/styles.css" for href in styles
+            ) == bool(skin)
             css = []
             for href in styles:
                 response = await client.get(href)

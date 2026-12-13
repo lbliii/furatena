@@ -172,6 +172,22 @@ class TestThemeHeroContract:
         assert '@import url("skin/hero.css")' in css
         assert '@import url("effects.css")' in css
 
+        assert "skin/product.css" not in css
+        assert "skin/stories.css" not in css
+
+    async def test_gilded_styles_are_versioned_and_ordered(self, docs_client) -> None:
+        import hashlib
+
+        head = (await docs_client.get("/")).text.partition("</head>")[0]
+        for name in ("styles.css", "skin/product.css", "skin/stories.css"):
+            path = "/docs-theme/local/" + name
+            response = await docs_client.get(path)
+            version = hashlib.sha256(response.body_bytes).hexdigest()[:12]
+            url = f"{path}?v={version}"
+            assert f'href="{url}"' in head
+            head = head.partition(url)[2]
+            assert (await docs_client.get(url)).body_bytes == response.body_bytes
+
     def test_generated_preset_css(self, docs_client) -> None:
         import asyncio
 

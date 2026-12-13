@@ -41,6 +41,24 @@
   }
 }
 
+/* Explicit breakpoints override automatic grid sizing. */
+.chirp-theme-directive-cards:is([data-fura-cols="1"], [data-fura-cols="1-2"], [data-fura-cols="1-2-3"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 40rem) {
+  .chirp-theme-directive-cards:is([data-fura-cols="1-2"], [data-fura-cols="1-2-3"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .chirp-theme-directive-cards[data-fura-cols="1-2-3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 :where([data-fura-native-directives] .chirp-theme-directive-admonition[data-fura-tone]) {
   border-inline-start: 0.25rem solid var(--color-border);
   padding: var(--space-4, 1rem) var(--space-5, 1.25rem);

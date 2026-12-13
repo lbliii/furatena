@@ -230,18 +230,18 @@ def content_ir_record(
 
 
 def collect_content_ir_urls(
-    content_ir: ContentIR, rewrite_table: RewriteTable | None = None
+    content_ir: ContentIR, rewrite_table: RewriteTable | None = None, *, source_url: str = ""
 ) -> set[str]:
     """Collect internal page URLs from markdown links and directive options."""
-    from furatena.catalog.graph import normalize_internal_url
+    from furatena.catalog.graph import normalize_internal_url, resolve_page_href
 
     urls: set[str] = set()
     for link in content_ir.links:
-        normalized = normalize_internal_url(link.href, rewrite_table)
+        normalized = normalize_internal_url(resolve_page_href(link.href, source_url), rewrite_table)
         if normalized is not None:
             urls.add(normalized)
     for directive in content_ir.directives:
-        urls.update(_directive_option_urls(directive, rewrite_table))
+        urls.update(_directive_option_urls(directive, rewrite_table, source_url))
     return urls
 
 
@@ -249,24 +249,21 @@ _LINK_OPTION_KEYS = frozenset({"link", "href", "url", "target", "to"})
 
 
 def _directive_option_urls(
-    directive: ContentDirective, rewrite_table: RewriteTable | None
+    directive: ContentDirective, rewrite_table: RewriteTable | None, source_url: str
 ) -> set[str]:
-    from furatena.catalog.graph import normalize_internal_url
+    from furatena.catalog.graph import normalize_internal_url, resolve_page_href
 
     urls: set[str] = set()
     options = directive.options or {}
-    if directive.name == "card":
-        link = options.get("link")
-        if link:
-            normalized = normalize_internal_url(str(link), rewrite_table)
-            if normalized is not None:
-                urls.add(normalized)
     for key, value in options.items():
         if key not in _LINK_OPTION_KEYS:
             continue
         if not value:
             continue
-        normalized = normalize_internal_url(str(value), rewrite_table)
+        href = str(value)
+        if directive.name == "card" and key == "link":
+            href = resolve_page_href(href, source_url)
+        normalized = normalize_internal_url(href, rewrite_table)
         if normalized is not None:
             urls.add(normalized)
     return urls
@@ -275,6 +272,8 @@ def _directive_option_urls(
 def collect_node_link_urls(
     node,
     catalog=None,
+    *,
+    generated: bool = True,
 ) -> set[str]:
     """Collect internal URLs for a page from Content IR and catalog-aware directives."""
 
@@ -285,29 +284,20 @@ def collect_node_link_urls(
 
         _document, content_ir = DocsRenderer().parse(node.body_md)
     if content_ir is not None:
-        urls.update(collect_content_ir_urls(content_ir, getattr(catalog, "rewrite_table", None)))
-        if catalog is not None:
+        urls.update(
+            collect_content_ir_urls(
+                content_ir, getattr(catalog, "rewrite_table", None), source_url=node.url
+            )
+        )
+        if generated and catalog is not None:
             for directive in content_ir.directives:
                 if directive.name == "child-cards":
-                    urls.update(_child_card_urls(node, catalog))
+                    from furatena.catalog.context import catalog_children
+
+                    include = (directive.options or {}).get("include", "all")
+                    urls.update(child.url for child in catalog_children(node, catalog, include))
                 elif directive.name == "related":
                     urls.update(_related_directive_urls(node, catalog))
-    return urls
-
-
-def _child_card_urls(node: DocNode, catalog) -> set[str]:
-    urls: set[str] = set()
-    prefix = node.slug.rstrip("/") + "/"
-    parent_depth = node.slug.count("/")
-    nodes = catalog.nodes if hasattr(catalog, "nodes") else ()
-    for child in nodes:
-        if child.mount != node.mount or child.edition != node.edition:
-            continue
-        if not child.slug.startswith(prefix):
-            continue
-        if child.slug.count("/") != parent_depth + 1:
-            continue
-        urls.add(child.url)
     return urls
 
 

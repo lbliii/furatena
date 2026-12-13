@@ -5544,7 +5544,8 @@
     margin-inline-end: 0.4rem;
     color: var(--color-text-muted);
   }
-  .docs-mobile-nav-link { display: none; }
+  .docs-mobile-nav-link,
+  .docs-sidebar-toggle[aria-controls="docs-sidebar"] { display: none; }
   .docs-sidebar-toggle {
     border-radius: 999px;
     border: 1px solid var(--color-border);
@@ -6348,16 +6349,13 @@
       background: var(--color-bg-elevated);
     }
 
-    /* Without a dedicated header, reserve a row above the article for Browse.
-       Only the open drawer needs its close control above the reading surface. */
-    #page-root:not(:has(.lagoon-bar)) :is(
-      .docs-sidebar-toggle[aria-controls="docs-sidebar"][aria-expanded="false"],
-      .docs-mobile-nav-link
-    ) {
+    /* Sites without a dedicated mobile toolbar reserve a row before the article.
+       The close control stays reachable above the open drawer. */
+    #page-root:not(:has(.lagoon-bar)) > .docs-sidebar-toggle[aria-controls="docs-sidebar"][aria-expanded="false"],
+    #page-root > noscript > .docs-mobile-nav-link[href="#docs-sidebar"] {
       position: static;
       align-self: flex-start;
-      margin: 1rem 1rem 0;
-      box-shadow: none;
+      margin: 0.75rem 1rem 0;
     }
 
     .chirp-theme-docs-layout__sidebar:is([data-open], :target) {
