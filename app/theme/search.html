@@ -11,7 +11,7 @@
 <header class="search-workspace__header">
   <div class="search-workspace__intro">
     <h1>Search documentation</h1>
-    <p class="search-workspace__meta">{{ page_count | default(0) }} pages indexed · scope with mounts, sections, topics, and editions</p>
+    <p class="search-workspace__meta">{{ page_count | default(0) }} pages indexed</p>
   </div>
 
   <form action="/search" method="get"
@@ -34,9 +34,9 @@
     <label class="sr-only" for="search-page-input">Search documentation</label>
     <div class="search-workspace__command-row">
       <div class="search-workspace__input-wrap">
-        <span class="search-workspace__input-icon" aria-hidden="true">⌕</span>
+        <svg class="search-workspace__input-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input id="search-page-input" type="search" name="q" value="{{ search_query }}"
-               placeholder="Search products, tasks, APIs, roles, topics…"
+               placeholder="Search by title or keyword" enterkeyhint="search"
                class="search-workspace__input"
                autocomplete="off"
                aria-controls="search-results-panel search-workspace-panel">
@@ -57,13 +57,10 @@
       {% end %}
       <label class="search-workspace__global">
         <input id="search-page-global" type="checkbox" name="global" value="1"{% if global_search %} checked{% end %}{% if not search_query %} disabled{% end %}>
-        <span>Global</span>
+        <span>All sources</span>
       </label>
     </div>
-    <div class="search-workspace__hints" aria-hidden="true">
-      <span><kbd>↵</kbd> search</span>
-      <span><kbd>⌘</kbd><kbd>K</kbd> focus</span>
-    </div>
+    <noscript><button type="submit">Search</button></noscript>
   </form>
 </header>
 
@@ -72,7 +69,7 @@
 </div>
 
 {% block search_results %}
-<div id="search-results-panel" class="search-workspace__results" hx-disinherit="*">
+<div id="search-results-panel" aria-live="polite" class="search-workspace__results" hx-disinherit="*">
   {% include "partials/search_results.html" %}
 </div>
 {% end %}

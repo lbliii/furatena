@@ -55,6 +55,18 @@
       }
     });
     document.addEventListener("keydown", function (event) {
+      if (event.key === "Tab") {
+        const {toggle, sidebar} = controls();
+        if (!sidebar?.hasAttribute("data-open") || document.querySelector(":popover-open")) return;
+        const items = Array.from(sidebar.querySelectorAll("a[href],button:not([disabled])"))
+          .filter(item => item.getClientRects().length);
+        const last = items[items.length - 1];
+        if (last && (event.shiftKey ? event.target === toggle : event.target === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : toggle).focus();
+        }
+        return;
+      }
       if (event.key !== "Escape" || document.querySelector(":popover-open")) return;
       const {toggle, sidebar} = controls();
       if (sidebar?.hasAttribute("data-open")) {
@@ -66,11 +78,16 @@
       const {toggle, sidebar} = controls();
       closeSidebar(toggle, sidebar, false);
     }
+    window.matchMedia("(min-width: 64rem)").addEventListener("change", closeSidebarBeforeSwap);
+    window.matchMedia("(min-width: 768px)").addEventListener("change", function () {
+      var openMenu = document.querySelector('.chirp-theme-shell__mobile-toggle[aria-expanded="true"]');
+      if (openMenu) openMenu.click();
+    });
     document.body.addEventListener("htmx:beforeSwap", closeSidebarBeforeSwap);
     document.body.addEventListener(["htmx", "before", "swap"].join(":"), closeSidebarBeforeSwap);
   }
 
-  var searchModalEmptyHtml = '<div class="search-modal__empty" id="search-modal-empty"><p class="search-modal__empty-hint">Start typing to search…</p></div>';
+  var searchRequest = 0;
   var searchModalActiveIndex = -1;
   var searchModalSuggestTimer = null;
   var searchReturnFocus = null;
@@ -94,13 +111,16 @@
     var links = searchModalResultLinks(els.results);
     searchModalActiveIndex = links.length ? Math.max(0, Math.min(index, links.length - 1)) : -1;
     links.forEach(function (link, i) {
+      link.id = "search-option-" + i;
       link.classList.toggle("is-active", i === searchModalActiveIndex);
       if (i === searchModalActiveIndex) link.setAttribute("aria-selected", "true");
       else link.removeAttribute("aria-selected");
     });
     if (searchModalActiveIndex >= 0 && links[searchModalActiveIndex]) {
+      els.input.setAttribute("aria-activedescendant", links[searchModalActiveIndex].id);
       links[searchModalActiveIndex].scrollIntoView({ block: "nearest" });
     }
+    if (!links.length) els.input.removeAttribute("aria-activedescendant");
     els.input.setAttribute("aria-expanded", links.length > 0 ? "true" : "false");
   }
 
@@ -139,10 +159,8 @@
     }
     document.body.classList.add("search-modal-open");
     els.input.value = "";
-    els.results.innerHTML = searchModalEmptyHtml;
-    searchModalActiveIndex = -1;
-    els.input.setAttribute("aria-expanded", "false");
-    window.setTimeout(function () { els.input.focus(); }, 0);
+    els.input.dispatchEvent(new Event("input"));
+    els.input.focus();
   }
 
   function focusPageSearch() {
@@ -154,6 +172,10 @@
   }
 
   function openSearchUi() {
+    var sidebarToggle = document.querySelector('.docs-sidebar-toggle[aria-expanded="true"]');
+    if (sidebarToggle) sidebarToggle.click();
+    var siteToggle = document.querySelector('.chirp-theme-shell__mobile-toggle[aria-expanded="true"]');
+    if (siteToggle) siteToggle.click();
     if (focusPageSearch()) return;
     openSearchModal();
   }
@@ -165,12 +187,14 @@
     els.modal.dataset.furaSearchModalBound = "1";
 
     els.modal.addEventListener("click", function (event) {
-      if (event.target.closest("[data-close-modal]")) {
+      if (event.target === els.modal || event.target.closest("[data-close-modal], a[href]")) {
         closeSearchModal();
       }
     });
 
     els.modal.addEventListener("close", function () {
+      ++searchRequest;
+      window.clearTimeout(searchModalSuggestTimer);
       document.body.classList.remove("search-modal-open");
       searchModalActiveIndex = -1;
       var restore = searchReturnFocus;
@@ -182,7 +206,7 @@
 
     els.input.addEventListener("keydown", function (event) {
       var links = searchModalResultLinks(els.results);
-      if (!links.length) return;
+      if (event.isComposing || !links.length) return;
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setSearchModalActiveIndex(searchModalActiveIndex + 1);
@@ -195,31 +219,54 @@
       }
     });
 
-    els.input.addEventListener("input", function () {
-      var query = els.input.value.trim();
-      window.clearTimeout(searchModalSuggestTimer);
-      searchModalActiveIndex = -1;
-      if (!query) {
-        els.results.innerHTML = searchModalEmptyHtml;
-        els.input.setAttribute("aria-expanded", "false");
-        return;
+    var empty = els.modal.querySelector("#search-modal-empty");
+    var status = els.modal.querySelector(".search-modal__status");
+    var full = els.modal.querySelector(".lagoon-all-results");
+    function sizeForKeyboard() {
+      var viewport = window.visualViewport;
+      if (viewport && els.modal.open) {
+        els.modal.style.setProperty("--visible-height", viewport.height + "px");
       }
-      searchModalSuggestTimer = window.setTimeout(function () {
-        fetch("/search/suggest?q=" + encodeURIComponent(query), {
-          headers: { "HX-Request": "true" },
-        })
-          .then(function (response) { return response.text(); })
-          .then(function (html) {
-            var current = searchModalElements();
-            if (!current.results || current.input !== els.input) return;
-            current.results.innerHTML = html || "<p class=\"search-modal__no-results-text\">No results.</p>";
-            var viewAll = document.getElementById("search-modal-view-all");
-            if (viewAll) {
-              viewAll.href = "/search?q=" + encodeURIComponent(query);
-            }
-            setSearchModalActiveIndex(0);
-          });
-      }, 200);
+    }
+    window.visualViewport?.addEventListener("resize", sizeForKeyboard);
+    var searchPath = window.FURA_STATIC ? window.FURA_STATIC.basePath + "/search/" : full && full.getAttribute("href");
+    els.input.addEventListener("input", function () {
+      sizeForKeyboard();
+      var query = els.input.value.trim();
+      var request = ++searchRequest;
+      window.clearTimeout(searchModalSuggestTimer);
+      els.results.replaceChildren();
+      setSearchModalActiveIndex(-1);
+      if (empty) empty.hidden = Boolean(query);
+      if (full) {
+        full.href = searchPath + (query ? "?q=" + encodeURIComponent(query) : "");
+        full.textContent = query ? "View all results" : "Full search";
+      }
+      if (status) status.textContent = query ? "Searching…" : "";
+      if (!query) return;
+      searchModalSuggestTimer = window.setTimeout(async function () {
+        try {
+          var content;
+          if (window.FURA_STATIC) {
+            content = await window.FuraStaticSearch.suggest(query);
+          } else {
+            var response = await fetch("/search/suggest?q=" + encodeURIComponent(query), {
+              headers: { "HX-Request": "true" },
+            });
+            if (!response.ok) throw new Error("Search unavailable");
+            content = await response.text();
+          }
+          if (request !== searchRequest || !els.modal.open) return;
+          if (typeof content === "string") els.results.innerHTML = content;
+          else els.results.replaceChildren(content);
+          if (status) status.textContent = "";
+          setSearchModalActiveIndex(0);
+        } catch (error) {
+          if (request === searchRequest && status) {
+            status.textContent = "Couldn’t load results. Check your connection and try again.";
+          }
+        }
+      }, 180);
     });
   }
 
@@ -299,6 +346,7 @@
   }
 
   function setupSearchPageSync() {
+    if (window.FURA_STATIC) return;
     var panel = document.getElementById("search-results-panel");
     var sectionSelect = document.getElementById("search-page-section");
     if (!panel || panel.dataset.furaSearchSyncBound) return;
@@ -899,7 +947,9 @@
         drawer.setAttribute("aria-hidden", "false");
         toggle.setAttribute("aria-expanded", "true");
         document.body.style.overflow = "hidden";
+        drawer.querySelector(".chirp-theme-shell__mobile-close")?.focus({preventScroll: true});
       } else {
+        if (drawer.contains(document.activeElement)) toggle.focus({preventScroll: true});
         drawer.removeAttribute("data-open");
         drawer.setAttribute("hidden", "");
         drawer.setAttribute("aria-hidden", "true");
@@ -924,9 +974,16 @@
       });
     });
 
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && drawer.hasAttribute("data-open")) {
+    drawer.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
         setOpen(false);
+      } else if (event.key === "Tab") {
+        var links = drawer.querySelectorAll(".chirp-theme-shell__mobile-panel :is(a[href],button)");
+        var first = links[0], last = links[links.length - 1];
+        if (event.shiftKey ? event.target === first : event.target === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
       }
     });
   }

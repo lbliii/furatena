@@ -9,8 +9,8 @@
      {{ item.nav_attrs | html_attrs }}>
     <span class="search-shell-scope-rail__mark" aria-hidden="true">{{ item.mark }}</span>
     <span class="search-shell-scope-rail__body">
-      <strong class="search-shell-scope-rail__label">{{ item.label }}</strong>
-      <small class="search-shell-scope-rail__count">{{ item.count }} pages</small>
+      <strong class="search-shell-scope-rail__label">{{ 'API' if item.label == 'api' else item.label | replace('-', ' ') }}</strong>
+      <small class="search-shell-scope-rail__count">{{ item.count }}</small>
     </span>
   </a>
   {% end %}
