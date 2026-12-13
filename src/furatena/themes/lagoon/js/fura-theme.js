@@ -7,6 +7,18 @@
 (function () {
   'use strict';
 
+  // Retry an interrupted theme download once, in place to retain cascade order.
+  window.addEventListener('load', () => {
+    for (const link of document.head.querySelectorAll('link[rel="stylesheet"]')) {
+      if (link.sheet || link.disabled) continue;
+      const url = new URL(link.href);
+      if (url.origin !== location.origin || !url.pathname.includes('/docs-theme/local/')) continue;
+      if (!url.searchParams.has('v') || url.searchParams.has('retry')) continue;
+      url.searchParams.set('retry', '1');
+      link.href = url.href;
+    }
+  }, {once: true});
+
   var THEME_KEY = 'chirpui-theme';
   var THEMES = ['system', 'light', 'dark', 'oled'];
   var boundMenus = new WeakSet();
