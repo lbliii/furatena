@@ -16,6 +16,14 @@ The catalog graph connects source structure to rendered views through `DocNode`,
 
 See also [delivery history](ROADMAP_HISTORY.md) for the original waves, [VIEWS.md](VIEWS.md) for the presentation layer, and [DCP.md](DCP.md) for the format-agnostic catalog protocol.
 
+## How agents use the catalog
+
+A source page can render correctly while remaining absent from search.
+The [retrieval architecture](RETRIEVAL_ARCHITECTURE.md) traces the release
+guide through document selection, audience checks, ranking and passage
+retrieval. [Compare live and frozen evidence](AGENT_WORKFLOWS.md#verify-a-retrieval-change)
+when changing any of those steps.
+
 ## Wave 10 baseline
 
 | Concern | Before | Wave 10 |
@@ -42,10 +50,15 @@ See also [delivery history](ROADMAP_HISTORY.md) for the original waves, [VIEWS.m
               └──── lint / diff / context_paths ──────┘
                               │
                     incremental invalidation
-                    agent queries / CI gates
 ```
 
+The catalog also serves agent queries directly. A client can look up a
+passage without rendering a template or triggering an author edit.
+
 ## Waves
+
+The following milestones record the original implementation sequence.
+References to future waves describe the plan at that point in the project.
 
 ### Wave 10 — Content IR (Patitas) ✅
 
@@ -116,7 +129,9 @@ Wave 10 introduced the structural index. Later waves added AST persistence and i
 
 ### Content IR vs full AST JSON
 
-Wave 10 stores a **summary IR** (headings, links, directives) on `DocNode`. Full AST JSON is deferred to Wave 12 freeze targets — smaller in memory, enough for TOC/links/check. Agents that need full trees get them from freeze sidecars.
+`DocNode.content_ir` stores headings, links and extensions used by navigation,
+validation and retrieval. When a native syntax tree is available, the frozen
+catalog can also store it in a separate file and load it on demand.
 
 ### HTML link union
 
@@ -128,7 +143,11 @@ Views stay plain Kida (`{% extends %}`, `{% include %}`). chirp-ui macros are pa
 
 ### Frozen catalog
 
-`catalog.json` v2 gains optional `content` per page. Lazy frozen loads skip re-parse; hybrid overlay re-indexes live markdown with Content IR. Re-freeze after Wave 10 to populate exports.
+[DCP v3](DCP.md) carries structured page content in `catalog.json`. New
+frozen shards also record document selection in `document-scope.json`.
+That internal file lets a reader without the checkout recover explicitly
+typed documents outside the docs tree. See [frozen selection](RETRIEVAL_ARCHITECTURE.md#3-keep-the-same-document-set-after-freezing)
+for the distinction between source structure, discovery and access.
 
 ## Quick reference
 
@@ -139,12 +158,13 @@ Views stay plain Kida (`{% extends %}`, `{% include %}`). chirp-ui macros are pa
 | `catalog/models.py` | `ContentIR`, `DocNode.content_ir` |
 | `catalog/render.py` | Parse + render pipeline |
 | `catalog/graph.py` | Link extraction (IR + HTML) |
-| `DUAL_IR.md` | This plan |
+| [Retrieval architecture](RETRIEVAL_ARCHITECTURE.md) | Document selection, ranking, citations and evaluation |
+| [Developer walkthrough](AGENT_WORKFLOWS.md#verify-a-retrieval-change) | Reproduce live and frozen evidence |
 | `VIEWS.md` | View kinds, surfaces, Kida composition rules |
 
-## Experiment that proves the peak
+## Check a source link
 
-After Wave 10, this should pass locally:
+Run the catalog checks from a configured checkout.
 
 ```bash
 fura check   # includes broken-link scan
@@ -152,4 +172,4 @@ fura check   # includes broken-link scan
 
 Add a page with `[broken](/docs/does-not-exist/)` — check fails with source path and line number from Content IR.
 
-That single feature is awkward in static generators and trivial here because **the catalog and the AST live in the same process**.
+For a link that resolves correctly but never appears in search, [check document selection](RETRIEVAL_ARCHITECTURE.md#2-separate-catalog-membership-from-search-eligibility).

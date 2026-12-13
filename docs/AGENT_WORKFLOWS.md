@@ -104,6 +104,114 @@ existing MCP authorization and audit paths.
 
 Run `fura evals --include-private --category author_workflows --json` to verify author drafting, publish preview, validation-error repair, failed-publish remediation, and publish/unpublish retrieval boundaries. The suite uses dry-run or intentionally unconfirmed writes for most cases; the validation repair and publish round-trip cases perform confirmed writes against a private fixture and restore the original source before finishing.
 
+## Verify a retrieval change
+
+Use the [retrieval architecture](RETRIEVAL_ARCHITECTURE.md) to trace the first
+point where a result diverges. Start from the repository root with the
+[development dependencies](../CONTRIBUTING.md#set-up) installed.
+
+### Run the public questions
+
+```sh
+export PYTHON_GIL=0
+uv run python scripts/check_mcp_evidence.py
+```
+
+The [diagnostic](../scripts/check_mcp_evidence.py) builds the local catalog
+with API reference generation enabled. It verifies source hashes and expected
+targets, then calls the in-process MCP tools for the public questions on
+`latest`. A nonzero exit means the evidence check failed or the run could
+not complete. If setup or provenance validation fails, resolve it before
+interpreting scores.
+
+Read `failures` first, then inspect each case's `results`. For an expected
+document, `rank` is one-based and `citations` lists the verified targets.
+For an expected empty result, success means `results` is empty. Compare the
+same dataset version and corpus revision before attributing a difference
+to ranking. Record the code revision and deployment mode separately.
+
+| Paired check | Expected observation |
+| --- | --- |
+| Ask for release history, then ask for a fully qualified API symbol. | The release guide wins the first query. The named API reference wins the second. |
+| Ask about the unsupported billing console, then repeat with the fixture that documents a hosted billing dashboard. | The first returns no hits. The fixture returns its authorized guide. |
+| Reopen the frozen fixture with and without the source directory. | The same documents remain searchable. The marketing page is routable and the private page is absent from the public build. |
+
+The [conformance tests](../tests/test_retrieval_conformance.py) supply the
+positive counterexample and frozen fixture. They also compare direct search
+with MCP, and check browser and machine-readable outputs.
+
+```sh
+PYTHON_GIL=0 uv run pytest -q tests/test_retrieval_conformance.py tests/test_retrieval_metrics.py
+```
+
+### Replay the same questions on a frozen build
+
+This example creates a temporary freeze, opens it in preview mode and compares
+the citation targets and ranks with a fresh live run. It requires no deployed
+service. The temporary directory holds the live report and frozen artifacts.
+The Python helper is internal to the checkout.
+
+```sh
+(
+set -e
+export PYTHON_GIL=0
+work="$(mktemp -d)"
+uv run python scripts/check_mcp_evidence.py > "$work/live.json"
+uv run fura freeze "$work/frozen"
+uv run python - "$work" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+from furatena.catalog.docs_app import DocsApp
+from furatena.catalog.mcp import FuraMCPServer
+from furatena.catalog.retrieval_dataset import load_known_answer_dataset
+from furatena.catalog.runtime import ServeConfig, ServeMode
+from scripts.check_mcp_evidence import CORPUS, check_case
+
+work = Path(sys.argv[1])
+live = json.loads((work / "live.json").read_text())
+dataset = load_known_answer_dataset()
+corpus = dataset.corpus(CORPUS)
+if (live["version"], live["revision"]) != (dataset.version, corpus.revision):
+    raise SystemExit("The corpus changed. Repeat both runs from the same checkout.")
+root = Path.cwd()
+docs = DocsApp.from_paths(
+    root / "app/docs.yaml", repo_root=root, autodoc=False,
+    serve=ServeConfig(ServeMode.PREVIEW, work / "frozen", True, False),
+)
+mounts = docs.catalog.source_health(mount=corpus.mount)["mounts"]
+if len(mounts) != 1 or mounts[0]["loaded_from"] != "frozen":
+    raise SystemExit("Expected a frozen mount. Check the freeze output and preview path.")
+server = FuraMCPServer(docs)
+cases = {case.id: case for case in dataset.cases}
+for before in live["cases"]:
+    after = check_case(server, cases[before["case"]], corpus.mount)
+    if "failure" in after or any(
+        before.get(key) != after.get(key) for key in ("rank", "citations")
+    ):
+        raise SystemExit(json.dumps({"live": before, "frozen": after}, indent=2))
+print("The frozen reader reproduced the expected ranks and citations.")
+PY
+)
+```
+
+### Diagnose the first mismatch
+
+| Symptom | Inspect first |
+| --- | --- |
+| Expected target missing before search | Check the corpus revision, page identity, source location and heading anchors. |
+| Page opens directly but never ranks | Confirm document membership, edition, locale, access and lifecycle before changing weights. |
+| Live works but frozen fails | Check the newly built shard's `document-scope.json` and the artifact being loaded. Rebuild from the same source instead of editing generated files. |
+| Correct title, wrong passage | Compare the search hit and retrieved node IDs, URLs, mount, edition and nonempty section chunks. |
+| Irrelevant answers or an empty result for a real feature | Try a shorter query and a paraphrase. Add a matching example and a near miss to the regression tests. |
+| Unexpected restricted result | Stop publication and reproduce with allowed and denied callers. Check search, direct reads and exported artifacts. |
+
+For a ranking change, run `make retrieval-benchmark` and inspect quality,
+latency and filter outcomes together. For broader validation use the
+[CI lanes](CI.md). The standalone evidence script is an additional check.
+A green format check cannot establish retrieval quality.
+
 ## Versioned known-answer corpus
 
 `furatena.catalog.eval_datasets/v1/known_answers.json` is the stable retrieval
