@@ -170,7 +170,8 @@
       "paths": [
         "benchmarks/*.py", "benchmarks/*.json", "benchmarks/profiles/**", "scripts/benchmark_*.py",
         "scripts/extract-from-chirp.py", "scripts/lint_raise_messages.py",
-        "scripts/check_changelog_fragments.py"
+        "scripts/check_changelog_fragments.py",
+        "scripts/check_mcp_evidence.py", "scripts/plan_release_channels.py"
       ],
       "lanes": ["fast", "contract", "public-safety"]
     },

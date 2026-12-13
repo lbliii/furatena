@@ -342,6 +342,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_gateway_identity.py \
 		tests/test_catalog_imports.py \
 		tests/test_record_types.py \
+		tests/test_enterprise_pilots.py \
 		tests/test_retrieval_dataset.py \
 		tests/test_retrieval_benchmarks.py \
 		tests/test_retrieval_conformance.py \
