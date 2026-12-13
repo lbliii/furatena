@@ -1510,6 +1510,17 @@ async def test_studio_review_keeps_unsaved_edits(
     page = await context.new_page()
     posts: list[str] = []
     page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+    # Keep the editor open if the development server also offers a browser reload.
+    page.on("dialog", lambda dialog: dialog.dismiss())
+    # Deliver the refresh from Save after the review receipt, even on a fast machine.
+    release_refresh = asyncio.Event()
+
+    async def defer_refresh(route: Any) -> None:
+        if route.request.headers.get("hx-docs-author-reload"):
+            await release_refresh.wait()
+        await route.continue_()
+
+    await page.route("**/docs/_author/studio?**", defer_refresh)
     try:
         await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
         source = page.locator("#author-studio-source")
@@ -1552,13 +1563,21 @@ async def test_studio_review_keeps_unsaved_edits(
 
         await page.route("**/_author/studio/review", inspect_pending_review)
         await review.click()
-        await page.locator('[data-review-ok="true"]').wait_for(timeout=5000)
+        receipt = page.locator('[data-review-ok="true"]')
+        await expect(receipt).to_be_visible()
         assert pending == [True]
+        await editor.evaluate("form => form.setAttribute('data-before-refresh', '')")
+        release_refresh.set()
+        await page.locator("[data-before-refresh]").wait_for(state="detached", timeout=10000)
+        await expect(receipt).to_be_visible()
+        await expect(receipt).to_have_count(1)
         await expect(source).to_be_enabled()
         await expect(source).to_have_value(draft)
+        await source.click()
         await source.fill(original)
         await expect(review).to_be_disabled()
     finally:
+        release_refresh.set()
         await context.close()
 
 
@@ -1681,6 +1700,15 @@ async def test_htmx4_stable_studio_submit_for_review_swaps_workspace(
         swapped = page.locator('button[form="author-studio-review"]')
         assert "chirpui-btn" not in (await swapped.get_attribute("class") or "")
         assert await page.locator("#author-studio-workspace").count() == 1
+
+        # A refresh for a different revision must drop the old receipt.
+        _dirty_page(_page_path, "A newer revision.")
+        await (
+            page.get_by_label("Rendered preview")
+            .get_by_text("A newer revision.")
+            .wait_for(timeout=10000)
+        )
+        await expect(notice).to_have_count(0)
     finally:
         await context.close()
 

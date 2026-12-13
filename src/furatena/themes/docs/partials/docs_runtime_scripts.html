@@ -729,15 +729,27 @@
       template.innerHTML = html;
       var editor = document.getElementById("author-studio-source");
       var incoming = template.content.querySelector("#author-studio-source");
-      if (editor instanceof HTMLTextAreaElement && incoming instanceof HTMLTextAreaElement &&
-          studioHasDraft(editor)) {
+      if (editor instanceof HTMLTextAreaElement && incoming instanceof HTMLTextAreaElement) {
         var currentStudio = editor.closest("[data-author-studio-slug]");
         var nextStudio = incoming.closest("[data-author-studio-slug]");
         if (currentStudio && nextStudio && currentStudio.dataset.authorStudioSlug &&
             currentStudio.dataset.authorStudioSlug === nextStudio.dataset.authorStudioSlug) {
-          // The draft, its revision and its submit controls belong to the original form.
-          // A standalone textarea in a custom view stays standalone.
-          (incoming.closest("form") || incoming).replaceWith(editor.closest("form") || editor);
+          // A delayed save refresh can arrive during or after a review of that same revision.
+          var revision = nextStudio.querySelector('#author-studio-review input[name="source_revision"]');
+          var current = currentStudio.querySelector('#author-studio-review input[name="source_revision"]');
+          if (revision && revision.value && current && current.value === revision.value &&
+              nextStudio.dataset.authorStudioOk === "true" && !nextStudio.querySelector("[data-review-ok]")) {
+            if (editor.disabled) return;
+            var receipt = currentStudio.querySelector(':scope > [data-review-ok="true"]');
+            if (receipt && receipt.dataset.reviewRevision === revision.value) {
+              nextStudio.querySelector(":scope > header")?.after(receipt);
+            }
+          }
+          if (studioHasDraft(editor)) {
+            // The draft, its revision and its submit controls belong to the original form.
+            // A standalone textarea in a custom view stays standalone.
+            (incoming.closest("form") || incoming).replaceWith(editor.closest("form") || editor);
+          }
         }
       }
       var root = replaceFragmentById(template.content, "page-root");
