@@ -14,6 +14,15 @@
     <p class="search-workspace__meta">{{ page_count | default(0) }} pages indexed</p>
   </div>
 
+  {% if search_named_links | default([]) %}
+    <nav class="search-workspace-panel__pills" aria-label="Search collections">
+      <a class="search-workspace-panel__pill" href="/search?q={{ search_query | urlencode }}"{% if not search_scope %} aria-current="page"{% end %}>All documentation</a>
+      {% for link in search_named_links %}
+      <a class="search-workspace-panel__pill{% if search_scope == link.value %} is-active{% end %}" href="{{ link.href }}"{% if search_scope == link.value %} aria-current="page"{% end %}>{{ link.label }}</a>
+      {% end %}
+    </nav>
+    {% end %}
+
   <form action="/search" method="get"
         class="search-workspace__command"
         hx-get="/search"
@@ -22,6 +31,9 @@
         hx-push-url="true"
         hx-indicator="#search-page-loading"
         {{ search_partial_attrs() | html_attrs }}>
+    {% if search_scope | default('') %}
+    <input type="hidden" name="scope" value="{{ search_scope }}">
+    {% end %}
     {% if active_mount %}
     <input type="hidden" name="mount" value="{{ active_mount }}">
     {% end %}
@@ -55,10 +67,12 @@
         </select>
       </div>
       {% end %}
+      {% if not (search_scope | default('')) %}
       <label class="search-workspace__global">
         <input id="search-page-global" type="checkbox" role="switch" name="global" value="1"{% if global_search %} checked{% end %}{% if not search_query %} disabled{% end %}>
         <span>All sources</span>
       </label>
+      {% end %}
     </div>
     <noscript><button type="submit">Search</button></noscript>
   </form>
@@ -70,6 +84,9 @@
 
 {% block search_results %}
 <div id="search-results-panel" aria-live="polite" class="search-workspace__results" hx-disinherit="*">
+  {% if search_incomplete | default(false) %}
+    <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>
+  {% end %}
   {% include "partials/search_results.html" %}
 </div>
 {% end %}

@@ -6,7 +6,7 @@
   <header class="search-product-card__header">
     <span class="search-product-card__mark" aria-hidden="true">{{ node.title[:2] | upper }}</span>
     <div class="search-product-card__meta">
-      <p class="search-product-card__path">{{ node.mount }}{% if node.section %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') }}{% end %}</p>
+      <p class="search-product-card__path">{{ node.mount }}{% if node.edition and node.edition != 'latest' %} · {{ node.edition }}{% end %}{% if node.section %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') }}{% end %}</p>
       <h3 class="search-product-card__title">
         <a href="{{ page_href }}"{{ route_link_attrs(page_href) | html_attrs }}>{{ node.title | highlight_search(query) }}</a>
       </h3>

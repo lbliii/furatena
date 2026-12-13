@@ -8,6 +8,63 @@ This describes the code in this checkout. The [developer walkthrough](AGENT_WORK
 replays the example. The [enterprise strategy](ENTERPRISE_STRATEGY.md) and
 [roadmap](ROADMAP.md) cover proposed capabilities.
 
+## Search across product boundaries
+
+An author can put an optional [search-scopes.json](../config/pilots/bengal/search-scopes.json)
+beside the live app's `docs.yaml`. The registry compiles it once per instance.
+Each product names its own mount and edition, plus any dependency editions
+it needs. A family joins products, a group joins families or products, and a
+collection can span all three. Names must be unique. Membership can refer
+only to an earlier level, so cyclic definitions fail at startup.
+
+```json
+{
+  "products": {
+    "robotics": {"robotics": "latest", "networking": "2.8"},
+    "compute": {"compute": "latest", "networking": "3.1"}
+  },
+  "families": {"field": ["robotics"]},
+  "groups": {"platform": ["compute"]},
+  "collections": {"support": ["field", "platform"]}
+}
+```
+
+A search for `networking` within `field` reaches 2.8. A search within
+`support` reaches both editions. Changing the compute pin to 2.8 collapses
+the two sources into one, with both consumers recorded. Restart the app to
+apply a reviewed change. Use concrete editions for compatibility. A floating
+`latest` follows the configured source and can move between queries.
+
+[Scope resolution](../src/furatena/catalog/federated_scopes.py) precedes
+ranking. It applies mount access, edition and lifecycle constraints, resolves
+remote aliases against verified manifests, deduplicates by mount and concrete
+edition, and checks the remote fan-out limit before fetching indexes. Each
+remote query and its page materialization use the same descriptor. Local
+search uses the edition's catalog snapshot and embedding index. Both paths
+check page eligibility and merge results with the usual keyword-first ranking
+before applying the final limit.
+
+`/search`, `/search/suggest`, `/search.json`, `/search/semantic` and MCP
+`semantic_search` accept a named `scope`. Omit it to retain normal behavior.
+A bad scope returns HTTP 400 or MCP invalid parameters. An additional
+`mount` or `edition` narrows the selected set. An empty intersection returns
+no hits. An empty scoped JSON query never dumps the full index.
+
+Scoped JSON includes `coverage.sources` with the resolved mount, edition,
+consumer products and a fingerprint for each remote source. A missing
+configured source, missing pin or unavailable search index sets
+`coverage.complete` to false. The reader displays a partial-results notice.
+Access exclusions and lifecycle filters do not count as failed sources.
+Coverage describes the eligible search space, not the quality of an answer.
+Use public names for scopes. A collection grants no access.
+
+The [Bengal walkthrough](AGENT_WORKFLOWS.md#search-the-bengal-libraries)
+uses real Git sources. The [remote contract test](../tests/test_remote_shards.py)
+publishes test artifacts in memory and uses a test verifier. This pilot
+covers live search. Static exports keep their existing indexes. A signed
+cross-request receipt for later fetches, automatic promotion, and managed
+private federation remain on the [roadmap](ROADMAP.md).
+
 ## From source to citation
 
 ```mermaid
@@ -40,6 +97,13 @@ and links. [Chunk creation](../src/furatena/catalog/chunks.py) uses section
 text when available and has a body fallback. A section has a chunk ID and a
 URL fragment. The page ID identifies the document, while a section link
 locates the passage within it.
+
+A wiki link such as `[[releases/0.4.0]]` first uses the usual documentation
+and federated lookup. When both miss, the scanner checks the exact public
+slug in the same library. Qualified links retain their existing mount
+selection. The resolved destination enters Content IR before ranking, so
+the graph and rendered page agree even when a project keeps releases outside
+its docs directory.
 
 An edition can move. A URL under `latest` alone cannot reproduce yesterday's
 evidence. Record the resolved source revision or artifact digest when comparing

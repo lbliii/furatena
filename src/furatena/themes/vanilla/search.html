@@ -2,13 +2,27 @@
 {% block content %}
 <section aria-labelledby="vanilla-search-title">
   <h1 id="vanilla-search-title">Search documentation</h1>
+  {% if search_named_links | default([]) %}
+    <nav class="search-workspace-panel__pills" aria-label="Search collections">
+      <a class="search-workspace-panel__pill" href="/search?q={{ search_query | urlencode }}"{% if not search_scope %} aria-current="page"{% end %}>All documentation</a>
+      {% for link in search_named_links %}
+      <a class="search-workspace-panel__pill{% if search_scope == link.value %} is-active{% end %}" href="{{ link.href }}"{% if search_scope == link.value %} aria-current="page"{% end %}>{{ link.label }}</a>
+      {% end %}
+    </nav>
+    {% end %}
   <form action="/search" method="get" role="search">
+    {% if search_scope | default('') %}
+    <input type="hidden" name="scope" value="{{ search_scope }}">
+    {% end %}
     <label for="vanilla-search-page">Search terms</label>
     <input id="vanilla-search-page" name="q" type="search" value="{{ search_query }}">
     <button type="submit">Search</button>
   </form>
   {% block search_results %}
   <div id="search-results-panel" aria-live="polite">
+    {% if search_incomplete | default(false) %}
+    <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>
+  {% end %}
     {% if hits %}
     <ol>{% for hit in hits %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% endfor %}</ol>
     {% elif search_query %}<p role="status">No results matched “{{ search_query }}”.</p>
