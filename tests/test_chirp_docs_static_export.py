@@ -316,6 +316,11 @@ class TestFullStaticExportSmoke:
             ),
         )
         assert result.page_count >= max(160, len(docs.catalog.nodes))
+        skin = out / "docs-theme" / "local" / "skin"
+        for finish in ("valley", "gilded", "engraved"):
+            for scene in ("day", "night"):
+                assert (skin / f"{finish}-{scene}.svg").is_file()
+        assert (skin / "ribbon.svg").is_file()
         assert (out / "index.html").is_file()
         assert (out / "api" / "index.html").is_file()
         assert (out / "search/index.html").is_file()

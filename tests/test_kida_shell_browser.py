@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Awaitable, Callable
 from importlib.util import find_spec
 from pathlib import Path
@@ -394,6 +395,17 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             page = await browser.new_page(viewport={"width": 390, "height": 844})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
+            intro = page.locator(".valley-intro")
+            for theme, scene in (("light", "day"), ("dark", "night")):
+                await page.emulate_media(color_scheme=theme)
+                await expect(intro).to_have_css(
+                    "background-image", re.compile(rf"gilded-{scene}\.svg.*valley-{scene}\.svg")
+                )
+                await intro.evaluate("el => el.dataset.lagoonFinish = 'engraved'")
+                await expect(intro).to_have_css(
+                    "background-image", re.compile(rf"engraved-{scene}\.svg")
+                )
+                await intro.evaluate("el => delete el.dataset.lagoonFinish")
             await page.locator('.valley-links a[href="#example"]').click()
             await expect(page).to_have_url(ORIGIN + "/#example")
             await expect(page.locator(".guide-page")).to_be_visible()
@@ -472,6 +484,13 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                     if await quick.is_checked() != (theme == "dark"):
                         await quick.click()
                     await expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                    if path == "/docs/operations/check-and-lint/":
+                        hero = page.locator(".chirp-theme-docs-layout__hero .chirpui-hero__inner")
+                        layers = await hero.evaluate(
+                            "el => getComputedStyle(el, '::before').backgroundImage"
+                        )
+                        scene = "night" if theme == "dark" else "day"
+                        assert f"gilded-{scene}.svg" in layers and f"valley-{scene}.svg" in layers
                     assert await page.evaluate("""() => {
                         const root = document.querySelector('.fura-root');
                         return Boolean(getComputedStyle(root).getPropertyValue('--paper'))
