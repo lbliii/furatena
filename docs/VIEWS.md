@@ -363,6 +363,6 @@ avoids macro scoping pitfalls entirely.
 ## Related docs
 
 - [THEMING.md](THEMING.md) — tokens, CSS stack, template loader details
-- [README.md](README.md) — run commands and spike overview
+- [README.md](../README.md) — run commands and project overview
 - [Kida docs](https://lbliii.github.io/kida/docs/) — syntax, slots, `render_block`, error codes
 - `docs.yaml` — shell, views, compose, theme configuration

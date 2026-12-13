@@ -258,3 +258,25 @@ def test_public_safety_lane_runs_the_required_suites_and_cli_canaries() -> None:
         prefix + "test_freeze_excludes_draft_pages_from_frozen_ir_and_preview",
         prefix + "test_author_mode_indexes_drafts_with_public_output_filtering",
     }
+
+
+def test_stack_gate_uses_furatena_candidate_with_pinned_patitas() -> None:
+    import re
+
+    file = REPO / ".github/workflows/portable-stack.yml"
+    workflow = yaml.safe_load(file.read_text())
+    triggers = workflow.get("on") or workflow[True]
+    assert set(triggers) == {"pull_request", "merge_group", "push", "workflow_dispatch"}
+    assert workflow["permissions"] == {"contents": "read"}
+    stack = workflow["jobs"]["stack"]
+    assert "if" not in stack and "continue-on-error" not in stack
+    candidate, runner, setup, check = stack["steps"]
+    assert candidate["with"] == {"path": "furatena", "persist-credentials": False}
+    assert runner["with"]["repository"] == "lbliii/patitas"
+    assert re.fullmatch("[0-9a-f]{40}", runner["with"]["ref"])
+    assert runner["with"]["persist-credentials"] is False
+    assert setup["with"]["enable-cache"] is False
+    assert check["working-directory"] == runner["with"]["path"] == "patitas"
+    command = shlex.split(check["run"])
+    assert command[-3:] == ["scripts/check_stack_exports.py", "--furatena", "../furatena"]
+    assert "secrets" not in file.read_text() and "upload-artifact" not in file.read_text()

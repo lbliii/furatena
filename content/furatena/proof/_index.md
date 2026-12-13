@@ -24,7 +24,7 @@ The [delivery guide](/docs/concepts/static-vs-live-agent-readiness/) explains th
 
 ## Read the sample report
 
-The [homepage report](/#report) shows three cases from the same public corpus in two recorded runs of the Furatena known-answer suite. Both used local MCP search on the latest edition.
+This table compares three cases across two runs of the Furatena known-answer suite. Both runs used local MCP search on the same public corpus in the latest edition.
 
 | Task | Baseline | Recheck |
 |---|---|---|

@@ -4094,3 +4094,50 @@ def test_ejected_template_keeps_check_and_export_working(tmp_path: Path) -> None
     main(["--app-root", str(app_root), "export", "--fresh", "--base-path", ""])
 
     assert (app_root / "public" / "docs" / "get-started" / "index.html").is_file()
+
+
+def test_fresh_export_reproducible_after_relocation(tmp_path: Path, monkeypatch) -> None:
+    import shutil
+
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1700000000")
+    first, second = tmp_path / "first", tmp_path / "second"
+    main(["init", str(first), "--name", "Same docs"])
+    shutil.copytree(first, second)
+    for file in (second / "content").rglob("*.md"):
+        os.utime(file, (1800000000, 1800000000))
+
+    def export(root, *flags):
+        main(["--app-root", str(root), "export", "--base-path", "/docs", *flags])
+        return json.loads((root / "public/export.manifest.json").read_text())
+
+    left = export(first, "--fresh")
+    right = export(second, "--fresh")
+    build = left["fingerprints"]["build"]
+    assert build == right["fingerprints"]["build"]
+    assert str(tmp_path) not in json.dumps(build)
+    assert "Same docs" not in json.dumps(build)
+    assert left["fingerprints"]["routes"] == right["fingerprints"]["routes"]
+    for name in ("catalog.json", "search.json", "channels.json", "llms.txt", "routes.json"):
+        assert (first / "public" / name).read_bytes() == (second / "public" / name).read_bytes(), (
+            name
+        )
+    assert "build" not in export(second)["fingerprints"]
+
+
+def test_export_refuses_to_attest_inputs_changed_during_freeze(tmp_path: Path, monkeypatch) -> None:
+    from furatena.catalog import freeze
+
+    app = tmp_path / "docs"
+    main(["init", str(app), "--name", "Test docs"])
+    real = freeze.freeze_catalog
+
+    def change_after_freeze(options):
+        result = real(options)
+        (app / "content/new.md").write_text("# Added after freeze")
+        return result
+
+    monkeypatch.setattr(freeze, "freeze_catalog", change_after_freeze)
+    result = _run_result(["--app-root", str(app), "export", "--fresh", "--json"])
+    assert not result.ok
+    assert "changed" in str(result).lower()
+    assert not (app / "public").exists()

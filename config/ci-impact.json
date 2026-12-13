@@ -255,7 +255,7 @@
     {
       "paths": [
         "src/furatena/catalog/freeze*.py", "src/furatena/catalog/static_export.py",
-        "src/furatena/catalog/sitemap.py"
+        "src/furatena/catalog/static_provenance.py", "src/furatena/catalog/sitemap.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "release", "export", "pdf", "image", "preview"]
     },

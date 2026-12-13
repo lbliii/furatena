@@ -138,6 +138,8 @@ class FilesystemScanner:
                 suffix = target[len(raw_path) :]
                 raw_path = raw_path.strip("/")
                 label = match.group(3)
+                if not mount and not raw_path and suffix:
+                    return f"[{label or suffix[1:]}]({suffix})"
                 slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
 
                 def lookup(candidate: str) -> str | None:
@@ -159,9 +161,8 @@ class FilesystemScanner:
                 else:
                     fallback = raw_path if mount else slug
                     href = f"/{fallback}/" if fallback else "/"
-                href += suffix
                 text = label or raw_path.rsplit("/", 1)[-1].replace("-", " ").title()
-                return f"[{text}]({href})"
+                return f"[{text}]({href}{suffix})"
 
             return wikilink_re.sub(sub, body)
 

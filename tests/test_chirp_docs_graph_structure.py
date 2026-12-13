@@ -340,3 +340,27 @@ class TestQueryFilters:
         shared_only = query_catalog(registry, heading="two", mount="shared")
         assert len(shared_only) == 1
         assert shared_only[0]["mount"] == "shared"
+
+
+def test_graph_emits_link_targets_in_stable_url_order(monkeypatch) -> None:
+    from furatena.catalog import graph
+
+    page = _node(slug="page", url="/page/")
+    first = _node(slug="a", url="/a/")
+    last = _node(slug="z", url="/z/")
+
+    class Pages:
+        nodes = (page, last, first)
+
+        def get_by_slug(self, slug):
+            return None
+
+        def prev_next(self, node):
+            return None, None
+
+    def reverse_links(node, catalog):
+        return [last.url, first.url] if node is page else []
+
+    monkeypatch.setattr(graph, "extract_page_links", reverse_links)
+    links = [edge.target for edge in build_graph_edges(Pages()) if edge.kind == EdgeKind.LINK]
+    assert links == [first.node_id, last.node_id]

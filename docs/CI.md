@@ -76,6 +76,28 @@ scope: `make ci-fast` depends on `format-check`, so formatting drift fails befor
 lint, typing, or unit tests run. Formatter upgrades must remain isolated from
 semantic changes and regenerate line-number-derived references before review.
 
+## Cross-repository export
+
+The separate Portable Markdown workflow checks the Furatena candidate on pull
+requests, merge groups, pushes to main and manual runs. It uses the Patitas
+revision in `.github/workflows/portable-stack.yml` and the eight consumer
+revisions in that checkout’s `scripts/export_repositories.json`. Review those
+pins when the corpus changes. The candidate replaces the Furatena pin.
+
+To reproduce the check, use sibling checkouts and switch the Patitas checkout
+to the reviewed revision. From Patitas run
+
+```sh
+uv run --python 3.14t --group dev python scripts/check_stack_exports.py --furatena ../furatena
+```
+
+The script clones the committed Furatena HEAD. It requires network access for
+the public checkouts, locked publisher dependencies and the Python inventory.
+It checks tracked guides, strict site conversion, fresh build fingerprints,
+repeated static manifests and offline bundles. Each Chirp source tree has its
+own build. The job has read-only repository permissions and publishes no
+artifacts. The existing Pages and release jobs retain their own gates.
+
 ## Branch gates and artifacts
 
 Pull requests always run fast, contract, and public-safety checks. Drafts

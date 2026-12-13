@@ -215,6 +215,23 @@ def _module_doc_node(
     )
 
 
+def autodoc_input_paths(config_path: Path, *, repo_root: Path) -> list[Path]:
+    """Resolve the same local input roots as the Python and OpenAPI extractors."""
+    config = load_autodoc_config(config_path)
+    python = config.get("python") or {}
+    api = config.get("openapi") or {}
+    paths: list[Path] = []
+    if python.get("enabled", True):
+        for name in python.get("source_dirs") or ():
+            if path := _resolve_source_dir(str(name), repo_root=repo_root):
+                paths.append(path)
+    if api.get("enabled"):
+        for spec in api.get("specs") or api.get("sources") or ():
+            if path := _resolve_openapi_spec_path(spec, repo_root=repo_root):
+                paths.append(path)
+    return paths
+
+
 def generate_autodoc_nodes(
     config_path: Path,
     *,
