@@ -323,8 +323,8 @@ Command parser contract.
 |---|---:|---|---|---|---|
 | `output` | no | — | — | — | Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public) |
 | `--frozen` | no | — | — | — | Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen) |
-| `--base-path` | no | `/chirp` | — | — | URL path prefix |
-| `--base-url` | no | `https://lbliii.github.io/chirp` | — | — | Public origin for canonical/OG URLs |
+| `--base-path` | no | — | — | — | Public path prefix (defaults to the base URL path) |
+| `--base-url` | no | — | — | — | Public site URL or origin (defaults to FURA_BASE_URL or local preview) |
 | `--no-index-txt` | no | false | — | — | — |
 | `--incremental` | no | false | — | — | — |
 | `--fresh` | no | false | — | — | Run freeze before export |
@@ -923,9 +923,9 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:20`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2145`, `furatena/cli/commands/serve.py:47` |
-| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1931`, `furatena/catalog/route_registrars.py:1950`, `furatena/catalog/static_export.py:151`, `furatena/catalog/static_export.py:313`, `furatena/catalog/static_export.py:321` |
-| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:24`, `furatena/catalog/static_export.py:155`, `furatena/catalog/static_export.py:312`, `furatena/catalog/static_export.py:319`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2153`, `furatena/cli/commands/serve.py:47` |
+| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1931`, `furatena/catalog/route_registrars.py:1950`, `furatena/catalog/static_export.py:152`, `furatena/catalog/static_export.py:334`, `furatena/catalog/static_export.py:342` |
+| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:24`, `furatena/catalog/static_export.py:156`, `furatena/catalog/static_export.py:333`, `furatena/catalog/static_export.py:340`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:65`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
 | `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:49` |
 | `FURA_CONTENT_REPOSITORY` | read | '' | `furatena/catalog/operational_status.py:150`, `furatena/cli/commands/serve.py:80` |
@@ -965,7 +965,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:322` |
 | `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:295` |
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:339`, `furatena/catalog/signin_provider.py:154` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/static_export.py:316`, `furatena/catalog/static_export.py:325` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:697`, `furatena/catalog/static_export.py:337`, `furatena/catalog/static_export.py:346` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:548` |
 | `FURA_STUDIO_REVIEW_REPOSITORY` | read | '' | `furatena/catalog/author_review.py:547` |

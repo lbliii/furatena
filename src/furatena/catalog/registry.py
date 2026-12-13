@@ -897,7 +897,10 @@ class CatalogRegistry:
         return shard
 
     def _load_shards(self) -> None:
-        from furatena.catalog.autodoc_cache import load_cached_autodoc_nodes
+        from furatena.catalog.autodoc_cache import (
+            load_cached_autodoc_nodes,
+            read_autodoc_fingerprint,
+        )
 
         self._shards = {}
         self._mount_for_url = []
@@ -908,7 +911,12 @@ class CatalogRegistry:
             and self.frozen_root is not None
         )
         cached_autodoc = None
-        if use_frozen and self.autodoc_enabled:
+        refresh_autodoc = False
+        if (
+            self.serve_mode == ServeMode.HYBRID
+            and self.frozen_root is not None
+            and self.autodoc_enabled
+        ):
             default_mount_id = next(
                 (mount.id for mount in self.mounts if mount.default), self.mounts[0].id
             )
@@ -917,6 +925,11 @@ class CatalogRegistry:
                 repo_root=self.repo_root,
                 frozen_dir=self.frozen_root,
                 mount=default_mount_id,
+            )
+            # Loading the whole shard must not reintroduce rejected API nodes.
+            refresh_autodoc = cached_autodoc is None and (
+                self.autodoc_config is not None
+                or read_autodoc_fingerprint(self.frozen_root) is not None
             )
 
         live_mount_jobs: list[tuple[MountConfig, Path | None]] = []
@@ -945,7 +958,11 @@ class CatalogRegistry:
                     )
                 continue
             shard_frozen = None
-            if use_frozen and self.frozen_root is not None:
+            if (
+                use_frozen
+                and self.frozen_root is not None
+                and not (mount.default and refresh_autodoc)
+            ):
                 candidate = self.frozen_root / "mounts" / mount.id
                 if (candidate / "catalog.json").is_file():
                     shard_frozen = candidate

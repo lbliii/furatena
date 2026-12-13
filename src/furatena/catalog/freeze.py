@@ -17,7 +17,11 @@ from furatena.catalog.assets import (
     write_assets_manifest,
 )
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
-from furatena.catalog.autodoc_cache import autodoc_fingerprint, write_autodoc_fingerprint
+from furatena.catalog.autodoc_cache import (
+    autodoc_fingerprint,
+    read_autodoc_fingerprint,
+    write_autodoc_fingerprint,
+)
 from furatena.catalog.catalog_shards import catalog_shard_path
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.config import load_docs_config
@@ -443,6 +447,11 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
     out_dir = scoped_frozen_dir(base_out_dir, docs_config.identity.to_meta())
     out_dir.mkdir(parents=True, exist_ok=True)
     mounts_path = docs_config.mounts_path or options.app_root / "mounts.yaml"
+    autodoc_fp = (
+        autodoc_fingerprint(options.autodoc_config, repo_root=options.repo_root)
+        if options.autodoc and options.autodoc_config is not None
+        else None
+    )
     index_start = time.perf_counter()
     registry = CatalogRegistry.from_config(
         mounts_path,
@@ -498,6 +507,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         renderer_fingerprint=renderer_fp,
         renderer_changed=renderer_changed,
         full_rebuild=options.full_rebuild,
+        autodoc_changed=read_autodoc_fingerprint(out_dir) != autodoc_fp,
     )
     mounts_to_freeze = [mount.id for mount in registry.mounts if mount_status[mount.id]["dirty"]]
 
@@ -761,11 +771,10 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             operation="freeze_mounts",
         )
 
-    if options.autodoc_config is not None:
-        write_autodoc_fingerprint(
-            out_dir,
-            autodoc_fingerprint(options.autodoc_config, repo_root=options.repo_root),
-        )
+    if autodoc_fp is not None:
+        write_autodoc_fingerprint(out_dir, autodoc_fp)
+    else:
+        (out_dir / "autodoc.fingerprint").unlink(missing_ok=True)
     write_renderer_fingerprint(out_dir, renderer_fp)
     if mounts_to_freeze or not (out_dir / "assets").is_dir():
         _freeze_assets(

@@ -50,6 +50,7 @@ def mount_source_statuses(
     renderer_fingerprint: str,
     renderer_changed: bool,
     full_rebuild: bool = False,
+    autodoc_changed: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Return per-mount source sync state for the next freeze."""
     statuses: dict[str, dict[str, Any]] = {}
@@ -71,6 +72,8 @@ def mount_source_statuses(
             drift_reasons.append("full_rebuild")
         if renderer_changed:
             drift_reasons.append("renderer")
+        if autodoc_changed and mount.default:
+            drift_reasons.append("autodoc")
         if shard is None:
             drift_reasons.append("source_unavailable")
         elif previous is None:

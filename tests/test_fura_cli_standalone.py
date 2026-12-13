@@ -977,7 +977,7 @@ def test_agent_evals_json_reports_golden_path_categories(tmp_path: Path, capsys)
     )
     assert payload["data"]["known_answer_dataset"] == {
         "id": "furatena-known-answers",
-        "version": "1.1.17",
+        "version": "1.1.18",
         "case_count": 8,
         "corpora": ["furatena-dogfood", "access-boundary-fixture"],
         "query_classes": [
@@ -1515,8 +1515,9 @@ def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
             assert release_first.wait(10)
         else:
             second_freezing.set()
-        assert os.environ.get("FURA_BASE_PATH") == ("/chirp" if options.app_root == first else None)
-        assert os.environ["FURA_BASE_URL"] == f"https://{options.app_root.name}.example"
+        assert os.environ.get("FURA_BASE_PATH") == ("/first" if options.app_root == first else None)
+        prefix = "/first" if options.app_root == first else ""
+        assert os.environ["FURA_BASE_URL"] == f"https://{options.app_root.name}.example{prefix}"
         return real_freeze(options)
 
     monkeypatch.setattr(freeze, "freeze_catalog", observe_freeze)
@@ -1530,7 +1531,9 @@ def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
             "--base-url",
             f"https://{root.name}.example",
         ]
-        if root == second:
+        if root == first:
+            args.extend(["--base-path", "/first"])
+        else:
             args.extend(["--base-path", ""])
             second_requested.set()
         main(args)
@@ -1548,7 +1551,7 @@ def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
         second_job.result(timeout=30)
 
     assert not overlapped
-    for root, prefix in ((first, "/chirp"), (second, "")):
+    for root, prefix in ((first, "/first"), (second, "")):
         manifest = json.loads(
             (root / "public" / "export.manifest.json").read_text(encoding="utf-8")
         )

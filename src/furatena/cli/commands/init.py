@@ -96,8 +96,20 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
                   - name: Prove free-threading
                     run: uv run python -c 'import sys; assert not sys._is_gil_enabled()'
                   - run: uv run fura check --content-only --warnings-as-errors
-                  - run: uv run fura freeze
-                  - run: uv run fura export --base-path ""
+                  - name: Export for GitHub Pages
+                    env:
+                      FURA_BASE_URL: ${{ vars.FURA_BASE_URL }}
+                    run: |
+                      if [[ -z "$FURA_BASE_URL" ]]; then
+                        host="${GITHUB_REPOSITORY_OWNER,,}.github.io"
+                        repo="${GITHUB_REPOSITORY#*/}"
+                        export FURA_BASE_URL="https://$host"
+                        if [[ "${repo,,}" != "$host" ]]; then
+                          export FURA_BASE_URL="$FURA_BASE_URL/$repo"
+                        fi
+                      fi
+                      uv run fura freeze
+                      uv run fura export
                   - uses: actions/upload-pages-artifact@v3
                     with:
                       path: public
@@ -126,8 +138,12 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             ```bash
             PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
             PYTHON_GIL=0 uv run fura freeze
-            PYTHON_GIL=0 uv run fura export --base-path ""
+            PYTHON_GIL=0 uv run fura export --base-url https://example.org/manual
             ```
+
+            Replace `https://example.org/manual` with your public URL, including any
+            project path. The workflow derives it from the GitHub Pages repository.
+            For a custom domain, set the `FURA_BASE_URL` repository variable.
 
             The deployable site is written to `public/`; `frozen/` contains the portable
             catalog and agent sidecars.
