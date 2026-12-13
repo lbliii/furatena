@@ -47,6 +47,9 @@ input = true
 </div>
 
 {% block host_docs_mobile_nav %}{% end %}
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% block host_gilded_footer %}{% end %}
+{% end %}
 {% end %}
 {% end %}
 </div>

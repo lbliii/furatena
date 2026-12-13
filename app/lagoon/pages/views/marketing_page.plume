@@ -102,7 +102,6 @@ input = true
   </div>
 </div>
 </article>
-{% block host_gilded_footer %}{% end %}
 {% else %}
 <div class="chirp-theme-page">
 {% call marketing_container() %}

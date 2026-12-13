@@ -26,6 +26,9 @@
 </div>
 
 {% include "partials/docs_mobile_nav.html" %}
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% include "partials/gilded_footer.html" %}
+{% end %}
 {% end %}
 {% end %}
 </div>

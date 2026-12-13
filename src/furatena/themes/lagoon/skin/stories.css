@@ -1189,11 +1189,11 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
   font: inherit;
   text-transform: uppercase;
 }
-#page-root .gilded :is(#gilded-kit, #gilded-design) {
+#page-root .gilded #gilded-kit {
   width: min(680px, 94%);
   overflow: auto;
 }
-#page-root .gilded #gilded-design {
+#page-root .gilded #design {
   h3 {
     margin-top: 24px;
   }
@@ -1272,5 +1272,114 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
   pre code {
     white-space: inherit;
     overflow-wrap: anywhere;
+  }
+}
+
+#page-root .gilded {
+  .styles a {
+    font-size: 13px;
+    color: var(--accent);
+    margin-left: auto;
+  }
+  #design:not(:target),
+  .lagoon-home:has(+ #design:target) {
+    display: none;
+  }
+  #design {
+    position: relative;
+    padding: 76px 0;
+    scroll-margin-top: var(--bar-height);
+    &::before {
+      top: 48px;
+      right: 0;
+      left: auto;
+      height: 210px;
+      transform: rotate(180deg);
+    }
+    .looks {
+      margin-block: 44px 64px;
+    }
+    .looks i {
+      height: clamp(80px, 14vw, 200px);
+    }
+    .lead {
+      font-size: 19px;
+      max-width: 54ch;
+    }
+    .inventory {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      gap: 66px 12%;
+      align-items: start;
+    }
+    h2 {
+      font-size: 26px;
+      letter-spacing: -0.045em;
+      margin: 0 0 13px;
+    }
+    .frame {
+      margin: 0;
+      min-height: 275px;
+    }
+    .chips {
+      margin: 0;
+    }
+    [data-sample][hidden] {
+      display: none;
+    }
+    @media (max-width: 960px) {
+      .inventory {
+        gap: 44px 6%;
+      }
+    }
+    @media (max-width: 760px) {
+      padding: 42px 0;
+      &::before {
+        display: none;
+      }
+      h1 {
+        font-size: 41px;
+      }
+      .inventory {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 22px;
+      }
+      h2 {
+        margin-top: 20px;
+      }
+      .looks {
+        margin-block: 30px;
+      }
+    }
+  }
+}
+#page-root:has(.gilded) {
+  #page-content
+    :is(.chirp-theme-home__hero .chirpui-hero__title, #portal-title, .search-workspace__intro h1) {
+    font: 600 clamp(32px, 4vw, 54px) / 1.08 var(--interface);
+    letter-spacing: -0.052em;
+  }
+  #page-content .chirp-theme-home__hero .chirpui-hero__eyebrow {
+    color: var(--gold);
+    font: 500 11px/1.6 var(--interface);
+    letter-spacing: 0.13em;
+  }
+  #page-content .chirp-theme-home__hero .chirp-theme-button--primary {
+    border: 0;
+    color: var(--strong);
+    background: var(--button);
+  }
+  #page-content .chirp-theme-develop__sample,
+  #page-content .chirp-theme-develop__sample code {
+    background: var(--code);
+    color: #d0f4df;
+  }
+  #page-content .chirp-theme-develop__sample {
+    border-radius: 7px;
+    border-left: 2px solid #ccaa68;
+  }
+  #page-content .lagoon-workspace strong {
+    font: 600 22px/1.25 var(--interface);
+    letter-spacing: -0.035em;
   }
 }

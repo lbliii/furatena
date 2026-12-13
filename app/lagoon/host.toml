@@ -23,6 +23,7 @@
 "error" = "layouts/docs_app.html"
 
 [slots]
+"gilded_design" = "partials/gilded_design.html"
 "gilded_nav" = "partials/gilded_nav.html"
 "gilded_footer" = "partials/gilded_footer.html"
 "retrieval_example" = "partials/retrieval_example.html"
@@ -146,4 +147,7 @@
 "partials/gilded_icons.html" = "gilt_icon"
 
 [imports."partials/retrieval_example"]
+"partials/gilded_icons.html" = "gilt_icon"
+
+[imports."partials/gilded_design"]
 "partials/gilded_icons.html" = "gilt_icon"

@@ -300,10 +300,11 @@
     if (!el) return;
     const dialog = el.closest('dialog');
     if (dialog && event.target.closest('a')) dialog.close();
-    if (el.dataset.state && dialog) {
-      dialog.querySelectorAll('[data-state]').forEach(option =>
+    const design = el.closest('#design');
+    if (el.dataset.state && design) {
+      design.querySelectorAll('[data-state]').forEach(option =>
         option.setAttribute('aria-pressed', String(el === option)));
-      dialog.querySelectorAll('[data-sample]').forEach(sample =>
+      design.querySelectorAll('[data-sample]').forEach(sample =>
         sample.hidden = sample.dataset.sample !== el.dataset.state);
     } else if (el.matches('.nav-search-trigger') && dialog) dialog.close();
     else if (el.dataset.gildedDialog) {

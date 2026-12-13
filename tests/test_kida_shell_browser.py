@@ -396,6 +396,14 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             intro = page.locator("header.valley-intro .art")
+            await page.locator('footer a[href="/#design"]').click()
+            await expect(page.locator("#design")).to_be_visible()
+            await expect(intro).to_be_hidden()
+            await page.locator('[data-state="missed"]').click()
+            await expect(page.locator('[data-sample="missed"]')).to_be_visible()
+            await page.go_back()
+            await expect(page.locator("#design")).to_be_hidden()
+            await expect(intro).to_be_visible()
             await expect(page.locator(".fura-shell-nav .brand-mark")).to_have_css(
                 "background-image", re.compile(r"ridge(-light)?[.]svg")
             )
@@ -517,6 +525,8 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                 assert response and response.ok, path
                 await expect(page.locator(selector).first).to_be_visible()
                 await expect(page.locator(".lagoon-modes")).to_have_count(1)
+                await expect(page.locator("#gilded-links")).to_have_count(1)
+                await expect(page.locator(".valley-footer")).to_have_count(1)
                 for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
                     await page.set_viewport_size({"width": width, "height": 844})
                     quick = page.get_by_role("switch", name="Dark mode")
