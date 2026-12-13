@@ -40,6 +40,7 @@ from furatena.catalog.operation_lease import (
 from furatena.catalog.packaging import (
     PackagingLifecycleError,
     normalize_base_path,
+    prefix_manifest_urls,
     prefix_markdown_links,
     prefix_root_paths,
     prune_stale_files,
@@ -175,25 +176,33 @@ def _content_digest(body: str) -> str:
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def _load_manifest_fingerprints(output_dir: Path) -> dict[str, str]:
+def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str) -> dict[str, str]:
     manifest = read_deployment_manifest(
         output_dir / "export.manifest.json",
         target_hint="static",
     )
-    return manifest.route_fingerprints if manifest is not None else {}
+    # Source fingerprints alone cannot detect a change of deployment location.
+    if (
+        manifest is None
+        or manifest.extensions.get("site_url") != site_url
+        or manifest.extensions.get("base_path") != (base_path or "/")
+    ):
+        return {}
+    return manifest.route_fingerprints
 
 
 def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
-    parts = [renderer_fp, node.slug, node.title, node.description]
+    parts = [renderer_fp, node.slug, node.title, node.description, node.body_md]
+    html_digest = None
     html_ref = getattr(node, "html_path", None)
     if html_ref and frozen_dir is not None:
         for base in (frozen_dir / "mounts" / node.mount / "pages", frozen_dir / "pages"):
             path = base / str(html_ref)
             if path.is_file():
-                stat = path.stat()
-                parts.extend((str(stat.st_mtime_ns), str(stat.st_size)))
+                html_digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 break
-    digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+    parts.append(html_digest or _content_digest(node.body_html))
+    digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
     return digest[:16]
 
 
@@ -218,10 +227,8 @@ def _sidecar_fingerprint(name: str, *, renderer_fp: str, frozen_dir: Path | None
     if frozen_dir is not None:
         path = frozen_dir / name
         if path.is_file():
-            stat = path.stat()
-            return hashlib.sha256(f"{name}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()[
-                :16
-            ]
+            with path.open("rb") as stream:
+                return hashlib.file_digest(stream, "sha256").hexdigest()[:16]
     return hashlib.sha256(f"sidecar|{renderer_fp}|{name}".encode()).hexdigest()[:16]
 
 
@@ -281,11 +288,24 @@ def _catalog_shard_fingerprint(
     )
 
 
+def _export_location(site_url: str | None, base_path: str | None) -> tuple[str, str]:
+    """Use the explicit mount, or infer it from the supplied public URL."""
+    from furatena.catalog.seo import docs_base_url
+
+    url = urlparse(site_url or docs_base_url())
+    if base_path is None:
+        base_path = url.path if site_url else docs_base_path()
+    prefix = normalize_base_path(base_path)
+    return url._replace(path=prefix, params="", query="", fragment="").geturl(), prefix
+
+
 @contextmanager
-def export_urls(*, site_url: str | None, base_path: str) -> Iterator[None]:
+def export_urls(*, site_url: str | None, base_path: str | None) -> Iterator[tuple[str, str]]:
     """Apply one CLI export's URLs throughout its freeze and render phases."""
-    with _EXPORT_LOCK, _export_environment(site_url=site_url, base_path=base_path, static=False):
-        yield
+    with _EXPORT_LOCK:
+        url, prefix = _export_location(site_url, base_path)
+        with _export_environment(site_url=url, base_path=prefix, static=False):
+            yield url, prefix
 
 
 @contextmanager
@@ -406,7 +426,42 @@ def _maybe_skip_existing(
     return _content_digest(target.read_text(encoding="utf-8")) == _content_digest(prepared)
 
 
-def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path) -> None:
+# Packaged theme directories also contain Python modules and server templates.
+_WEB_ASSET_SUFFIXES = frozenset(
+    [
+        ".css",
+        ".js",
+        ".mjs",
+        ".json",
+        ".webmanifest",
+        ".wasm",
+        ".svg",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".ico",
+        ".webp",
+        ".avif",
+        ".woff",
+        ".woff2",
+        ".otf",
+        ".ttf",
+        ".eot",
+        ".mp4",
+        ".webm",
+        ".mp3",
+        ".ogg",
+        ".wav",
+        ".vtt",
+        ".pdf",
+    ]
+)
+
+
+def _copy_static_mount(
+    src_dir: Path, url_prefix: str, output_dir: Path, written_paths: set[Path], base_path: str
+) -> None:
     rel = url_prefix.lstrip("/")
     if not rel:
         return
@@ -415,23 +470,36 @@ def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path) -> None
         return
     dest.mkdir(parents=True, exist_ok=True)
     for path in src_dir.rglob("*"):
-        if not path.is_file():
+        relative = path.relative_to(src_dir)
+        if (
+            path.suffix.lower() not in _WEB_ASSET_SUFFIXES
+            or path.is_symlink()
+            or any(part.startswith(".") or part == "__pycache__" for part in relative.parts)
+            or not path.is_file()
+        ):
             continue
-        target = dest / path.relative_to(src_dir)
+        target = dest / relative
+        written_paths.add(target.relative_to(output_dir))
         target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
+        if path.suffix.lower() == ".webmanifest":
+            # Always start from the source when relocating an incremental export.
+            body = path.read_text(encoding="utf-8")
+            target.write_text(prefix_manifest_urls(body, base_path), encoding="utf-8")
+        elif not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
             shutil.copy2(path, target)
 
 
-def _copy_theme_assets(docs_app: DocsApp, output_dir: Path) -> int:
+def _copy_theme_assets(
+    docs_app: DocsApp, output_dir: Path, written_paths: set[Path], base_path: str
+) -> int:
     count = 0
     for mount in docs_app.theme.static_mounts:
-        _copy_static_mount(mount.directory, mount.url_prefix, output_dir)
+        _copy_static_mount(mount.directory, mount.url_prefix, output_dir, written_paths, base_path)
         count += 1
     if docs_app.theme.legacy_chirp_ui:
         from chirp_ui import static_path
 
-        _copy_static_mount(static_path(), "/static", output_dir)
+        _copy_static_mount(static_path(), "/static", output_dir, written_paths, base_path)
         count += 1
     return count
 
@@ -557,8 +625,7 @@ def _sharded_discovery_routes(docs_app: DocsApp) -> tuple[str, ...]:
 
 
 def _robots_txt(*, site_url: str | None, base_path: str) -> str:
-    _ = base_path
-    origin = (site_url or "http://127.0.0.1:8080").rstrip("/")
+    origin, _ = _export_location(site_url, base_path)
     sitemap = f"{origin}/sitemap.xml"
     return "\n".join(
         (
@@ -656,8 +723,8 @@ def _effective_frozen_dir(docs_app: DocsApp, frozen_dir: Path | None) -> Path | 
 
 async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
     output_dir = options.output_dir.resolve()
-    configured_base_path = docs_base_path() if options.base_path is None else options.base_path
-    base_path = normalize_base_path(configured_base_path)
+    site_url, base_path = _export_location(options.site_url, options.base_path)
+    options = replace(options, site_url=site_url, base_path=base_path)
     frozen_dir = options.frozen_dir
     if frozen_dir is None and docs_app.serve.frozen_dir is not None:
         frozen_dir = docs_app.serve.frozen_dir
@@ -683,7 +750,11 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         skipped_count = 0
         sidecar_count = 0
         written_paths: set[Path] = set()
-        manifest_fps = _load_manifest_fingerprints(output_dir) if options.incremental else {}
+        manifest_fps = (
+            _load_manifest_fingerprints(output_dir, site_url, base_path)
+            if options.incremental
+            else {}
+        )
         from furatena.catalog.renderer_fingerprint import (
             read_renderer_fingerprint,
             renderer_fingerprint,
@@ -965,7 +1036,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     written_paths.add(Path("objects.inv"))
                     sidecar_count += 1
 
-        asset_mounts = _copy_theme_assets(docs_app, output_dir)
+        asset_mounts = _copy_theme_assets(docs_app, output_dir, written_paths, base_path)
         _write_hosting_files(output_dir, site_url=options.site_url, base_path=base_path)
         written_paths.update({Path(".nojekyll"), Path("robots.txt")})
 
@@ -980,6 +1051,19 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
 
         written_paths.add(Path("channels.json"))
         artifact_paths = sorted(str(path) for path in written_paths)
+        channel_payload = channel_manifest(
+            docs_app.catalog,
+            config=docs_app.config,
+            base_url=options.site_url or "",
+            base_path=base_path,
+            mode="static",
+            paths=artifact_paths,
+            fingerprints=route_fps,
+        )
+        write_deployment_manifest(
+            output_dir / "channels.json",
+            DeploymentManifest.from_dict(channel_payload, target_hint="channels"),
+        )
         write_deployment_manifest(
             output_dir / "export.manifest.json",
             DeploymentManifest(
@@ -1006,19 +1090,6 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     "presentation": docs_app.theme.presentation.to_dict(),
                 },
             ),
-        )
-        channel_payload = channel_manifest(
-            docs_app.catalog,
-            config=docs_app.config,
-            base_url=options.site_url or "",
-            base_path=base_path,
-            mode="static",
-            paths=artifact_paths,
-            fingerprints=route_fps,
-        )
-        write_deployment_manifest(
-            output_dir / "channels.json",
-            DeploymentManifest.from_dict(channel_payload, target_hint="channels"),
         )
         from furatena.catalog.visibility_audit import (
             StaticExportVisibilityError,

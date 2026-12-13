@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 from kida.template import Markup
 
 from furatena.catalog.code_blocks import wrap_doc_html
-from furatena.catalog.content_ir import extract_content_ir
+from furatena.catalog.content_ir import extract_content_ir, with_rendered_headings
 from furatena.catalog.context import RenderContext, reset_render_context, set_render_context
 from furatena.catalog.directives.html import rewrite_doc_links
 from furatena.catalog.directives.registry import create_directive_registry
+from furatena.catalog.directives.steps import step_anchors
 from furatena.catalog.models import ContentIR
 from furatena.catalog.patitas_bridge import single_edit_region
 from furatena.catalog.references.context import (
@@ -93,6 +94,10 @@ class DocsRenderer:
 
     def render_document(self, document: Document, *, source: str = "") -> Markup:
         """Render a parsed Patitas document to HTML."""
+        markup, _ = self._render_with_ir(document, source=source)
+        return markup
+
+    def _render_with_ir(self, document: Document, *, source: str) -> tuple[Markup, ContentIR]:
         from patitas.renderers.html import HtmlRenderer
 
         renderer = HtmlRenderer(
@@ -101,9 +106,15 @@ class DocsRenderer:
             directive_registry=self._directive_registry,
             role_registry=self._role_registry,
         )
-        with set_rewrite_table(self.rewrite_table):
+        content_ir = extract_content_ir(document)
+        # Steps can precede a heading with the same name. Preserve the heading
+        # URL and only disambiguate generated step markers.
+        used = {heading.anchor for heading in content_ir.headings}
+        with set_rewrite_table(self.rewrite_table), step_anchors.set(used):
             html = rewrite_doc_links(renderer.render(document))
-        return Markup(wrap_doc_html(html))
+        return Markup(wrap_doc_html(html)), with_rendered_headings(
+            content_ir, renderer.get_headings()
+        )
 
     def render(
         self,
@@ -123,10 +134,9 @@ class DocsRenderer:
         )
         try:
             if document is None:
-                document, content_ir = self.parse(source)
-            else:
-                content_ir = extract_content_ir(document)
-            return self.render_document(document, source=source), content_ir, document
+                document = self._md.parse(source)
+            markup, content_ir = self._render_with_ir(document, source=source)
+            return markup, content_ir, document
         finally:
             reset_reference_context(ref_token)
             reset_render_context(token)

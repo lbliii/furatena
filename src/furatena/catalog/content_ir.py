@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import html
 import re
-from dataclasses import asdict, is_dataclass
+from collections import defaultdict, deque
+from dataclasses import asdict, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from patitas import extract_text
 from patitas.nodes import Directive, Document, FencedCode, Heading, Link, Node, Text
+from patitas.utils.text import slugify
 from patitas.visitor import BaseVisitor
 
 from furatena.catalog.models import (
@@ -19,6 +22,8 @@ from furatena.catalog.models import (
 )
 
 if TYPE_CHECKING:
+    from patitas.renderers.html import HeadingInfo
+
     from furatena.catalog.models import DocNode
     from furatena.catalog.rewrites import RewriteTable
 
@@ -29,6 +34,17 @@ _WHITESPACE_RE = re.compile(r"[\s_]+")
 def slugify_heading(text: str) -> str:
     slug = _SLUGIFY_RE.sub("", text.lower())
     return _WHITESPACE_RE.sub("-", slug).strip("-")
+
+
+def reserve_anchor(base: str, used: set[str]) -> str:
+    """Allocate a page-local fragment, respecting IDs already reserved on this page."""
+    anchor = base
+    suffix = 1
+    while anchor in used:
+        anchor = f"{base}-{suffix}"
+        suffix += 1
+    used.add(anchor)
+    return anchor
 
 
 def _node_line(node: Node) -> int | None:
@@ -69,13 +85,17 @@ class _ContentIRVisitor(BaseVisitor[None]):
 
     def __init__(self) -> None:
         self.headings: list[ContentHeading] = []
+        self._seen: set[str] = set()
         self.links: list[ContentLink] = []
         self.directives: list[ContentDirective] = []
         self.features: set[str] = set()
 
     def visit_heading(self, node: Heading) -> None:
-        text = _inline_text(node)
-        anchor = node.explicit_id or slugify_heading(text)
+        # Parse-only callers have no render result yet. Use Patitas' text
+        # extraction and slug rules, including collisions with explicit IDs.
+        text = extract_text(node)
+        base = node.explicit_id or slugify(text)
+        anchor = reserve_anchor(base, self._seen)
         self.headings.append(
             ContentHeading(
                 level=int(node.level),
@@ -122,11 +142,33 @@ def extract_content_ir(document: Document) -> ContentIR:
     )
 
 
+def with_rendered_headings(content: ContentIR, rendered: list[HeadingInfo]) -> ContentIR:
+    """Keep source locations while taking final IDs from Patitas' render pass."""
+    # Containers can consume or reorder headings. Match by occurrence so a
+    # missing heading cannot shift every subsequent source location.
+    lines: dict[tuple[int, str], deque[int | None]] = defaultdict(deque)
+    for item in content.headings:
+        lines[item.level, item.text].append(item.line)
+    headings = []
+    for heading in rendered:
+        matches = lines[heading.level, heading.text]
+        headings.append(
+            ContentHeading(
+                level=heading.level,
+                text=heading.text,
+                anchor=heading.slug,
+                line=matches.popleft() if matches else None,
+            )
+        )
+    return replace(content, headings=tuple(headings))
+
+
 def content_ir_to_toc(content_ir: ContentIR) -> tuple[TocEntry, ...]:
     """Map Content IR headings to catalog TOC entries."""
     return tuple(
         TocEntry(anchor=heading.anchor, text=heading.text, depth=heading.level)
         for heading in content_ir.headings
+        if heading.anchor
     )
 
 

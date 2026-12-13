@@ -1,0 +1,162 @@
+"""Exercise project hosting through the same starter, freeze and export paths as CI."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from xml.etree import ElementTree
+
+import pytest
+
+from furatena.catalog.artifact_audit import audit_static_artifacts
+from furatena.catalog.packaging import prefix_markdown_links
+from furatena.catalog.sources.scanner import FilesystemScanner
+from furatena.catalog.sources.types import MountSourceConfig
+from furatena.cli.main import run_command
+
+
+def _starter(tmp_path: Path) -> Path:
+    root = tmp_path / "manual"
+    run_command(["init", str(root), "--name", "Manual"])
+    return root
+
+
+def _export(root: Path, *args: str) -> Path:
+    run_command(["--app-root", str(root), "export", *args])
+    return root / "public"
+
+
+def _assert_public_urls(public: Path, base: str, prefix: str) -> None:
+    html = (public / "docs/get-started/index.html").read_text()
+    assert f'rel="canonical" href="{base}/docs/get-started/"' in html
+    assert f'property="og:url" content="{base}/docs/get-started/"' in html
+    assert f'type="text/markdown" href="{base}/docs/get-started.md"' in html
+    assert f'href="{prefix}/docs/guides/"' in html
+    assert f"Sitemap: {base}/sitemap.xml\n" in (public / "robots.txt").read_text()
+    assert json.loads((public / "channels.json").read_text())["base_url"] == base
+    for sitemap in (public / "sitemap.xml", *(public / "sitemaps").glob("*.xml")):
+        urls = ElementTree.parse(sitemap).findall(".//{*}loc")
+        assert urls
+        for loc in urls:
+            assert loc.text and loc.text.startswith(base + "/")
+            path = public / loc.text.removeprefix(base + "/")
+            assert (path / "index.html" if loc.text.endswith("/") else path).is_file()
+
+
+@pytest.mark.parametrize(
+    ("url", "path", "expected"),
+    [
+        ("https://example.org", "", ""),
+        ("https://example.org", "teams/docs/manual/", "/teams/docs/manual"),
+        ("https://example.org/manual/", "/manual", "/manual"),
+        ("https://example.org/manual/", None, "/manual"),
+    ],
+)
+def test_public_urls(tmp_path: Path, url: str, path: str | None, expected: str) -> None:
+    root = _starter(tmp_path)
+    args = ["--base-url", url, "--fresh"]
+    if path is not None:
+        args.extend(["--base-path", path])
+    public = _export(root, *args)
+    _assert_public_urls(public, "https://example.org" + expected, expected)
+
+
+def test_starter_uses_pages_url_and_incremental_relocation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _starter(tmp_path)
+    workflow = (root / ".github/workflows/docs.yml").read_text()
+    assert "GITHUB_REPOSITORY_OWNER" in workflow
+    assert "vars.FURA_BASE_URL" in workflow
+    monkeypatch.delenv("FURA_BASE_PATH", raising=False)
+    monkeypatch.setenv("FURA_BASE_URL", "https://owner.github.io/manual")
+    public = _export(root, "--fresh")
+    _assert_public_urls(public, "https://owner.github.io/manual", "/manual")
+    _export(root, "--incremental", "--base-url", "https://example.org/books/new")
+    _assert_public_urls(public, "https://example.org/books/new", "/books/new")
+    for name in ("search.json", "tools.json", "catalog/api-operations.json"):
+        assert "owner.github.io" not in (public / name).read_text()
+
+
+def test_section_links_preserve_suffix_in_html_and_markdown(tmp_path: Path) -> None:
+    root = _starter(tmp_path)
+    source = root / "content/docs/get-started.md"
+    with source.open("a") as stream:
+        stream.write(
+            "\n[[docs/guides/_index|Guides]] and [[guides/_index.md?mode=a:b#guides|Jump]].\n"
+        )
+    public = _export(root, "--base-url", "https://example.org", "--base-path", "/teams/docs")
+    html = (public / "docs/get-started/index.html").read_text()
+    markdown = (public / "docs/get-started/index.md").read_text()
+    for label, suffix in (("Guides", ""), ("Jump", "?mode=a:b#guides")):
+        url = "/teams/docs/docs/guides/" + suffix
+        assert f'href="{url}"' in html
+        assert f"[{label}]({url})" in markdown
+    assert "/guides/_index" not in html
+    assert 'id="guides"' in (public / "docs/guides/index.html").read_text()
+
+
+def test_incremental_preserves_only_deployable_assets(tmp_path: Path) -> None:
+    root = _starter(tmp_path)
+    manifest_path = Path("branding/site.webmanifest")
+    (root / "theme/assets" / manifest_path).write_text(
+        '{"icons":[{"src":"/docs-theme/branding/favicon.svg"},{"src":"favicon.svg"}]}'
+    )
+    args = ["--base-url", "https://example.org/manual"]
+    public = _export(root, "--fresh", *args)
+    assets = {
+        p.relative_to(public) for p in public.rglob("*") if p.suffix in {".css", ".js", ".woff2"}
+    }
+    assert assets
+    for warm in (False, True):
+        if warm:
+            (public / "docs-theme/local").mkdir(parents=True, exist_ok=True)
+            (public / "docs-theme/local/AGENTS.md").write_text("stale")
+            _export(root, "--incremental", *args)
+        web = json.loads((public / "docs-theme" / manifest_path).read_text())
+        assert [icon["src"] for icon in web["icons"]] == [
+            "/manual/docs-theme/branding/favicon.svg",
+            "favicon.svg",
+        ]
+        manifest = json.loads((public / "export.manifest.json").read_text())
+        files = {p.relative_to(public) for p in public.rglob("*") if p.is_file()}
+        assert assets <= files
+        assert not any(
+            p.suffix in {".py", ".pyc"} or p.name == "AGENTS.md" or "__pycache__" in p.parts
+            for p in files
+        )
+        assert not any(
+            p.suffix == ".html" and p.parts[0] in {"static", "docs-theme"} for p in files
+        )
+        assert set(map(Path, manifest["paths"])) == files - {Path("export.manifest.json")}
+        for artifact in manifest["artifacts"]:
+            assert artifact["bytes"] == (public / artifact["path"]).stat().st_size
+
+
+def test_already_scoped_markdown_and_network_paths() -> None:
+    source = "[Guide](/chirp/docs/guide/?v=1#intro) [Home](/chirp#top) [CDN](//cdn.example/a)"
+    assert prefix_markdown_links(source, "/chirp") == source
+    assert prefix_markdown_links("[Guide](/chirp/docs/guide/)", "/teams/chirp") == (
+        "[Guide](/teams/chirp/docs/guide/)"
+    )
+
+
+def test_audit_detects_escaped_manifest_icon(tmp_path: Path) -> None:
+    (tmp_path / "site.webmanifest").write_text('{"icons":[{"src":"/images/icon.png"}]}')
+    audit = audit_static_artifacts(tmp_path, base_path="/manual", site_url="https://example.org")
+    assert [finding.code for finding in audit.findings] == ["escaped-base-path"]
+
+
+def test_section_aliases_respect_mount_and_exact_routes(tmp_path: Path) -> None:
+    (tmp_path / "page.md").write_text(
+        "[[sdk:guide/_index?lang=en#intro|SDK]] [[guide/_index|Exact]] [[absent/_index|Unknown]]"
+    )
+    scanner = FilesystemScanner(MountSourceConfig())
+    (resolved,) = scanner.resolve_wikilinks(
+        scanner.scan(tmp_path),
+        {"docs/guide": "/docs/guide/", "docs/guide/_index": "/literal/"},
+        federated_slug_urls={"sdk:docs/guide": "/sdk/docs/guide/"},
+    )
+    assert resolved.body.strip() == (
+        "[SDK](/sdk/docs/guide/?lang=en#intro) [Exact](/literal/) [Unknown](/docs/absent/_index/)"
+    )

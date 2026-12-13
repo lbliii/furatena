@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from furatena.catalog.artifact_audit import audit_static_artifacts, main
 
 BASE_PATH = "/furatena"
@@ -112,3 +114,121 @@ def test_module_cli_fails_with_source_and_referrer(tmp_path: Path, capsys) -> No
     stderr = capsys.readouterr().err
     assert "index.html (/furatena/)" in stderr
     assert "/furatena/static/missing.png" in stderr
+
+
+def test_audit_checks_reader_links_in_local_and_sibling_pages(tmp_path: Path) -> None:
+    root = tmp_path / "home"
+    _write_valid_artifact(root)
+    peer = tmp_path / "peer"
+    (peer / "v1.2").mkdir(parents=True)
+    (peer / "v1.2/index.html").write_text('<h2 id="café">Café</h2>')
+    url = "https://example.github.io/peer/v1.2"
+    (root / "index.html").write_text(
+        '<a href="#later">Local</a><h2 id="later">OK</h2><a href="#missing">Broken</a>'
+        '<a href="docs/guide/?q=1#old">Named</a><a href="docs/guide/#gone">Broken</a>'
+        f'<a href="{url}?q=1#caf%C3%A9">Valid</a><a href="{url}#bad">Broken</a>'
+        f'<a href="{url}/missing/">Missing page</a>'
+    )
+    (root / "docs/guide/index.html").write_text('<a name="old"></a>')
+    report = audit_static_artifacts(
+        root, base_path=BASE_PATH, site_url=SITE_URL, sibling_sites={"/peer": peer}
+    )
+    assert {(i.code, i.target) for i in report.findings} == {
+        ("missing-fragment", "#missing"),
+        ("missing-fragment", "docs/guide/#gone"),
+        ("missing-fragment", url + "#bad"),
+        ("missing-target", url + "/missing/"),
+    }
+
+
+def test_sibling_scope_is_explicit_and_navigation_only(tmp_path: Path) -> None:
+    root = tmp_path / "home"
+    _write_valid_artifact(root)
+    peer = tmp_path / "peer"
+    peer.mkdir()
+    (peer / "index.html").write_text('<h2 id="hello">Hello</h2>')
+    url = "https://example.github.io/peer/"
+    (root / "index.html").write_text(f'<a href="{url}#hello">Peer</a>')
+    assert [
+        i.code
+        for i in audit_static_artifacts(root, base_path=BASE_PATH, site_url=SITE_URL).findings
+    ] == ["escaped-base-path"]
+    (root / "index.html").write_text(
+        f'<a href="{url}#hello">Peer</a><img src="{url}image.png">'
+        f'<link rel="canonical" href="{url}"><link rel="stylesheet" href="{url}style.css">'
+        f'<a href="/peer/">Escape</a><a href="{url}peer/">Double</a>'
+        f'<a href="{url}%2e%2e/sneak">Traversal</a>'
+        '<a href="https://example.github.io/peer-extra/">Unknown</a>'
+    )
+    (root / "sitemap.xml").write_text(f"<urlset><url><loc>{url}guide/</loc></url></urlset>")
+    report = audit_static_artifacts(
+        root, base_path=BASE_PATH, site_url=SITE_URL, sibling_sites={"/peer": peer}
+    )
+    assert {(i.code, i.target) for i in report.findings} == {
+        ("escaped-base-path", t)
+        for t in (
+            url,
+            url + "image.png",
+            url + "style.css",
+            url + "guide/",
+            "/peer/",
+            "https://example.github.io/peer-extra/",
+        )
+    } | {("malformed-url", url + "%2e%2e/sneak"), ("repeated-base-path", url + "peer/")}
+
+
+def test_cli_resolves_catalog_links_and_markdown_against_sibling(tmp_path: Path, capsys) -> None:
+    root = tmp_path / "home"
+    _write_valid_artifact(root)
+    peer = tmp_path / "peer"
+    peer.mkdir()
+    (peer / "index.html").write_text('<h2 id="hello">Hello</h2>')
+    url = "https://example.github.io/peer/#hello"
+    (root / "catalog.json").write_text(
+        json.dumps(
+            {
+                "pages": [
+                    {
+                        "url": "/furatena/docs/guide/",
+                        "content": {"links": [{"href": "../../"}, {"href": url}]},
+                    }
+                ]
+            }
+        )
+    )
+    (root / "index.txt").write_text(
+        f'[Peer]({url})\n\n        &gt;&gt;&gt; namespace["render"]({{"name": "World"}})\n'
+    )
+    args = [
+        str(root),
+        "--base-path",
+        BASE_PATH,
+        "--site-url",
+        SITE_URL,
+        "--sibling-site",
+        f"/peer={peer}",
+    ]
+    assert main(args) == 0
+    (peer / "index.html").write_text("<p>Moved</p>")
+    assert main(args) == 1
+    errors = capsys.readouterr().err
+    assert "missing-fragment" in errors and "catalog.json" in errors and "index.txt" in errors
+
+
+@pytest.mark.parametrize(
+    "prefix", ["/", "/furatena", "/furatena/child", "/docs/..", "/two//parts", "other"]
+)
+def test_sibling_roots_cannot_shadow_a_site(tmp_path: Path, prefix: str) -> None:
+    with pytest.raises(ValueError):
+        audit_static_artifacts(
+            tmp_path, base_path=BASE_PATH, site_url=SITE_URL, sibling_sites={prefix: tmp_path}
+        )
+
+
+def test_scheme_relative_urls_do_not_bypass_local_checks(tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text(
+        '<link rel="canonical" href="//example.github.io/furatena/">'
+        '<a href="//example.github.io/furatena/#gone">Same site</a>'
+    )
+    report = audit_static_artifacts(tmp_path, base_path=BASE_PATH, site_url=SITE_URL)
+    assert {item.code for item in report.findings} == {"canonical-origin", "missing-fragment"}

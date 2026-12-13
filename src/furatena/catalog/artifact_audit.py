@@ -6,6 +6,8 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
@@ -75,9 +77,18 @@ class _HTMLReferenceParser(HTMLParser):
         self.source = source
         self.referrer = referrer
         self.references: list[ArtifactReference] = []
+        self.ids: Counter[str] = Counter()
+        self.names: set[str] = set()
+        self.toc: list[tuple[str, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name.lower(): value for name, value in attrs if value is not None}
+        if anchor := values.get("id"):
+            self.ids[anchor] += 1
+        if tag == "a" and values.get("name"):
+            self.names.add(values["name"])
+        if tag == "a" and "data-toc-item" in values:
+            self.toc.append((values.get("href", ""), values["data-toc-item"]))
         rel_tokens = set(values.get("rel", "").lower().split())
         for name, value in values.items():
             if name in _HTML_URL_ATTRS:
@@ -86,6 +97,8 @@ class _HTMLReferenceParser(HTMLParser):
                 kind = (
                     "canonical" if tag == "link" and "canonical" in rel_tokens else f"html:{name}"
                 )
+                if tag == "a" and name == "href" and "data-toc-item" not in values:
+                    kind = "html:anchor"
                 self._append(value, kind=kind)
             elif name == "srcset":
                 for candidate in value.split(","):
@@ -93,6 +106,23 @@ class _HTMLReferenceParser(HTMLParser):
                     self._append(target, kind="html:srcset")
         if tag == "meta" and values.get("property", "").lower() == "og:url":
             self._append(values.get("content", ""), kind="canonical")
+
+    def toc_findings(self) -> list[ArtifactAuditFinding]:
+        """Check both the browser href and the script's target after the page is complete."""
+        findings = []
+        for href, target in self.toc:
+            ref = ArtifactReference(self.source, self.referrer, href, "toc")
+            if not href.startswith("#") or href != target:
+                findings.append(
+                    _finding(ref, "toc-target", "TOC href and data-toc-item must agree")
+                )
+                continue
+            count = self.ids[unquote(href[1:])]
+            if count != 1:
+                findings.append(
+                    _finding(ref, "toc-fragment", f"expected one TOC target, found {count}")
+                )
+        return findings
 
     def _append(self, target: str, *, kind: str) -> None:
         target = target.strip()
@@ -136,11 +166,15 @@ def _walk_json(
     if isinstance(value, dict):
         object_planned = planned or str(value.get("status", "")).lower() == "planned"
         for key, item in value.items():
+            # Content links belong to the page, even in a nested mount catalog.
+            owner = referrer
+            if key == "content" and parent_key == "pages" and isinstance(value.get("url"), str):
+                owner = value["url"]
             references.extend(
                 _walk_json(
                     item,
                     source=source,
-                    referrer=referrer,
+                    referrer=owner,
                     trail=f"{trail}.{key}",
                     parent_key=str(key),
                     planned=object_planned,
@@ -169,7 +203,11 @@ def _walk_json(
         and not target.startswith(("/", "http://", "https://"))
     ):
         kind = "artifact"
-    elif parent_key in _URL_KEYS or parent_key.endswith(("_href", "_url")):
+    elif (
+        parent_key in _URL_KEYS
+        or parent_key.endswith(("_href", "_url"))
+        or (source.suffix == ".webmanifest" and parent_key in {"src", "scope", "action"})
+    ):
         kind = f"json:{trail}"
     else:
         return references
@@ -177,7 +215,14 @@ def _walk_json(
     return references
 
 
-def _references_from_file(path: Path, *, root: Path, base_path: str) -> list[ArtifactReference]:
+def _references_from_file(
+    path: Path,
+    *,
+    root: Path,
+    base_path: str,
+    findings: list[ArtifactAuditFinding],
+    anchors: dict[Path, set[str]],
+) -> list[ArtifactReference]:
     source = path.relative_to(root)
     referrer = _public_referrer(source, base_path=base_path)
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -186,8 +231,11 @@ def _references_from_file(path: Path, *, root: Path, base_path: str) -> list[Art
             return []
         parser = _HTMLReferenceParser(source=source, referrer=referrer)
         parser.feed(text)
+        parser.close()
+        anchors[path] = parser.names.union(parser.ids)
+        findings.extend(parser.toc_findings())
         return parser.references
-    if path.suffix == ".json":
+    if path.suffix in {".json", ".webmanifest"}:
         try:
             payload = json.loads(text)
         except json.JSONDecodeError:
@@ -220,7 +268,8 @@ def _references_from_file(path: Path, *, root: Path, base_path: str) -> list[Art
             if marker in {"```", "~~~"}:
                 fence = None if fence == marker else marker
                 continue
-            if fence is None:
+            # Autodoc text can include Python console examples outside fences.
+            if fence is None and not stripped.startswith((">>> ", "&gt;&gt;&gt; ")):
                 navigable = re.sub(r"`+[^`]*`+", "", line)
                 references.extend(
                     ArtifactReference(source, referrer, match.group("url"), "markdown")
@@ -246,7 +295,8 @@ def _target_file(root: Path, path: str, *, base_path: str) -> Path | None:
             return None
     rel = decoded.lstrip("/")
     candidate = root / rel
-    if not rel or decoded.endswith("/") or not PurePosixPath(rel).suffix:
+    # Published release directories often have dotted names like "v1.2".
+    if not rel or decoded.endswith("/") or not PurePosixPath(rel).suffix or candidate.is_dir():
         candidate /= "index.html"
     return candidate
 
@@ -261,12 +311,30 @@ def _finding(reference: ArtifactReference, code: str, message: str) -> ArtifactA
     )
 
 
+def _navigation(kind: str) -> bool:
+    return kind in {"html:anchor", "markdown"} or (
+        kind.startswith("json:") and ".content.links[" in kind and kind.endswith("].href")
+    )
+
+
+def _has_fragment(path: Path, fragment: str, anchors: dict[Path, set[str]]) -> bool:
+    # A sibling page need not have been crawled in this invocation.
+    if path not in anchors:
+        parser = _HTMLReferenceParser(source=path, referrer="")
+        parser.feed(path.read_text(encoding="utf-8", errors="replace"))
+        parser.close()
+        anchors[path] = parser.names.union(parser.ids)
+    return fragment.lower() == "top" or fragment in anchors[path]
+
+
 def _audit_reference(
     reference: ArtifactReference,
     *,
     root: Path,
     base_path: str,
     site_url: str,
+    sibling_sites: Mapping[str, Path],
+    anchors: dict[Path, set[str]],
 ) -> list[ArtifactAuditFinding]:
     target = reference.target
     if reference.kind == "artifact":
@@ -276,7 +344,9 @@ def _audit_reference(
             if path.is_file()
             else [_finding(reference, "missing-artifact", "artifact does not exist")]
         )
-    if target.startswith(("#", "data:", "mailto:", "tel:", "javascript:")):
+    if target.startswith("#") and reference.kind != "html:anchor":
+        return []
+    if target.startswith(("data:", "mailto:", "tel:", "javascript:")):
         return []
     if any(char.isspace() for char in target) or "\\" in target:
         return [_finding(reference, "malformed-url", "URL contains whitespace or a backslash")]
@@ -286,7 +356,9 @@ def _audit_reference(
         return [_finding(reference, "malformed-url", str(exc))]
     configured = urlsplit(site_url)
     configured_origin = f"{configured.scheme}://{configured.netloc}" if configured.netloc else ""
-    target_origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else ""
+    target_origin = (
+        f"{parsed.scheme or configured.scheme}://{parsed.netloc}" if parsed.netloc else ""
+    )
     requires_canonical_origin = reference.kind in {"canonical", "sitemap"}
     if parsed.scheme and parsed.scheme not in {"http", "https"}:
         return []
@@ -300,7 +372,7 @@ def _audit_reference(
                 )
             ]
         return []
-    if requires_canonical_origin and not parsed.netloc:
+    if requires_canonical_origin and not (parsed.scheme and parsed.netloc):
         return [
             _finding(
                 reference,
@@ -313,6 +385,19 @@ def _audit_reference(
         path = urlsplit(urljoin(reference.referrer, target)).path
     if ".." in PurePosixPath(unquote(path)).parts:
         return [_finding(reference, "malformed-url", "URL contains a parent-directory segment")]
+    sibling = False
+    if (
+        base_path
+        and parsed.netloc
+        and _navigation(reference.kind)
+        and path != base_path
+        and not path.startswith(f"{base_path}/")
+    ):
+        for prefix, directory in sibling_sites.items():
+            if path == prefix or path.startswith(f"{prefix}/"):
+                root, base_path = directory, prefix
+                sibling = True
+                break
     findings: list[ArtifactAuditFinding] = []
     doubled = f"{base_path}{base_path}" if base_path else ""
     if doubled and (path == doubled or path.startswith(f"{doubled}/")):
@@ -334,7 +419,38 @@ def _audit_reference(
                 f"resolved artifact {target_file.relative_to(root)} does not exist",
             )
         )
+    elif (
+        target_file is not None
+        and target_file.suffix == ".html"
+        and parsed.fragment
+        and (reference.kind == "html:anchor" or sibling)
+    ):
+        fragment = unquote(parsed.fragment.partition(":~:")[0])
+        if fragment and not _has_fragment(target_file, fragment, anchors):
+            findings.append(
+                _finding(reference, "missing-fragment", f"no target for #{fragment} in {path}")
+            )
     return findings
+
+
+def _sibling_roots(sites: Mapping[str, Path], base_path: str) -> dict[str, Path]:
+    roots = {}
+    for prefix, root in sites.items():
+        if (
+            not prefix.startswith("/")
+            or any(part in {"", ".", ".."} for part in prefix[1:].split("/"))
+            or any(c.isspace() or c in "?#%\\" for c in prefix)
+        ):
+            raise ValueError(f"expected a sibling base path like /guide, got {prefix!r}")
+        if any(
+            prefix == other or prefix.startswith(other + "/") or other.startswith(prefix + "/")
+            for other in (base_path, *roots)
+        ):
+            raise ValueError(f"overlapping site prefix {prefix!r}")
+        if not root.is_dir():
+            raise ValueError(f"missing sibling site directory: {root}")
+        roots[prefix] = root.resolve()
+    return roots
 
 
 def audit_static_artifacts(
@@ -342,15 +458,26 @@ def audit_static_artifacts(
     *,
     base_path: str,
     site_url: str,
+    sibling_sites: Mapping[str, Path] | None = None,
 ) -> ArtifactAuditReport:
-    """Parse generated artifacts and validate internal/canonical URL contracts."""
+    """Audit published URLs and HTML anchors against local output.
+
+    Map sibling project prefixes to export directories to check same-origin
+    navigation between projects. Without a mapping the audit is single-site.
+    """
     root = output_dir.resolve()
     normalized_base = _normalize_base_path(base_path)
+    siblings = _sibling_roots(sibling_sites or {}, normalized_base)
+    anchors: dict[Path, set[str]] = {}
     references: list[ArtifactReference] = []
-    for path in sorted(root.rglob("*")):
-        if path.is_file() and path.suffix in {".html", ".json", ".txt", ".xml"}:
-            references.extend(_references_from_file(path, root=root, base_path=normalized_base))
     findings: list[ArtifactAuditFinding] = []
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and path.suffix in {".html", ".json", ".txt", ".webmanifest", ".xml"}:
+            references.extend(
+                _references_from_file(
+                    path, root=root, base_path=normalized_base, findings=findings, anchors=anchors
+                )
+            )
     for reference in references:
         findings.extend(
             _audit_reference(
@@ -358,6 +485,8 @@ def audit_static_artifacts(
                 root=root,
                 base_path=normalized_base,
                 site_url=site_url.rstrip("/"),
+                sibling_sites=siblings,
+                anchors=anchors,
             )
         )
     unique = {
@@ -380,12 +509,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("output_dir", type=Path)
     parser.add_argument("--base-path", required=True)
     parser.add_argument("--site-url", required=True)
-    args = parser.parse_args(argv)
-    report = audit_static_artifacts(
-        args.output_dir,
-        base_path=args.base_path,
-        site_url=args.site_url,
+    parser.add_argument(
+        "--sibling-site",
+        action="append",
+        default=[],
+        metavar="/PREFIX=DIRECTORY",
+        help="Check same-origin links to another project against its local export (repeatable).",
     )
+    args = parser.parse_args(argv)
+    siblings: dict[str, Path] = {}
+    for item in args.sibling_site:
+        prefix, _, directory = item.partition("=")
+        if not directory or prefix in siblings:
+            parser.error("expected a unique --sibling-site /PREFIX=DIRECTORY")
+        siblings[prefix] = Path(directory)
+    try:
+        report = audit_static_artifacts(
+            args.output_dir,
+            base_path=args.base_path,
+            site_url=args.site_url,
+            sibling_sites=siblings,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
     if report.ok:
         print(f"Audited {len(report.references)} static artifact references: no URL failures")
         return 0

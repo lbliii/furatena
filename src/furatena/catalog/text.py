@@ -31,11 +31,13 @@ def derive_sections(
     source: str = "",
 ) -> tuple[SectionChunk, ...]:
     """Split a page into heading-bound sections for search and export."""
-    if document is not None and source:
+    from patitas.nodes import Document
+
+    if isinstance(document, Document) and source:
         from furatena.catalog.patitas_bridge import section_texts
 
         chunks: list[SectionChunk] = []
-        for anchor, heading, text in section_texts(document, source=source):  # type: ignore[arg-type]
+        for anchor, heading, text in section_texts(document, source=source, content_ir=content_ir):
             if not text:
                 continue
             chunks.append(

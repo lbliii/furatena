@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from patitas.nodes import Document
 
-    from furatena.catalog.models import DocNode
+    from furatena.catalog.models import ContentIR, DocNode
 
 
 def split_frontmatter(source: str) -> tuple[dict[str, Any], str]:
@@ -146,6 +146,7 @@ def section_texts(
     document: Document,
     *,
     source: str = "",
+    content_ir: ContentIR | None = None,
     max_level: int = 4,
     max_chars: int = 4000,
 ) -> list[tuple[str, str, str]]:
@@ -153,7 +154,18 @@ def section_texts(
     from patitas import extract_text
     from patitas.nodes import Block, Heading
 
-    from furatena.catalog.content_ir import slugify_heading
+    from furatena.catalog.content_ir import extract_content_ir
+
+    # Section links must use the same IDs as the TOC, including disambiguated
+    # duplicates. Nested headings can also consume IDs in the document.
+    ir = content_ir if content_ir is not None else extract_content_ir(document)
+    anchors = {(h.line, h.level, h.text.strip()): h.anchor for h in ir.headings}
+    # A persisted heading can outlive its source coordinates. Only use a
+    # title-based fallback when it names a single target at that level.
+    unique: dict[tuple[int, str], str] = {}
+    for heading in ir.headings:
+        key = (heading.level, heading.text.strip())
+        unique[key] = "" if key in unique else heading.anchor
 
     sections: list[tuple[str, str, str]] = []
     current_anchor = ""
@@ -175,9 +187,12 @@ def section_texts(
         if isinstance(block, Heading):
             flush()
             current_heading = extract_text(block, source=source).strip()
-            current_anchor = block.explicit_id or slugify_heading(current_heading)
+            current_anchor = anchors.get(
+                (block.location.lineno, block.level, current_heading),
+                unique.get((block.level, current_heading), ""),
+            )
             current_blocks = []
-            if block.level > max_level:
+            if not current_anchor or block.level > max_level:
                 current_heading = ""
                 current_anchor = ""
             continue
