@@ -924,12 +924,12 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:20`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42` |
 | `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2137`, `furatena/cli/commands/serve.py:47` |
-| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1778`, `furatena/catalog/route_registrars.py:1797`, `furatena/catalog/static_export.py:150`, `furatena/catalog/static_export.py:296`, `furatena/catalog/static_export.py:304` |
+| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1834`, `furatena/catalog/route_registrars.py:1853`, `furatena/catalog/static_export.py:150`, `furatena/catalog/static_export.py:296`, `furatena/catalog/static_export.py:304` |
 | `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:24`, `furatena/catalog/static_export.py:154`, `furatena/catalog/static_export.py:295`, `furatena/catalog/static_export.py:302`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:65`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
 | `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:49` |
 | `FURA_CONTENT_REPOSITORY` | read | '' | `furatena/catalog/operational_status.py:150`, `furatena/cli/commands/serve.py:80` |
-| `FURA_CONTENT_RESTART_AFTER_PROMOTION` | read | '1' | `furatena/catalog/route_registrars.py:164` |
+| `FURA_CONTENT_RESTART_AFTER_PROMOTION` | read | '1' | `furatena/catalog/route_registrars.py:165` |
 | `FURA_CONTENT_STATE_ROOT` | read | '/data/furatena' | `furatena/catalog/build_identity.py:18`, `furatena/cli/commands/content.py:124` |
 | `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:71`, `furatena/catalog/docs_app.py:323` |
 | `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:288` |
@@ -957,10 +957,11 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:294` |
 | `FURA_STATIC` | read, write | None | `furatena/catalog/static_export.py:299`, `furatena/catalog/static_export.py:308` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
-| `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:542` |
-| `FURA_STUDIO_REVIEW_REPOSITORY` | read | '' | `furatena/catalog/author_review.py:541` |
-| `FURA_STUDIO_REVIEW_TOKEN` | read | '' | `furatena/catalog/author_review.py:544` |
-| `FURA_STUDIO_REVIEW_TRANSPORT` | read | '' | `furatena/catalog/author_review.py:543` |
+| `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:548` |
+| `FURA_STUDIO_REVIEW_REPOSITORY` | read | '' | `furatena/catalog/author_review.py:547` |
+| `FURA_STUDIO_REVIEW_TOKEN` | read | '' | `furatena/catalog/author_review.py:550` |
+| `FURA_STUDIO_REVIEW_TRANSPORT` | read | '' | `furatena/catalog/author_review.py:549` |
+| `FURA_TEAM_DB` | read | '' | `furatena/catalog/route_registrars.py:311` |
 | `FURA_TELEMETRY` | read | 'none' | `furatena/catalog/observability.py:142` |
 | `FURA_WORKERS` | read, write | '', None | `furatena/catalog/workers.py:20`, `furatena/cli/commands/freeze.py:26`, `furatena/cli/commands/serve.py:55` |
 

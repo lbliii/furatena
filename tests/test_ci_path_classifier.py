@@ -70,6 +70,7 @@ def selected(paths: list[str]) -> set[str]:
         ("app/theme/layouts/docs_app.html", ALL_LANES - {"coverage", "release"}),
         ("content/furatena/docs/about/roadmap.md", ALL_LANES - {"coverage", "release"}),
         ("src/furatena/catalog/access.py", ALL_LANES),
+        ("src/furatena/catalog/team_store.py", ALL_LANES),
         (".github/workflows/any-new-job.yml", ALL_LANES),
         ("uv.lock", ALL_LANES),
         ("tests/support.py", ALL_LANES),

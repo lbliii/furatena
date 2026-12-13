@@ -39,16 +39,27 @@ if [ "$(id -u)" -eq 0 ]; then
     exit 78
   fi
   mkdir -p "$CONTENT_STATE_ROOT"
-  ownership_marker="$CONTENT_STATE_ROOT/.furatena-runtime-owner-v1"
-  if [ -L "$ownership_marker" ]; then
-    echo "Furatena startup failed: the volume ownership marker cannot be a symbolic link." >&2
-    exit 78
-  fi
-  chown "$RUNTIME_UID:$RUNTIME_GID" "$CONTENT_STATE_ROOT"
-  if [ ! -e "$ownership_marker" ]; then
-    chown -R -h "$RUNTIME_UID:$RUNTIME_GID" "$CONTENT_STATE_ROOT"
-    : > "$ownership_marker"
-    chown "$RUNTIME_UID:$RUNTIME_GID" "$ownership_marker"
+  if [ -n "${FURA_TEAM_DB:-}" ] && [ -z "${FURA_CONTENT_REPOSITORY:-}" ]; then
+    # A reader with private workspaces only needs this directory. Never change
+    # permissions recursively on an existing customer volume for team signup.
+    team_root="$CONTENT_STATE_ROOT/private-teams"
+    if [ "$FURA_TEAM_DB" != "$team_root/workspaces.sqlite" ] || [ -L "$team_root" ]; then
+      echo "Furatena startup failed: use a real private-teams directory with workspaces.sqlite on the mounted volume." >&2
+      exit 78
+    fi
+    install -d -m 0700 -o "$RUNTIME_UID" -g "$RUNTIME_GID" "$team_root"
+  else
+    ownership_marker="$CONTENT_STATE_ROOT/.furatena-runtime-owner-v1"
+    if [ -L "$ownership_marker" ]; then
+      echo "Furatena startup failed: the volume ownership marker cannot be a symbolic link." >&2
+      exit 78
+    fi
+    chown "$RUNTIME_UID:$RUNTIME_GID" "$CONTENT_STATE_ROOT"
+    if [ ! -e "$ownership_marker" ]; then
+      chown -R -h "$RUNTIME_UID:$RUNTIME_GID" "$CONTENT_STATE_ROOT"
+      : > "$ownership_marker"
+      chown "$RUNTIME_UID:$RUNTIME_GID" "$ownership_marker"
+    fi
   fi
   privilege_drop="$(command -v gosu || true)"
   if [ -z "$privilege_drop" ]; then
