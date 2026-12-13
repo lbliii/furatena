@@ -361,7 +361,9 @@ ci-contract:
 	$(UV_RUN) fura docs-reference \
 		--output content/furatena/docs/reference/generated-cli-config.md --check
 	$(UV_RUN) fura docs-quality
+	$(PYTEST) tests/test_fura_cli_standalone.py -k "api_diff or openapi"
 	$(PYTEST) \
+		tests/test_author_store.py \
 		tests/test_author_authorization.py \
 		tests/test_author_truth.py \
 		tests/test_edition_projection.py \
