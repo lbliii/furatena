@@ -51,21 +51,22 @@ def _newest_mtime(paths: tuple[Path, ...]) -> float:
     return newest
 
 
-def renderer_is_stale(docs_root: Path, frozen_dir: Path, *, theme_id: str = "chirp") -> bool:
+def renderer_is_stale(
+    docs_root: Path, frozen_dir: Path, *, theme_id: str = "chirp", config_path: Path | None = None
+) -> bool:
     """True when live renderer differs from the frozen export."""
     from furatena.catalog.config import load_docs_config
-    from furatena.catalog.theme_pack import load_theme_pack
+    from furatena.catalog.presentation_pack import resolve_presentation
 
-    docs_yaml = docs_root / "docs.yaml"
+    docs_yaml = config_path or docs_root / "docs.yaml"
     skin_pack_root = None
+    presentation_digest = None
     if docs_yaml.is_file():
         docs = load_docs_config(docs_yaml)
         theme_id = docs.theme.id
-        if docs.theme.use:
-            try:
-                skin_pack_root = load_theme_pack(docs.theme.use).root
-            except LookupError, TypeError, ValueError:
-                skin_pack_root = None
+        presentation = resolve_presentation(docs)
+        skin_pack_root = presentation.skin.root if presentation.skin is not None else None
+        presentation_digest = presentation.record.content_digest
 
     stored = read_renderer_fingerprint(frozen_dir)
     if stored is None:
@@ -76,6 +77,7 @@ def renderer_is_stale(docs_root: Path, frozen_dir: Path, *, theme_id: str = "chi
         docs_root,
         theme_id=theme_id,
         skin_pack_root=skin_pack_root,
+        presentation_digest=presentation_digest,
     )
 
 

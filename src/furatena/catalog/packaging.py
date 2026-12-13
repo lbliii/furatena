@@ -12,6 +12,7 @@ from furatena.catalog.lifecycle import check_lifecycle_sources
 _ROOT_PATH_ATTRS = (
     "href",
     "src",
+    "poster",
     "action",
     "content",
     "hx-get",
@@ -133,6 +134,15 @@ def prefix_root_paths(text: str, base_path: str) -> str:
             return match.group(0)
         return f"{match.group(1)}{normalized}{url}{match.group(3)}"
 
+    def srcset_repl(match: re.Match[str]) -> str:
+        def scope_url(token: re.Match[str]) -> str:
+            return token[0] if _already_scoped(token[0], normalized) else normalized + token[0]
+
+        attrs, quote, value = match.groups()
+        urls = re.sub(r"(?<!\S)/(?!/)[^\s,]+", scope_url, value)
+        return attrs + quote + urls + quote
+
+    text = re.sub(r"""(\s(?:imagesrcset|srcset)\s*=\s*)(["'])([^"']+)\2""", srcset_repl, text)
     text = _ROOT_PATH_RE.sub(html_repl, text)
     return _JSON_URL_RE.sub(json_repl, text)
 

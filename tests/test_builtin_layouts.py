@@ -372,7 +372,8 @@ def test_bare_documentation_scripts_are_served_and_exported(tmp_path: Path) -> N
     out = tmp_path / "script-export"
     export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
     for url, response in scripts.items():
-        assert (out / url.lstrip("/")).read_text() == response.text
+        assert "?v=" in url
+        assert (out / url.partition("?")[0].lstrip("/")).read_text() == response.text
 
 
 def test_ambient_ui_package_cannot_change_live_or_exported_site(

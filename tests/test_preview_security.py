@@ -159,7 +159,13 @@ def test_review_auth_covers_html_machine_routes_and_assets(
     client = TestClient(docs.create_app())
 
     async def verify() -> None:
-        for path in ("/", "/catalog.json", "/llms.txt", "/docs-theme/branding/favicon.svg"):
+        for path in (
+            "/",
+            "/catalog.json",
+            "/llms.txt",
+            "/docs-assets/release.json",
+            "/docs-theme/branding/favicon.svg",
+        ):
             denied = await client.get(path)
             assert denied.status == 401
             assert denied.header("WWW-Authenticate") is not None
