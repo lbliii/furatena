@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from patitas.directives.contracts import DirectiveContract
@@ -20,6 +20,18 @@ if TYPE_CHECKING:
     from patitas.location import SourceLocation
     from patitas.nodes import Block
     from patitas.stringbuilder import StringBuilder
+
+RESPONSIVE_COLUMNS = ("1-2", "1-2-3")
+
+
+def card_columns(value: str) -> str:
+    """Retain declared breakpoints. Use the historical default for auto or invalid input."""
+    if value in RESPONSIVE_COLUMNS or (
+        value.isascii() and value.isdigit() and not value.startswith("0")
+    ):
+        return value
+    return "2"
+
 
 CARDS_CONTRACT = DirectiveContract(requires_children=("card",), allows_children=("card",))
 CARD_CONTRACT = DirectiveContract(requires_parent=("cards",))
@@ -57,12 +69,11 @@ class CardsHandler:
         location: SourceLocation,
     ) -> Directive[Any]:
         require_group_items(name, children)
-        cols = options.columns if options.columns.isdigit() else "2"
         return Directive(
             location=location,
             name=name,
             title=title,
-            options=replace(options, columns=cols),
+            options=options,
             children=tuple(children),
         )
 
@@ -71,7 +82,7 @@ class CardsHandler:
         sb.append(
             render_directive(
                 "card_grid",
-                cols=opts.columns,
+                cols=card_columns(opts.columns),
                 gap=GAP_CHIRPUI.get(opts.gap, "md"),
                 body=trusted_renderer_html(rendered_children),
                 extra_class=opts.class_ or "",

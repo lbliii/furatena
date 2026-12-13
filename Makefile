@@ -27,7 +27,8 @@ CORE_COVERAGE_TESTS = \
 BROWSER_TESTS = \
 	tests/test_author_sse_browser.py \
 	tests/test_kida_shell_browser.py \
-	tests/test_mcp_catalog_search_app_browser.py
+	tests/test_mcp_catalog_search_app_browser.py \
+	tests/test_reader_parity.py
 BROWSER_RESULTS ?= browser-results
 PDF_PROOF_RESULTS ?= pdf-proof
 
@@ -359,6 +360,7 @@ ci-fast: format-check hygiene plume-check
 		tests/stewards
 
 ci-contract:
+	$(PYTEST) -m "not browser" tests/test_reader_parity.py
 	$(UV_RUN) fura check
 	$(UV_RUN) fura docs-reference \
 		--output content/furatena/docs/reference/generated-cli-config.md --check

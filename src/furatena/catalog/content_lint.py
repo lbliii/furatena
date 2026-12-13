@@ -48,6 +48,7 @@ def lint_directive_contracts(
     has_backlinks: bool | None = None,
 ) -> tuple[list[str], list[str]]:
     """Validate directive nesting against handler contracts."""
+    from furatena.catalog.directives.cards import card_columns
     from furatena.catalog.directives.child_cards import ChildCardsOptions
 
     errors: list[str] = []
@@ -97,6 +98,17 @@ def lint_directive_contracts(
                                 source,
                                 line,
                                 f"child-cards :fields: {block.options.fields!r} must include title and can also include description and icon.",
+                            )
+                        )
+                if block.name in {"cards", "child-cards"}:
+                    columns = getattr(block.options, "columns", "auto")
+                    if columns != "auto" and card_columns(columns) != columns:
+                        warnings.append(
+                            _message(
+                                source,
+                                line,
+                                f"{block.name} columns {columns!r} is unsupported. "
+                                "Use auto, a positive integer, 1-2 or 1-2-3.",
                             )
                         )
                 if contract is not None:

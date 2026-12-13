@@ -53,6 +53,10 @@ Catalog graph, views, and dual IR.
 :::{/cards}
 ```
 
+Use `:columns: 1-2` for one column on phones and two from 40rem.
+With `:columns: 1-2-3`, a third column appears from 64rem.
+Both options work with `cards` and `child-cards`.
+
 ## Tabs
 
 ````markdown

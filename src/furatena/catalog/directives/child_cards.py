@@ -9,6 +9,7 @@ from patitas.directives.options import StyledOptions
 from patitas.nodes import Directive
 
 from furatena.catalog.context import child_stubs, get_render_context
+from furatena.catalog.directives.cards import card_columns
 from furatena.catalog.directives.html import GAP_CHIRPUI
 from furatena.catalog.directives.icons import render_icon_html
 from furatena.catalog.directives.kida_render import render_directive
@@ -67,7 +68,6 @@ class ChildCardsHandler:
             sb.append(_empty("No child pages found"))
             return
 
-        cols = opts.columns if opts.columns.isdigit() else "2"
         fields = {name.strip() for name in opts.fields.split(",")}
         cards = [
             {
@@ -82,7 +82,7 @@ class ChildCardsHandler:
         sb.append(
             render_directive(
                 "child_cards",
-                cols=cols,
+                cols=card_columns(opts.columns),
                 gap=GAP_CHIRPUI.get(opts.gap, "md"),
                 extra_class=opts.class_ or "",
                 cards=cards,
