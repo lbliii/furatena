@@ -481,3 +481,40 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
             await expect(page.locator("html")).to_have_attribute("data-theme", "light")
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_lagoon_static_code_copy() -> None:
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page()
+            await page.set_content("""
+                <body data-fura-static="true">
+                  <div id="page-root">
+                    <div class="lagoon-modes"></div>
+                    <article class="docs-content">
+                      <pre><code class="language-bash">fura check &amp;&amp; echo ok</code></pre>
+                      <pre><code>Plain text</code></pre>
+                      <pre><code class="language-mermaid">graph TD</code></pre>
+                      <div class="code-block-wrapper"><pre><code>Wrapped</code></pre></div>
+                    </article>
+                  </div>
+                </body>""")
+            await page.evaluate("""() => {
+                window.FuraDocsUtils = {copyToClipboard: async text => { window.copied = text; }};
+            }""")
+            await page.add_script_tag(path=REPO / "src/furatena/themes/lagoon/js/docs-enhance.js")
+            controls = page.locator("[data-fura-copy-code]")
+            await expect(controls).to_have_count(2)
+            await page.evaluate("FuraDocs.enhance.enhance(document.getElementById('page-root'))")
+            await expect(controls).to_have_count(2)
+            await expect(page.locator(".code-language")).to_have_text("BASH")
+            await expect(page.locator(".code-block-wrapper .language-mermaid")).to_have_count(0)
+            await expect(page.locator(".code-block-wrapper .code-block-wrapper")).to_have_count(0)
+            await controls.first.click()
+            await expect(controls.first).to_have_accessible_name("Code copied!")
+            assert await page.evaluate("window.copied") == "fura check && echo ok"
+        finally:
+            await browser.close()
