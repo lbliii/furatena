@@ -364,6 +364,8 @@ ci-contract:
 	$(PYTEST) tests/test_fura_cli_standalone.py -k "api_diff or openapi"
 	$(PYTEST) \
 		tests/test_author_store.py \
+		tests/test_author_review.py \
+		tests/test_team_store.py \
 		tests/test_author_authorization.py \
 		tests/test_author_truth.py \
 		tests/test_edition_projection.py \

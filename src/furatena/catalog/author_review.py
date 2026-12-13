@@ -225,8 +225,14 @@ class MemoryReviewTransport:
                         *current.submitters,
                         (submission.source_revision, submission.actor),
                     ),
-                    approvals=current.approvals,
-                    invalidated_revisions=invalidated,
+                    # A reverted digest starts a new review round. It must not
+                    # resurrect either the old token or a prior approval.
+                    approvals=tuple(
+                        pair for pair in current.approvals if pair[0] != submission.source_revision
+                    ),
+                    invalidated_revisions=tuple(
+                        rev for rev in invalidated if rev != submission.source_revision
+                    ),
                 )
                 self._open[key] = updated
                 self._by_number[updated.pull_number] = updated

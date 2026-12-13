@@ -201,3 +201,14 @@ def test_railway_runbook_checks_bulk_artifact_integrity() -> None:
         "/llms-full.txt",
     ):
         assert path in verifier
+
+
+def test_team_only_bootstrap_limits_ownership_to_the_private_directory() -> None:
+    start = (REPO / "scripts/railway-start.sh").read_text()
+    branch = start.split('if [ -n "${FURA_TEAM_DB:-}" ]', 1)[1].split("  else\n", 1)[0]
+    assert '[ -z "${FURA_CONTENT_REPOSITORY:-}" ]' in branch
+    assert '[ -L "$team_root" ]' in branch
+    assert '"$team_root/workspaces.sqlite"' in branch
+    assert 'install -d -m 0700 -o "$RUNTIME_UID" -g "$RUNTIME_GID" "$team_root"' in branch
+    assert "chown -R" not in branch
+    assert start.index("install -d -m 0700") < start.index('exec "$privilege_drop"')
