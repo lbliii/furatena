@@ -6,6 +6,15 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.3.0] — 2026-12-13
+
+### Changed
+
+- Documentation teams can verify a published edit in HTML, Markdown, search and the catalog and find individual projects in the stack guide. ([#346](https://github.com/lbliii/furatena/issues/346))
+- Furatena now uses Chirp 0.14, Kida 0.15 and Pounce 0.11, and builds Lagoon layouts with the published Plume 0.1.0 package. ([#667](https://github.com/lbliii/furatena/issues/667))
+- Live and static sites now version local browser assets together with their dependencies. Open readers pick up new releases automatically, while editors get a prompt that protects unsaved changes. ([#740](https://github.com/lbliii/furatena/issues/740))
+
+
 ## [0.2.1] — 2026-12-13
 
 **Custom theme migration required.** If you use `furatena[legacy-ui]`, switch to
