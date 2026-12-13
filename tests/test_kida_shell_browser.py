@@ -448,6 +448,9 @@ async def test_gilded_home_report_and_navigation() -> None:
                 assert bounds and 0 <= bounds["x"] <= 960 - bounds["width"], label
                 await page.mouse.move(0, 400)
             await page.get_by_role("button", name="Use cases").click()
+            # WebKit can focus the main landmark before dispatching the link click.
+            await page.locator("#main").focus()
+            await expect(page.locator("#gilded-links .drop:visible")).to_be_visible()
             await page.locator('#gilded-links a[href="/use-cases/api-changes/"]').click()
             await expect(page.locator(".story-case h1")).to_contain_text("Catch a breaking change")
             await page.get_by_role("tab", name="After").click()

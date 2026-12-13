@@ -276,6 +276,9 @@
   }
 
   function dismissNav(event) {
+    // WebKit focuses the main landmark between pressing a link and sending
+    // its click. Hiding the link at that point sends the click to the page.
+    if (event.type === 'focusin' && event.target.id === 'main') return;
     const nav = document.querySelector('#gilded-links');
     if (!nav) return;
     const toggle = document.querySelector('[aria-controls="gilded-links"]');
