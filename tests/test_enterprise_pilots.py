@@ -295,6 +295,8 @@ def test_bengal_release_pins_are_exact_and_isolated(tmp_path: Path) -> None:
     pinned = release.load_pins(release.HERE / "pins.json")
     release.prepare(tmp_path, pinned)
     app = yaml.safe_load((tmp_path / "mounts.yaml").read_text())
+    views = yaml.safe_load((tmp_path / "docs.yaml").read_text())["views"]
+    assert views["home"] == views["doc"]
     landing, *libraries = app["mounts"]
     assert landing["default"] and not any(m["default"] for m in libraries)
     assert {m["id"]: m["source"]["ref"] for m in libraries} == pinned
