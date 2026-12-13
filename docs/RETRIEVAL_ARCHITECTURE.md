@@ -59,7 +59,16 @@ Coverage describes the eligible search space, not the quality of an answer.
 Use public names for scopes. A collection grants no access.
 
 The [Bengal walkthrough](AGENT_WORKFLOWS.md#search-the-bengal-libraries)
-uses real Git sources. The [remote contract test](../tests/test_remote_shards.py)
+uses real Git sources. A [release candidate](AGENT_WORKFLOWS.md#verify-a-bengal-release)
+pins each library independently, freezes the catalog, then removes its Git
+cache before reading. For each test query the gate compares ordered reader
+links with API URLs, checks the API and in-process MCP node order and coverage,
+verifies the source refs and opens the first result with a matching passage.
+A failed check blocks the new directory from replacing a working reader.
+The manifest digest identifies the tested artifact. It does not prove who
+published it.
+
+The [remote contract test](../tests/test_remote_shards.py)
 publishes test artifacts in memory and uses a test verifier. This pilot
 covers live search. Static exports keep their existing indexes. A signed
 cross-request receipt for later fetches, automatic promotion, and managed
