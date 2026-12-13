@@ -924,7 +924,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:20`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42` |
 | `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2145`, `furatena/cli/commands/serve.py:47` |
-| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1919`, `furatena/catalog/route_registrars.py:1938`, `furatena/catalog/static_export.py:150`, `furatena/catalog/static_export.py:296`, `furatena/catalog/static_export.py:304` |
+| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1931`, `furatena/catalog/route_registrars.py:1950`, `furatena/catalog/static_export.py:150`, `furatena/catalog/static_export.py:296`, `furatena/catalog/static_export.py:304` |
 | `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:24`, `furatena/catalog/static_export.py:154`, `furatena/catalog/static_export.py:295`, `furatena/catalog/static_export.py:302`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:65`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
 | `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:49` |
@@ -935,6 +935,8 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:289` |
 | `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:108` |
 | `FURA_FROZEN_DIR` | read | '' | `furatena/cli/commands/export.py:50`, `furatena/cli/commands/serve.py:76` |
+| `FURA_GITHUB_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:156` |
+| `FURA_GITHUB_CLIENT_SECRET` | read | '' | `furatena/catalog/signin_provider.py:157` |
 | `FURA_HTMX_PREVIEW` | read | '' | `furatena/catalog/vendor_paths.py:47` |
 | `FURA_IMAGE_CHANNEL` | read | 'development' | `furatena/catalog/build_identity.py:74` |
 | `FURA_IMAGE_DIGEST` | read | '', 'unknown' | `furatena/catalog/build_identity.py:75`, `furatena/catalog/content_deployment.py:311`, `furatena/catalog/content_deployment.py:564`, `furatena/catalog/content_deployment.py:676`, `furatena/catalog/content_refresh.py:513`, `furatena/catalog/operational_status.py:168` |
@@ -942,6 +944,13 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:305` |
 | `FURA_LANG` | read | '' | `furatena/catalog/i18n.py:112` |
 | `FURA_MODE` | write | None | `furatena/cli/commands/serve.py:41`, `furatena/cli/commands/serve.py:43`, `furatena/cli/commands/serve.py:45` |
+| `FURA_OIDC_AUTHORIZE_URL` | read | '' | `furatena/catalog/signin_provider.py:159` |
+| `FURA_OIDC_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:162` |
+| `FURA_OIDC_CLIENT_SECRET` | read | '' | `furatena/catalog/signin_provider.py:163` |
+| `FURA_OIDC_GROUP` | read | '' | `furatena/catalog/signin_provider.py:164` |
+| `FURA_OIDC_ISSUER` | read | '' | `furatena/catalog/signin_provider.py:158` |
+| `FURA_OIDC_JWKS_URL` | read | '' | `furatena/catalog/signin_provider.py:161` |
+| `FURA_OIDC_TOKEN_URL` | read | '' | `furatena/catalog/signin_provider.py:160` |
 | `FURA_OPERATION_LEASE_SECONDS` | read | '3600' | `furatena/catalog/operation_lease.py:221` |
 | `FURA_OPERATION_LOCK_TIMEOUT` | read | '30' | `furatena/catalog/operation_lease.py:216` |
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
@@ -955,6 +964,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_RELOAD_SRC` | read | '' | `furatena/catalog/dev_banner.py:132`, `furatena/catalog/dev_reload.py:177` |
 | `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:322` |
 | `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:295` |
+| `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:339`, `furatena/catalog/signin_provider.py:154` |
 | `FURA_STATIC` | read, write | None | `furatena/catalog/static_export.py:299`, `furatena/catalog/static_export.py:308` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:548` |

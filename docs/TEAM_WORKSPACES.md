@@ -2,12 +2,12 @@
 
 This opt-in backend lets a customer create an independent workspace, invite
 collaborators, edit private text and approve a specific revision. It serves
-JSON for a future client. There is no email delivery, password reset or browser
-login form. A workspace does not grant access to the operator's catalog,
+JSON for a future client. The browser entry point is optional. Email delivery and
+account key recovery are unavailable. A workspace does not grant access to the operator's catalog,
 local Studio, previews, publication, MCP or another customer's workspace.
 Team drafts never enter the reader graph, search, static output or PDF.
 
-See [contributor access](CONTRIBUTOR_ACCESS.md) for proposed GitHub sign-in,
+See [contributor access](CONTRIBUTOR_ACCESS.md) for GitHub sign-in,
 company SSO and mixed public and private workspaces.
 
 ## Deploy on a single host
@@ -43,13 +43,79 @@ This beta retains accounts, events and document history until operator-managed
 removal. It offers no automated customer erasure, multi-host coordination,
 real-time cursor sync, billing or recovery guarantee.
 
-## First session
+## Browser sign-in
+
+A frozen reader can offer GitHub and one enterprise OpenID Connect issuer.
+Configure only the intended service. Keep the public Bengal reader, pull
+request previews and static builds free of credentials. The account host
+must use HTTPS and a dedicated origin with trusted content. Untrusted HTML
+or scripts on the same origin can act with the visitor's session.
+
+1. Configure the persistent team database above. Back it up before rollout.
+   The first startup adds identity and session tables to the existing
+   schema. Existing account keys and team memberships stay independent.
+2. Set `FURA_SIGNIN_ORIGIN` to the exact public HTTPS origin with no trailing
+   slash. The host header must match. Use separate clients for each environment.
+3. For GitHub, register an OAuth app with a single exact callback at
+   `/_fura/v1/signin/github/callback` under that origin. Set
+   `FURA_GITHUB_CLIENT_ID` and `FURA_GITHUB_CLIENT_SECRET` in service variables.
+   No email, organization or repository scopes are requested. The code flow
+   uses PKCE. Furatena reads the numeric user ID, then discards the access
+   token. The username is only a display label.
+4. For work sign-in, register `/_fura/v1/signin/work/callback`. Set
+   `FURA_OIDC_ISSUER`, `FURA_OIDC_AUTHORIZE_URL`, `FURA_OIDC_TOKEN_URL`,
+   `FURA_OIDC_JWKS_URL`, `FURA_OIDC_CLIENT_ID`, `FURA_OIDC_CLIENT_SECRET`
+   and `FURA_OIDC_GROUP`. Pin all URLs to trusted HTTPS endpoints. Use
+   an issuer dedicated to the organization. The provider must support
+   authorization code with S256 PKCE, client secret in the token request
+   body, and RS256 ID tokens with a key ID, single audience, nonce,
+   expiration, issue time, subject and a groups array containing the
+   required group under the openid scope. Verify the group is controlled
+   by the organization. Personal Google accounts are insufficient.
+5. Open `/_fura/v1/signin` on the account host. Verify a private draft,
+   sign out and check another account cannot open it. Test an expired
+   callback and a user outside the permitted work group. Remove the origin
+   setting and redeploy to turn off browser access. Revoke affected sessions
+   before re-enabling a disabled provider.
+
+Each first sign-in creates a draft workspace. Work accounts can invite other members who can read its entire draft history. GitHub contributors
+can create, list, read and revise their own drafts. They cannot invite
+others or grant themselves shared team access. A public contribution still
+uses the upstream repository's pull request process. Drafts do not change
+the published catalog, redirects, search, agent results or exports.
+
+From a fresh GitHub session choose **Connect work account** within five
+minutes and authenticate with the organization's issuer. Linking records
+a shared profile and switches into the work context. The two identities
+keep different account IDs, roles and workspaces. A conflict stops linking.
+Signing in separately creates an independent profile. There is no automatic
+email matching, profile merger or conversion from an account key.
+
+### Browser session API
+
+The browser uses a Secure, HttpOnly, SameSite=Lax host cookie. Each
+authorization attempt uses a browser-bound, single-use state valid for
+five minutes. Sessions expire in 30 minutes. A fresh session requires
+provider authentication. Directory changes are evaluated at the next
+sign-in. Workspace removal takes effect on the next workspace request.
+Immediate directory revocation, SCIM, hosted private readers, automated
+pull requests and publication remain outside this pilot.
+
+For a same-origin browser client, send a JSON POST to
+`/_fura/v1/signin/{action}` with the action fields below. The origin must
+match exactly. GitHub allows me, documents, create, read, save, history
+and version. A work login additionally supports invitations, member
+management, events, submission and review within its issuer. Transfer,
+key rotation, passwordless key login and signup are unavailable through
+this session. Logout redirects to sign-in. Browser errors are HTML with
+the corresponding HTTP status. The bearer API below remains independent.
+
+## First session with an account key
 
 Send a JSON object with `Content-Type: application/json` over HTTPS to
 `POST /_fura/v1/team/{action}`. Replace the action with a name below.
 Successful responses wrap fields under `data`. Keep keys and invitations
-out of URLs, logs, source control and shared browser storage. No cookies are
-used. Do not retry signup automatically.
+out of URLs, logs, source control and shared browser storage. The bearer API does not use cookies. Do not retry signup automatically.
 
 1. Call `signup` with `{"name":"Writer","workspace_name":"Guides"}`. Every
    signup creates a new account and a new private workspace. The server chooses

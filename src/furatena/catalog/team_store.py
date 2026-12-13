@@ -23,6 +23,15 @@ CREATE TABLE IF NOT EXISTS sessions(
     token BLOB PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts, expires INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
 CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sign_in_identity(
+ issuer TEXT NOT NULL, subject TEXT NOT NULL, actor TEXT UNIQUE REFERENCES accounts,
+ profile TEXT NOT NULL, home TEXT UNIQUE REFERENCES workspaces,
+ PRIMARY KEY(issuer,subject), UNIQUE(profile,issuer));
+CREATE TABLE IF NOT EXISTS browser_sessions(
+ token BLOB PRIMARY KEY, realm TEXT NOT NULL, created INTEGER NOT NULL,
+ account TEXT NOT NULL REFERENCES accounts, expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS browser_sessions_expiry ON browser_sessions(expires);
+CREATE INDEX IF NOT EXISTS browser_sessions_account ON browser_sessions(account);
 CREATE TABLE IF NOT EXISTS members(
     workspace TEXT REFERENCES workspaces, account TEXT REFERENCES accounts,
     role TEXT NOT NULL CHECK(role IN ('owner','editor','reviewer','reader')),
@@ -136,6 +145,11 @@ class TeamStore:
         return db
 
     def execute(self, action: str, token: str, data: dict[str, Any]) -> dict[str, Any]:
+        return self._execute(action, token, data, browser=False)
+
+    def _execute(
+        self, action: str, token: str, data: dict[str, Any], *, browser: bool
+    ) -> dict[str, Any]:
         fields = _FIELDS.get(action)
         if fields is None:
             raise TeamError(404, "Choose a supported workspace action.")
@@ -167,7 +181,7 @@ class TeamStore:
                 if count > limit:
                     raise TeamError(429, "Workspace requests are limited. Retry later.")
                 db.execute("BEGIN IMMEDIATE")
-            result = _Request(db, now, action, data).run(token)
+            result = _Request(db, now, action, data).run(token, browser=browser)
             db.commit()
             return result
 
@@ -200,7 +214,7 @@ class _Request:
         self.db.execute("INSERT INTO sessions VALUES(?,?,?)", (_digest(token), self.actor, expires))
         return {"account_id": self.actor, "session": token, "expires": expires}
 
-    def run(self, token: str) -> dict[str, Any]:
+    def run(self, token: str, *, browser: bool) -> dict[str, Any]:
         db = self.db
         if self.action == "signup":
             self.actor, self.space = _id(), _id()
@@ -222,12 +236,22 @@ class _Request:
             ).fetchone()
         else:
             account = db.execute(
-                "SELECT account FROM sessions WHERE token=? AND expires>?",
+                "SELECT account FROM browser_sessions WHERE token=? AND expires>?"
+                if browser
+                else "SELECT account FROM sessions WHERE token=? AND expires>?",
                 (_digest(token), self.now),
             ).fetchone()
         if not account:
             raise TeamError(401, "Sign in with a valid account key and use your current session.")
         self.actor = account[0]
+        if self.action == "logout":
+            db.execute(
+                "DELETE FROM browser_sessions WHERE token=?"
+                if browser
+                else "DELETE FROM sessions WHERE token=?",
+                (_digest(token),),
+            )
+            return {}
         bucket = self.now // 60
         category = "account/" + self.actor
         db.execute("DELETE FROM limits WHERE bucket<? AND category LIKE 'account/%'", (bucket,))
@@ -245,9 +269,6 @@ class _Request:
             raise TeamError(429, "Wait a minute before sending more workspace requests.")
         if self.action == "login":
             return self._session()
-        if self.action == "logout":
-            db.execute("DELETE FROM sessions WHERE token=?", (_digest(token),))
-            return {}
         if self.action == "rotate":
             key = secrets.token_urlsafe(32)
             db.execute("UPDATE accounts SET key_hash=? WHERE id=?", (_digest(key), self.actor))
@@ -281,6 +302,17 @@ class _Request:
         if not invite:
             raise TeamError(404, "Ask for a new invitation.")
         self.space = invite["workspace"]
+        required = self.db.execute(
+            "SELECT issuer FROM sign_in_identity WHERE home=?", (self.space,)
+        ).fetchone()
+        bound = self.db.execute(
+            """SELECT issuer FROM sign_in_identity WHERE actor=?""",
+            (self.actor,),
+        ).fetchone()
+        if (required or bound) and (
+            not required or not bound or required["issuer"] != bound["issuer"]
+        ):
+            raise TeamError(403, "Use an account from the invited workspace's sign-in provider.")
         if self.db.execute(
             "SELECT 1 FROM members WHERE workspace=? AND account=?", (self.space, self.actor)
         ).fetchone():

@@ -336,6 +336,18 @@ def register_public_routes(docs: Any, app: App) -> None:
             )
             team_store = None
 
+        if team_store is not None and os.environ.get("FURA_SIGNIN_ORIGIN"):
+            from dataclasses import replace
+
+            from furatena.catalog.signin_provider import providers
+            from furatena.catalog.signin_routes import register_signin
+            from furatena.catalog.signin_store import SignIn
+
+            configured = providers()
+            if configured:
+                register_signin(app, SignIn(team_store, configured))
+                self.render_context = replace(self.render_context, signin_enabled=True)
+
         @app.route("/_fura/v1/team/{action}", methods=["POST"], referenced=True)
         async def team_action(request: Request, action: str):
             if (
