@@ -1619,7 +1619,7 @@ async def test_studio_review_without_script_preserves_editor(
     browser: Browser, htmx4_author_server: tuple[str, Path]
 ) -> None:
     base_url, path = htmx4_author_server
-    context = await browser.new_context(java_script_enabled=False)
+    context = await browser.new_context(java_script_enabled=False, reduced_motion="reduce")
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
