@@ -593,6 +593,7 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
             await page.keyboard.press("Escape")
             await page.get_by_role("link", name="Your spaces").click()
             await expect(page.locator("#portal-title")).to_have_text("Your spaces")
+            await expect(page.locator("#portal-title")).to_have_css("color", "rgb(255, 253, 247)")
             await expect(page.locator("[data-reader-resume]")).to_have_attribute(
                 "href", "/docs/reference/glossary/"
             )
