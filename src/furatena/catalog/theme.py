@@ -43,6 +43,14 @@ class DocsTheme:
     view_templates: tuple[tuple[str, str], ...]
     legacy_chirp_ui: bool = False
 
+    @property
+    def web_mounts(self) -> tuple[ThemeAssets, ...]:
+        if not self.legacy_chirp_ui:
+            return self.static_mounts
+        from chirp_ui import static_path
+
+        return (*self.static_mounts, ThemeAssets("/static", Path(static_path())))
+
     @classmethod
     def from_docs_config(
         cls,

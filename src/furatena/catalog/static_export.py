@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from furatena.catalog.docs_app import DocsApp
 
 from furatena.catalog.access import AccessPermission, AccessSubject
+from furatena.catalog.assets import RELEASE_PATH
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
 from furatena.catalog.catalog_shards import catalog_shard_path, catalog_shard_url
 from furatena.catalog.channel_manifest import channel_manifest
@@ -372,17 +373,15 @@ def _default_content_type(url_path: str) -> str:
     }.get(suffix, "application/octet-stream")
 
 
-def _finalize_static_html(body: str, base_path: str) -> str:
+def _finalize_static_html(
+    body: str, base_path: str, search_script: str = "/docs-theme/local/js/fura-static-search.js"
+) -> str:
     body = prefix_root_paths(body, base_path)
     if "data-fura-static" not in body:
         body = body.replace("<body", '<body data-fura-static="true"', 1)
     prefix = normalize_base_path(base_path)
     search_url = f"{prefix}/search.json" if prefix else "/search.json"
-    script_src = (
-        f"{prefix}/docs-theme/local/js/fura-static-search.js"
-        if prefix
-        else "/docs-theme/local/js/fura-static-search.js"
-    )
+    script_src = prefix + search_script
     inject = (
         f"<script>window.FURA_STATIC={{basePath:{json.dumps(prefix)},"
         f"searchUrl:{json.dumps(search_url)}}};</script>\n"
@@ -399,9 +398,10 @@ def _prepare_body(
     content_type: str,
     base_path: str,
     rel: Path,
+    search_script: str,
 ) -> str:
     if "html" in content_type:
-        return _finalize_static_html(body, base_path)
+        return _finalize_static_html(body, base_path, search_script)
     if "json" in content_type:
         return prefix_root_paths(body, base_path)
     if ("text/plain" in content_type and rel.suffix == ".txt") or "text/markdown" in content_type:
@@ -416,11 +416,14 @@ def _write_response(
     body: str,
     content_type: str,
     base_path: str,
+    search_script: str = "/docs-theme/local/js/fura-static-search.js",
 ) -> Path:
     rel = url_path_to_output_file(url_path)
     target = output_dir / rel
     target.parent.mkdir(parents=True, exist_ok=True)
-    prepared = _prepare_body(body, content_type=content_type, base_path=base_path, rel=rel)
+    prepared = _prepare_body(
+        body, content_type=content_type, base_path=base_path, rel=rel, search_script=search_script
+    )
     target.write_text(prepared, encoding="utf-8")
     return target
 
@@ -432,6 +435,7 @@ def _maybe_skip_existing(
     body: str,
     content_type: str,
     base_path: str,
+    search_script: str = "/docs-theme/local/js/fura-static-search.js",
     incremental: bool,
 ) -> bool:
     if not incremental:
@@ -440,100 +444,34 @@ def _maybe_skip_existing(
     target = output_dir / rel
     if not target.is_file():
         return False
-    prepared = _prepare_body(body, content_type=content_type, base_path=base_path, rel=rel)
+    prepared = _prepare_body(
+        body, content_type=content_type, base_path=base_path, rel=rel, search_script=search_script
+    )
     return target.read_bytes() == prepared.encode("utf-8")
-
-
-# Packaged theme directories also contain Python modules and server templates.
-_WEB_ASSET_SUFFIXES = frozenset(
-    [
-        ".css",
-        ".js",
-        ".mjs",
-        ".json",
-        ".webmanifest",
-        ".wasm",
-        ".svg",
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".gif",
-        ".ico",
-        ".webp",
-        ".avif",
-        ".woff",
-        ".woff2",
-        ".otf",
-        ".ttf",
-        ".eot",
-        ".mp4",
-        ".webm",
-        ".mp3",
-        ".ogg",
-        ".wav",
-        ".vtt",
-        ".pdf",
-    ]
-)
-
-
-def _copy_static_mount(
-    src_dir: Path,
-    url_prefix: str,
-    output_dir: Path,
-    written_paths: set[Path],
-    base_path: str,
-    *,
-    export_file: str | None = None,
-) -> None:
-    rel = url_prefix.lstrip("/")
-    if not rel:
-        return
-    dest = output_dir / rel
-    if not src_dir.is_dir():
-        return
-    dest.mkdir(parents=True, exist_ok=True)
-    candidates = (src_dir / export_file,) if export_file else src_dir.rglob("*")
-    for path in candidates:
-        relative = path.relative_to(src_dir)
-        if (
-            path.suffix.lower() not in _WEB_ASSET_SUFFIXES
-            or path.is_symlink()
-            or any(part.startswith(".") or part == "__pycache__" for part in relative.parts)
-            or not path.is_file()
-        ):
-            continue
-        target = dest / relative
-        written_paths.add(target.relative_to(output_dir))
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if path.suffix.lower() == ".webmanifest":
-            # Always start from the source when relocating an incremental export.
-            body = path.read_text(encoding="utf-8")
-            target.write_text(prefix_manifest_urls(body, base_path), encoding="utf-8")
-        elif not target.is_file() or _file_fingerprint(path) != _file_fingerprint(target):
-            shutil.copy2(path, target)
 
 
 def _copy_theme_assets(
     docs_app: DocsApp, output_dir: Path, written_paths: set[Path], base_path: str
 ) -> int:
-    count = 0
-    for mount in docs_app.theme.static_mounts:
-        _copy_static_mount(
-            mount.directory,
-            mount.url_prefix,
-            output_dir,
-            written_paths,
-            base_path,
-            export_file=mount.export_file,
-        )
-        count += 1
-    if docs_app.theme.legacy_chirp_ui:
-        from chirp_ui import static_path
-
-        _copy_static_mount(static_path(), "/static", output_dir, written_paths, base_path)
-        count += 1
-    return count
+    release = docs_app.asset_release
+    for url, source in release.files.items():
+        relative = Path(url.lstrip("/"))
+        target = output_dir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        written_paths.add(relative)
+        prepared = release.transformed.get(url)
+        if source.suffix.lower() == ".webmanifest":
+            text = prepared if prepared is not None else source.read_text(encoding="utf-8")
+            target.write_text(prefix_manifest_urls(text, base_path), encoding="utf-8")
+        elif prepared is not None:
+            target.write_text(prepared, encoding="utf-8")
+        elif not target.is_file() or _file_fingerprint(source) != _file_fingerprint(target):
+            shutil.copy2(source, target)
+    marker = Path(RELEASE_PATH.lstrip("/"))
+    (output_dir / marker).parent.mkdir(parents=True, exist_ok=True)
+    (output_dir / marker).write_text(release.marker, encoding="utf-8")
+    written_paths.add(marker)
+    return len(docs_app.theme.web_mounts)
 
 
 def _copy_frozen_sidecar(
@@ -818,7 +756,10 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         async with single_worker_lifespan(client.app):
             for url_path in _collect_routes(docs_app, options):
                 fp = _route_fingerprint(
-                    docs_app, url_path, renderer_fp=renderer_fp, frozen_dir=frozen_dir
+                    docs_app,
+                    url_path,
+                    renderer_fp=f"{renderer_fp}:{docs_app.asset_release.identity}",
+                    frozen_dir=frozen_dir,
                 )
                 route_fps[url_path] = fp
                 rel = url_path_to_output_file(url_path)
@@ -843,6 +784,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     output_dir,
                     url_path,
                     body=response.text,
+                    search_script=docs_app.asset_release.url(
+                        "/docs-theme/local/js/fura-static-search.js"
+                    ),
                     content_type=content_type,
                     base_path=base_path,
                     incremental=options.incremental,
@@ -854,6 +798,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     output_dir,
                     url_path,
                     body=response.text,
+                    search_script=docs_app.asset_release.url(
+                        "/docs-theme/local/js/fura-static-search.js"
+                    ),
                     content_type=content_type,
                     base_path=base_path,
                 )

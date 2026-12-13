@@ -47,6 +47,7 @@ from furatena.catalog.access import (
     evaluate_author_access,
 )
 from furatena.catalog.application_roots import ApplicationRoots
+from furatena.catalog.assets import AssetRelease
 from furatena.catalog.author_review import AuthorReviewService, author_review_from_environment
 from furatena.catalog.author_store import AuthorMutationStore, FilesystemAuthorMutationStore
 from furatena.catalog.author_truth import (
@@ -60,7 +61,10 @@ from furatena.catalog.author_truth import (
     build_author_truth_surface,
 )
 from furatena.catalog.channel_manifest import channel_manifest
-from furatena.catalog.conditional_response import ConditionalResponseMiddleware
+from furatena.catalog.conditional_response import (
+    AssetResponseMiddleware,
+    ConditionalResponseMiddleware,
+)
 from furatena.catalog.config import DocsConfig, load_docs_config
 from furatena.catalog.csp import GoogleFontsCSPMiddleware
 from furatena.catalog.deployment_profiles import deployment_profiles_manifest
@@ -158,9 +162,6 @@ class _CatalogReadSnapshotMiddleware:
         self._catalog.refresh_if_stale()
         with self._catalog.read_snapshot():
             return await next(request)
-
-
-_IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
 
 
 def _accept_quality(accept: str, media_type: str) -> tuple[float, int]:
@@ -340,26 +341,6 @@ def _active_form_proof() -> str:
         return ""
 
 
-def _static_cache_control(url_prefix: str, mode: ServeMode) -> str:
-    """Cache-Control for docs theme static mounts."""
-    if url_prefix.startswith("/docs-assets") or url_prefix == "/docs-vendor":
-        return _IMMUTABLE_CACHE
-    # Unlike the bundled CSS, these URLs survive a new deployment. Reuse a
-    # cached body only after validating its ETag against the current release.
-    if mode == ServeMode.PREVIEW and url_prefix.startswith("/docs-theme/"):
-        return "public, no-cache"
-    if url_prefix == "/docs-theme/branding" or url_prefix.startswith("/docs-theme/js"):
-        return "public, max-age=86400"
-    if url_prefix in (
-        "/docs-theme/local",
-        "/docs-theme/tokens",
-        "/docs-theme/fonts",
-        "/docs-theme/generated",
-    ):
-        return "public, max-age=300"
-    return "public, max-age=3600"
-
-
 _AUTHOR_REVIEW_UNSET = object()
 
 
@@ -447,6 +428,8 @@ class DocsApp:
             platform_root=self.roots.platform,
             state_root=self.roots.state / "theme",
         )
+        self._asset_lock = RLock()
+        self.asset_release = self._build_asset_release()
         self.views = ViewRegistry(
             config,
             presentation_views=dict(self.theme.view_templates),
@@ -518,6 +501,21 @@ class DocsApp:
         runtime = getattr(app, "_runtime_state", None)
         return getattr(runtime, "kida_env", None)
 
+    def _build_asset_release(self) -> AssetRelease:
+        return AssetRelease(
+            self.theme,
+            self.htmx_preview_version or HTMX2_VERSION,
+            self.config.framework_templates_dir,
+            watch=self.serve.auto_reload,
+        )
+
+    def _current_assets(self, path: str) -> AssetRelease:
+        if self.serve.auto_reload and self.asset_release.changed(path):
+            with self._asset_lock:
+                if self.asset_release.changed(path):
+                    self.asset_release = self._build_asset_release()
+        return self.asset_release
+
     def _build_app(self) -> App:
         component_dirs = tuple(
             str(path) for path in (*self.theme.template_roots, self.config.framework_templates_dir)
@@ -555,6 +553,8 @@ class DocsApp:
             workers=_server_workers(),
         )
         app = App(app_config)
+        app.add_middleware(AssetResponseMiddleware(self._current_assets), priority=-1)
+        app.template_global("fura_asset_release")(lambda: self.asset_release.identity)
         if self.theme.legacy_chirp_ui:
             from chirp.ext.chirp_ui import use_chirp_ui
 
@@ -644,7 +644,7 @@ class DocsApp:
                 StaticFiles(
                     directory=str(assets.directory),
                     prefix=assets.url_prefix,
-                    cache_control=_static_cache_control(assets.url_prefix, self.serve.mode),
+                    cache_control="public, no-cache",
                 )
             )
         app.add_middleware(GoogleFontsCSPMiddleware())

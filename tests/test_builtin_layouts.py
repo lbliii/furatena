@@ -372,14 +372,13 @@ def test_bare_documentation_scripts_are_served_and_exported(tmp_path: Path) -> N
     out = tmp_path / "script-export"
     export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
     for url, response in scripts.items():
-        assert (out / url.lstrip("/")).read_text() == response.text
+        assert "?v=" in url
+        assert (out / url.partition("?")[0].lstrip("/")).read_text() == response.text
 
 
 def test_installed_legacy_library_supports_sparse_theme_imports_and_static_assets(
     tmp_path: Path,
 ) -> None:
-    import chirp_ui
-
     app_root, config = _write_site(tmp_path)
     shadow = app_root / "templates" / "components" / "doc_breadcrumbs.html"
     shadow.parent.mkdir(parents=True)
@@ -402,9 +401,8 @@ def test_installed_legacy_library_supports_sparse_theme_imports_and_static_asset
     export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
     assert "Legacy site" in (out / "doc/index.html").read_text()
     assert "/handbook/static/chirpui.css" in (out / "doc/index.html").read_text()
-    assert (out / "static/chirpui.css").read_bytes() == (
-        chirp_ui.static_path() / "chirpui.css"
-    ).read_bytes()
+    assert (out / "static/chirpui.css").read_bytes() == sheet.body_bytes
+    assert "?v=" in sheet.text
 
 
 def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) -> None:

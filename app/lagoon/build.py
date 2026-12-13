@@ -30,6 +30,7 @@ GLOBALS = (
     "csrf_field",
     "fura_htmx4_preview",
     "fura_htmx_assets",
+    "fura_asset_release",
     "build_toc_tree",
     "search_hit_url",
     "search_hit_heading",

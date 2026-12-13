@@ -1,12 +1,21 @@
-"""Theme asset bundling — one CSS request instead of dozens of @imports."""
+"""Bundle theme CSS and fingerprint the published browser asset graph."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
 import re
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import quote, unquote
+
+from furatena.catalog.vendor_paths import HTMX2_VERSION
+
+if TYPE_CHECKING:
+    from furatena.catalog.theme import DocsTheme
+
 
 _IMPORT_RE = re.compile(
     r"@import\s+url\(['\"]?([^'\")]+)['\"]?\)\s*;?",
@@ -47,6 +56,17 @@ def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]:
     return out, digest
 
 
+def _same_bytes(source: Path, target: Path) -> bool:
+    """A restored checkout can have older timestamps than the cached copy."""
+    if not target.is_file() or source.stat().st_size != target.stat().st_size:
+        return False
+    with source.open("rb") as left, target.open("rb") as right:
+        return (
+            hashlib.file_digest(left, "sha256").digest()
+            == hashlib.file_digest(right, "sha256").digest()
+        )
+
+
 def copy_tree_files(src: Path, dest: Path, *, names: tuple[str, ...] | None = None) -> None:
     """Copy selected files from *src* into *dest* (flat, no subdirs)."""
     if not src.is_dir():
@@ -58,7 +78,7 @@ def copy_tree_files(src: Path, dest: Path, *, names: tuple[str, ...] | None = No
         if names is not None and path.name not in names:
             continue
         target = dest / path.name
-        if not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
+        if not _same_bytes(path, target):
             shutil.copy2(path, target)
 
 
@@ -71,7 +91,7 @@ def copy_fonts(fonts_dir: Path, dest: Path) -> None:
         if path.is_file():
             target = dest / path.relative_to(fonts_dir)
             target.parent.mkdir(parents=True, exist_ok=True)
-            if not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
+            if not _same_bytes(path, target):
                 shutil.copy2(path, target)
 
 
@@ -104,3 +124,233 @@ def load_assets_manifest(frozen_dir: Path) -> dict | None:
         return None
     raw = json.loads(path.read_text(encoding="utf-8"))
     return raw if isinstance(raw, dict) else None
+
+
+# Packaged theme directories also contain Python modules and server templates.
+WEB_ASSET_SUFFIXES = frozenset(
+    [
+        ".css",
+        ".js",
+        ".mjs",
+        ".json",
+        ".webmanifest",
+        ".wasm",
+        ".svg",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".ico",
+        ".webp",
+        ".avif",
+        ".woff",
+        ".woff2",
+        ".otf",
+        ".ttf",
+        ".eot",
+        ".mp4",
+        ".webm",
+        ".mp3",
+        ".ogg",
+        ".wav",
+        ".vtt",
+        ".pdf",
+    ]
+)
+
+
+RELEASE_PATH = "/docs-assets/release.json"
+
+# Rewrite references to deployed files only. Keep links outside the asset mounts
+# (including private media routes), inline data, examples and CDN assets intact.
+_CSS_LINK = re.compile(
+    r"""(?P<start>\burl\(\s*|@import\s+(?=['"]))(?P<q>['"]?)(?P<url>[^'")\s]+)(?P=q)""", re.I
+)
+_MODULE_LINK = re.compile(
+    r"""(?P<start>\b(?:from\s+|import\s*(?:\(\s*)?|new\s+URL\(\s*))(?P<q>['"])(?P<url>(?:\.{1,2}/|/)[^'"\s]+)(?P=q)"""
+)
+_ICON_LINK = re.compile(r'(?P<start>"src"\s*:\s*)(?P<q>")(?P<url>[^"]+)"')
+_ASSET_TAG = re.compile(r"<(?:script|link|a|img|source|image|use|audio|video|track)\b[^<>]*>", re.I)
+_SRCSET = re.compile(r"""(\s(?:imagesrcset|srcset)\s*=\s*)(["'])([^"']+)\2""", re.I)
+_SRCSET_URL = re.compile(r"""(?<!\S)/(?!/)[^\s,]+""")
+_HTML_LINK = re.compile(
+    r"""(?P<start>\s(?:href|src|poster)\s*=\s*)(?P<q>["'])(?P<url>/(?:docs-(?:theme|assets|presentation|vendor)|static)/[^'"]+)(?P=q)""",
+    re.I,
+)
+_LEGACY_PINS = {
+    "/docs-vendor/htmx.min.js": HTMX2_VERSION,
+    "/docs-vendor/htmx-ext-sse.js": "2.2.4",
+    "/docs-vendor/htmx-ext-preload.js": "2.1.2",
+}
+_PINNED = re.compile(r"/docs-vendor/(?:htmx(?:-2-compat)?|hx-sse|hx-preload)-\d+\..+\.min\.js$")
+
+
+def _web_files(theme: DocsTheme) -> dict[str, Path]:
+    files: dict[str, Path] = {}
+    for mount in theme.web_mounts:
+        root = mount.directory
+        candidates = (root / mount.export_file,) if mount.export_file else root.rglob("*")
+        for path in candidates:
+            relative = path.relative_to(root)
+            if (
+                path.suffix.lower() not in WEB_ASSET_SUFFIXES
+                or path.is_symlink()
+                or any(part.startswith(".") or part == "__pycache__" for part in relative.parts)
+                or not path.is_file()
+            ):
+                continue
+            url = f"{mount.url_prefix}/{relative.as_posix()}"
+            if url != RELEASE_PATH:
+                files[url] = path
+    return files
+
+
+class AssetRelease:
+    """Snapshot one app's public presentation at startup, shared by HTTP and export."""
+
+    def __init__(
+        self, theme: DocsTheme, runtime: str, templates: Path, *, watch: bool = False
+    ) -> None:
+        self.files = _web_files(theme)
+        self.transformed: dict[str, str] = {}
+        self.versions: dict[str, str] = {}
+        sources: dict[str, str] = {}
+        inputs = [theme.presentation.content_digest, runtime]
+        tracked = set(self.files.values()) if watch else set()
+        for directory in dict.fromkeys((*theme.template_roots, templates)):
+            for template in sorted(directory.rglob("*.html")):
+                if template.is_file() and not template.is_symlink():
+                    if watch:
+                        tracked.add(template)
+                    inputs.append(template.relative_to(directory).as_posix())
+                    inputs.append(hashlib.sha256(template.read_bytes()).hexdigest())
+        if watch:
+            tracked.update(p.parent for p in tuple(tracked))
+        self._modified = {p: p.stat().st_mtime_ns for p in tracked}
+        for url, file in sorted(self.files.items()):
+            if file.suffix.lower() in {
+                ".css",
+                ".js",
+                ".mjs",
+                ".webmanifest",
+            } and not url.startswith(("/docs-vendor/", "/docs-assets/vendor/")):
+                contents = file.read_bytes()
+                digest = hashlib.sha256(contents).hexdigest()
+                sources[url] = contents.decode("utf-8")
+            else:
+                with file.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            inputs.extend((url, digest))
+            self.versions[url] = digest[:12]
+        graph_key = hashlib.sha256("\0".join(inputs).encode()).hexdigest()[:24]
+        # Resolve dependencies before their parents so a changed font or module
+        # also invalidates unchanged importers. Cycles share one release key.
+        visiting: set[str] = set()
+        cycles: set[str] = set()
+
+        def resolve(url: str) -> None:
+            if url in visiting:
+                cycles.update(visiting)
+                for member in visiting:
+                    self.versions[member] = graph_key
+                return
+            source = sources.pop(url, None)
+            if source is None:
+                return
+            visiting.add(url)
+
+            def rewrite(match: re.Match[str]) -> str:
+                ref = match["url"]
+                if ref.startswith(("#", "//", "data:", "http:", "https:")):
+                    return match[0]
+                raw = ref.partition("?")[0].partition("#")[0]
+                path = unquote(raw)
+                dependency = posixpath.normpath(posixpath.join(posixpath.dirname(url), path))
+                if dependency not in self.files:
+                    return match[0]
+                resolve(dependency)
+                # Relative URLs survive a static subpath without a second CSS/JS build.
+                if ref.startswith("/") and not url.endswith(".webmanifest"):
+                    local = posixpath.relpath(dependency, posixpath.dirname(url))
+                    ref = "./" + quote(local) + ref[len(raw) :]
+                versioned = self.url(ref, dependency)
+                return match["start"] + match["q"] + versioned + match["q"]
+
+            pattern = (
+                _CSS_LINK
+                if url.endswith(".css")
+                else _ICON_LINK
+                if url.endswith(".webmanifest")
+                else _MODULE_LINK
+            )
+            if (
+                pattern is _CSS_LINK
+                and "url(" not in source.lower()
+                and "@import" not in source.lower()
+            ):
+                visiting.remove(url)
+                return
+            rendered = pattern.sub(rewrite, source)
+            if rendered != source:
+                self.transformed[url] = rendered
+                if url not in cycles:
+                    self.versions[url] = hashlib.sha256(rendered.encode()).hexdigest()[:12]
+            visiting.remove(url)
+
+        for url in sorted(sources):
+            resolve(url)
+        # Include the rewritten identities, so a publisher upgrade that changes
+        # emitted references also invalidates the presentation.
+        self.identity = hashlib.sha256(
+            (graph_key + json.dumps(self.versions, sort_keys=True)).encode()
+        ).hexdigest()[:24]
+        self.marker = json.dumps({"release": self.identity}) + "\n"
+
+    def changed(self, url: str) -> bool:
+        """Watch existing inputs in the development server without hashing every request."""
+        if not self._modified:
+            return False
+        file = self.files.get(url)
+        try:
+            if file:
+                return file.stat().st_mtime_ns != self._modified[file]
+            return any(p.stat().st_mtime_ns != stamp for p, stamp in self._modified.items())
+        except FileNotFoundError:
+            return True
+
+    def is_pinned(self, path: str, version: str | None) -> bool:
+        if version:
+            return version in {self.versions.get(path), _LEGACY_PINS.get(path)}
+        return self.url(path) == path and path in self.versions
+
+    def url(self, ref: str, path: str | None = None) -> str:
+        bare, sep, fragment = ref.partition("#")
+        name, _, query = bare.partition("?")
+        path = path or unquote(name)
+        digest = self.versions.get(path)
+        if not digest or _PINNED.fullmatch(path):
+            return ref
+        if path.startswith("/docs-assets/theme.") and path.endswith(f".{digest}.css"):
+            return ref
+        if path in _LEGACY_PINS and query == "v=" + _LEGACY_PINS[path]:
+            return ref
+        parts = [part for part in query.split("&") if part and not part.startswith("v=")]
+        return f"{name}?{'&'.join([*parts, 'v=' + digest])}{sep}{fragment}"
+
+    def html(self, text: str) -> str:
+        def rewrite(match: re.Match[str]) -> str:
+            ref = self.url(match["url"])
+            return match["start"] + match["q"] + ref + match["q"]
+
+        def srcset(match: re.Match[str]) -> str:
+            attrs, q, value = match.groups()
+            candidates = _SRCSET_URL.sub(lambda token: self.url(token[0]), value)
+            return attrs + q + candidates + q
+
+        def tag(match: re.Match[str]) -> str:
+            html = match[0]
+            if "/docs-" not in html and "/static/" not in html:
+                return html
+            return _SRCSET.sub(srcset, _HTML_LINK.sub(rewrite, html))
+
+        return _ASSET_TAG.sub(tag, text)

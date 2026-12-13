@@ -61,3 +61,56 @@ class TestThemePackResolution:
         skin = resolve_theme_paths(config)
         assert skin.pack is not None
         assert skin.pack.name == "lagoon"
+
+
+def test_asset_release_tracks_nested_dependencies_without_rekeying_siblings(
+    tmp_path: Path, docs_config
+) -> None:
+    from dataclasses import replace
+
+    from furatena.catalog.assets import AssetRelease
+    from furatena.catalog.theme import DocsTheme, ThemeAssets
+
+    prefix = "/docs-theme/local"
+    theme = replace(
+        DocsTheme.from_docs_config(docs_config),
+        template_roots=(),
+        static_mounts=(ThemeAssets(prefix, tmp_path),),
+        legacy_chirp_ui=False,
+    )
+    (tmp_path / "styles.css").write_text('@import "nested.css" screen;')
+    (tmp_path / "nested.css").write_text(
+        """@import url('fonts.css'); .logo{background:url(/docs-theme/local/a.svg?color=gold#icon)}
+        .other{background:url("https://example.org/a.svg")}"""
+    )
+    (tmp_path / "fonts.css").write_text("@font-face{src:url(type.woff2)}")
+    (tmp_path / "type.woff2").write_bytes(b"font one")
+    (tmp_path / "a.svg").write_text("<svg/>")
+    (tmp_path / "app.js").write_text("import('./feature.js')")
+    (tmp_path / "feature.js").write_text("export const value = 1")
+    (tmp_path / ".hidden.js").write_text("excluded")
+    (tmp_path / "unused.js").symlink_to(tmp_path / "feature.js")
+    old = AssetRelease(theme, "test", tmp_path)
+    assert len(old.files) == 7
+    assert old.identity == AssetRelease(theme, "test", tmp_path).identity
+    nested = old.transformed[prefix + "/nested.css"]
+    assert 'https://example.org/a.svg"' in nested
+    assert "?color=gold&v=" in nested and "#icon)" in nested
+    assert "type.woff2?v=" in old.transformed[prefix + "/fonts.css"]
+    assert "feature.js?v=" in old.transformed[prefix + "/app.js"]
+    icon = prefix + "/a.svg"
+    candidates = f'<source srcset="{icon} 1x, https://example.org/a.svg 2x">'
+    assert old.html(candidates) == candidates.replace(icon, old.url(icon))
+    watched = AssetRelease(theme, "test", tmp_path, watch=True)
+    assert not watched.changed("/docs/")
+    (tmp_path / "type.woff2").write_bytes(b"font two")
+    assert watched.changed("/docs/")
+    new = AssetRelease(theme, "test", tmp_path)
+    assert old.identity != new.identity
+    for asset in ("type.woff2", "fonts.css", "nested.css", "styles.css"):
+        assert old.url(prefix + "/" + asset) != new.url(prefix + "/" + asset)
+    assert old.url(prefix + "/app.js") == new.url(prefix + "/app.js")
+    (tmp_path / "feature.js").write_text("import './app.js'; export const value = 2")
+    cyclic = AssetRelease(theme, "test", tmp_path)
+    assert cyclic.versions[prefix + "/app.js"] in cyclic.transformed[prefix + "/feature.js"]
+    assert cyclic.versions[prefix + "/feature.js"] in cyclic.transformed[prefix + "/app.js"]

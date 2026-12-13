@@ -393,4 +393,45 @@ fura check                       # shell contract + theme HTML contract (CI)
 
 Stale detection: content newer than freeze **or** `renderer.fingerprint` mismatch → author mode automatically.
 
-Local `./run` sets `CHIRP_SKIP_CONTRACT_CHECKS=1` so first request is fast; contract checks run in CI via `fura check`. Hashed assets under `/docs-assets/` get long-lived cache headers; local theme files (`/docs-theme/local/`, tokens) use short cache in dev modes. Preview servers revalidate unversioned theme URLs with the browser before reusing cached files. After upgrading from a server that sent year-long immutable headers for these URLs, reload once with the browser cache bypassed.
+Local `./run` sets `CHIRP_SKIP_CONTRACT_CHECKS=1` so first request is fast; contract checks run in CI via `fura check`.
+
+## Browser caches and releases
+
+The live server and static exporter build the same inventory from the theme’s
+public asset mounts. A local reference such as `styles.css?v=5da1ce8c1efa`
+changes when its file or a dependency changes. This includes CSS imports and
+`url()` references, literal local module imports and `new URL()` paths,
+manifest icons, and mounted HTML assets including responsive image candidates.
+For example, replacing a font changes its URL and those of the stylesheets
+that load it. Unrelated assets keep their URLs. Pinned vendor files and
+content-named CSS already have stable version keys. Use explicit versions for
+external assets and URLs assembled at runtime by custom code.
+
+Live responses allow a year of immutable caching for matching versions and
+revalidate unversioned or mismatched files. HTML defaults to private
+revalidation, with existing route policies and brief private preloads
+preserved. Authenticated review previews retain private, no-store responses.
+
+The release identifier covers presentation inputs, templates, the browser
+runtime and mounted assets. It is independent of routine article updates.
+The shared shell embeds it in `<meta name="furatena:release">`. Live HTML
+also sends `X-Furatena-Release`. Both publishing modes expose the current ID
+at `/docs-assets/release.json` under the site base path.
+
+- Local exports refresh their cached freeze when the presentation changes,
+  even during an incremental export. Explicit `--frozen` and `FURA_FROZEN_DIR`
+  inputs stay pinned. Rebuild those snapshots before publishing changes.
+- Publish HTML, assets and the marker together. Include the query string in
+  CDN cache keys. On static hosts where you control headers, revalidate HTML,
+  use `Cache-Control: no-store` for the marker and revalidate mutable names.
+  Static hosts control their own HTTP caching policies.
+- Open tabs with the shared shell runtime check on return, history restoration,
+  reconnection and every five minutes while visible. Static pages also check
+  on load. A partial page navigation across releases opens a fresh document.
+  Automatic refresh is limited to once per minute per tab during rollout.
+- Editors and busy pages get a prompt. Save your draft before refreshing.
+  Custom editors can set `data-fura-dirty="true"` on a mounted element until
+  their changes are saved. The updater never submits a form or saves a draft.
+- Reload tabs opened before this upgrade once to start checking. JavaScript-free
+  layouts and custom shells without the shared runtime get versioned asset
+  references on the next page load.

@@ -70,6 +70,101 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
 
 
 @pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_htmx4
+async def test_open_reader_across_asset_releases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
+
+    def build(name: str) -> DocsApp:
+        site = tmp_path / name
+        config = _packaged_site(site)
+        brand = site / "theme/assets/branding"
+        brand.mkdir(parents=True)
+        (brand / "favicon.svg").write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg"><title>{name}</title></svg>'
+        )
+        return DocsApp.from_paths(
+            config,
+            repo_root=site,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+        )
+
+    old, new = build("one"), build("two")
+    assert old.asset_release.identity != new.asset_release.identity
+    active = _serve_docs(old)
+
+    async def serve(route: Route) -> None:
+        await active(route)
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            context = await browser.new_context()
+            await context.route("**/*", serve)
+            reader, writer, navigating = [await context.new_page() for _ in range(3)]
+            for tab in (reader, writer, navigating):
+                await tab.goto(ORIGIN + "/docs/first/")
+                await tab.evaluate("window.initialRelease = true")
+            await writer.evaluate("""() => {
+                const field = document.createElement("textarea");
+                field.id = "author-studio-source";
+                document.body.append(field);
+            }""")
+            draft = writer.locator("#author-studio-source")
+            await draft.fill("Private local changes")
+            active = _serve_docs(new)
+            marker = 'meta[name="furatena:release"]'
+            await reader.evaluate(
+                "window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))"
+            )
+            await expect(reader.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+            assert not await reader.evaluate("!!window.initialRelease")
+            await writer.evaluate("window.dispatchEvent(new Event('online'))")
+            notice = writer.locator("#fura-release-notice")
+            await expect(notice).to_be_visible()
+            await notice.get_by_role("button", name="Refresh").click()
+            await expect(draft).to_have_value("Private local changes")
+            await expect(writer.locator(marker)).to_have_attribute(
+                "content", old.asset_release.identity
+            )
+            await notice.get_by_role("button", name="Later").click()
+            await writer.locator('#page-content a[href="/docs/next/"]').first.click()
+            await expect(notice).to_be_visible()
+            await expect(writer).to_have_url(ORIGIN + "/docs/first/")
+            await expect(draft).to_have_value("Private local changes")
+            await draft.fill("")
+            await notice.get_by_role("button", name="Refresh").click()
+            await expect(writer.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+            await navigating.locator('#page-content a[href="/docs/next/"]').first.click()
+            await expect(navigating).to_have_url(ORIGIN + "/docs/next/")
+            await expect(navigating.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+            assert not await navigating.evaluate("!!window.initialRelease")
+
+            # Two servers disagree during rollout. Do not reload the reader in a loop.
+            active = _serve_docs(old)
+            await reader.evaluate("window.dispatchEvent(new Event('online'))")
+            notice = reader.locator("#fura-release-notice")
+            await expect(notice).to_be_visible()
+            await notice.get_by_role("button", name="Later").click()
+            await reader.evaluate("window.dispatchEvent(new Event('online'))")
+            await expect(notice).to_have_count(0)
+            await expect(reader.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
 @pytest.mark.parametrize("source", ["packaged", "repository"])
