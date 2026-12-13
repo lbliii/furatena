@@ -31,6 +31,15 @@ from furatena.catalog.versions import (
 )
 
 
+def has_leading_title(node: Any) -> bool:
+    """Match a plain leading ATX title only when the parser confirmed it."""
+    headings = getattr(getattr(node, "content_ir", None), "headings", ())
+    if not headings or headings[0].level != 1 or headings[0].text != node.title:
+        return False
+    first = node.body_md.lstrip("\r\n").partition("\n")[0].rstrip()
+    return first == f"# {node.title}"
+
+
 def markdown_page_url(base: str, page_url: str) -> str:
     """Return the canonical extension alias for a content page."""
     path = page_url.rstrip("/")
@@ -180,6 +189,14 @@ class RenderContextService:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))
         context.update(self.view_chrome_context(view_name, node, context))
+        # Keep the article H1 and its inbound fragment. Suppress only the
+        # matching generated title, never a different view-specific title.
+        if (
+            surface == "catalog"
+            and has_leading_title(node)
+            and context.get("catalog_title", node.title) == node.title
+        ):
+            context["catalog_title"] = ""
         return context
 
     def shell_context(
@@ -397,7 +414,11 @@ class RenderContextService:
                 "catalog_subtitle": subtitle,
             }
         if view_name == "views/home.html":
-            return {"app_surface": "home", "app_page_cls": "chirp-theme-home"}
+            return {
+                "app_surface": "home",
+                "app_page_cls": "chirp-theme-home",
+                "home_body_has_title": has_leading_title(node),
+            }
         if view_name == "views/portal.html":
             return {"app_surface": "portal", "app_page_cls": "fura-page"}
         if view_name == "views/page.html":

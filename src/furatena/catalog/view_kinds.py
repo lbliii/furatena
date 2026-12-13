@@ -159,6 +159,7 @@ _APP_OPTIONAL = (
     | frozenset(
         {
             "develop_exports",
+            "home_body_has_title",
             "home",
             "home.aria_label",
             "home.cta_primary.href",
@@ -167,6 +168,7 @@ _APP_OPTIONAL = (
             "home.cta_secondary.label",
             "home.hero_points",
             "home.visual",
+            "node.body_md",
             "node.description",
             "node.slug",
             "node.title",

@@ -113,7 +113,7 @@ from furatena.catalog.preview_security import (
     PreviewSecurityMiddleware,
 )
 from furatena.catalog.registry import CatalogRegistry
-from furatena.catalog.render_context import RenderContextService
+from furatena.catalog.render_context import RenderContextService, has_leading_title
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.search_experience import (
@@ -725,8 +725,13 @@ class DocsApp:
             locale_match=locale_match,
         )
 
-    @staticmethod
-    def _node_markdown(node) -> str:
+    def _node_markdown(self, node) -> str:
+        from furatena.catalog.directives.child_cards import portable_child_cards
+
+        body = portable_child_cards(node, self.catalog).strip()
+        if has_leading_title(node):
+            body = body.partition("\n")[2].lstrip("\r\n")
+
         return "\n".join(
             part
             for part in (
@@ -740,19 +745,17 @@ class DocsApp:
                     "page's `.md` URL."
                 ),
                 "",
-                node.body_md.strip(),
+                body,
             )
             if part is not None
         )
 
-    @classmethod
-    def _plaintext_node_response(cls, node) -> Response:
-        body = cls._node_markdown(node)
+    def _plaintext_node_response(self, node) -> Response:
+        body = self._node_markdown(node)
         return Response(body, content_type="text/plain; charset=utf-8")
 
-    @classmethod
-    def _markdown_node_response(cls, node) -> Response:
-        body = cls._node_markdown(node)
+    def _markdown_node_response(self, node) -> Response:
+        body = self._node_markdown(node)
         return Response(body, content_type="text/markdown; charset=utf-8")
 
     def _render_negotiated_node(
