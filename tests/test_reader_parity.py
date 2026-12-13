@@ -131,6 +131,8 @@ def _visit(page: Page, slug: str = "") -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
 def test_starter_shows_authored_home_copy(manual: Path, page: Page) -> None:
     _visit(page)
     for filename in ("index.md", "index.txt"):
@@ -155,6 +157,7 @@ def test_agent_copy_has_one_leading_title(manual: Path, filename: str) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_responsive
+@pytest.mark.browser_full
 def test_redundant_title_keeps_inbound_fragment_and_subheading(page: Page) -> None:
     _visit(page, "docs/get-started/#installation")
     assert page.locator("#installation").count() == 1
@@ -165,6 +168,7 @@ def test_redundant_title_keeps_inbound_fragment_and_subheading(page: Page) -> No
 
 @pytest.mark.browser
 @pytest.mark.browser_responsive
+@pytest.mark.browser_full
 @pytest.mark.parametrize(("slug", "heading"), [("different", "Read the API"), ("later", "Notes")])
 def test_intentional_body_heading_survives(
     manual: Path, page: Page, slug: str, heading: str
@@ -177,18 +181,17 @@ def test_intentional_body_heading_survives(
 
 @pytest.mark.browser
 @pytest.mark.browser_responsive
+@pytest.mark.browser_full
 @pytest.mark.parametrize(
-    ("slug", "source", "columns", "expected"),
+    ("slug", "columns", "expected"),
     [
-        ("choices", "choices.md", "1-2-3", [1, 2, 3]),
-        ("pair", "pair.md", "1-2", [1, 2, 2]),
-        ("guides", "guides/_index.md", "1-2-3", [1, 2, 3]),
-        ("stack", "stack/_index.md", "1", [1, 1, 1]),
+        ("choices", "1-2-3", [1, 2, 3]),
+        ("pair", "1-2", [1, 2, 2]),
+        ("guides", "1-2-3", [1, 2, 3]),
+        ("stack", "1", [1, 1, 1]),
     ],
 )
-def test_responsive_grid_or_located_diagnostic(
-    manual: Path, page: Page, slug: str, source: str, columns: str, expected: list[int]
-) -> None:
+def test_responsive_grid(page: Page, slug: str, columns: str, expected: list[int]) -> None:
     _visit(page, "docs/fixed/")
     assert page.locator(".chirp-theme-directive-cards").first.get_attribute("data-fura-cols") == "3"
     _visit(page, f"docs/{slug}/")
@@ -201,24 +204,13 @@ def test_responsive_grid_or_located_diagnostic(
         counts.append(
             grid.evaluate("g => getComputedStyle(g).gridTemplateColumns.split(' ').length")
         )
-    if counts == expected:
-        assert grid.get_attribute("data-fura-cols") == columns
-        return
-    result = run_command(
-        ["--app-root", str(manual), "check", "--content-only", "--warnings-as-errors"]
-    )
-    assert result is not None
-    assert any(
-        (d.source_path or "").endswith(source)
-        and d.line
-        and columns in d.message
-        and "column" in d.message.lower()
-        for d in result.diagnostics
-    ), (counts, grid.get_attribute("data-fura-cols"), result.diagnostics)
+    assert counts == expected
+    assert grid.get_attribute("data-fura-cols") == columns
 
 
 @pytest.mark.browser
 @pytest.mark.browser_responsive
+@pytest.mark.browser_full
 def test_phone_diagram_has_a_readable_view(page: Page) -> None:
     _visit(page, "docs/pipeline/")
     diagram = page.locator(".mermaid-wrapper").first
@@ -266,6 +258,7 @@ def test_invalid_columns_report_source_and_choices(tmp_path: Path, name: str) ->
 
 @pytest.mark.browser
 @pytest.mark.browser_responsive
+@pytest.mark.browser_full
 def test_wide_diagram_scrolls_locally_and_fits_print(page: Page) -> None:
     _visit(page, "docs/pipeline/")
     region = page.get_by_role("region", name=re.compile("diagram", re.I))
@@ -285,6 +278,8 @@ def test_wide_diagram_scrolls_locally_and_fits_print(page: Page) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
 def test_nested_code_controls_leave_first_line_clear(page: Page) -> None:
     _visit(page, "docs/commands/")
     page.evaluate("document.fonts.ready")
