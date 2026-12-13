@@ -98,6 +98,8 @@ def prepare(root: Path, pins: dict[str, str]) -> None:
     (root / "mounts.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     site = yaml.safe_load((HERE / "docs.yaml").read_text(encoding="utf-8"))
     site["theme"].pop("templates", None)
+    # The product homepage reads its own sections and omits the guide body.
+    site["views"]["home"] = site["views"]["doc"]
     (root / "docs.yaml").write_text(yaml.safe_dump(site, sort_keys=False), encoding="utf-8")
     for name in ("search-scopes.json", "collections.yaml", "rewrites.yaml"):
         shutil.copyfile(HERE / name, root / name)
@@ -146,7 +148,11 @@ async def verify(root: Path, pins: dict[str, str]) -> dict:
         await fetch("/docs-theme/branding/favicon.svg")
         await fetch("/docs-theme/branding/site.webmanifest")
         landing = await fetch("/")
-        if "Explore the Bengal libraries" not in landing.text:
+        if (
+            "Explore the Bengal libraries" not in landing.text
+            or "scope=web-runtime" not in landing.text
+            or any(f"github.com/lbliii/{name}/edit/" not in landing.text for name in pins)
+        ):
             raise ValueError("Restore the Bengal landing page before promoting this snapshot.")
         # Machine-readable resources are served by routes outside the page graph.
         # Check those URLs directly, alongside any unresolved cross-library links.

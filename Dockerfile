@@ -25,7 +25,8 @@ FROM base
 COPY --from=build /opt/python /opt/python
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app/site /app/site
-RUN chmod -R a+rX /app/site && install -d -m 0750 -o 65532 -g 65532 /app/site/.docs-cache
+# The CLI writes a short-lived server record in .context. Only runtime state is writable.
+RUN chmod -R a+rX /app/site && install -d -m 0750 -o 65532 -g 65532 /app/site/.docs-cache /app/site/.context
 ENV FURA_MODE=preview FURA_SERVER_WORKERS=1 FURA_WORKERS=1
 USER 65532:65532
 EXPOSE 8000
