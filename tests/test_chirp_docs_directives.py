@@ -16,6 +16,26 @@ sys.path.insert(0, str(REPO / "src"))
 from furatena.catalog.directives.kida_render import render_directive, render_doc_tabs
 
 
+def test_configured_docs_links_render_once_with_fragments_and_safe_destinations() -> None:
+    from furatena.catalog.directives.html import rewrite_doc_links
+    from furatena.catalog.rewrites import RewriteTable, set_rewrite_table
+
+    table = RewriteTable(
+        (("/docs/api/", "/chirp/docs/api/"), ("/chirp/", "/"), ("/docs/offsite/", "//example.org/"))
+    )
+    html = '<a href="/docs/api/?a=1&amp;b=2#example">API</a>'
+    with set_rewrite_table(table):
+        assert rewrite_doc_links(html) == html.replace("/docs/", "/chirp/docs/")
+        for ignored in (
+            'href="/docs/other/"',
+            'data-href="/docs/api/"',
+            'href="/docs/offsite/"',
+            'href="https://example.org/docs/api/"',
+        ):
+            assert rewrite_doc_links(ignored) == ignored
+    assert rewrite_doc_links(html) == html
+
+
 class TestDirectiveTranslation:
     def test_tabs_render_labeled_panels_and_defer_interactive_controls(self) -> None:
         html = render_doc_tabs(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from html import escape
+from html import escape, unescape
 
 from kida.template import Markup
 
@@ -20,12 +20,36 @@ def rewrite_href(href: str) -> str:
 
 
 def rewrite_doc_links(html: str) -> str:
-    """Rewrite legacy /chirp/ link prefixes in rendered HTML."""
+    """Apply legacy Chirp and configured internal docs mappings to rendered links."""
 
     def repl(match: re.Match[str]) -> str:
         return f'href="{rewrite_href(match.group(1))}"'
 
-    return re.sub(r'href="(/chirp[^"]*)"', repl, html)
+    def docs_link(match: re.Match[str]) -> str:
+        href = unescape(match.group(1))
+        mapped = rewrite_href(href)
+        if (
+            mapped == href
+            or not mapped.startswith("/")
+            or mapped.startswith("//")
+            or "\\" in mapped
+            or any(ord(c) < 32 for c in mapped)
+        ):
+            return match.group(0)
+        return f'href="{escape(mapped, quote=True)}"'
+
+    from furatena.catalog.rewrites import get_rewrite_table
+
+    if 'href="/docs/' not in html or not any(
+        prefix.startswith("/docs/") for prefix, _ in get_rewrite_table().rules
+    ):
+        return re.sub(r'href="(/chirp[^"]*)"', repl, html)
+    # A destination under /chirp/ must not cascade into a second rule.
+    return re.sub(
+        r'(?<![\w:-])href="(/(?:chirp|docs/)[^"]*)"',
+        lambda match: docs_link(match) if match[1].startswith("/docs/") else repl(match),
+        html,
+    )
 
 
 _CODE_PLACEHOLDER = "\x00CODE{index}\x00"

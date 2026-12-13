@@ -87,6 +87,83 @@ search still excludes restricted hardware material. Removing the staff
 grant immediately hides the notes, including earlier citations and links.
 Public contributions remain attributed to the contributor.
 
+## GitHub first, work account later
+
+Start at the invitation or organization URL. Preserve the requested page
+and the signed-in personal account. Offer **Connect work account** and
+**Use a separate work profile**. Route to the issuer configured by that
+organization, even if the person originally used GitHub or a personal
+Google account. Require fresh proof of the existing account and work
+identity, show which organization will gain access to the work profile
+and ask for confirmation. Return to the requested page after authorization.
+
+Email is a delivery address. A magic link proves mailbox control. A
+personal Google login, a managed Workspace identity and an enterprise
+SSO session have different assurances. Check the organization's required
+issuer, audience and [managed domain claim](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+where applicable, then check membership. A matching email in a GitHub
+profile never satisfies those checks. A different email does not prevent
+a properly verified connection.
+
+If the work identity belongs to another account, stop linking. Offer to
+switch accounts or recover the existing account without disclosing details
+to an unauthenticated caller. Preserve both histories and independent grants.
+A recycled address, changed provider or lost personal account needs reviewed
+recovery. Block removal of the last permitted sign-in method until a verified
+replacement exists. Offboarding invalidates organization sessions and tokens,
+including delegated agent access. A personal login cannot restore them.
+
+## Who can publish what?
+
+The [capability policy](CAPABILITY_POLICY.md) already separates editing,
+approval, promotion, deployment and administration. [Workspace roles](TEAM_WORKSPACES.md#membership)
+govern private drafts. Every workspace member can read its document history.
+Do not assign workspace reader to a public contributor. The following
+operating model is proposed for the connection between these systems.
+
+| Duty | Allowed scope | Boundary |
+| --- | --- | --- |
+| Guest contributor | Propose a patch to an open guide in a fork or isolated draft | No shared edits, private previews, review, redirects or release action |
+| Editor | Edit and submit in assigned paths | Cannot approve own work or move a channel |
+| Reviewer | Accept a specific revision in an owned collection | A new revision or changed audience requires fresh review |
+| Publisher | Promote a verified snapshot to an assigned collection and channel | No site policy changes or implicit rights to other products |
+| Site administrator | Review site-wide routes, landing pages, navigation, domains and integrations | No implicit rights to all private drafts or self-approval |
+| Release automation | Promote a verified revision under an explicit repository, path, audience and channel rule | No personal credentials, policy edits, broader audience or fallback to another target |
+
+**Automatic.** A trusted merge to the configured protected branch can
+satisfy editorial review only when the exact commit and required reviews
+are verified. Check [branch protection and bypass rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+Reject a direct push or bypass without equivalent evidence. Resolve all
+affected collections, pin their sources, build once, run content, visibility,
+link and retrieval gates, then reauthorize promotion. Advance only the
+configured channel if the expected head still matches. Deduplicate events
+and reject out-of-order completions. A team's latest pointer can follow
+dev, nightly or stable. A merge never updates every channel by default.
+
+**Manual.** A publisher selects the target, reviews the exact artifact,
+affected routes, audience and rollback point, then promotes those bytes.
+Use this path for embargoes, stable releases and shared site changes.
+Any changed artifact, permissions or policy invalidates stale approvals.
+Record actor, evidence, old and new targets. Failure holds the last good
+snapshot. Roll back by repointing to an eligible verified snapshot after
+checking current access policy. A rollback cannot restore revoked access.
+
+**Protect the result.** Evaluate the effective route and rendered change,
+including front matter, aliases, redirects, inherited navigation, templates,
+includes, shared assets, embedded HTML, outbound destinations and audience.
+A guest patch that changes a homepage via a shared include needs site
+review even if it touched an ordinary guide. Prevent path collisions and
+redirect loops. Block unapproved external redirects and active content.
+A mixed patch waits for all required owners. An untrusted build cannot
+modify its own gates, read tenant secrets or publish artifacts.
+
+**Link ownership.** Resolve a document reference once with source mount,
+edition, locale and visibility. Preserve explicit cross-product targets
+and existing matches. A same-library fallback must resolve unambiguously.
+Share the resolved identity across links, search, exports and MCP. Check
+rendered destinations and fragments independently. Keep site redirects
+in a reviewed route registry outside contributor-controlled content.
+
 ## Release gates
 
 1. **Public contributions.** Open an upstream proposal from a guide, review
