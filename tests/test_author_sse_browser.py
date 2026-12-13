@@ -1734,6 +1734,7 @@ async def test_htmx4_stable_vanilla_navigation_without_javascript(
 
 @pytest.mark.browser
 @pytest.mark.browser_authoring
+@pytest.mark.browser_full
 @pytest.mark.parametrize("author_server", ["settings"], indirect=True)
 async def test_reviewed_settings_and_article_starter(
     browser: Browser, author_server: tuple[str, Path]

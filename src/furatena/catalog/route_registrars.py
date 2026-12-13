@@ -20,12 +20,12 @@ from chirp import (
     FormAction,
     Fragment,
     Page,
-    Request,
-    Response,
     SSEEvent,
     Template,
 )
 from chirp.errors import MethodNotAllowed, NotFound, PayloadTooLarge
+from chirp.http.request import Request
+from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
 from furatena.catalog.author_review import (

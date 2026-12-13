@@ -120,11 +120,12 @@ def export_pdfs(
         for node in nodes
         if (banner := edition_banner_context(catalog, node).get("edition_banner")) is not None
     }
+    brand = getattr(config, "brand", None)
     _write_pdf(
         path,
         nodes,
-        site_name=config.brand.name if getattr(config, "brand", None) else options.site_name,
-        brand=getattr(config, "brand", None),
+        site_name=brand.name if brand else options.site_name,
+        brand=brand,
         target=target,
         base_url=options.base_url,
         paper=options.paper,
