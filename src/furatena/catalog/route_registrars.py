@@ -2043,6 +2043,12 @@ def register_error_routes(docs: Any, app: App) -> None:
 
     @app.route("/favicon.ico", referenced=False)
     def favicon():
+        if kit := self.config.brand:
+            if not kit.favicon:
+                raise NotFound("This brand has no icon. Add a favicon to the kit.")
+            name = kit.favicon.rsplit("/", 1)[1]
+            kind = {"svg": "image/svg+xml", "png": "image/png", "webp": "image/webp"}
+            return Response(dict(kit.assets)[name], content_type=kind[name.rsplit(".", 1)[1]])
         branding_dir = next(
             (
                 mount.directory

@@ -32,7 +32,7 @@ def mapping(value: object, field: str, allowed: str = "") -> dict[str, Any]:
     if not isinstance(value, dict) or not all(isinstance(k, str) for k in value):
         raise ValueError(f"Provide a mapping with named fields for {field}.")
     if allowed and (extra := value.keys() - set(allowed.split())):
-        raise ValueError(f"Remove the unknown field from the settings file,  {field}.{min(extra)}.")
+        raise ValueError(f"Remove the unknown field {field}.{min(extra)} from the settings file.")
     return cast(dict[str, Any], value)
 
 
@@ -48,9 +48,11 @@ def label(value: object, field: str) -> str:
 
 
 def settings_path(root: Path, value: object, kind: str) -> Path | None:
-    if value is None:
+    if value is None or value is False:
         return None
     folder = ".standards" if kind == "standards" else "brand"
+    if value is True:
+        value = ".standards/library.yaml" if kind == "standards" else "brand/brand.yaml"
     if (
         not isinstance(value, str)
         or len(Path(value).parts) != 2

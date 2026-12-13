@@ -386,6 +386,15 @@ def _write_pdf(
         _tag(Paragraph(f"PDF export: {escape(target)}", styles["FuraMeta"]), "P", tag_records),
         Spacer(1, 0.1 * inch),
     ]
+    if brand and brand.logo.endswith((".png", ".webp")) and not grayscale:
+        from io import BytesIO
+
+        from reportlab.platypus import Image as CoverImage
+
+        data = dict(brand.assets)[brand.logo.rsplit("/", 1)[1]]
+        story.insert(
+            0, CoverImage(BytesIO(data), width=1.5 * inch, height=0.6 * inch, kind="proportional")
+        )
     for index, node in enumerate(nodes):
         if index:
             story.append(PageBreak())

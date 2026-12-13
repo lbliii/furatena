@@ -1,12 +1,13 @@
 """Request-local settings operations for the signed author session.
 
-One private proposal per document. Immutable review IDs bind the proposed bytes,
+Each proposal covers one settings document. Immutable review IDs bind the proposed bytes,
 the site, the proposer and the exact source revision. The existing POSIX store
 serializes target replacement across cooperating threads and processes.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from html import escape
@@ -22,7 +23,16 @@ from furatena.catalog.author_store import (
     FilesystemAuthorMutationStore,
     source_revision,
 )
-from furatena.catalog.brand import FAMILIES, PAIRS, brand_from_data, resolve_rules, upload_asset
+from furatena.catalog.brand import (
+    FAMILIES,
+    PAIRS,
+    brand_from_data,
+    initial_brand,
+    kit_files,
+    public_kit,
+    resolve_rules,
+    upload_asset,
+)
 from furatena.catalog.config import DocsConfig
 from furatena.catalog.settings_store import (
     check_path,
@@ -31,7 +41,7 @@ from furatena.catalog.settings_store import (
     read_source,
     save_source,
 )
-from furatena.catalog.standards import guidance, starter_library, validate_library
+from furatena.catalog.standards import check_draft, guidance, starter_library, validate_library
 
 _ASSETS = Path(__file__).parent / "settings_assets"
 _HEADERS = (
@@ -74,11 +84,25 @@ def _proposal_path(path: Path, proposal_id: str) -> Path:
     return target
 
 
-def _current(path: Path) -> tuple[str, dict[str, Any]]:
+def _current(path: Path, config: DocsConfig) -> tuple[str, dict[str, Any]]:
     if not path.exists():
+        if path == config.brand_path:
+            if config.brand:
+                raise FileNotFoundError
+            return "", initial_brand(config.site.name)
         return "", starter_library()
     source = read_source(path)
     return source_revision(source), parse_settings(source)
+
+
+def _review_context(config: DocsConfig) -> dict[str, Any]:
+    return {
+        "independent": config.settings_review,
+        "layout": config.presentation.layout,
+        "theme": config.theme.id,
+        "skin": config.theme.use,
+        "language": config.i18n.default_language,
+    }
 
 
 def _drafts(path: Path, revision: str, config: DocsConfig) -> list[dict[str, str]]:
@@ -92,6 +116,7 @@ def _drafts(path: Path, revision: str, config: DocsConfig) -> list[dict[str, str
             entry.get("base") == revision
             and entry.get("identity") == config.identity.to_meta()
             and entry.get("file") == path.name
+            and entry.get("context") == _review_context(config)
         ):
             rows.append({"id": item.stem, "actor": entry["actor"]})
     return rows
@@ -102,6 +127,7 @@ def _view(config: DocsConfig, user: AccessSubject) -> dict[str, Any]:
     meta = config.identity
     result: dict[str, Any] = {
         "admin": admin,
+        "actor": user.actor,
         "name": config.site.name,
         "site": meta.site,
         "team": meta.workspace,
@@ -111,9 +137,9 @@ def _view(config: DocsConfig, user: AccessSubject) -> dict[str, Any]:
         "independent": config.settings_review,
     }
     for kind, path in (("brand", config.brand_path), ("standards", config.standards_path)):
-        if not path:
+        if not path or (not admin and kind == "standards"):
             continue
-        revision, doc = _current(path)
+        revision, doc = _current(path, config)
         if admin:
             result[kind] = {
                 "revision": revision,
@@ -132,11 +158,24 @@ def _view(config: DocsConfig, user: AccessSubject) -> dict[str, Any]:
             result["brand"] = {
                 "revision": revision,
                 "rules": rules,
+                "effective": public_kit(
+                    brand_from_data(path, doc, site=meta.site, team=meta.workspace)
+                ),
                 "overrides": doc["governance"]["sites"][meta.site].get("overrides", {}),
             }
             if user.has_role_at_least(AccessRole.PUBLISHER):
                 result["brand"]["team_settings"] = group
                 result["brand"]["organization"] = doc["governance"]["rules"]
+        if kind == "brand" and "brand" in result:
+            kit = brand_from_data(path, doc, site=meta.site, team=meta.workspace)
+            view: dict[str, Any] = mapping(result["brand"].get("effective", doc), "brand")
+            files = {}
+            for field in ("logo", "dark_logo", "favicon"):
+                if name := view["identity"].get(field):
+                    files[name] = getattr(kit, field)
+            for family, url in kit.fonts:
+                files[view["font_files"][family]] = url
+            result["brand"]["previews"] = files
     return result
 
 
@@ -145,14 +184,12 @@ def _validate(kind: str, config: DocsConfig, path: Path, doc: dict[str, Any]) ->
         validate_library(doc)
         return {}
     meta = config.identity
-    kit = brand_from_data(path, doc, site=meta.site, team=meta.workspace)
+    brand_from_data(path, doc, site=meta.site, team=meta.workspace)
+    assets = {key: hashlib.sha256(data).hexdigest() for key, data in kit_files(path, doc).items()}
     impacts = {}
     if "governance" in doc:
         impacts = resolve_rules(doc, meta.site, meta.workspace)
-        for site, entry in doc["governance"]["sites"].items():
-            if site != meta.site:
-                brand_from_data(path, doc, site=site, team=entry["team"])
-    return {"impact": impacts, "assets": [name for name, _ in kit.assets]}
+    return {"impact": impacts, "assets": assets}
 
 
 def _restrict(
@@ -189,6 +226,12 @@ def _check_revisions(doc: dict[str, Any], old: dict[str, Any], actor: str) -> No
 def _change(config: DocsConfig, user: AccessSubject, payload: dict[str, Any]) -> dict[str, Any]:
     action = payload.get("action")
     admin = user.has_role_at_least(AccessRole.ADMIN)
+    if action == "check":
+        return {
+            "missing": check_draft(
+                config, user, str(payload.get("uri", "")), str(payload.get("source", ""))
+            )
+        }
     if action == "read":
         return _view(config, user)
     kind = payload.get("kind")
@@ -198,7 +241,7 @@ def _change(config: DocsConfig, user: AccessSubject, payload: dict[str, Any]) ->
     if not path or (not admin and (kind != "brand" or action != "propose")):
         raise PermissionError
     check_path(path)
-    revision, old = _current(path)
+    revision, old = _current(path, config)
     if action == "upload" and kind == "brand":
         name = upload_asset(
             path.parent,
@@ -240,6 +283,7 @@ def _change(config: DocsConfig, user: AccessSubject, payload: dict[str, Any]) ->
             proposal["identity"] != config.identity.to_meta()
             or proposal["base"] != revision
             or proposal["file"] != path.name
+            or proposal.get("context") != _review_context(config)
         ):
             raise ValueError("This proposal no longer matches the site or source. Reload.")
         source = proposal["source"]
@@ -254,7 +298,7 @@ def _change(config: DocsConfig, user: AccessSubject, payload: dict[str, Any]) ->
         if payload.get("confirmed") is not True:
             raise ValueError("Confirm the reviewed change before applying.")
         return {"revision": save_source(path, source, revision, actor=user.actor)}
-    if action not in ("preview", "propose"):
+    if action not in ("preview", "propose", "download"):
         raise ValueError("Choose preview, propose or approve.")
     if admin:
         raw = payload.get("yaml")
@@ -270,7 +314,17 @@ def _change(config: DocsConfig, user: AccessSubject, payload: dict[str, Any]) ->
     if kind == "standards":
         _check_revisions(doc, old, user.actor)
     source = yaml.safe_dump(doc, allow_unicode=True, sort_keys=False)
-    if action == "preview":
+    if action == "download" and kind == "brand":
+        from io import BytesIO
+        from zipfile import ZipFile, ZipInfo
+
+        output = BytesIO()
+        with ZipFile(output, "w") as archive:
+            archive.writestr(ZipInfo("brand/" + path.name), source.encode())
+            for name, data in sorted(kit_files(path, doc).items()):
+                archive.writestr(ZipInfo("brand/" + name), data)
+        return {"archive": base64.b64encode(output.getvalue()).decode()}
+    if action == "preview" or action == "download":
         return {"data": doc, "yaml": source, **details}
     record = json.dumps(
         {
@@ -278,6 +332,7 @@ def _change(config: DocsConfig, user: AccessSubject, payload: dict[str, Any]) ->
             "identity": config.identity.to_meta(),
             "actor": user.actor,
             "file": path.name,
+            "context": _review_context(config),
             "source": source,
             "details": details,
         },
@@ -298,7 +353,14 @@ def operate(config: DocsConfig, user: AccessSubject, payload: object, *, managed
         return _response({"error": "Sign in to the author workspace."}, 403)
     try:
         command = mapping(payload, "settings request")
-        if managed and command.get("action") not in ("read", "review", "preview", "history"):
+        if managed and command.get("action") not in (
+            "read",
+            "review",
+            "preview",
+            "history",
+            "check",
+            "download",
+        ):
             return _response(
                 {"error": "This deployment is read-only. Update the source repository."}, 403
             )

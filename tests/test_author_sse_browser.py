@@ -141,8 +141,11 @@ async def browser() -> AsyncIterator[Browser]:
 
 
 @pytest.fixture()
-def author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
+def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
     page = _write_author_fixture(tmp_path)
+    if getattr(request, "param", None) == "settings":
+        with (tmp_path / "docs.yaml").open("a") as stream:
+            stream.write("\nbrand: true\nstandards: true\n")
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
@@ -1727,3 +1730,62 @@ async def test_htmx4_stable_vanilla_navigation_without_javascript(
         await page.get_by_role("heading", name="Page", exact=True).first.wait_for()
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.parametrize("author_server", ["settings"], indirect=True)
+async def test_reviewed_settings_and_article_starter(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, source = author_server
+    root = source.parents[2]
+    page = await browser.new_page()
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(url + "/docs/_author/settings")
+
+        async def click(name: str) -> None:
+            await page.get_by_role("button", name=name, exact=True).click()
+
+        await click("Cobalt")
+        await page.get_by_label("Site name").fill("Field manual")
+        await click("Edit YAML")
+        await expect(page.get_by_label("Current draft")).to_have_value(re.compile("Field manual"))
+        await click("Apply to draft")
+        await click("Submit for review")
+        await expect(page.get_by_role("dialog")).to_be_visible()
+        assert not (root / "brand/brand.yaml").exists()
+        await click("Approve revision")
+        await expect(page.locator("#message")).to_contain_text("Approved")
+        assert "#325FD4" in (root / "brand/brand.yaml").read_text()
+        await click("Standards")
+        await page.get_by_label("Upload guide", exact=False).set_input_files(
+            {
+                "name": "Voice.md",
+                "mimeType": "text/markdown",
+                "buffer": b"Internal writing guidance.",
+            }
+        )
+        await expect(page.get_by_label("Title", exact=True)).to_have_value("Voice")
+        await click("How-to guide")
+        await page.get_by_label("Check for all template sections").check()
+        await click("Submit for review")
+        await click("Approve revision")
+        await expect(page.locator("#message")).to_contain_text("Approved")
+        await click("Author view")
+        await click("How-to guide")
+        await expect(page.locator("#preview")).to_contain_text("Internal writing guidance.")
+        await click("Use template")
+        draft = page.get_by_label("Markdown draft")
+        assert "## Steps" in await draft.input_value()
+        assert "Internal writing" not in await draft.input_value()
+        await draft.fill("# Draft\n\n## Steps")
+        await click("Check sections")
+        await expect(page.locator("#dialogStatus")).to_contain_text("Verify the result")
+        await click("Close")
+        await click("MCP preview")
+        await click("Voice")
+        await expect(page.locator("#preview")).to_contain_text("Internal writing guidance.")
+    finally:
+        await page.close()

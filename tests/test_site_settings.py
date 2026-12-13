@@ -192,7 +192,10 @@ def test_mcp_private_standards_native_and_milo(tmp_path):
     config = make_site(tmp_path)
     docs = app(config)
     policy = MCPAccessPolicy(
-        allow_private=True, teams=frozenset({"field"}), roles=frozenset({AccessRole.READER})
+        allow_private=False,
+        allow_standards=True,
+        teams=frozenset({"field"}),
+        roles=frozenset({AccessRole.READER}),
     )
 
     def server(**kw):
@@ -201,7 +204,9 @@ def test_mcp_private_standards_native_and_milo(tmp_path):
     trusted = server()
     assert INDEX in [item["uri"] for item in trusted.list_resources()]
     resolved = json.loads(trusted.read_resource(RESOURCE)["text"])
-    assert resolved["references"][0]["markdown"] == PRIVATE
+    assert not trusted.include_private
+    reference = resolved["references"][0]["uri"]
+    assert json.loads(trusted.read_resource(reference)["text"])["reference"]["markdown"] == PRIVATE
     assert PRIVATE not in resolved["starter"]
     assert not json.loads(trusted.read_resource(RESOURCE.replace("how-to", "api"))["text"])[
         "references"
@@ -210,6 +215,8 @@ def test_mcp_private_standards_native_and_milo(tmp_path):
     assert json.loads(client.read_resource(RESOURCE)["contents"][0]["text"]) == resolved
     for denied in (
         FuraMCPServer(docs),
+        server(roles=frozenset()),
+        server(allow_standards=False, allow_private=True),
         server(site="other"),
         server(tenant="other"),
         server(transport="remote"),
@@ -218,9 +225,14 @@ def test_mcp_private_standards_native_and_milo(tmp_path):
         assert not any(r["uri"].startswith("fura://standards/") for r in denied.list_resources())
         with pytest.raises(MCPError):
             denied.read_resource(RESOURCE)
-    assert PRIVATE not in server(teams=frozenset({"trust"})).read_resource(INDEX)["text"]
+    with pytest.raises(MCPError):
+        server(teams=frozenset({"trust"})).read_resource(reference)
+    assert "voice" not in server(teams=frozenset({"trust"})).read_resource(INDEX)["text"]
+    assert PRIVATE in client.read_resource(reference)["contents"][0]["text"]
     config.standards_path.write_text(yaml.safe_dump(starter_library()))
-    assert PRIVATE not in trusted.read_resource(RESOURCE)["text"]
+    with pytest.raises(MCPError):
+        trusted.read_resource(reference)
+    assert not json.loads(trusted.read_resource(RESOURCE)["text"])["references"]
     assert PRIVATE not in client.read_resource(RESOURCE)["contents"][0]["text"]
 
 
@@ -236,13 +248,17 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
     css = await client.get("/docs-theme/kit/brand.css")
     assert "#14634B" in css.text and "#87DCB4" in css.text
     assert (await client.get(config.brand.logo)).status == 200
+    assert (await client.get("/favicon.ico")).status == 200
     frozen = tmp_path / "frozen"
     freeze_catalog(
         FreezeCatalogOptions(
             config.root / "docs.yaml", config.root, tmp_path, frozen, workers=1, autodoc=False
         )
     )
-    reader = app(config, mode=ServeMode.PREVIEW, frozen=frozen)
+    config.brand_path.write_text(yaml.safe_dump(initial_brand("New draft")))
+    changed = load_docs_config(config.root / "docs.yaml")
+    reader = app(changed, mode=ServeMode.PREVIEW, frozen=frozen)
+    assert reader.config.site.name == "Canopy" and reader.config.brand.logo == config.brand.logo
     live = TestClient(reader.create_app())
     assert (await live.get(URL)).status in (404, 405)
     assert "/docs-theme/kit/brand.css" in (await live.get("/doc/")).text
@@ -294,3 +310,48 @@ def test_asset_boundary_and_yaml(tmp_path):
     path = payload(result)["path"]
     assert path.startswith("assets/") and ".." not in path
     assert (config.brand_path.parent / path).read_bytes() == SVG
+
+
+def test_kit_download_and_asset_review_binding(tmp_path):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    config = make_site(tmp_path)
+
+    def call(action, **params):
+        return operate(
+            config, subject(), {"kind": "brand", "action": action, **params}, managed=False
+        )
+
+    kit = payload(call("read"))["brand"]
+    args = {"data": kit["data"], "revision": kit["revision"]}
+    archive = payload(call("download", **args))["archive"]
+    assert archive == payload(call("download", **args))["archive"]
+    with ZipFile(BytesIO(base64.b64decode(archive))) as files:
+        assert set(files.namelist()) == {"brand/brand.yaml", "brand/assets/icon.svg"}
+        assert files.read("brand/assets/icon.svg") == SVG
+        assert parse_settings(files.read("brand/brand.yaml").decode()) == args["data"]
+    proposal = payload(call("propose", **args))
+    (config.brand_path.parent / "assets/icon.svg").write_bytes(SVG.replace(b"126744", b"000000"))
+    assert (
+        call("approve", revision=kit["revision"], id=proposal["id"], confirmed=True).status == 422
+    )
+
+
+def test_guidance_does_not_grant_library_or_source_access(tmp_path):
+    config = make_site(tmp_path)
+    for role in ["reader", "contributor", "publisher"]:
+        user = subject(role, team="trust")
+        result = operate(config, user, {"action": "read"}, managed=False)
+        assert result.status == 200
+        assert PRIVATE not in result.text
+        assert "standards" not in payload(result)
+        assert "brand" not in payload(result)
+        assert (
+            operate(config, user, {"action": "propose", "kind": "standards"}, managed=False).status
+            == 403
+        )
+    assert (
+        operate(config, subject(), {"action": "propose", "kind": "standards"}, managed=True).status
+        == 403
+    )

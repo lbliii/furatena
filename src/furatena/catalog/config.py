@@ -1234,9 +1234,9 @@ def load_docs_config(path: Path) -> DocsConfig:
     brand_path = settings_path(root, raw.get("brand"), "brand")
     standards_path = settings_path(root, raw.get("standards"), "standards")
     brand = None
-    if brand_path is not None:
+    if brand_path is not None and (brand_path.exists() or raw.get("brand") is not True):
         brand = read_brand(brand_path, site=identity.site, team=identity.workspace)
-        site = replace(site, name=brand.name, mark="" if brand.logo else site.mark)
+        site = replace(site, name=brand.name, mark="" if brand.logo else brand.name[0])
         theme = replace(theme, fonts=ThemeFontsConfig(sans=brand.body, display=brand.headings))
     return DocsConfig(
         root=root,

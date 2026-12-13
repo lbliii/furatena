@@ -1,5 +1,7 @@
 # Author Mutation Threat Model
 
+For signed-session requests, source review and the private storage boundary, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
+
 This document defines the security boundary for Furatena operations that read or
 change author source. It covers the browser author surface, the `fura author`
 CLI, and MCP authoring tools. It records the controls that exist today, the

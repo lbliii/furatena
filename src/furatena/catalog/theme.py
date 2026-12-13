@@ -189,6 +189,7 @@ class DocsTheme:
         )
 
         if docs.brand:
+            static_mounts = [m for m in static_mounts if m.url_prefix != "/docs-theme/branding"]
             static_mounts.append(
                 ThemeAssets(url_prefix=PREFIX, directory=docs.brand.materialize(cache_dir))
             )

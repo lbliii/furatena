@@ -143,6 +143,7 @@ class MCPAccessPolicy:
     sensitive_rate_limit_per_minute: int = 120
     timeout_seconds: float = 15.0
     max_output_chars: int = 200_000
+    allow_standards: bool = False
 
     @property
     def remote(self) -> bool:
@@ -328,7 +329,9 @@ class FuraMCPServer:
         )
         for uri, record in mcp_guidance(self).items():
             title = (
-                "Documentation standards" if uri == STANDARDS_INDEX else record["template"]["title"]
+                "Documentation standards"
+                if uri == STANDARDS_INDEX
+                else (record.get("template") or record["reference"])["title"]
             )
             resources.append(
                 _resource(

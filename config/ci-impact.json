@@ -19,6 +19,10 @@
     "pyproject.toml", "uv.lock", "railway.toml", "docs/*.json", "config/ci-impact.json",
     "config/python.env", "scripts/classify_ci_paths.py",
     "scripts/ci_*.py", "tests/test_ci_*.py", "scripts/prepare_release.py",
+    "src/furatena/catalog/brand.py", "src/furatena/catalog/_brand_colors.py",
+    "src/furatena/catalog/site_settings.py", "src/furatena/catalog/settings_store.py",
+    "src/furatena/catalog/settings_assets/**", "src/furatena/catalog/_editorial_text.py",
+    "src/furatena/catalog/standards.py",
     "src/furatena/catalog/access.py", "src/furatena/catalog/capability_policy.py",
     "src/furatena/catalog/team_store.py", "src/furatena/catalog/signin_*.py", "tests/test_signin.py",
     "src/furatena/catalog/edition_*.py", "src/furatena/catalog/preview_*.py",
@@ -81,7 +85,11 @@
     {
       "paths": [
         "config/core-coverage.json", "scripts/check_core_coverage.py",
-        "src/furatena/catalog/access.py", "src/furatena/catalog/export.py",
+        "src/furatena/catalog/brand.py", "src/furatena/catalog/_brand_colors.py",
+    "src/furatena/catalog/site_settings.py", "src/furatena/catalog/settings_store.py",
+    "src/furatena/catalog/settings_assets/**", "src/furatena/catalog/_editorial_text.py",
+    "src/furatena/catalog/standards.py",
+    "src/furatena/catalog/access.py", "src/furatena/catalog/export.py",
         "src/furatena/catalog/graph.py", "src/furatena/catalog/graph_schema.py",
         "src/furatena/catalog/loader.py",
         "tests/test_access_isolation.py",

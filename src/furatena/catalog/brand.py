@@ -144,7 +144,12 @@ def validate_asset(name: str, data: bytes, *, font: bool) -> None:
             ext != ".woff2"
             or len(data) < 48
             or not data.startswith(b"wOF2")
+            or data[4:8] not in (b"\x00\x01\x00\x00", b"OTTO")
             or int.from_bytes(data[8:12]) != len(data)
+            or not 1 <= int.from_bytes(data[12:14]) <= 4095
+            or int.from_bytes(data[14:16]) != 0
+            or not 12 < int.from_bytes(data[16:20]) <= 32_000_000
+            or not 0 < int.from_bytes(data[20:24]) < len(data) - 48
         ):
             raise ValueError("Choose a valid WOFF2 file for the brand font.")
     elif ext == ".svg":
@@ -222,7 +227,11 @@ def resolve_rules(data: dict[str, Any], site: str, team: str) -> dict[str, Any]:
     sites = mapping(policy.get("sites"), "sites")
     if site not in sites or team not in teams:
         raise ValueError("Bind the current site and workspace in the brand governance policy.")
+    if len(sites) > 500 or len(teams) > 500:
+        raise ValueError("Use at most 500 teams and sites per brand kit.")
     bindings = {}
+    for team_name, group in teams.items():
+        mapping(group, key(team_name, "team"), "defaults allow lock")
     for name, raw in sites.items():
         binding = mapping(raw, key(name, "site"), "team overrides")
         owner = key(binding.get("team"), "site team")
@@ -290,9 +299,10 @@ class Brand:
  color-scheme: {"dark" if dark else "light"};
  --fura-accent:{p.accent}; --fura-accent-hover:{p.accent}; --fura-on-accent:{p.on_accent};
  --fura-bg:{p.background}; --fura-text:{p.text}; --fura-surface:{p.background};
+ --color-primary-hover:{p.accent}; --color-primary-active:{p.accent}; --color-text-inverse:{p.on_accent};
  --color-primary:{p.accent}; --color-text-link:{p.accent}; --color-text:{p.text};
  --vanilla-bg:{p.background}; --vanilla-text:{p.text}; --vanilla-link:{p.accent};
- --kit-logo:url("{self.dark_logo if dark else self.logo}");
+ --kit-logo:{("url(" + (self.dark_logo if dark else self.logo) + ")") if self.logo else "none"};
 }}"""
 
         faces = "\n".join(
@@ -305,7 +315,7 @@ class Brand:
         logo = (
             ""
             if not self.logo
-            else """.brand-mark,.chirp-theme-home__mark,.vanilla-brand::before{
+            else """.brand-mark,.chirp-theme-home__mark,.chirp-theme-doc-catalog-rail__brand-mark,.vanilla-brand::before{
 content:"";display:inline-block;width:1.45em;height:1.45em;vertical-align:middle;margin-right:.35em;
 background:var(--kit-logo) center/contain no-repeat;mask:none;color:transparent;font-size:inherit;overflow:hidden}"""
         )
@@ -316,8 +326,9 @@ background:var(--kit-logo) center/contain no-repeat;mask:none;color:transparent;
 :root{{--font-display:"{self.headings}",sans-serif;--font-display-default:var(--font-display);--font-family-sans:"{self.body}",sans-serif}}
 body{{background-color:var(--fura-bg);color:var(--fura-text);font-family:var(--font-family-sans)}}
 h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
+.fura-marketing-button--primary{{background:var(--fura-accent);color:var(--fura-on-accent)}}
 {logo}
-@media print{{{rules(":root", self.light, False)}}}
+@media print{{{rules(":root:root:root", self.light, False)}}}
 """
 
     def materialize(self, cache: Path) -> Path:
@@ -343,6 +354,7 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
     for family in (*files, fonts.get("headings"), fonts.get("body")):
         if not isinstance(family, str) or not _FONT.fullmatch(family):
             raise ValueError("Choose a plain font family name for headings and body.")
+    bindings = {}
     selected = None
     headings = fonts["headings"]
     if "governance" in data:
@@ -353,6 +365,15 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
     for i, mode in enumerate(("light", "dark")):
         values = mapping(colors.get(mode), mode, "accent background text").copy()
         if selected:
+            for accent in {
+                choice for binding in bindings.values() for choice in binding["accent"]["allowed"]
+            }:
+                Palette.checked(
+                    accent=PAIRS[accent][i],
+                    background=values.get("background"),
+                    text=values.get("text"),
+                    field=f"colors.{mode} ({accent})",
+                )
             values["accent"] = PAIRS[selected["accent"]["value"]][i]
         palettes.append(
             Palette.checked(
@@ -370,6 +391,9 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         return PREFIX + "/" + filename
 
     images = {k: load(identity[k]) if identity.get(k) else "" for k in sorted(_FILES)}
+    # Even unselected library entries must be valid before policy can delegate them.
+    for family in sorted(files.keys() - {headings, fonts["body"]}):
+        _asset(path.parent, files[family], font=True)
     faces = tuple(
         (family, load(files[family], True))
         for family in sorted({headings, fonts["body"]})
@@ -392,3 +416,60 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
 
 def read_brand(path: Path, *, site: str, team: str) -> Brand:
     return brand_from_data(path, parse_settings(read_source(path)), site=site, team=team)
+
+
+def public_kit(brand: Brand) -> dict[str, Any]:
+    """Only selected values and content-addressed paths may leave the author workspace."""
+    from dataclasses import asdict
+
+    def local(url: str) -> str:
+        return url.replace(PREFIX + "/", "assets/")
+
+    return {
+        "version": 1,
+        "identity": {
+            "name": brand.name,
+            "logo": local(brand.logo),
+            "dark_logo": local(brand.dark_logo),
+            "favicon": local(brand.favicon),
+            "show_credit": brand.show_credit,
+        },
+        "colors": {"light": asdict(brand.light), "dark": asdict(brand.dark)},
+        "fonts": {"headings": brand.headings, "body": brand.body},
+        "font_files": {name: local(url) for name, url in brand.fonts},
+    }
+
+
+def freeze_brand(root: Path, brand: Brand | None) -> bool:
+    """Update the staged public kit even if no pages changed in this freeze."""
+    import json
+
+    directory = root / "brand-kit"
+    target = directory / "brand.yaml"
+    content = json.dumps(public_kit(brand), sort_keys=True).encode() if brand else b""
+    changed = (target.read_bytes() if target.is_file() else b"") != content
+    files = dict(brand.assets) if brand else {}
+    assets = directory / "assets"
+    for old in assets.glob("*"):
+        if old.is_file() and old.name not in files:
+            old.unlink()
+    for name, data in files.items():
+        _write_asset(assets / name, data)
+    if brand:
+        _write_asset(target, content)
+    elif changed:
+        target.unlink()
+    return changed
+
+
+def kit_files(path: Path, doc: dict[str, Any]) -> dict[str, bytes]:
+    """Collect explicitly named, validated brand assets, including delegated choices."""
+    files = {}
+    for font, entries in (
+        (False, [doc["identity"].get(name) for name in sorted(_FILES)]),
+        (True, list(doc.get("font_files", {}).values())),
+    ):
+        for value in entries:
+            if value:
+                files[value] = _asset(path.parent, value, font=font)[1]
+    return files
