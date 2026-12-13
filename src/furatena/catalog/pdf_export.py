@@ -73,6 +73,7 @@ from furatena.catalog.deployment_manifest import (
     write_deployment_manifest,
 )
 from furatena.catalog.patitas_bridge import document_for_node
+from furatena.catalog.pdf_fonts import PrintFonts, print_fonts
 from furatena.catalog.render import DocsRenderer
 
 
@@ -121,17 +122,19 @@ def export_pdfs(
         if (banner := edition_banner_context(catalog, node).get("edition_banner")) is not None
     }
     brand = getattr(config, "brand", None)
-    _write_pdf(
-        path,
-        nodes,
-        site_name=brand.name if brand else options.site_name,
-        brand=brand,
-        target=target,
-        base_url=options.base_url,
-        paper=options.paper,
-        grayscale=options.grayscale,
-        lifecycle_banners=lifecycle_banners,
-    )
+    with print_fonts(brand) as fonts:
+        _write_pdf(
+            path,
+            nodes,
+            site_name=brand.name if brand else options.site_name,
+            brand=brand,
+            fonts=fonts,
+            target=target,
+            base_url=options.base_url,
+            paper=options.paper,
+            grayscale=options.grayscale,
+            lifecycle_banners=lifecycle_banners,
+        )
     physical_page_count = len(PdfReader(str(path)).pages)
     _write_pdf_manifest(
         output_dir,
@@ -298,6 +301,7 @@ def _write_pdf(
     paper: str,
     grayscale: bool,
     brand: Any = None,
+    fonts: PrintFonts,
     lifecycle_banners: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     paper_key = paper.strip().lower()
@@ -315,7 +319,7 @@ def _write_pdf(
         ParagraphStyle(
             name="FuraTitle",
             parent=styles["Title"],
-            fontName="Helvetica-Bold",
+            fontName=fonts.headings,
             textColor=title_color,
             fontSize=22,
             leading=26,
@@ -326,6 +330,7 @@ def _write_pdf(
         ParagraphStyle(
             name="FuraMeta",
             parent=styles["Normal"],
+            fontName=fonts.body,
             textColor=meta_color,
             fontSize=8,
             leading=10,
@@ -337,7 +342,7 @@ def _write_pdf(
             ParagraphStyle(
                 name=f"FuraH{level}",
                 parent=styles["Heading1" if level == 1 else "Heading2"],
-                fontName="Helvetica-Bold",
+                fontName=fonts.headings,
                 fontSize=size,
                 leading=size + 3,
                 spaceBefore=10 if level > 1 else 6,
@@ -349,7 +354,7 @@ def _write_pdf(
         ParagraphStyle(
             name="FuraBody",
             parent=styles["BodyText"],
-            fontName="Helvetica",
+            fontName=fonts.body,
             fontSize=9.5,
             leading=13,
             spaceAfter=6,
@@ -427,7 +432,7 @@ def _write_pdf(
     )
 
     def footer(canvas: Any, template: Any) -> None:
-        _page_footer(canvas, template, pagesize=pagesize)
+        _page_footer(canvas, template, pagesize=pagesize, font=fonts.body)
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     _apply_semantic_tags(path, tag_records, lang=_document_language(nodes))
@@ -577,7 +582,7 @@ def _block_flowables(
             bulletType="1" if node.ordered else "bullet",
             start=str(node.start),
             leftIndent=18,
-            bulletFontName="Helvetica",
+            bulletFontName=styles["FuraBody"].fontName,
             bulletFontSize=8,
             spaceAfter=6,
         )
@@ -614,7 +619,12 @@ def _block_flowables(
                         (-1, max(0, len(node.head) - 1)),
                         table_header,
                     ),
-                    ("FONTNAME", (0, 0), (-1, max(0, len(node.head) - 1)), "Helvetica-Bold"),
+                    (
+                        "FONTNAME",
+                        (0, 0),
+                        (-1, max(0, len(node.head) - 1)),
+                        styles["FuraH1"].fontName,
+                    ),
                     ("GRID", (0, 0), (-1, -1), 0.4, table_grid),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("LEFTPADDING", (0, 0), (-1, -1), 5),
@@ -869,9 +879,9 @@ def _collapse(text: str) -> str:
     return " ".join(text.split())
 
 
-def _page_footer(canvas: Any, doc: Any, *, pagesize: tuple[float, float]) -> None:
+def _page_footer(canvas: Any, doc: Any, *, pagesize: tuple[float, float], font: str) -> None:
     canvas.saveState()
-    canvas.setFont("Helvetica", 8)
+    canvas.setFont(font, 8)
     canvas.setFillColor(colors.HexColor("#64748b"))
     canvas.drawRightString(pagesize[0] - 0.7 * inch, 0.42 * inch, f"Page {doc.page}")
     canvas.restoreState()

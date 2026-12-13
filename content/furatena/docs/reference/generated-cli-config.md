@@ -381,12 +381,13 @@ Command parser contract.
 | `--base-url` | no | — | — | — | Public origin for absolute search URLs |
 | `--workers` | no | — | — | `int` | Parallel index workers |
 | `--include-private` | no | false | — | — | In author mode, expose draft/private nodes through MCP resources and tools |
-| `--standards` | no | false | — | — | Expose approved writing guidance to an explicit local author role without granting private catalog access |
+| `--standards` | no | false | — | — | Expose approved local guidance or a credentialed remote read tool without granting private catalog access |
 | `--remote` | no | false | — | — | Apply remote MCP auth, audit, and safety policy |
 | `--actor` | no | — | — | — | Actor id recorded in MCP audit events |
 | `--role` | no | — | `anonymous`, `reader`, `contributor`, `publisher`, `admin` | — | Trusted MCP session role; may be repeated (remote defaults to anonymous) |
 | `--team` | no | — | — | — | Trusted MCP session team; may be repeated |
 | `--tenant` | no | — | — | — | Tenant id recorded in MCP audit events |
+| `--workspace` | no | — | — | — | Trusted workspace for remote standards access |
 | `--site` | no | — | — | — | Site id recorded in MCP audit events |
 | `--audit-store` | no | — | — | — | Persist sanitized MCP audit events to this JSONL path |
 | `--audit-retention-days` | no | `90` | — | `int` | Retain MCP audit events for this many days (default 90) |
@@ -947,6 +948,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_IMAGE_VERSION` | read | 'development' | `furatena/catalog/build_identity.py:102` |
 | `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:308` |
 | `FURA_LANG` | read | '' | `furatena/catalog/i18n.py:112` |
+| `FURA_MCP_STANDARDS_TOKEN` | read | '' | `furatena/cli/commands/mcp.py:72` |
 | `FURA_MODE` | write | None | `furatena/cli/commands/serve.py:41`, `furatena/cli/commands/serve.py:43`, `furatena/cli/commands/serve.py:45` |
 | `FURA_OIDC_AUTHORIZE_URL` | read | '' | `furatena/catalog/signin_provider.py:159` |
 | `FURA_OIDC_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:162` |

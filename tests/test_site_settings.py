@@ -355,3 +355,258 @@ def test_guidance_does_not_grant_library_or_source_access(tmp_path):
         operate(config, subject(), {"action": "propose", "kind": "standards"}, managed=True).status
         == 403
     )
+
+
+def test_selected_woff2_faces_are_embedded_in_frozen_pdf(tmp_path):
+    import shutil
+
+    config = make_site(tmp_path)
+    root = config.root
+    assets = Path(__file__).parents[1] / "src/furatena/themes/lagoon/assets/fonts"
+    kit = initial_brand("Canopy")
+    kit["fonts"] = {"headings": "Display", "body": "Reading"}
+    kit["font_files"] = {"Display": "assets/outfit-700.woff2", "Reading": "assets/inter-400.woff2"}
+    for rel in kit["font_files"].values():
+        shutil.copyfile(assets / Path(rel).name, config.brand_path.parent / rel)
+    config.brand_path.write_text(yaml.safe_dump(kit))
+    (root / "content/doc.md").write_text(
+        "---\ntitle: Field notes\nlayout: doc\n---\n# Getting started\n\nPlant **early** in spring.\n"
+    )
+    frozen = tmp_path / "frozen"
+    freeze_catalog(
+        FreezeCatalogOptions(root / "docs.yaml", root, tmp_path, frozen, workers=1, autodoc=False)
+    )
+    # The source now selects different faces. Published pages must still use the snapshot.
+    config.brand_path.write_text(yaml.safe_dump(initial_brand("Later")))
+    reader = app(load_docs_config(root / "docs.yaml"), mode=ServeMode.PREVIEW, frozen=frozen)
+    for gray in (True, False):
+        pdf = export_pdfs(
+            reader.catalog,
+            config=reader.config,
+            options=PDFExportOptions(output_dir=tmp_path / "pdf", page="doc", grayscale=gray),
+        )
+        page = PdfReader(pdf.paths[0]).pages[0]
+        runs = {}
+
+        def collect(text, _cm, _tm, font, _size, runs=runs):
+            if font and text.strip():
+                runs[text.strip()] = font["/BaseFont"]
+
+        text = page.extract_text(visitor_text=collect)
+        assert "Plant early in spring" in text
+        assert "Outfit" in runs["Canopy"]
+        assert "Outfit" in runs["Field notes"]
+        assert "Inter" in runs["Plant"]
+        assert "Inter" in runs["early"]
+        for ref in page["/Resources"]["/Font"].values():
+            font = ref.get_object()
+            if font["/BaseFont"] in runs.values():
+                assert font["/FontDescriptor"]["/FontFile2"].get_data()
+                assert "/ToUnicode" in font
+
+
+def test_pdf_rejects_restricted_or_corrupt_font_before_writing(tmp_path):
+    from io import BytesIO
+
+    from fontTools.ttLib import TTFont
+
+    config = make_site(tmp_path)
+    docs = app(config)
+    src = Path(__file__).parents[1] / "src/furatena/themes/lagoon/assets/fonts/inter-400.woff2"
+    output = tmp_path / "pdf"
+    with TTFont(src) as face:
+        face["OS/2"].fsType = 2
+        buf = BytesIO()
+        face.save(buf)
+    for data in (buf.getvalue(), src.read_bytes()[:48] + bytes(src.stat().st_size - 48)):
+        brand = replace(
+            config.brand,
+            body="Custom",
+            fonts=(("Custom", "/docs-theme/kit/body.woff2"),),
+            assets=(("body.woff2", data),),
+        )
+        with pytest.raises(ValueError, match=r"PDF export cannot .*Custom"):
+            export_pdfs(
+                docs.catalog,
+                config=replace(config, brand=brand),
+                options=PDFExportOptions(output_dir=output),
+            )
+        assert not list(output.glob("*.pdf"))
+
+
+def test_remote_standards_tool_never_grants_private_catalog_or_uses_request_claims(tmp_path):
+    config = make_site(tmp_path)
+    docs = app(config)
+    policy = MCPAccessPolicy(
+        transport="remote",
+        actor="editor",
+        tenant="org",
+        workspace="field",
+        site="atlas",
+        roles=frozenset({AccessRole.READER}),
+        teams=frozenset({"field"}),
+        allow_standards=True,
+        standards_token="reader-key",
+        privileged_tokens=frozenset({"author-key"}),
+    )
+    server = FuraMCPServer(docs, policy=policy)
+    name = "read_documentation_standards"
+    args = {"token": "reader-key", "uri": RESOURCE}
+    assert name in [tool["name"] for tool in server.list_tools()]
+    assert not server.include_private
+    assert not any(r["uri"].startswith("fura://standards/") for r in server.list_resources())
+    with pytest.raises(MCPError):
+        server.read_resource(INDEX)
+    for bad in (
+        {},
+        {"token": "author-key"},
+        {**args, "role": "admin"},
+        {**args, "team": "field"},
+        {**args, "uri": "fura://catalog/nodes"},
+    ):
+        assert server.call_tool(name, bad)["isError"]
+    result = server.call_tool(name, args)["structuredContent"]
+    ref = result["references"][0]["uri"]
+    client = MCPClient(build_milo_cli(server))
+    assert PRIVATE in str(client.call(name, token="reader-key", uri=ref))
+    limited = FuraMCPServer(docs, policy=replace(policy, sensitive_rate_limit_per_minute=1))
+    assert not limited.call_tool(name, args)["isError"]
+    with pytest.raises(MCPError, match="rate limit"):
+        limited.call_tool(name, args)
+    assert "reader-key" not in str(server.audit_log)
+    assert PRIVATE not in str(server.audit_log) and ref not in str(server.audit_log)
+    assert "reader-key" not in str(server.policy.to_dict())
+    for changes in (
+        {"tenant": "other"},
+        {"workspace": "other"},
+        {"site": "other"},
+        {"actor": ""},
+        {"allow_standards": False},
+        {"roles": frozenset()},
+        {"roles": frozenset({AccessRole.ANONYMOUS})},
+        {"teams": frozenset({"other"})},
+        {"standards_token": "author-key"},
+    ):
+        other = FuraMCPServer(docs, policy=replace(policy, **changes))
+        assert other.call_tool(name, {**args, "uri": ref})["isError"]
+    config.standards_path.write_text(yaml.safe_dump(starter_library()))
+    assert PRIVATE not in str(client.call(name, token="reader-key", uri=ref))
+
+
+async def test_remote_standards_http_per_request_isolation(tmp_path):
+    import httpx
+    from milo.jsonrpc import MCP_PROTOCOL_VERSION_META_KEY, MCP_VERSION
+
+    from furatena.catalog.audit_store import InMemoryAuditStore
+    from furatena.catalog.mcp_standards import standards_http_app
+
+    config = make_site(tmp_path)
+    claims = {**config.identity.to_meta(), "sub": "reader", "roles": ["reader"], "teams": ["field"]}
+    identities = {
+        "allowed": claims,
+        "other": {**claims, "teams": ["trust"]},
+        "wrong-site": {**claims, "site": "external"},
+        "wrong-workspace": {**claims, "workspace": "external"},
+        "anonymous": {**claims, "roles": ["anonymous"]},
+        "wrong-tenant": {**claims, "tenant": "external"},
+    }
+    audit = InMemoryAuditStore()
+    options = dict(
+        verify_bearer=identities.get,
+        protected_resource_metadata={
+            "resource": "https://docs.example.org/mcp/standards",
+            "authorization_servers": ["https://sso.example.org"],
+        },
+        audit_store=audit,
+    )
+    service = standards_http_app(app(config), **options)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=service), base_url="https://docs.example.org"
+    ) as client:
+
+        async def request(token, uri=None, method="resources/list"):
+            headers = {
+                "accept": "application/json, text/event-stream",
+                "mcp-protocol-version": MCP_VERSION,
+                "mcp-method": method,
+                "x-team": "field",
+            }
+            params = {
+                "_meta": {
+                    MCP_PROTOCOL_VERSION_META_KEY: MCP_VERSION,
+                    "io.modelcontextprotocol/clientCapabilities": {},
+                    "io.modelcontextprotocol/clientInfo": {"name": "standards", "version": "1"},
+                }
+            }
+            if token:
+                headers["authorization"] = "Bearer " + token
+            if uri:
+                method = "resources/read"
+                headers.update({"mcp-name": uri, "mcp-method": method})
+                params["uri"] = uri
+            return await client.post(
+                "/mcp/standards",
+                headers=headers,
+                json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+            )
+
+        for token in ("", "invalid", "wrong-tenant", "wrong-workspace", "wrong-site", "anonymous"):
+            assert (await request(token)).status_code == 401
+        tools = await request("allowed", method="tools/list")
+        assert tools.status_code == 200, tools.text
+        assert not tools.json()["result"]["tools"]
+        ref = "fura://standards/sites/atlas/references/voice"
+        for token in ("allowed", "other"):
+            listed = await request(token)
+            assert (ref in listed.text) == (token == "allowed")
+            assert "fura://catalog/" not in listed.text
+        responses = await asyncio.gather(*(request(t, ref) for t in ["allowed", "other"] * 3))
+        for i, response in enumerate(responses):
+            assert "no-store" in response.headers["cache-control"]
+            assert (PRIVATE in response.text) == (i % 2 == 0)
+        assert "error" in (await request("other", ref)).json()
+        assert (await request("invalid", ref)).status_code == 401
+        identities["other"] = {**claims, "roles": ["admin"], "teams": []}
+        assert PRIVATE in (await request("other", ref)).text
+        del identities["other"]
+        assert (await request("other", ref)).status_code == 401
+        config.standards_path.write_text(yaml.safe_dump(starter_library()))
+        assert "error" in (await request("allowed", ref)).json()
+        assert PRIVATE not in str(audit.query())
+        assert "Bearer" not in str(audit.query())
+
+
+def test_pdf_woff2_with_cubic_opentype_outlines():
+    """Construct a tiny CFF font with a cubic curve to exercise the conversion."""
+    from io import BytesIO
+
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.t2CharStringPen import T2CharStringPen
+
+    from furatena.catalog.pdf_fonts import _face
+
+    font = FontBuilder(1000, isTTF=False)
+    font.setupGlyphOrder([".notdef", "a", "space"])
+    font.setupCharacterMap({97: "a", 32: "space"})
+    font.setupHorizontalMetrics({n: (500, 0) for n in font.font.getGlyphOrder()})
+    font.setupHorizontalHeader(ascent=800, descent=-200)
+    font.setupNameTable(
+        dict(familyName="Test", styleName="Regular", psName="Test-Regular", fullName="Test Regular")
+    )
+    font.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
+    font.setupPost()
+    outlines = {}
+    for g in font.font.getGlyphOrder():
+        p = T2CharStringPen(500, None)
+        if g == "a":
+            p.moveTo((40, 0))
+            p.curveTo((20, 500), (400, 500), (420, 0))
+            p.closePath()
+        outlines[g] = p.getCharString()
+    font.setupCFF("Test-Regular", {}, outlines, {})
+    font.font.flavor = "woff2"
+    out = BytesIO()
+    font.save(out)
+    face = _face("Test", out.getvalue(), 400)
+    assert face.face.name.startswith(b"Test-Regular-")
+    assert face.stringWidth("a", 10) == 5

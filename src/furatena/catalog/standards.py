@@ -180,10 +180,16 @@ def mcp_guidance(server: Any) -> dict[str, dict[str, Any]]:
         config.identity.site,
     ):
         return {}
-    data = guidance(config, server.policy.subject)
+    return bounded_guidance(config, server.policy.subject, server.policy.max_output_chars)
+
+
+def bounded_guidance(
+    config: DocsConfig, subject: AccessSubject, limit: int
+) -> dict[str, dict[str, Any]]:
+    """Resolve approved resources for an already authenticated author subject."""
+    data = guidance(config, subject)
     if not data:
         return {}
-    limit = server.policy.max_output_chars
     # Never advertise a resource that exceeds the session's response budget.
     for uri in list(data):
         if "reference" in data[uri] and len(json.dumps(data[uri], ensure_ascii=False)) > limit:
