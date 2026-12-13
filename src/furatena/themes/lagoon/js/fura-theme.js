@@ -39,8 +39,9 @@
     var mode = document.documentElement.getAttribute('data-theme') || 'system';
     if (mode === 'system') mode = darkScheme.matches ? 'dark' : 'light';
     if (mode === 'oled') mode = 'dark';
-    document.querySelectorAll('[data-lagoon-mode]').forEach(function (button) {
-      button.setAttribute('aria-pressed', String(button.dataset.lagoonMode === mode));
+    document.querySelectorAll('[data-lagoon-switch]').forEach(function (button) {
+      button.setAttribute('aria-checked', String(mode === 'dark'));
+      button.title = mode === 'dark' ? 'Use light mode' : 'Use dark mode';
     });
   }
 
@@ -102,9 +103,9 @@
   // The OOB sidebar is usable before the next enhancement animation frame.
   document.addEventListener('click', function (event) {
     if (!(event.target instanceof Element)) return;
-    var quick = event.target.closest('[data-lagoon-mode]');
+    var quick = event.target.closest('[data-lagoon-switch]');
     if (quick) {
-      setTheme(quick.dataset.lagoonMode);
+      setTheme(quick.getAttribute('aria-checked') === 'true' ? 'light' : 'dark');
       return;
     }
     var btn = event.target.closest('.theme-dropdown__menu--popover[popover] [data-appearance]');

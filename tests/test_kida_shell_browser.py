@@ -104,12 +104,13 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await page.wait_for_function("window.htmx && window.htmx.version", timeout=5000)
             assert (await page.evaluate("window.htmx.version")).startswith("4.")
             if source == "repository":
-                quick = page.get_by_role("group", name="Quick appearance")
-                await quick.get_by_role("button", name="Light mode").click()
+                quick = page.get_by_role("switch", name="Dark mode")
+                await quick.click()
+                await expect(quick).to_be_checked()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+                await quick.click()
+                await expect(quick).not_to_be_checked()
                 await expect(page.locator("html")).to_have_attribute("data-theme", "light")
-                await expect(quick.locator('[data-lagoon-mode="light"]')).to_have_attribute(
-                    "aria-pressed", "true"
-                )
                 rail = page.locator("#docs-sidebar .chirpui-filter-rail").first
                 assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
                 await page.locator(".lagoon-search").click()
@@ -454,7 +455,9 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                 await expect(page.locator(".lagoon-modes")).to_have_count(1)
                 for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
                     await page.set_viewport_size({"width": width, "height": 844})
-                    await page.locator(f'[data-lagoon-mode="{theme}"]').click()
+                    quick = page.get_by_role("switch", name="Dark mode")
+                    if await quick.is_checked() != (theme == "dark"):
+                        await quick.click()
                     await expect(page.locator("html")).to_have_attribute("data-theme", theme)
                     assert await page.evaluate("""() => {
                         const root = document.querySelector('.fura-root');
@@ -522,6 +525,77 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
             await expect(page.locator("#docs-sidebar")).to_be_hidden()
             await expect(page.locator(".lagoon-modes")).to_have_count(1)
             await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            for path in ("/docs/operations/", "/docs/reference/glossary/"):
+                await page.goto(ORIGIN + path)
+                await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
+                for width, height in ((1280, 720), (3440, 1440), (3840, 2160), (5120, 1440)):
+                    await page.set_viewport_size({"width": width, "height": height})
+                    await page.wait_for_function(
+                        """() => {
+                        const box = s => document.querySelector(s).getBoundingClientRect();
+                        const bar = box('.lagoon-bar');
+                        const left = box('#docs-sidebar');
+                        const right = box('.lagoon-guide');
+                        const hero = box('.chirp-theme-docs-layout__hero');
+                        const body = box('article .docs-content');
+                        const root = document.documentElement;
+                        return root.scrollWidth <= innerWidth && bar.width <= 1600
+                            && Math.abs(bar.left + bar.right - document.body.clientWidth) < 2
+                            && Math.abs(left.left - bar.left) < 2
+                            && Math.abs(right.right - bar.right) < 2
+                            && hero.left > left.right && hero.right < right.left
+                            && body.width > 480 && body.width < 850
+                            && Math.abs(hero.left + hero.right - body.left - body.right) < 3;
+                    }""",
+                        timeout=3000,
+                    )
+            current = page.locator('#docs-sidebar .chirp-theme-docs-nav [aria-current="page"]')
+            await expect(current).to_have_text("Glossary")
+            await page.get_by_role("button", name="All sections").click()
+            await page.get_by_role("searchbox", name="Filter sections and current tree").fill(
+                "Catalog graph"
+            )
+            await expect(page.locator("#reader-sections a:visible")).to_contain_text("Concepts")
+            await page.keyboard.press("Escape")
+            await page.get_by_role("button", name="Focus mode").click()
+            await expect(page.locator("#docs-sidebar")).to_be_hidden()
+            await expect(page.locator("#toc-panel")).to_be_hidden()
+            await page.get_by_role("button", name="Show navigation").click()
+            await expect(current).to_be_visible()
+            await page.get_by_role("button", name="Page formats").click()
+            await expect(page.locator("[data-reader-markdown]")).to_contain_text("Glossary")
+            await page.keyboard.press("Escape")
+            await page.get_by_role("button", name="Backlinks").click()
+            await expect(page.locator("#reader-links a").first).to_be_visible()
+            await page.keyboard.press("Escape")
+            await page.get_by_role("button", name="Agent view").click()
+            await expect(page.locator("#reader-agent a").last).to_have_attribute(
+                "href", "/llms.txt"
+            )
+            await page.keyboard.press("Escape")
+            await page.get_by_role("link", name="Your spaces").click()
+            await expect(page.locator("#portal-title")).to_have_text("Your spaces")
+            await expect(page.locator("[data-reader-resume]")).to_have_attribute(
+                "href", "/docs/reference/glossary/"
+            )
         finally:
             await browser.close()
 

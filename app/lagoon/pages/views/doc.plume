@@ -8,6 +8,29 @@ href = "str?"
 
 [types.Node]
 toc = "list[any]"
+edition = "str"
+
+[types.Theme]
+theme_use = "str?"
+
+[types.Chrome]
+actions = "Actions"
+visibility = "str?"
+
+[types.Actions]
+studio = "str"
+
+[site_name]
+type = "str"
+input = true
+
+[resolved_theme]
+type = "Theme?"
+input = true
+
+[author_chrome]
+type = "Chrome?"
+input = true
 
 [breadcrumb_items]
 type = "list[Breadcrumb]?"
@@ -35,5 +58,18 @@ input = true
 <aside id="toc-panel" class="chirp-theme-docs-layout__toc" role="complementary" aria-label="Table of contents">
   {% block host_doc_toc %}{% end %}
 </aside>
+{% end %}
+{% end %}
+
+{% block catalog_hero_metadata %}
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
+<span class="lagoon-byline">
+  {% if author_chrome is defined and author_chrome and author_chrome.visibility %}
+  <span>{{ author_chrome.visibility }}</span>
+  {% elif node.edition %}
+  <span>{{ node.edition }}</span>
+  {% end %}
+  <span data-reader-time></span>
+</span>
 {% end %}
 {% end %}
