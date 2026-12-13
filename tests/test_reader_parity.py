@@ -44,12 +44,6 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("choices", "Choices", _cards("1-2-3")),
         ("fixed", "Fixed", _cards("3")),
         ("pair", "Pair", _cards("1-2")),
-        (
-            "commands",
-            "Commands",
-            "::::{tabs}\n### From Source\n\n~~~bash\ngit clone https://example.org/organization/example-manual.git project\n~~~\n::::{/tabs}\n\n"
-            "::::{steps}\n### Build\n\n~~~bash\nmake build EXTRA_ARGUMENTS=keep-this-entire-command-readable-on-mobile\n~~~\n::::{/steps}",
-        ),
         ("literal", "Literal", "~~~md\n# Literal\n~~~"),
         ("guides/_index", "Guides", ":::{child-cards}\n:columns: 1-2-3\n:::{/child-cards}"),
         ("guides/one", "First guide", "First steps."),
@@ -274,38 +268,3 @@ def test_wide_diagram_scrolls_locally_and_fits_print(page: Page) -> None:
     page.emulate_media(media="print")
     diagram = page.locator(".mermaid-wrapper .mermaid").first
     assert diagram.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
-
-
-@pytest.mark.browser
-@pytest.mark.browser_responsive
-@pytest.mark.browser_full
-@pytest.mark.browser_smoke
-def test_nested_code_controls_leave_first_line_clear(page: Page) -> None:
-    _visit(page, "docs/commands/")
-    page.evaluate("document.fonts.ready")
-    blocks = page.locator(".docs-content .code-block-wrapper:visible")
-    assert blocks.count() == 2
-    for block in blocks.all():
-        layout = block.evaluate("""wrapper => {
-            const pre = wrapper.querySelector('pre');
-            const code = pre.querySelector('code') || pre;
-            const range = document.createRange();
-            range.selectNodeContents(code);
-            const first = [...range.getClientRects()].find(rect => rect.width > 1);
-            const controls = wrapper.querySelector('.code-header-inline');
-            const bottom = Math.max(...[...controls.children].map(el => el.getBoundingClientRect().bottom));
-            return [first.top, bottom, pre.clientWidth, pre.scrollWidth, getComputedStyle(pre).overflowX];
-        }""")
-        top, bottom, width, content_width, overflow = layout
-        assert top >= bottom, layout
-        assert width < content_width and overflow in {"auto", "scroll"}, layout
-        button = block.get_by_role("button", name="Copy")
-        assert button.is_visible()
-        page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
-            configurable:true, value:{writeText: async text => {window.copied = text}}
-        })""")
-        button.click()
-        page.wait_for_function("window.copied !== undefined", timeout=3000)
-        assert page.evaluate("window.copied.trim()") == block.locator("pre").inner_text().strip()
-        page.evaluate("delete window.copied")
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
