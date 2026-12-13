@@ -192,6 +192,10 @@ class TestMiniStaticExport:
             autodoc=False,
             serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
         )
+        generated = next(
+            m.directory for m in docs.theme.static_mounts if m.url_prefix == "/docs-theme/generated"
+        )
+        (generated / "theme.unused.css").write_text("/* previous build */")
         out = tmp_path / "public"
         result = export_static_site(
             docs,
@@ -204,6 +208,8 @@ class TestMiniStaticExport:
                 include_search=False,
             ),
         )
+        assert not list(out.rglob("theme.unused.css"))
+        assert (out / "docs-theme/generated/theme-preset.css").is_file()
         assert result.page_count >= 2
         assert (out / "index.html").is_file()
         assert (out / "docs/hello/index.html").is_file()
@@ -511,3 +517,51 @@ def test_export_static_site_restores_environment_after_setup_failure(
     sitemap = (second / "sitemap.xml").read_text(encoding="utf-8")
     assert "<loc>https://success.example.invalid/second/sitemaps/chirp.xml</loc>" in sitemap
     assert _export_env_values() == original
+
+
+def test_build_identity_covers_local_inputs_without_exposing_them(tmp_path: Path) -> None:
+    from furatena.catalog.static_provenance import static_build_inputs
+
+    app = tmp_path / "site"
+    app.mkdir()
+    (app / "docs.yaml").write_text("mounts: mounts.yaml\ninventories: inventories.yaml\n")
+    (app / "mounts.yaml").write_text(
+        "mounts:\n  - id: example\n    content_root: content\n    default: true\n"
+    )
+    (app / "inventories.yaml").write_text(
+        "inventories:\n  - id: ext\n    format: sphinx-inventory\n    cache: cache/ext.inv\n"
+    )
+    (app / "config").mkdir()
+    (app / "config/autodoc.yaml").write_text(
+        "autodoc:\n  python:\n    source_dirs: [../src/example]\n"
+    )
+    paths = {
+        "content/private.md": "sources",
+        "../src/example/docs.py": "sources",
+        "templates/layout.html": "configuration",
+        "theme/site.css": "configuration",
+        "data/glossary.yaml": "configuration",
+        "../uv.lock": "dependencies",
+        "cache/ext.inv": "inventories",
+    }
+    for name in paths:
+        path = app / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("first")
+
+    def capture():
+        result = static_build_inputs(app, base_path="/docs", site_url="https://example.org")
+        assert result is not None
+        return result
+
+    before = capture()
+    assert "private.md" not in json.dumps(before)
+    for name, category in paths.items():
+        path = app / name
+        stamp = path.stat().st_mtime_ns
+        path.write_text("other")
+        os.utime(path, ns=(stamp, stamp))
+        current = capture()
+        assert [key for key in before if before[key] != current[key]] == [category], name
+        path.write_text("first")
+    assert capture() == before

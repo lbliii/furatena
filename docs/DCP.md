@@ -368,11 +368,35 @@ Static exports put a `sha256:<lowercase hex>` digest in each artifact’s
 assets. The hash covers the final file bytes, including base-path rewrites.
 The separate route fingerprints govern incremental rendering. When reusing a
 sidecar, the exporter checks its previous digest, and it restores changed theme
-assets from their sources. Rebuild older static exports before bundling them.
+assets from their sources. Cache-backed theme mounts export only the selected
+stylesheet, so unrelated cached files stay out of the public tree. Rebuild
+older static exports before bundling them.
 
 Keep the original `export.manifest.json` from the trusted build. Verify files
 before repackaging them. A hash detects a change relative to that manifest.
 It cannot establish which deployment is current or authenticate the manifest.
+
+For a local filesystem application, `fura export --fresh` also records
+`fingerprints.build` under schema `furatena.static-inputs.v1`. The fields
+cover mount contents, Python and OpenAPI autodoc inputs, site configuration,
+theme, templates, local data, configured inventory caches, dependency manifests,
+renderer packages and export options. Only hashes and a schema tag are public.
+The exporter compares inputs before freeze and before committing the staged
+output. A first freeze may populate the inventory cache.
+
+Use the standard docs and autodoc configuration in a trusted local checkout.
+Incremental exports, reused freezes, managed applications and remote mounts
+carry no such guarantee. A verifier needs the original checkout and the same
+Python environment. Compare the recomputed build fields as well as the
+individual artifact hashes. This identifies local input drift. It does not
+establish that a checkout matches a remote branch or that an inventory is
+the latest available online.
+
+To reproduce machine-readable output across checkouts, set
+`SOURCE_DATE_EPOCH` to the same Unix timestamp during each build and
+verification. It supplies the filesystem index timestamp in exported metadata.
+Without it, filesystem modification times remain visible. HTML can still
+contain random request nonces. Keep those values unpredictable.
 
 PDF manifests add a `pdf` extension with `physical_page_count`,
 `source_node_count`, `paper`, `grayscale`, canonical source URLs, and named

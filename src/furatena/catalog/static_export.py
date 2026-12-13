@@ -77,6 +77,7 @@ class StaticExportOptions:
     incremental: bool = False
     extra_routes: tuple[str, ...] = ()
     allow_lifecycle_errors: bool = False
+    expected_build: dict[str, str] | None = None
 
 
 class StaticExportLifecycleError(PackagingLifecycleError):
@@ -210,8 +211,7 @@ def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None)
         for base in (frozen_dir / "mounts" / node.mount / "pages", frozen_dir / "pages"):
             path = base / str(html_ref)
             if path.is_file():
-                stat = path.stat()
-                parts.extend((str(stat.st_mtime_ns), str(stat.st_size)))
+                parts.append(_file_fingerprint(path))
                 break
     digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
     return digest[:16]
@@ -423,7 +423,14 @@ def _maybe_skip_existing(
     return target.read_bytes() == prepared.encode("utf-8")
 
 
-def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path, paths: set[Path]) -> None:
+def _copy_static_mount(
+    src_dir: Path,
+    url_prefix: str,
+    output_dir: Path,
+    paths: set[Path],
+    *,
+    export_file: str | None = None,
+) -> None:
     rel = url_prefix.lstrip("/")
     if not rel:
         return
@@ -431,7 +438,8 @@ def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path, paths: 
     if not src_dir.is_dir():
         return
     dest.mkdir(parents=True, exist_ok=True)
-    for path in src_dir.rglob("*"):
+    candidates = (src_dir / export_file,) if export_file else src_dir.rglob("*")
+    for path in candidates:
         if not path.is_file():
             continue
         target = dest / path.relative_to(src_dir)
@@ -444,7 +452,9 @@ def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path, paths: 
 def _copy_theme_assets(docs_app: DocsApp, output_dir: Path, paths: set[Path]) -> int:
     count = 0
     for mount in docs_app.theme.static_mounts:
-        _copy_static_mount(mount.directory, mount.url_prefix, output_dir, paths)
+        _copy_static_mount(
+            mount.directory, mount.url_prefix, output_dir, paths, export_file=mount.export_file
+        )
         count += 1
     if docs_app.theme.legacy_chirp_ui:
         from chirp_ui import static_path
@@ -1021,6 +1031,20 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             for rel in written_paths
             if rel in asset_paths or rel.suffix in {".json", ".txt", ".xml", ".inv"}
         }
+        fingerprints: dict[str, Any] = {"renderer": renderer_fp, "routes": route_fps}
+        if options.expected_build is not None:
+            from furatena.catalog.static_provenance import static_build_inputs
+
+            current = static_build_inputs(
+                docs_root,
+                base_path=base_path,
+                site_url=options.site_url or "",
+                include_index_txt=options.include_index_txt,
+            )
+            if current is None or not options.expected_build.items() <= current.items():
+                raise ExportError("Build inputs changed during export. Retry fura export --fresh.")
+            if "inventories" in current:
+                fingerprints["build"] = current
         write_deployment_manifest(
             output_dir / "export.manifest.json",
             DeploymentManifest(
@@ -1030,13 +1054,14 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 artifacts=collect_deployment_artifacts(
                     output_dir, artifact_paths, fingerprints=file_hashes
                 ),
-                fingerprints={"renderer": renderer_fp, "routes": route_fps},
+                fingerprints=fingerprints,
                 sync={
                     "incremental": options.incremental,
                     "skipped_count": skipped_count,
                 },
                 extensions={
                     "skipped_count": skipped_count,
+                    "include_index_txt": options.include_index_txt,
                     "base_path": base_path or "/",
                     "site_url": options.site_url or "",
                     "incremental": options.incremental,

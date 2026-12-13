@@ -57,6 +57,23 @@ def _export(args: argparse.Namespace) -> None:
             else roots.output / "frozen"
         )
     )
+    expected_build = None
+    # Only attest an actual rebuild of a local application with standard inputs.
+    if (
+        args.fresh
+        and not args.incremental
+        and not roots.managed
+        and _docs_yaml(args) == app_root / "docs.yaml"
+        and _autodoc_config(args, repo_root) in (None, repo_root / "config/autodoc.yaml")
+    ):
+        from furatena.catalog.static_provenance import static_build_inputs
+
+        expected_build = static_build_inputs(
+            app_root,
+            base_path=normalize_base_path(args.base_path or ""),
+            site_url=args.base_url or "",
+            include_index_txt=not args.no_index_txt,
+        )
     if args.fresh or not (frozen / "catalog.json").is_file():
         freeze_catalog(
             FreezeCatalogOptions(
@@ -88,6 +105,7 @@ def _export(args: argparse.Namespace) -> None:
         frozen_dir=frozen,
         include_index_txt=not args.no_index_txt,
         incremental=args.incremental,
+        expected_build=expected_build,
         allow_lifecycle_errors=args.allow_lifecycle_errors,
     )
     try:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
@@ -245,6 +246,14 @@ def _string_or_none(value: Any) -> str | None:
 
 
 def _last_indexed_at(catalog: CatalogExport | DocCatalog, node) -> str | None:
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch is not None and node.meta.get("source_provider") == "filesystem":
+        from furatena.catalog.exceptions import CatalogConfigError
+
+        try:
+            return datetime.fromtimestamp(int(epoch), UTC).isoformat()
+        except (ValueError, OverflowError, OSError) as exc:
+            raise CatalogConfigError("SOURCE_DATE_EPOCH must be a valid Unix timestamp") from exc
     existing = _meta_value(node.meta, "last_indexed_at", "indexed_at")
     if existing:
         return str(existing)

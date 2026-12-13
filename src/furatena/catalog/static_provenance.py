@@ -1,0 +1,135 @@
+"""Portable input fingerprints for fresh local static builds.
+
+Never use the published manifest as a source of filesystem paths. Resolve
+inputs from the operator's trusted application and publish only digests.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+from importlib import metadata, util
+from pathlib import Path
+
+from furatena.catalog.autodoc import autodoc_input_paths
+from furatena.catalog.config import load_docs_config
+from furatena.catalog.inventories import load_inventories_config
+from furatena.catalog.registry import load_mounts
+
+_IGNORE = {".git", ".venv", ".docs-cache", "__pycache__", ".pytest_cache", ".ruff_cache"}
+
+
+def _digest(value: object) -> str:
+    data = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def _file(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _tree(root: Path | None) -> str:
+    if root is None or not root.exists():
+        return "missing"
+    if root.is_file():
+        return _file(root)
+    entries = {}
+    for folder, dirs, files in root.walk():
+        dirs[:] = [name for name in dirs if name not in _IGNORE]
+        for name in files:
+            path = folder / name
+            if name != ".DS_Store" and path.is_file():
+                entries[path.relative_to(root).as_posix()] = _file(path)
+    return _digest(entries)
+
+
+def _dependencies(root: Path, project: Path) -> str:
+    versions = {}
+    for name in (
+        "bengal-chirp",
+        "bengal-pounce",
+        "kida-templates",
+        "patitas",
+        "pyyaml",
+        "rosettes",
+    ):
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = "uninstalled"
+    # Editable installs can change without a version bump.
+    packages = {}
+    for name in ("furatena", "patitas", "chirp", "kida", "rosettes", "pounce", "chirp_ui"):
+        spec = util.find_spec(name)
+        if spec and spec.origin and spec.submodule_search_locations:
+            packages[name] = _tree(Path(spec.origin).parent)
+    locks = [
+        _tree(folder / name)
+        for folder in (root, project)
+        for name in ("pyproject.toml", "uv.lock", "requirements.txt", "poetry.lock", "pdm.lock")
+    ]
+    return _digest([sys.implementation.cache_tag, sys.version_info[:3], versions, packages, locks])
+
+
+def static_build_inputs(
+    app_root: Path,
+    *,
+    base_path: str,
+    site_url: str,
+    include_index_txt: bool = True,
+    source: Path | None = None,
+    mount: str | None = None,
+) -> dict[str, str] | None:
+    """Recompute a local build identity. Remote source providers require a separate contract."""
+    root = app_root.resolve()
+    repo = root.parent if root.name == "app" else root
+    project = root.parent if root.name in {"app", "site"} else root
+    docs = root / "docs.yaml"
+    config = load_docs_config(docs)
+    mounts = load_mounts(config.mounts_path or root / "mounts.yaml", repo_root=repo)
+    if any(item.source.provider != "filesystem" for item in mounts):
+        return None
+    sources = {item.id: _tree(item.content_root) for item in mounts}
+    if source is not None and (
+        not source.is_dir() or not mount or sources.get(mount) != _tree(source)
+    ):
+        raise ValueError("source does not match the selected application mount")
+    autodoc = repo / "config/autodoc.yaml"
+    api = [_tree(path) for path in autodoc_input_paths(autodoc, repo_root=repo)]
+    configuration = [
+        docs,
+        config.mounts_path,
+        config.rewrites_path,
+        config.inventories_path,
+        config.locales_dir,
+        config.theme_dir,
+        config.templates_dir,
+        autodoc,
+        root / "assets",
+        root / "data",
+        repo / "data",
+        *(item.data for _, item in sorted(config.compose.items())),
+    ]
+    specs, _ = load_inventories_config(config.inventories_path)
+    caches = [root / item.cache for item in specs if item.cache]
+    result = {
+        "schema": "furatena.static-inputs.v1",
+        "sources": _digest([sources, api]),
+        "configuration": _digest([_tree(path) for path in configuration]),
+        "dependencies": _dependencies(root, project),
+        "options": _digest(
+            [
+                base_path.rstrip("/"),
+                site_url.rstrip("/"),
+                include_index_txt,
+                os.environ.get("SOURCE_DATE_EPOCH"),
+            ]
+        ),
+    }
+    # The initial freeze can populate an empty inventory cache.
+    if all(path.is_file() for path in caches):
+        result["inventories"] = _digest([_tree(path) for path in caches])
+    return result
