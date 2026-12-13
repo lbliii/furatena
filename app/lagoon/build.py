@@ -2,7 +2,7 @@
 # requires-python = ">=3.14"
 # dependencies = [
 #   "kida-templates==0.15.0",
-#   "plume-pages==0.1.0",
+#   "plume-pages==0.2.0rc1",
 # ]
 # ///
 """Compile first-party Plume layouts for Furatena's existing Chirp template loader."""
