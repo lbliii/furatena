@@ -359,8 +359,8 @@ async def test_author_sse_updates_preview_without_polling(
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests)
+        assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"
         await asyncio.sleep(0.25)
         assert len(event_requests) == 1
         await page.locator("#page-root").get_by_text("Hello from browser SSE.").wait_for()
@@ -383,10 +383,9 @@ async def test_author_sse_updates_preview_without_polling(
             """
         )
         _dirty_page(page_path, "Updated through a real browser SSE event.")
-        await page.wait_for_function("window.__furaAuthorReloadCount >= 1", timeout=20_000)
-        await _wait_for_request_count(author_reload_requests, timeout=10.0)
-        await page.wait_for_function("window.__furaAuthorLastReloadStatus !== undefined")
-        assert await page.evaluate("window.__furaAuthorLastReloadStatus") == 200
+        # Wait on the actual swap. Playwright's string predicates require eval
+        # while the author page intentionally forbids it.
+        await _wait_for_request_count(author_reload_requests, timeout=20.0)
         await (
             page.locator("#page-root")
             .get_by_text("Updated through a real browser SSE event.")
@@ -394,15 +393,10 @@ async def test_author_sse_updates_preview_without_polling(
         )
 
         assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"
+        assert await page.evaluate("window.__furaAuthorLastReloadStatus") == 200
         assert await page.evaluate("window.__furaAuthorReloadCount") == 1
         assert len(event_requests) == 1
-        await page.wait_for_function(
-            "document.activeElement && document.activeElement.id === 'fura-e2e-focus-probe'",
-            timeout=5_000,
-        )
-        assert await page.evaluate("document.activeElement && document.activeElement.id") == (
-            "fura-e2e-focus-probe"
-        )
+        await expect(page.locator("#fura-e2e-focus-probe")).to_be_focused(timeout=5_000)
         assert await page.evaluate(
             """
             () => {

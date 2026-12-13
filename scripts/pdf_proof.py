@@ -326,7 +326,7 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                 page.set_default_timeout(10000)
                 page.route("https://**/*", lambda route: route.abort())
                 page.goto(origin + "/proof/pdf-stress/", wait_until="load")
-                page.wait_for_function("Boolean(window.FuraDocs?.enhance)")
+                assert page.evaluate("Boolean(window.FuraDocs?.enhance)")
                 _verify_scoped_print_styles(page)
                 original = _begin_print_probe(page)
                 page.evaluate("window.dispatchEvent(new Event('afterprint'))")
@@ -335,6 +335,7 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                 link = page.locator('article a[href="/docs/"]').first
                 if boosted:
                     page.evaluate("""(() => {
+                        window.printProbe.article.setAttribute("data-print-probe", "");
                         function recordPrintRequest(event) {
                             const detail = event.detail || {};
                             const request = (detail.ctx && detail.ctx.request) || {};
@@ -348,7 +349,8 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                         document.addEventListener('htmx:config:request', recordPrintRequest);
                     })()""")
                     link.evaluate("a => { setTimeout(() => a.click(), 0); }")
-                    page.wait_for_function("!window.printProbe.article.isConnected")
+                    page.locator("article[data-print-probe]").wait_for(state="detached")
+                    assert page.evaluate("!window.printProbe.article.isConnected")
                     assert page.evaluate("window.printProbe.request") == "true"
                     assert _probe_state(page) == original, "boosted navigation retained print state"
                 else:
@@ -361,7 +363,7 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                         }));
                     }, {once: true})""")
                     link.evaluate("a => location.assign(a.href)")
-                    page.wait_for_function("location.pathname === '/docs/'")
+                    page.wait_for_url(origin + "/docs/")
                     assert page.evaluate(
                         "JSON.parse(sessionStorage.getItem('printedPageExit'))"
                     ) == (original), "full navigation retained print state in the original document"
