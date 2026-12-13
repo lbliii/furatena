@@ -115,7 +115,20 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
                 await page.locator(".lagoon-search").click()
                 await expect(page.locator("#search-modal")).to_be_visible()
+                # Move focus before the browser delivers its queued dialog close event.
+                await page.evaluate("""() => {
+                    const modal = document.getElementById('search-modal');
+                    modal.addEventListener('close', () => { window.searchClosed = true; },
+                        {once: true});
+                    window.addEventListener('keydown', event => {
+                        if (event.key === 'Escape') {
+                            document.querySelector('.lagoon-modes button').focus();
+                        }
+                    }, {once: true});
+                }""")
                 await page.keyboard.press("Escape")
+                await page.wait_for_function("window.searchClosed", timeout=5000)
+                await expect(quick).to_be_focused()
             else:
                 await expect(page.locator(".lagoon-bar")).to_have_count(0)
             await page.evaluate("window.initialShell = document.getElementById('main')")

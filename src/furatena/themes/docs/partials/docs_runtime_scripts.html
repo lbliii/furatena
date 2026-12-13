@@ -198,13 +198,16 @@
     });
 
     els.modal.addEventListener("close", function () {
+      // Native close events are queued. A newer dialog or a newly focused
+      // link already owns keyboard input when the event finally arrives.
+      if (els.modal.open) return;
       ++searchRequest;
       window.clearTimeout(searchModalSuggestTimer);
       document.body.classList.remove("search-modal-open");
       searchModalActiveIndex = -1;
       var restore = searchReturnFocus;
       searchReturnFocus = null;
-      if (restore && restore !== document.body && typeof restore.focus === "function" && document.contains(restore)) {
+      if (document.activeElement === document.body && restore && document.contains(restore)) {
         restore.focus();
       }
     });
