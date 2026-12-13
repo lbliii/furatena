@@ -20,6 +20,7 @@
     "config/python.env", "scripts/classify_ci_paths.py",
     "scripts/ci_*.py", "tests/test_ci_*.py", "scripts/prepare_release.py",
     "src/furatena/catalog/access.py", "src/furatena/catalog/capability_policy.py",
+    "src/furatena/catalog/team_store.py",
     "src/furatena/catalog/edition_*.py", "src/furatena/catalog/preview_*.py",
     "src/furatena/catalog/public*.py", "src/furatena/catalog/visibility_audit.py",
     "tests/*support.py", "tests/fixtures/**"

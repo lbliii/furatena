@@ -18,6 +18,13 @@ request preview. Leave this setting unset on static builds and local author
 servers. If storage cannot open, check the volume owner and permissions, then
 restart. The service does not substitute a transient database.
 
+For a Railway reader with a root-owned volume mounted at
+`/data/furatena`, set `FURA_TEAM_DB=/data/furatena/private-teams/workspaces.sqlite`
+and `RAILWAY_RUN_UID=0` for the image's ownership bootstrap. With no managed
+content repository the bootstrap prepares only the private directory, then
+drops privileges before starting the service. Verify unauthenticated `me`
+returns 401 after deployment. A 503 indicates unavailable workspace storage.
+
 Each request uses its own SQLite transaction. A membership change and a
 document update serialize before the permission decision. A writer must
 provide the integer revision it read. A change creates a new immutable revision,
