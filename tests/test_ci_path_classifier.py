@@ -49,6 +49,10 @@ def selected(paths: list[str]) -> set[str]:
             MANDATORY | {"export", "agent", "release", "image"},
         ),
         ("src/furatena/catalog/render.py", RENDER_LANES),
+        (
+            "src/furatena/catalog/static_provenance.py",
+            MANDATORY | {"export", "release", "pdf", "image", "preview"},
+        ),
         ("src/furatena/catalog/develop_exports.py", RENDER_LANES),
         ("src/furatena/catalog/glossary_data.py", RENDER_LANES),
         (
