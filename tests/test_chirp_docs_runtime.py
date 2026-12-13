@@ -321,7 +321,7 @@ class TestServeDebugAndCache:
         cache = asyncio.run(_fetch())
         assert cache == "public, max-age=31536000, immutable"
 
-    def test_local_theme_short_cache_in_hybrid(self, docs_client_hybrid) -> None:
+    def test_unversioned_theme_revalidates_in_hybrid(self, docs_client_hybrid) -> None:
         async def _fetch() -> str | None:
             resp = await docs_client_hybrid.get("/docs-theme/local/directives.css")
             if resp.status != 200:
@@ -332,7 +332,7 @@ class TestServeDebugAndCache:
             return None
 
         cache = asyncio.run(_fetch())
-        assert cache == "public, max-age=300"
+        assert cache == "public, no-cache"
 
 
 class TestBundledTheme:

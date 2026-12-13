@@ -13,6 +13,28 @@
 {% block title %}{% if error_title is defined %}{{ error_title }}{% elif node is defined and node %}{{ node.title }}{% else %}{{ site_name | default('Furatena') }}{% end %}{% end %}
 
 {% block head %}
+<style nonce="{{ csp_nonce() }}">
+@media screen {
+  #fura-release-notice {
+    position:fixed; inset:auto 1rem max(1rem, env(safe-area-inset-bottom)) auto;
+    z-index:10000; display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+    max-width:min(32rem, 100vw - 2rem); padding:12px 16px; box-sizing:border-box;
+    background:var(--card, Canvas); color:var(--ink, CanvasText); border:1px solid var(--hair, GrayText);
+    border-radius:10px; box-shadow:0 8px 32px #001e2033; font:500 14px/1.45 var(--interface, system-ui);
+  }
+  #fura-release-notice span {flex:1 1 13rem}
+  #fura-release-notice button {
+    font:inherit; cursor:pointer; border:0; border-radius:6px; padding:8px 12px;
+    background:transparent; color:inherit; min-height:40px;
+  }
+  @media (max-width: 540px) {
+    #fura-release-notice span {flex-basis:100%}
+    #fura-release-notice button:first-of-type {margin-inline-start:auto}
+  }
+  #fura-release-notice button:last-of-type {background:var(--button, ButtonFace); color:var(--strong, ButtonText)}
+}
+@media print { #fura-release-notice {display:none} }
+</style>
 {% if pr_preview | default(false) %}
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <style nonce="{{ csp_nonce() }}">
