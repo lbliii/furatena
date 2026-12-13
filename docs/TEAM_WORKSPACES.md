@@ -7,6 +7,9 @@ login form. A workspace does not grant access to the operator's catalog,
 local Studio, previews, publication, MCP or another customer's workspace.
 Team drafts never enter the reader graph, search, static output or PDF.
 
+See [contributor access](CONTRIBUTOR_ACCESS.md) for proposed GitHub sign-in,
+company SSO and mixed public and private workspaces.
+
 ## Deploy on a single host
 
 Set `FURA_TEAM_DB` to an absolute path in a service-owned private directory

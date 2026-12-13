@@ -148,6 +148,51 @@ Run the deterministic checks offline with
 The [architecture notes](RETRIEVAL_ARCHITECTURE.md#search-across-product-boundaries)
 explain partial results, permissions and incompatible dependency editions.
 
+### Verify a Bengal release
+
+Use a clean directory and the development dependencies on free-threaded
+Python 3.14. The build needs Git and access to the public source repositories.
+The default release uses [reviewed commits](../config/pilots/bengal/pins.json).
+The second command below advances only Plume in a separate candidate.
+
+```sh
+export PYTHON_GIL=0
+uv sync --group dev
+releases="$(mktemp -d)"
+uv run python config/pilots/bengal/release.py "$releases/current"
+uv run python config/pilots/bengal/release.py "$releases/candidate" --refresh plume
+diff -u "$releases/current/pins.json" "$releases/candidate/pins.json"
+uv run fura --app-root "$releases/candidate" serve --preview --no-autodoc --workers 1
+```
+
+Repeat `--refresh` for libraries that need to advance together. A diff exit
+status of 1 means the pins differ. Open the root page and follow a task.
+Review `evidence.json` beside each frozen catalog for the exact sources,
+manifest digest, expected page and citation. Read the passage before
+accepting an answer. The checks measure retrieval and citation availability.
+They do not assess a generated answer or test a hosted MCP endpoint.
+
+A failed run leaves the prior directory untouched. Review the changed pins
+and any search regressions before committing the candidate pins to the
+pilot. To reproduce an older selection, pass `--pins` with that release's
+`pins.json` and a fresh output path. Keep the previous image for rollback
+if an upstream repository becomes unavailable.
+
+For a standalone reader, build from the repository root with
+`docker build -f config/pilots/bengal/Dockerfile -t bengal-reader .`
+and run `docker run --rm -p 127.0.0.1:8000:8000 bengal-reader`.
+For a separate service, use a dedicated build context containing the pilot
+Dockerfile at the root, the pilot files, `src/`, `app/theme/assets/branding/`,
+`pyproject.toml`, `uv.lock` and `README.md`. Exclude the main site's Railway
+config and startup script. Set the health path to `/readyz`, the port to
+8000, and `FURA_BASE_URL` to the reader's public HTTPS origin. Keep customer
+volumes, author credentials and account databases off this service.
+
+The homepage links directly to the upstream GitHub editor for each guide.
+Visitors use GitHub's fork and pull request flow. This confers no Furatena
+membership or write access. Reviewers can update that library's pin after
+a merge. Recheck links when changing the source paths or upstream branches.
+
 ### Run the public questions
 
 ```sh
