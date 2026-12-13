@@ -544,6 +544,56 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+async def test_lagoon_tablet_navigation_leaves_room_for_the_article() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(color_scheme="dark", reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            for path in ("/docs/get-started/", "/docs/reference/glossary/", "/search/"):
+                await page.goto(ORIGIN + path)
+                sidebar = page.locator("#docs-sidebar")
+                tree = sidebar.locator(".chirp-theme-doc-catalog__secondary")
+                toggle = page.get_by_role("button", name="Toggle navigation sidebar")
+                for width in (768, 769, 865, 1023, 1024, 1025, 1200, 1201, 1279, 1280):
+                    await page.set_viewport_size({"width": width, "height": 865})
+                    if width < 1024:
+                        await expect(sidebar).to_be_hidden()
+                        await expect(toggle).to_be_visible()
+                    else:
+                        await expect(tree).to_be_visible()
+                        await expect(toggle).to_be_hidden()
+                    await page.wait_for_function(
+                        """() => {
+                            const main = document.querySelector('#page-content').getBoundingClientRect();
+                            const bar = document.querySelector('.lagoon-bar').getBoundingClientRect();
+                            return main.top >= bar.bottom - 1 && main.top < bar.bottom + 96
+                                && main.width > innerWidth / 2
+                                && document.documentElement.scrollWidth <= innerWidth;
+                        }""",
+                        timeout=3000,
+                    )
+                    if path.startswith("/docs/") and width < 1280:
+                        await expect(page.locator("#toc-panel")).to_be_hidden()
+                        await expect(page.locator(".lagoon-outline")).to_be_visible()
+                    if width == 865:
+                        await toggle.click()
+                        await expect(tree).to_be_visible()
+                        await expect(sidebar).to_have_css("position", "fixed")
+                        await page.keyboard.press("Escape")
+                        await expect(sidebar).to_be_hidden()
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() -> None:
     docs = DocsApp.from_paths(
         REPO / "app" / "docs.yaml",

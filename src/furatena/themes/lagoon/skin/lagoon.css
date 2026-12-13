@@ -515,7 +515,7 @@
   #page-root:has(.lagoon-modes) .docs-content > :first-child {margin-top:0}
   #page-root:has(.lagoon-modes) .chirp-theme-page-nav-card {background:none;border:1px solid var(--rule);border-radius:8px;box-shadow:none}
   #page-root:has(.lagoon-modes) .chirp-theme-page-nav-card .chirpui-card__title {font:600 14px/1.45 var(--interface);color:var(--ink);overflow-wrap:anywhere}
-  @media (max-width:63.99rem) {
+  @media (width < 64rem) {
     #page-root:has(.lagoon-bar) .lagoon-bar {padding-inline-start:53px}
     #page-root:has(.lagoon-bar) .docs-sidebar-toggle {
       position:fixed;z-index:39;inset:7px auto auto 7px;transform:none;display:grid;place-items:center;
@@ -528,7 +528,7 @@
     #page-root:has(.lagoon-bar) .chirp-theme-docs-layout__hero .chirpui-hero__subtitle {font-size:18px}
   }
   #page-root:has(.lagoon-bar) .lagoon-outline { display:none }
-  @media (max-width: 79.99rem) {
+  @media (width < 80rem) {
     #page-root:has(.lagoon-bar) .lagoon-outline { display:block;position:relative;z-index:5 }
     #page-root .chirp-theme-docs-layout__hero:has(.lagoon-outline[open]) {z-index:10}
     .lagoon-outline summary::-webkit-details-marker {display:none}
@@ -558,8 +558,23 @@
   }
   @media (min-width: 64rem) {
     #page-root:has(.lagoon-bar) .docs-sidebar-toggle {display:none}
+    #page-root:has(.lagoon-bar) #docs-sidebar .chirp-theme-doc-catalog__secondary {display:block}
+    @media (width <= 1200px) {
+      #page-root:has(.lagoon-bar) .chirp-theme-search-layout {
+        grid-template-columns:minmax(18rem,21rem) minmax(0,1fr);
+        .chirp-theme-doc-catalog {grid-template-columns:3.5rem minmax(0,1fr)}
+      }
+    }
   }
-  @media (max-width: 63.99rem) {
+  /* The host theme has a rail-only tablet layout. Lagoon uses a drawer
+     until the full section tree fits, including on the search page. */
+  @media (width < 64rem) {
+    #page-root:has(.lagoon-bar) #docs-sidebar:not([data-open],:target) {display:none}
+    #page-root:has(.lagoon-bar) .chirp-theme-search-layout {display:block}
+    #page-root:has(.lagoon-bar) .docs-mobile-nav-link {
+      display:inline-flex;position:fixed;bottom:1rem;left:1rem;z-index:102;
+      background:var(--paper);color:var(--jade);padding:10px;
+    }
     #page-root:has(.lagoon-bar) #docs-sidebar:is([data-open],:target) {
       display:block; position:fixed; inset:var(--bar-height) auto 0 0;
       width:min(382px,calc(100vw - 24px)); height:calc(100dvh - var(--bar-height)); max-height:none;
@@ -699,7 +714,7 @@
     .chirp-theme-shell__mobile-link {padding:10px 0;display:grid;gap:3px;font:600 15px/1.4 var(--interface);color:var(--ink)}
     .chirp-theme-shell__mobile-link-desc {font:400 13px/1.45 var(--interface);color:var(--muted)}
   }
-  @media (max-width:63.99rem) {
+  @media (width < 64rem) {
     #page-root:has(.lagoon-modes) .chirp-theme-shell__mobile-toggle {padding:0;min-width:36px;min-height:38px;align-items:center;justify-content:center}
     #page-root:has(.lagoon-bar) {
       .docs-sidebar-toggle[aria-expanded="true"] .browse-close {display:block}
@@ -956,7 +971,7 @@
       .fura-shell-nav:has(.lagoon-modes) .chirp-theme-shell__actions {gap:2px}
     }
     .search-discovery__title {margin-bottom:10px}
-    @media (max-width:63.99rem) {
+    @media (width < 64rem) {
       .search-scope-panel {padding:6px 0}
       :is(.search-shell-mount-rail__item,.search-shell-scope-rail__item) {padding-block:11px}
       .search-workspace {padding:22px 16px}
@@ -1157,7 +1172,8 @@
         max-height:calc(100dvh - var(--bar-height) - 18px);overflow:auto;overscroll-behavior:contain;
       }
     }
-    @media (max-width:79.99rem) {
+    @media (width < 80rem) {
+      .lagoon-guide #toc-panel {display:none}
       .lagoon-guide, .lagoon-explore {display:flex;align-items:center;justify-content:space-around;gap:3px}
       .lagoon-guide {padding:0 2px}
       .lagoon-tools,.lagoon-explore {flex:1;flex-wrap:nowrap}
@@ -1166,7 +1182,7 @@
       .lagoon-explore button {justify-content:center}
       .lagoon-outline nav {width:min(370px,100vw - 76px);background:var(--sheet)}
     }
-    @media (max-width:63.99rem) {
+    @media (width < 64rem) {
       padding:8px;--bar-height:60px;--inset:clamp(18px,4vw,34px);
       .lagoon-bar {min-height:52px;grid-template-columns:1fr auto auto;padding-inline:51px 9px;gap:5px}
       .lagoon-brand {font-size:20px;gap:5px}
