@@ -134,30 +134,33 @@ class FilesystemScanner:
             def sub(match: re.Match[str]) -> str:
                 mount = match.group(1)
                 target = match.group(2)
-                path = target.partition("#")[0].partition("?")[0]
-                suffix = target[len(path) :]
-                raw_path = path.strip("/")
+                raw_path = re.split(r"[?#]", target, maxsplit=1)[0]
+                suffix = target[len(raw_path) :]
+                raw_path = raw_path.strip("/")
                 label = match.group(3)
-                if not mount and not path and suffix:
+                if not mount and not raw_path and suffix:
                     return f"[{label or suffix[1:]}]({suffix})"
-                if mount:
-                    slug_candidates = [raw_path]
-                    if not raw_path.startswith("docs/"):
-                        slug_candidates.append(f"docs/{raw_path}")
-                    href = None
-                    for slug_candidate in slug_candidates:
-                        href = federated.get(f"{mount}:{slug_candidate}")
-                        if href:
-                            break
-                    slug = raw_path
+                slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
+
+                def lookup(candidate: str) -> str | None:
+                    if mount:
+                        return federated.get(f"{mount}:{candidate}")
+                    return url_map.get(candidate) or federated.get(candidate)
+
+                candidates = [raw_path, slug] if mount else [slug]
+                if not mount and raw_path and raw_path in public_local:
+                    candidates.append(raw_path)
+                # A literal route wins. Only alias an index when the section exists.
+                if raw_path.rsplit("/", 1)[-1] in {"_index", "_index.md"}:
+                    candidates += [name.rpartition("/")[0] for name in candidates]
+                for candidate in candidates:
+                    href = lookup(candidate)
+                    if href:
+                        raw_path = candidate
+                        break
                 else:
-                    slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
-                    href = url_map.get(slug) or federated.get(slug)
-                    # Some libraries keep release notes beside their docs tree.
-                    if not href and raw_path and raw_path in public_local:
-                        href = url_map.get(raw_path)
-                if not href:
-                    href = f"/{slug}/" if slug else "/"
+                    fallback = raw_path if mount else slug
+                    href = f"/{fallback}/" if fallback else "/"
                 text = label or raw_path.rsplit("/", 1)[-1].replace("-", " ").title()
                 return f"[{text}]({href}{suffix})"
 

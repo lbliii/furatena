@@ -6,42 +6,40 @@ import hashlib
 import json
 from pathlib import Path
 
-from furatena.catalog.autodoc import load_autodoc_config
+from furatena.catalog.autodoc import autodoc_source_files, load_autodoc_config
 from furatena.catalog.content_ir import content_ir_from_record
 from furatena.catalog.models import DocNode, TocEntry
 
 
 def _file_sig(path: Path) -> str:
-    if not path.is_file():
-        return ""
-    stat = path.stat()
-    return f"{path}:{stat.st_mtime_ns}:{stat.st_size}"
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def autodoc_fingerprint(config_path: Path, *, repo_root: Path) -> str:
-    """Hash autodoc config plus referenced source paths."""
-    parts: list[str] = [_file_sig(config_path)]
+    """Version the rendered slice and hash portable input names and bytes."""
     config = load_autodoc_config(config_path)
-    site_root = config_path.parents[2]
+    parts = [("portable-autodoc-v2", _file_sig(config_path) if config_path.is_file() else "")]
+    for name, path in autodoc_source_files(config, repo_root=repo_root):
+        parts.append((name, _file_sig(path)))
 
+    # Preserve invalidation for legacy explicit file declarations.
     python_cfg = config.get("python") or {}
     if python_cfg.get("enabled", True):
         for key in ("modules", "packages", "paths"):
-            for raw in python_cfg.get(key) or ():
-                path = Path(str(raw))
-                if not path.is_absolute():
-                    path = (repo_root / path).resolve()
-                parts.append(_file_sig(path))
+            for index, raw in enumerate(python_cfg.get(key) or ()):
+                path = repo_root / str(raw)
+                if path.is_file():
+                    parts.append((f"{key}/{index}", _file_sig(path)))
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:16]
 
-    openapi_cfg = config.get("openapi") or {}
-    for raw in openapi_cfg.get("specs") or openapi_cfg.get("sources") or ():
-        path = Path(str(raw))
-        if not path.is_absolute():
-            path = (site_root / path).resolve()
-        parts.append(_file_sig(path))
 
-    digest = hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
-    return digest[:16]
+def autodoc_needs_refresh(frozen_dir: Path, *, config_path: Path | None, repo_root: Path) -> bool:
+    """Check a local freeze, including autodoc being added or removed."""
+    stored = read_autodoc_fingerprint(frozen_dir)
+    if config_path is None:
+        return stored is not None
+    return stored != autodoc_fingerprint(config_path, repo_root=repo_root)
 
 
 def write_autodoc_fingerprint(frozen_dir: Path, fingerprint: str) -> None:

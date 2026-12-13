@@ -395,6 +395,11 @@ ci-coverage:
 ci-export:
 	env -u FURA_BASE_URL -u FURA_BASE_PATH -u FURA_WORKERS $(PYTEST) \
 		tests/test_chirp_docs_static_export.py \
+		tests/test_subpath_portability.py \
+		tests/test_toc_heading_ids.py \
+		tests/test_portable_autodoc.py \
+		tests/test_reproducible_catalog.py \
+		tests/test_static_artifact_audit.py \
 		tests/test_chirp_docs_workers.py
 	FURA_BASE_URL=https://lbliii.github.io/furatena \
 		FURA_BASE_PATH=/furatena \

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -10,6 +11,7 @@ from patitas.directives.contracts import DirectiveContract
 from patitas.directives.options import StyledOptions
 from patitas.nodes import Directive
 
+from furatena.catalog.content_ir import reserve_anchor
 from furatena.catalog.directives import require_group_items
 from furatena.catalog.directives.html import render_inline_text
 from furatena.catalog.directives.kida_render import render_directive, trusted_renderer_html
@@ -20,6 +22,9 @@ if TYPE_CHECKING:
     from patitas.location import SourceLocation
     from patitas.nodes import Block
     from patitas.stringbuilder import StringBuilder
+
+# A new set is bound for each render, including nested includes.
+step_anchors: ContextVar[set[str] | None] = ContextVar("step_anchors", default=None)
 
 STEPS_CONTRACT = DirectiveContract(requires_children=("step",), allows_children=("step",))
 STEP_CONTRACT = DirectiveContract(requires_parent=("steps",))
@@ -138,6 +143,8 @@ class StepHandler:
         step_number = opts.step_number if opts.step_number is not None else 1
         heading_level = opts.heading_level if opts.heading_level is not None else 2
         step_id = _slugify_step_id(title) if title else f"step-{step_number}"
+        if (reserved := step_anchors.get()) is not None:
+            step_id = reserve_anchor(step_id, reserved)
         title_html = render_inline_text(title) if title else ""
         description_html = render_inline_text(opts.description) if opts.description else ""
         sb.append(

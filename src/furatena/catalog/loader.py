@@ -713,6 +713,14 @@ class DocCatalog:
     def _register_node(self, node: DocNode) -> None:
         if node.body_html:
             node = replace(node, body_html=sanitize_rendered_html(node.body_html))
+        # The generated API index already wins route lookup. Its shadowed
+        # source must not supply a second TOC or search document for that URL.
+        if node.meta.get("source") == "autodoc" and node.slug in self._nodes_by_slug:
+            previous = self._nodes_by_slug[node.slug]
+            if previous.node_id == node.node_id and previous.url == node.url:
+                self._unregister_slug(node.slug)
+                self._ast_documents.pop(node.slug, None)
+                self._body_by_slug.pop(node.slug, None)
         self._nodes.append(node)
         self._nodes_by_url[node.url] = node
         if node.url != "/":

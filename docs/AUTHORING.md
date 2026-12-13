@@ -8,6 +8,18 @@ and the remote-exposure policy are defined in
 Template and rendered-content trust boundaries are inventoried in
 [SAFE_HTML_BOUNDARIES.md](SAFE_HTML_BOUNDARIES.md).
 
+## Python API pages
+
+The Python autodoc settings in `config/autodoc.yaml` apply to every part of a
+module path. By default a private package such as `_internal` and all its
+descendants stay out of the API index and generated pages. Set
+`autodoc.python.include_private` to `true` to include underscore-prefixed
+names. Names like `__main__` use `include_special` independently.
+A package's `__init__.py` documents the package itself.
+
+Run `fura export --fresh` to replace an old export. Explicitly pinned frozen
+catalogs keep their original contents until you rebuild them.
+
 ## Compact cards, steps and tabs
 
 Furatena 0.2.0 requires Patitas 0.5.0 or later. Its native handlers support

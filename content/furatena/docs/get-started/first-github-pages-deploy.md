@@ -68,6 +68,13 @@ source artifact and public referrer for missing targets, escaped project paths,
 repeated project paths, and incorrect canonical origins. This is the reliable local
 verification step for a subpath deployment.
 
+The crawler also checks links to sections on HTML pages. For projects that
+share a host, add `--sibling-site /guide=../guide/public` to the command
+for each sibling export. A link such as `https://example.github.io/guide/#install`
+must reach a page and section in that local build. Unregistered project paths,
+root-relative escapes, assets, canonical URLs and sitemaps stay subject to the
+current project's base path. The crawler makes no network requests.
+
 ## 5. Add the Pages workflow
 
 Create `.github/workflows/pages.yml`:

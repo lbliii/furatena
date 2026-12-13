@@ -692,6 +692,14 @@ class DocsApp:
         """Return a frozen public sidecar outside mutable author mode."""
         if self.serve.mode == ServeMode.AUTHOR:
             return None
+        # A frozen catalog may be exported at a different origin or mount. Let
+        # routes with absolute URLs project the new location from the catalog.
+        if os.environ.get("FURA_STATIC") == "1" and (
+            relative_path
+            in {"sitemap.xml", "search.json", "tools.json", "catalog/api-operations.json"}
+            or relative_path.startswith("sitemaps/")
+        ):
+            return None
         return self.frozen_artifacts.response(relative_path, content_type=content_type)
 
     def _request_language(self, request: Request | None, *, node=None) -> str:

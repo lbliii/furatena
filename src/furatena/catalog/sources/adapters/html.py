@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from html.parser import HTMLParser
 from pathlib import Path
 
-from furatena.catalog.content_ir import content_ir_to_toc, slugify_heading
+from furatena.catalog.content_ir import content_ir_to_toc, reserve_anchor, slugify_heading
 from furatena.catalog.models import ContentDirective, ContentHeading, ContentIR, ContentLink
 from furatena.catalog.sources.ir_diff import htmx_swap_hints, ir_invalidation_regions
 from furatena.catalog.sources.types import AdaptedContent, PageSource
@@ -27,6 +28,10 @@ class _HTMLContentExtractor(HTMLParser):
         self._current_heading_level: int | None = None
         self._current_heading_parts: list[str] = []
         self._line = 1
+        self._ids: set[str] = set()
+        self._heading_id: str | None = None
+        self._heading_pos = (1, 0)
+        self._missing: dict[int, tuple[int, int]] = {}
 
     @property
     def plain_text(self) -> str:
@@ -34,7 +39,12 @@ class _HTMLContentExtractor(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr_map = {key: (value or "") for key, value in attrs}
+        self._line, column = self.getpos()
+        if attr_map.get("id"):
+            self._ids.add(attr_map["id"])
         if tag in _HEADING_TAGS:
+            self._heading_pos = (self._line, column + len(tag) + 1)
+            self._heading_id = attr_map.get("id")
             self._current_heading_level = int(tag[1])
             self._current_heading_parts = []
         if tag == "a" and attr_map.get("href"):
@@ -64,17 +74,31 @@ class _HTMLContentExtractor(HTMLParser):
         if tag in _HEADING_TAGS and self._current_heading_level is not None:
             text = "".join(self._current_heading_parts).strip()
             if text:
-                anchor = slugify_heading(text)
+                if self._heading_id is None:
+                    self._missing[len(self.headings)] = self._heading_pos
                 self.headings.append(
                     ContentHeading(
                         level=self._current_heading_level,
                         text=text,
-                        anchor=anchor,
-                        line=self._line,
+                        anchor=self._heading_id or "",
+                        line=self._heading_pos[0],
                     )
                 )
             self._current_heading_level = None
             self._current_heading_parts = []
+
+    def assign_heading_ids(self, source: str) -> str:
+        """Insert only missing IDs, after reserving every authored ID on the page."""
+        lines = source.split("\n")
+        edits = []
+        for index, (line, column) in self._missing.items():
+            heading = self.headings[index]
+            anchor = reserve_anchor(slugify_heading(heading.text) or "section", self._ids)
+            self.headings[index] = replace(heading, anchor=anchor)
+            edits.append((line - 1, column, anchor))
+        for row, column, anchor in reversed(edits):
+            lines[row] = lines[row][:column] + f' id="{anchor}"' + lines[row][column:]
+        return "\n".join(lines)
 
     def handle_data(self, data: str) -> None:
         if not data:
@@ -93,14 +117,21 @@ class _HTMLContentExtractor(HTMLParser):
         self.handle_starttag(tag, attrs)
 
 
-def extract_html_content_ir(html: str) -> ContentIR:
+def _parse_html(html: str) -> tuple[ContentIR, str, str]:
     parser = _HTMLContentExtractor()
     parser.feed(html)
-    return ContentIR(
+    parser.close()
+    body = parser.assign_heading_ids(html)
+    content_ir = ContentIR(
         headings=tuple(parser.headings),
         links=tuple(parser.links),
         directives=tuple(parser.extensions),
     )
+    return content_ir, body, parser.plain_text
+
+
+def extract_html_content_ir(html: str) -> ContentIR:
+    return _parse_html(html)[0]
 
 
 def html_body_text(html: str) -> str:
@@ -169,12 +200,9 @@ class HtmlAdapter:
             include_depth,
             mount,
         )
-        content_ir = (
-            document if isinstance(document, ContentIR) else extract_html_content_ir(source.body)
-        )
-        body_html = wrap_html_body(source.body)
+        content_ir, body, body_text = _parse_html(source.body)
+        body_html = wrap_html_body(body)
         toc = content_ir_to_toc(content_ir)
-        body_text = html_body_text(source.body)
         sections = derive_sections(content_ir, None, source=source.body)
         if not body_text:
             body_text = derive_body_text(

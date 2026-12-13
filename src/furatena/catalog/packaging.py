@@ -92,6 +92,28 @@ def normalize_base_path(base_path: str) -> str:
     return "/" + raw.strip("/").rstrip("/")
 
 
+def _already_scoped(url: str, prefix: str) -> bool:
+    return url == prefix or url.startswith(("//", prefix + "/", prefix + "?", prefix + "#"))
+
+
+_MANIFEST_URL_RE = re.compile(r'("(?:src|start_url|scope|url|action)"\s*:\s*")(/[^"]*)(")')
+
+
+def prefix_manifest_urls(text: str, base_path: str) -> str:
+    """Scope root-relative web app URLs without changing relative icon paths."""
+    normalized = normalize_base_path(base_path)
+    if not normalized:
+        return text
+
+    def replace_url(match: re.Match[str]) -> str:
+        url = match.group(2)
+        if _already_scoped(url, normalized):
+            return match.group(0)
+        return f"{match.group(1)}{normalized}{url}{match.group(3)}"
+
+    return _MANIFEST_URL_RE.sub(replace_url, text)
+
+
 def prefix_root_paths(text: str, base_path: str) -> str:
     """Prefix root-relative URLs in HTML or JSON sidecars."""
 
@@ -101,13 +123,13 @@ def prefix_root_paths(text: str, base_path: str) -> str:
 
     def html_repl(match: re.Match[str]) -> str:
         url = match.group("url")
-        if url.startswith("//") or url == normalized or url.startswith(f"{normalized}/"):
+        if _already_scoped(url, normalized):
             return match.group(0)
         return f"{match.group('prefix')}{normalized}{url}"
 
     def json_repl(match: re.Match[str]) -> str:
         url = match.group(2)
-        if url.startswith("//") or url == normalized or url.startswith(f"{normalized}/"):
+        if _already_scoped(url, normalized):
             return match.group(0)
         return f"{match.group(1)}{normalized}{url}{match.group(3)}"
 
@@ -121,6 +143,20 @@ def prefix_markdown_links(text: str, base_path: str) -> str:
     normalized = normalize_base_path(base_path)
     if not normalized:
         return text
+    from furatena.catalog.rewrites import get_rewrite_table
+
+    rewrites = get_rewrite_table()
+
+    def replace_link(match: re.Match[str]) -> str:
+        url = match.group(1)
+        if _already_scoped(url, normalized):
+            return match.group(0)
+        # Markdown downloads retain source links, including legacy deploy paths.
+        target = rewrites.rewrite(url)
+        if target.startswith("/") and not _already_scoped(target, normalized):
+            target = normalized + target
+        return f"]({target})"
+
     lines: list[str] = []
     fence: str | None = None
     for line in text.splitlines(keepends=True):
@@ -132,7 +168,7 @@ def prefix_markdown_links(text: str, base_path: str) -> str:
             parts = re.split(r"(`+[^`]*`+)", line)
             lines.append(
                 "".join(
-                    part if index % 2 else re.sub(r"\]\((/[^)]*)\)", rf"]({normalized}\1)", part)
+                    part if index % 2 else re.sub(r"\]\((/[^)]*)\)", replace_link, part)
                     for index, part in enumerate(parts)
                 )
             )

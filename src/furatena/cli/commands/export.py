@@ -24,12 +24,13 @@ def _run_export(args: argparse.Namespace) -> None:
     _ensure_pythonpath()
     from furatena.catalog.static_export import export_urls
 
-    with export_urls(site_url=args.base_url, base_path=args.base_path or ""):
-        _export(args)
+    with export_urls(site_url=args.base_url, base_path=args.base_path) as (site_url, base_path):
+        _export(args, site_url=site_url, base_path=base_path)
 
 
-def _export(args: argparse.Namespace) -> None:
+def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
     from furatena.catalog.application_roots import ApplicationRoots
+    from furatena.catalog.autodoc_cache import autodoc_needs_refresh
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
     from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -37,7 +38,6 @@ def _export(args: argparse.Namespace) -> None:
         StaticExportLifecycleError,
         StaticExportOptions,
         export_static_site,
-        normalize_base_path,
     )
     from furatena.catalog.visibility_audit import StaticExportVisibilityError
 
@@ -70,11 +70,21 @@ def _export(args: argparse.Namespace) -> None:
 
         expected_build = static_build_inputs(
             app_root,
-            base_path=normalize_base_path(args.base_path or ""),
-            site_url=args.base_url or "",
+            base_path=base_path,
+            site_url=site_url,
             include_index_txt=not args.no_index_txt,
         )
-    if args.fresh or not (frozen / "catalog.json").is_file():
+    autodoc_config = _autodoc_config(args, repo_root)
+    # Explicit frozen inputs are pinned snapshots. Only refresh the local cache.
+    if (
+        args.fresh
+        or not (frozen / "catalog.json").is_file()
+        or (
+            not args.frozen
+            and not configured_frozen
+            and autodoc_needs_refresh(frozen, config_path=autodoc_config, repo_root=repo_root)
+        )
+    ):
         freeze_catalog(
             FreezeCatalogOptions(
                 docs_config=_docs_yaml(args),
@@ -85,7 +95,7 @@ def _export(args: argparse.Namespace) -> None:
                 state_root=roots.state,
                 full_rebuild=args.fresh,
                 autodoc=True,
-                autodoc_config=_autodoc_config(args, repo_root),
+                autodoc_config=autodoc_config,
                 # The static export immediately applies the same shared gate
                 # and owns this command's structured lifecycle diagnostics.
                 allow_lifecycle_errors=True,
@@ -94,14 +104,14 @@ def _export(args: argparse.Namespace) -> None:
     docs = DocsApp.from_paths(
         _docs_yaml(args),
         repo_root=repo_root,
-        autodoc_config=_autodoc_config(args, repo_root),
+        autodoc_config=autodoc_config,
         autodoc=False,
         serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
     )
     options = StaticExportOptions(
         output_dir=output,
-        base_path=normalize_base_path(args.base_path or ""),
-        site_url=args.base_url.rstrip("/") if args.base_url else None,
+        base_path=base_path,
+        site_url=site_url,
         frozen_dir=frozen,
         include_index_txt=not args.no_index_txt,
         incremental=args.incremental,
@@ -215,11 +225,10 @@ def configure(sub: Any) -> None:
         default=None,
         help="Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen)",
     )
-    export.add_argument("--base-path", default="/chirp", help="URL path prefix")
+    export.add_argument("--base-path", help="Public path prefix (defaults to the base URL path)")
     export.add_argument(
         "--base-url",
-        default="https://lbliii.github.io/chirp",
-        help="Public origin for canonical/OG URLs",
+        help="Public site URL or origin (defaults to FURA_BASE_URL or local preview)",
     )
     export.add_argument("--no-index-txt", action="store_true")
     export.add_argument("--incremental", action="store_true")
