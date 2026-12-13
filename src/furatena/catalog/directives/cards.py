@@ -9,6 +9,7 @@ from patitas.directives.contracts import DirectiveContract
 from patitas.directives.options import StyledOptions
 from patitas.nodes import Directive
 
+from furatena.catalog.directives import require_group_items
 from furatena.catalog.directives.html import GAP_CHIRPUI, render_inline_text, rewrite_href
 from furatena.catalog.directives.icons import render_icon_html
 from furatena.catalog.directives.kida_render import render_directive, trusted_renderer_html
@@ -55,6 +56,7 @@ class CardsHandler:
         children: Sequence[Block],
         location: SourceLocation,
     ) -> Directive[Any]:
+        require_group_items(name, children)
         cols = options.columns if options.columns.isdigit() else "2"
         return Directive(
             location=location,
