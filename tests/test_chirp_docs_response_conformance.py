@@ -738,5 +738,5 @@ def test_publishing_example_agrees_with_published_quickstart(docs_client: TestCl
     assert snippet in markdown
     entry = next(line for line in index.splitlines() if line.startswith("- [Quickstart]("))
     target, summary = entry.removeprefix("- [Quickstart](").split("): ", 1)
-    assert f'href="{target}"' in source
+    assert f'href="{target}" hx-boost="false"' in source
     assert f"<p>{summary}</p>" in catalog
