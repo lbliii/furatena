@@ -363,6 +363,17 @@ canonical URLs; `export.manifest.json` retains `paths`, `base_path`, and
 shapes, but all new writes use v3. This is the only intentional artifact-byte
 change in the v3 migration; rendered pages and sidecars remain byte-stable.
 
+Static exports put a `sha256:<lowercase hex>` digest in each artifact’s
+`fingerprint` for generated JSON, XML, text and inventory files and for theme
+assets. The hash covers the final file bytes, including base-path rewrites.
+The separate route fingerprints govern incremental rendering. When reusing a
+sidecar, the exporter checks its previous digest, and it restores changed theme
+assets from their sources. Rebuild older static exports before bundling them.
+
+Keep the original `export.manifest.json` from the trusted build. Verify files
+before repackaging them. A hash detects a change relative to that manifest.
+It cannot establish which deployment is current or authenticate the manifest.
+
 PDF manifests add a `pdf` extension with `physical_page_count`,
 `source_node_count`, `paper`, `grayscale`, canonical source URLs, and named
 tagging/outline policies. `page_count` remains the compatibility field and now

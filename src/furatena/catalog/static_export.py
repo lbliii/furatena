@@ -171,8 +171,9 @@ def url_path_to_output_file(url_path: str) -> Path:
     return Path(path.lstrip("/")) / "index.html"
 
 
-def _content_digest(body: str) -> str:
-    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+def _file_fingerprint(path: Path) -> str:
+    with path.open("rb") as stream:
+        return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _load_manifest_fingerprints(output_dir: Path) -> dict[str, str]:
@@ -180,7 +181,26 @@ def _load_manifest_fingerprints(output_dir: Path) -> dict[str, str]:
         output_dir / "export.manifest.json",
         target_hint="static",
     )
-    return manifest.route_fingerprints if manifest is not None else {}
+    if manifest is None:
+        return {}
+    # An unchanged route is insufficient if a cached sidecar has been modified.
+    # Older manifests have no file hashes, so regenerate those sidecars once.
+    previous = {item.path: item.fingerprint for item in manifest.artifacts}
+    reusable = {}
+    for route, fingerprint in manifest.route_fingerprints.items():
+        rel = url_path_to_output_file(route)
+        if rel.suffix in {".txt", ".json", ".xml"}:
+            expected = previous.get(rel.as_posix())
+            target = output_dir / rel
+            if (
+                not expected
+                or ".." in rel.parts
+                or not target.is_file()
+                or _file_fingerprint(target) != expected
+            ):
+                continue
+        reusable[route] = fingerprint
+    return reusable
 
 
 def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
@@ -218,10 +238,7 @@ def _sidecar_fingerprint(name: str, *, renderer_fp: str, frozen_dir: Path | None
     if frozen_dir is not None:
         path = frozen_dir / name
         if path.is_file():
-            stat = path.stat()
-            return hashlib.sha256(f"{name}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()[
-                :16
-            ]
+            return _file_fingerprint(path)
     return hashlib.sha256(f"sidecar|{renderer_fp}|{name}".encode()).hexdigest()[:16]
 
 
@@ -403,10 +420,10 @@ def _maybe_skip_existing(
     if not target.is_file():
         return False
     prepared = _prepare_body(body, content_type=content_type, base_path=base_path, rel=rel)
-    return _content_digest(target.read_text(encoding="utf-8")) == _content_digest(prepared)
+    return target.read_bytes() == prepared.encode("utf-8")
 
 
-def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path) -> None:
+def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path, paths: set[Path]) -> None:
     rel = url_prefix.lstrip("/")
     if not rel:
         return
@@ -419,19 +436,20 @@ def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path) -> None
             continue
         target = dest / path.relative_to(src_dir)
         target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
+        paths.add(target.relative_to(output_dir))
+        if not target.is_file() or _file_fingerprint(path) != _file_fingerprint(target):
             shutil.copy2(path, target)
 
 
-def _copy_theme_assets(docs_app: DocsApp, output_dir: Path) -> int:
+def _copy_theme_assets(docs_app: DocsApp, output_dir: Path, paths: set[Path]) -> int:
     count = 0
     for mount in docs_app.theme.static_mounts:
-        _copy_static_mount(mount.directory, mount.url_prefix, output_dir)
+        _copy_static_mount(mount.directory, mount.url_prefix, output_dir, paths)
         count += 1
     if docs_app.theme.legacy_chirp_ui:
         from chirp_ui import static_path
 
-        _copy_static_mount(static_path(), "/static", output_dir)
+        _copy_static_mount(static_path(), "/static", output_dir, paths)
         count += 1
     return count
 
@@ -965,7 +983,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     written_paths.add(Path("objects.inv"))
                     sidecar_count += 1
 
-        asset_mounts = _copy_theme_assets(docs_app, output_dir)
+        asset_paths: set[Path] = set()
+        asset_mounts = _copy_theme_assets(docs_app, output_dir, asset_paths)
+        written_paths.update(asset_paths)
         _write_hosting_files(output_dir, site_url=options.site_url, base_path=base_path)
         written_paths.update({Path(".nojekyll"), Path("robots.txt")})
 
@@ -994,13 +1014,22 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             output_dir / "channels.json",
             DeploymentManifest.from_dict(channel_payload, target_hint="channels"),
         )
+        # Hash final bytes after prefix rewriting and the static channels write.
+        # Only include files produced by this export, never arbitrary directory entries.
+        file_hashes = {
+            rel.as_posix(): _file_fingerprint(output_dir / rel)
+            for rel in written_paths
+            if rel in asset_paths or rel.suffix in {".json", ".txt", ".xml", ".inv"}
+        }
         write_deployment_manifest(
             output_dir / "export.manifest.json",
             DeploymentManifest(
                 target="static",
                 mode="static",
                 page_count=page_count,
-                artifacts=collect_deployment_artifacts(output_dir, artifact_paths),
+                artifacts=collect_deployment_artifacts(
+                    output_dir, artifact_paths, fingerprints=file_hashes
+                ),
                 fingerprints={"renderer": renderer_fp, "routes": route_fps},
                 sync={
                     "incremental": options.incremental,
