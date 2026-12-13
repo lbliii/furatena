@@ -29,6 +29,13 @@ overrides:
   migration: views/marketing_page.html
   platform: views/marketing_page.html
   proof: views/marketing_page.html
+  product/editions: views/marketing_page.html
+  product/studio: views/marketing_page.html
+  use-cases/developer-onboarding: views/marketing_page.html
+  use-cases/api-changes: views/marketing_page.html
+  use-cases/technical-support: views/marketing_page.html
+  enterprise: views/marketing_page.html
+  start: views/marketing_page.html
 
 compose:
   collection:
@@ -90,22 +97,22 @@ site:
       dropdown_href: /platform/
       overview:
         href: /platform/
-        kicker: Control plane
-        title: Govern technical knowledge once
-        blurb: Connect sources, policies, and delivery surfaces through one inspectable graph.
+        kicker: One source, many formats
+        title: Publishing
+        blurb: Follow one edit into the reader, Markdown and catalog.
       links:
         - href: /agents/
-          label: Agent delivery
-          blurb: Give agents current, authorized, source-grounded context.
+          label: Agent readiness
+          blurb: Check which sources an agent finds.
           icon: code
-        - href: /migration/
-          label: Migration
-          blurb: Understand conversion risk before changing source files.
+        - href: /product/editions/
+          label: Editions
+          blurb: Match the guide to the installed version.
           icon: layers
-        - href: /proof/
-          label: Platform proof
-          blurb: Inspect the artifacts, pilots, and safety boundaries.
-          icon: check-circle
+        - href: /product/studio/
+          label: Studio
+          blurb: Review a correction in context.
+          icon: pencil
     develop:
       menu_label: Resources
       dropdown_href: /docs/

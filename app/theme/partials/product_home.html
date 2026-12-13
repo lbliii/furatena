@@ -1,13 +1,55 @@
+{% from "partials/docs_nav_icons.html" import docs_icon %}
+
 <div class="lagoon-home" aria-label="{{ home.aria_label }}">
   <header class="valley-intro">
     <p class="valley-kicker">Documentation for developers and AI</p>
     <h1>{{ node.title }}</h1>
     <p class="valley-summary">{{ node.description }}</p>
     <div class="valley-links">
-      <a class="valley-primary" href="{{ home.cta_primary.href }}"{{ route_link_attrs(home.cta_primary.href) | html_attrs }}>{{ home.cta_primary.label }} <span aria-hidden="true">→</span></a>
+      <a class="valley-primary" href="{{ home.cta_primary.href }}" hx-boost="false">{{ home.cta_primary.label }} <span aria-hidden="true">→</span></a>
       <a href="{{ home.cta_secondary.href }}" hx-boost="false">{{ home.cta_secondary.label }} <span aria-hidden="true">↓</span></a>
     </div>
   </header>
+
+  {% include "partials/retrieval_example.html" %}
+
+  <section class="valley-uses" aria-labelledby="product-title">
+    <p class="valley-kicker">{{ home.ideas.eyebrow }}</p>
+    <h2 id="product-title">{{ home.ideas.title }}</h2>
+    <div class="story-tiles">
+      {% for feature in home.ideas.features %}
+      {% if feature.action %}
+      <a href="{{ feature.action.href }}"{{ route_link_attrs(feature.action.href) | html_attrs }}>
+        {{ docs_icon("stack" if feature.title == "Publishing" else "search" if feature.title == "Agent readiness" else "book-open" if feature.title == "Editions" else "pencil", 23) }}
+        <h3>{{ feature.title }} <span aria-hidden="true">→</span></h3>
+        <p>{{ feature.body }}</p>
+      </a>
+      {% end %}
+      {% end %}
+    </div>
+  </section>
+
+  <section class="valley-row" aria-labelledby="use-title">
+    <div>
+      <p class="valley-kicker">Use cases</p>
+      <h2 id="use-title">Start with a <em>real task.</em></h2>
+    </div>
+    <div class="story-list">
+      <a class="story-task" href="/use-cases/developer-onboarding/"{{ route_link_attrs("/use-cases/developer-onboarding/") | html_attrs }}>{{ docs_icon("rocket", 19) }} Developer onboarding <span aria-hidden="true">→</span></a>
+      <a class="story-task" href="/use-cases/api-changes/"{{ route_link_attrs("/use-cases/api-changes/") | html_attrs }}>{{ docs_icon("code", 19) }} API changes <span aria-hidden="true">→</span></a>
+      <a class="story-task" href="/use-cases/technical-support/"{{ route_link_attrs("/use-cases/technical-support/") | html_attrs }}>{{ docs_icon("info", 19) }} Technical support <span aria-hidden="true">→</span></a>
+      <a class="story-task" href="/migration/"{{ route_link_attrs("/migration/") | html_attrs }}>{{ docs_icon("arrow-right", 19) }} Migration <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="valley-intro story-enterprise" aria-labelledby="enterprise-title">
+    <p class="valley-kicker">Enterprise · Planning pilot</p>
+    <h2 id="enterprise-title">One guide. Two teams.<br><em>Different releases.</em></h2>
+    <p class="valley-summary">Why does one team need to keep an older version of a guide even after another team upgrades?</p>
+    <div class="valley-links">
+      <a class="valley-primary" href="/enterprise/"{{ route_link_attrs("/enterprise/") | html_attrs }}>Explore the pilot <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
 
   <section id="example" class="valley-row" aria-labelledby="example-title">
     <div>
@@ -17,23 +59,6 @@
       <a href="{{ home.visual.cta_href }}"{{ route_link_attrs(home.visual.cta_href) | html_attrs }}>{{ home.visual.cta_label }} <span aria-hidden="true">→</span></a>
     </div>
     {% include "partials/quickstart_outputs.html" %}
-  </section>
-
-  <section class="valley-uses" aria-labelledby="use-title">
-    <p class="valley-kicker">{{ home.ideas.eyebrow }}</p>
-    <h2 id="use-title">{{ home.ideas.title }}</h2>
-    <div>
-      {% for feature in home.ideas.features %}
-      <article>
-        <p class="valley-kicker">{{ feature.eyebrow }}</p>
-        <h3>{{ feature.title }}</h3>
-        <p>{{ feature.body }}</p>
-        {% if feature.action %}
-        <a href="{{ feature.action.href }}"{{ route_link_attrs(feature.action.href) | html_attrs }}>{{ feature.action.label }} <span aria-hidden="true">→</span></a>
-        {% end %}
-      </article>
-      {% end %}
-    </div>
   </section>
 
   <section class="valley-row" aria-labelledby="start-title">

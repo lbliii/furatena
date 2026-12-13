@@ -22,6 +22,7 @@
     --ink: light-dark(#19382f, #d1e1e0);
     --scene: var(--valley-day);
     --event-scene: url("engraved-day.svg");
+    --ridge-home: url("ridge-small-light.svg");
     --shade: #033b32;
     --inset: clamp(24px, 4vw, 58px);
     color-scheme: light dark;
@@ -34,6 +35,7 @@
     color-scheme: dark;
     --scene: var(--valley-night);
     --event-scene: url("engraved-night.svg");
+    --ridge-home: url("ridge-small-dark.svg");
     --shade: #081c20;
   }
   html[data-theme="oled"] .fura-root { --paper: #000; }
@@ -41,6 +43,7 @@
     html[data-theme="system"] .fura-root {
       --scene: var(--valley-night);
       --event-scene: url("engraved-night.svg");
+      --ridge-home: url("ridge-small-dark.svg");
       --shade: #081c20;
     }
   }
@@ -82,7 +85,7 @@
     width: 28px;
     height: 28px;
     flex: none;
-    background: var(--valley-mark) center / contain no-repeat;
+    background: url("ridge.svg") center / contain no-repeat;
     font-size: 0;
     border: none;
   }
@@ -301,7 +304,7 @@
   }
   .lagoon-bar ~ .chirp-theme-docs-layout .chirp-theme-doc-catalog__primary a[href$="/"][aria-label="Home"] .chirpui-filter-rail__mark {
     font-size: 0;
-    background: var(--valley-mark) center / 22px no-repeat;
+    background: var(--ridge-home) center / 22px no-repeat;
   }
   .lagoon-bar ~ .chirp-theme-docs-layout .chirpui-breadcrumbs__item:has(.chirpui-breadcrumbs__current) { display: none; }
   .lagoon-bar ~ .chirp-theme-docs-layout .chirpui-breadcrumbs__link {

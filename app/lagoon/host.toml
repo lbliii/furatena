@@ -23,6 +23,7 @@
 "error" = "layouts/docs_app.html"
 
 [slots]
+"retrieval_example" = "partials/retrieval_example.html"
 "docs_catalog_sidebar_inner" = "partials/docs_catalog_sidebar_inner.html"
 "locale_switcher" = "partials/locale_switcher.html"
 "version_selector" = "partials/version_selector.html"
@@ -91,7 +92,11 @@
 "components/marketing.html" = "marketing_button, marketing_cluster, marketing_container, marketing_cta_band, marketing_stack, marketing_surface"
 "partials/shell_nav_mega.html" = "shell_mega_item"
 
+[imports."partials/product_home"]
+"partials/docs_nav_icons.html" = "docs_icon"
+
 [imports."views/marketing_page"]
+"partials/docs_nav_icons.html" = "docs_icon"
 "components/marketing.html" = "marketing_container, marketing_page_hero, marketing_stack"
 
 [imports."specimen"]

@@ -458,13 +458,13 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert "lagoon-home" in html
-        assert "<h1>Your docs changed. Did your agent notice?</h1>" in html
+        assert "<h1>What do agents learn from your docs?</h1>" in html
         assert 'href="#example"' in html
         assert 'id="example"' in html
         assert 'href="/docs/get-started/quickstart/"' in html
         assert 'href="/docs/get-started/quickstart.md"' in html
         assert 'href="/llms/furatena.txt"' in html
         assert "uv run fura serve" in html
-        assert "Where docs fall out of sync" in html
+        assert "From the first draft to the" in html
         assert "Run this site locally." in html
         assert "/docs-assets/theme." in html

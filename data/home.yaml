@@ -2,10 +2,10 @@
 aria_label: Furatena documentation platform
 
 cta_primary:
-  label: Start a docs site
-  href: /docs/get-started/standalone-site/
+  label: Explore a sample report
+  href: "#report"
 cta_secondary:
-  label: See an example
+  label: Compare outputs
   href: "#example"
 
 visual:
@@ -19,33 +19,33 @@ visual:
   cta_href: /agents/
 
 ideas:
-  eyebrow: In practice
-  title: Where docs fall out of sync
+  eyebrow: The platform
+  title: From the first draft to the first answer.
   features:
-    - eyebrow: Releases
-      title: A draft turns up in search.
-      body: >-
-        Write next month’s guide alongside today’s docs. Mark it as a draft
-        and Furatena keeps it out of the public site, search results and agent exports.
+    - eyebrow: One source, many formats
+      title: Publishing
+      body: Write a guide in your repository. Give developers a website, agents clean text, and your own tools a structured catalog.
       action:
-        label: Check what gets published
-        href: /docs/operations/freeze-and-export/
-    - eyebrow: Multiple repositories
-      title: The SDK guide lives in another repo.
-      body: >-
-        Connect separate documentation folders to one site. The SDK team
-        keeps its own files and you can link to its guides from your product docs.
+        label: Explore Publishing
+        href: /platform/
+    - eyebrow: Retrieval and MCP
+      title: Agent readiness
+      body: Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.
       action:
-        label: Connect two sources
-        href: /docs/concepts/federation/
-    - eyebrow: Migration
-      title: Nobody knows which pages will break.
-      body: >-
-        Check an existing MDX site before you move it. See which components
-        convert cleanly and which need a person to rewrite them.
+        label: Explore Agent readiness
+        href: /agents/
+    - eyebrow: Versioned documentation
+      title: Editions
+      body: A developer on a released version needs the instructions for that version. Give every release a stable link and make the moving branch explicit.
       action:
-        label: Plan a migration
-        href: /migration/
+        label: Explore Editions
+        href: /product/editions/
+    - eyebrow: Editorial review
+      title: Studio
+      body: Make a correction in the browser, save it and share a revision for review. Keep the author’s draft separate from public documentation.
+      action:
+        label: Explore Studio
+        href: /product/studio/
 
 quick_start:
   eyebrow: From the repository
@@ -54,7 +54,7 @@ quick_start:
     git clone https://github.com/lbliii/furatena.git
     cd furatena
     uv sync --group dev
-    uv run fura serve
+    PYTHON_GIL=0 uv run fura serve
   caption: >-
     With Git and uv installed, run these commands. Open Quickstart at
     127.0.0.1:8001/docs/get-started/quickstart/ and watch the page update
@@ -62,13 +62,13 @@ quick_start:
 explore:
   title: Explore Furatena
   links:
-    - label: Platform
+    - label: Publishing
       href: /platform/
-    - label: Agent delivery
+    - label: Agent readiness
       href: /agents/
     - label: Migration
       href: /migration/
     - label: Published outputs
       href: /develop/
-    - label: Platform proof
+    - label: Inspect the evidence
       href: /proof/

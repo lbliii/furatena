@@ -3,5 +3,4 @@
 .fura-root {
   --valley-day: url("gilded-day.svg"), url("valley-day.svg");
   --valley-night: url("gilded-night.svg"), url("valley-night.svg");
-  --valley-mark: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0iI2Y4ZDU3YSIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJGdXJhdGVuYSBWYWxsZXkiPjxwYXRoIGQ9Ik0zIDQ3IDIxIDhsOCAxNS01IDEwLTQtOC05IDIwIDE2IDYgNSA3em01OCAwTDQzIDhsLTggMTUgNSAxMCA0LTggOSAyMC0xNiA2LTUgN3oiLz48cGF0aCBmaWxsPSIjNjBlOWJhIiBkPSJNMzIgMjUgNDEgMzggMzIgNTAgMjMgMzhaIi8+PC9zdmc+");
 }

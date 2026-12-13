@@ -1,6 +1,6 @@
 ---
-title: Your docs changed. Did your agent notice?
-description: Furatena builds a docs site, clean Markdown and an index for AI agents from the same files in your repo. One edit updates all three when you publish.
+title: What do agents learn from your docs?
+description: Publish docs for people and AI agents. Test real questions before each release and see the sources an agent finds.
 layout: home
 weight: 100
 type: page

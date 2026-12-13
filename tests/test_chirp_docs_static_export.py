@@ -321,6 +321,18 @@ class TestFullStaticExportSmoke:
             for scene in ("day", "night"):
                 assert (skin / f"{finish}-{scene}.svg").is_file()
         assert (skin / "ribbon.svg").is_file()
+        assert (skin / "stories.css").is_file()
+        for mark in ("ridge", "ridge-small-dark", "ridge-small-light"):
+            assert (skin / f"{mark}.svg").is_file()
+        assert (skin / "ridge.svg").read_bytes() == (
+            APP_ROOT / "theme/assets/branding/mark.svg"
+        ).read_bytes()
+        for slug in ("platform", "product/editions", "use-cases/api-changes", "enterprise"):
+            story = (out / slug / "index.html").read_text()
+            assert "valley-study" in story
+            assert 'href="/furatena/start/"' in story
+            assert 'href="#example"' in story
+            assert "fura-doc-tabs" in story
         assert (out / "index.html").is_file()
         assert (out / "api" / "index.html").is_file()
         assert (out / "search/index.html").is_file()
