@@ -15,6 +15,12 @@ def document_to_json(document: Document) -> str:
 
 def document_from_json(raw: str) -> Document:
     """Restore a Patitas document AST from JSON."""
+    from patitas.directives.registry import DirectiveRegistry
+
+    if hasattr(DirectiveRegistry, "compact_groups"):
+        from furatena.catalog.directives.registry import create_directive_registry
+
+        return from_json(raw, directive_registry=create_directive_registry())
     return from_json(_normalize_directive_options(raw))
 
 

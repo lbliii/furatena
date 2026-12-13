@@ -456,6 +456,10 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         workers=worker_count,
         state_root=(options.state_root / "source-sync-state" if options.state_root else None),
     )
+    if errors := registry.compact_group_errors():
+        from furatena.catalog.exceptions import ContentParseError
+
+        raise ContentParseError("\n".join(errors), operation="parse_compact_group")
     if managed_roots is not None:
         for mount in registry.mounts:
             managed_roots.require_site_path(
