@@ -1,5 +1,5 @@
 # Generated pre-refactor route contract. Update intentionally with route changes.
-# handler-origins-sha256: 85d5f48a68d653efae3a4005e8ddd60953e74538126885ef8a888c60bcb9edc3
+# handler-origins-sha256: 7635c737f8987ce48fead91cd640bceb293545cc29b795fb800bce3e0fa7951c
 GET|/|-|furatena|home|html-document|dynamic:view-kind|-
 GET|/_fura/content/operations/{operation_id}|-|application|content_refresh_operation|html-document|-|-
 POST|/_fura/content/refresh|-|application|content_refresh|html-document|-|-
@@ -35,6 +35,9 @@ POST|/docs/_author/studio/save|-|catalog|author_studio_save|html-or-json|views/a
 POST|/docs/_author/transition|-|catalog|author_page_transition|form-action-or-json|-|-
 GET|/docs/_review/{pull_number}/{revision_hex}|-|catalog|author_review_preview|private-preview|-|-
 GET|/docs/{slug:path}|-|furatena|default_docs|html-document|dynamic:view-kind|-
+GET|/enterprise.md|-|furatena|default_enterprise|markdown|dynamic:view-kind|-
+GET|/enterprise/|-|furatena|default_enterprise|html-document|dynamic:view-kind|-
+GET|/enterprise/{slug:path}|-|furatena|default_enterprise|html-document|dynamic:view-kind|-
 GET|/errors/suggest|-|application|error_suggest|html-fragment|partials/error_suggest_panel.html|error_suggest_panel
 GET|/favicon.ico|-|application|favicon|image|-|-
 GET,QUERY|/graph/query.json|-|application|catalog_query_json|json|-|-
@@ -57,6 +60,9 @@ GET|/platform/|-|furatena|default_platform|html-document|dynamic:view-kind|-
 GET|/platform/{slug:path}|-|furatena|default_platform|html-document|dynamic:view-kind|-
 GET|/portal/|-|application|portal|html-document|views/portal.html|-
 GET|/preview-manifest.json|-|application|preview_manifest_json|json|-|-
+GET|/product.md|-|furatena|default_product|markdown|dynamic:view-kind|-
+GET|/product/|-|furatena|default_product|html-document|dynamic:view-kind|-
+GET|/product/{slug:path}|-|furatena|default_product|html-document|dynamic:view-kind|-
 GET|/proof.md|-|furatena|default_proof|markdown|dynamic:view-kind|-
 GET|/proof/|-|furatena|default_proof|html-document|dynamic:view-kind|-
 GET|/proof/{slug:path}|-|furatena|default_proof|html-document|dynamic:view-kind|-
@@ -75,8 +81,14 @@ GET|/shared/|-|shared|mount_shared|html-document|dynamic:view-kind|-
 GET|/shared/{slug:path}|-|shared|mount_shared|html-document|dynamic:view-kind|-
 GET|/sitemap.xml|-|application|sitemap|xml|-|-
 GET|/sitemaps/{mount_file}|-|application|mount_sitemap|xml|-|-
+GET|/start.md|-|furatena|default_start|markdown|dynamic:view-kind|-
+GET|/start/|-|furatena|default_start|html-document|dynamic:view-kind|-
+GET|/start/{slug:path}|-|furatena|default_start|html-document|dynamic:view-kind|-
 GET|/structure.json|-|application|structure_json_route|json|-|-
 GET|/surface.json|-|application|surface_json_route|json|-|-
 GET|/tools.json|-|application|tools_json|json|-|-
+GET|/use-cases.md|-|furatena|default_use_cases|markdown|dynamic:view-kind|-
+GET|/use-cases/|-|furatena|default_use_cases|html-document|dynamic:view-kind|-
+GET|/use-cases/{slug:path}|-|furatena|default_use_cases|html-document|dynamic:view-kind|-
 GET|/versions.json|-|application|versions_json_route|json|-|-
 GET|/versions/mounts/{mount_id}|-|application|versions_mount_json|json|-|-

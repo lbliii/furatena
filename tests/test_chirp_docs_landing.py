@@ -107,6 +107,8 @@ class TestLandingSurface:
             ("/migration/", "Keep the guides.", "Account for the hard parts first."),
             ("/enterprise/", "Let teams ship", "Two products share one network guide."),
             ("/start/", "Try Furatena", "Start with a working site."),
+            ("/product/", "From draft to delivery", "Review an edit"),
+            ("/use-cases/", "Where do readers get stuck?", "Follow a new required field"),
             ("/proof/", "Follow a guide from source", "Inspect the published files"),
         ),
     )
@@ -128,7 +130,9 @@ class TestLandingSurface:
         assert heading in html
         assert content_marker in html
         assert "valley-story" in html
-        if path != "/proof/":
+        if path in {"/product/", "/use-cases/"}:
+            assert "story-directory" in html
+        elif path != "/proof/":
             assert "fura-doc-tabs" in html
         assert "Documentation is no longer one website" not in html
 

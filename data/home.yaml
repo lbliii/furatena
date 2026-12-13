@@ -62,6 +62,8 @@ quick_start:
 explore:
   title: Explore Furatena
   links:
+    - label: Product
+      href: /product/
     - label: Publishing
       href: /platform/
     - label: Agent readiness
@@ -70,6 +72,8 @@ explore:
       href: /product/editions/
     - label: Studio
       href: /product/studio/
+    - label: Use cases
+      href: /use-cases/
     - label: Developer onboarding
       href: /use-cases/developer-onboarding/
     - label: API changes
@@ -78,6 +82,8 @@ explore:
       href: /use-cases/technical-support/
     - label: Migration
       href: /migration/
+    - label: Documentation
+      href: /docs/
     - label: Enterprise
       href: /enterprise/
     - label: Get started

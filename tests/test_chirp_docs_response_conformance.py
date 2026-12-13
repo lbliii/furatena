@@ -391,6 +391,8 @@ def test_content_route_head_matches_get_metadata(
             "/index.md",
             "# What do agents learn from your docs?",
         ),
+        ("/product.md", "# From draft to delivery."),
+        ("/use-cases.md", "# Where do readers get stuck?"),
         ("/docs.md", "# Build with the Furatena content control plane"),
         ("/docs/get-started/installation.md", "# Installation"),
         ("/docs/get-started/installation/index.md", "# Installation"),

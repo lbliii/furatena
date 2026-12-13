@@ -29,6 +29,8 @@ overrides:
   migration: views/marketing_page.html
   platform: views/marketing_page.html
   proof: views/marketing_page.html
+  product: views/marketing_page.html
+  use-cases: views/marketing_page.html
   product/editions: views/marketing_page.html
   product/studio: views/marketing_page.html
   use-cases/developer-onboarding: views/marketing_page.html

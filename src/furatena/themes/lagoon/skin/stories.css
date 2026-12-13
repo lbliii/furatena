@@ -372,9 +372,36 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-auto-flow: column;
-  grid-template-rows: auto repeat(4, auto);
+  grid-template-rows: auto repeat(5, auto);
 }
 .valley-footer strong { grid-column: 1 / -1; grid-row: 1; }
+.valley-footer a:nth-of-type(5n+1) { color: var(--jade); font-weight: 650; }
 @media (max-width: 660px) {
-  .lagoon-home .valley-footer { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(6, auto); }
+  .lagoon-home .valley-footer { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(8, auto); }
 }
+#page-root .valley-story .story-directory {
+  margin: 0 var(--gutter);
+  padding-block: 40px;
+  max-width: none;
+}
+#page-root .story-directory > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  padding: 0;
+  margin: 0 0 42px;
+  gap: 30px 6%;
+  list-style: none;
+}
+#page-root .story-directory > ul > li {
+  margin: 0;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--fine);
+  font: 400 16px/1.6 var(--interface);
+  color: var(--muted);
+}
+#page-root .story-directory li a {
+  display: block;
+  font-size: 21px;
+  margin-bottom: 10px;
+}
+.story-directory li a::after { content: " →"; color: var(--gold); }

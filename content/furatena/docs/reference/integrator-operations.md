@@ -134,13 +134,16 @@ preserve room for additional pages without changing the public prefix.
 | `route:GET /platform/{slug:path}` | Publishing and [governed previews](/platform/governed-pr-previews/). |
 | `route:GET /agents.md` | Markdown for [Agent readiness](/agents/). |
 | `route:GET /agents/{slug:path}` | Retrieval examples and local MCP evidence. |
-| `route:GET /product.md` | Reserved section alias. Use the individual product’s Markdown URL. |
+| `route:GET /product/` | [Product overview](/product/) with links to the workflows. |
+| `route:GET /product.md` | Markdown index of product workflows. |
 | `route:GET /product/{slug:path}` | [Editions](/product/editions/) and [Studio](/product/studio/), including `/product/editions.md` and `/product/studio.md`. |
-| `route:GET /use-cases.md` | Reserved section alias. Use the individual use case’s Markdown URL. |
+| `route:GET /use-cases/` | [Use cases](/use-cases/) grouped by task. |
+| `route:GET /use-cases.md` | Markdown index of use cases. |
 | `route:GET /use-cases/{slug:path}` | [Onboarding](/use-cases/developer-onboarding/), [API changes](/use-cases/api-changes/) and [support](/use-cases/technical-support/). |
 | `route:GET /enterprise/` | [Enterprise planning pilot](/enterprise/) with synthetic releases. |
 | `route:GET /enterprise.md` | Markdown for the enterprise example. |
 | `route:GET /enterprise/{slug:path}` | Enterprise section dispatcher. The pilot lives at the section root. |
+| `route:GET /start/` | Getting started with a local checkout. |
 | `route:GET /start.md` | Markdown for [local setup](/start/). |
 | `route:GET /start/{slug:path}` | Local setup, preview and evaluation commands. |
 | `route:GET /migration.md` | Markdown for [Migration](/migration/). |

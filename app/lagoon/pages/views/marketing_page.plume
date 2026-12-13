@@ -56,7 +56,7 @@ input = true
 {% end %}
 
 {% block app_content %}
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and node.url in ["/platform/", "/agents/", "/migration/", "/product/editions/", "/product/studio/", "/use-cases/developer-onboarding/", "/use-cases/api-changes/", "/use-cases/technical-support/", "/enterprise/", "/start/", "/proof/"] %}
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and node.url in ["/platform/", "/agents/", "/migration/", "/product/editions/", "/product/studio/", "/use-cases/developer-onboarding/", "/use-cases/api-changes/", "/use-cases/technical-support/", "/enterprise/", "/start/", "/proof/", "/product/", "/use-cases/"] %}
 <article class="lagoon-home valley-story">
   {% if node.url == "/platform/" %}
   {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Reach every reader.", node.description ?? "", "Compare outputs", "/docs/operations/freeze-and-export/") }}
@@ -80,12 +80,12 @@ input = true
   {{ story_header("start", "Get started", "Local setup", "Try Furatena", "on your machine.", node.description ?? "", "Set up locally", "https://github.com/lbliii/furatena") }}
   {% else %}
   <header class="story-hero story-case">
-    <p class="valley-kicker">Published evidence</p>
+    <p class="valley-kicker">{% if node.url == "/product/" %}Product{% elif node.url == "/use-cases/" %}Use cases{% else %}Published evidence{% end %}</p>
     <h1>{{ node.title }}</h1>
     <p class="valley-summary">{{ node.description }}</p>
   </header>
   {% end %}
-  <div id="example" class="docs-content {% if node.url == "/proof/" %}valley-proof{% else %}valley-study{% end %}">
+  <div id="example" class="docs-content {% if node.url == "/proof/" %}valley-proof{% elif node.url in ["/product/", "/use-cases/"] %}story-directory{% else %}valley-study{% end %}">
     {{ node | doc_body | boost_doc_links }}
   </div>
 </article>
