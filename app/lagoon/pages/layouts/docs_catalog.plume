@@ -82,7 +82,7 @@ input = true
 {% block host_preamble %}{% end %}
 
 {% block page_root %}
-<div id="page-root" class="chirpui-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+<div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
 {% block host_agent_discovery %}{% end %}
 {% if fura_author_mode() and node is defined and node %}
 {{ fura_author_sse_markup(node, false) }}
@@ -105,17 +105,17 @@ input = true
       {% block catalog_article %}{% end %}
     </div>
 
-    <section class="chirpui-hero chirpui-hero--page chirpui-hero--solid chirp-theme-docs-layout__hero">
-      <div class="chirpui-hero__inner">
-        <div class="chirpui-hero__eyebrow">{% block catalog_hero_eyebrow %}{% end %}</div>
+    <section class="fura-hero fura-hero--page fura-hero--solid chirp-theme-docs-layout__hero">
+      <div class="fura-hero__inner">
+        <div class="fura-hero__eyebrow">{% block catalog_hero_eyebrow %}{% end %}</div>
         {% if page_title %}
-        <h1 class="chirpui-hero__title">{{ page_title }}</h1>
+        <h1 class="fura-hero__title">{{ page_title }}</h1>
         {% end %}
         {% if page_subtitle %}
-        <p class="chirpui-hero__subtitle">{{ page_subtitle }}</p>
+        <p class="fura-hero__subtitle">{{ page_subtitle }}</p>
         {% end %}
-        <div class="chirpui-hero__actions">{% block host_page_actions %}{% end %}</div>
-        <div class="chirpui-hero__metadata">{% block catalog_hero_metadata %}{% end %}</div>
+        <div class="fura-hero__actions">{% block host_page_actions %}{% end %}</div>
+        <div class="fura-hero__metadata">{% block catalog_hero_metadata %}{% end %}</div>
       </div>
     </section>
 

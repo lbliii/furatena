@@ -30,7 +30,7 @@
    * persistence call site should route through here so a blocked store
    * degrades gracefully instead of breaking theme switching, scroll
    * resume, etc. Mirrors the guarded inline FOUC script in base.html and
-   * chirp-ui's safeSetItem pattern.
+   * Furatena's safeSetItem pattern.
    */
   const safeStorage = {
     /**

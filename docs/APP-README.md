@@ -1,7 +1,7 @@
 # Furatena App
 
 Hypermedia documentation spike: markdown from `content/chirp/` indexed at
-startup into a `DocCatalog`, served through Chirp with a persistent chirp-ui
+startup into a `DocCatalog`, served through Chirp with a persistent Furatena
 shell and boosted htmx navigation.
 
 ## Run
@@ -81,7 +81,7 @@ cd /tmp/public && python -m http.server 8080
 ```
 
 **Do not use bare `python app/app.py`** unless your active
-environment already has `chirp-ui`, `patitas`, and `pyyaml` installed — the
+environment already has `patitas`, and `pyyaml` installed — the
 repo venv from `make install` does.
 
 ## What this demonstrates
@@ -96,7 +96,7 @@ repo venv from `make install` does.
 
 ## Limitations (spike)
 
-- Patitas directives render through **Kida + chirp-ui macros** at catalog index time (`catalog/directives/`, `templates/directives/`)
+- Patitas directives render through **Kida components** at catalog index time (`catalog/directives/`, `templates/directives/`)
 - Supported: admonitions, cards, child-cards, dropdown, tabs, code-tabs (Rosettes), steps, since/deprecated/related, list-table, include, literalinclude
 - **`GET /catalog.json`**, **`GET /sitemap.xml`**, enriched **`/llms.txt`**
 - **`GET /routes.json`** — inspectable route ownership and response contracts ([ROUTES.md](ROUTES.md))

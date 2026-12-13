@@ -1,23 +1,25 @@
 {% def card_contents(title, subtitle="", badge="", icon=none, body=none) %}
-<header class="chirpui-card__header">
-  {% if badge %}<span class="chirpui-badge">{{ badge }}</span>{% end %}
-  {% if icon %}<span class="chirpui-card__icon" aria-hidden="true">{{ icon }}</span>{% end %}
-  <div class="chirpui-card__header-content">
-    {% if title %}<span class="chirpui-card__title">{{ title }}</span>{% end %}
-    {% if subtitle %}<p class="chirpui-text-muted chirpui-font-sm">{{ subtitle }}</p>{% end %}
+<header class="fura-card__header">
+  {% if icon %}<span class="fura-card__icon" aria-hidden="true">{{ icon }}</span>{% end %}
+  <div class="fura-card__header-content">
+    <div class="fura-card__heading">
+      {% if title %}<span class="fura-card__title">{{ title }}</span>{% end %}
+      {% if badge %}<span class="fura-badge">{{ badge }}</span>{% end %}
+    </div>
+    {% if subtitle %}<span class="fura-card__description">{{ subtitle }}</span>{% end %}
   </div>
 </header>
 {% if body %}
-<div class="chirpui-card__body">
+<div class="fura-card__body">
   {{ body }}
 </div>
 {% end %}
 {% end %}
 
 {% def card_grid(cols, gap, cls="") %}
-{% set cols_class = ("chirpui-grid--cols-" ~ cols) if cols and cols.isdigit() else "" %}
-{% set gap_class = ("chirpui-grid--gap-" ~ gap) if gap else "" %}
-<div class="chirpui-grid {{ cols_class }} {{ gap_class }} chirp-theme-directive-cards{% if cls %} {{ cls }}{% end %}"{% if cols %} data-fura-cols="{{ cols }}"{% end %}{% if gap %} data-fura-gap="{{ gap }}"{% end %}>
+{% set cols_class = ("fura-grid--cols-" ~ cols) if cols and cols.isdigit() else "" %}
+{% set gap_class = ("fura-grid--gap-" ~ gap) if gap else "" %}
+<div class="fura-grid {{ cols_class }} {{ gap_class }} chirp-theme-directive-cards{% if cls %} {{ cls }}{% end %}"{% if cols %} data-fura-cols="{{ cols }}"{% end %}{% if gap %} data-fura-gap="{{ gap }}"{% end %}>
   {% slot %}
 </div>
 {% end %}

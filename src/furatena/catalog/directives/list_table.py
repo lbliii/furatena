@@ -1,4 +1,4 @@
-"""list-table directive → chirp-ui table."""
+"""list-table directive → Furatena table."""
 
 from __future__ import annotations
 

@@ -60,9 +60,9 @@ its existing `head`, `scripts`, `shell`, and `content` blocks.
 | Installed-site hook | Behavior |
 | --- | --- |
 | `#main`, `#page-root`, `route_link_attrs(href)` | Native anchors have real destinations. Boosted document links replace `#main`’s content with the next `#page-root`, update the document title and active navigation, and focus the persistent `#main`. `data-chirp-scroll` supports `auto`, `top`, `preserve`, and `anchor`. |
-| `data-theme`, `data-style` | The appearance menu keeps the `chirpui-theme` and `chirpui-style` storage keys. The bare layout supports system, light, dark, and OLED. A script-capable skin can supply its own picker through `FuraDocsTheme`. |
-| `#chirpui-toasts` | The persistent polite live region accepts out-of-band notifications. It retains five active `.chirpui-toast` elements and supports keyboard dismissal through `.chirpui-toast__close`. Existing `theme.use` skins with Chirp UI installed retain their Alpine stack when it is available. The native stack runs in its absence and for presentation-pack installs. |
-| Theme CSS | The primary nav retains `.chirp-theme-shell__nav`, `.chirpui-navbar__brand`, and `.chirpui-navbar__links` for custom skins. The core stylesheet uses `--chirpui-text`, `--chirpui-bg`, and `--chirpui-accent` for text, background, and focus. |
+| `data-theme`, `data-style` | The appearance menu keeps the `fura-theme` and `fura-style` storage keys. The bare layout supports system, light, dark, and OLED. A script-capable skin can supply its own picker through `FuraDocsTheme`. |
+| `#fura-toasts` | The persistent polite live region accepts out-of-band notifications. It retains five active `.fura-toast` elements and supports keyboard dismissal through `.fura-toast__close`. Themes and presentation packs share the same native toast behavior. |
+| Theme CSS | The primary nav retains `.chirp-theme-shell__nav`, `.fura-navbar__brand`, and `.fura-navbar__links` for custom skins. The core stylesheet uses `--fura-text`, `--fura-bg`, and `--fura-accent` for text, background, and focus. |
 
 ## Repository-local packs
 
@@ -217,7 +217,7 @@ Template resolution is first-match-wins:
 4. Existing project `theme/` templates.
 5. The complete `presentation.layout`.
 6. A managed platform `theme/`, when separate from the site root.
-7. Furatena framework templates and Chirp UI components.
+7. Furatena templates and components.
 
 `theme.use` remains a deprecated skin selector and public `furatena.themes` entry points are
 adapted to presentation records during the compatibility window. `theme.id: furatena` and

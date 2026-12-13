@@ -416,7 +416,7 @@
 /* =============================================================================
    RELEASE HISTORY (/releases/)
    Differentiates feature (minor, x.y.0) vs patch releases so 18+ entries scan
-   as a timeline. Layers onto the chirp-ui timeline; uses theme tokens only.
+   as a timeline. Layers onto the Furatena timeline; uses theme tokens only.
    ============================================================================= */
 
 /* Tighten the run so many releases scan vertically without feeling sparse. */
@@ -428,16 +428,16 @@
   margin: 0;
 }
 
-.chirp-theme-release-hero--index .chirpui-hero__eyebrow:empty,
-.chirp-theme-release-hero--index .chirpui-hero__metadata:empty {
+.chirp-theme-release-hero--index .fura-hero__eyebrow:empty,
+.chirp-theme-release-hero--index .fura-hero__metadata:empty {
   display: none;
 }
 
-.chirp-theme-release-hero--index .chirpui-hero__title {
+.chirp-theme-release-hero--index .fura-hero__title {
   margin-block-end: 0.35rem;
 }
 
-.chirp-theme-release-hero--index .chirpui-hero__subtitle {
+.chirp-theme-release-hero--index .fura-hero__subtitle {
   max-width: min(100%, 42rem);
   color: var(--color-text-secondary);
 }
@@ -483,7 +483,7 @@
   padding: 0.55rem 0.75rem;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg-elevated) 72%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chirpui-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fura-accent) 10%, transparent);
 }
 
 .chirp-theme-release-patch__header {
@@ -503,7 +503,7 @@
 }
 
 .chirp-theme-release-patch__title:hover {
-  color: var(--chirpui-accent);
+  color: var(--fura-accent);
 }
 
 .chirp-theme-release-patch__date {
@@ -533,8 +533,8 @@
   padding: 0.18rem 0.45rem;
   overflow-wrap: anywhere;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--chirpui-accent) 8%, transparent);
-  color: var(--chirpui-accent);
+  background: color-mix(in srgb, var(--fura-accent) 8%, transparent);
+  color: var(--fura-accent);
   font-size: var(--text-xs);
   line-height: 1.35;
   white-space: nowrap;
@@ -587,8 +587,8 @@
 
 .chirp-theme-releases-nav__link:hover,
 .chirp-theme-releases-nav__link.is-active {
-  background: color-mix(in srgb, var(--chirpui-accent) 8%, transparent);
-  color: var(--chirpui-accent);
+  background: color-mix(in srgb, var(--fura-accent) 8%, transparent);
+  color: var(--fura-accent);
 }
 
 .chirp-theme-releases-nav__pill {
@@ -602,7 +602,7 @@
   text-transform: uppercase;
 }
 
-.chirp-theme-section-hub__hero .chirpui-hero__subtitle {
+.chirp-theme-section-hub__hero .fura-hero__subtitle {
   max-width: min(100%, 44rem);
 }
 
@@ -620,8 +620,8 @@
   inline-size: 2rem;
   block-size: 2rem;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--chirpui-accent) 10%, transparent);
-  color: var(--chirpui-accent);
+  background: color-mix(in srgb, var(--fura-accent) 10%, transparent);
+  color: var(--fura-accent);
 }
 
 .chirp-theme-section-hub__external {
@@ -629,20 +629,20 @@
 }
 
 /* The version is the scan anchor — give it weight and a tabular feel. */
-.chirp-theme-release-entry .chirpui-timeline__title,
-.chirp-theme-release-entry .chirpui-timeline__title-link {
+.chirp-theme-release-entry .fura-timeline__title,
+.chirp-theme-release-entry .fura-timeline__title-link {
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--letter-spacing-tight, -0.01em);
 }
 
-.chirp-theme-release-entry .chirpui-timeline__date {
+.chirp-theme-release-entry .fura-timeline__date {
   font-variant-numeric: tabular-nums;
   color: var(--color-text-tertiary);
 }
 
 /* The timeline dot carries the tier color so the rail itself reads the cadence. */
-.chirp-theme-release-entry .chirpui-timeline__dot {
+.chirp-theme-release-entry .fura-timeline__dot {
   background: color-mix(in srgb, var(--chirp-release-accent) 70%, var(--color-bg-elevated));
   border-color: color-mix(in srgb, var(--chirp-release-accent) 50%, var(--color-border));
 }
@@ -652,7 +652,7 @@
   --chirp-release-accent: var(--color-primary);
 }
 
-.chirp-theme-release-entry--feature .chirpui-timeline__title-link {
+.chirp-theme-release-entry--feature .fura-timeline__title-link {
   color: var(--color-text-primary);
 }
 
@@ -661,7 +661,7 @@
   --chirp-release-accent: var(--color-text-tertiary);
 }
 
-.chirp-theme-release-entry--patch .chirpui-timeline__title-link {
+.chirp-theme-release-entry--patch .fura-timeline__title-link {
   color: var(--color-text-secondary);
 }
 
@@ -670,7 +670,7 @@
   --chirp-release-accent: var(--color-success);
 }
 
-.chirp-theme-release-entry--latest .chirpui-timeline__dot {
+.chirp-theme-release-entry--latest .fura-timeline__dot {
   background: var(--color-success);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 18%, transparent);
 }
@@ -690,7 +690,7 @@
   margin-top: 0.15rem;
 }
 
-.chirp-theme-release-entry__install .chirpui-install-snippet__command {
+.chirp-theme-release-entry__install .fura-install-snippet__command {
   font-size: var(--text-xs);
 }
 

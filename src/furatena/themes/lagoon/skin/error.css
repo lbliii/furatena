@@ -6,20 +6,20 @@
   .fura-error__hero {
     margin-block-end: clamp(1.5rem, 3vw, 2.25rem);
     padding: clamp(1.25rem, 3vw, 1.75rem);
-    border: 1px solid color-mix(in srgb, var(--chirpui-border) 80%, transparent);
-    border-radius: var(--chirpui-radius-lg, 1rem);
+    border: 1px solid color-mix(in srgb, var(--fura-border) 80%, transparent);
+    border-radius: var(--fura-radius-lg, 1rem);
     background:
       linear-gradient(
         135deg,
-        color-mix(in srgb, var(--chirpui-accent) 8%, transparent),
+        color-mix(in srgb, var(--fura-accent) 8%, transparent),
         transparent 55%
       ),
-      var(--chirpui-surface);
+      var(--fura-surface);
   }
 
   .fura-error__status {
     margin: 0 0 0.35rem;
-    color: var(--chirpui-accent);
+    color: var(--fura-accent);
     font-family: var(--font-display, var(--font-family-sans));
     font-size: clamp(2.5rem, 6vw, 3.5rem);
     font-weight: 750;
@@ -36,7 +36,7 @@
   .fura-error__lead,
   .fura-error__path {
     margin: 0;
-    color: var(--chirpui-text-muted);
+    color: var(--fura-text-muted);
   }
 
   .fura-error__path {
@@ -45,31 +45,31 @@
 
   .fura-error__methods {
     margin: 0.65rem 0 0;
-    color: var(--chirpui-text-muted);
-    font-size: var(--chirpui-font-sm);
+    color: var(--fura-text-muted);
+    font-size: var(--fura-font-sm);
   }
 
   .fura-error__methods code {
     padding: 0.1rem 0.35rem;
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
-    background: color-mix(in srgb, var(--chirpui-accent) 10%, transparent);
-    color: var(--chirpui-text);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    background: color-mix(in srgb, var(--fura-accent) 10%, transparent);
+    color: var(--fura-text);
   }
 
   .fura-error__path code {
     padding: 0.15rem 0.45rem;
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
-    background: color-mix(in srgb, var(--chirpui-accent) 10%, transparent);
-    color: var(--chirpui-text);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    background: color-mix(in srgb, var(--fura-accent) 10%, transparent);
+    color: var(--fura-text);
     word-break: break-all;
   }
 
   .fura-error__panel {
     margin-block-end: clamp(1.25rem, 2.5vw, 1.75rem);
     padding: clamp(1rem, 2.5vw, 1.35rem);
-    border: 1px solid var(--chirpui-border);
-    border-radius: var(--chirpui-radius-md, 0.75rem);
-    background: color-mix(in srgb, var(--chirpui-bg) 88%, var(--chirpui-surface));
+    border: 1px solid var(--fura-border);
+    border-radius: var(--fura-radius-md, 0.75rem);
+    background: color-mix(in srgb, var(--fura-bg) 88%, var(--fura-surface));
   }
 
   .fura-error__panel-head h2 {
@@ -79,8 +79,8 @@
 
   .fura-error__panel-head p {
     margin: 0;
-    color: var(--chirpui-text-muted);
-    font-size: var(--chirpui-font-sm);
+    color: var(--fura-text-muted);
+    font-size: var(--fura-font-sm);
   }
 
   .fura-error__search-form {
@@ -90,29 +90,29 @@
   }
 
   .fura-error__search-label {
-    font-size: var(--chirpui-font-sm);
+    font-size: var(--fura-font-sm);
     font-weight: 600;
   }
 
   .fura-error__search-input {
     width: 100%;
     padding: 0.75rem 0.9rem;
-    border: 1px solid var(--chirpui-border);
-    border-radius: var(--chirpui-radius-md, 0.75rem);
-    background: var(--chirpui-bg);
-    color: var(--chirpui-text);
+    border: 1px solid var(--fura-border);
+    border-radius: var(--fura-radius-md, 0.75rem);
+    background: var(--fura-bg);
+    color: var(--fura-text);
     font: inherit;
   }
 
   .fura-error__search-input:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--chirpui-accent) 45%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--fura-accent) 45%, transparent);
     outline-offset: 2px;
   }
 
   .fura-error__suggest-kicker {
     margin: 0 0 0.65rem;
-    color: var(--chirpui-text-muted);
-    font-size: var(--chirpui-font-sm);
+    color: var(--fura-text-muted);
+    font-size: var(--fura-font-sm);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -120,7 +120,7 @@
 
   .fura-error__suggest-kicker--semantic {
     margin-block-start: 1rem;
-    color: color-mix(in srgb, var(--chirpui-accent) 72%, var(--chirpui-text-muted));
+    color: color-mix(in srgb, var(--fura-accent) 72%, var(--fura-text-muted));
   }
 
   .fura-error__suggest-list {
@@ -136,8 +136,8 @@
     gap: 0.2rem;
     padding: 0.75rem 0.85rem;
     border: 1px solid transparent;
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
-    background: color-mix(in srgb, var(--chirpui-surface) 88%, transparent);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    background: color-mix(in srgb, var(--fura-surface) 88%, transparent);
     color: inherit;
     text-decoration: none;
     transition:
@@ -148,8 +148,8 @@
 
   .fura-error__suggest-link:hover,
   .fura-error__suggest-link:focus-visible {
-    border-color: color-mix(in srgb, var(--chirpui-accent) 28%, transparent);
-    background: color-mix(in srgb, var(--chirpui-accent) 8%, var(--chirpui-surface));
+    border-color: color-mix(in srgb, var(--fura-accent) 28%, transparent);
+    background: color-mix(in srgb, var(--fura-accent) 8%, var(--fura-surface));
     transform: translateY(-1px);
   }
 
@@ -161,21 +161,21 @@
     justify-self: start;
     padding: 0.1rem 0.45rem;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--chirpui-accent) 12%, transparent);
-    color: var(--chirpui-accent);
-    font-size: var(--chirpui-font-xs, 0.75rem);
+    background: color-mix(in srgb, var(--fura-accent) 12%, transparent);
+    color: var(--fura-accent);
+    font-size: var(--fura-font-xs, 0.75rem);
     font-weight: 600;
   }
 
   .fura-error__suggest-badge--semantic {
-    background: color-mix(in srgb, var(--chirpui-accent-secondary, var(--chirpui-accent)) 14%, transparent);
-    color: var(--chirpui-accent-secondary, var(--chirpui-accent));
+    background: color-mix(in srgb, var(--fura-accent-secondary, var(--fura-accent)) 14%, transparent);
+    color: var(--fura-accent-secondary, var(--fura-accent));
   }
 
   .fura-error__suggest-snippet,
   .fura-error__suggest-empty {
-    color: var(--chirpui-text-muted);
-    font-size: var(--chirpui-font-sm);
+    color: var(--fura-text-muted);
+    font-size: var(--fura-font-sm);
   }
 
   .fura-error__suggest-snippet {

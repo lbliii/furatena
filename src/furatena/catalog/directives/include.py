@@ -101,7 +101,7 @@ class IncludeHandler:
 
 def _error(message: str) -> str:
     return (
-        f'<aside class="chirpui-callout chirpui-callout--error">'
-        f'<div class="chirpui-callout__body"><strong>Include error:</strong> {escape(message)}</div>'
+        f'<aside class="fura-callout fura-callout--error">'
+        f'<div class="fura-callout__body"><strong>Include error:</strong> {escape(message)}</div>'
         f"</aside>"
     )

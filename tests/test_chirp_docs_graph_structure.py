@@ -142,6 +142,32 @@ class TestAstLinkExtraction:
         assert (EdgeKind.API_ENVIRONMENT.value, "environment:prod") in by_kind
         assert (EdgeKind.API_ENVIRONMENT.value, "environment:sandbox") in by_kind
 
+    def test_migration_links_resolve_once_across_slug_and_url_forms(self) -> None:
+        old = _node(slug="docs/legacy", url="/docs/legacy/")
+        guide = replace(
+            _node(slug="docs/migration", url="/docs/migration/"),
+            meta={
+                "supersedes": [
+                    {"slug": old.slug},
+                    {"url": old.url.rstrip("/")},
+                    {"title": "Missing target"},
+                    " ",
+                ],
+            },
+        )
+
+        class Pages:
+            nodes = (guide, old)
+
+            def get_by_slug(self, slug: str):
+                return old if slug == old.slug else None
+
+            def prev_next(self, node):
+                return None, None
+
+        edges = [edge for edge in build_graph_edges(Pages()) if edge.kind == EdgeKind.SUPERSEDES]
+        assert [(edge.source, edge.target) for edge in edges] == [(guide.node_id, old.node_id)]
+
     def test_external_graph_nodes_include_edition_lifecycle_status(self) -> None:
         records = graph_node_records(
             [

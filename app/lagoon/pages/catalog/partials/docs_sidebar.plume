@@ -43,7 +43,7 @@ input = true
   {% if depth > 0 %}
   {% let section_slug = (item_href if item_href else (item_title | lower)) | replace('/', '-') | replace(' ', '-') | replace('.', '-') %}
   {% let section_id = 'docs-nav-sect-' ~ section_slug %}
-  <div class="chirpui-sidebar__section chirp-theme-docs-nav__section chirp-theme-docs-nav__section--has-toggle chirp-theme-docs-nav__section--depth-{{ depth }}{{ ' is-active' if is_branch_active else '' }}">
+  <div class="fura-sidebar__section chirp-theme-docs-nav__section chirp-theme-docs-nav__section--has-toggle chirp-theme-docs-nav__section--depth-{{ depth }}{{ ' is-active' if is_branch_active else '' }}">
     <div class="chirp-theme-docs-nav__section-header">
       <button type="button"
               class="chirp-theme-docs-nav__toggle"
@@ -61,44 +61,44 @@ input = true
          title="{{ item_title }}"
          {% if is_active %}aria-current="page"{% end %}{{ route_link_attrs(item_href) | html_attrs }}>
         <span class="chirp-theme-docs-nav__summary-copy">
-          <span class="chirpui-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
+          <span class="fura-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
         </span>
       </a>
       {% else %}
       <span class="chirp-theme-docs-nav__summary-link chirp-theme-docs-nav__link--{{ item_kind }}">
         <span class="chirp-theme-docs-nav__summary-copy">
-          <span class="chirpui-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
+          <span class="fura-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
         </span>
       </span>
       {% end %}
     </div>
-    <div class="chirpui-sidebar__section-links chirp-theme-docs-nav__section-links" id="{{ section_id }}"{% if not is_branch_active %} hidden style="display:none"{% end %}>
+    <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links" id="{{ section_id }}"{% if not is_branch_active %} hidden style="display:none"{% end %}>
       {% for child in children %}
       {{ docs_nav_node(child, depth + 1) }}
       {% end %}
     </div>
   </div>
   {% else %}
-  <div class="chirpui-sidebar__section chirp-theme-docs-nav__section chirp-theme-docs-nav__section--depth-{{ depth }}{{ ' is-active' if is_branch_active else '' }}">
+  <div class="fura-sidebar__section chirp-theme-docs-nav__section chirp-theme-docs-nav__section--depth-{{ depth }}{{ ' is-active' if is_branch_active else '' }}">
     {% if item_href %}
-    <a class="chirpui-sidebar__section-title chirp-theme-docs-nav__summary-link chirp-theme-docs-nav__link--{{ item_kind }}{{ ' chirp-theme-docs-nav__summary-link--active' if is_active else '' }}"
+    <a class="fura-sidebar__section-title chirp-theme-docs-nav__summary-link chirp-theme-docs-nav__link--{{ item_kind }}{{ ' chirp-theme-docs-nav__summary-link--active' if is_active else '' }}"
        href="{{ item_href }}"
        title="{{ item_title }}"
        {% if is_active %}aria-current="page"{% end %}{{ route_link_attrs(item_href) | html_attrs }}>
-      <span class="chirpui-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind, true) }}</span>
+      <span class="fura-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind, true) }}</span>
       <span class="chirp-theme-docs-nav__summary-copy">
-        <span class="chirpui-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
+        <span class="fura-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
       </span>
     </a>
     {% else %}
-    <span class="chirpui-sidebar__section-title chirp-theme-docs-nav__summary-link chirp-theme-docs-nav__link--{{ item_kind }}">
-      <span class="chirpui-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind, true) }}</span>
+    <span class="fura-sidebar__section-title chirp-theme-docs-nav__summary-link chirp-theme-docs-nav__link--{{ item_kind }}">
+      <span class="fura-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind, true) }}</span>
       <span class="chirp-theme-docs-nav__summary-copy">
-        <span class="chirpui-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
+        <span class="fura-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
       </span>
     </span>
     {% end %}
-    <div class="chirpui-sidebar__section-links chirp-theme-docs-nav__section-links">
+    <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
       {% for child in children %}
       {{ docs_nav_node(child, depth + 1) }}
       {% end %}
@@ -106,12 +106,12 @@ input = true
   </div>
   {% end %}
 {% elif item_href %}
-  <a class="chirpui-sidebar__link chirp-theme-docs-nav__link chirp-theme-docs-nav__leaf-link{{ ' chirp-theme-docs-nav__root-leaf' if depth == 1 else '' }} chirp-theme-docs-nav__link--{{ item_kind }}{{ ' chirpui-sidebar__link--active' if is_active else '' }}"
+  <a class="fura-sidebar__link chirp-theme-docs-nav__link chirp-theme-docs-nav__leaf-link{{ ' chirp-theme-docs-nav__root-leaf' if depth == 1 else '' }} chirp-theme-docs-nav__link--{{ item_kind }}{{ ' fura-sidebar__link--active' if is_active else '' }}"
      href="{{ item_href }}"
      title="{{ item_title }}"
      {% if is_active %}aria-current="page"{% end %}{{ route_link_attrs(item_href) | html_attrs }}>
-    <span class="chirpui-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind) }}</span>
-    <span class="chirpui-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
+    <span class="fura-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind) }}</span>
+    <span class="fura-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
   </a>
 {% end %}
 {% end %}

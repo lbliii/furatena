@@ -1,4 +1,4 @@
-"""Tab-set directive — Alpine + chirp-ui tabs, chirp-theme visual skin."""
+"""Tab-set directive — Furatena tabs, chirp-theme visual skin."""
 
 from __future__ import annotations
 

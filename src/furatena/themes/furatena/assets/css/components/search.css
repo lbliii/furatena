@@ -928,11 +928,11 @@
   min-height: auto;
 }
 
-.chirp-theme-search-layout .chirp-theme-docs-layout__hero .chirpui-hero__title {
+.chirp-theme-search-layout .chirp-theme-docs-layout__hero .fura-hero__title {
   max-width: none;
 }
 
-.chirp-theme-search-layout .chirp-theme-docs-layout__hero .chirpui-hero__subtitle {
+.chirp-theme-search-layout .chirp-theme-docs-layout__hero .fura-hero__subtitle {
   max-width: 52ch;
 }
 

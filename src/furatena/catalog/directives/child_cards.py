@@ -10,7 +10,7 @@ from patitas.nodes import Directive
 
 from furatena.catalog.context import child_stubs, get_render_context
 from furatena.catalog.directives.cards import card_columns
-from furatena.catalog.directives.html import GAP_CHIRPUI
+from furatena.catalog.directives.html import GRID_GAPS
 from furatena.catalog.directives.icons import render_icon_html
 from furatena.catalog.directives.kida_render import render_directive
 
@@ -83,7 +83,7 @@ class ChildCardsHandler:
             render_directive(
                 "child_cards",
                 cols=card_columns(opts.columns),
-                gap=GAP_CHIRPUI.get(opts.gap, "md"),
+                gap=GRID_GAPS.get(opts.gap, "md"),
                 extra_class=opts.class_ or "",
                 cards=cards,
             )
@@ -91,7 +91,7 @@ class ChildCardsHandler:
 
 
 def _empty(message: str) -> str:
-    return f'<p class="chirpui-text-muted"><em>{message}</em></p>'
+    return f'<p class="fura-text-muted"><em>{message}</em></p>'
 
 
 def portable_child_cards(node, catalog) -> str:

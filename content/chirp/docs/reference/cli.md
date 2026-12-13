@@ -92,8 +92,6 @@ and a dashboard at `/dashboard`. It refuses to overwrite an existing directory.
   - SSE boilerplate — an `EventStream` route wired with `sse_scope`.
 * - `--shell`
   - A persistent [[docs/build-apps/ui-extensions/app-shell|app shell]] (topbar, sidebar) over filesystem routing.
-* - `--with-chirpui`
-  - Require [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]] templates; fail if it is not installed.
 :::
 
 Every scaffold — including `--minimal` — wires the secure-by-default stack
@@ -102,10 +100,7 @@ the secret key from `CHIRP_SECRET_KEY`, so a generated app passes `chirp check`
 out of the box.
 
 :::{note}
-`--with-chirpui` is a hard requirement, not a hint. The other scaffolds detect
-chirp-ui automatically: if it is installed they emit chirp-ui templates, and if
-it is not they fall back to plain HTML. `--with-chirpui` instead exits with an
-error when chirp-ui is missing, so a CI scaffold cannot silently degrade.
+Generated templates and styles are independent of installed UI packages.
 :::
 
 ## `chirp check` — validate contracts

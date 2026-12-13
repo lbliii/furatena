@@ -170,3 +170,15 @@ def test_failed_group_reaches_check_and_cannot_replace_a_frozen_catalog(tmp_path
     with pytest.raises(ContentParseError, match=r"docs/demo\.md.*cards"):
         freeze_catalog(FreezeCatalogOptions(config, root, root, out, autodoc=False))
     assert saved.read_text() == "last good catalog"
+
+
+@pytest.mark.parametrize("source", [EXPLICIT, CARDS])
+def test_cards_use_only_known_bundled_icons(source: str) -> None:
+    if source == CARDS and not hasattr(DirectiveRegistry, "compact_groups"):
+        pytest.skip("Compact groups require Patitas 0.5")
+    renderer = DocsRenderer()
+    html = renderer.render_document(renderer.parse(source)[0], source=source)
+    assert html.count('class="fura-icon icon-book" aria-hidden="true"') == 1
+    unknown = source.replace("book", "not-a-bundled-icon")
+    html = renderer.render_document(renderer.parse(unknown)[0], source=unknown)
+    assert "fura-card__icon" not in html

@@ -2,7 +2,7 @@
  * Furatena appearance menu — native popover theme picker.
  *
  * Uses packaged chirp-theme `.theme-dropdown__menu--popover` styles and
- * persists to `chirpui-theme` (same key as shell pre-paint init).
+ * persists to `fura-theme` (same key as shell pre-paint init).
  */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
     }
   }, {once: true});
 
-  var THEME_KEY = 'chirpui-theme';
+  var THEME_KEY = 'fura-theme';
   var THEMES = ['system', 'light', 'dark', 'oled'];
   var boundMenus = new WeakSet();
 
@@ -156,7 +156,7 @@
 
   // Keep one source of heading targets when the desktop page map is hidden.
   function syncOutline() {
-    var metadata = document.querySelector('.lagoon-bar ~ .chirp-theme-docs-layout .chirpui-hero__metadata');
+    var metadata = document.querySelector('.lagoon-bar ~ .chirp-theme-docs-layout .fura-hero__metadata');
     if (!metadata) return;
     var items = document.querySelectorAll('#toc-panel .toc-link[href^="#"]');
     var previous = metadata.querySelector('.lagoon-outline');

@@ -1,4 +1,4 @@
-"""Code-tabs directive — fenced code blocks as Alpine + chirp-ui tabs."""
+"""Code-tabs directive — fenced code blocks as Furatena tabs."""
 
 from __future__ import annotations
 

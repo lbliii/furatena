@@ -1,6 +1,6 @@
 @layer docs.overrides {
   /*
-   * Docs hero — structural parity with chirp-ui docs (section accent rail).
+   * Docs hero — structural parity with Furatena docs (section accent rail).
    * Colors come from lagoon tokens (--color-primary*) in tokens.css.
    */
   .chirp-theme-docs-layout__hero {
@@ -24,15 +24,15 @@
     background: var(--color-primary);
   }
 
-  .chirp-theme-docs-layout__hero .chirpui-hero__inner {
+  .chirp-theme-docs-layout__hero .fura-hero__inner {
     padding: 0;
   }
 
-  .chirp-theme-docs-layout__hero .chirpui-hero__inner::before {
+  .chirp-theme-docs-layout__hero .fura-hero__inner::before {
     display: none;
   }
 
-  .chirp-theme-docs-layout__hero .chirpui-hero__metadata {
+  .chirp-theme-docs-layout__hero .fura-hero__metadata {
     border-radius: 999px;
     background: var(--color-primary-light);
     color: var(--color-primary-dark);

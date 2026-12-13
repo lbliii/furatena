@@ -23,7 +23,7 @@
 }
 
 /* Legacy bare-anchor nav links only — terminal page-nav cards own their chrome. */
-.nav-links:not(:has(.chirpui-resource-card)) a {
+.nav-links:not(:has(.fura-resource-card)) a {
   display: flex;
   flex-direction: column;
   padding: 1rem;
@@ -37,7 +37,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.nav-links:not(:has(.chirpui-resource-card)) a:hover {
+.nav-links:not(:has(.fura-resource-card)) a:hover {
   border-color: var(--color-primary);
   background: var(--color-bg-secondary);
   transform: translate3d(0, calc(-1 * var(--motion-distance-2)), 0);
@@ -45,7 +45,7 @@
 }
 
 @supports (color: color-mix(in srgb, white, black)) {
-  .nav-links:not(:has(.chirpui-resource-card)) a:hover {
+  .nav-links:not(:has(.fura-resource-card)) a:hover {
     background: color-mix(in srgb, var(--color-bg-secondary) 95%, var(--color-primary));
   }
 }
@@ -84,7 +84,7 @@
     gap: 1rem;
   }
 
-  .nav-links:not(:has(.chirpui-resource-card)) a {
+  .nav-links:not(:has(.fura-resource-card)) a {
     padding: 0.75rem;
   }
 
@@ -112,7 +112,7 @@
     text-align: start;
   }
 
-  .nav-links:not(:has(.chirpui-resource-card)) a {
+  .nav-links:not(:has(.fura-resource-card)) a {
     width: 100%;
   }
 
@@ -177,19 +177,19 @@
 }
 
 .chirp-theme-docs-nav__toggle:hover {
-  color: var(--chirpui-accent);
-  background: color-mix(in srgb, var(--chirpui-accent) 10%, transparent);
+  color: var(--fura-accent);
+  background: color-mix(in srgb, var(--fura-accent) 10%, transparent);
 }
 
 .chirp-theme-docs-nav__toggle:focus-visible {
-  color: var(--chirpui-accent);
-  background: color-mix(in srgb, var(--chirpui-accent) 10%, transparent);
-  outline: 2px solid var(--chirpui-accent);
+  color: var(--fura-accent);
+  background: color-mix(in srgb, var(--fura-accent) 10%, transparent);
+  outline: 2px solid var(--fura-accent);
   outline-offset: 1px;
 }
 
 .chirp-theme-docs-nav__section.is-active > .chirp-theme-docs-nav__section-header > .chirp-theme-docs-nav__toggle {
-  color: var(--chirpui-accent);
+  color: var(--fura-accent);
 }
 
 .chirp-theme-docs-nav__disclosure {

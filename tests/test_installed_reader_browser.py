@@ -160,19 +160,19 @@ def test_card_header_and_description(page: Page, width: int) -> None:
     grids = page.locator(".chirp-theme-directive-cards")
     assert grids.count() == 2
     assert grids.nth(1).locator(".icon-book").count() == 1
-    assert grids.nth(1).locator(".chirpui-card__icon").count() == 1
+    assert grids.nth(1).locator(".fura-card__icon").count() == 1
     cards = grids.first.locator(".chirp-theme-directive-card")
     assert cards.count() == 4
-    assert cards.locator(".chirpui-card__icon svg").count() == 2
-    assert cards.nth(0).locator(".chirpui-card__body").count() == 0
-    assert cards.nth(2).locator(".chirpui-card__body").inner_text().strip() == "Plain body text."
+    assert cards.locator(".fura-card__icon svg").count() == 2
+    assert cards.nth(0).locator(".fura-card__body").count() == 0
+    assert cards.nth(2).locator(".fura-card__body").inner_text().strip() == "Plain body text."
     offsets = cards.evaluate_all("""cards => cards.map(card =>
-        card.querySelector('.chirpui-card__title').getBoundingClientRect().top - card.getBoundingClientRect().top)""")
+        card.querySelector('.fura-card__title').getBoundingClientRect().top - card.getBoundingClientRect().top)""")
     assert max(offsets) - min(offsets) < 2
     assert cards.first.evaluate("""card => {
         const style = sel => getComputedStyle(card.querySelector(sel));
-        const title = style('.chirpui-card__title'), badge = style('.chirpui-badge');
-        const subtitle = style('.chirpui-text-muted');
+        const title = style('.fura-card__title'), badge = style('.fura-badge');
+        const subtitle = style('.fura-card__description');
         return parseFloat(badge.paddingLeft)>0 && parseFloat(badge.borderLeftWidth)>0 &&
                parseFloat(badge.fontSize)<parseFloat(title.fontSize) &&
                parseFloat(subtitle.fontSize)<parseFloat(title.fontSize) &&

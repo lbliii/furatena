@@ -8,7 +8,7 @@
 
 {% if items | length > 0 %}
 {% let nested_items = build_toc_tree(items) %}
-<div class="chirpui-nav-tree toc-sidebar chirp-theme-doc-toc" data-fura-docs="toc">
+<div class="fura-nav-tree toc-sidebar chirp-theme-doc-toc" data-fura-docs="toc">
   <div class="chirp-theme-doc-toc__context">
     <span class="chirp-theme-doc-toc__context-mark" aria-hidden="true">{{ docs_icon('list', 16) }}</span>
     <div class="chirp-theme-doc-toc__context-copy">
@@ -24,7 +24,7 @@
 
   <nav class="chirp-theme-doc-toc__nav toc-nav" aria-label="On this page" data-toc-mode="normal">
     <div class="chirp-theme-doc-toc__scroll toc-scroll-container">
-      <ul class="chirpui-nav-tree__list toc-items chirp-theme-doc-toc__items" role="tree">
+      <ul class="fura-nav-tree__list toc-items chirp-theme-doc-toc__items" role="tree">
         {% for item in nested_items %}
         {{ doc_toc_node(item, is_section=true) }}
         {% end %}

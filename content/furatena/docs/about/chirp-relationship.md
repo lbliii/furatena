@@ -21,7 +21,7 @@ Markdown (content/) → Furatena catalog → Kida views → Chirp App → browse
 | Layer | Package |
 |-------|---------|
 | Web framework | `bengal-chirp` |
-| UI components | `chirp-ui` |
+| UI components | Furatena templates and styles |
 | Markdown | `patitas` |
 | Templates | Kida (via Chirp) |
 
@@ -57,9 +57,6 @@ Furatena can deploy **its own docs** the same way — this site is the reference
 | Docs chrome CSS (`.chirp-theme-*`) | Furatena docs-core (`theme.id: furatena`) |
 | Skin / tokens | Lagoon pack (`theme.use: lagoon`) |
 | Product branding | `site:` in `docs.yaml` + `theme/assets/branding/` |
-
-CSS class prefix `chirp-theme-*` is a technical contract shared with chirp-ui — not Chirp
-product branding.
 
 ## Local co-development
 

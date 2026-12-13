@@ -6,8 +6,6 @@ import shutil
 import sys
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
 
@@ -175,10 +173,6 @@ def _bootstrap_app_root(app_root: Path, content: Path) -> None:
 
 
 class TestI18nRouting:
-    @pytest.fixture(autouse=True)
-    def _require_chirp_ui(self) -> None:
-        pytest.importorskip("chirp_ui")
-
     def test_spanish_doc_route(self, tmp_path: Path) -> None:
         import asyncio
 
