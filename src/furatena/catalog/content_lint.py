@@ -95,9 +95,13 @@ def lint_unknown_directives(
     known = registry.names
     for directive in content_ir.directives:
         if directive.name and directive.name not in known:
-            warnings.append(
-                _message(source, directive.line, f"unknown directive: {directive.name}"),
-            )
+            message = f"unknown directive: {directive.name}"
+            if directive.name == "checklist":
+                message += (
+                    ". The generic renderer does not track progress. Keep the title as a heading "
+                    "and the items as a Markdown task list without the wrapper or :show-progress:."
+                )
+            warnings.append(_message(source, directive.line, message))
     return warnings
 
 

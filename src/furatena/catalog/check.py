@@ -13,9 +13,13 @@ from furatena.catalog.directives.manifest import (
 )
 from furatena.catalog.directives.registry import create_directive_registry
 from furatena.catalog.format_compat import (
+    legacy_callout_findings,
+    lower_myst_fences,
+    markdown_markup,
     mdx_compatibility_findings,
     myst_compatibility_findings,
     rst_compatibility_findings,
+    split_myst_role_target,
     warning_messages,
 )
 from furatena.catalog.frontmatter_lint import lint_front_matter
@@ -120,7 +124,12 @@ def check_content_lint(catalog: CatalogLike) -> tuple[list[str], list[str]]:
             warnings.extend(
                 lint_unknown_directives(node.content_ir, registry, source=source),
             )
-        if node.body_md and node.content_format == "mdx":
+        if node.body_md and node.content_format == "patitas-markdown":
+            warnings.extend(
+                finding.message()
+                for finding in legacy_callout_findings(node.body_md, source_path=source)
+            )
+        elif node.body_md and node.content_format == "mdx":
             warnings.extend(
                 warning_messages(
                     mdx_compatibility_findings(
@@ -225,21 +234,31 @@ def check_unresolved_references(
     *,
     inventory_store=None,
 ) -> list[str]:
-    """Return errors for unresolved ``{xref}`` / ``{py}`` role targets."""
+    """Validate reference targets in prose, ignoring examples in literal code."""
     import re
 
     from furatena.catalog.references.resolver import resolve_reference
 
-    role_re = re.compile(r"\{(\w+)\}`([^`]+)`")
+    role_re = re.compile(r"\{(?P<role>\w+)\}`(?P<target>[^`]+)`")
     errors: list[str] = []
     for node in catalog.nodes:
-        if node.meta.get("draft") or not node.body_md:
+        body = node.body_md
+        if node.meta.get("draft") or not body or "}`" not in body:
             continue
-        for match in role_re.finditer(node.body_md):
-            role_name = match.group(1)
+        if node.content_format == "myst-markdown":
+            body = lower_myst_fences(body)
+        matches = (
+            markdown_markup(body)
+            if node.content_format in {"myst-markdown", "patitas-markdown"}
+            else role_re.finditer(body)
+        )
+        for match in matches:
+            role_name = match["role"]
             if role_name not in {"xref", "doc", "py"}:
                 continue
-            target = match.group(2).strip()
+            target = match["target"].strip()
+            if node.content_format == "myst-markdown" and role_name == "doc":
+                _, target = split_myst_role_target(target)
             resolved = resolve_reference(
                 target,
                 catalog=catalog,
@@ -248,7 +267,7 @@ def check_unresolved_references(
             )
             if resolved.resolved:
                 continue
-            line = node.body_md.count("\n", 0, match.start()) + 1
+            line = body.count("\n", 0, match.start()) + 1
             location = _format_location(node, line)
             errors.append(f"{location}: unresolved reference {{{role_name}}}`{target}`")
     return sorted(errors)
