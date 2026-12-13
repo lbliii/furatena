@@ -9,8 +9,13 @@ and is suitable only for tests, previews, and embedding in a single process.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
-from collections.abc import Mapping
+import os
+import secrets
+import stat
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from threading import RLock
@@ -150,29 +155,24 @@ class InMemoryAuthorMutationStore:
 
 
 class FilesystemAuthorMutationStore:
-    """Behavior-compatible store for source files on the local filesystem.
+    """Local POSIX store for cooperating writers sharing a filesystem.
 
-    The store is durable across process restarts. Its lock makes operations
-    atomic among threads sharing this instance; a future database or
-    filesystem-locking backend is required for coordinated multi-process or
-    distributed writers.
+    A fresh directory descriptor per mutation serializes the revision check and
+    commit across threads and processes, independent of the GIL. Unlike a lock
+    on the file itself it survives rename. Readers see only complete files.
     """
 
-    def __init__(self) -> None:
-        self._lock = RLock()
-
     def exists(self, path: Path) -> bool:
-        with self._lock:
-            return _path_key(path).is_file()
+        return _path_key(path).is_file()
 
     def read(self, path: Path) -> AuthorSourceSnapshot:
         key = _path_key(path)
-        with self._lock:
-            return self._read_unlocked(key)
+        return self._read_unlocked(key)
 
     def create(self, path: Path, source: str) -> AuthorSourceSnapshot:
         key = _path_key(path)
-        with self._lock:
+        key.parent.mkdir(parents=True, exist_ok=True)
+        with _directory_lock(key.parent) as directory:
             if key.exists():
                 current_revision = (
                     source_revision(key.read_text(encoding="utf-8")) if key.is_file() else None
@@ -182,8 +182,7 @@ class FilesystemAuthorMutationStore:
                     expected_revision=None,
                     current_revision=current_revision,
                 )
-            key.parent.mkdir(parents=True, exist_ok=True)
-            key.write_text(source, encoding="utf-8")
+            _commit_source(key, source, directory, create=True)
             return _snapshot(key, source)
 
     def replace(
@@ -194,7 +193,9 @@ class FilesystemAuthorMutationStore:
         expected_revision: str | None,
     ) -> AuthorSourceSnapshot:
         key = _path_key(path)
-        with self._lock:
+        if not key.parent.is_dir():
+            raise AuthorSourceNotFound(key)
+        with _directory_lock(key.parent) as directory:
             current = self._read_unlocked(key)
             if expected_revision != current.revision:
                 raise AuthorSourceConflict(
@@ -202,7 +203,7 @@ class FilesystemAuthorMutationStore:
                     expected_revision=expected_revision,
                     current_revision=current.revision,
                 )
-            key.write_text(source, encoding="utf-8")
+            _commit_source(key, source, directory, create=False)
             return _snapshot(key, source)
 
     @staticmethod
@@ -210,6 +211,47 @@ class FilesystemAuthorMutationStore:
         if not path.is_file():
             raise AuthorSourceNotFound(path)
         return _snapshot(path, path.read_text(encoding="utf-8"))
+
+
+@contextmanager
+def _directory_lock(directory: Path) -> Iterator[int]:
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _commit_source(path: Path, source: str, directory: int, *, create: bool) -> None:
+    """Stage beside the target and sync the bytes before making them visible."""
+    mode = None
+    if not create:
+        # Preserve the existing write permission check even in writable directories.
+        with path.open("r+b") as current:
+            mode = stat.S_IMODE(os.fstat(current.fileno()).st_mode) & 0o777
+    stage = path.parent / f".fura-{secrets.token_hex(16)}.tmp"
+    fd = os.open(stage, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if create else 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(source)
+            stream.flush()
+            if mode is not None:
+                os.fchmod(stream.fileno(), mode)
+            os.fsync(stream.fileno())
+        if create:
+            # link never replaces a file created by an external editor.
+            try:
+                os.link(stage, path)
+            except FileExistsError as exc:
+                raise AuthorSourceConflict(
+                    path, expected_revision=None, current_revision=None
+                ) from exc
+        else:
+            os.replace(stage, path)
+    finally:
+        stage.unlink(missing_ok=True)
+    os.fsync(directory)
 
 
 DEFAULT_AUTHOR_MUTATION_STORE = FilesystemAuthorMutationStore()

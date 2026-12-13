@@ -153,6 +153,19 @@ commands: only trusted deployment automation receives deploy authority.
 
 `fura api-diff OLD.yaml NEW.yaml --json` compares two OpenAPI specs by operation and reports added, removed, changed, and breaking operation summaries. Terminal output is readable for release notes; JSON output preserves the same counts and per-operation change reasons for CI or changelog automation.
 
+The comparison includes effective path and operation parameters, inherited security,
+required request bodies and response fields, media types, and changes to types and
+enums in object properties and array items. It follows local JSON pointers and
+counts an affected operation once even when multiple fields change. A narrower
+request enum or a wider response enum can break an existing client. The command
+reports findings in the result and keeps its normal success exit status on a
+completed comparison. Check `data.summary.breaking` in JSON when gating a release.
+
+Bundle external references before comparison. Manually review unresolved pointers,
+composition keywords, constraints, and authorization scope changes. A zero count
+does not certify full OpenAPI compatibility.
+
+
 `fura agent-diff OLD.json NEW.json --json` compares versioned agent-output fixtures by stable record identity instead of byte order. It reports added, removed, changed, and breaking paths across sidecars and MCP contracts. Breaking removals, type/version changes, and URL or URI changes return validation exit code `2` until `--decision` records the explicit compatibility or migration decision.
 
 `fura pdf --json` exports one public page (`--page`), one public collection (`--collection`), or the full public site as PDF artifacts. The JSON `data` includes `output_dir`, `target`, generated `paths`, physical-sheet `page_count`, selected-catalog `node_count`, `byte_count`, and whether `channels.json` was refreshed. `--paper letter|a4` selects the page box and `--grayscale` uses the print-safe grayscale palette. By default artifacts are written under `app/public/pdf/` and the public channel manifest is updated with available PDF outputs. Consumers that previously treated `page_count` as selected nodes must migrate to `node_count`.

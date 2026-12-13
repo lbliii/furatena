@@ -46,9 +46,10 @@ unrelated edit into a repository-wide type-check wall.
 Owned budgeted modules may reduce diagnostics but cannot increase their total,
 increase an existing rule, or introduce a new rule. Zero-diagnostic modules may
 not acquire any finding. The first wave owns configuration/public-schema
-parsing budgets for `config.py` and `api_governance.py`, and adds the following
+parsing budgets for `config.py` and adds the following
 zero-diagnostic author/public-contract boundaries to the direct ty invocation:
 
+- `catalog/api_governance.py`
 - `catalog/author_store.py`
 - `catalog/lifecycle.py`
 - `catalog/models.py`

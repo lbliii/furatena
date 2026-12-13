@@ -552,6 +552,130 @@ paths:
     assert any("response codes removed: 404" in item["changes"] for item in data["breaking"])
 
 
+@pytest.mark.parametrize(
+    ("case", "changed", "breaking", "reason"),
+    [
+        ("unchanged", 0, 0, ""),
+        ("query", 1, 1, "query parameter region added (required)"),
+        ("optional", 1, 0, "query parameter region added"),
+        ("overridden", 0, 0, ""),
+        ("inherited", 1, 1, "header parameter token became required"),
+        ("type", 1, 1, "response 200 application/json[].id type changed"),
+        ("removed", 1, 1, "response 200 application/json[].id removed"),
+        ("nullable", 1, 1, "response 200 application/json[].id type changed"),
+        ("optional_field", 1, 0, "response 200 application/json[].note added"),
+        ("required_input", 1, 1, "request application/json.id became required"),
+        ("required_body", 1, 1, "request body became required"),
+        ("input_enum", 1, 1, "request application/json.id enum changed"),
+        ("wider_input", 1, 0, "request application/json.id enum changed"),
+        ("reordered", 0, 0, ""),
+        ("global_security", 1, 1, "security requirement added"),
+        ("public_override", 0, 0, ""),
+    ],
+)
+def test_api_diff_resolves_contracts_per_operation(tmp_path, case, changed, breaking, reason):
+    ref = {"$ref": "#/components/schemas/Item"}
+    schema = {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"type": "integer"}, "parent": ref},
+    }
+    body = {"type": "object", "properties": {"id": {"type": "integer", "enum": [1, 2]}}}
+    header = {"name": "Token", "in": "header", "schema": {"type": "string"}}
+    operation = {
+        "responses": {"200": {"$ref": "#/components/responses/List"}},
+        "requestBody": {"content": {"application/json": {"schema": body}}},
+    }
+    if case == "overridden":
+        operation["parameters"] = [dict(header, name="token")]
+    if case == "public_override":
+        operation["security"] = []
+    spec = {
+        "openapi": "3.1.0",
+        "info": {"title": "Demo", "version": "1"},
+        "paths": {
+            "/items": {"parameters": [{"$ref": "#/components/parameters/Token"}], "post": operation}
+        },
+        "components": {
+            "schemas": {"Item": schema},
+            "securitySchemes": {"login": {"type": "http", "scheme": "bearer"}},
+            "parameters": {"Token": header},
+            "responses": {
+                "List": {
+                    "description": "ok",
+                    "content": {"application/json": {"schema": {"type": "array", "items": ref}}},
+                }
+            },
+        },
+    }
+    old = tmp_path / "old.json"
+    new = tmp_path / "new.json"
+    old.write_text(json.dumps(spec))
+    if case in {"query", "optional"}:
+        operation["parameters"] = [
+            {
+                "name": "region",
+                "in": "query",
+                "required": case == "query",
+                "schema": {"type": "string"},
+            }
+        ]
+    elif case in {"overridden", "inherited"}:
+        header["required"] = True
+    elif case == "type":
+        schema["properties"]["id"]["type"] = "string"
+    elif case == "removed":
+        del schema["required"]
+        del schema["properties"]["id"]
+    elif case == "nullable":
+        schema["properties"]["id"]["type"] = ["integer", "null"]
+    elif case == "optional_field":
+        schema["properties"]["note"] = {"type": "string"}
+    elif case == "required_input":
+        body["required"] = ["id"]
+    elif case == "required_body":
+        operation["requestBody"]["required"] = True
+    elif case in {"input_enum", "wider_input", "reordered"}:
+        body["properties"]["id"]["enum"] = {
+            "input_enum": [2],
+            "wider_input": [1, 2, 3],
+            "reordered": [2, 1],
+        }[case]
+    elif case in {"global_security", "public_override"}:
+        spec["security"] = [{"login": []}]
+    new.write_text(json.dumps(spec, sort_keys=True))
+    result = _run_result(["api-diff", str(old), str(new), "--json"])
+    assert result.ok
+    data = result.data
+    assert data["schema_version"] == 1
+    assert data["summary"] == {"added": 0, "removed": 0, "changed": changed, "breaking": breaking}
+    if reason:
+        assert reason in data["breaking" if breaking else "changed"][0]["changes"]
+
+
+def test_api_diff_respects_json_enum_equality(tmp_path: Path) -> None:
+    old = tmp_path / "before.json"
+    new = tmp_path / "after.json"
+    schema = {"enum": [True, {"v": [1], "unit": "day"}]}
+    operation = {
+        "parameters": [{"in": "query", "name": "choice", "schema": schema}],
+        "responses": {"200": {"description": "ok"}},
+    }
+    spec = {
+        "openapi": "3.1.0",
+        "info": {"title": "Example", "version": "1"},
+        "paths": {"/": {"get": operation}},
+    }
+    old.write_text(json.dumps(spec))
+    schema["enum"] = [{"unit": "day", "v": [1.0]}, True]
+    new.write_text(json.dumps(spec))
+    args = ["api-diff", str(old), str(new), "--json"]
+    assert _run_result(args).data["summary"]["changed"] == 0
+    schema["enum"] = [{"unit": "day", "v": [1]}, 1]
+    new.write_text(json.dumps(spec))
+    assert _run_result(args).data["summary"]["breaking"] == 1
+
+
 def test_check_reports_stale_public_output_and_deploy_fails(tmp_path: Path, capsys) -> None:
     app_root = tmp_path / "docs-site"
 

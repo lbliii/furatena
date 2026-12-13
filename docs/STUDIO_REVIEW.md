@@ -25,3 +25,17 @@ These diagnostics name the Studio review surface:
 - `fura.studio_review.preview` means the saved page could not be rendered. Correct the source and submit the new revision.
 
 The live GitHub pull request, required reviews on the remote branch, Railway preview environments, and publication after merge are later pilot work.
+
+## Concurrent source saves
+
+Run local author processes under the same account on a POSIX filesystem supporting
+directory locks, hard links and atomic rename. Furatena serializes saves in each
+directory, compares the saved revision, then stages and syncs a complete file.
+If another writer wins, keep your draft, reload the current source and reconcile
+before retrying. If a sync fails, reread the revision before retrying because a
+rename can succeed before the directory sync fails.
+
+Replace preserves ordinary permission bits and creates a new inode. Use ordinary
+source files without hard-link aliases or custom metadata. External editors bypass
+the advisory lock. Use a shared transactional store for independent replicas.
+Source persistence does not extend the lifetime of the local review transport.
