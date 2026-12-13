@@ -38,14 +38,14 @@ class TestLandingSurface:
         html = asyncio.run(_fetch())
         assert "/docs-theme/local/styles.css" in html
         assert 'class="lagoon-home"' in html
-        assert 'class="valley-intro"' in html
-        assert 'href="#example"' in html
-        assert 'id="example"' in html
-        for output in ("page", "markdown", "index"):
-            assert f'id="guide-{output}"' in html
-            assert f'for="guide-{output}"' in html
-        assert "uv run fura serve" in html
-        assert 'class="valley-uses"' in html
+        assert 'class="gilded-hero valley-intro"' in html
+        assert 'href="#report"' in html
+        assert 'id="report"' in html
+        for choice in ("setup", "history", "unsupported", "baseline", "recheck"):
+            assert f'id="{choice}"' in html
+            assert f'for="{choice}"' in html
+        assert "uv run fura theme list" in html
+        assert 'class="wrap index valley-uses"' in html
         assert 'class="valley-footer"' in html
         assert "chirp-theme-page__content" not in html
         assert "chirp-theme-home__hero-title" not in html
@@ -68,8 +68,9 @@ class TestLandingSurface:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert 'id="fura-shell-mobile-nav"' in html
-        assert "chirp-theme-shell__mobile-toggle" in html
+        assert 'id="gilded-links"' in html
+        assert 'aria-controls="gilded-links"' in html
+        assert "chirp-theme-shell__mega" not in html
 
     def test_doc_page_keeps_catalog_shell_without_mobile_site_drawer(self, docs_client) -> None:
         import asyncio
@@ -106,7 +107,7 @@ class TestLandingSurface:
             ),
             ("/migration/", "Keep the guides.", "Account for the hard parts first."),
             ("/enterprise/", "Let teams ship", "Two products share one network guide."),
-            ("/start/", "Try Furatena", "Start with a working site."),
+            ("/start/", "Try Furatena", "Run the example catalog."),
             ("/product/", "From draft to delivery", "Review an edit"),
             ("/use-cases/", "Where do readers get stuck?", "Follow a new required field"),
             ("/proof/", "Follow a guide from source", "Inspect the published files"),
@@ -130,6 +131,8 @@ class TestLandingSurface:
         assert heading in html
         assert content_marker in html
         assert "valley-story" in html
+        assert 'class="valley-footer"' in html
+        assert 'id="gilded-links"' in html
         if path in {"/product/", "/use-cases/"}:
             assert "story-directory" in html
         elif path != "/proof/":

@@ -123,6 +123,23 @@ class TestCheckIntegration:
         assert not errors
         assert isinstance(warnings, list)
 
+    def test_markdown_alias_requires_a_real_page(self, tmp_path: Path) -> None:
+        from furatena.catalog.check import check_broken_internal_links
+
+        docs = tmp_path / "docs"
+        docs.mkdir()
+        (docs / "guide.md").write_text("---\ntitle: Guide\n---\n# Guide\n")
+        (docs / "index.md").write_text(
+            "---\ntitle: Index\n---\n# Index\n"
+            "[Guide](/docs/guide.md) [Missing](/docs/missing.md) [Slug](/docs/guide.md/)"
+        )
+        errors = check_broken_internal_links(
+            DocCatalog(tmp_path, autodoc=False, autodoc_config=None)
+        )
+        assert len(errors) == 2
+        assert any("[Missing]" in err for err in errors)
+        assert any("[Slug]" in err for err in errors)
+
     def test_check_catalog_runs_all_layers(self, tmp_path: Path) -> None:
         content = tmp_path / "content"
         docs = content / "docs"

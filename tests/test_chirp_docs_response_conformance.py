@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import html
 import json
 import re
 from pathlib import Path
@@ -715,22 +716,27 @@ def test_catalog_responses_front_load_content_before_navigation(
     assert article / len(response.text) < 0.2
 
 
-def test_homepage_example_agrees_with_published_quickstart(docs_client: TestClient) -> None:
+def test_publishing_example_agrees_with_published_quickstart(docs_client: TestClient) -> None:
     async def _read(path: str) -> str:
         response = await docs_client.get(path)
         assert response.status == 200
         return response.text
 
     home = asyncio.run(_read("/"))
+    assert 'href="/platform/"' in home
+    page = asyncio.run(_read("/platform/"))
     markdown = asyncio.run(_read("/docs/get-started/quickstart.md"))
     index = asyncio.run(_read("/llms/furatena.txt"))
-    excerpt = re.search(
-        r'<div class="guide-panel guide-markdown">.*?<code>(.*?)</code>', home, re.S
-    )
+    panels = re.findall(r'<section class="fura-tab-panel">(.*?)</section>', page, re.S)
+    assert len(panels) == 3
+    web, source, catalog = panels
+    excerpt = re.search(r"<pre[^>]*><code[^>]*>(.*?)</code>", source, re.S)
     assert excerpt is not None
-    snippet = re.sub(r"</?strong>", "", excerpt.group(1))
+    snippet = html.unescape(re.sub(r"<[^>]+>", "", excerpt.group(1))).strip()
+    assert snippet.startswith("## Start the server")
+    assert "uv run fura serve" in snippet and "uv run fura serve" in web
     assert snippet in markdown
     entry = next(line for line in index.splitlines() if line.startswith("- [Quickstart]("))
     target, summary = entry.removeprefix("- [Quickstart](").split("): ", 1)
-    assert f'href="{target}"' in home
-    assert f"<p>{summary}</p>" in home
+    assert f'href="{target}" hx-boost="false"' in source
+    assert f"<p>{summary}</p>" in catalog

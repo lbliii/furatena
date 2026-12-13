@@ -17,47 +17,48 @@ input = true
 
 @layout
 {% def story_header(kind: str, group: str, name: str, line: str, accent: str, summary: str, action: str, guide: str) %}
-<header class="story-hero {% if group == "Product" %}story-product{% elif kind == "enterprise" %}valley-intro{% else %}story-case{% end %}">
-  <div>
-    <p class="valley-kicker">{{ group }} / {{ name }}</p>
-    <h1>{{ line }} <em>{{ accent }}</em></h1>
-    <p class="valley-summary">{{ summary }}</p>
-    <div class="valley-links">
-      <a class="valley-primary" href="#example" hx-boost="false">{{ action }} <span aria-hidden="true">↓</span></a>
-      <a href="{{ guide }}" hx-boost="false">{% if kind == "enterprise" %}Read the strategy{% elif kind == "start" %}View GitHub{% else %}Read the guide{% end %} <span aria-hidden="true">→</span></a>
+<header class="subhero story-hero {% if group == "Product" %}story-product{% elif kind == "enterprise" %}valley-intro{% else %}story-case{% end %}">
+  {% if kind == "enterprise" %}<div class="art valley" aria-hidden="true"><div class="veil"></div></div>{% end %}
+  <div class="wrap">
+    <div class="headline">
+      <div class="label">{{ gilt_icon(kind) }} {{ group }}{% if kind != "start" %} / {{ name }}{% end %}</div>
+      <h1>{{ line }} <br><em>{{ accent }}</em></h1>
+      <p class="lead">{{ summary }}</p>
+      <div class="actions valley-links">
+        <a class="btn" href="#example" hx-boost="false">{{ action }} {{ gilt_icon("arrow") }}</a>
+        <a class="textlink" href="{{ guide }}" hx-boost="false">{% if kind == "enterprise" %}Read the strategy{% elif kind == "start" %}View GitHub{% else %}Read the guide{% end %} {{ gilt_icon("go") }}</a>
+      </div>
     </div>
+    {% if group == "Product" %}<div class="figure" aria-hidden="true">
+{% if kind == "publishing" %}
+<svg viewBox="0 0 480 320">
+<path class="trunk" d="M149 160H211Q235 160 235 136V76Q235 52 259 52H305M149 160H305M149 160H211Q235 160 235 184V244Q235 268 259 268H305"/>
+<path class="dash" d="M82 68V34M82 286V252M16 160H1"/>
+<circle cx="235" cy="160" r="6"/><circle cx="235" cy="160" r="13" class="ring"/></svg>
+<div class="origin">{{ gilt_icon("studio") }}<span>guide.md</span></div>
+<div class="targets"><span>{{ gilt_icon("reader") }}Reader</span><span>{{ gilt_icon("api") }}Catalog</span><span>{{ gilt_icon("agents") }}MCP</span></div>
+{% elif kind == "agents" %}
+<svg viewBox="0 0 480 320"><path d="M66 73V262H126"/><path class="dash" d="M66 162H126M66 74H126"/><circle cx="66" cy="162" r="6"/><circle cx="66" cy="262" r="6"/></svg>
+<div class="query">{{ gilt_icon("agents") }} Where is the release history?</div>
+<div class="find hit1"><small>01</small>{{ gilt_icon("check") }}<strong>Releases</strong><code>/releases/</code></div>
+<div class="find hit2"><small>02</small>{{ gilt_icon("api") }}<strong>Operation lease</strong><code>/api/…</code></div>
+{% elif kind == "editions" %}
+<svg viewBox="0 0 480 320"><path d="M36 66H435M127 66C195 66 147 160 216 160H435M40 66C115 66 58 254 137 254H435"/>
+<circle cx="127" cy="66" r="6"/><circle cx="40" cy="66" r="6"/><circle cx="209" cy="66" r="6"/><circle cx="219" cy="160" r="6"/><circle cx="151" cy="254" r="6"/><circle cx="235" cy="254" r="6"/>
+<path class="dash" d="M40 66H0M219 160V290"/></svg>
+<div class="tracks"><span>{{ gilt_icon("editions") }} main <small>Latest</small></span><span>{{ gilt_icon("check") }} v3.1 <small>Stable</small></span><span>{{ gilt_icon("reader") }} v2.8 <small>Legacy</small></span></div>
+{% elif kind == "studio" %}
+<div class="paper"><div>{{ gilt_icon("studio") }} Quickstart.md <small>Draft</small></div><h3>Start the app</h3><div class="add">+ &nbsp; From the repository root, run</div><code>uv run fura serve</code></div>
+<span class="note">{{ gilt_icon("check") }} Saved for review</span>
+{% end %}</div>{% end %}
   </div>
-  {% if group == "Product" %}
-  <div class="figure" aria-hidden="true">
-    {% if kind == "publishing" %}
-    <svg viewBox="0 0 480 320">
-    <path class="trunk" d="M149 160H211Q235 160 235 136V76Q235 52 259 52H305M149 160H305M149 160H211Q235 160 235 184V244Q235 268 259 268H305"/>
-    <path class="dash" d="M82 68V34M82 286V252M16 160H1"/>
-    <circle cx="235" cy="160" r="6"/><circle cx="235" cy="160" r="13" class="ring"/></svg>
-    <div class="origin">{{ docs_icon("pencil", 20) }}<span>guide.md</span></div>
-    <div class="targets"><span>{{ docs_icon("book-open", 20) }}Reader</span><span>{{ docs_icon("code", 20) }}Catalog</span><span>{{ docs_icon("search", 20) }}MCP</span></div>
-    {% elif kind == "agents" %}
-    <svg viewBox="0 0 480 320"><path d="M66 73V262H126"/><path class="dash" d="M66 162H126M66 74H126"/><circle cx="66" cy="162" r="6"/><circle cx="66" cy="262" r="6"/></svg>
-    <div class="query">{{ docs_icon("search", 20) }} Where is the release history?</div>
-    <div class="find hit1"><small>01</small>{{ docs_icon("check-circle", 20) }}<strong>Releases</strong><code>/releases/</code></div>
-    <div class="find hit2"><small>02</small>{{ docs_icon("code", 20) }}<strong>Operation lease</strong><code>/api/…</code></div>
-    {% elif kind == "editions" %}
-    <svg viewBox="0 0 480 320"><path d="M36 66H435M127 66C195 66 147 160 216 160H435M40 66C115 66 58 254 137 254H435"/>
-    <circle cx="127" cy="66" r="6"/><circle cx="40" cy="66" r="6"/><circle cx="209" cy="66" r="6"/><circle cx="219" cy="160" r="6"/><circle cx="151" cy="254" r="6"/><circle cx="235" cy="254" r="6"/>
-    <path class="dash" d="M40 66H0M219 160V290"/></svg>
-    <div class="tracks"><span>{{ docs_icon("layers", 20) }} main <small>Latest</small></span><span>{{ docs_icon("check-circle", 20) }} v3.1 <small>Stable</small></span><span>{{ docs_icon("book-open", 20) }} v2.8 <small>Legacy</small></span></div>
-    {% elif kind == "studio" %}
-    <div class="paper"><div>{{ docs_icon("pencil", 20) }} Quickstart.md <small>Draft</small></div><h3>Start the app</h3><div class="add">+ &nbsp; From the repository root, run</div><code>uv run fura serve</code></div>
-    <span class="note">{{ docs_icon("check-circle", 20) }} Saved for review</span>
-    {% end %}
-  </div>
-  {% end %}
 </header>
 {% end %}
 
 {% block app_content %}
 {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and node.url in ["/platform/", "/agents/", "/migration/", "/product/editions/", "/product/studio/", "/use-cases/developer-onboarding/", "/use-cases/api-changes/", "/use-cases/technical-support/", "/enterprise/", "/start/", "/proof/", "/product/", "/use-cases/"] %}
-<article class="lagoon-home valley-story">
+<article class="gilded">
+<div class="valley-story {% if node.url in ["/platform/", "/agents/", "/product/editions/", "/product/studio/"] %}product{% elif node.url != "/enterprise/" %}case{% end %}{% if node.url == "/start/" %} setup{% end %}">
   {% if node.url == "/platform/" %}
   {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Reach every reader.", node.description ?? "", "Compare outputs", "/docs/operations/freeze-and-export/") }}
   {% elif node.url == "/agents/" %}
@@ -79,15 +80,27 @@ input = true
   {% elif node.url == "/start/" %}
   {{ story_header("start", "Get started", "Local setup", "Try Furatena", "on your machine.", node.description ?? "", "Set up locally", "https://github.com/lbliii/furatena") }}
   {% else %}
-  <header class="story-hero story-case">
-    <p class="valley-kicker">{% if node.url == "/product/" %}Product{% elif node.url == "/use-cases/" %}Use cases{% else %}Published evidence{% end %}</p>
+  <header class="subhero story-hero story-case"><div class="wrap">
+    <p class="label">{% if node.url == "/product/" %}Product{% elif node.url == "/use-cases/" %}Use cases{% else %}Published evidence{% end %}</p>
     <h1>{{ node.title }}</h1>
-    <p class="valley-summary">{{ node.description }}</p>
+    <p class="lead">{{ node.description }}</p></div>
   </header>
   {% end %}
-  <div id="example" class="docs-content {% if node.url == "/proof/" %}valley-proof{% elif node.url in ["/product/", "/use-cases/"] %}story-directory{% else %}valley-study{% end %}">
+  <div id="example" class="wrap docs-content {% if node.url == "/proof/" %}valley-proof{% elif node.url in ["/product/", "/use-cases/"] %}story-directory{% else %}valley-study study{% end %}">
+    {% if node.url == "/platform/" %}<div class="label">{{ gilt_icon("spark") }} One source, many formats</div>
+    {% elif node.url == "/agents/" %}<div class="label">{{ gilt_icon("spark") }} Retrieval and MCP</div>
+    {% elif node.url == "/product/editions/" %}<div class="label">{{ gilt_icon("spark") }} Versioned documentation</div>
+    {% elif node.url == "/product/studio/" %}<div class="label">{{ gilt_icon("spark") }} Editorial review</div>
+    {% elif node.url == "/use-cases/developer-onboarding/" %}<div class="label">{{ gilt_icon("spark") }} First successful run</div>
+    {% elif node.url == "/use-cases/api-changes/" %}<div class="label">{{ gilt_icon("spark") }} API documentation</div>
+    {% elif node.url == "/use-cases/technical-support/" %}<div class="label">{{ gilt_icon("spark") }} Troubleshooting</div>
+    {% elif node.url == "/migration/" %}<div class="label">{{ gilt_icon("spark") }} Moving existing docs</div>
+    {% elif node.url == "/enterprise/" %}<div class="label">{{ gilt_icon("spark") }} Product families</div>
+    {% elif node.url == "/start/" %}<div class="label">{{ gilt_icon("spark") }} From a checkout</div>
+    {% end %}
     {{ node | doc_body | boost_doc_links }}
   </div>
+</div>
 </article>
 {% else %}
 <div class="chirp-theme-page">
