@@ -10,9 +10,8 @@ Template and rendered-content trust boundaries are inventoried in
 
 ## Compact cards, steps and tabs
 
-Furatena opts its native directive handlers into Patitas compact groups
-when the installed Patitas build supports them. Earlier builds require
-explicit child directives. Check a new page with `fura check --content-only`
+Furatena 0.2.0 requires Patitas 0.5.0 or later. Its native handlers support
+compact groups and explicit child directives. Check a new page with `fura check --content-only`
 before exporting it.
 
 ```markdown

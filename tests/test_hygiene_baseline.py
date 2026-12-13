@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -33,11 +34,24 @@ def test_governance_documents_are_actionable() -> None:
             assert phrase in text
 
 
-def test_changelog_fragment_contract_and_release_preview() -> None:
+def test_changelog_fragment_contract_and_release_preview(tmp_path: Path) -> None:
     checker = _load_script("check_changelog_fragments.py")
     assert checker.validate_fragments() == ()
     assert checker.has_release_note_intent(("src/furatena/catalog/models.py",)) is False
     assert checker.has_release_note_intent(("changelog.d/365.changed.md",)) is True
+
+    assert checker.has_release_note_intent(("CHANGELOG.md",)) is True
+
+    # A release consumes all pending fragments. Exercise the real Towncrier
+    # configuration with a known fragment even on a clean release checkout.
+    shutil.copy(ROOT / "pyproject.toml", tmp_path)
+    shutil.copy(ROOT / "CHANGELOG.md", tmp_path)
+    fragments = tmp_path / "changelog.d"
+    fragments.mkdir()
+    (fragments / "600.fixed.md").write_text(
+        "Keep PYTHON_GIL=0 out of the pypa/gh-action-pypi-publish job.\n",
+        encoding="utf-8",
+    )
 
     import tomllib
 
@@ -46,7 +60,7 @@ def test_changelog_fragment_contract_and_release_preview() -> None:
     ]
     completed = subprocess.run(
         (sys.executable, "-m", "towncrier", "build", "--draft", "--version", version),
-        cwd=ROOT,
+        cwd=tmp_path,
         check=False,
         capture_output=True,
         text=True,
@@ -54,6 +68,7 @@ def test_changelog_fragment_contract_and_release_preview() -> None:
     )
     assert completed.returncode == 0, completed.stderr
     assert f"## [{version}]" in completed.stdout
+    assert "### Fixed" in completed.stdout
     assert "PYTHON_GIL=0" in completed.stdout
     assert "pypa/gh-action-pypi-publish" in completed.stdout
 
