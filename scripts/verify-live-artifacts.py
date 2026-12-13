@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import sys
@@ -49,11 +50,15 @@ def _decode_json(path: str, body: bytes) -> dict[str, Any]:
     return payload
 
 
-def verify_live_artifacts(origin: str, *, timeout: float = 120.0) -> dict[str, int]:
+def verify_live_artifacts(origin: str, *, timeout: float = 120.0) -> dict[str, int | str]:
     """Fetch and validate every bulk response affected by slow origin drains."""
-    payloads = {
-        path: _decode_json(path, _fetch(origin, path, timeout=timeout)) for path in _JSON_PATHS
-    }
+    catalog_sha256 = ""
+    payloads = {}
+    for path in _JSON_PATHS:
+        body = _fetch(origin, path, timeout=timeout)
+        if path == "/catalog.json":
+            catalog_sha256 = hashlib.sha256(body).hexdigest()
+        payloads[path] = _decode_json(path, body)
     catalog = payloads["/catalog.json"]
     page_count = catalog.get("page_count")
     pages = catalog.get("pages")
@@ -94,6 +99,7 @@ def verify_live_artifacts(origin: str, *, timeout: float = 120.0) -> dict[str, i
         raise RuntimeError("/llms-full.txt: response is empty")
 
     return {
+        "catalog_sha256": catalog_sha256,
         "page_count": page_count,
         "query_page_count": collection_counts["/catalog/query.json"],
         "search_page_count": collection_counts["/search.json"],
