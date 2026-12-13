@@ -1,6 +1,10 @@
 /* Lagoon reading surface. Keep the host layout's mobile drawers, article
    semantics and print flow. Only the Furatena toolbar opts into this skin. */
 @media screen {
+  /* Full navigations between the reader and workspace can stall before
+     the first frame during a cross-document transition. Keep swaps local. */
+  @view-transition { navigation: none; }
+
   .fura-root:has(.lagoon-modes) {
     --bar-height: 52px;
     --book: Charter, "Bitstream Charter", Georgia, serif;
@@ -756,6 +760,10 @@
 
 /* The dialog is a sibling of the article shell, including during partial navigation. */
 @media screen {
+  /* Full navigations between the reader and workspace can stall before
+     the first frame during a cross-document transition. Keep swaps local. */
+  @view-transition { navigation: none; }
+
   .fura-root:has(.lagoon-modes) {
     --surface:light-dark(#fafffc,#0d1c1d);
     --ui-shadow:0 18px 54px #00161730;
@@ -1212,9 +1220,12 @@
     header {background:linear-gradient(90deg,var(--shade) 25%,transparent 95%),var(--scene) right center / cover;border-radius:9px;padding:clamp(24px,4vw,50px);color:#fffdf7}
     header p {font:700 11px var(--interface);letter-spacing:.14em;text-transform:uppercase;color:#ffdf95}
     h1 {font:700 clamp(36px,5vw,58px)/1.05 var(--book);margin:10px 0 18px;color:inherit}
-    > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin:20px 0}
-    a:not([hidden]) {display:grid;gap:8px;background:var(--panel);color:var(--jade);border:1px solid var(--edge);padding:24px;border-radius:6px;box-shadow:none;text-decoration:none;overflow-wrap:anywhere}
+    > div {margin-block:18px}
+    a:not([hidden]) {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--jade);padding:16px 12px;text-decoration:none;overflow-wrap:anywhere}
+    > div a {border-bottom:1px solid var(--rule)}
     a:hover {background:var(--selection)}
+    [data-reader-resume] {width:fit-content;font:600 14px var(--interface)}
+    [data-reader-resume]::before {content:"←" / ""}
     strong {font:700 22px/1.25 var(--book)}
     a span {color:var(--muted);font-size:14px}
   }

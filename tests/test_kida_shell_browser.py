@@ -596,6 +596,9 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
             await expect(page.locator("[data-reader-resume]")).to_have_attribute(
                 "href", "/docs/reference/glossary/"
             )
+            # The incoming page must paint and accept input after a full navigation.
+            await page.get_by_role("link", name="Continue reading").click(timeout=5000)
+            await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
         finally:
             await browser.close()
 
