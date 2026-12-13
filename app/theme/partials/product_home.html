@@ -1,80 +1,28 @@
-{% from "partials/docs_nav_icons.html" import docs_icon %}
+{% from "partials/gilded_icons.html" import gilt_icon %}
 
-<div class="lagoon-home" aria-label="{{ home.aria_label }}">
-  <header class="valley-intro">
-    <p class="valley-kicker">Documentation for developers and AI</p>
-    <h1>{{ node.title }}</h1>
-    <p class="valley-summary">{{ node.description }}</p>
-    <div class="valley-links">
-      <a class="valley-primary" href="{{ home.cta_primary.href }}" hx-boost="false">{{ home.cta_primary.label }} <span aria-hidden="true">→</span></a>
-      <a href="{{ home.cta_secondary.href }}" hx-boost="false">{{ home.cta_secondary.label }} <span aria-hidden="true">↓</span></a>
-    </div>
-  </header>
-
-  {% include "partials/retrieval_example.html" %}
-
-  <section class="valley-uses" aria-labelledby="product-title">
-    <p class="valley-kicker">{{ home.ideas.eyebrow }}</p>
-    <h2 id="product-title">{{ home.ideas.title }}</h2>
-    <div class="story-tiles">
-      {% for feature in home.ideas.features %}
-      {% if feature.action %}
-      <a href="{{ feature.action.href }}"{{ route_link_attrs(feature.action.href) | html_attrs }}>
-        {{ docs_icon("stack" if feature.title == "Publishing" else "search" if feature.title == "Agent readiness" else "book-open" if feature.title == "Editions" else "pencil", 23) }}
-        <h3>{{ feature.title }} <span aria-hidden="true">→</span></h3>
-        <p>{{ feature.body }}</p>
-      </a>
-      {% end %}
-      {% end %}
-    </div>
-  </section>
-
-  <section class="valley-row" aria-labelledby="use-title">
-    <div>
-      <p class="valley-kicker">Use cases</p>
-      <h2 id="use-title">Start with a <em>real task.</em></h2>
-    </div>
-    <div class="story-list">
-      <a class="story-task" href="/use-cases/developer-onboarding/"{{ route_link_attrs("/use-cases/developer-onboarding/") | html_attrs }}>{{ docs_icon("rocket", 19) }} Developer onboarding <span aria-hidden="true">→</span></a>
-      <a class="story-task" href="/use-cases/api-changes/"{{ route_link_attrs("/use-cases/api-changes/") | html_attrs }}>{{ docs_icon("code", 19) }} API changes <span aria-hidden="true">→</span></a>
-      <a class="story-task" href="/use-cases/technical-support/"{{ route_link_attrs("/use-cases/technical-support/") | html_attrs }}>{{ docs_icon("info", 19) }} Technical support <span aria-hidden="true">→</span></a>
-      <a class="story-task" href="/migration/"{{ route_link_attrs("/migration/") | html_attrs }}>{{ docs_icon("arrow-right", 19) }} Migration <span aria-hidden="true">→</span></a>
-    </div>
-  </section>
-
-  <section class="valley-intro story-enterprise" aria-labelledby="enterprise-title">
-    <p class="valley-kicker">Enterprise · Planning pilot</p>
-    <h2 id="enterprise-title">One guide. Two teams.<br><em>Different releases.</em></h2>
-    <p class="valley-summary">Why does one team need to keep an older version of a guide even after another team upgrades?</p>
-    <div class="valley-links">
-      <a class="valley-primary" href="/enterprise/"{{ route_link_attrs("/enterprise/") | html_attrs }}>Explore the pilot <span aria-hidden="true">→</span></a>
-    </div>
-  </section>
-
-  <section id="example" class="valley-row" aria-labelledby="example-title">
-    <div>
-      <p class="valley-kicker">{{ home.visual.eyebrow }}</p>
-      <h2 id="example-title">{{ home.visual.title }}</h2>
-      <p>{{ home.visual.description }}</p>
-      <a href="{{ home.visual.cta_href }}"{{ route_link_attrs(home.visual.cta_href) | html_attrs }}>{{ home.visual.cta_label }} <span aria-hidden="true">→</span></a>
-    </div>
-    {% include "partials/quickstart_outputs.html" %}
-  </section>
-
-  <section class="valley-row" aria-labelledby="start-title">
-    <div>
-      <p class="valley-kicker">{{ home.quick_start.eyebrow }}</p>
-      <h2 id="start-title">{{ home.quick_start.title }}</h2>
-      <p>{{ home.quick_start.caption }}</p>
-      <a href="/docs/get-started/installation/"{{ route_link_attrs('/docs/get-started/installation/') | html_attrs }}>Installation guide <span aria-hidden="true">→</span></a>
-    </div>
-    <pre class="valley-terminal" aria-label="Run Furatena from a checkout" tabindex="0"><code>{{ home.quick_start.commands }}</code></pre>
-  </section>
-
-  <nav class="valley-footer" aria-label="{{ home.explore.title }}">
-    <strong>{{ site_name }}</strong>
-    {% for link in home.explore.links %}
-    <a href="{{ link.href }}"{{ route_link_attrs(link.href) | html_attrs }}>{{ link.label }}</a>
-    {% end %}
-  </nav>
+<article class="gilded" aria-label="{{ home.aria_label }}">
+<div class="lagoon-home">
+<header class="gilded-hero valley-intro"><div class="art valley" aria-hidden="true"><div class="veil"></div></div><div class="wrap">
+<div class="label">{{ gilt_icon("spark") }} Developer documentation</div>
+<h1>What do agents learn <br><em>from your docs?</em></h1>
+<p class="lead">Publish docs for people and AI agents. Test real questions before each release and see the sources an agent finds.</p>
+<div class="actions valley-links"><a class="btn" href="#report" hx-boost="false">Explore a sample report {{ gilt_icon("arrow") }}</a><a class="textlink" href="/platform/">See the platform {{ gilt_icon("arrow") }}</a></div>
+</div></header>
+{% include "partials/retrieval_example.html" %}
+<section class="wrap index valley-uses"><div class="label">The platform</div><h2>From the first draft to the <em>first answer.</em></h2>
+<div class="tiles">
+<a href="/platform/"{{ route_link_attrs("/platform/") | html_attrs }}>{{ gilt_icon("publishing") }}<h3>Publishing {{ gilt_icon("arrow") }}</h3><p>Write a guide in your repository. Give developers a website, agents clean text, and your own tools a structured catalog.</p></a>
+<a href="/agents/"{{ route_link_attrs("/agents/") | html_attrs }}>{{ gilt_icon("agents") }}<h3>Agent readiness {{ gilt_icon("arrow") }}</h3><p>Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.</p></a>
+<a href="/product/editions/"{{ route_link_attrs("/product/editions/") | html_attrs }}>{{ gilt_icon("editions") }}<h3>Editions {{ gilt_icon("arrow") }}</h3><p>A developer on a released version needs the instructions for that version. Give every release a stable link and make the moving branch explicit.</p></a>
+<a href="/product/studio/"{{ route_link_attrs("/product/studio/") | html_attrs }}>{{ gilt_icon("studio") }}<h3>Studio {{ gilt_icon("arrow") }}</h3><p>Make a correction in the browser, save it and share a revision for review. Keep the author’s draft separate from public documentation.</p></a>
+</div></section>
+<section class="band"><div class="wrap usegrid"><div><div class="label">Use cases</div><h2>Start with a <em>real task.</em></h2></div>
+<div class="list routes">
+<a href="/use-cases/developer-onboarding/"{{ route_link_attrs("/use-cases/developer-onboarding/") | html_attrs }}>{{ gilt_icon("onboarding") }}<span>Developer onboarding</span>{{ gilt_icon("arrow") }}</a>
+<a href="/use-cases/api-changes/"{{ route_link_attrs("/use-cases/api-changes/") | html_attrs }}>{{ gilt_icon("api") }}<span>API changes</span>{{ gilt_icon("arrow") }}</a>
+<a href="/use-cases/technical-support/"{{ route_link_attrs("/use-cases/technical-support/") | html_attrs }}>{{ gilt_icon("support") }}<span>Technical support</span>{{ gilt_icon("arrow") }}</a>
+<a href="/migration/"{{ route_link_attrs("/migration/") | html_attrs }}>{{ gilt_icon("migration") }}<span>Migration</span>{{ gilt_icon("arrow") }}</a>
+</div></div></section>
+<section class="wrap last"><div class="plate" aria-hidden="true"></div><div class="label">{{ gilt_icon("spark") }} Enterprise</div><h2>One guide. Two teams.<br><em>Different releases.</em></h2><p>Explore why one team needs to keep an older version of a guide even after another team upgrades.</p><a class="btn" href="/enterprise/">Explore the enterprise pilot {{ gilt_icon("arrow") }}</a></section>
 </div>
+</article>

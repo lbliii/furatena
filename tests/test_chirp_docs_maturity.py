@@ -85,10 +85,7 @@ class TestMaturityNav:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert (
-            'href="/portal/"'
-            not in html.split("chirp-theme-shell__desktop-nav")[1].split("</div>")[0]
-        )
+        assert 'href="/portal/"' not in html.split('id="gilded-links"')[1].split("</nav>")[0]
 
     def test_develop_menu_links_shared_reference(self, docs_client) -> None:
         import asyncio
@@ -103,7 +100,7 @@ class TestMaturityNav:
             assert (await docs_client.get(target)).status == 200
 
         async def _walk_navigation() -> None:
-            await _follow("/", "/docs/", "Documentation and live outputs")
+            await _follow("/", "/docs/", "Docs")
             await _follow("/docs/", "/shared/", "Shared Reference")
             await _follow("/", "/develop/", "Inspect live outputs")
             await _follow("/develop/", "/develop/catalog/", "Catalog")
@@ -169,7 +166,7 @@ class TestMaturityErrorPage:
 
         html = asyncio.run(_fetch())
         assert "fura-shell-nav" in html
-        assert "chirp-theme-shell__header" in html
+        assert "gilded-header" in html
         assert "404" in html
         assert 'href="/docs/"' in html
 

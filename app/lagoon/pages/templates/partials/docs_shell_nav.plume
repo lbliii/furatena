@@ -44,6 +44,9 @@ input = true
 {# Site top bar — app-surface pages only (home, search, portal). #}
 {% block host_preamble %}{% end %}
 
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% block host_gilded_nav %}{% end %}
+{% else %}
 {% let active_url = node?.url ?? '' %}
 {% let docs_nav = site_nav.documentation %}
 {% let develop_nav = site_nav.develop %}
@@ -75,17 +78,6 @@ input = true
         </div>
       {% end %}
 
-      {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-      {% call shell_nav_dropdown("Use cases", current_path=active_url, match="prefix", href="/use-cases") %}
-        <div class="chirp-theme-shell__mega-list">
-          {{ shell_mega_item("/use-cases/developer-onboarding/", "Developer onboarding", "From checkout to a running site.", "rocket") }}
-          {{ shell_mega_item("/use-cases/api-changes/", "API changes", "Follow a field change through the docs.", "code") }}
-          {{ shell_mega_item("/use-cases/technical-support/", "Technical support", "The same error, two different fixes.", "info") }}
-          {{ shell_mega_item("/migration/", "Migration", "Account for the hard parts first.", "arrow-right") }}
-        </div>
-      {% end %}
-      <a class="chirpui-navbar__link chirp-theme-shell__nav-link" href="/enterprise/"{{ route_link_attrs("/enterprise/") | html_attrs }}>Enterprise</a>
-      {% end %}
 
       {% call shell_nav_dropdown(develop_nav.menu_label, current_path=active_url, match="prefix", href=develop_nav.dropdown_href) %}
         <div class="chirp-theme-shell__mega">
@@ -106,10 +98,6 @@ input = true
         <span>Search</span>
         <kbd class="nav-search-shortcut">⌘K</kbd>
       </button>
-      {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-      <a class="valley-start" href="/start/"{{ route_link_attrs("/start/") | html_attrs }}>Get started</a>
-      {% block host_lagoon_modes %}{% end %}
-      {% end %}
       {% let theme_menu_id = "theme-menu-desktop" %}
       {% block host_theme_menu %}{% end %}
     </div>
@@ -132,13 +120,6 @@ input = true
       </button>
     </div>
 
-    {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-    <div class="valley-shortcuts">
-      <a class="chirp-theme-shell__mobile-link" href="/start/"{{ route_link_attrs("/start/") | html_attrs }}>Get started</a>
-      <a class="chirp-theme-shell__mobile-link" href="/docs/"{{ route_link_attrs("/docs/") | html_attrs }}>Docs</a>
-      <a class="chirp-theme-shell__mobile-link" href="/enterprise/"{{ route_link_attrs("/enterprise/") | html_attrs }}>Enterprise</a>
-    </div>
-    {% end %}
     <section class="chirp-theme-shell__mobile-section" aria-label="{{ docs_nav.menu_label }}">
       <p class="chirp-theme-shell__mobile-section-label">{{ docs_nav.menu_label }}</p>
       <div class="chirp-theme-shell__mobile-links">
@@ -157,17 +138,6 @@ input = true
       </div>
     </section>
 
-    {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-    <section class="chirp-theme-shell__mobile-section" aria-label="Use cases">
-      <p class="chirp-theme-shell__mobile-section-label">Use cases</p>
-      <div class="chirp-theme-shell__mobile-links">
-        <a class="chirp-theme-shell__mobile-link" href="/use-cases/developer-onboarding/"{{ route_link_attrs("/use-cases/developer-onboarding/") | html_attrs }}>Developer onboarding</a>
-        <a class="chirp-theme-shell__mobile-link" href="/use-cases/api-changes/"{{ route_link_attrs("/use-cases/api-changes/") | html_attrs }}>API changes</a>
-        <a class="chirp-theme-shell__mobile-link" href="/use-cases/technical-support/"{{ route_link_attrs("/use-cases/technical-support/") | html_attrs }}>Technical support</a>
-        <a class="chirp-theme-shell__mobile-link" href="/migration/"{{ route_link_attrs("/migration/") | html_attrs }}>Migration</a>
-      </div>
-    </section>
-    {% end %}
 
     <section class="chirp-theme-shell__mobile-section" aria-label="{{ develop_nav.menu_label }}">
       <p class="chirp-theme-shell__mobile-section-label">{{ develop_nav.menu_label }}</p>
@@ -188,3 +158,4 @@ input = true
     </section>
   </div>
 </div>
+{% end %}

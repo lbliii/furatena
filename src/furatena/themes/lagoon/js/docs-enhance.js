@@ -162,9 +162,9 @@
     },
   });
 
-  // Static articles can contain plain fences without the highlighter's toolbar.
+  // Both live and static articles can contain plain fences without the highlighter's toolbar.
   function enhancePlainCode(root) {
-    if (!document.querySelector('body[data-fura-static="true"] .lagoon-modes')) return;
+    if (!document.querySelector('.lagoon-modes')) return;
     root.querySelectorAll('.docs-content pre > code:only-child').forEach(function (code) {
       var pre = code.parentElement;
       if (pre.closest('.code-block-wrapper, .mermaid, [data-mermaid]')) return;

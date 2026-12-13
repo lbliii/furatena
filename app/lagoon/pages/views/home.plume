@@ -55,6 +55,7 @@ input = true
 {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and (home | get("ideas")) and (home | get("quick_start")) and (home | get("explore")) %}
 {% if (node.url ?? "/") == "/" %}
 {% block host_product_home %}{% end %}
+{% block host_gilded_footer %}{% end %}
 {% else %}
 {# Other mount roots share the home view but own their content. #}
 {% call marketing_container() %}

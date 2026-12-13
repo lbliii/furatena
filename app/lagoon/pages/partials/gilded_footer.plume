@@ -1,0 +1,51 @@
+@plume 1
+title = "Gilded navigation and brand assets"
+
+@data
+
+@layout
+<div class="gilded">
+<footer class="valley-footer">
+  <div class="wrap">
+    <div><a class="brand" href="/"{{ route_link_attrs("/") | html_attrs }}><i class="brand-mark" aria-hidden="true"></i><span class="brand-word">Furatena</span></a><p>Documentation for<br>people and agents.</p></div>
+    <div>
+      <strong><a href="/product/">Product</a></strong>
+      <a href="/platform/"{{ route_link_attrs("/platform/") | html_attrs }}>Publishing</a>
+      <a href="/agents/"{{ route_link_attrs("/agents/") | html_attrs }}>Agent readiness</a>
+      <a href="/product/editions/"{{ route_link_attrs("/product/editions/") | html_attrs }}>Editions</a>
+      <a href="/product/studio/"{{ route_link_attrs("/product/studio/") | html_attrs }}>Studio</a>
+    </div>
+    <div>
+      <strong><a href="/use-cases/">Use cases</a></strong>
+      <a href="/use-cases/developer-onboarding/"{{ route_link_attrs("/use-cases/developer-onboarding/") | html_attrs }}>Developer onboarding</a>
+      <a href="/use-cases/api-changes/"{{ route_link_attrs("/use-cases/api-changes/") | html_attrs }}>API changes</a>
+      <a href="/use-cases/technical-support/"{{ route_link_attrs("/use-cases/technical-support/") | html_attrs }}>Technical support</a>
+      <a href="/migration/"{{ route_link_attrs("/migration/") | html_attrs }}>Migration</a>
+    </div>
+    <div>
+      <strong>Resources</strong>
+      <a href="/enterprise/">Enterprise</a>
+      <a href="/docs/">Documentation</a>
+      <a href="/develop/"{{ route_link_attrs("/develop/") | html_attrs }}>Inspect live outputs</a>
+      <a href="https://github.com/lbliii/furatena">GitHub ↗</a>
+      <a href="/start/">Get started</a>
+    </div>
+  </div>
+  <div class="wrap base">
+    <button type="button" data-gilded-dialog="gilded-design">Design system</button>
+    <button type="button" data-gilded-dialog="gilded-kit">Valley brand kit ↗</button>
+  </div>
+</footer>
+<dialog id="gilded-kit" aria-label="Valley brand kit">
+  <div class="styles"><h3>Valley brand kit</h3><button type="button" data-dismiss aria-label="Close">×</button></div>
+  <div class="list">
+    <a href="/docs-theme/local/skin/ridge.svg" download>Ridge mark {{ gilt_icon("down") }}</a>
+    <a href="/docs-theme/local/skin/valley-dusk.svg" download>Valley · dusk {{ gilt_icon("down") }}</a>
+    {% for light in ["day", "night"] %}
+    <a href="/docs-theme/local/skin/valley-{{ light }}.svg" download>Valley · {{ light }} {{ gilt_icon("down") }}</a>
+    <a href="/docs-theme/local/skin/gilded-{{ light }}.svg" download>Gold overlay · {{ light }} {{ gilt_icon("down") }}</a>
+    <a href="/docs-theme/local/skin/engraved-{{ light }}.svg" download>Engraved · {{ light }} {{ gilt_icon("down") }}</a>
+    {% end %}
+  </div>
+</dialog>
+</div>
