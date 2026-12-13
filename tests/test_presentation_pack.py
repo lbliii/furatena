@@ -88,7 +88,7 @@ def _manifest(
         "version": "1.2.3",
         "type": kind,
         "render_context_api_version": "1",
-        "runtime": ">=0.1.0,<0.2.0",
+        "runtime": ">=0.1.0,<0.3.0",
         "templates": declared_templates,
         "assets": assets,
         "capabilities": capabilities,
@@ -179,6 +179,7 @@ def test_incomplete_layout_fails_with_view_kind_diagnostic(tmp_path: Path) -> No
         ("version", "1", "version"),
         ("render_context_api_version", "2", "render-context API"),
         ("runtime", ">=99.0.0", "requires Furatena"),
+        ("runtime", ">=0.1.0,<0.2.0", "requires Furatena"),
     ),
 )
 def test_manifest_version_axes_fail_independently(
