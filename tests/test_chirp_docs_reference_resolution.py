@@ -257,3 +257,21 @@ class TestUnresolvedReferenceCheck:
         )
         errors = check_unresolved_references(registry)
         assert any("unresolved reference" in err for err in errors)
+
+
+def test_wiki_suffix_follows_resolved_path(tmp_path: Path) -> None:
+    page = tmp_path / "linker.md"
+    page.write_text(
+        "[[setup?lang=en&next=a:b#install|Local]] [[other:setup#api|Shared]] "
+        "[[setup#run]] [[missing#check|Missing]] [[#here|Here]]"
+    )
+    scanner = FilesystemScanner(MountSourceConfig())
+    [resolved] = scanner.resolve_wikilinks(
+        scanner.scan(tmp_path),
+        {"docs/setup": "/custom/install/"},
+        federated_slug_urls={"other:docs/setup": "/v2/shared/"},
+    )
+    assert resolved.body.strip() == (
+        "[Local](/custom/install/?lang=en&next=a:b#install) [Shared](/v2/shared/#api) "
+        "[Setup](/custom/install/#run) [Missing](/docs/missing/#check) [Here](#here)"
+    )

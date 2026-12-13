@@ -78,6 +78,7 @@ class StaticExportOptions:
     incremental: bool = False
     extra_routes: tuple[str, ...] = ()
     allow_lifecycle_errors: bool = False
+    expected_build: dict[str, str] | None = None
 
 
 class StaticExportLifecycleError(PackagingLifecycleError):
@@ -172,8 +173,9 @@ def url_path_to_output_file(url_path: str) -> Path:
     return Path(path.lstrip("/")) / "index.html"
 
 
-def _content_digest(body: str) -> str:
-    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+def _file_fingerprint(path: Path) -> str:
+    with path.open("rb") as stream:
+        return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str) -> dict[str, str]:
@@ -188,7 +190,24 @@ def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str)
         or manifest.extensions.get("base_path") != (base_path or "/")
     ):
         return {}
-    return manifest.route_fingerprints
+    # An unchanged route is insufficient if a cached sidecar has been modified.
+    # Older manifests have no file hashes, so regenerate those sidecars once.
+    previous = {item.path: item.fingerprint for item in manifest.artifacts}
+    reusable = {}
+    for route, fingerprint in manifest.route_fingerprints.items():
+        rel = url_path_to_output_file(route)
+        if rel.suffix in {".txt", ".json", ".xml"}:
+            expected = previous.get(rel.as_posix())
+            target = output_dir / rel
+            if (
+                not expected
+                or ".." in rel.parts
+                or not target.is_file()
+                or _file_fingerprint(target) != expected
+            ):
+                continue
+        reusable[route] = fingerprint
+    return reusable
 
 
 def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
@@ -201,7 +220,7 @@ def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None)
             if path.is_file():
                 html_digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 break
-    parts.append(html_digest or _content_digest(node.body_html))
+    parts.append(html_digest or hashlib.sha256(node.body_html.encode("utf-8")).hexdigest())
     digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
     return digest[:16]
 
@@ -227,8 +246,7 @@ def _sidecar_fingerprint(name: str, *, renderer_fp: str, frozen_dir: Path | None
     if frozen_dir is not None:
         path = frozen_dir / name
         if path.is_file():
-            with path.open("rb") as stream:
-                return hashlib.file_digest(stream, "sha256").hexdigest()[:16]
+            return _file_fingerprint(path)
     return hashlib.sha256(f"sidecar|{renderer_fp}|{name}".encode()).hexdigest()[:16]
 
 
@@ -423,7 +441,7 @@ def _maybe_skip_existing(
     if not target.is_file():
         return False
     prepared = _prepare_body(body, content_type=content_type, base_path=base_path, rel=rel)
-    return _content_digest(target.read_text(encoding="utf-8")) == _content_digest(prepared)
+    return target.read_bytes() == prepared.encode("utf-8")
 
 
 # Packaged theme directories also contain Python modules and server templates.
@@ -460,7 +478,13 @@ _WEB_ASSET_SUFFIXES = frozenset(
 
 
 def _copy_static_mount(
-    src_dir: Path, url_prefix: str, output_dir: Path, written_paths: set[Path], base_path: str
+    src_dir: Path,
+    url_prefix: str,
+    output_dir: Path,
+    written_paths: set[Path],
+    base_path: str,
+    *,
+    export_file: str | None = None,
 ) -> None:
     rel = url_prefix.lstrip("/")
     if not rel:
@@ -469,7 +493,8 @@ def _copy_static_mount(
     if not src_dir.is_dir():
         return
     dest.mkdir(parents=True, exist_ok=True)
-    for path in src_dir.rglob("*"):
+    candidates = (src_dir / export_file,) if export_file else src_dir.rglob("*")
+    for path in candidates:
         relative = path.relative_to(src_dir)
         if (
             path.suffix.lower() not in _WEB_ASSET_SUFFIXES
@@ -485,7 +510,7 @@ def _copy_static_mount(
             # Always start from the source when relocating an incremental export.
             body = path.read_text(encoding="utf-8")
             target.write_text(prefix_manifest_urls(body, base_path), encoding="utf-8")
-        elif not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
+        elif not target.is_file() or _file_fingerprint(path) != _file_fingerprint(target):
             shutil.copy2(path, target)
 
 
@@ -494,7 +519,14 @@ def _copy_theme_assets(
 ) -> int:
     count = 0
     for mount in docs_app.theme.static_mounts:
-        _copy_static_mount(mount.directory, mount.url_prefix, output_dir, written_paths, base_path)
+        _copy_static_mount(
+            mount.directory,
+            mount.url_prefix,
+            output_dir,
+            written_paths,
+            base_path,
+            export_file=mount.export_file,
+        )
         count += 1
     if docs_app.theme.legacy_chirp_ui:
         from chirp_ui import static_path
@@ -1036,7 +1068,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     written_paths.add(Path("objects.inv"))
                     sidecar_count += 1
 
-        asset_mounts = _copy_theme_assets(docs_app, output_dir, written_paths, base_path)
+        asset_paths: set[Path] = set()
+        asset_mounts = _copy_theme_assets(docs_app, output_dir, asset_paths, base_path)
+        written_paths.update(asset_paths)
         _write_hosting_files(output_dir, site_url=options.site_url, base_path=base_path)
         written_paths.update({Path(".nojekyll"), Path("robots.txt")})
 
@@ -1051,6 +1085,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
 
         written_paths.add(Path("channels.json"))
         artifact_paths = sorted(str(path) for path in written_paths)
+        # Record the final static channel payload, not the earlier live response.
         channel_payload = channel_manifest(
             docs_app.catalog,
             config=docs_app.config,
@@ -1064,20 +1099,44 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             output_dir / "channels.json",
             DeploymentManifest.from_dict(channel_payload, target_hint="channels"),
         )
+        # Hash final bytes after prefix rewriting and the static channels write.
+        # Only include files produced by this export, never arbitrary directory entries.
+        file_hashes = {
+            rel.as_posix(): _file_fingerprint(output_dir / rel)
+            for rel in written_paths
+            if rel in asset_paths or rel.suffix in {".json", ".txt", ".xml", ".inv"}
+        }
+        fingerprints: dict[str, Any] = {"renderer": renderer_fp, "routes": route_fps}
+        if options.expected_build is not None:
+            from furatena.catalog.static_provenance import static_build_inputs
+
+            current = static_build_inputs(
+                docs_root,
+                base_path=base_path,
+                site_url=options.site_url or "",
+                include_index_txt=options.include_index_txt,
+            )
+            if current is None or not options.expected_build.items() <= current.items():
+                raise ExportError("Build inputs changed during export. Retry fura export --fresh.")
+            if "inventories" in current:
+                fingerprints["build"] = current
         write_deployment_manifest(
             output_dir / "export.manifest.json",
             DeploymentManifest(
                 target="static",
                 mode="static",
                 page_count=page_count,
-                artifacts=collect_deployment_artifacts(output_dir, artifact_paths),
-                fingerprints={"renderer": renderer_fp, "routes": route_fps},
+                artifacts=collect_deployment_artifacts(
+                    output_dir, artifact_paths, fingerprints=file_hashes
+                ),
+                fingerprints=fingerprints,
                 sync={
                     "incremental": options.incremental,
                     "skipped_count": skipped_count,
                 },
                 extensions={
                     "skipped_count": skipped_count,
+                    "include_index_txt": options.include_index_txt,
                     "base_path": base_path or "/",
                     "site_url": options.site_url or "",
                     "incremental": options.incremental,

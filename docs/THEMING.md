@@ -32,7 +32,7 @@ When you run `./app/run` or `fura serve`, the app watches your work and refreshe
 
 - **CSS** (lagoon skin + docs-core bundle) — browser hot-swap via Chirp dev reload (no full page flash).
 - **HTML / Kida templates** — full browser refresh (template env is rebuilt on reload).
-- **Markdown** — handled by the docs author pipeline (htmx partial swaps on the open page, not a full reload). See [README.md](README.md#dev-workflow).
+- **Markdown** — handled by the docs author pipeline (htmx partial swaps on the open page, not a full reload). See [Quick start](../README.md#quick-start).
 
 Edit CSS or templates and save — you should see changes within a second or two without running `fura export`.
 
@@ -232,7 +232,7 @@ for reading width + font stacks. Brand colors stay in `theme/tokens.css`.
 
 To try glow locally, set `theme.effects.code: glow` in `app/docs.yaml` and hard-refresh.
 
-Packaged bundle module status: [`BUNDLE_INVENTORY.md`](../src/furatena/themes/chirp/assets/css/BUNDLE_INVENTORY.md).
+Packaged bundle module status: [`BUNDLE_INVENTORY.md`](../src/furatena/themes/furatena/assets/css/BUNDLE_INVENTORY.md).
 
 ## Token map (Tier 1)
 
