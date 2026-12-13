@@ -289,6 +289,12 @@ class TestNativeShell:
         html = asyncio.run(_fetch())
         assert html.lstrip().startswith("<!DOCTYPE html>")
         assert 'lang="' in html
+        body = html.partition("<body ")[2].partition(">")[0]
+        assert (
+            'class="chirp-theme-shell fura-root fura-surface--catalog chirp-theme-shell--rail-only"'
+            in body
+        )
+        assert 'data-fura-slug="docs/get-started/installation"' in body
         assert 'data-chirp="htmx"' in html
         assert 'id="main"' in html
         assert "htmx:configRequest" in html

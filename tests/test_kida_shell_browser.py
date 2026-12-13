@@ -553,6 +553,62 @@ async def test_gilded_mobile_partial_styles() -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+@pytest.mark.browser_htmx4
+async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FURA_HTMX_PREVIEW", "4.0.2")
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 393, "height": 852}, has_touch=True, color_scheme="dark"
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/")
+            await page.evaluate("window.originalDocument = document")
+            panel = page.locator("#reader-sections")
+            trigger = page.get_by_role("button", name="All sections", exact=True)
+            field = panel.get_by_role("searchbox")
+
+            async def check_sections() -> None:
+                await expect(page.locator("#page-root")).to_have_attribute(
+                    "data-fura-surface", "catalog"
+                )
+                await trigger.tap()
+                await expect(panel).to_be_visible()
+                await expect(panel).to_have_css("background-color", "rgb(12, 36, 36)")
+                await expect(field).to_have_count(1)
+                await field.fill("Adopt")
+                await expect(panel.get_by_text("Adopt", exact=True)).to_be_visible()
+                await expect(panel.get_by_text("Operate", exact=True)).to_be_hidden()
+                await panel.get_by_role("button", name="Close").tap()
+                await expect(panel).to_be_hidden()
+
+            await check_sections()
+            await page.locator('#page-content a[href="/platform/"]').first.tap()
+            for _ in range(2):
+                await expect(page.locator("#page-root")).to_have_attribute(
+                    "data-fura-surface", "app"
+                )
+                await expect(page.locator("body")).to_have_class(re.compile(r"\bfura-root\b"))
+                await page.go_back(wait_until="domcontentloaded")
+                await check_sections()
+                assert await page.evaluate("window.originalDocument === document")
+                await page.go_forward(wait_until="domcontentloaded")
+            await expect(page.locator("#page-root")).to_have_attribute("data-fura-surface", "app")
+            await expect(page.locator("body")).to_have_class(re.compile(r"\bfura-root\b"))
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
 async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
 
