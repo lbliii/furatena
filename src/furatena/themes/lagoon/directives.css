@@ -7,9 +7,9 @@
   .chirp-theme-directive-tabs {
     position: relative;
     margin: var(--space-6, 1.5rem) 0;
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
-    background-color: var(--color-bg-primary, var(--chirpui-surface));
+    border: 1px solid var(--color-border-light, var(--fura-border));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
+    background-color: var(--color-bg-primary, var(--fura-surface));
     overflow: visible;
   }
 
@@ -20,10 +20,10 @@
     gap: 0;
     margin: 0;
     padding: 0;
-    border-bottom: 1px solid var(--color-border-light, var(--chirpui-border));
-    background-color: var(--color-bg-secondary, var(--chirpui-surface-subtle, var(--chirpui-surface)));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem))
-      var(--radius-lg, var(--chirpui-radius-lg, 0.75rem)) 0 0;
+    border-bottom: 1px solid var(--color-border-light, var(--fura-border));
+    background-color: var(--color-bg-secondary, var(--fura-surface-subtle, var(--fura-surface)));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem))
+      var(--radius-lg, var(--fura-radius-lg, 0.75rem)) 0 0;
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
@@ -35,7 +35,7 @@
     flex: 0 0 auto;
     margin-bottom: -1px;
     padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-    color: var(--color-text-tertiary, var(--chirpui-text-muted));
+    color: var(--color-text-tertiary, var(--fura-text-muted));
     font-weight: var(--weight-medium, 500);
     font-size: var(--text-sm, 0.875rem);
     border: 0;
@@ -47,13 +47,13 @@
   }
 
   .chirp-theme-directive-tabs .fura-tab:hover {
-    color: var(--color-text-primary, var(--chirpui-text));
-    background-color: var(--color-bg-hover, color-mix(in srgb, var(--chirpui-accent) 8%, transparent));
+    color: var(--color-text-primary, var(--fura-text));
+    background-color: var(--color-bg-hover, color-mix(in srgb, var(--fura-accent) 8%, transparent));
   }
 
   .chirp-theme-directive-tabs .fura-tab[aria-selected="true"] {
-    color: var(--color-primary, var(--chirpui-accent));
-    background-color: var(--color-primary-light, color-mix(in srgb, var(--chirpui-accent) 12%, transparent));
+    color: var(--color-primary, var(--fura-accent));
+    background-color: var(--color-primary-light, color-mix(in srgb, var(--fura-accent) 12%, transparent));
     font-weight: var(--weight-semibold, 600);
     border-bottom-color: transparent;
     position: relative;
@@ -68,9 +68,9 @@
     height: 3px;
     background: linear-gradient(
       90deg,
-      color-mix(in srgb, var(--color-primary, var(--chirpui-accent)) 40%, transparent) 0%,
-      var(--color-primary, var(--chirpui-accent)) 50%,
-      color-mix(in srgb, var(--color-primary, var(--chirpui-accent)) 40%, transparent) 100%
+      color-mix(in srgb, var(--color-primary, var(--fura-accent)) 40%, transparent) 0%,
+      var(--color-primary, var(--fura-accent)) 50%,
+      color-mix(in srgb, var(--color-primary, var(--fura-accent)) 40%, transparent) 100%
     );
   }
 
@@ -83,14 +83,14 @@
   }
 
   .chirp-theme-directive-tabs--code {
-    border-radius: var(--radius-md, var(--chirpui-radius-md, 0.5rem));
+    border-radius: var(--radius-md, var(--fura-radius-md, 0.5rem));
   }
 
   .chirp-theme-directive-tabs--code > .fura-tab-list {
     background: transparent;
     padding-inline: var(--space-2, 0.5rem);
-    border-radius: var(--radius-md, var(--chirpui-radius-md, 0.5rem))
-      var(--radius-md, var(--chirpui-radius-md, 0.5rem)) 0 0;
+    border-radius: var(--radius-md, var(--fura-radius-md, 0.5rem))
+      var(--radius-md, var(--fura-radius-md, 0.5rem)) 0 0;
   }
 
   .chirp-theme-directive-tabs--code .fura-tab-panels {
@@ -101,11 +101,11 @@
   .chirp-theme-directive-tabs--code .fura-tab-panel pre {
     margin: 0;
     border: none;
-    border-radius: 0 0 var(--radius-md, var(--chirpui-radius-md, 0.5rem))
-      var(--radius-md, var(--chirpui-radius-md, 0.5rem));
+    border-radius: 0 0 var(--radius-md, var(--fura-radius-md, 0.5rem))
+      var(--radius-md, var(--fura-radius-md, 0.5rem));
   }
 
-  .chirp-theme-directive-tabs .chirpui-badge {
+  .chirp-theme-directive-tabs .fura-badge {
     margin-inline-start: 0.35rem;
     font-size: 0.625rem;
     text-transform: uppercase;
@@ -114,38 +114,38 @@
 
   /* Inline code in directive titles, labels, and captions */
   :is(
-    .chirp-theme-directive-dropdown .chirpui-collapse__trigger-text,
+    .chirp-theme-directive-dropdown .fura-collapse__trigger-text,
     .chirp-theme-directive-dropdown__description,
-    .chirp-theme-directive-admonition .chirpui-callout__title,
+    .chirp-theme-directive-admonition .fura-callout__title,
     .chirp-theme-directive-steps__step .step-title,
     .chirp-theme-directive-steps__step .step-description,
     .chirp-theme-directive-tabs__label,
-    .chirp-theme-directive-card .chirpui-card__title,
-    .chirp-theme-directive-card .chirpui-card__body .chirpui-text-muted,
-    .chirp-theme-directive-related .chirpui-callout__title,
+    .chirp-theme-directive-card .fura-card__title,
+    .chirp-theme-directive-card .fura-card__description,
+    .chirp-theme-directive-related .fura-callout__title,
     .chirp-theme-directive-table__caption,
     .chirp-theme-directive-glossary__list dt
   ) code {
     padding: 0.125em 0.375em;
     border-radius: var(--radius-sm, 0.25rem);
-    background-color: var(--color-bg-code, var(--chirpui-code-bg));
-    font-family: var(--font-mono, var(--chirpui-font-mono, ui-monospace, monospace));
+    background-color: var(--color-bg-code, var(--fura-code-bg));
+    font-family: var(--font-mono, var(--fura-font-mono, ui-monospace, monospace));
     font-size: 0.9em;
     font-weight: var(--weight-normal, 400);
-    color: var(--color-code-text, var(--color-text-primary, var(--chirpui-text)));
+    color: var(--color-code-text, var(--color-text-primary, var(--fura-text)));
     white-space: nowrap;
   }
 
   /*
-   * Dropdown — chirpui-collapse styled like packaged details.dropdown
+   * Dropdown — fura-collapse styled like packaged details.dropdown
    */
-  .chirp-theme-directive-dropdown.chirpui-collapse {
+  .chirp-theme-directive-dropdown.fura-collapse {
     margin: var(--space-6, 1.5rem) 0;
     padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
-    border: 1px solid var(--color-border, var(--chirpui-border));
-    border-inline-start: 4px solid var(--color-accent, var(--chirpui-accent));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
-    background-color: var(--color-bg-secondary, var(--chirpui-surface-subtle, var(--chirpui-surface)));
+    border: 1px solid var(--color-border, var(--fura-border));
+    border-inline-start: 4px solid var(--color-accent, var(--fura-accent));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
+    background-color: var(--color-bg-secondary, var(--fura-surface-subtle, var(--fura-surface)));
     box-shadow: var(--fura-effect-dropdown-shadow, none);
     overflow: clip;
     transition:
@@ -154,22 +154,22 @@
       border-color 0.2s ease;
   }
 
-  .chirp-theme-directive-dropdown.chirpui-collapse:hover {
+  .chirp-theme-directive-dropdown.fura-collapse:hover {
     box-shadow: var(--fura-effect-dropdown-hover-shadow, none);
   }
 
-  .chirp-theme-directive-dropdown.chirpui-collapse[open] {
-    background-color: var(--color-bg-primary, var(--chirpui-surface));
+  .chirp-theme-directive-dropdown.fura-collapse[open] {
+    background-color: var(--color-bg-primary, var(--fura-surface));
     box-shadow: var(--fura-effect-dropdown-hover-shadow, none);
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__trigger {
+  .chirp-theme-directive-dropdown .fura-collapse__trigger {
     list-style: none;
     cursor: pointer;
     font-weight: var(--weight-semibold, 600);
     font-size: var(--text-base, 1rem);
     line-height: 1.35;
-    color: var(--color-text-primary, var(--chirpui-text));
+    color: var(--color-text-primary, var(--fura-text));
     display: flex;
     align-items: center;
     gap: var(--space-3, 0.75rem);
@@ -180,12 +180,12 @@
     transition: color 0.15s ease;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__trigger::-webkit-details-marker {
+  .chirp-theme-directive-dropdown .fura-collapse__trigger::-webkit-details-marker {
     display: none;
   }
 
-  /* Suppress chirp-ui default chevron; theme uses __chevron in markup. */
-  .chirp-theme-directive-dropdown .chirpui-collapse__trigger::after {
+  /* Suppress Furatena default chevron; theme uses __chevron in markup. */
+  .chirp-theme-directive-dropdown .fura-collapse__trigger::after {
     content: none;
     display: none;
   }
@@ -200,13 +200,13 @@
     height: 1.625rem;
     margin-inline-start: auto;
     border-radius: var(--radius-full, 999px);
-    border: 1px solid var(--color-border-light, var(--chirpui-border-subtle, var(--chirpui-border)));
-    background-color: var(--color-bg-primary, var(--chirpui-surface));
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    border: 1px solid var(--color-border-light, var(--fura-border-subtle, var(--fura-border)));
+    background-color: var(--color-bg-primary, var(--fura-surface));
+    color: var(--color-text-secondary, var(--fura-text-muted));
     font-size: 1.125rem;
     font-weight: var(--weight-semibold, 600);
     line-height: 1;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--chirpui-on-accent, #fff) 35%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fura-on-accent, #fff) 35%, transparent);
     transition:
       transform 0.2s ease,
       border-color 0.15s ease,
@@ -214,26 +214,26 @@
       color 0.15s ease;
   }
 
-  .chirp-theme-directive-dropdown.chirpui-collapse[open] .chirp-theme-directive-dropdown__chevron {
+  .chirp-theme-directive-dropdown.fura-collapse[open] .chirp-theme-directive-dropdown__chevron {
     transform: rotate(90deg);
-    border-color: color-mix(in srgb, var(--color-accent, var(--chirpui-accent)) 35%, var(--chirpui-border));
-    background-color: color-mix(in srgb, var(--color-accent, var(--chirpui-accent)) 10%, var(--chirpui-surface));
-    color: var(--color-accent, var(--chirpui-accent));
+    border-color: color-mix(in srgb, var(--color-accent, var(--fura-accent)) 35%, var(--fura-border));
+    background-color: color-mix(in srgb, var(--color-accent, var(--fura-accent)) 10%, var(--fura-surface));
+    color: var(--color-accent, var(--fura-accent));
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__trigger:hover {
-    color: var(--color-accent, var(--chirpui-accent));
+  .chirp-theme-directive-dropdown .fura-collapse__trigger:hover {
+    color: var(--color-accent, var(--fura-accent));
     background: transparent;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__trigger:hover .chirp-theme-directive-dropdown__chevron {
-    border-color: color-mix(in srgb, var(--color-accent, var(--chirpui-accent)) 40%, var(--chirpui-border));
-    background-color: color-mix(in srgb, var(--color-accent, var(--chirpui-accent)) 8%, var(--chirpui-surface));
-    color: var(--color-accent, var(--chirpui-accent));
+  .chirp-theme-directive-dropdown .fura-collapse__trigger:hover .chirp-theme-directive-dropdown__chevron {
+    border-color: color-mix(in srgb, var(--color-accent, var(--fura-accent)) 40%, var(--fura-border));
+    background-color: color-mix(in srgb, var(--color-accent, var(--fura-accent)) 8%, var(--fura-surface));
+    color: var(--color-accent, var(--fura-accent));
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__trigger:focus-visible {
-    outline: 2px solid var(--color-accent, var(--chirpui-accent));
+  .chirp-theme-directive-dropdown .fura-collapse__trigger:focus-visible {
+    outline: 2px solid var(--color-accent, var(--fura-accent));
     outline-offset: 3px;
     border-radius: var(--radius-sm, 0.25rem);
   }
@@ -246,9 +246,9 @@
     width: 2rem;
     height: 2rem;
     border-radius: var(--radius-md, 0.5rem);
-    color: var(--color-accent, var(--chirpui-accent));
-    background: color-mix(in srgb, var(--color-accent, var(--chirpui-accent)) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent, var(--chirpui-accent)) 18%, transparent);
+    color: var(--color-accent, var(--fura-accent));
+    background: color-mix(in srgb, var(--color-accent, var(--fura-accent)) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent, var(--fura-accent)) 18%, transparent);
   }
 
   .chirp-theme-directive-dropdown__icon svg {
@@ -264,7 +264,7 @@
     gap: var(--space-1, 0.25rem);
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__trigger-text {
+  .chirp-theme-directive-dropdown .fura-collapse__trigger-text {
     letter-spacing: -0.01em;
   }
 
@@ -272,7 +272,7 @@
     display: block;
     font-size: var(--text-sm, 0.875rem);
     font-weight: var(--weight-normal, 400);
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    color: var(--color-text-secondary, var(--fura-text-muted));
     line-height: 1.45;
   }
 
@@ -284,53 +284,53 @@
     font-size: var(--text-xs, 0.75rem);
     font-weight: var(--weight-medium, 500);
     line-height: 1.35;
-    color: var(--color-text-inverse, var(--chirpui-on-accent));
-    background-color: var(--color-accent, var(--chirpui-accent));
+    color: var(--color-text-inverse, var(--fura-on-accent));
+    background-color: var(--color-accent, var(--fura-accent));
     border-radius: var(--radius-full, 999px);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content {
+  .chirp-theme-directive-dropdown .fura-collapse__content {
     margin: var(--space-4, 1rem) 0 0;
     padding: var(--space-4, 1rem) 0 0;
-    border-top: 1px solid var(--color-border, var(--chirpui-border));
+    border-top: 1px solid var(--color-border, var(--fura-border));
     animation: fura-dropdown-content-in 0.22s ease-out;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content > :first-child {
+  .chirp-theme-directive-dropdown .fura-collapse__content > :first-child {
     margin-top: 0;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content > :last-child {
+  .chirp-theme-directive-dropdown .fura-collapse__content > :last-child {
     margin-bottom: 0;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content ul,
-  .chirp-theme-directive-dropdown .chirpui-collapse__content ol {
+  .chirp-theme-directive-dropdown .fura-collapse__content ul,
+  .chirp-theme-directive-dropdown .fura-collapse__content ol {
     padding-inline-start: var(--space-6, 1.5rem);
     margin: var(--space-3, 0.75rem) 0;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content ul {
+  .chirp-theme-directive-dropdown .fura-collapse__content ul {
     list-style-type: disc;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content ol {
+  .chirp-theme-directive-dropdown .fura-collapse__content ol {
     list-style-type: decimal;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content li {
+  .chirp-theme-directive-dropdown .fura-collapse__content li {
     margin: var(--space-1, 0.25rem) 0;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content p {
+  .chirp-theme-directive-dropdown .fura-collapse__content p {
     border-inline-start: none;
     padding-inline-start: 0;
     background: transparent;
   }
 
-  .chirp-theme-directive-dropdown .chirpui-collapse__content .chirp-theme-directive-dropdown.chirpui-collapse {
+  .chirp-theme-directive-dropdown .fura-collapse__content .chirp-theme-directive-dropdown.fura-collapse {
     margin-block: var(--space-3, 0.75rem);
     font-size: var(--text-sm, 0.875rem);
   }
@@ -348,92 +348,92 @@
   }
 
   .chirp-theme-directive-dropdown--success {
-    border-inline-start-color: var(--color-success, var(--chirpui-success, #22c55e));
+    border-inline-start-color: var(--color-success, var(--fura-success, #22c55e));
   }
 
-  .chirp-theme-directive-dropdown--success .chirpui-collapse__trigger {
-    color: var(--color-success-text, var(--chirpui-text));
+  .chirp-theme-directive-dropdown--success .fura-collapse__trigger {
+    color: var(--color-success-text, var(--fura-text));
   }
 
   .chirp-theme-directive-dropdown--success .chirp-theme-directive-dropdown__icon {
-    color: var(--color-success, var(--chirpui-success));
-    background: color-mix(in srgb, var(--color-success, var(--chirpui-success)) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-success, var(--chirpui-success)) 22%, transparent);
+    color: var(--color-success, var(--fura-success));
+    background: color-mix(in srgb, var(--color-success, var(--fura-success)) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-success, var(--fura-success)) 22%, transparent);
   }
 
   .chirp-theme-directive-dropdown--success .chirp-theme-directive-dropdown__badge {
-    background-color: var(--color-success, var(--chirpui-success));
+    background-color: var(--color-success, var(--fura-success));
   }
 
-  .chirp-theme-directive-dropdown--success.chirpui-collapse[open] {
-    background-color: var(--color-success-bg, color-mix(in srgb, var(--chirpui-success) 8%, var(--chirpui-surface)));
+  .chirp-theme-directive-dropdown--success.fura-collapse[open] {
+    background-color: var(--color-success-bg, color-mix(in srgb, var(--fura-success) 8%, var(--fura-surface)));
   }
 
   .chirp-theme-directive-dropdown--warning {
-    border-inline-start-color: var(--color-warning, var(--chirpui-warning, #eab308));
+    border-inline-start-color: var(--color-warning, var(--fura-warning, #eab308));
   }
 
-  .chirp-theme-directive-dropdown--warning .chirpui-collapse__trigger {
-    color: var(--color-warning-text, var(--chirpui-text));
+  .chirp-theme-directive-dropdown--warning .fura-collapse__trigger {
+    color: var(--color-warning-text, var(--fura-text));
   }
 
   .chirp-theme-directive-dropdown--warning .chirp-theme-directive-dropdown__icon {
-    color: var(--color-warning, var(--chirpui-warning));
-    background: color-mix(in srgb, var(--color-warning, var(--chirpui-warning)) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-warning, var(--chirpui-warning)) 22%, transparent);
+    color: var(--color-warning, var(--fura-warning));
+    background: color-mix(in srgb, var(--color-warning, var(--fura-warning)) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-warning, var(--fura-warning)) 22%, transparent);
   }
 
   .chirp-theme-directive-dropdown--warning .chirp-theme-directive-dropdown__badge {
-    background-color: var(--color-warning, var(--chirpui-warning));
-    color: var(--color-text-primary, var(--chirpui-text));
+    background-color: var(--color-warning, var(--fura-warning));
+    color: var(--color-text-primary, var(--fura-text));
   }
 
-  .chirp-theme-directive-dropdown--warning.chirpui-collapse[open] {
-    background-color: var(--color-warning-bg, color-mix(in srgb, var(--chirpui-warning) 10%, var(--chirpui-surface)));
+  .chirp-theme-directive-dropdown--warning.fura-collapse[open] {
+    background-color: var(--color-warning-bg, color-mix(in srgb, var(--fura-warning) 10%, var(--fura-surface)));
   }
 
   .chirp-theme-directive-dropdown--danger {
-    border-inline-start-color: var(--color-error, var(--chirpui-danger, #ef4444));
+    border-inline-start-color: var(--color-error, var(--fura-danger, #ef4444));
   }
 
-  .chirp-theme-directive-dropdown--danger .chirpui-collapse__trigger {
-    color: var(--color-error-text, var(--chirpui-text));
+  .chirp-theme-directive-dropdown--danger .fura-collapse__trigger {
+    color: var(--color-error-text, var(--fura-text));
   }
 
   .chirp-theme-directive-dropdown--danger .chirp-theme-directive-dropdown__icon {
-    color: var(--color-error, var(--chirpui-danger));
-    background: color-mix(in srgb, var(--color-error, var(--chirpui-danger)) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-error, var(--chirpui-danger)) 22%, transparent);
+    color: var(--color-error, var(--fura-danger));
+    background: color-mix(in srgb, var(--color-error, var(--fura-danger)) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-error, var(--fura-danger)) 22%, transparent);
   }
 
   .chirp-theme-directive-dropdown--danger .chirp-theme-directive-dropdown__badge {
-    background-color: var(--color-error, var(--chirpui-danger));
+    background-color: var(--color-error, var(--fura-danger));
   }
 
-  .chirp-theme-directive-dropdown--danger.chirpui-collapse[open] {
-    background-color: var(--color-error-bg, color-mix(in srgb, var(--chirpui-danger) 8%, var(--chirpui-surface)));
+  .chirp-theme-directive-dropdown--danger.fura-collapse[open] {
+    background-color: var(--color-error-bg, color-mix(in srgb, var(--fura-danger) 8%, var(--fura-surface)));
   }
 
   .chirp-theme-directive-dropdown--info {
-    border-inline-start-color: var(--color-info, var(--chirpui-info, var(--chirpui-accent)));
+    border-inline-start-color: var(--color-info, var(--fura-info, var(--fura-accent)));
   }
 
-  .chirp-theme-directive-dropdown--info .chirpui-collapse__trigger {
-    color: var(--color-info-text, var(--chirpui-text));
+  .chirp-theme-directive-dropdown--info .fura-collapse__trigger {
+    color: var(--color-info-text, var(--fura-text));
   }
 
   .chirp-theme-directive-dropdown--info .chirp-theme-directive-dropdown__icon {
-    color: var(--color-info, var(--chirpui-info, var(--chirpui-accent)));
-    background: color-mix(in srgb, var(--color-info, var(--chirpui-info, var(--chirpui-accent))) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-info, var(--chirpui-info, var(--chirpui-accent))) 22%, transparent);
+    color: var(--color-info, var(--fura-info, var(--fura-accent)));
+    background: color-mix(in srgb, var(--color-info, var(--fura-info, var(--fura-accent))) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-info, var(--fura-info, var(--fura-accent))) 22%, transparent);
   }
 
   .chirp-theme-directive-dropdown--info .chirp-theme-directive-dropdown__badge {
-    background-color: var(--color-info, var(--chirpui-info, var(--chirpui-accent)));
+    background-color: var(--color-info, var(--fura-info, var(--fura-accent)));
   }
 
-  .chirp-theme-directive-dropdown--info.chirpui-collapse[open] {
-    background-color: var(--color-info-bg, color-mix(in srgb, var(--chirpui-accent) 8%, var(--chirpui-surface)));
+  .chirp-theme-directive-dropdown--info.fura-collapse[open] {
+    background-color: var(--color-info-bg, color-mix(in srgb, var(--fura-accent) 8%, var(--fura-surface)));
   }
 
   /*
@@ -474,8 +474,8 @@
     width: var(--step-line-width);
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--color-primary, var(--chirpui-accent)) 55%, var(--chirpui-border)) 0%,
-      var(--color-border, var(--chirpui-border)) 100%
+      color-mix(in srgb, var(--color-primary, var(--fura-accent)) 55%, var(--fura-border)) 0%,
+      var(--color-border, var(--fura-border)) 100%
     );
     transform: translateX(-50%);
     opacity: 0.65;
@@ -496,9 +496,9 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-full, 999px);
-    border: 2px solid var(--color-primary, var(--chirpui-accent));
-    background: var(--color-bg-primary, var(--chirpui-surface));
-    color: var(--color-primary, var(--chirpui-accent));
+    border: 2px solid var(--color-primary, var(--fura-accent));
+    background: var(--color-bg-primary, var(--fura-surface));
+    color: var(--color-primary, var(--fura-accent));
     font-weight: var(--weight-bold, 700);
     font-size: var(--text-sm, 0.875rem);
     text-decoration: none;
@@ -510,28 +510,28 @@
   }
 
   .chirp-theme-directive-steps .step-marker:hover {
-    background: var(--color-primary, var(--chirpui-accent));
-    color: var(--chirpui-on-accent, #fff);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary, var(--chirpui-accent)) 16%, transparent);
+    background: var(--color-primary, var(--fura-accent));
+    color: var(--fura-on-accent, #fff);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary, var(--fura-accent)) 16%, transparent);
   }
 
   .chirp-theme-directive-steps__step.step-optional > .step-marker {
     border-style: dashed;
-    border-color: var(--color-text-muted, var(--chirpui-text-muted));
-    color: var(--color-text-muted, var(--chirpui-text-muted));
+    border-color: var(--color-text-muted, var(--fura-text-muted));
+    color: var(--color-text-muted, var(--fura-text-muted));
   }
 
   .chirp-theme-directive-steps__step .step-title {
     margin: 0 0 var(--space-2, 0.5rem);
     font-size: var(--text-lg, 1.125rem);
     font-weight: var(--weight-bold, 700);
-    color: var(--color-text-primary, var(--chirpui-text));
+    color: var(--color-text-primary, var(--fura-text));
     letter-spacing: -0.01em;
   }
 
   .chirp-theme-directive-steps__step .step-description {
     margin: 0 0 var(--space-3, 0.75rem);
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    color: var(--color-text-secondary, var(--fura-text-muted));
     line-height: 1.55;
   }
 
@@ -550,14 +550,14 @@
     font-weight: var(--weight-medium, 500);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--color-warning, var(--chirpui-warning));
-    background: color-mix(in srgb, var(--color-warning, var(--chirpui-warning)) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning, var(--chirpui-warning)) 28%, transparent);
+    color: var(--color-warning, var(--fura-warning));
+    background: color-mix(in srgb, var(--color-warning, var(--fura-warning)) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning, var(--fura-warning)) 28%, transparent);
   }
 
   .chirp-theme-directive-steps__step .step-duration {
     font-size: var(--text-xs, 0.75rem);
-    color: var(--color-text-muted, var(--chirpui-text-muted));
+    color: var(--color-text-muted, var(--fura-text-muted));
   }
 
   /*
@@ -566,9 +566,9 @@
   .chirp-theme-directive-figure.figure {
     margin-block: var(--space-6, 1.5rem);
     padding: var(--space-3, 0.75rem);
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+    border: 1px solid var(--color-border-light, var(--fura-border));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
     box-shadow: var(--fura-effect-card-shadow, none);
   }
 
@@ -577,13 +577,13 @@
     display: block;
     max-width: 100%;
     height: auto;
-    border-radius: var(--radius-md, var(--chirpui-radius-md, 0.5rem));
+    border-radius: var(--radius-md, var(--fura-radius-md, 0.5rem));
   }
 
   .chirp-theme-directive-figure .figure__caption {
     margin-top: var(--space-3, 0.75rem);
     font-size: var(--text-sm, 0.875rem);
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    color: var(--color-text-secondary, var(--fura-text-muted));
     text-align: center;
     line-height: 1.45;
   }
@@ -591,33 +591,33 @@
   @media (prefers-reduced-motion: reduce) {
     .chirp-theme-directive-tabs .fura-tab,
     .chirp-theme-directive-dropdown__chevron,
-    .chirp-theme-directive-dropdown .chirpui-collapse__content,
+    .chirp-theme-directive-dropdown .fura-collapse__content,
     .chirp-theme-directive-glossary__chevron,
-    .chirp-theme-directive-card.chirpui-card,
-    .chirp-theme-directive-card.chirpui-resource-card,
+    .chirp-theme-directive-card.fura-card,
+    .chirp-theme-directive-card.fura-resource-card,
     .chirp-theme-directive-steps .step-marker {
       transition: none;
       animation: none;
     }
 
-    .chirp-theme-directive-card.chirpui-card--link:hover,
-    .chirp-theme-directive-card.chirpui-resource-card:hover,
-    a.chirp-theme-directive-card.chirpui-card--link:hover {
+    .chirp-theme-directive-card.fura-card--link:hover,
+    .chirp-theme-directive-card.fura-resource-card:hover,
+    a.chirp-theme-directive-card.fura-card--link:hover {
       transform: none;
     }
   }
 
   @media (max-width: 640px) {
-    .chirp-theme-directive-dropdown.chirpui-collapse {
+    .chirp-theme-directive-dropdown.fura-collapse {
       padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
       margin: var(--space-4, 1rem) 0;
     }
 
-    .chirp-theme-directive-dropdown .chirpui-collapse__trigger {
+    .chirp-theme-directive-dropdown .fura-collapse__trigger {
       font-size: var(--text-sm, 0.875rem);
     }
 
-    .chirp-theme-directive-dropdown .chirpui-collapse__content {
+    .chirp-theme-directive-dropdown .fura-collapse__content {
       margin-top: var(--space-3, 0.75rem);
       padding-top: var(--space-3, 0.75rem);
     }
@@ -627,15 +627,15 @@
   .chirp-theme-docs-layout__content .rosettes {
     position: relative;
     margin-block: var(--space-6, 1.5rem);
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
+    border: 1px solid var(--color-border-light, var(--fura-border));
     border-radius: var(--radius-2xl, 1rem);
-    background-color: var(--color-bg-code, var(--chirpui-code-bg));
-    box-shadow: var(--fura-effect-code-wrapper-shadow, var(--elevation-card, var(--chirpui-shadow-sm)));
+    background-color: var(--color-bg-code, var(--fura-code-bg));
+    box-shadow: var(--fura-effect-code-wrapper-shadow, var(--elevation-card, var(--fura-shadow-sm)));
     overflow: visible;
   }
 
   [data-theme="dark"] .chirp-theme-docs-layout__content .rosettes {
-    border-color: var(--color-border-light, var(--chirpui-border));
+    border-color: var(--color-border-light, var(--fura-border));
   }
 
   .chirp-theme-docs-layout__content .rosettes > pre {
@@ -711,25 +711,25 @@
   /*
    * Admonitions — lagoon callout surfaces
    */
-  .chirp-theme-directive-admonition.chirpui-callout {
+  .chirp-theme-directive-admonition.fura-callout {
     margin-block: var(--space-6, 1.5rem);
     padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
+    border: 1px solid var(--color-border-light, var(--fura-border));
     border-inline-start-width: 4px;
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
     box-shadow: var(--fura-effect-card-shadow, none);
   }
 
-  .chirp-theme-directive-admonition .chirpui-callout__title {
+  .chirp-theme-directive-admonition .fura-callout__title {
     font-weight: var(--weight-semibold, 600);
     letter-spacing: -0.01em;
   }
 
-  .chirp-theme-directive-admonition .chirpui-callout__body > :first-child {
+  .chirp-theme-directive-admonition .fura-callout__body > :first-child {
     margin-top: 0;
   }
 
-  .chirp-theme-directive-admonition .chirpui-callout__body > :last-child {
+  .chirp-theme-directive-admonition .fura-callout__body > :last-child {
     margin-bottom: 0;
   }
 
@@ -737,31 +737,31 @@
   .chirp-theme-directive-admonition--info,
   .chirp-theme-directive-admonition--important,
   .chirp-theme-directive-admonition--seealso {
-    border-inline-start-color: var(--color-info, var(--chirpui-info, var(--chirpui-accent)));
-    background: color-mix(in srgb, var(--color-info, var(--chirpui-accent)) 8%, var(--chirpui-surface));
+    border-inline-start-color: var(--color-info, var(--fura-info, var(--fura-accent)));
+    background: color-mix(in srgb, var(--color-info, var(--fura-accent)) 8%, var(--fura-surface));
   }
 
   .chirp-theme-directive-admonition--tip,
   .chirp-theme-directive-admonition--success {
-    border-inline-start-color: var(--color-success, var(--chirpui-success));
-    background: color-mix(in srgb, var(--color-success, var(--chirpui-success)) 8%, var(--chirpui-surface));
+    border-inline-start-color: var(--color-success, var(--fura-success));
+    background: color-mix(in srgb, var(--color-success, var(--fura-success)) 8%, var(--fura-surface));
   }
 
   .chirp-theme-directive-admonition--example {
-    border-inline-start-color: var(--color-border-strong, var(--chirpui-border));
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+    border-inline-start-color: var(--color-border-strong, var(--fura-border));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
   }
 
   .chirp-theme-directive-admonition--warning,
   .chirp-theme-directive-admonition--caution {
-    border-inline-start-color: var(--color-warning, var(--chirpui-warning));
-    background: color-mix(in srgb, var(--color-warning, var(--chirpui-warning)) 10%, var(--chirpui-surface));
+    border-inline-start-color: var(--color-warning, var(--fura-warning));
+    background: color-mix(in srgb, var(--color-warning, var(--fura-warning)) 10%, var(--fura-surface));
   }
 
   .chirp-theme-directive-admonition--danger,
   .chirp-theme-directive-admonition--error {
-    border-inline-start-color: var(--color-error, var(--chirpui-danger));
-    background: color-mix(in srgb, var(--color-error, var(--chirpui-danger)) 8%, var(--chirpui-surface));
+    border-inline-start-color: var(--color-error, var(--fura-danger));
+    background: color-mix(in srgb, var(--color-error, var(--fura-danger)) 8%, var(--fura-surface));
   }
 
   /*
@@ -771,12 +771,12 @@
     margin-block: var(--space-6, 1.5rem);
   }
 
-  .chirp-theme-directive-card.chirpui-card,
-  .chirp-theme-directive-card.chirpui-resource-card {
+  .chirp-theme-directive-card.fura-card,
+  .chirp-theme-directive-card.fura-resource-card {
     block-size: 100%;
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
-    background: var(--color-bg-primary, var(--chirpui-surface));
+    border: 1px solid var(--color-border-light, var(--fura-border));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
+    background: var(--color-bg-primary, var(--fura-surface));
     box-shadow: var(--fura-effect-card-shadow, none);
     transition:
       border-color 0.15s ease,
@@ -784,19 +784,19 @@
       transform 0.2s ease;
   }
 
-  .chirp-theme-directive-card.chirpui-card--link:hover,
-  .chirp-theme-directive-card.chirpui-resource-card:hover,
-  a.chirp-theme-directive-card.chirpui-card--link:hover {
-    border-color: color-mix(in srgb, var(--color-primary, var(--chirpui-accent)) 35%, var(--chirpui-border));
+  .chirp-theme-directive-card.fura-card--link:hover,
+  .chirp-theme-directive-card.fura-resource-card:hover,
+  a.chirp-theme-directive-card.fura-card--link:hover {
+    border-color: color-mix(in srgb, var(--color-primary, var(--fura-accent)) 35%, var(--fura-border));
     box-shadow: var(
       --fura-effect-card-hover-shadow,
-      0 2px 8px color-mix(in srgb, var(--chirpui-text) 8%, transparent)
+      0 2px 8px color-mix(in srgb, var(--fura-text) 8%, transparent)
     );
     transform: translateY(-1px);
   }
 
-  .chirp-theme-directive-card .chirpui-card__icon {
-    color: var(--color-primary, var(--chirpui-accent));
+  .chirp-theme-directive-card .fura-card__icon {
+    color: var(--color-primary, var(--fura-accent));
   }
 
   .chirp-theme-directive-cards--children {
@@ -809,37 +809,37 @@
     color: inherit;
   }
 
-  .chirp-theme-directive-card--child .chirpui-card__title {
+  .chirp-theme-directive-card--child .fura-card__title {
     font-weight: var(--weight-semibold, 600);
     letter-spacing: -0.01em;
   }
 
-  .chirp-theme-directive-card--child .chirpui-card__body {
+  .chirp-theme-directive-card--child .fura-card__body {
     padding-top: var(--space-2, 0.5rem);
   }
 
   .chirp-theme-directive-card--page {
-    border-inline-start: 3px solid var(--color-primary, var(--chirpui-accent));
+    border-inline-start: 3px solid var(--color-primary, var(--fura-accent));
   }
 
   .chirp-theme-directive-card--section {
-    border-inline-start: 3px solid var(--color-accent, var(--chirpui-accent-secondary));
+    border-inline-start: 3px solid var(--color-accent, var(--fura-accent-secondary));
   }
 
   /*
    * Related links — compact callout list
    */
-  .chirp-theme-directive-related.chirpui-callout {
+  .chirp-theme-directive-related.fura-callout {
     margin-block: var(--space-6, 1.5rem);
     padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
-    border-inline-start: 4px solid var(--color-primary, var(--chirpui-accent));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+    border: 1px solid var(--color-border-light, var(--fura-border));
+    border-inline-start: 4px solid var(--color-primary, var(--fura-accent));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
     box-shadow: var(--fura-effect-card-shadow, none);
   }
 
-  .chirp-theme-directive-related .chirpui-callout__title {
+  .chirp-theme-directive-related .fura-callout__title {
     font-weight: var(--weight-semibold, 600);
     letter-spacing: -0.01em;
   }
@@ -858,47 +858,47 @@
     gap: var(--space-2, 0.5rem);
     font-weight: var(--weight-medium, 500);
     text-decoration: none;
-    color: var(--color-text-link, var(--chirpui-accent));
+    color: var(--color-text-link, var(--fura-accent));
   }
 
   .chirp-theme-directive-related__links a::before {
     content: "→";
-    color: var(--color-text-muted, var(--chirpui-text-muted));
+    color: var(--color-text-muted, var(--fura-text-muted));
   }
 
   .chirp-theme-directive-related__links a:hover {
-    color: var(--color-text-link-hover, var(--chirpui-accent-hover));
+    color: var(--color-text-link-hover, var(--fura-accent-hover));
   }
 
   /*
    * Glossary — description list and collapsible variant
    */
   .chirp-theme-directive-glossary,
-  .chirp-theme-directive-glossary.chirpui-description-list {
+  .chirp-theme-directive-glossary.fura-description-list {
     margin-block: var(--space-6, 1.5rem);
     padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
-    border: 1px solid var(--color-border, var(--chirpui-border));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg));
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+    border: 1px solid var(--color-border, var(--fura-border));
+    border-radius: var(--radius-lg, var(--fura-radius-lg));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
     box-shadow: var(--fura-effect-card-shadow, none);
   }
 
   .chirp-theme-directive-glossary__list dt,
-  .chirp-theme-directive-glossary .chirpui-description-list__term {
+  .chirp-theme-directive-glossary .fura-description-list__term {
     font-weight: var(--weight-semibold, 600);
-    color: var(--color-text-primary, var(--chirpui-text));
+    color: var(--color-text-primary, var(--fura-text));
   }
 
   .chirp-theme-directive-glossary__list dd,
-  .chirp-theme-directive-glossary .chirpui-description-list__detail {
+  .chirp-theme-directive-glossary .fura-description-list__detail {
     margin-bottom: var(--space-3, 0.75rem);
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    color: var(--color-text-secondary, var(--fura-text-muted));
     line-height: 1.55;
   }
 
   .chirp-theme-directive-glossary--collapsed {
     padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
-    border-inline-start: 4px solid var(--color-primary, var(--chirpui-accent));
+    border-inline-start: 4px solid var(--color-primary, var(--fura-accent));
   }
 
   .chirp-theme-directive-glossary__summary {
@@ -928,9 +928,9 @@
     width: 1.625rem;
     height: 1.625rem;
     border-radius: var(--radius-full, 999px);
-    border: 1px solid var(--color-border-light, var(--chirpui-border-subtle, var(--chirpui-border)));
-    background: var(--color-bg-primary, var(--chirpui-surface));
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    border: 1px solid var(--color-border-light, var(--fura-border-subtle, var(--fura-border)));
+    background: var(--color-bg-primary, var(--fura-surface));
+    color: var(--color-text-secondary, var(--fura-text-muted));
     font-size: 1.125rem;
     font-weight: var(--weight-semibold, 600);
     line-height: 1;
@@ -943,15 +943,15 @@
 
   .chirp-theme-directive-glossary--collapsed[open] .chirp-theme-directive-glossary__chevron {
     transform: rotate(90deg);
-    border-color: color-mix(in srgb, var(--color-primary, var(--chirpui-accent)) 35%, var(--chirpui-border));
-    background: color-mix(in srgb, var(--color-primary, var(--chirpui-accent)) 10%, var(--chirpui-surface));
-    color: var(--color-primary, var(--chirpui-accent));
+    border-color: color-mix(in srgb, var(--color-primary, var(--fura-accent)) 35%, var(--fura-border));
+    background: color-mix(in srgb, var(--color-primary, var(--fura-accent)) 10%, var(--fura-surface));
+    color: var(--color-primary, var(--fura-accent));
   }
 
   .chirp-theme-directive-glossary__content {
     margin-top: var(--space-4, 1rem);
     padding-top: var(--space-4, 1rem);
-    border-top: 1px solid var(--color-border, var(--chirpui-border));
+    border-top: 1px solid var(--color-border, var(--fura-border));
   }
 
   .chirp-theme-directive-glossary__tags {
@@ -966,13 +966,13 @@
     padding: 0.125rem 0.5rem;
     border-radius: var(--radius-full, 999px);
     font-size: var(--text-xs, 0.75rem);
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
-    background: var(--color-bg-primary, var(--chirpui-surface));
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
+    color: var(--color-text-secondary, var(--fura-text-muted));
+    background: var(--color-bg-primary, var(--fura-surface));
+    border: 1px solid var(--color-border-light, var(--fura-border));
   }
 
   .chirp-theme-glossary-term {
-    border-bottom: 1px dotted var(--color-primary, var(--chirpui-accent));
+    border-bottom: 1px dotted var(--color-primary, var(--fura-accent));
     text-decoration: none;
     cursor: help;
   }
@@ -982,10 +982,10 @@
    */
   .chirp-theme-directive-embed {
     margin-block: var(--space-6, 1.5rem);
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg));
+    border-radius: var(--radius-lg, var(--fura-radius-lg));
     overflow: hidden;
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+    border: 1px solid var(--color-border-light, var(--fura-border));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
     box-shadow: var(--fura-effect-card-shadow, none);
   }
 
@@ -1017,39 +1017,39 @@
     margin: 0 0 var(--space-2, 0.5rem);
     font-size: var(--text-sm, 0.875rem);
     font-weight: var(--weight-semibold, 600);
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    color: var(--color-text-secondary, var(--fura-text-muted));
   }
 
-  .chirp-theme-directive-table.chirpui-table {
+  .chirp-theme-directive-table.fura-table {
     width: 100%;
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
+    border: 1px solid var(--color-border-light, var(--fura-border));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
     border-collapse: separate;
     border-spacing: 0;
     overflow: hidden;
-    background: var(--color-bg-primary, var(--chirpui-surface));
+    background: var(--color-bg-primary, var(--fura-surface));
   }
 
-  .chirp-theme-directive-table .chirpui-table__head .chirpui-table__th {
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+  .chirp-theme-directive-table .fura-table__head .fura-table__th {
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
     font-weight: var(--weight-semibold, 600);
-    color: var(--color-text-primary, var(--chirpui-text));
-    border-bottom: 1px solid var(--color-border, var(--chirpui-border));
+    color: var(--color-text-primary, var(--fura-text));
+    border-bottom: 1px solid var(--color-border, var(--fura-border));
   }
 
-  .chirp-theme-directive-table .chirpui-table__th,
-  .chirp-theme-directive-table .chirpui-table__td {
+  .chirp-theme-directive-table .fura-table__th,
+  .chirp-theme-directive-table .fura-table__td {
     padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
-    border-bottom: 1px solid var(--color-border-light, var(--chirpui-border-subtle, var(--chirpui-border)));
+    border-bottom: 1px solid var(--color-border-light, var(--fura-border-subtle, var(--fura-border)));
     vertical-align: top;
   }
 
-  .chirp-theme-directive-table .chirpui-table__row:last-child .chirpui-table__td {
+  .chirp-theme-directive-table .fura-table__row:last-child .fura-table__td {
     border-bottom: none;
   }
 
   .chirp-theme-directive-table .table-empty {
-    color: var(--color-text-muted, var(--chirpui-text-muted));
+    color: var(--color-text-muted, var(--fura-text-muted));
   }
 
   /*
@@ -1058,10 +1058,10 @@
   .chirp-theme-directive-version.version-directive {
     margin-block: var(--space-6, 1.5rem);
     padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
+    border: 1px solid var(--color-border-light, var(--fura-border));
     border-inline-start-width: 4px;
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
     box-shadow: var(--fura-effect-card-shadow, none);
     animation: none;
     overflow: visible;
@@ -1076,18 +1076,18 @@
   }
 
   .chirp-theme-directive-version--since {
-    border-inline-start-color: var(--color-success, var(--chirpui-success));
-    background: color-mix(in srgb, var(--color-success, var(--chirpui-success)) 8%, var(--chirpui-surface));
+    border-inline-start-color: var(--color-success, var(--fura-success));
+    background: color-mix(in srgb, var(--color-success, var(--fura-success)) 8%, var(--fura-surface));
   }
 
   .chirp-theme-directive-version--deprecated {
-    border-inline-start-color: var(--color-warning, var(--chirpui-warning));
-    background: color-mix(in srgb, var(--color-warning, var(--chirpui-warning)) 10%, var(--chirpui-surface));
+    border-inline-start-color: var(--color-warning, var(--fura-warning));
+    background: color-mix(in srgb, var(--color-warning, var(--fura-warning)) 10%, var(--fura-surface));
   }
 
   .chirp-theme-directive-version--changed {
-    border-inline-start-color: var(--color-info, var(--chirpui-info, var(--chirpui-accent)));
-    background: color-mix(in srgb, var(--color-info, var(--chirpui-accent)) 8%, var(--chirpui-surface));
+    border-inline-start-color: var(--color-info, var(--fura-info, var(--fura-accent)));
+    background: color-mix(in srgb, var(--color-info, var(--fura-accent)) 8%, var(--fura-surface));
   }
 
   .chirp-theme-directive-version .version-badge {
@@ -1113,9 +1113,9 @@
   .chirp-theme-directive-figure--code {
     margin-block: var(--space-6, 1.5rem);
     padding: var(--space-3, 0.75rem);
-    border: 1px solid var(--color-border-light, var(--chirpui-border));
-    border-radius: var(--radius-lg, var(--chirpui-radius-lg, 0.75rem));
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+    border: 1px solid var(--color-border-light, var(--fura-border));
+    border-radius: var(--radius-lg, var(--fura-radius-lg, 0.75rem));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
     box-shadow: var(--fura-effect-card-shadow, none);
   }
 
@@ -1134,24 +1134,24 @@
   .chirp-theme-directive-figure--code > figcaption {
     margin-bottom: var(--space-2, 0.5rem);
     font-size: var(--text-sm, 0.875rem);
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+    color: var(--color-text-secondary, var(--fura-text-muted));
   }
 
   .chirp-theme-directive-dropdown--minimal {
     border: none;
-    border-inline-start: 3px solid var(--color-border, var(--chirpui-border));
+    border-inline-start: 3px solid var(--color-border, var(--fura-border));
     background-color: transparent;
     padding-inline-start: var(--space-4, 1rem);
     box-shadow: none;
   }
 
   .chirp-theme-directive-dropdown--minimal:hover,
-  .chirp-theme-directive-dropdown--minimal.chirpui-collapse[open] {
+  .chirp-theme-directive-dropdown--minimal.fura-collapse[open] {
     box-shadow: none;
   }
 
-  .chirp-theme-directive-dropdown--minimal.chirpui-collapse[open] {
-    background-color: var(--color-bg-secondary, var(--chirpui-surface-subtle));
+  .chirp-theme-directive-dropdown--minimal.fura-collapse[open] {
+    background-color: var(--color-bg-secondary, var(--fura-surface-subtle));
   }
 
   .chirp-theme-directive-dropdown--minimal .chirp-theme-directive-dropdown__icon {

@@ -555,14 +555,6 @@ class DocsApp:
             workers=_server_workers(),
         )
         app = App(app_config)
-        if self.theme.legacy_chirp_ui:
-            from chirp.ext.chirp_ui import use_chirp_ui
-
-            # Local author pages prime the validation snapshot during startup. Federated
-            # sites can exercise the same shell on /search without opening a remote catalog.
-            local_author = self._is_author_mode() and not self.catalog._remote_mount_ids()
-            use_chirp_ui(app, alpine_probe_path=None if local_author else "/search")
-        app.template_global("fura_legacy_chirp_ui")(lambda: self.theme.legacy_chirp_ui)
         if self.preview_environment is not None:
             preview_security = (
                 PreviewGrantSecurityMiddleware(self.preview_grant_runtime)
@@ -651,6 +643,10 @@ class DocsApp:
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
         app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)
+        if self._is_author_mode() and not self.catalog._remote_mount_ids():
+            # Warm local diagnostics during contract checks, once Kida is ready.
+            # A federated catalog must stay descriptor-only during startup.
+            app.register_contract_check(lambda _snapshot, _result: self.validation.snapshot())
         self._register_routes(app)
         # Chirp 0.11 releases its condition lock while the freeze owner runs
         # contract probes. Keep those requests descriptor-only until freeze

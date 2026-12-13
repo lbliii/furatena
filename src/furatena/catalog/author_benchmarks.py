@@ -46,7 +46,6 @@ AUTHOR_RUNTIME_OPERATIONS = (
 _DEPENDENCIES = (
     "furatena",
     "bengal-chirp",
-    "chirp-ui",
     "kida-templates",
     "milo-cli",
     "patitas",

@@ -74,7 +74,7 @@ class TestDirectiveTranslation:
         assert '<a href="/docs/tea/?a=1&amp;b=2"' in grid
         assert "Tea &lt;&amp;&gt; sugar" in grid and "Read &amp; compare" in grid
         assert "<em>Two sugars</em>" in grid
-        assert "chirpui-grid--cols-2" in grid and "custom-grid" in grid
+        assert "fura-grid--cols-2" in grid and "custom-grid" in grid
         assert "custom-card" in grid
 
     def test_code_tabs_variant(self) -> None:
@@ -271,7 +271,7 @@ class TestDirectiveTranslation:
         assert "Title=&quot;Uv&quot;" not in html
         assert ">pip<" in html or ">pip\n" in html
 
-    def test_dropdown_uses_chirpui_collapse_with_theme_skin(self) -> None:
+    def test_dropdown_uses_fura_collapse_with_theme_skin(self) -> None:
         html = render_directive(
             "accordion",
             title="More",
@@ -283,7 +283,7 @@ class TestDirectiveTranslation:
             icon="",
             extra_class="",
         )
-        assert "chirpui-collapse" in html
+        assert "fura-collapse" in html
         assert "chirp-theme-directive-dropdown" in html
         assert "chirp-theme-directive-dropdown--info" in html
         assert "chirp-theme-directive-dropdown__description" in html

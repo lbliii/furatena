@@ -19,11 +19,11 @@
     background:
       linear-gradient(
         180deg,
-        color-mix(in srgb, var(--chirpui-surface) 92%, transparent),
+        color-mix(in srgb, var(--fura-surface) 92%, transparent),
         transparent 28rem
       ),
-      var(--chirpui-bg);
-    color: var(--chirpui-text);
+      var(--fura-bg);
+    color: var(--fura-text);
   }
 
   /* Catalog shell uses #main.fura-main, not .chirp-theme-shell__main. Zero the
@@ -38,15 +38,15 @@
     background:
       radial-gradient(
         circle at 14% -6%,
-        color-mix(in srgb, var(--chirpui-accent) 9%, transparent),
+        color-mix(in srgb, var(--fura-accent) 9%, transparent),
         transparent 40%
       ),
       radial-gradient(
         circle at 92% 4%,
-        color-mix(in srgb, var(--chirpui-accent-secondary) 6%, transparent),
+        color-mix(in srgb, var(--fura-accent-secondary) 6%, transparent),
         transparent 34%
       ),
-      var(--chirpui-bg);
+      var(--fura-bg);
   }
 
   @media (prefers-color-scheme: light) {
@@ -54,15 +54,15 @@
       background:
         radial-gradient(
           circle at 14% -6%,
-          color-mix(in srgb, var(--chirpui-accent) 9%, transparent),
+          color-mix(in srgb, var(--fura-accent) 9%, transparent),
           transparent 40%
         ),
         radial-gradient(
           circle at 92% 4%,
-          color-mix(in srgb, var(--chirpui-accent-secondary) 6%, transparent),
+          color-mix(in srgb, var(--fura-accent-secondary) 6%, transparent),
           transparent 34%
         ),
-        var(--chirpui-bg);
+        var(--fura-bg);
     }
   }
 
@@ -75,7 +75,7 @@
     display: flex;
     flex-direction: column;
     gap: 0;
-    font-size: var(--chirpui-font-base);
+    font-size: var(--fura-font-base);
   }
 
   .fura-main > #page-root > .chirp-theme-docs-layout,
@@ -106,8 +106,8 @@
     z-index: 2;
   }
 
-  .chirp-theme-doc-catalog-rail .chirpui-filter-rail,
-  .chirp-theme-doc-catalog-rail .chirpui-filter-rail__list {
+  .chirp-theme-doc-catalog-rail .fura-filter-rail,
+  .chirp-theme-doc-catalog-rail .fura-filter-rail__list {
     inline-size: 100%;
     max-inline-size: 100%;
   }
@@ -149,9 +149,9 @@
     inset-block-start: 1rem;
     z-index: 10000;
     padding: 0.5rem 0.75rem;
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
-    background: var(--chirpui-accent);
-    color: var(--chirpui-accent-fg, #fff);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    background: var(--fura-accent);
+    color: var(--fura-accent-fg, #fff);
     text-decoration: none;
     transform: translateY(-200%);
     transition: transform 0.15s ease;
@@ -178,7 +178,7 @@
     inset-block-start: 0;
   }
 
-  body.fura-surface--app .chirp-theme-shell__header .chirpui-navbar {
+  body.fura-surface--app .chirp-theme-shell__header .fura-navbar {
     padding-block: 0;
   }
 
@@ -196,14 +196,14 @@
     display: block;
   }
 
-  .chirp-theme-shell__nav-dropdown > .chirpui-navbar-dropdown__trigger {
+  .chirp-theme-shell__nav-dropdown > .fura-navbar-dropdown__trigger {
     border: 0;
     background: transparent;
     font: inherit;
   }
 
   .search-modal__result-link.is-active {
-    background: color-mix(in srgb, var(--chirpui-accent) 12%, transparent);
+    background: color-mix(in srgb, var(--fura-accent) 12%, transparent);
   }
 
   .chirp-theme-shell__mobile-toggle {
@@ -213,10 +213,10 @@
     inline-size: 2.5rem;
     block-size: 2.5rem;
     padding: 0;
-    border: 1px solid var(--chirpui-border);
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
-    background: var(--chirpui-surface);
-    color: var(--chirpui-text);
+    border: 1px solid var(--fura-border);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    background: var(--fura-surface);
+    color: var(--fura-text);
     cursor: pointer;
   }
 
@@ -242,7 +242,7 @@
     position: absolute;
     inset: 0;
     border: 0;
-    background: color-mix(in srgb, var(--chirpui-shadow, #000) 42%, transparent);
+    background: color-mix(in srgb, var(--fura-shadow, #000) 42%, transparent);
     opacity: 0;
     transition: opacity 0.18s ease;
   }
@@ -260,9 +260,9 @@
     flex-direction: column;
     gap: 0;
     padding: 0.75rem;
-    background: var(--chirpui-surface);
-    border-inline-end: 1px solid var(--chirpui-border);
-    box-shadow: var(--chirpui-elevation-theme-lg);
+    background: var(--fura-surface);
+    border-inline-end: 1px solid var(--fura-border);
+    box-shadow: var(--fura-elevation-theme-lg);
     transform: translateX(-104%);
     transition: transform 0.2s ease;
     overflow: auto;
@@ -278,16 +278,16 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.35rem 0.25rem 0.75rem;
-    border-block-end: 1px solid var(--chirpui-border-subtle);
+    border-block-end: 1px solid var(--fura-border-subtle);
   }
 
   .chirp-theme-shell__mobile-title {
     margin: 0;
-    font-size: var(--chirpui-font-sm);
+    font-size: var(--fura-font-sm);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--chirpui-text-muted);
+    color: var(--fura-text-muted);
   }
 
   .chirp-theme-shell__mobile-close {
@@ -297,15 +297,15 @@
     inline-size: 2.25rem;
     block-size: 2.25rem;
     border: 0;
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
+    border-radius: var(--fura-radius-sm, 0.375rem);
     background: transparent;
-    color: var(--chirpui-text);
+    color: var(--fura-text);
     cursor: pointer;
   }
 
   .chirp-theme-shell__mobile-section {
     padding-block: 0.85rem;
-    border-block-end: 1px solid var(--chirpui-border-subtle);
+    border-block-end: 1px solid var(--fura-border-subtle);
   }
 
   .chirp-theme-shell__mobile-section:last-child {
@@ -315,11 +315,11 @@
   .chirp-theme-shell__mobile-section-label {
     margin: 0 0 0.5rem;
     padding-inline: 0.25rem;
-    font-size: var(--chirpui-font-xs);
+    font-size: var(--fura-font-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--chirpui-text-muted);
+    color: var(--fura-text-muted);
   }
 
   .chirp-theme-shell__mobile-links {
@@ -330,23 +330,23 @@
   .chirp-theme-shell__mobile-link {
     display: block;
     padding: 0.55rem 0.65rem;
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
-    color: var(--chirpui-text);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    color: var(--fura-text);
     text-decoration: none;
     font-weight: 600;
   }
 
   .chirp-theme-shell__mobile-link:hover,
   .chirp-theme-shell__mobile-link:focus-visible {
-    background: color-mix(in srgb, var(--chirpui-accent) 12%, transparent);
+    background: color-mix(in srgb, var(--fura-accent) 12%, transparent);
   }
 
   .chirp-theme-shell__mobile-link-desc {
     display: block;
     margin-top: 0.15rem;
-    font-size: var(--chirpui-font-sm);
+    font-size: var(--fura-font-sm);
     font-weight: 400;
-    color: var(--chirpui-text-muted);
+    color: var(--fura-text-muted);
   }
 
   @media (min-width: 768px) {

@@ -137,7 +137,7 @@ class GlossaryHandler:
 
 def _error(message: str) -> str:
     return (
-        f'<aside class="chirpui-callout chirpui-callout--warning">'
-        f'<div class="chirpui-callout__body">{escape(message)}</div>'
+        f'<aside class="fura-callout fura-callout--warning">'
+        f'<div class="fura-callout__body">{escape(message)}</div>'
         f"</aside>"
     )

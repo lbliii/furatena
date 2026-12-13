@@ -4,16 +4,16 @@
 {% block app_content %}
 <section class="chirp-theme-home" aria-label="Developer exports">
   <div class="chirp-theme-home__spine">
-    <section class="chirpui-hero chirpui-hero--page chirp-theme-home__hero">
-      <div class="chirpui-hero__inner">
-        <div class="chirpui-hero__eyebrow">{{ site_nav.develop.overview_kicker }}</div>
-        <h1 class="chirpui-hero__title">{{ site_nav.develop.overview_title }}</h1>
-        <p class="chirpui-hero__subtitle">{{ site_nav.develop.overview_blurb }}</p>
+    <section class="fura-hero fura-hero--page chirp-theme-home__hero">
+      <div class="fura-hero__inner">
+        <div class="fura-hero__eyebrow">{{ site_nav.develop.overview_kicker }}</div>
+        <h1 class="fura-hero__title">{{ site_nav.develop.overview_title }}</h1>
+        <p class="fura-hero__subtitle">{{ site_nav.develop.overview_blurb }}</p>
       </div>
     </section>
 
     <section class="chirp-theme-develop__grid" aria-label="Machine-readable exports">
-      <div class="chirpui-stack chirpui-stack--sm">
+      <div class="fura-stack fura-stack--sm">
         {% for export in develop_exports %}
         {{ shell_mega_item(export.preview_href, export.label, export.description, export.icon) }}
         {% end %}

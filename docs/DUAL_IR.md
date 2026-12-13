@@ -139,7 +139,7 @@ Directive handlers emit links only in HTML (glossary entries, child-cards, etc.)
 
 ### Kida fallback
 
-Views stay plain Kida (`{% extends %}`, `{% include %}`). chirp-ui macros are params-only `{% def %}` calls. We do not force `Page.mounted()` + app shell where the theme never wanted persistent chrome. Presentation IR analysis complements that model; it does not replace it.
+Views stay plain Kida (`{% extends %}`, `{% include %}`). Local component macros are params-only `{% def %}` calls. We do not force `Page.mounted()` + app shell where the theme never wanted persistent chrome. Presentation IR analysis complements that model; it does not replace it.
 
 ### Frozen catalog
 

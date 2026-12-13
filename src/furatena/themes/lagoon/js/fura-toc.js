@@ -424,7 +424,7 @@
 
   /**
    * If the jump target lives inside a collapsed accordion item
-   * (<details class="chirpui-accordion__item">), open every ancestor
+   * (<details class="fura-accordion__item">), open every ancestor
    * <details> so the symbol is actually visible after the scroll.
    * Used by the autodoc symbol rail (#160).
    */

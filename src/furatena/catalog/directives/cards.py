@@ -1,4 +1,4 @@
-"""Cards grid directives → chirp-ui card_link / card grid via Kida."""
+"""Cards grid directives → linked and static cards via Kida."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from patitas.directives.options import StyledOptions
 from patitas.nodes import Directive
 
 from furatena.catalog.directives import require_group_items
-from furatena.catalog.directives.html import GAP_CHIRPUI, render_inline_text, rewrite_href
+from furatena.catalog.directives.html import GRID_GAPS, render_inline_text, rewrite_href
 from furatena.catalog.directives.icons import render_icon_html
 from furatena.catalog.directives.kida_render import render_directive, trusted_renderer_html
 
@@ -83,7 +83,7 @@ class CardsHandler:
             render_directive(
                 "card_grid",
                 cols=card_columns(opts.columns),
-                gap=GAP_CHIRPUI.get(opts.gap, "md"),
+                gap=GRID_GAPS.get(opts.gap, "md"),
                 body=trusted_renderer_html(rendered_children),
                 extra_class=opts.class_ or "",
             )
@@ -153,6 +153,7 @@ class CardHandler:
             sb.append(
                 render_directive(
                     "card_static",
+                    badge_text=opts.badge,
                     title=title,
                     subtitle=subtitle,
                     icon_html=render_icon_html(opts.icon),

@@ -99,7 +99,7 @@ def _manifest(
             "render_modes": ["full", "fragment"],
             "slots": ["head", "scripts", "shell", "content"],
             "semantic_hooks": ["main", "page-root"],
-            "component_api": "chirp-ui@0.11",
+            "component_api": "local@1",
         }
     path = root / PRESENTATION_MANIFEST_NAME
     path.write_text(json.dumps(payload), encoding="utf-8")

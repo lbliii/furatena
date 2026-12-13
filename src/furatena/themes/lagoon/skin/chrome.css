@@ -1,16 +1,16 @@
 @layer docs.overrides {
   /*
-   * Page actions — chirp-ui Alpine popover anchored to the hero Actions button.
+   * Page actions — Furatena Alpine popover anchored to the hero Actions button.
    * Packaged chirp-theme styles target native [popover]; these position the
-   * chirpuiPopover panel beside the trigger.
+   * page actions panel beside the trigger.
    */
-  .chirp-theme-page-actions.chirpui-popover {
+  .chirp-theme-page-actions.fura-popover {
     display: inline-flex;
     justify-content: flex-end;
     position: relative;
   }
 
-  .chirp-theme-page-actions .chirpui-popover__panel.chirp-theme-page-actions__menu {
+  .chirp-theme-page-actions .fura-popover__panel.chirp-theme-page-actions__menu {
     position: absolute;
     inset: unset;
     left: auto;
@@ -31,16 +31,16 @@
     transition: none;
   }
 
-  .chirp-theme-page-actions[data-open="true"] .chirpui-popover__panel.chirp-theme-page-actions__menu {
+  .chirp-theme-page-actions[data-open="true"] .fura-popover__panel.chirp-theme-page-actions__menu {
     opacity: 1;
   }
 
-  .chirp-theme-page-actions[data-align-x="start"] .chirpui-popover__panel.chirp-theme-page-actions__menu {
+  .chirp-theme-page-actions[data-align-x="start"] .fura-popover__panel.chirp-theme-page-actions__menu {
     left: 0;
     right: auto;
   }
 
-  .chirp-theme-page-actions[data-align-y="top"] .chirpui-popover__panel.chirp-theme-page-actions__menu {
+  .chirp-theme-page-actions[data-align-y="top"] .fura-popover__panel.chirp-theme-page-actions__menu {
     top: auto;
     bottom: calc(100% + 0.5rem);
   }
@@ -105,8 +105,8 @@
     justify-content: center;
     width: 1.5rem;
     height: 1.5rem;
-    border-radius: var(--chirpui-radius-sm, 0.375rem);
-    color: var(--chirpui-text-muted);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    color: var(--fura-text-muted);
     opacity: 0;
     cursor: pointer;
     text-decoration: none !important;
@@ -142,8 +142,8 @@
   .chirp-theme-page__content .copy-link:hover,
   .chirp-theme-home__content .copy-link:hover {
     opacity: 1;
-    color: var(--chirpui-accent);
-    background: color-mix(in srgb, var(--chirpui-accent) 10%, transparent) !important;
+    color: var(--fura-accent);
+    background: color-mix(in srgb, var(--fura-accent) 10%, transparent) !important;
     transform: translateY(-50%) scale(1.05);
   }
 
@@ -152,7 +152,7 @@
   .chirp-theme-page__content .copy-link.copied,
   .chirp-theme-home__content .copy-link.copied {
     opacity: 1;
-    color: var(--chirpui-success, #16a34a);
+    color: var(--fura-success, #16a34a);
   }
 
   .chirp-theme-docs-layout__content .copy-link svg,
@@ -167,7 +167,7 @@
   .chirp-theme-track-section__body .copy-link:focus-visible,
   .chirp-theme-page__content .copy-link:focus-visible,
   .chirp-theme-home__content .copy-link:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--chirpui-accent) 45%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--fura-accent) 45%, transparent);
     outline-offset: 2px;
   }
 

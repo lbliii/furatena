@@ -17,7 +17,7 @@
   var ACTIVE_SELECTOR =
     '.chirp-theme-docs-nav__summary-link--active,' +
     '.chirp-theme-docs-nav [aria-current="page"],' +
-    '.chirp-theme-docs-nav__link.chirpui-sidebar__link--active';
+    '.chirp-theme-docs-nav__link.fura-sidebar__link--active';
 
   function resolveRoot(root) {
     if (root && root.nodeType === 1) {
@@ -27,8 +27,8 @@
   }
 
   function labelSidebarLandmark(root) {
-    var nav = root.querySelector('.chirp-theme-docs-nav.chirpui-sidebar') ||
-              root.querySelector('[data-chirp-theme-doc-nav="sections"] .chirpui-sidebar');
+    var nav = root.querySelector('.chirp-theme-docs-nav.fura-sidebar') ||
+              root.querySelector('[data-chirp-theme-doc-nav="sections"] .fura-sidebar');
     if (nav && !nav.getAttribute('aria-label')) {
       nav.setAttribute('aria-label', SIDEBAR_LABEL);
     }

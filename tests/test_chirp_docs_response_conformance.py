@@ -259,7 +259,7 @@ def test_boosted_oob_targets_exist_in_the_persistent_shell(docs_client: TestClie
     assert 'id="head_meta_oob"' in full
     assert 'id="error_meta_oob"' in full
     assert full.index('id="chirp-shell-actions"') > full.index('id="main"')
-    assert 'class="chirpui-card__header-content"' in full
+    assert 'class="fura-card__header-content"' in full
     assert 'event.key === "/"' in full
     for tag in re.findall(r"<[^>]*\shx-swap-oob[^>]*>", boosted):
         match = re.search(r'\sid="([^"]+)"', tag)

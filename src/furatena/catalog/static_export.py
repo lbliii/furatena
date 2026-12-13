@@ -528,11 +528,6 @@ def _copy_theme_assets(
             export_file=mount.export_file,
         )
         count += 1
-    if docs_app.theme.legacy_chirp_ui:
-        from chirp_ui import static_path
-
-        _copy_static_mount(static_path(), "/static", output_dir, written_paths, base_path)
-        count += 1
     return count
 
 
