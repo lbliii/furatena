@@ -1,0 +1,42 @@
+name: Portable Markdown
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: Cross-repository export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHON_GIL: "0"
+      FURA_WORKERS: "3"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: furatena
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: lbliii/patitas
+          ref: e4d4e69b16eaf020c2f349bd6dc7b5672c05e927
+          path: patitas
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14t"
+          enable-cache: false
+      - name: Exercise the candidate publisher against the reviewed stack
+        working-directory: patitas
+        run: uv run --python 3.14t --group dev python scripts/check_stack_exports.py --furatena ../furatena
