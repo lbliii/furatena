@@ -66,8 +66,9 @@ input = true
 {% end %}
 {% end %}
 
+{% block body_identity %}{% block host_identity %}{% end %}{% end %}
+
 {% block shell %}
-{% block host_identity %}{% end %}
 {% if pr_preview | default(false) %}
 <aside class="fura-pr-preview-banner" role="status" data-fura-pr-preview="{{ pr_preview.pull_request_number }}" data-fura-preview-sha="{{ pr_preview.head_sha }}">
   Reviewing <a href="{{ pr_preview.review_url }}">pull request #{{ pr_preview.pull_request_number }}</a>
