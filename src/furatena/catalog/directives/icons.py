@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from pathlib import Path
 
 from kida.template import Markup
 
-_ICONS_DIR = Path(__file__).resolve().parents[1] / "theme" / "assets" / "icons"
+from furatena.themes.furatena import ASSETS
+
+_ICONS_DIR = ASSETS / "icons"
 
 _RE_WIDTH_HEIGHT = re.compile(r'\s+(width|height)="[^"]*"')
 _RE_CLASS = re.compile(r'\s+class="[^"]*"')

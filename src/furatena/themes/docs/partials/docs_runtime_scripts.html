@@ -61,9 +61,12 @@
         const items = Array.from(sidebar.querySelectorAll("a[href],button:not([disabled])"))
           .filter(item => item.getClientRects().length);
         const last = items[items.length - 1];
-        if (last && (event.shiftKey ? event.target === toggle : event.target === last)) {
+        if (last && event.target === toggle) {
           event.preventDefault();
-          (event.shiftKey ? last : toggle).focus();
+          (event.shiftKey ? last : items[0]).focus();
+        } else if (last && event.target === (event.shiftKey ? items[0] : last)) {
+          event.preventDefault();
+          toggle.focus();
         }
         return;
       }

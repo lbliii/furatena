@@ -98,6 +98,7 @@ input = true
 {% block host_locale_fallback_banner %}{% end %}
 {% block host_version_fallback_notice %}{% end %}
 {% block host_edition_lifecycle_banner %}{% end %}
+{% block host_docs_mobile_nav %}{% end %}
 <div class="chirp-theme-docs-layout{{ ' chirp-theme-docs-layout--with-toc' if catalog_with_toc else '' }}{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('doc') }}">
   <div class="chirp-theme-docs-layout__main" id="page-content">
     <div class="chirp-theme-docs-layout__article-slot">
@@ -204,7 +205,6 @@ input = true
 {% end %}
 </div>
 
-{% block host_docs_mobile_nav %}{% end %}
 {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
 {% block host_gilded_footer %}{% end %}
 {% end %}
