@@ -45,8 +45,12 @@ def lint_directive_contracts(
     registry: DirectiveRegistryLike,
     *,
     source: str,
+    has_backlinks: bool | None = None,
 ) -> tuple[list[str], list[str]]:
     """Validate directive nesting against handler contracts."""
+    from furatena.catalog.directives.cards import card_columns
+    from furatena.catalog.directives.child_cards import ChildCardsOptions
+
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -69,6 +73,44 @@ def lint_directive_contracts(
                 handler = registry.get(block.name)
                 contract = getattr(handler, "contract", None) if handler is not None else None
                 line = _node_line(block)
+                if block.name == "related" and not block.children and has_backlinks is False:
+                    warnings.append(
+                        _message(
+                            source,
+                            line,
+                            "related has no incoming links. Link to this page or add an explicit list.",
+                        )
+                    )
+                if block.name == "child-cards" and isinstance(block.options, ChildCardsOptions):
+                    include = block.options.include
+                    if include not in {"all", "pages", "sections"}:
+                        warnings.append(
+                            _message(
+                                source,
+                                line,
+                                f"child-cards ignores :include: {include!r}. Use pages, sections or all.",
+                            )
+                        )
+                    fields = {part.strip() for part in block.options.fields.split(",")}
+                    if "title" not in fields or fields - {"title", "description", "icon"}:
+                        warnings.append(
+                            _message(
+                                source,
+                                line,
+                                f"child-cards :fields: {block.options.fields!r} must include title and can also include description and icon.",
+                            )
+                        )
+                if block.name in {"cards", "child-cards"}:
+                    columns = getattr(block.options, "columns", "auto")
+                    if columns != "auto" and card_columns(columns) != columns:
+                        warnings.append(
+                            _message(
+                                source,
+                                line,
+                                f"{block.name} columns {columns!r} is unsupported. "
+                                "Use auto, a positive integer, 1-2 or 1-2-3.",
+                            )
+                        )
                 if contract is not None:
                     parent_violation = contract.validate_parent(block.name, parent_name)
                     if parent_violation is not None:
@@ -112,6 +154,7 @@ def lint_page_ast(
     *,
     source: str,
     body: str = "",
+    has_backlinks: bool | None = None,
 ) -> tuple[list[str], list[str]]:
     """Run Patitas lint plus Furatena directive contract checks."""
     errors: list[str] = []
@@ -129,6 +172,7 @@ def lint_page_ast(
         document,
         registry,
         source=source,
+        has_backlinks=has_backlinks,
     )
     errors.extend(contract_errors)
     warnings.extend(contract_warnings)

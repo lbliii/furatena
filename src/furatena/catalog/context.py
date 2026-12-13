@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    pass
+    from furatena.catalog.models import DocNode
 
 
 @dataclass
@@ -22,6 +22,27 @@ class NodeStub:
     description: str
     weight: int
     page_type: str = "page"
+    section: bool = False
+    icon: str = ""
+    public: bool = True
+
+    @classmethod
+    def from_node(cls, node: DocNode) -> NodeStub:
+        from furatena.catalog.lifecycle import is_public_node
+
+        return cls(
+            node.slug,
+            node.url,
+            node.title,
+            node.description,
+            node.weight,
+            page_type=str(node.meta.get("type") or node.layout),
+            section=node.section_root
+            or node.meta.get("element_type") == "index"
+            or Path(node.source_path).name == "__init__.py",
+            icon=str(node.meta.get("icon") or ""),
+            public=is_public_node(node),
+        )
 
 
 @dataclass
@@ -60,21 +81,32 @@ def get_stub(slug: str) -> NodeStub | None:
     return ctx.stubs.get(slug.strip("/"))
 
 
-def child_stubs(parent_slug: str) -> list[NodeStub]:
+def select_children(parent_slug: str, stubs: Iterable[NodeStub], include: str) -> list[NodeStub]:
+    """Select public direct children in the same order on every surface."""
+    parent = parent_slug.strip("/")
+    children = [
+        stub
+        for stub in stubs
+        if stub.public
+        and stub.slug
+        and stub.slug.rpartition("/")[0] == parent
+        and not (include == "pages" and stub.section)
+        and not (include == "sections" and not stub.section)
+    ]
+    return sorted(children, key=lambda s: (s.weight, s.title, s.slug))
+
+
+def catalog_children(node: DocNode, catalog, include: str) -> list[NodeStub]:
+    stubs = (
+        NodeStub.from_node(child)
+        for child in catalog.nodes
+        if child.mount == node.mount
+        and child.edition == node.edition
+        and child.slug.rpartition("/")[0] == node.slug
+    )
+    return select_children(node.slug, stubs, include)
+
+
+def child_stubs(parent_slug: str, include: str = "all") -> list[NodeStub]:
     ctx = get_render_context()
-    if ctx is None:
-        return []
-    parent_parts = parent_slug.strip("/").split("/")
-    depth = len(parent_parts)
-    prefix = "/".join(parent_parts)
-    children: list[NodeStub] = []
-    for stub in ctx.stubs.values():
-        parts = stub.slug.split("/")
-        if len(parts) != depth + 1:
-            continue
-        if "/".join(parts[:-1]) != prefix:
-            continue
-        if stub.slug == parent_slug:
-            continue
-        children.append(stub)
-    return sorted(children, key=lambda s: (s.weight, s.title))
+    return select_children(parent_slug, ctx.stubs.values(), include) if ctx else []
