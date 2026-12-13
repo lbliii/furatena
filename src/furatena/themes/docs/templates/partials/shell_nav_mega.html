@@ -15,7 +15,7 @@
 {% end %}
 
 {% def shell_mega_item(href: str, title: str, description: str, icon: str = "book-open") %}
-<a class="chirpui-dropdown__item chirp-theme-shell__mega-item"
+<a class="fura-dropdown__item chirp-theme-shell__mega-item"
    href="{{ href }}"{{ route_link_attrs(href) | html_attrs }}>
   <span class="chirp-theme-shell__mega-item-mark" aria-hidden="true">{{ docs_icon(icon, 16) }}</span>
   <span class="chirp-theme-shell__mega-item-copy">
@@ -28,14 +28,14 @@
 {% def shell_nav_dropdown(label: str, current_path: str = "", match: str = "", href: str = "", active: bool = false) %}
 {% set _cp = current_path if match else "" %}
 {% set _active = active if not match else ((_cp == href) if match == "exact" else (_cp == href or _cp.startswith(href ~ "/")) if match == "prefix" else active) %}
-<div class="chirpui-navbar-dropdown chirp-theme-shell__nav-dropdown" data-fura-shell-mega>
+<div class="fura-navbar-dropdown chirp-theme-shell__nav-dropdown" data-fura-shell-mega>
   <button type="button"
-          class="chirpui-navbar-dropdown__trigger chirpui-navbar__link chirp-theme-shell__nav-link{% if _active %} chirpui-navbar__link--active{% end %}"
+          class="fura-navbar-dropdown__trigger fura-navbar__link chirp-theme-shell__nav-link{% if _active %} fura-navbar__link--active{% end %}"
           aria-haspopup="true"
           aria-expanded="false">
     {{ label }}
   </button>
-  <div class="chirp-theme-shell__nav-dropdown-menu chirpui-dropdown__menu">
+  <div class="chirp-theme-shell__nav-dropdown-menu fura-dropdown__menu">
     {% slot %}
   </div>
 </div>

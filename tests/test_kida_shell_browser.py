@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Awaitable, Callable
-from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -102,7 +101,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             page = await browser.new_page()
             await page.route("**/*", serve)
             await page.goto(ORIGIN + first)
-            await page.wait_for_function("window.htmx && window.htmx.version", timeout=5000)
+            await page.wait_for_function("() => window.htmx && window.htmx.version", timeout=5000)
             assert (await page.evaluate("window.htmx.version")).startswith("4.")
             if source == "repository":
                 quick = page.get_by_role("switch", name="Dark mode")
@@ -112,7 +111,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 await quick.click()
                 await expect(quick).not_to_be_checked()
                 await expect(page.locator("html")).to_have_attribute("data-theme", "light")
-                rail = page.locator("#docs-sidebar .chirpui-filter-rail").first
+                rail = page.locator("#docs-sidebar .fura-filter-rail").first
                 assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
                 await page.locator(".lagoon-search").click()
                 await expect(page.locator("#search-modal")).to_be_visible()
@@ -128,7 +127,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                     }, {once: true});
                 }""")
                 await page.keyboard.press("Escape")
-                await page.wait_for_function("window.searchClosed", timeout=5000)
+                await page.wait_for_function("() => window.searchClosed", timeout=5000)
                 await expect(quick).to_be_focused()
             else:
                 await expect(page.locator(".lagoon-bar")).to_have_count(0)
@@ -170,18 +169,22 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await dark.focus()
             await dark.press("Enter")
             await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-            assert await page.evaluate("localStorage.getItem('chirpui-theme')") == "dark"
+            assert await page.evaluate("localStorage.getItem('fura-theme')") == "dark"
             await page.reload()
             await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-            notifications = page.locator("#chirpui-toasts")
+            notifications = page.locator("#fura-toasts")
             await expect(notifications).to_have_attribute("aria-live", "polite")
             await expect(notifications).to_have_attribute("data-fura-notifications", "")
-            crumbs = page.locator(".chirpui-breadcrumbs__list").first
+            crumbs = page.locator(".fura-breadcrumbs__list").first
             await expect(crumbs).to_have_css("display", "flex")
             await expect(crumbs).to_have_css("list-style-type", "none")
             await page.set_viewport_size({"width": 390, "height": 844})
             toggle = page.get_by_role("button", name="Toggle navigation sidebar")
             await expect(toggle).to_be_visible()
+            if source == "packaged":
+                assert await toggle.evaluate("""button =>
+                    button.getBoundingClientRect().bottom <=
+                    document.querySelector('#page-content').getBoundingClientRect().top""")
             await toggle.press("Enter")
             await expect(toggle).to_have_attribute("aria-expanded", "true")
             await expect(page.locator("#docs-sidebar")).to_be_visible()
@@ -190,27 +193,24 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await expect(toggle).to_be_focused()
             await page.set_viewport_size({"width": 1280, "height": 900})
             factory = await notifications.get_attribute("x-data")
-            if source == "repository" and find_spec("chirp_ui") is not None:
-                assert factory == "chirpuiToastStack({ limit: 5 })"
-            else:
-                assert factory is None
+            assert factory is None
             await notifications.evaluate("""stack => {
                 for (let i = 0; i < 6; i++) {
                     const note = document.createElement('div');
-                    note.className = 'chirpui-toast';
+                    note.className = 'fura-toast';
                     note.textContent = 'Update ' + i;
                     const dismiss = document.createElement('button');
                     dismiss.type = 'button';
-                    dismiss.className = 'chirpui-toast__close';
+                    dismiss.className = 'fura-toast__close';
                     dismiss.textContent = 'Dismiss';
                     note.append(dismiss);
                     stack.append(note);
                 }
             }""")
-            await expect(notifications.locator(".chirpui-toast")).to_have_count(5)
+            await expect(notifications.locator(".fura-toast")).to_have_count(5)
             await expect(notifications).not_to_contain_text("Update 0")
             await notifications.get_by_role("button", name="Dismiss").first.press("Enter")
-            await expect(notifications.locator(".chirpui-toast")).to_have_count(4)
+            await expect(notifications.locator(".fura-toast")).to_have_count(4)
 
             native = await browser.new_page(java_script_enabled=False)
             await native.route("**/*", serve)
@@ -231,10 +231,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-async def test_packaged_directives_keep_layout_without_legacy_ui(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("furatena.catalog.theme.find_spec", lambda _name: None)
+async def test_packaged_directives_keep_layout_without_legacy_ui(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
     article = tmp_path / "content/docs/first.md"
     tones = {
@@ -257,6 +254,21 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
             source.write(
                 f"\n:::{{cards}}\n{options}\n:::{{card}} Card\nBody\n:::{{/card}}\n:::{{/cards}}\n"
             )
+        source.write("""
+:::{cards}
+:columns: 2
+:class: mixed
+:::{card} Guide
+:icon: book
+:badge: Core
+:description: Read the guide
+:::{/card}
+:::{card} Example
+:icon: book
+:description: Follow the example
+:::{/card}
+:::{/cards}
+""")
         for names in tones.values():
             for name in names:
                 source.write(f"\n:::{{{name}}}\nRead this {name}.\n:::\n")
@@ -278,11 +290,24 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
             grids = page.locator("#page-content .chirp-theme-directive-cards")
             await expect(grids.first).to_have_css("display", "grid")
             track_counts = "grids => grids.map(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length)"
-            assert await grids.evaluate_all(track_counts) == [1, 2, 3, 4, 5, 2]
+            assert await grids.evaluate_all(track_counts) == [1, 2, 3, 4, 5, 2, 2]
             gaps = await grids.evaluate_all(
                 "grids => grids.map(grid => parseFloat(getComputedStyle(grid).gap))"
             )
             assert 0 < gaps[0] < gaps[1] < gaps[2] and gaps[-1] == gaps[1]
+            assert await grids.last.evaluate("""grid => {
+                const [a,b] = grid.querySelectorAll('.fura-card__title');
+                const badge = getComputedStyle(grid.querySelector('.fura-badge'));
+                const desc = getComputedStyle(grid.querySelector('.fura-card__description'));
+                const title = getComputedStyle(a);
+                const header = getComputedStyle(a.closest('.fura-card__header'));
+                return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 2
+                    && header.borderBottomWidth === '0px' && header.flexWrap === 'nowrap'
+                    && header.backgroundColor === 'rgba(0, 0, 0, 0)'
+                    && parseFloat(badge.paddingLeft) > 0 && parseFloat(badge.borderTopWidth) > 0
+                    && parseFloat(desc.fontSize) < parseFloat(title.fontSize)
+                    && desc.color !== title.color && desc.marginBottom === '0px';
+            }""")
             callouts = page.locator("#page-content aside.chirp-theme-directive-admonition")
             colors = await callouts.evaluate_all("""items => items.map(item => {
                 const style = getComputedStyle(item);
@@ -295,7 +320,14 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
             assert len({color for _, color, _ in colors}) == len(tones)
             assert all(width > 0 for _, _, width in colors)
             await page.set_viewport_size({"width": 390, "height": 844})
-            assert await grids.evaluate_all(track_counts) == [1] * 6
+            browse = page.get_by_role("link", name="Browse documentation")
+            await expect(browse).to_be_visible()
+            assert await browse.evaluate("""button =>
+                button.getBoundingClientRect().bottom <=
+                document.querySelector('#page-content').getBoundingClientRect().top""")
+            await grids.last.scroll_into_view_if_needed()
+            assert await browse.evaluate("button => button.getBoundingClientRect().bottom <= 0")
+            assert await grids.evaluate_all(track_counts) == [1] * 7
         finally:
             await browser.close()
 
@@ -303,11 +335,8 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
 @pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
-async def test_shell_chrome_paints_without_chirpui_css(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None:
     """Navbar, hero, card, page fill, and list stay painted with chirpui.css absent."""
-    monkeypatch.setattr("furatena.catalog.theme.find_spec", lambda _name: None)
     config = _packaged_site(tmp_path)
     docs = DocsApp.from_paths(
         config,
@@ -323,13 +352,11 @@ async def test_shell_chrome_paints_without_chirpui_css(
             await page.goto(ORIGIN + "/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
             html = await page.content()
-            assert 'querySelector(".chirpui-navbar-dropdown__trigger")' in html
-            navbar = page.locator(".chirpui-navbar")
+            assert 'querySelector(".fura-navbar-dropdown__trigger")' in html
+            navbar = page.locator(".fura-navbar")
             await expect(navbar).to_have_css("display", "flex")
-            await expect(page.locator("#page-root.chirpui-page-fill")).to_have_css(
-                "display", "flex"
-            )
-            trigger = page.locator(".chirpui-navbar-dropdown__trigger").first
+            await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
+            trigger = page.locator(".fura-navbar-dropdown__trigger").first
             menu = page.locator(
                 "[data-fura-shell-mega] .chirp-theme-shell__nav-dropdown-menu"
             ).first
@@ -345,13 +372,13 @@ async def test_shell_chrome_paints_without_chirpui_css(
             await expect(trigger).to_have_attribute("aria-haspopup", "true")
 
             await page.goto(ORIGIN + "/portal/")
-            card = page.locator(".chirpui-card").first
+            card = page.locator(".fura-card").first
             await expect(card).to_be_visible()
             await expect(card).to_have_css("border-top-width", "1px")
-            await expect(card.locator(".chirpui-card__header")).to_have_css("display", "flex")
+            await expect(card.locator(".fura-card__header")).to_have_css("display", "flex")
             surface = await page.evaluate("""() => {
                 const probe = document.createElement("span");
-                probe.style.background = "var(--chirpui-surface)";
+                probe.style.background = "var(--fura-surface)";
                 document.body.append(probe);
                 const value = getComputedStyle(probe).backgroundColor;
                 probe.remove();
@@ -360,18 +387,18 @@ async def test_shell_chrome_paints_without_chirpui_css(
             await expect(card).to_have_css("background-color", surface)
 
             await page.goto(ORIGIN + "/docs/next/")
-            hero_title = page.locator(".chirpui-hero__title").first
+            hero_title = page.locator(".fura-hero__title").first
             await expect(hero_title).to_be_visible()
             text = await page.evaluate("""() => {
                 const probe = document.createElement("span");
-                probe.style.color = "var(--chirpui-text)";
+                probe.style.color = "var(--fura-text)";
                 document.body.append(probe);
                 const value = getComputedStyle(probe).color;
                 probe.remove();
                 return value;
             }""")
             await expect(hero_title).to_have_css("color", text)
-            listing = page.locator(".chirpui-list")
+            listing = page.locator(".fura-list")
             await expect(listing).to_have_count(1)
             await expect(listing).to_have_css("display", "flex")
             await expect(listing).to_have_css("list-style-type", "none")
@@ -588,7 +615,7 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                     const crumbs = [...document.querySelectorAll('.fura-breadcrumbs a')]
                         .map(a => a.getBoundingClientRect());
                     return aligned(crumbs)
-                        && Math.abs(crumbs[0].left - box('.chirpui-hero__title').left) < 1
+                        && Math.abs(crumbs[0].left - box('.fura-hero__title').left) < 1
                         && aligned([box('.lagoon-search'), box('.lagoon-brand'),
                             box('.docs-sidebar-toggle'), box('.lagoon-modes')])
                         && aligned([box('.lagoon-outline summary'), box('.chirp-theme-page-actions__trigger')]);
@@ -606,7 +633,7 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
             await expect(page).to_have_url(ORIGIN + "/docs/operations/check-and-lint/#content-lint")
             await page.get_by_role("button", name="Toggle navigation sidebar").click()
             link = page.locator(
-                '#docs-sidebar a.chirpui-sidebar__link[href="/docs/operations/serve-and-author/"]'
+                '#docs-sidebar a.fura-sidebar__link[href="/docs/operations/serve-and-author/"]'
             )
             await expect(link).to_be_visible()
             await link.click()

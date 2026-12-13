@@ -8,9 +8,9 @@
  * brand accent (teal) for cohesion. A per-type accent-hue experiment was tried
  * and pulled back: shifting the color language per section read as disjoint, and
  * the values predated the planned light-palette redo. Any future color identity
- * must (a) wait for the palette work and (b) reference --color-* / --chirpui-*
+ * must (a) wait for the palette work and (b) reference --color-* / --fura-*
  * TOKENS, never raw hex. The guard test (tests/test_type_identity_contract.py)
- * fails the build if a --chirpui-accent override reappears in this file.
+ * fails the build if a --fura-accent override reappears in this file.
  *
  * Tokens consumed:
  *   --type-measure   reading width → article/content max-inline-size
@@ -25,7 +25,7 @@
    * for its max width and rescales prose vertical rhythm via --type-rhythm. The
    * `, 1` / `none` fallbacks mean an un-pointed surface behaves exactly as before.
    * ------------------------------------------------------------------------- */
-  [data-chirp-theme-surface] .chirpui-rendered-content,
+  [data-chirp-theme-surface] .fura-rendered-content,
   [data-chirp-theme-surface] .chirp-theme-learning-content,
   [data-chirp-theme-surface] .chirp-theme-blog-article__content {
     max-inline-size: var(--type-measure, none);
@@ -37,11 +37,11 @@
     margin-inline: auto;
   }
 
-  [data-chirp-theme-surface] .chirpui-rendered-content,
+  [data-chirp-theme-surface] .fura-rendered-content,
   [data-chirp-theme-surface] .chirp-theme-learning-content,
   [data-chirp-theme-surface] .chirp-theme-blog-article__content {
-    --chirpui-prose-spacing: calc(0.5em * var(--type-rhythm, 1));
-    --chirpui-prose-spacing-heading: calc(0.75em * var(--type-rhythm, 1));
+    --fura-prose-spacing: calc(0.5em * var(--type-rhythm, 1));
+    --fura-prose-spacing-heading: calc(0.75em * var(--type-rhythm, 1));
   }
 
   /* docs / api — reference reading widths (75ch docs, wide 72rem api). */
@@ -81,7 +81,7 @@
 
   /* notebook — editorial reading measure but a DENSE, notebook-like cadence
      (rhythm < 1 tightens prose spacing between cells). Wide code regions opt
-     back out via the chirp-ui base hardening that auto-contains <pre>/<table>. */
+     back out via the Furatena base hardening that auto-contains <pre>/<table>. */
   [data-chirp-theme-surface="notebook"] {
     --type-measure: var(--type-measure-prose);
     --type-rhythm: 0.92;

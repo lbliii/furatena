@@ -1,5 +1,5 @@
-<div class="chirp-theme-directive-table-wrap chirpui-table-wrap">
-<table class="chirpui-table chirp-theme-directive-table{% if extra_class | default('') %} {{ extra_class }}{% end %}">
+<div class="chirp-theme-directive-table-wrap fura-table-wrap">
+<table class="fura-table chirp-theme-directive-table{% if extra_class | default('') %} {{ extra_class }}{% end %}">
 {% if caption | default('') %}
 <caption class="chirp-theme-directive-table__caption">{{ caption }}</caption>
 {% end %}
@@ -11,20 +11,20 @@
 </colgroup>
 {% end %}
 {% if headers %}
-<thead class="chirpui-table__head">
-<tr class="chirpui-table__row">
+<thead class="fura-table__head">
+<tr class="fura-table__row">
 {% for header in headers %}
-<th class="chirpui-table__th" scope="col">{{ header }}</th>
+<th class="fura-table__th" scope="col">{{ header }}</th>
 {% end %}
 </tr>
 </thead>
 {% end %}
 {% if body_rows %}
-<tbody class="chirpui-table__body">
+<tbody class="fura-table__body">
 {% for row in body_rows %}
-<tr class="chirpui-table__row">
+<tr class="fura-table__row">
 {% for cell in row %}
-<td class="chirpui-table__td">{{ cell }}</td>
+<td class="fura-table__td">{{ cell }}</td>
 {% end %}
 </tr>
 {% end %}

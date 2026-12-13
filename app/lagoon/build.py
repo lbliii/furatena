@@ -21,6 +21,10 @@ SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[1]
 THEMES = (ROOT / "app/theme", ROOT / "src/furatena/themes/docs")
 SPECIAL = {
+    # Standalone Plume examples are rendered for review outside the runtime loader.
+    "lagoon_header": SOURCE / "specimens/lagoon_header.html",
+    "lagoon_modes": SOURCE / "specimens/lagoon_modes.html",
+    "quickstart_outputs": SOURCE / "specimens/quickstart_outputs.html",
     "error": ROOT / "src/furatena/catalog/_templates/error.html",
     "specimen": ROOT / "app/templates/partials/doc_article.html",
 }
@@ -38,7 +42,6 @@ GLOBALS = (
     "fura_author_mode",
     "fura_author_sse_markup",
     "fura_form_proof",
-    "fura_legacy_chirp_ui",
     "fura_presentation",
     "route_link_attrs",
     "search_partial_attrs",
@@ -132,11 +135,9 @@ def compile_pages() -> dict[Path, str]:
         layouts[alias] = '{% extends "' + target + '" %}\n'
 
     toolbar = Page.load(SOURCE / "toolbar.plume")
-    layouts["partials/lagoon_header"] = toolbar.render().rstrip("\n") + "\n"
-    layouts["partials/lagoon_modes"] = toolbar.render_block("modes").rstrip("\n") + "\n"
-    layouts["partials/quickstart_outputs"] = (
-        Page.load(SOURCE / "example.plume").render().rstrip("\n") + "\n"
-    )
+    layouts["lagoon_header"] = toolbar.render().rstrip("\n") + "\n"
+    layouts["lagoon_modes"] = toolbar.render_block("modes").rstrip("\n") + "\n"
+    layouts["quickstart_outputs"] = Page.load(SOURCE / "example.plume").render().rstrip("\n") + "\n"
     # A removed source must not leave its former generated template in service.
     for theme in THEMES:
         existing = {

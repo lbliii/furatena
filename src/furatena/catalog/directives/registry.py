@@ -21,7 +21,7 @@ from furatena.catalog.directives.versioning import DeprecatedHandler, RelatedHan
 
 
 def create_directive_registry() -> DirectiveRegistry:
-    """Return a registry of chirp-ui native directive handlers."""
+    """Return a registry of Furatena native directive handlers."""
     builder = DirectiveRegistryBuilder()
     builder.register(AdmonitionHandler())
     builder.register(CardsHandler())

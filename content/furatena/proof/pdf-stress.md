@@ -166,7 +166,7 @@ pull-request review.
 
 ## Figure and diagram
 
-![Furatena publication proof mark](/static/chirpui-logo.svg)
+![Furatena publication proof mark](/docs-theme/branding/favicon.svg)
 
 ```mermaid
 flowchart LR

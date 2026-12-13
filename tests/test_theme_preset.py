@@ -46,7 +46,7 @@ class TestThemePreset:
                 fonts=ThemeFontsConfig(sans="Inter", display="Outfit"),
             )
         )
-        assert "--chirpui-prose-max-width: 72ch" in css
+        assert "--fura-prose-max-width: 72ch" in css
         assert '"Outfit"' in css
 
     def test_write_preset_file(self, tmp_path: Path) -> None:

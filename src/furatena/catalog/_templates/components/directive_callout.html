@@ -1,13 +1,13 @@
 {# Native callout markup for directive contexts. #}
 {% def directive_callout(title: str | None = none, variant: str = "info", kind: str = "admonition", modifier: str = "", extra_class: str = "") %}
 {% set component_class = "chirp-theme-directive-" ~ kind ~ (" chirp-theme-directive-admonition--" ~ (modifier or variant) if kind == "admonition" else "") ~ (" " ~ extra_class if extra_class else "") %}
-{% set callout_modifier = "chirpui-callout--" ~ variant %}
-<aside class="chirpui-callout {{ callout_modifier }} {{ component_class }}"{% if kind == "admonition" %} data-fura-tone="{{ variant }}"{% end %}>
+{% set callout_modifier = "fura-callout--" ~ variant %}
+<aside class="fura-callout {{ callout_modifier }} {{ component_class }}"{% if kind == "admonition" %} data-fura-tone="{{ variant }}"{% end %}>
 {% if title %}
-<header class="chirpui-callout__header">
-<p class="chirpui-callout__title chirp-theme-directive-{{ kind }}__title">{{ title }}</p>
+<header class="fura-callout__header">
+<p class="fura-callout__title chirp-theme-directive-{{ kind }}__title">{{ title }}</p>
 </header>
 {% end %}
-<div class="chirpui-callout__body">{% slot content %}</div>
+<div class="fura-callout__body">{% slot content %}</div>
 </aside>
 {% end %}

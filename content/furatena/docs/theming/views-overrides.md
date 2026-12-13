@@ -16,7 +16,6 @@ Kida resolves templates **first match wins**:
 2. theme/templates/        ← theme shadow dir (docs.yaml theme.templates)
 3. theme/                  ← shell, views
 4. catalog/_templates/     ← framework defaults
-5. chirp-ui templates      ← component macros
 ```
 
 ## Override one file

@@ -65,7 +65,7 @@ body.search-modal-open {
 .search-modal__container {
   position: fixed;
   top: 10vh;
-  left: var(--chirpui-search-modal-left, 50vw);
+  left: var(--fura-search-modal-left, 50vw);
   transform: translateX(-50%);
   width: min(640px, calc(100vw - 2rem));
   max-width: 640px;

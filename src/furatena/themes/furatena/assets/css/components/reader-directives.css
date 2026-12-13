@@ -1,5 +1,5 @@
 /**
- * First-party directive layout when chirp-ui is not installed.
+ * First-party directive layout for all layouts.
  * :where() keeps specificity at zero so a shipped skin still wins.
  */
 

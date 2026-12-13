@@ -114,11 +114,8 @@ def _stub_docs_template_env(docs: DocsConfig, theme: DocsTheme) -> Environment:
     loaders = [FileSystemLoader(str(path)) for path in theme.template_roots]
     loaders.append(FileSystemLoader(str(docs.framework_templates_dir)))
     loaders.append(PackageLoader("chirp.templating", "macros"))
-    if theme.legacy_chirp_ui:
-        loaders.append(PackageLoader("chirp_ui", "templates"))
     env = Environment(loader=ChoiceLoader(loaders), auto_reload=False)
     _register_stub_filters_and_globals(env)
-    env.add_global("fura_legacy_chirp_ui", lambda: theme.legacy_chirp_ui)
     return env
 
 

@@ -78,9 +78,7 @@ class TestErrorPages:
         assert "fura-error__search-input" in html
         assert "404 — Page not found" in html
         assert "/definitely-missing-page/" in html
-        recovery = html.split(
-            'class="chirpui-cluster chirpui-cluster--sm fura-error__recovery"', 1
-        )[1]
+        recovery = html.split('class="fura-cluster fura-cluster--sm fura-error__recovery"', 1)[1]
         recovery = recovery.split("</section>", 1)[0]
         assert 'class="chirp-theme-button chirp-theme-button--primary"' in recovery
         assert recovery.count("chirp-theme-button--secondary") == 3

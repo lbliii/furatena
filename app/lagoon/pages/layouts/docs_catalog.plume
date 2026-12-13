@@ -82,7 +82,7 @@ input = true
 {% block host_preamble %}{% end %}
 
 {% block page_root %}
-<div id="page-root" class="chirpui-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+<div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
 {% block host_agent_discovery %}{% end %}
 {% if fura_author_mode() and node is defined and node %}
 {{ fura_author_sse_markup(node, false) }}
@@ -98,23 +98,24 @@ input = true
 {% block host_locale_fallback_banner %}{% end %}
 {% block host_version_fallback_notice %}{% end %}
 {% block host_edition_lifecycle_banner %}{% end %}
+{% block host_docs_mobile_nav %}{% end %}
 <div class="chirp-theme-docs-layout{{ ' chirp-theme-docs-layout--with-toc' if catalog_with_toc else '' }}{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('doc') }}">
   <div class="chirp-theme-docs-layout__main" id="page-content">
     <div class="chirp-theme-docs-layout__article-slot">
       {% block catalog_article %}{% end %}
     </div>
 
-    <section class="chirpui-hero chirpui-hero--page chirpui-hero--solid chirp-theme-docs-layout__hero">
-      <div class="chirpui-hero__inner">
-        <div class="chirpui-hero__eyebrow">{% block catalog_hero_eyebrow %}{% end %}</div>
+    <section class="fura-hero fura-hero--page fura-hero--solid chirp-theme-docs-layout__hero">
+      <div class="fura-hero__inner">
+        <div class="fura-hero__eyebrow">{% block catalog_hero_eyebrow %}{% end %}</div>
         {% if page_title %}
-        <h1 class="chirpui-hero__title">{{ page_title }}</h1>
+        <h1 class="fura-hero__title">{{ page_title }}</h1>
         {% end %}
         {% if page_subtitle %}
-        <p class="chirpui-hero__subtitle">{{ page_subtitle }}</p>
+        <p class="fura-hero__subtitle">{{ page_subtitle }}</p>
         {% end %}
-        <div class="chirpui-hero__actions">{% block host_page_actions %}{% end %}</div>
-        <div class="chirpui-hero__metadata">{% block catalog_hero_metadata %}{% end %}</div>
+        <div class="fura-hero__actions">{% block host_page_actions %}{% end %}</div>
+        <div class="fura-hero__metadata">{% block catalog_hero_metadata %}{% end %}</div>
       </div>
     </section>
 
@@ -204,7 +205,6 @@ input = true
 {% end %}
 </div>
 
-{% block host_docs_mobile_nav %}{% end %}
 {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
 {% block host_gilded_footer %}{% end %}
 {% end %}

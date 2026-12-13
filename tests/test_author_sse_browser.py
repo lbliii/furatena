@@ -1391,9 +1391,9 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
               const style = getComputedStyle(el);
               const probe = document.createElement("span");
               document.body.appendChild(probe);
-              probe.style.color = "var(--chirpui-accent)";
+              probe.style.color = "var(--fura-accent)";
               const accent = getComputedStyle(probe).color;
-              probe.style.color = "var(--chirpui-on-accent)";
+              probe.style.color = "var(--fura-on-accent)";
               const onAccent = getComputedStyle(probe).color;
               probe.remove();
               return {

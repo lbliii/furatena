@@ -38,9 +38,9 @@
     display: none;
   }
 
-  html[data-fura-effects-hero="minimal"] .chirp-theme-docs-layout__hero .chirpui-hero__metadata {
-    background: var(--color-bg-secondary, var(--chirpui-surface-subtle));
-    color: var(--color-text-secondary, var(--chirpui-text-muted));
+  html[data-fura-effects-hero="minimal"] .chirp-theme-docs-layout__hero .fura-hero__metadata {
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
+    color: var(--color-text-secondary, var(--fura-text-muted));
   }
 
   html[data-fura-effects-hero="minimal"] .chirp-theme-home__section-head--lagoon {
@@ -53,7 +53,7 @@
   }
 
   html[data-fura-effects-hero="minimal"] .chirp-theme-home__hero {
-    background: color-mix(in srgb, var(--chirpui-surface) 92%, transparent);
+    background: color-mix(in srgb, var(--fura-surface) 92%, transparent);
     box-shadow: none;
   }
 
@@ -78,14 +78,14 @@
 
 @layer docs.directives {
   /* Cards: elevated — Bengal elevation tokens on directive cards */
-  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-card,
-  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-resource-card {
+  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-card,
+  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-resource-card {
     box-shadow: var(--fura-effect-card-shadow);
     transition: box-shadow 0.2s ease, transform 0.2s ease;
   }
 
-  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-card:hover,
-  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-resource-card:hover {
+  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-card:hover,
+  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-resource-card:hover {
     box-shadow: var(--fura-effect-card-hover-shadow);
     transform: translateY(-1px);
   }
@@ -94,22 +94,22 @@
     box-shadow: var(--fura-effect-card-shadow);
   }
 
-  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-dropdown.chirpui-collapse {
+  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-dropdown.fura-collapse {
     box-shadow: var(--fura-effect-dropdown-shadow);
   }
 
-  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-dropdown.chirpui-collapse:hover {
+  html[data-fura-effects-cards="elevated"] .chirp-theme-directive-dropdown.fura-collapse:hover {
     box-shadow: var(--fura-effect-dropdown-hover-shadow);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-card,
-    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-resource-card {
+    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-card,
+    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-resource-card {
       transition: none;
     }
 
-    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-card:hover,
-    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.chirpui-resource-card:hover {
+    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-card:hover,
+    html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-resource-card:hover {
       transform: none;
     }
   }

@@ -4,15 +4,15 @@
 {% set grid_cols = cols if cols == "2" or cols == "3" or cols == "4" else none %}
 {% call card_grid(cols=grid_cols, gap=gap, cls="chirp-theme-directive-cards--children" ~ (" " ~ extra_class if extra_class else "")) %}
 {% for card in cards %}
-<a href="{{ card.href }}" class="chirpui-card chirpui-card--link chirpui-resource-card chirp-theme-directive-card chirp-theme-directive-card--child chirp-theme-directive-card--{{ card.type | default('page') }}">
-  <header class="chirpui-card__header">
-    <div class="chirpui-card__header-content">
-      <span class="chirpui-card__title">{{ card.title }}</span>
+<a href="{{ card.href }}" class="fura-card fura-card--link fura-resource-card chirp-theme-directive-card chirp-theme-directive-card--child chirp-theme-directive-card--{{ card.type | default('page') }}">
+  <header class="fura-card__header">
+    <div class="fura-card__header-content">
+      <span class="fura-card__title">{{ card.title }}</span>
     </div>
   </header>
   {% if card.description %}
-  <div class="chirpui-card__body">
-    <p class="chirpui-text-muted chirpui-font-sm">{{ card.description }}</p>
+  <div class="fura-card__body">
+    <span class="fura-card__description">{{ card.description }}</span>
   </div>
   {% end %}
 </a>

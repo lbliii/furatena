@@ -9,7 +9,7 @@ from kida.template import Markup
 
 from furatena.catalog.safe_html import trusted_escaped_markup
 
-GAP_CHIRPUI = {"small": "sm", "medium": "md", "large": "lg"}
+GRID_GAPS = {"small": "sm", "medium": "md", "large": "lg"}
 
 
 def rewrite_href(href: str) -> str:

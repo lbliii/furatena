@@ -1,4 +1,4 @@
-"""Current template reachability and CSS-token inventory contracts."""
+"""Current template reachability contracts."""
 
 from __future__ import annotations
 
@@ -23,10 +23,6 @@ def test_current_contract_inventory_has_no_furatena_owned_false_positives() -> N
     docs.app.freeze()
     result = check_hypermedia_surface(docs.app)
 
-    unknown_chirpui = {
-        issue.template for issue in result.issues if issue.category == "chirpui_css_verify"
-    }
     dead_templates = {issue.template for issue in result.issues if issue.category == "dead"}
 
-    assert unknown_chirpui == set()
     assert dead_templates == set()

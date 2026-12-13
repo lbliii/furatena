@@ -62,7 +62,7 @@ def _dependencies(root: Path, project: Path) -> str:
             versions[name] = "uninstalled"
     # Editable installs can change without a version bump.
     packages = {}
-    for name in ("furatena", "patitas", "chirp", "kida", "rosettes", "pounce", "chirp_ui"):
+    for name in ("furatena", "patitas", "chirp", "kida", "rosettes", "pounce"):
         spec = util.find_spec(name)
         if spec and spec.origin and spec.submodule_search_locations:
             packages[name] = _tree(Path(spec.origin).parent)

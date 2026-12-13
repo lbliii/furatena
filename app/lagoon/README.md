@@ -6,7 +6,7 @@ Shared navigation, search fragments, page actions and the document shell in
 `src/furatena/catalog/_templates`. Theme views map to templates in both `app/theme` and `src/furatena/themes/docs`.
 The error page goes to the catalog’s error template and the specimen goes to
 the site’s article override. The toolbar and homepage example are standalone
-Plume pages with fully rendered output.
+Plume pages with fully rendered output in `specimens/`. Keep those examples outside the application and packaged template roots.
 
 Run `sh app/lagoon/render.sh` after edits. Commit the generated templates with
 the source. Use `sh app/lagoon/render.sh --check` for a read-only comparison or

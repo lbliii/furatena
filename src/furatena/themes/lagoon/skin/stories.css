@@ -893,15 +893,15 @@ html:has(.gilded) {
     --inset: 0px;
   }
   #page-content .chirp-theme-docs-layout__hero {
-    .chirpui-hero__inner {
+    .fura-hero__inner {
       grid-template-rows: auto auto auto auto;
       min-height: 0;
     }
-    .chirpui-hero__inner::before,
-    .chirpui-hero__inner::after {
+    .fura-hero__inner::before,
+    .fura-hero__inner::after {
       display: none;
     }
-    .chirpui-hero__eyebrow {
+    .fura-hero__eyebrow {
       margin: 0;
       max-width: 100%;
       padding: 0;
@@ -911,7 +911,7 @@ html:has(.gilded) {
       font: 400 12px/1.5 var(--interface);
       letter-spacing: 0;
     }
-    .fura-breadcrumbs .chirpui-breadcrumbs__list {
+    .fura-breadcrumbs .fura-breadcrumbs__list {
       display: flex;
       align-items: center;
       color: var(--quiet);
@@ -935,7 +935,7 @@ html:has(.gilded) {
       color: var(--gold);
       white-space: nowrap;
     }
-    .chirpui-hero__title {
+    .fura-hero__title {
       color: var(--ink);
       font: 600 clamp(35px, 4.2vw, 54px) / 1.06 var(--interface);
       letter-spacing: -0.055em;
@@ -944,7 +944,7 @@ html:has(.gilded) {
       text-shadow: none;
       padding: 0;
     }
-    .chirpui-hero__subtitle {
+    .fura-hero__subtitle {
       color: var(--quiet);
       font: 400 18px/1.55 var(--interface);
       margin: 14px 0 0;
@@ -1033,7 +1033,7 @@ html:has(.gilded) {
   .page-navigation .chirp-theme-page-nav-card:after {
     display: none;
   }
-  .page-navigation .chirpui-resource-card__header {
+  .page-navigation .fura-resource-card__header {
     background: transparent;
     border: none;
   }
@@ -1079,7 +1079,7 @@ html:has(.gilded) {
     #docs-sidebar .chirp-theme-doc-catalog__secondary {
       padding: 12px;
     }
-    #page-content .chirp-theme-docs-layout__hero .chirpui-hero__subtitle {
+    #page-content .chirp-theme-docs-layout__hero .fura-hero__subtitle {
       font-size: 16px;
     }
   }
@@ -1097,7 +1097,7 @@ html:has(.gilded) {
   }
 }
 #page-root:has(.gilded) #page-content {
-  .chirpui-card__top-meta {
+  .fura-card__top-meta {
     display: none;
   }
   .docs-content .code-block-wrapper {
@@ -1348,11 +1348,11 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
 }
 #page-root:has(.gilded) {
   #page-content
-    :is(.chirp-theme-home__hero .chirpui-hero__title, #portal-title, .search-workspace__intro h1) {
+    :is(.chirp-theme-home__hero .fura-hero__title, #portal-title, .search-workspace__intro h1) {
     font: 600 clamp(32px, 4vw, 54px) / 1.08 var(--interface);
     letter-spacing: -0.052em;
   }
-  #page-content .chirp-theme-home__hero .chirpui-hero__eyebrow {
+  #page-content .chirp-theme-home__hero .fura-hero__eyebrow {
     color: var(--gold);
     font: 500 11px/1.6 var(--interface);
     letter-spacing: 0.13em;

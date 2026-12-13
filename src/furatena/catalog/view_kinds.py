@@ -91,29 +91,9 @@ _SHELL_OPTIONAL = frozenset(
     }
 )
 
-_CHIRP_UI_MACROS = frozenset(
-    {
-        "btn",
-        "card",
-        "cluster",
-        "container",
-        "cta_band",
-        "feature_section",
-        "feature_stack",
-        "grid",
-        "layout_stack",
-        "metric_card",
-        "metric_grid",
-        "page_header",
-        "stack",
-        "surface",
-    }
-)
-
 _CATALOG_OPTIONAL = frozenset(
     {
         "csp_nonce",
-        "fura_legacy_chirp_ui",
         "csrf_token",
         "docs_stylesheets",
         "docs_branding_files",
@@ -155,7 +135,6 @@ _CATALOG_OPTIONAL = frozenset(
 _APP_OPTIONAL = (
     _APP_CHROME
     | _SHELL_OPTIONAL
-    | _CHIRP_UI_MACROS
     | frozenset(
         {
             "develop_exports",

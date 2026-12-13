@@ -9,7 +9,7 @@ from patitas.directives.options import StyledOptions
 from patitas.nodes import Directive
 
 from furatena.catalog.context import child_stubs, get_render_context
-from furatena.catalog.directives.html import GAP_CHIRPUI
+from furatena.catalog.directives.html import GRID_GAPS
 from furatena.catalog.directives.kida_render import render_directive
 
 if TYPE_CHECKING:
@@ -80,7 +80,7 @@ class ChildCardsHandler:
             render_directive(
                 "child_cards",
                 cols=cols,
-                gap=GAP_CHIRPUI.get(opts.gap, "md"),
+                gap=GRID_GAPS.get(opts.gap, "md"),
                 extra_class=opts.class_ or "",
                 cards=cards,
             )
@@ -88,4 +88,4 @@ class ChildCardsHandler:
 
 
 def _empty(message: str) -> str:
-    return f'<p class="chirpui-text-muted"><em>{message}</em></p>'
+    return f'<p class="fura-text-muted"><em>{message}</em></p>'

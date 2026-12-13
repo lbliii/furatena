@@ -155,10 +155,10 @@ class TestThemeHeroContract:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert "chirpui-hero--page chirpui-hero--solid chirp-theme-docs-layout__hero" in html
+        assert "fura-hero--page fura-hero--solid chirp-theme-docs-layout__hero" in html
         assert "chirpui-hero--page-editorial" not in html
-        assert "chirpui-hero__inner" in html
-        assert "chirpui-hero__metadata" in html
+        assert "fura-hero__inner" in html
+        assert "fura-hero__metadata" in html
 
     def test_local_stylesheet_imports_skin_slices(self, docs_client) -> None:
         import asyncio
@@ -180,7 +180,7 @@ class TestThemeHeroContract:
             return resp.text
 
         css = asyncio.run(_fetch())
-        assert "--chirpui-prose-max-width: 80ch" in css
+        assert "--fura-prose-max-width: 80ch" in css
         assert "--font-family-sans:" in css
         assert "Inter" in css
         assert "Outfit" in css
@@ -275,7 +275,8 @@ class TestNativeShell:
         assert 'lang="' in html
         assert 'data-chirp="htmx"' in html
         assert 'id="main"' in html
-        assert "__chirpuiShellRuntimeInitialized" in html or "htmx:configRequest" in html
+        assert "htmx:configRequest" in html
+        assert "__chirpuiShellRuntimeInitialized" not in html
 
 
 class TestThemeHtmlContract:

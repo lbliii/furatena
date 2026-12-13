@@ -55,7 +55,7 @@ def _replace_csp_header(response: AnyResponse, value: str) -> AnyResponse:
 
 
 class GoogleFontsCSPMiddleware:
-    """Extend chirp-ui's nonce CSP so external Google Fonts assets are permitted."""
+    """Extend the nonce CSP so external Google Fonts assets are permitted."""
 
     __slots__ = ()
 

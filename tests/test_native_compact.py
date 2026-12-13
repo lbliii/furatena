@@ -181,4 +181,4 @@ def test_cards_use_only_known_bundled_icons(source: str) -> None:
     assert html.count('class="fura-icon icon-book" aria-hidden="true"') == 1
     unknown = source.replace("book", "not-a-bundled-icon")
     html = renderer.render_document(renderer.parse(unknown)[0], source=unknown)
-    assert "chirpui-card__icon" not in html
+    assert "fura-card__icon" not in html

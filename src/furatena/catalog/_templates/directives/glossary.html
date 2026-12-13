@@ -1,9 +1,9 @@
 {% def definitions(terms, cls) %}
-<dl class="chirpui-dl {{ cls }}">
+<dl class="fura-dl {{ cls }}">
   {% for item in terms %}
-  <div class="chirpui-dl__row">
-    <dt class="chirpui-dl__term">{{ item.term }}</dt>
-    <dd class="chirpui-dl__detail">{{ item.definition_html }}</dd>
+  <div class="fura-dl__row">
+    <dt class="fura-dl__term">{{ item.term }}</dt>
+    <dd class="fura-dl__detail">{{ item.definition_html }}</dd>
   </div>
   {% end %}
 </dl>

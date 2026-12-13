@@ -1069,7 +1069,7 @@ class DocCatalog:
     def nav_tree(
         self, active_url: str | None = None, *, lang: str | None = None
     ) -> list[dict[str, Any]]:
-        """Build chirp-ui nav_tree items from the docs hierarchy."""
+        """Build Furatena nav_tree items from the docs hierarchy."""
         effective_lang = lang
         if effective_lang is None and self.i18n_config.enabled:
             effective_lang = self.i18n_config.default_language
