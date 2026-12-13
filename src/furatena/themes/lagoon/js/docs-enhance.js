@@ -162,8 +162,41 @@
     },
   });
 
+  // Static articles can contain plain fences without the highlighter's toolbar.
+  function enhancePlainCode(root) {
+    if (!document.querySelector('body[data-fura-static="true"] .lagoon-modes')) return;
+    root.querySelectorAll('.docs-content pre > code:only-child').forEach(function (code) {
+      var pre = code.parentElement;
+      if (pre.closest('.code-block-wrapper, .mermaid, [data-mermaid]')) return;
+      var language = Array.from(code.classList).find(function (name) {
+        return name.startsWith('language-');
+      });
+      if (language === 'language-mermaid') return;
+      var wrapper = document.createElement('div');
+      wrapper.className = 'code-block-wrapper';
+      var header = document.createElement('div');
+      header.className = 'code-header-inline';
+      if (language) {
+        var label = document.createElement('span');
+        label.className = 'code-language';
+        label.textContent = language.slice(9).replace(/-/g, ' ').toUpperCase();
+        header.append(label);
+      }
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'code-copy-button';
+      button.setAttribute('data-fura-copy-code', '');
+      button.setAttribute('aria-label', 'Copy');
+      button.innerHTML = COPY_ICON;
+      header.append(button);
+      pre.replaceWith(wrapper);
+      wrapper.append(header, pre);
+    });
+  }
+
   register('code-copy', {
-    enhance: function () {
+    enhance: function (root) {
+      enhancePlainCode(root);
       if (copyDelegationBound) return;
       copyDelegationBound = true;
       document.addEventListener('click', async function (event) {
