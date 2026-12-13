@@ -25,6 +25,9 @@
       </details>
       <a href="/enterprise/"{{ route_link_attrs("/enterprise/") | html_attrs }}>Enterprise</a>
       <a href="/docs/"{{ route_link_attrs("/docs/") | html_attrs }}>Docs</a>
+      {% if signin_enabled | default(false) %}
+      <a href="/_fura/v1/signin" hx-boost="false">Sign in</a>
+      {% end %}
       <a class="smallStart" href="/start/"{{ route_link_attrs("/start/") | html_attrs }}>Get started {{ gilt_icon("arrow") }}</a>
       <a class="smallDesign" href="/#design" hx-boost="false">Design system</a>
     </nav>

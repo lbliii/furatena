@@ -48,6 +48,7 @@ class RenderContextService:
     locale_service: LocaleResolutionService
     theme: Any = None
     validation: Any = None
+    signin_enabled: bool = False
 
     def request_language(self, request: Any | None = None, *, node: Any = None) -> str:
         return self.locale_service.request_language(
@@ -162,6 +163,7 @@ class RenderContextService:
                 json_ld_article(node=node, page_url=page_url, site_name=self.config.site.name)
             ),
             **self.site_context(),
+            "signin_enabled": self.signin_enabled and request is not None,
             **channel_context(
                 self.catalog.channels_for(node.mount),
                 self.catalog.active_channel,
@@ -218,6 +220,7 @@ class RenderContextService:
             "node": None,
             **channel_context(self.catalog.channels, self.catalog.active_channel),
             **self.site_context(),
+            "signin_enabled": self.signin_enabled and request is not None,
             **self.locale_context(request=request),
             **self.theme_effects_context(),
         }
