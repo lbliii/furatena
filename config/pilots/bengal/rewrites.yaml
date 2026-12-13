@@ -54,3 +54,13 @@ prefixes:
     to: /chirp/docs/reference/
   - from: /docs/reference/api/
     to: /patitas/docs/reference/api/
+  - from: "/docs/about/core-concepts/hypermedia-model#no-client-config-blob-to-keep-in-sync/"
+    to: "/chirp/docs/about/core-concepts/hypermedia-model/#no-client-config-blob-to-keep-in-sync"
+  - from: "/docs/quality/contracts-debugging/categories#passkeys-webauthn-ceremony-posture/"
+    to: "/chirp/docs/quality/contracts-debugging/categories/#passkeys-webauthn-ceremony-posture"
+  - from: "/docs/quality/contracts-debugging/categories#auth_spec/"
+    to: "/chirp/docs/quality/contracts-debugging/categories/#auth_spec-declared-permissionspolicies-that-silently-fail"
+  - from: "/docs/quality/contracts-debugging/categories#auth_middleware/"
+    to: "/chirp/docs/quality/contracts-debugging/categories/#auth_middleware-auth-declaring-routes-need-authmiddleware"
+  - from: "/docs/protocols/http1#extension-methods-and-query/"
+    to: "/pounce/docs/protocols/http1/#extension-methods-and-query"

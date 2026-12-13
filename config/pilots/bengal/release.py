@@ -166,6 +166,15 @@ async def verify(root: Path, pins: dict[str, str]) -> dict:
                     if edge["target"].endswith(".txt/")
                     else edge["target"]
                 )
+        mappings = yaml.safe_load((root / "rewrites.yaml").read_text(encoding="utf-8"))
+        for rule in mappings["prefixes"]:
+            path, _, fragment = rule["to"].partition("#")
+            target = await fetch(path if path.endswith(".txt") else path.rstrip("/") + "/")
+            if fragment and f'id="{fragment}"' not in target.text:
+                raise ValueError(f"Repair the Bengal destination {path}#{fragment} before release.")
+        for page in docs.catalog.nodes:
+            if 'href="/docs/' in docs.catalog.body_html(page):
+                raise ValueError(f"Resolve unscoped links on {page.url} before publishing Bengal.")
         for scope, query, target in QUESTIONS:
             params = urlencode({"scope": scope, "q": query})
             api = json.loads((await fetch("/search/semantic?" + params)).text)
