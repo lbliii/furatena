@@ -6,6 +6,58 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.2.1] — 2026-12-13
+
+**Custom theme migration required.** If you use `furatena[legacy-ui]`, switch to
+`furatena` and move custom component imports to your project's
+`templates/components/`. Update theme overrides to use `.fura-*` selectors and
+`--fura-*` properties. See the [theming guide](https://github.com/lbliii/furatena/blob/v0.2.1/docs/THEMING.md)
+for details. Sites using only the built-in reader can upgrade and rebuild.
+
+### Added
+
+- Fresh local static exports now record build input fingerprints so consumers can detect stale builds and use SOURCE_DATE_EPOCH to reproduce generated files across checkouts. ([#722](https://github.com/lbliii/furatena/issues/722))
+- Furatena pull requests now check portable Markdown exports against the reviewed documentation stack before release. ([#725](https://github.com/lbliii/furatena/issues/725))
+
+### Changed
+
+- Unregistered checklist warnings explain the lack of progress tracking and how to preserve the title and task list. ([#689](https://github.com/lbliii/furatena/issues/689))
+
+### Removed
+
+- Furatena now owns its reader styles and no longer discovers Chirp UI or installs a legacy UI extra. Move custom macros into project templates and update theme overrides to the Furatena selectors. ([#734](https://github.com/lbliii/furatena/issues/734))
+
+### Fixed
+
+- Static exports now use one public URL for canonical links, Markdown alternates, social previews, robots and sitemaps. New starters infer their GitHub Pages address instead of defaulting to Chirp. The artifact audit checks HTML fragments and can verify links between projects sharing a host against local sibling exports. Absolute documentation links now load the destination project’s full page so its metadata and scripts travel with its content. ([#687](https://github.com/lbliii/furatena/issues/687))
+- Starter homepages now display the Markdown readers can already download. ([#688](https://github.com/lbliii/furatena/issues/688))
+- Section wikilinks ending in _index or _index.md now resolve to the published section and preserve query strings and fragments. Tables of contents and search now link to the rendered heading IDs, including repeated headings and API names with underscores. ([#690](https://github.com/lbliii/furatena/issues/690))
+- Python autodoc keeps typed examples and signatures literal in rendered pages and Markdown downloads. ([#691](https://github.com/lbliii/furatena/issues/691))
+- Static exports now retain browser assets across incremental builds, list them in the deployment manifest and omit packaged theme source files and templates. ([#692](https://github.com/lbliii/furatena/issues/692))
+- Local exports now refresh stale API pages after source edits and produce portable Python source paths, consistent link ordering and stable build fingerprints across checkouts. ([#693](https://github.com/lbliii/furatena/issues/693))
+- Content checks now flag legacy note and tip openers in Markdown and suggest the braced syntax at the affected line. ([#698](https://github.com/lbliii/furatena/issues/698))
+- Documentation pages and downloads now show matching leading titles once while keeping the original heading links. ([#699](https://github.com/lbliii/furatena/issues/699))
+- Wide Mermaid diagrams keep readable labels and scroll locally by touch or keyboard, with the complete diagram fitted for print. ([#700](https://github.com/lbliii/furatena/issues/700))
+- MyST imports preserve literal role examples in code and escaped text while converting references in prose. ([#701](https://github.com/lbliii/furatena/issues/701))
+- Card grids now honor 1-2 and 1-2-3 column sequences and single-column child lists, and report unsupported settings with a source location. ([#702](https://github.com/lbliii/furatena/issues/702))
+- Child cards respect page, section and field selections in the reader and Markdown downloads. ([#710](https://github.com/lbliii/furatena/issues/710))
+- Related lists now include relative card links, ignore literal examples and stay hidden when empty. ([#711](https://github.com/lbliii/furatena/issues/711))
+- An authored API index now keeps its introduction and can list generated Python packages. ([#712](https://github.com/lbliii/furatena/issues/712))
+- Python API indexes and pages now honor private and special module settings throughout nested packages. ([#713](https://github.com/lbliii/furatena/issues/713))
+- The theming and views guides now link to the current checkout instructions and packaged theme inventory. ([#715](https://github.com/lbliii/furatena/issues/715))
+- Mobile browsers now request current Gilded styles directly and keep navigation icons compact and the design gallery separate if those styles fail to load. ([#717](https://github.com/lbliii/furatena/issues/717))
+- Markdown headings and wiki links now preserve the anchors readers see in rendered pages, and static exports report the final size of the channel manifest. ([#719](https://github.com/lbliii/furatena/issues/719))
+- Static exports record SHA-256 fingerprints for generated files and theme assets. Incremental exports restore altered sidecars and preserve mounted assets. ([#720](https://github.com/lbliii/furatena/issues/720))
+- Release checks now ignore generated documentation caches while still reporting missing JSON resources in wheels and source distributions. ([#723](https://github.com/lbliii/furatena/issues/723))
+- Cards and tabs now find their bundled icons in installed themes. ([#727](https://github.com/lbliii/furatena/issues/727))
+- Narrow Lagoon code blocks now keep language and copy controls above the first line so commands remain readable and scrollable. ([#728](https://github.com/lbliii/furatena/issues/728))
+- Static audits distinguish missing semantic fragments from absent pages, including pages with dots in their names. Exported and live search results for headingless text now open the page itself. ([#729](https://github.com/lbliii/furatena/issues/729))
+- On phones without a dedicated navigation bar, Browse now has its own space before the article and keeps keyboard focus within the open drawer. ([#732](https://github.com/lbliii/furatena/issues/732))
+- Packaged cards now align titles beside icons and distinguish badges and descriptions without optional stylesheets. ([#734](https://github.com/lbliii/furatena/issues/734))
+- Using Back and Forward between the documentation and product pages now preserves reader colors and opaque navigation panels. ([#736](https://github.com/lbliii/furatena/issues/736))
+- Standalone Lagoon examples now render outside the active template roots, keeping unused sample markup out of application checks. ([#738](https://github.com/lbliii/furatena/issues/738))
+
+
 ## [0.2.0] — 2026-12-13
 
 ### Added
