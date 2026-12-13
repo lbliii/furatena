@@ -9,7 +9,7 @@
       "guide": "docs/get-started/"
     },
     "chirp": {
-      "source": "e14684656c634c554bfe0e05e7ff952fadfdd714",
+      "source": "05ccf1a6652c22c080e3af4041e28b9b6b8399c0",
       "branch": "main",
       "base_path": "/chirp",
       "guide": "docs/get-started/search/"
@@ -21,13 +21,13 @@
       "guide": "docs/get-started/"
     },
     "rosettes": {
-      "source": "fe6a2aa0a65caf54494d2edca9d49fe9799c02e7",
+      "source": "c32ee7a2c3515eefaed0fee43503c908e7978812",
       "branch": "main",
       "base_path": "/rosettes",
       "guide": "docs/get-started/"
     },
     "pounce": {
-      "source": "e51f6ba353941f3420532aadc5ca89ddf454d7d8",
+      "source": "490e5ef254bc282933cbfae6fe6d89893d11dc94",
       "branch": "main",
       "base_path": "/pounce",
       "guide": "docs/get-started/"
