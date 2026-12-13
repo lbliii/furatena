@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="csrf-token" content="@csrf" />
+    <title>Site settings · Furatena</title>
+    <link rel="stylesheet" href="?asset=settings.css" />
+    <script src="?asset=settings.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <a href="/docs/_author/dashboard"
+        ><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <path d="M16 1 30 9 26 23 16 31 3 21 2 9Z" fill="#103c33" />
+          <path d="M2 9 16 1 11 16 3 21Z" fill="#319c77" />
+          <path d="M16 1 30 9 11 16Z" fill="#54c696" /></svg
+        >Furatena</a
+      >
+      <nav id="nav" aria-label="Site settings"></nav>
+      <a class="link" href="/">View site ↗</a>
+    </header>
+    <p role="status" id="message">Loading site settings…</p>
+    <main>
+      <aside>
+        <div id="editor"></div>
+        <div id="actions"></div>
+      </aside>
+      <section id="canvas">
+        <div id="toolbar"></div>
+        <article id="preview"></article>
+        <div id="notes"></div>
+      </section>
+    </main>
+    <dialog id="modal" aria-labelledby="title">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button id="close" aria-label="Close">×</button>
+      </div>
+      <div id="dialogBody"></div>
+    </dialog>
+    <noscript
+      >Enable JavaScript to edit site settings or use your site’s YAML
+      files.</noscript
+    >
+  </body>
+</html>

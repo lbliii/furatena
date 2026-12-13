@@ -1,4 +1,7 @@
 {% include "partials/head_meta.html" %}
+{% if fura_brand() %}
+{% if fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
+{% else %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Linear+B&display=swap">
@@ -17,6 +20,7 @@
 {% end %}
 {% if "site.webmanifest" in branding %}
 <link rel="manifest" href="/docs-theme/branding/site.webmanifest">
+{% end %}
 {% end %}
 {% for href in docs_stylesheets() %}
 <link rel="stylesheet" href="{{ href }}">

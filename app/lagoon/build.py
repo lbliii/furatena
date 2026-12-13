@@ -39,6 +39,8 @@ GLOBALS = (
     "search_hit_url",
     "search_hit_heading",
     "docs_branding_files",
+    "fura_settings",
+    "fura_brand",
     "docs_stylesheets",
     "fura_author_mode",
     "fura_author_sse_markup",

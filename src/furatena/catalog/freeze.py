@@ -22,6 +22,7 @@ from furatena.catalog.autodoc_cache import (
     read_autodoc_fingerprint,
     write_autodoc_fingerprint,
 )
+from furatena.catalog.brand import freeze_brand
 from furatena.catalog.catalog_shards import catalog_shard_path
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.config import load_docs_config
@@ -271,7 +272,9 @@ def _freeze_inventories(
     return [path.name for path in root_files if path in payloads], changed
 
 
-def _freeze_assets(out_dir: Path, *, app_root: Path, theme_id: str, skin_pack: str | None) -> None:
+def _freeze_assets(
+    out_dir: Path, *, app_root: Path, theme_id: str, skin_pack: str | None, branded: bool = False
+) -> None:
     packaged = None
     try:
         from furatena.catalog.theme import _packaged_theme_assets
@@ -293,7 +296,7 @@ def _freeze_assets(out_dir: Path, *, app_root: Path, theme_id: str, skin_pack: s
         copy_fonts(fonts_dir, assets_dir / "fonts")
         fonts_prefix = "fonts"
     branding_prefix = None
-    if branding_dir is not None:
+    if branding_dir is not None and not branded:
         copy_tree_files(
             branding_dir,
             assets_dir / "branding",
@@ -500,8 +503,9 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         platform_root=options.platform_root,
         presentation_digest=presentation.record.content_digest,
     )
+    brand_changed = freeze_brand(out_dir, docs_config.brand)
     stored_renderer = read_renderer_fingerprint(out_dir)
-    renderer_changed = options.full_rebuild or stored_renderer != renderer_fp
+    renderer_changed = options.full_rebuild or brand_changed or stored_renderer != renderer_fp
     mount_status = mount_source_statuses(
         registry,
         out_dir,
@@ -785,6 +789,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             app_root=options.app_root,
             theme_id=docs_config.theme.id,
             skin_pack=docs_config.theme.use,
+            branded=docs_config.brand is not None,
         )
     write_freeze_manifest(
         out_dir,

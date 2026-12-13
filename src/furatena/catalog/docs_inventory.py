@@ -169,7 +169,7 @@ def _config_surfaces() -> list[PublicSurface]:
     def walk(config_type: type[object], prefix: tuple[str, ...] = ()) -> None:
         hints = get_type_hints(config_type)
         for item in fields(config_type):
-            if not prefix and item.name == "root":
+            if not prefix and item.name in {"root", "brand"}:  # Resolved objects, not YAML keys.
                 continue
             # A profile name is a mapping key. The resolved starters are
             # runtime defaults, not serialized configuration examples.
