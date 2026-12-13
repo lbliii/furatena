@@ -11,8 +11,48 @@
 @import url("skin/valley.css");
 @import url("skin/lagoon.css");
 @import url("skin/explorer.css");
-@import url("skin/product.css") screen;
-@import url("skin/stories.css") screen;
+
+/* The screen sheets load directly from the document head. Keep the native
+   disclosures and the hash view usable even on a partial stylesheet load. */
+@media screen {
+  :where(.gilded) #design:not(:target),
+  :where(.gilded) .lagoon-home:has(+ #design:target) {
+    display: none;
+  }
+  :where(.gilded) .icon {
+    max-width: 100%;
+    vertical-align: middle;
+  }
+  #page-root .gilded-header .brand,
+  #page-root .gilded-header .brand-word {
+    color: inherit;
+  }
+  @layer docs.overrides {
+    .gilded-header .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .gilded-header .tools {
+      display: flex;
+      align-items: center;
+    }
+    @media (max-width: 870px) {
+      .gilded-header nav {
+        order: 3;
+        width: 100%;
+        display: none;
+      }
+      .gilded-header nav.open {
+        display: block;
+      }
+      .gilded-header .tools :is(.mini, .finish) {
+        display: none;
+      }
+    }
+  }
+}
 
 /* Leave pagination and type sizing to the document print layout. */
 @media print {

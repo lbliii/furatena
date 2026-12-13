@@ -1,3 +1,4 @@
+@media screen {
 /* Adapt the Plume components to the catalog's native controls and content. */
 #page-root .gilded {
   --gutter: max(5%, (100% - 1160px)/2);
@@ -1404,4 +1405,5 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     font: 600 22px/1.25 var(--interface);
     letter-spacing: -0.035em;
   }
+}
 }
