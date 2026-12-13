@@ -76,7 +76,7 @@
         railLeft = triggerRect.left - popoverRect.width - gap;
       }
       popover.style.top = railTop + 'px';
-      popover.style.left = railLeft + 'px';
+      popover.style.left = Math.max(gap, railLeft) + 'px';
       popover.style.right = 'auto';
       return;
     }

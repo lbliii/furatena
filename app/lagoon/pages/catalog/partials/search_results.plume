@@ -96,7 +96,7 @@ input = true
   <header class="search-product-card__header">
     <span class="search-product-card__mark" aria-hidden="true">{{ node.title[:2] | upper }}</span>
     <div class="search-product-card__meta">
-      <p class="search-product-card__path">{{ node.mount }} / {{ node.section }}</p>
+      <p class="search-product-card__path">{{ node.mount }}{% if node.section %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') }}{% end %}</p>
       <h3 class="search-product-card__title">
         <a href="{{ page_href }}"{{ route_link_attrs(page_href) | html_attrs }}>{{ node.title | highlight_search(query) }}</a>
       </h3>
@@ -119,7 +119,8 @@ input = true
   </div>
 
   {% if card.matches | length > 0 %}
-  <footer class="search-product-card__matches">
+  <details class="search-product-card__matches">
+    <summary>{{ card.matches | length }} {{ "matching heading" if card.matches | length == 1 else "matching headings" }}</summary>
     {% for match in card.matches %}
     <a class="search-product-card__match" href="{{ match.url }}"{{ route_link_attrs(match.url) | html_attrs }}>
       <span class="search-product-card__match-label">{{ match.label | highlight_search(query) }}</span>
@@ -128,7 +129,7 @@ input = true
       {% end %}
     </a>
     {% end %}
-  </footer>
+  </details>
   {% endif %}
 </article>
 {% end %}
@@ -198,7 +199,7 @@ input = true
     {% if expand_url and (active_section or search_mount or search_tag) and not (search_global | default(false)) %}
     <a class="search-results-empty__action" href="{{ expand_url }}" {{ search_global_expand_nav_attrs | html_attrs }}>Search entire catalog</a>
     {% end %}
-    <a class="search-results-empty__action" href="/search" {{ search_reset_nav_attrs | html_attrs }}>Clear scope</a>
+    <a class="search-results-empty__action" href="/search" {{ search_reset_nav_attrs | html_attrs }}>Clear filters</a>
   </div>
 </div>
 {% else %}

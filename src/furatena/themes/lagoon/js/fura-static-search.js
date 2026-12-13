@@ -1,11 +1,11 @@
 (function () {
   "use strict";
 
-  if (!document.body || !document.body.hasAttribute("data-fura-static")) {
+  if (!window.FURA_STATIC) {
     return;
   }
 
-  var config = window.FURA_STATIC || {};
+  var config = window.FURA_STATIC;
   var basePath = config.basePath || "";
   var searchUrl = config.searchUrl || (basePath + "/search.json");
   var indexPromise = null;
@@ -17,8 +17,9 @@
           if (!response.ok) throw new Error("search index unavailable");
           return response.json();
         })
-        .catch(function () {
-          return { entries: [] };
+        .catch(function (error) {
+          indexPromise = null;
+          throw error;
         });
     }
     return indexPromise;
@@ -119,120 +120,164 @@
   }
 
   function pageUrl(entry, sectionMatch) {
-    var url = entry.url || "/";
-    if (basePath && url.indexOf(basePath) === 0) {
-      url = url.slice(basePath.length) || "/";
-    }
-    if (sectionMatch && sectionMatch.section && sectionMatch.section.anchor) {
-      return url + "#" + sectionMatch.section.anchor;
-    }
-    return url;
+    var url = new URL(entry.url || "/", window.location.origin);
+    if (sectionMatch && sectionMatch.section.anchor) url.hash = sectionMatch.section.anchor;
+    return url.pathname + url.search + url.hash;
   }
 
-  function renderSuggestHtml(hits, query) {
+  // Index fields and search terms are text, including strings that look like HTML.
+  function element(tag, className, text) {
+    var el = document.createElement(tag);
+    el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function renderHits(hits, query, compact) {
     if (!hits.length) {
-      return query
-        ? '<p class="search-modal__no-results-text">No results for “' + query + '”.</p>'
-        : "";
+      return element("p", compact ? "search-modal__no-results-text" : "search-results-empty__title",
+        query ? "No results for “" + query + "”. Try a different keyword." : "No pages in this section.");
     }
-    var html = '<ul class="search-modal__results-list fura-search-suggest" role="listbox">';
+    var list = element("ul", compact ? "fura-search-suggest" : "search-page__results-list");
+    if (compact) list.setAttribute("role", "presentation");
     hits.forEach(function (hit) {
-      html += '<li class="search-modal__result fura-search-suggest__item">';
-      html += '<a class="search-modal__result-link" href="' + pageUrl(hit.entry, hit.sectionMatch) + '" role="option">';
-      html += '<span class="search-modal__result-title">' + hit.entry.title + "</span>";
-      if (hit.snippet) {
-        html += '<span class="search-modal__result-snippet">' + hit.snippet + "</span>";
+      var row = element("li", compact ? "search-modal__result" : "search-page__result-item");
+      var link = element("a", compact ? "search-modal__result-link" : "search-page__result-link");
+      link.href = pageUrl(hit.entry, hit.sectionMatch);
+      if (compact) {
+        row.setAttribute("role", "presentation");
+        link.setAttribute("role", "option");
       }
-      html += "</a></li>";
-    });
-    html += "</ul>";
-    return html;
-  }
-
-  function renderResultsHtml(hits, query) {
-    if (!hits.length) {
-      return query
-        ? '<div class="search-page__no-results"><p class="search-page__no-results-text">No results for “' + query + '”.</p></div>'
-        : '<div class="search-page__empty"><p class="search-page__empty-hint">Type to search the documentation index.</p></div>';
-    }
-    var html = '<div class="search-page__results-header"><span class="search-page__results-count">' + hits.length + " results</span></div>";
-    html += '<ul class="search-page__results-list">';
-    hits.forEach(function (hit) {
-      html += '<li class="search-page__result-item">';
-      html += '<a class="search-page__result-link" href="' + pageUrl(hit.entry, hit.sectionMatch) + '">';
-      html += '<div class="search-page__result-content"><span class="search-page__result-title">' + hit.entry.title + "</span>";
+      var content = element("div", "search-modal__result-content");
+      content.append(element("span", "search-modal__result-title", hit.entry.title));
       if (hit.entry.section) {
-        html += '<span class="search-page__result-section">' + hit.entry.section + "</span>";
+        content.append(element("span", "search-modal__result-badge", hit.entry.section === "api" ? "API" : hit.entry.section.replace(/-/g, " ")));
       }
-      html += "</div>";
-      if (hit.snippet) {
-        html += '<p class="search-page__result-excerpt">' + hit.snippet + "</p>";
-      }
-      html += "</a></li>";
+      link.append(content);
+      var snippet = compact && hit.sectionMatch ? hit.sectionMatch.section.heading : hit.snippet;
+      if (snippet) link.append(element("span", "search-modal__result-snippet", snippet));
+      row.append(link);
+      list.append(row);
     });
-    html += "</ul>";
-    return html;
+    return list;
   }
 
-  function bindSearchModal() {
-    var modal = document.getElementById("search-modal");
-    var input = document.getElementById("search-modal-input");
-    var results = document.getElementById("search-modal-results-list");
-    if (!modal || !input || !results || input.dataset.chirpStaticSearchBound) return;
-    input.dataset.chirpStaticSearchBound = "1";
-
-    var timer = null;
-    input.addEventListener("input", function () {
-      var query = input.value.trim();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(function () {
-        loadIndex().then(function (payload) {
-          var hits = searchEntries(payload.entries || [], query, 6);
-          results.innerHTML = renderSuggestHtml(hits, query);
-        });
-      }, 200);
-    });
-  }
+  window.FuraStaticSearch = {
+    suggest: async function (query) {
+      var payload = await loadIndex();
+      return renderHits(searchEntries(payload.entries, query, 6), query, true);
+    },
+  };
 
   function bindSearchPage() {
     var panel = document.getElementById("search-results-panel");
     var input = document.getElementById("search-page-input");
     var form = input && input.closest("form");
-    if (!panel || !input || !form || form.dataset.chirpStaticSearchBound) return;
+    if (!panel || !form || form.dataset.chirpStaticSearchBound) return;
     form.dataset.chirpStaticSearchBound = "1";
-    form.removeAttribute("hx-get");
-    form.removeAttribute("hx-target");
-    form.removeAttribute("hx-trigger");
-    form.removeAttribute("hx-push-url");
+    var filters = document.getElementById("search-workspace-panel");
+    var section = document.getElementById("search-page-section");
+    var params = new URLSearchParams(window.location.search);
+    var globalToggle = document.getElementById("search-page-global");
+    input.value = params.get("q") || "";
+    if (section) section.value = params.get("section") || "";
+    if (globalToggle) globalToggle.checked = params.get("global") === "1";
 
-    function render() {
-      var query = input.value.trim();
-      loadIndex().then(function (payload) {
-        var hits = searchEntries(payload.entries || [], query, 12);
-        panel.innerHTML = renderResultsHtml(hits, query);
+    // Static pages use the exported index for both search and navigation filters.
+    function disablePartialRequests(control) {
+      control.setAttribute("hx-disable", "");
+      control.setAttribute("hx-boost", "false");
+      ["hx-get", "hx-select", "hx-trigger", "hx-target", "hx-push-url"].forEach(function (name) {
+        control.removeAttribute(name);
+      });
+    }
+    disablePartialRequests(form);
+    var topics = filters && filters.querySelector(".search-workspace-panel__topics");
+    var request = 0;
+    var links = document.querySelectorAll('a[hx-target="#search-results-panel"]');
+    function syncLinks() {
+      links.forEach(function (link) {
+        if (!link.dataset.filterHref) link.dataset.filterHref = link.href;
+        var target = new URL(link.dataset.filterHref);
+        if (target.pathname.replace(/\/$/, "") !== basePath + "/search") return;
+        disablePartialRequests(link);
+        var filter = link.closest(".search-shell-mount-rail") ? "mount" :
+          link.closest(".search-shell-scope-rail") ? "section" : target.searchParams.has("tag") ? "tag" : "";
+        if (filter) {
+          var active = (params.get(filter) || "") === (target.searchParams.get(filter) || "");
+          link.classList.toggle("is-active", active);
+          if (active) link.setAttribute("aria-current", "true");
+          else link.removeAttribute("aria-current");
+        }
+        if (link.matches(".search-workspace-panel__reset")) return;
+        var values = new URLSearchParams(params);
+        ["mount", "section", "tag"].forEach(function (key) {
+          if (target.searchParams.has(key)) values.set(key, target.searchParams.get(key));
+        });
+        if (link.closest(".search-shell-scope-rail") && !target.searchParams.has("section")) values.delete("section");
+        if (link.closest(".search-shell-mount-rail") && !target.searchParams.has("mount")) values.delete("mount");
+        if (target.searchParams.has("q")) values.set("q", target.searchParams.get("q"));
+        values.delete("global");
+        link.href = basePath + "/search/?" + values;
       });
     }
 
+    async function render() {
+      var id = ++request;
+      var query = input.value.trim();
+      if (globalToggle) globalToggle.disabled = !query;
+      var global = query && globalToggle && globalToggle.checked;
+      var scope = section && section.value;
+      for (var [key, value] of [["q", query], ["section", scope], ["global", global && "1"]]) {
+        if (value) params.set(key, value);
+        else params.delete(key);
+      }
+      var url = new URL(window.location.href);
+      url.search = params.toString();
+      history.replaceState(history.state, "", url);
+      syncLinks();
+      try {
+        var payload = await loadIndex();
+        if (id !== request) return;
+        var entries = payload.entries.filter(function (entry) {
+          return global || ((!scope || (entry.section || "Documentation") === scope) &&
+            (!params.has("mount") || entry.mount === params.get("mount")) &&
+            (!params.has("tag") || (entry.tags || []).includes(params.get("tag"))));
+        });
+        var hits = query ? searchEntries(entries, query, entries.length)
+          : entries.map(function (entry) { return {entry: entry, snippet: entry.description}; });
+        panel.replaceChildren(renderHits(hits, query, false));
+        if (filters) {
+          var count = element("strong", "", hits.length + (hits.length === 1 ? " result" : " results"));
+          var reset = element("a", "search-workspace-panel__reset", "Reset");
+          reset.href = basePath + "/search/";
+          var summary = element("div", "lagoon-static-summary");
+          summary.append(count, reset);
+          var scopeLabel = [params.get("mount"), params.get("tag")].filter(Boolean).join(" / ");
+          if (scopeLabel && !global) summary.append(element("span", "search-workspace-panel__active", scopeLabel));
+          if (topics) summary.append(topics);
+          filters.replaceChildren(summary);
+        }
+      } catch (error) {
+        if (id === request) panel.textContent = "Couldn’t load the search index. Check your connection and try again.";
+      }
+    }
+
+    var timer;
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      window.clearTimeout(timer);
       render();
     });
-    input.addEventListener("input", function () {
-      window.clearTimeout(form._furaSearchTimer);
-      form._furaSearchTimer = window.setTimeout(render, 250);
+    form.addEventListener("input", function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 180);
     });
-
-    if (input.value.trim()) render();
+    syncLinks();
+    if (params.toString()) render();
   }
 
-  function init() {
-    bindSearchModal();
-    bindSearchPage();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  bindSearchPage();
+  document.body.addEventListener("htmx:afterSettle", bindSearchPage);
+  document.body.addEventListener("htmx:after:settle", bindSearchPage);
 })();

@@ -466,7 +466,50 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                                     <= pre.getBoundingClientRect().top + 1);
                             });
                     }"""), (path, width, theme)
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await page.locator(".lagoon-search").click()
+            dialog = page.locator("#search-modal")
+            search = dialog.get_by_role("combobox")
+            await expect(search).to_be_focused()
+            await expect(dialog.locator(".lagoon-shortcuts")).to_be_visible()
+            await search.fill("quickstart")
+            active = dialog.locator('[role="option"][aria-selected="true"]')
+            await expect(active).to_contain_text("Quickstart")
+            await expect(search).to_have_attribute("aria-activedescendant", "search-option-0")
+            await search.press("ArrowDown")
+            await expect(search).to_have_attribute("aria-activedescendant", "search-option-1")
+            await search.fill("")
+            await expect(active).to_have_count(0)
+            await expect(dialog.locator(".lagoon-shortcuts")).to_be_visible()
+            await search.press("Escape")
+            await expect(page.locator(".lagoon-search")).to_be_focused()
+
+            for width in (320, 390, 768, 1080):
+                await page.set_viewport_size({"width": width, "height": 844})
+                await page.evaluate("document.fonts.ready")
+                assert await page.evaluate("""() => {
+                    const box = selector => document.querySelector(selector).getBoundingClientRect();
+                    const aligned = els => {
+                        const centers = els.filter(el => el.width).map(el => el.top + el.height / 2);
+                        return centers.length >= 2 && Math.max(...centers) - Math.min(...centers) < 2;
+                    };
+                    const crumbs = [...document.querySelectorAll('.fura-breadcrumbs a')]
+                        .map(a => a.getBoundingClientRect());
+                    return aligned(crumbs)
+                        && Math.abs(crumbs[0].left - box('.chirpui-hero__title').left) < 1
+                        && aligned([box('.lagoon-search'), box('.lagoon-brand'),
+                            box('.docs-sidebar-toggle'), box('.lagoon-modes')])
+                        && aligned([box('.lagoon-outline summary'), box('.chirp-theme-page-actions__trigger')]);
+                }"""), width
+            await page.set_viewport_size({"width": 390, "height": 844})
             await page.locator(".lagoon-outline summary").click()
+            assert await page.locator(".lagoon-outline nav").evaluate("""nav => {
+                const rect = nav.getBoundingClientRect();
+                for (let y = rect.top + 10; y < rect.bottom - 10; y += 10) {
+                    if (!nav.contains(document.elementFromPoint(rect.left + 20, y))) return false;
+                }
+                return true;
+            }""")
             await page.locator('.lagoon-outline a[href="#content-lint"]').click()
             await expect(page).to_have_url(ORIGIN + "/docs/operations/check-and-lint/#content-lint")
             await page.get_by_role("button", name="Toggle navigation sidebar").click()
@@ -516,5 +559,68 @@ async def test_lagoon_static_code_copy() -> None:
             await controls.first.click()
             await expect(controls.first).to_have_accessible_name("Code copied!")
             assert await page.evaluate("window.copied") == "fura check && echo ok"
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
+    tmp_path: Path,
+) -> None:
+    from furatena.catalog.static_export import _finalize_static_html
+
+    docs = DocsApp.from_paths(
+        _packaged_site(tmp_path),
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    client = TestClient(docs.create_app())
+    requests = []
+
+    async def serve(route: Route) -> None:
+        url = urlsplit(route.request.url)
+        if url.netloc != "shell.test" or not url.path.startswith("/docs-site/"):
+            await route.abort()
+            return
+        path = url.path.removeprefix("/docs-site")
+        requests.append(path)
+        response = await client.get(path)
+        if path in {"/search", "/docs/first/"}:
+            await route.fulfill(
+                content_type="text/html", body=_finalize_static_html(response.text, "/docs-site")
+            )
+        else:
+            await route.fulfill(content_type=response.content_type, body=response.body_bytes)
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 844})
+            await page.route("**/*", serve)
+            await page.goto(ORIGIN + "/docs-site/docs/first/")
+            await page.keyboard.press("Control+k")
+            search = page.locator("#search-modal-input")
+            await search.fill("First")
+            await expect(page.locator("#search-modal .is-active")).to_contain_text("First article")
+            await expect(page.locator(".lagoon-all-results")).to_have_attribute(
+                "href", "/docs-site/search/?q=First"
+            )
+            await page.goto(ORIGIN + "/docs-site/search?q=First")
+            results = page.locator("#search-results-panel")
+            await expect(results.locator(".search-page__result-link").first).to_contain_text(
+                "First article"
+            )
+            query = page.locator("#search-page-input")
+            await query.fill("Next")
+            await expect(results.locator(".search-page__result-link").first).to_contain_text(
+                "Next article"
+            )
+            await query.fill("<b>unused</b>")
+            await expect(results).to_contain_text("<b>unused</b>")
+            await expect(results.locator("b")).to_have_count(0)
+            assert requests.count("/search") == 1
+            assert "/search/suggest" not in requests
         finally:
             await browser.close()

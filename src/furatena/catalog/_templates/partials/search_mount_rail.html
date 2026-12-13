@@ -9,7 +9,7 @@
      {{ item.nav_attrs | html_attrs }}>
     <span class="search-shell-mount-rail__mark" aria-hidden="true">{{ item.mark }}</span>
     <span class="search-shell-mount-rail__body">
-      <strong class="search-shell-mount-rail__label">{{ item.label }}</strong>
+      <strong class="search-shell-mount-rail__label">{{ "All sources" if loop.first else item.label }}</strong>
       <small class="search-shell-mount-rail__count">{{ item.count }}</small>
     </span>
   </a>
