@@ -1,0 +1,99 @@
+{# Shared 24-unit line icons for navigation and page tools. #}
+
+{% def section_icon_name(title, href) %}
+{%- let key = ((title ?? '') ~ ' ' ~ (href ?? '')) | lower -%}
+{%- if 'component' in key -%}cube
+{%- elif 'release' in key -%}rocket
+{%- elif 'api' in key or 'reference' in key -%}code
+{%- elif 'blog' in key or 'forum' in key -%}newspaper
+{%- elif 'doc' in key or 'guide' in key or 'start' in key or 'install' in key -%}book-open
+{%- elif 'tutorial' in key -%}graduation-cap
+{%- elif 'example' in key or 'portal' in key -%}stack
+{%- elif 'quality' in key or 'test' in key -%}check-circle
+{%- elif 'about' in key -%}info
+{%- elif 'build' in key or 'app' in key -%}hammer
+{%- else -%}{%- end -%}
+{% end %}
+
+{% def docs_icon(name, size=14) %}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{% if name == 'folder' %}
+<path d="M3 7V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7h9"/>
+{% elif name == 'folder-open' %}
+<path d="M3 18V5h6l3 3h8v2M3 19l3-8h16l-3 8z"/>
+{% elif name == 'article' %}
+<path d="M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4"/>
+{% elif name == 'file-code' or name == 'code' %}
+<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/>
+{% elif name == 'book-open' %}
+<path d="M12 6c-3-2-6-2-10-2v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v14"/>
+{% elif name == 'graduation-cap' %}
+<path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7"/>
+{% elif name == 'magnifying-glass' or name == 'search' %}
+<path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/>
+{% elif name == 'pencil' %}
+<path d="M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5M4 15l5 5"/>
+{% elif name == 'rocket' %}
+<path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/>
+{% elif name == 'hammer' %}
+<path d="m3 20 10-10m-5-3 5-5 8 8-5 5z"/>
+{% elif name == 'stack' or name == 'layers' %}
+<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+{% elif name == 'info' %}
+<path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 16v-5h-2m2-4v.5"/>
+{% elif name == 'sparkle' %}
+<path d="M12 2v6m0 8v6M2 12h6m8 0h6M5 5l2 2m10 10 2 2m0-14-2 2M5 19l2-2"/>
+{% elif name == 'link' %}
+<path d="m9 8 3-3a5 5 0 0 1 7 7l-3 3M8 9l-3 3a5 5 0 0 0 7 7l3-3M9 15l6-6"/>
+{% elif name == 'external' %}
+<path d="M14 3h7v7M21 3 10 14M10 5H4v15h15v-6"/>
+{% elif name == 'copy' %}
+<path d="M8 8h12v13H8zM4 16V3h11"/>
+{% elif name == 'caret-down' %}
+<path d="m6 9 6 6 6-6"/>
+{% elif name == 'arrow-right' %}
+<path d="M3 12h18m-7-7 7 7-7 7"/>
+{% elif name == 'monitor' %}
+<path d="M3 4h18v13H3zM8 21h8m-4-4v4"/>
+{% elif name == 'sun' %}
+<path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>
+{% elif name == 'moon' %}
+<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM17 3v5m-2.5-2.5h5"/>
+{% elif name == 'circle' %}
+<path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 3v18"/>
+{% elif name == 'list' %}
+<path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/>
+{% elif name == 'check-circle' %}
+<path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12l3 3 5-6"/>
+{% elif name == 'cube' %}
+<path d="m3 7 9-5 9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10"/>
+{% elif name == 'newspaper' %}
+<path d="M6 4h15v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9h3zm4 4h7m-7 4h7m-7 4h4"/>
+{% elif name == 'more' %}
+<path d="M4 12h.1m7.9 0h.1m7.9 0h.1" stroke-width="3"/>
+{% elif name == 'activity' %}
+<path d="M2 12h5l3-8 4 16 3-8h5"/>
+{% else %}
+<path d="M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4"/>
+{% end %}
+</svg>
+{% end %}
+
+{% def nav_type_icon(kind, branch=false) %}
+{% if branch %}
+{{ docs_icon('folder', 14) }}
+{% elif kind == 'api' %}
+{{ docs_icon('file-code', 14) }}
+{% else %}
+{{ docs_icon('article', 14) }}
+{% end %}
+{% end %}
+
+{% def catalog_rail_mark(title, href, index, icon_name=none) %}
+{% let _name = (icon_name ?? (section_icon_name(title, href) | trim)) | trim %}
+{% if _name %}
+{{ docs_icon(_name, 18) }}
+{% else %}
+<span>{{ index }}</span>
+{% end %}
+{% end %}

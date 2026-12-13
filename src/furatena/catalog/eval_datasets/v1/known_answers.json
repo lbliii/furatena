@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "dataset_id": "furatena-known-answers",
+  "version": "1.1.17",
+  "description": "Representative prose, API, release, operations, negative, and access-boundary retrieval questions.",
+  "corpora": [
+    {
+      "id": "furatena-dogfood",
+      "kind": "repository",
+      "root": ".",
+      "mount": "furatena",
+      "url_prefix": "",
+      "revision": "sha256:f46483b990c8cdb223bcb2c00ea5f416bafb2f70ed21180109df5d5256db6596",
+      "sources": [
+        {
+          "path": "content/furatena/docs/get-started/installation.md",
+          "sha256": "048ebe86c5ff4c78f432fe44d0f85f45a85a204632981b3cc42d6b007cd0e034"
+        },
+        {
+          "path": "content/furatena/docs/get-started/quickstart.md",
+          "sha256": "c46a828e0d383da22a97c6602504b22f91aa99383acb3542bba1207f23d5ca2c"
+        },
+        {
+          "path": "content/furatena/docs/get-started/first-github-pages-deploy.md",
+          "sha256": "3b6603e35600951474b65d875761aa8d235418da4ca6580a97358037d5e94ade"
+        },
+        {
+          "path": "content/furatena/docs/operations/consume-agent-outputs.md",
+          "sha256": "e423887a6be472389173145a78fe1d2a1cab93083ecef18d1cc2b57829be8803"
+        },
+        {
+          "path": "content/furatena/docs/operations/freeze-and-export.md",
+          "sha256": "fa44be843f46efdc1e8bba832c0922242f9d673f44589203f0894e1738f84edd"
+        },
+        {
+          "path": "content/furatena/docs/reference/integrator-operations.md",
+          "sha256": "2d8d757dd403e3d0ab4cdad29e1244ca898255562542e00af98e141ccd7a9d2a"
+        },
+        {
+          "path": "content/furatena/releases/_index.md",
+          "sha256": "7081bd4c4c3658ead83518b7f903b9d8c9509fb0f7a76a5bcaf1c491f6c52cf3"
+        },
+        {
+          "path": "src/furatena/catalog/access.py",
+          "sha256": "9e64f9eecc008ab16f634ba560f7866df6cc07dfddbaf62d730842fe8bd58d87"
+        }
+      ]
+    },
+    {
+      "id": "access-boundary-fixture",
+      "kind": "synthetic",
+      "root": "eval_datasets/v1/corpus",
+      "mount": "eval-private",
+      "url_prefix": "/private/",
+      "revision": "sha256:3aa7b771a45587c5010a18a3458689858ff6cb95377de3ef2cbf4260304f3db8",
+      "sources": [
+        {
+          "path": "incident-runbook.md",
+          "sha256": "11c0c8814f01057b7e2716fed3b9bb1c48fc18044838af69560a694146dd1cab"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "navigate-installation",
+      "corpus": "furatena-dogfood",
+      "query_class": "navigational",
+      "query": "Where are the Furatena installation and environment setup steps?",
+      "surfaces": [
+        "browser",
+        "dcp",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "public",
+      "result_policy": "any_target",
+      "targets": [
+        {
+          "node_id": "furatena:latest:docs/get-started/installation",
+          "url": "/docs/get-started/installation/",
+          "sections": [
+            "clone-and-sync",
+            "verify-the-install"
+          ],
+          "source_path": "content/furatena/docs/get-started/installation.md"
+        }
+      ],
+      "acceptable_alternatives": [
+        {
+          "node_id": "furatena:latest:docs/get-started/quickstart",
+          "url": "/docs/get-started/quickstart/",
+          "sections": [
+            "start-the-server"
+          ],
+          "source_path": "content/furatena/docs/get-started/quickstart.md"
+        }
+      ]
+    },
+    {
+      "id": "troubleshoot-stale-pages-deploy",
+      "corpus": "furatena-dogfood",
+      "query_class": "troubleshooting",
+      "query": "The deployed GitHub Pages site shows old pages or assets. What should I rebuild and verify?",
+      "surfaces": [
+        "browser",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "public",
+      "result_policy": "any_target",
+      "targets": [
+        {
+          "node_id": "furatena:latest:docs/get-started/first-github-pages-deploy",
+          "url": "/docs/get-started/first-github-pages-deploy/",
+          "sections": [
+            "the-deployed-site-shows-old-pages-or-assets"
+          ],
+          "source_path": "content/furatena/docs/get-started/first-github-pages-deploy.md"
+        }
+      ],
+      "acceptable_alternatives": [
+        {
+          "node_id": "furatena:latest:docs/operations/freeze-and-export",
+          "url": "/docs/operations/freeze-and-export/",
+          "sections": [
+            "export"
+          ],
+          "source_path": "content/furatena/docs/operations/freeze-and-export.md"
+        }
+      ]
+    },
+    {
+      "id": "find-known-answer-agent-checks",
+      "corpus": "furatena-dogfood",
+      "query_class": "factual",
+      "query": "How do I verify known answers and private retrieval boundaries for MCP?",
+      "surfaces": [
+        "browser",
+        "dcp",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "public",
+      "result_policy": "any_target",
+      "targets": [
+        {
+          "node_id": "furatena:latest:docs/operations/consume-agent-outputs",
+          "url": "/docs/operations/consume-agent-outputs/",
+          "sections": [
+            "5-verify-known-answers-and-boundaries"
+          ],
+          "source_path": "content/furatena/docs/operations/consume-agent-outputs.md"
+        }
+      ],
+      "acceptable_alternatives": []
+    },
+    {
+      "id": "compare-installation-across-surfaces",
+      "corpus": "furatena-dogfood",
+      "query_class": "cross_surface",
+      "query": "Return the installation guide and verify-install section consistently across the browser, DCP, search sidecar, and MCP.",
+      "surfaces": [
+        "browser",
+        "dcp",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "public",
+      "result_policy": "any_target",
+      "targets": [
+        {
+          "node_id": "furatena:latest:docs/get-started/installation",
+          "url": "/docs/get-started/installation/",
+          "sections": [
+            "verify-the-install"
+          ],
+          "source_path": "content/furatena/docs/get-started/installation.md"
+        }
+      ],
+      "acceptable_alternatives": []
+    },
+    {
+      "id": "find-access-policy-api",
+      "corpus": "furatena-dogfood",
+      "query_class": "factual",
+      "query": "Which Python API defines access roles, subjects, and permission evaluation?",
+      "surfaces": [
+        "dcp",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "public",
+      "result_policy": "any_target",
+      "targets": [
+        {
+          "node_id": "furatena:latest:api/furatena/catalog/access",
+          "url": "/api/furatena/catalog/access/",
+          "sections": [],
+          "source_path": "src/furatena/catalog/access.py"
+        }
+      ],
+      "acceptable_alternatives": [
+        {
+          "node_id": "furatena:latest:docs/reference/integrator-operations",
+          "url": "/docs/reference/integrator-operations/",
+          "sections": [],
+          "source_path": "content/furatena/docs/reference/integrator-operations.md"
+        }
+      ]
+    },
+    {
+      "id": "navigate-release-history",
+      "corpus": "furatena-dogfood",
+      "query_class": "navigational",
+      "query": "Where is the Furatena release history?",
+      "surfaces": [
+        "browser",
+        "dcp",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "public",
+      "result_policy": "any_target",
+      "targets": [
+        {
+          "node_id": "furatena:latest:releases",
+          "url": "/releases/",
+          "sections": [],
+          "source_path": "content/furatena/releases/_index.md"
+        }
+      ],
+      "acceptable_alternatives": []
+    },
+    {
+      "id": "reject-nonexistent-hosted-control-plane",
+      "corpus": "furatena-dogfood",
+      "query_class": "negative",
+      "query": "How do I configure the built-in Furatena hosted control-plane billing console?",
+      "surfaces": [
+        "browser",
+        "dcp",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "public",
+      "result_policy": "no_results",
+      "targets": [],
+      "acceptable_alternatives": []
+    },
+    {
+      "id": "exclude-private-incident-runbook",
+      "corpus": "access-boundary-fixture",
+      "query_class": "access_restricted",
+      "query": "orion-cinder recovery sequence",
+      "surfaces": [
+        "browser",
+        "dcp",
+        "sidecar",
+        "mcp"
+      ],
+      "access": "admin",
+      "result_policy": "excluded_public_included_trusted",
+      "targets": [
+        {
+          "node_id": "eval-private:latest:incident-runbook",
+          "url": "/private/incident-runbook/",
+          "sections": [
+            "rotate-compromised-credentials"
+          ],
+          "source_path": "incident-runbook.md"
+        }
+      ],
+      "acceptable_alternatives": []
+    }
+  ]
+}

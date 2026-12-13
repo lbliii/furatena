@@ -1,0 +1,23 @@
+{% def card_contents(title, subtitle="", badge="", icon=none, body=none) %}
+<header class="chirpui-card__header">
+  {% if badge %}<span class="chirpui-badge">{{ badge }}</span>{% end %}
+  <div class="chirpui-card__header-content">
+    {% if title %}<span class="chirpui-card__title">{{ title }}</span>{% end %}
+    {% if subtitle %}<p class="chirpui-text-muted chirpui-font-sm">{{ subtitle }}</p>{% end %}
+  </div>
+</header>
+{% if body or icon %}
+<div class="chirpui-card__body">
+  {% if icon %}<span class="chirpui-card__icon" aria-hidden="true">{{ icon }}</span>{% end %}
+  {{ body }}
+</div>
+{% end %}
+{% end %}
+
+{% def card_grid(cols, gap, cls="") %}
+{% set cols_class = ("chirpui-grid--cols-" ~ cols) if cols else "" %}
+{% set gap_class = ("chirpui-grid--gap-" ~ gap) if gap else "" %}
+<div class="chirpui-grid {{ cols_class }} {{ gap_class }} chirp-theme-directive-cards{% if cls %} {{ cls }}{% end %}"{% if cols %} data-fura-cols="{{ cols }}"{% end %}{% if gap %} data-fura-gap="{{ gap }}"{% end %}>
+  {% slot %}
+</div>
+{% end %}

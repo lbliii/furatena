@@ -1,0 +1,265 @@
+"""Persistence boundary for author source mutations.
+
+Store implementations own compare-and-swap semantics.  Callers must treat a
+returned revision as an opaque precondition and supply it when replacing
+source.  A durable backend must preserve both source and revision ordering
+across process restarts; the in-memory backend intentionally preserves neither
+and is suitable only for tests, previews, and embedding in a single process.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import os
+import secrets
+import stat
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from threading import RLock
+from typing import Protocol
+
+
+def source_revision(source: str) -> str:
+    """Return the stable revision token used by author store backends."""
+    return f"sha256:{hashlib.sha256(source.encode('utf-8')).hexdigest()}"
+
+
+@dataclass(frozen=True, slots=True)
+class AuthorSourceSnapshot:
+    """One source value and the revision required to replace it."""
+
+    path: Path
+    source: str
+    revision: str
+
+
+class AuthorStoreError(Exception):
+    """Base class for expected author store failures."""
+
+
+class AuthorSourceNotFound(AuthorStoreError):
+    """Raised when a source path does not exist in the store."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        super().__init__(f"author source not found: {path}")
+
+
+class AuthorSourceConflict(AuthorStoreError):
+    """Raised when create or compare-and-swap would overwrite newer source."""
+
+    def __init__(
+        self,
+        path: Path,
+        *,
+        expected_revision: str | None,
+        current_revision: str | None,
+    ) -> None:
+        self.path = path
+        self.expected_revision = expected_revision
+        self.current_revision = current_revision
+        super().__init__(f"author source revision conflict: {path}")
+
+
+class AuthorMutationStore(Protocol):
+    """Source store contract for author reads and atomic mutations.
+
+    ``replace`` is a compare-and-swap operation: implementations must compare
+    and write within one synchronization boundary. Durable implementations are
+    additionally responsible for preserving committed source across restarts
+    and coordinating writers that do not share an in-process lock.
+    """
+
+    def exists(self, path: Path) -> bool:
+        """Return whether ``path`` currently names a source record."""
+
+    def read(self, path: Path) -> AuthorSourceSnapshot:
+        """Read source or raise :class:`AuthorSourceNotFound`."""
+
+    def create(self, path: Path, source: str) -> AuthorSourceSnapshot:
+        """Create source or raise :class:`AuthorSourceConflict` if it exists."""
+
+    def replace(
+        self,
+        path: Path,
+        source: str,
+        *,
+        expected_revision: str | None,
+    ) -> AuthorSourceSnapshot:
+        """Atomically replace source when its current revision is expected."""
+
+
+class InMemoryAuthorMutationStore:
+    """Free-threading-safe, process-local author source store.
+
+    Records disappear with this object and are not shared across processes.
+    The lock is required on CPython free-threading builds; correctness never
+    depends on the GIL serializing dictionary access.
+    """
+
+    def __init__(self, records: Mapping[Path, str] | None = None) -> None:
+        self._sources = {_path_key(path): source for path, source in (records or {}).items()}
+        self._lock = RLock()
+
+    def exists(self, path: Path) -> bool:
+        with self._lock:
+            return _path_key(path) in self._sources
+
+    def read(self, path: Path) -> AuthorSourceSnapshot:
+        key = _path_key(path)
+        with self._lock:
+            try:
+                source = self._sources[key]
+            except KeyError as exc:
+                raise AuthorSourceNotFound(key) from exc
+            return _snapshot(key, source)
+
+    def create(self, path: Path, source: str) -> AuthorSourceSnapshot:
+        key = _path_key(path)
+        with self._lock:
+            if key in self._sources:
+                current = self._sources[key]
+                raise AuthorSourceConflict(
+                    key,
+                    expected_revision=None,
+                    current_revision=source_revision(current),
+                )
+            self._sources[key] = source
+            return _snapshot(key, source)
+
+    def replace(
+        self,
+        path: Path,
+        source: str,
+        *,
+        expected_revision: str | None,
+    ) -> AuthorSourceSnapshot:
+        key = _path_key(path)
+        with self._lock:
+            try:
+                current = self._sources[key]
+            except KeyError as exc:
+                raise AuthorSourceNotFound(key) from exc
+            current_revision = source_revision(current)
+            if expected_revision != current_revision:
+                raise AuthorSourceConflict(
+                    key,
+                    expected_revision=expected_revision,
+                    current_revision=current_revision,
+                )
+            self._sources[key] = source
+            return _snapshot(key, source)
+
+
+class FilesystemAuthorMutationStore:
+    """Local POSIX store for cooperating writers sharing a filesystem.
+
+    A fresh directory descriptor per mutation serializes the revision check and
+    commit across threads and processes, independent of the GIL. Unlike a lock
+    on the file itself it survives rename. Readers see only complete files.
+    """
+
+    def exists(self, path: Path) -> bool:
+        return _path_key(path).is_file()
+
+    def read(self, path: Path) -> AuthorSourceSnapshot:
+        key = _path_key(path)
+        return self._read_unlocked(key)
+
+    def create(self, path: Path, source: str) -> AuthorSourceSnapshot:
+        key = _path_key(path)
+        key.parent.mkdir(parents=True, exist_ok=True)
+        with _directory_lock(key.parent) as directory:
+            if key.exists():
+                current_revision = (
+                    source_revision(key.read_text(encoding="utf-8")) if key.is_file() else None
+                )
+                raise AuthorSourceConflict(
+                    key,
+                    expected_revision=None,
+                    current_revision=current_revision,
+                )
+            _commit_source(key, source, directory, create=True)
+            return _snapshot(key, source)
+
+    def replace(
+        self,
+        path: Path,
+        source: str,
+        *,
+        expected_revision: str | None,
+    ) -> AuthorSourceSnapshot:
+        key = _path_key(path)
+        if not key.parent.is_dir():
+            raise AuthorSourceNotFound(key)
+        with _directory_lock(key.parent) as directory:
+            current = self._read_unlocked(key)
+            if expected_revision != current.revision:
+                raise AuthorSourceConflict(
+                    key,
+                    expected_revision=expected_revision,
+                    current_revision=current.revision,
+                )
+            _commit_source(key, source, directory, create=False)
+            return _snapshot(key, source)
+
+    @staticmethod
+    def _read_unlocked(path: Path) -> AuthorSourceSnapshot:
+        if not path.is_file():
+            raise AuthorSourceNotFound(path)
+        return _snapshot(path, path.read_text(encoding="utf-8"))
+
+
+@contextmanager
+def _directory_lock(directory: Path) -> Iterator[int]:
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _commit_source(path: Path, source: str, directory: int, *, create: bool) -> None:
+    """Stage beside the target and sync the bytes before making them visible."""
+    mode = None
+    if not create:
+        # Preserve the existing write permission check even in writable directories.
+        with path.open("r+b") as current:
+            mode = stat.S_IMODE(os.fstat(current.fileno()).st_mode) & 0o777
+    stage = path.parent / f".fura-{secrets.token_hex(16)}.tmp"
+    fd = os.open(stage, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if create else 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(source)
+            stream.flush()
+            if mode is not None:
+                os.fchmod(stream.fileno(), mode)
+            os.fsync(stream.fileno())
+        if create:
+            # link never replaces a file created by an external editor.
+            try:
+                os.link(stage, path)
+            except FileExistsError as exc:
+                raise AuthorSourceConflict(
+                    path, expected_revision=None, current_revision=None
+                ) from exc
+        else:
+            os.replace(stage, path)
+    finally:
+        stage.unlink(missing_ok=True)
+    os.fsync(directory)
+
+
+DEFAULT_AUTHOR_MUTATION_STORE = FilesystemAuthorMutationStore()
+
+
+def _path_key(path: Path) -> Path:
+    return path.expanduser().resolve()
+
+
+def _snapshot(path: Path, source: str) -> AuthorSourceSnapshot:
+    return AuthorSourceSnapshot(path=path, source=source, revision=source_revision(source))

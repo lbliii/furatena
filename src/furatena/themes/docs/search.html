@@ -1,0 +1,93 @@
+{% extends "layouts/docs_search.html" %}
+
+{% block catalog_article %}
+{% set section_options = search_sections | default([]) %}
+{% set active_section = search_section | default('') %}
+{% set active_mount = search_mount | default('') %}
+{% set active_tag = search_tag | default('') %}
+{% set active_channel = search_channel | default('latest') %}
+{% set global_search = search_global | default(false) %}
+
+<header class="search-workspace__header">
+  <div class="search-workspace__intro">
+    <h1>Search documentation</h1>
+    <p class="search-workspace__meta">{{ page_count | default(0) }} pages indexed</p>
+  </div>
+
+  {% if search_named_links | default([]) %}
+    <nav class="search-workspace-panel__pills" aria-label="Search collections">
+      <a class="search-workspace-panel__pill" href="/search?q={{ search_query | urlencode }}"{% if not search_scope %} aria-current="page"{% end %}>All documentation</a>
+      {% for link in search_named_links %}
+      <a class="search-workspace-panel__pill{% if search_scope == link.value %} is-active{% end %}" href="{{ link.href }}"{% if search_scope == link.value %} aria-current="page"{% end %}>{{ link.label }}</a>
+      {% end %}
+    </nav>
+    {% end %}
+
+  <form action="/search" method="get"
+        class="search-workspace__command"
+        hx-get="/search"
+        hx-select="" hx-target="#search-results-panel"
+        hx-trigger="submit, input changed delay:250ms from:#search-page-input, change from:#search-page-section, change from:#search-page-global"
+        hx-push-url="true"
+        hx-indicator="#search-page-loading"
+        {{ search_partial_attrs() | html_attrs }}>
+    {% if search_scope | default('') %}
+    <input type="hidden" name="scope" value="{{ search_scope }}">
+    {% end %}
+    {% if active_mount %}
+    <input type="hidden" name="mount" value="{{ active_mount }}">
+    {% end %}
+    {% if active_tag %}
+    <input type="hidden" name="tag" value="{{ active_tag }}">
+    {% end %}
+    {% if active_channel and active_channel != 'latest' %}
+    <input type="hidden" name="channel" value="{{ active_channel }}">
+    {% end %}
+    <label class="sr-only" for="search-page-input">Search documentation</label>
+    <div class="search-workspace__command-row">
+      <div class="search-workspace__input-wrap">
+        <svg class="search-workspace__input-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="search-page-input" type="search" name="q" value="{{ search_query }}"
+               placeholder="Search by title or keyword" enterkeyhint="search"
+               class="search-workspace__input"
+               autocomplete="off"
+               aria-controls="search-results-panel search-workspace-panel">
+        <div class="search-workspace__loading htmx-indicator" id="search-page-loading" aria-hidden="true">
+          <span class="search-page__spinner"></span>
+        </div>
+      </div>
+      {% if section_options | length > 1 %}
+      <div class="search-workspace__scope">
+        <label class="sr-only" for="search-page-section">Section scope</label>
+        <select id="search-page-section" name="section" class="search-workspace__scope-select">
+          <option value="">All sections</option>
+          {% for item in section_options %}
+          <option value="{{ item.value }}"{% if active_section == item.value %} selected{% end %}>{{ item.label }}</option>
+          {% end %}
+        </select>
+      </div>
+      {% end %}
+      {% if not (search_scope | default('')) %}
+      <label class="search-workspace__global">
+        <input id="search-page-global" type="checkbox" role="switch" name="global" value="1"{% if global_search %} checked{% end %}{% if not search_query %} disabled{% end %}>
+        <span>All sources</span>
+      </label>
+      {% end %}
+    </div>
+    <noscript><button type="submit">Search</button></noscript>
+  </form>
+</header>
+
+<div id="search-workspace-panel" class="search-workspace__panel">
+  {% include "partials/search_workspace_panel.html" %}
+</div>
+
+{% block search_results %}
+<div id="search-results-panel" aria-live="polite" class="search-workspace__results" hx-disinherit="*">
+  {% if search_incomplete | default(false) %}
+    <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>
+  {% end %}
+  {% include "partials/search_results.html" %}
+</div>
+{% end %}
+{% end %}

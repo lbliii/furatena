@@ -1,0 +1,56 @@
+# Chirp's generated machine-readable index has a mount-specific Furatena route.
+prefixes:
+  - from: /chirp/llms.txt
+    to: /llms/chirp.txt
+
+  # Root-relative Markdown and section index references from the public libraries.
+  # Limit each rule to a verified missing path. A blanket /docs/ rule would send
+  # other libraries to the wrong owner.
+  - from: /docs/about/core-concepts/hypermedia-model
+    to: /chirp/docs/about/core-concepts/hypermedia-model
+  - from: /docs/about/performance/
+    to: /patitas/docs/about/performance/
+  - from: /docs/build-apps/_index/
+    to: /chirp/docs/build-apps/
+  - from: /docs/build-apps/forms-data/_index/
+    to: /chirp/docs/build-apps/forms-data/
+  - from: /docs/build-apps/html-fragments/_index/
+    to: /chirp/docs/build-apps/html-fragments/
+  - from: /docs/build-apps/request-pipeline/_index/
+    to: /chirp/docs/build-apps/request-pipeline/
+  - from: /docs/build-apps/streaming-updates/_index/
+    to: /chirp/docs/build-apps/streaming-updates/
+  - from: /docs/configuration/server-config/
+    to: /pounce/docs/configuration/server-config/
+  - from: /docs/deployment/
+    to: /pounce/docs/deployment/
+  - from: /docs/examples/_index/
+    to: /chirp/docs/examples/
+  - from: /docs/extending/ast-processing/
+    to: /patitas/docs/extending/ast-processing/
+  - from: /docs/extending/diffing/
+    to: /patitas/docs/extending/diffing/
+  - from: /docs/extending/llm-safety/
+    to: /patitas/docs/extending/llm-safety/
+  - from: /docs/extending/serialization/
+    to: /patitas/docs/extending/serialization/
+  - from: /docs/features/
+    to: /pounce/docs/features/
+  - from: /docs/get-started/_index/
+    to: /chirp/docs/get-started/
+  - from: /docs/protocols/http1
+    to: /pounce/docs/protocols/http1
+  - from: /docs/quality/_index/
+    to: /chirp/docs/quality/
+  - from: /docs/quality/contracts-debugging/_index/
+    to: /chirp/docs/quality/contracts-debugging/
+  - from: /docs/quality/contracts-debugging/categories
+    to: /chirp/docs/quality/contracts-debugging/categories
+  - from: /docs/quality/deployment/_index/
+    to: /chirp/docs/quality/deployment/
+  - from: /docs/quality/testing/_index/
+    to: /chirp/docs/quality/testing/
+  - from: /docs/reference/_index/
+    to: /chirp/docs/reference/
+  - from: /docs/reference/api/
+    to: /patitas/docs/reference/api/

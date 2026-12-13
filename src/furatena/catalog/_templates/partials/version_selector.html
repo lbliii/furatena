@@ -1,0 +1,27 @@
+{# Docs version channel switcher — Chirp-native (not Bengal build-time URLs). #}
+{% if doc_channels is defined and doc_channels | length > 1 %}
+<div class="version-selector">
+  <label class="version-selector__label visually-hidden" for="docs-version-select">Documentation version</label>
+  <select id="docs-version-select"
+          class="version-selector__select"
+          aria-label="Select documentation version"
+          data-docs-version-select>
+    {% for ch in doc_channels %}
+    <option value="{{ ch.href }}"
+            data-channel="{{ ch.id }}"
+            data-resolution="{{ ch.resolution }}"
+            data-resolved-slug="{{ ch.resolved_slug }}"
+            {% if ch.active %}selected{% end %}>
+      {{ ch.label }}{% if ch.id == 'latest' %} (Latest){% end %}
+    </option>
+    {% endfor %}
+  </select>
+  {% for ch in doc_channels %}
+  <a href="{{ ch.href }}"
+     data-docs-version-target="{{ ch.id }}"
+     hidden
+     aria-hidden="true"
+     tabindex="-1"{{ route_link_attrs(ch.href) | html_attrs }}></a>
+  {% endfor %}
+</div>
+{% end %}

@@ -1,0 +1,35 @@
+{% extends "layouts/docs_catalog.html" %}
+{% from "components/doc_breadcrumbs.html" import breadcrumbs %}
+
+{% block catalog_hero_eyebrow %}
+{{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}
+{% end %}
+
+{% block catalog_article %}
+{% include "partials/doc_article.html" %}
+{% end %}
+
+{% block catalog_doc_nav %}
+{% include "partials/doc_nav.html" %}
+{% end %}
+
+{% block catalog_toc_aside %}
+{% if node.toc | length > 0 %}
+<aside id="toc-panel" class="chirp-theme-docs-layout__toc" role="complementary" aria-label="Table of contents">
+  {% include "partials/doc_toc.html" %}
+</aside>
+{% end %}
+{% end %}
+
+{% block catalog_hero_metadata %}
+{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
+<span class="lagoon-byline">
+  {% if author_chrome is defined and author_chrome and author_chrome.visibility %}
+  <span>{{ author_chrome.visibility }}</span>
+  {% elif node.edition %}
+  <span>{{ node.edition }}</span>
+  {% end %}
+  <span data-reader-time></span>
+</span>
+{% end %}
+{% end %}

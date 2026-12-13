@@ -1,0 +1,14 @@
+{% from "components/directive_callout.html" import directive_callout %}
+{% call directive_callout(title=title, variant="neutral", kind="related", extra_class=(extra_class | default(''))) %}
+{% slot content %}
+{% if body %}
+{{ body }}
+{% else %}
+<ul class="chirpui-list chirp-theme-directive-related__links">
+{% for link in links %}
+<li><a href="{{ link.href }}">{{ link.title }}</a></li>
+{% end %}
+</ul>
+{% end %}
+{% end %}
+{% end %}

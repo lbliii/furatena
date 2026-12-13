@@ -1,0 +1,43 @@
+{
+  "products": {
+    "chirp": {
+      "chirp": "latest"
+    },
+    "pounce": {
+      "pounce": "latest"
+    },
+    "patitas": {
+      "patitas": "latest"
+    },
+    "rosettes": {
+      "rosettes": "latest"
+    },
+    "plume": {
+      "plume": "latest"
+    }
+  },
+  "families": {
+    "web-runtime": [
+      "chirp",
+      "pounce"
+    ],
+    "content-tools": [
+      "patitas",
+      "rosettes"
+    ]
+  },
+  "groups": {
+    "bengal-stack": [
+      "web-runtime",
+      "content-tools",
+      "plume"
+    ]
+  },
+  "collections": {
+    "build-a-site": [
+      "chirp",
+      "plume",
+      "content-tools"
+    ]
+  }
+}

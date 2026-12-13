@@ -1,0 +1,47 @@
+<section class="retrieval" id="report" aria-label="Recorded search comparison">
+  <div class="retrieval-head">
+    <h2>Agent readiness <small>/ Furatena docs</small></h2>
+    <fieldset>
+      <legend>Recorded run</legend>
+      <input type="radio" name="run" id="baseline" checked><label for="baseline">Baseline</label>
+      <input type="radio" name="run" id="recheck"><label for="recheck">Recheck</label>
+    </fieldset>
+  </div>
+  <div class="retrieval-grid">
+    <fieldset>
+      <legend>Test questions</legend>
+      <input type="radio" name="question" id="setup" checked><label for="setup">Install Furatena</label>
+      <input type="radio" name="question" id="history"><label for="history">Find release notes</label>
+      <input type="radio" name="question" id="unsupported"><label for="unsupported">Unsupported feature</label>
+    </fieldset>
+    <div aria-live="polite">
+      <section class="result-setup">
+        <p class="valley-kicker">Source found</p>
+        <h3>Where are the installation and environment setup steps?</h3>
+        <p>The installation guide ranked <span class="before">second</span><span class="after">first</span>. Its verification section gives developers two commands to check the installation.</p>
+        <pre><code>uv run fura --help
+uv run fura theme list</code></pre>
+        <a href="/docs/get-started/installation/"{{ route_link_attrs('/docs/get-started/installation/') | html_attrs }}>Open the installation guide →</a>
+      </section>
+      <section class="result-history">
+        <p class="valley-kicker"><span class="before">Source missed</span><span class="after">Source found</span></p>
+        <h3>Where is the Furatena release history?</h3>
+        <p class="before">The first three hits were API pages. The release index existed, but the search skipped guides outside the docs directory.</p>
+        <p class="after">Including explicitly marked guides in search brought the release index to first place. The question stayed the same.</p>
+        <pre><code>Expected    /releases/
+First hit   <span class="before">/api/furatena/catalog/operation_lease/</span><span class="after">/releases/</span></code></pre>
+        <a href="/releases/"{{ route_link_attrs('/releases/') | html_attrs }}>Open the release index →</a>
+      </section>
+      <section class="result-unsupported">
+        <p class="valley-kicker"><span class="before">Unexpected results</span><span class="after">No match, as expected</span></p>
+        <h3>What happens when a feature doesn’t exist?</h3>
+        <p class="before">A few matching words returned unrelated pages. None of those pages supported the premise of the question.</p>
+        <p class="after">Search discarded weak matches. The agent still needs to recognize that it lacks evidence.</p>
+        <pre><code>Expected    No matches
+Returned    <span class="before">/docs/</span><span class="after">No matches</span></code></pre>
+        <a href="/agents/"{{ route_link_attrs('/agents/') | html_attrs }}>How the check works →</a>
+      </section>
+    </div>
+  </div>
+  <p>Recorded local MCP searches before and after a search fix. The checks measure retrieval in the top three results. They don’t grade a model’s answer. <a href="/proof/"{{ route_link_attrs('/proof/') | html_attrs }}>Inspect the evidence →</a></p>
+</section>

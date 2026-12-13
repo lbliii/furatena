@@ -1,0 +1,7 @@
+{% from "components/doc_rails.html" import filter_rail %}
+{% from "partials/docs_nav_icons.html" import catalog_rail_mark, docs_icon %}
+{% block docs_sidebar_oob %}
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" hx-swap-oob="true">
+  {% include "partials/docs_catalog_sidebar_inner.html" %}
+</aside>
+{% end %}

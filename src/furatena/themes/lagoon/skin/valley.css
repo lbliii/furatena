@@ -1,0 +1,6 @@
+/* The sky and the gold plate use the same 900 × 300 frame. Relative URLs
+   keep the art cacheable and portable under an exported site's base path. */
+.fura-root {
+  --valley-day: url("gilded-day.svg"), url("valley-day.svg");
+  --valley-night: url("gilded-night.svg"), url("valley-night.svg");
+}
