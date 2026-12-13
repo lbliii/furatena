@@ -1096,13 +1096,6 @@ html:has(.gilded) {
     }
   }
 }
-@media print {
-  .gilded-header,
-  .valley-footer,
-  .gilded-field-guide {
-    display: none;
-  }
-}
 #page-root:has(.gilded) #page-content {
   .chirpui-card__top-meta {
     display: none;

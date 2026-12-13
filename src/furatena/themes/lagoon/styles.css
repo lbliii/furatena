@@ -11,5 +11,29 @@
 @import url("skin/valley.css");
 @import url("skin/lagoon.css");
 @import url("skin/explorer.css");
-@import url("skin/product.css");
-@import url("skin/stories.css");
+@import url("skin/product.css") screen;
+@import url("skin/stories.css") screen;
+
+/* Leave pagination and type sizing to the document print layout. */
+@media print {
+  .gilded-header,
+  .lagoon-bar:has(.gilded-header),
+  .gilded:has(> .valley-footer),
+  .gilded-field-guide,
+  .gilded .figure,
+  .gilded .icon,
+  .gilded button,
+  .retrieval .qlist,
+  .retrieval .runs input,
+  .retrieval .runs input:not(:checked) + label,
+  .retrieval:not(:has(#recheck:checked)) .after,
+  .retrieval:has(#recheck:checked) .before,
+  .retrieval:not(:has(#setup:checked)) .result-setup,
+  .retrieval:not(:has(#history:checked)) .result-history,
+  .retrieval:not(:has(#unsupported:checked)) .result-unsupported,
+  .gilded .looks,
+  .gilded #design:not(:target),
+  .gilded .lagoon-home:has(+ #design:target) {
+    display: none;
+  }
+}
