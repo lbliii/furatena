@@ -188,3 +188,75 @@ def _surface_node_ids(
         "semantic_sidecar": {str(chunk["node_id"]) for chunk in semantic_sidecar["chunks"]},
         "mcp": {str(item["node_id"]) for item in mcp["results"]},
     }
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Where can I find the release notes?", "/releases/"),
+        ("Show the release history", "/releases/"),
+        ("How do I install Furatena?", "/docs/get-started/installation/"),
+        (
+            "What does furatena.catalog.operation_lease do?",
+            "/api/furatena/catalog/operation_lease/",
+        ),
+        ("How can I enable the hosted billing dashboard?", None),
+    ],
+)
+def test_questions_reach_the_same_evidence_through_mcp_and_search(
+    docs: DocsApp, query: str, expected: str | None
+) -> None:
+    search = hybrid_search(
+        docs.catalog, docs.embedding_index, query, include_private=False, limit=3
+    )
+    result = FuraMCPServer(docs).call_tool("semantic_search", {"query": query, "limit": 3})
+    urls = [hit["url"] for hit in result["structuredContent"]["results"]]
+    assert urls == [hit.node.url for hit in search.hits]
+    if expected is None:
+        assert urls == []
+        assert not search.semantic_hits
+    else:
+        assert urls[0] == expected
+
+
+def test_explicit_documents_outside_docs_keep_access_and_task_scope(tmp_path: Path) -> None:
+    content = tmp_path / "content"
+    (content / "docs").mkdir(parents=True)
+    (content / "docs" / "base.md").write_text(
+        "---\ntitle: Hosted dashboard\n---\nHosted dashboard overview."
+    )
+    for name, fields in (
+        ("handbook", "type: doc"),
+        ("ordinary", "type: page"),
+        ("implicit", ""),
+        ("private", "type: doc\nvisibility: private"),
+        ("retired", "type: doc\narchived_at: 2025-01-01T00:00:00Z"),
+    ):
+        (content / f"{name}.md").write_text(
+            f"---\ntitle: {name}\n{fields}\n---\nConfigure a hosted billing dashboard."
+        )
+    catalog = CatalogRegistry(
+        (MountConfig(id="guide", label="Guide", content_root=content, default=True),),
+        repo_root=tmp_path,
+        app_root=tmp_path,
+        include_private=True,
+        autodoc=False,
+    )
+    app = SimpleNamespace(
+        catalog=catalog, embedding_index=EmbeddingIndex.from_nodes(list(catalog.nodes))
+    )
+    query = "How can I enable the hosted billing dashboard?"
+    results = _surface_node_ids(app, query, include_private=False)
+    for surface, ids in results.items():
+        assert "guide:latest:handbook" in ids, surface
+        assert not {"guide:latest:retired", "guide:latest:private"} & ids, surface
+    for surface in ("mcp", "browser"):
+        assert results[surface] == {"guide:latest:handbook"}
+    for surface in ("search_sidecar", "semantic_sidecar"):
+        assert results[surface] == {"guide:latest:handbook", "guide:latest:docs/base"}
+    assert not hybrid_search(
+        catalog, app.embedding_index, query, include_private=False, url_prefix="/docs/"
+    ).hits
+    assert hybrid_search(
+        catalog, app.embedding_index, "hosted dashboard", include_private=False, url_prefix="/docs/"
+    ).hits

@@ -1,60 +1,13 @@
 {
   "algorithms": {
     "hybrid": {
-      "estimated_index_memory_bytes": 6912938,
+      "estimated_index_memory_bytes": 10356631,
       "latency_ms_per_query": {
-        "median": 89.098774,
+        "median": 146.077673,
         "samples": [
-          90.856595,
-          86.419345,
-          89.098774
-        ],
-        "unit": "ms"
-      },
-      "quality": {
-        "case_count": 7,
-        "cases": [
-          {
-            "case_id": "navigate-installation",
-            "relevant_rank": 3
-          },
-          {
-            "case_id": "troubleshoot-stale-pages-deploy",
-            "relevant_rank": 1
-          },
-          {
-            "case_id": "find-known-answer-agent-checks",
-            "relevant_rank": 1
-          },
-          {
-            "case_id": "compare-installation-across-surfaces",
-            "relevant_rank": 1
-          },
-          {
-            "case_id": "find-access-policy-api",
-            "relevant_rank": 1
-          },
-          {
-            "case_id": "navigate-release-history",
-            "relevant_rank": null
-          }
-        ],
-        "mrr": 0.722222,
-        "negative_case_count": 1,
-        "no_result_rate": 0.0,
-        "recall_at_3": 0.833333,
-        "retrieval_case_count": 6
-      },
-      "serialized_index_bytes": 987734
-    },
-    "keyword": {
-      "estimated_index_memory_bytes": 0,
-      "latency_ms_per_query": {
-        "median": 84.612988,
-        "samples": [
-          84.612988,
-          84.176244,
-          96.077833
+          159.375369,
+          144.085232,
+          146.077673
         ],
         "unit": "ms"
       },
@@ -83,25 +36,72 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": null
+            "relevant_rank": 3
           }
         ],
-        "mrr": 0.75,
+        "mrr": 0.805556,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
-        "recall_at_3": 0.833333,
+        "recall_at_3": 1.0,
+        "retrieval_case_count": 6
+      },
+      "serialized_index_bytes": 1572073
+    },
+    "keyword": {
+      "estimated_index_memory_bytes": 0,
+      "latency_ms_per_query": {
+        "median": 136.488435,
+        "samples": [
+          118.900744,
+          141.546792,
+          136.488435
+        ],
+        "unit": "ms"
+      },
+      "quality": {
+        "case_count": 7,
+        "cases": [
+          {
+            "case_id": "navigate-installation",
+            "relevant_rank": 1
+          },
+          {
+            "case_id": "troubleshoot-stale-pages-deploy",
+            "relevant_rank": 1
+          },
+          {
+            "case_id": "find-known-answer-agent-checks",
+            "relevant_rank": 1
+          },
+          {
+            "case_id": "compare-installation-across-surfaces",
+            "relevant_rank": 1
+          },
+          {
+            "case_id": "find-access-policy-api",
+            "relevant_rank": 1
+          },
+          {
+            "case_id": "navigate-release-history",
+            "relevant_rank": 1
+          }
+        ],
+        "mrr": 1.0,
+        "negative_case_count": 1,
+        "no_result_rate": 0.0,
+        "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
       "serialized_index_bytes": 0
     },
     "reranked_hybrid": {
-      "estimated_index_memory_bytes": 6912938,
+      "estimated_index_memory_bytes": 10356631,
       "latency_ms_per_query": {
-        "median": 91.239351,
+        "median": 143.834702,
         "samples": [
-          92.223208,
-          89.998399,
-          91.239351
+          143.834702,
+          150.674708,
+          141.108935
         ],
         "unit": "ms"
       },
@@ -110,7 +110,7 @@
         "cases": [
           {
             "case_id": "navigate-installation",
-            "relevant_rank": 2
+            "relevant_rank": 1
           },
           {
             "case_id": "troubleshoot-stale-pages-deploy",
@@ -130,25 +130,25 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": null
+            "relevant_rank": 1
           }
         ],
-        "mrr": 0.75,
+        "mrr": 1.0,
         "negative_case_count": 1,
-        "no_result_rate": 0.0,
-        "recall_at_3": 0.833333,
+        "no_result_rate": 1.0,
+        "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 987734
+      "serialized_index_bytes": 1572073
     },
     "tfidf": {
-      "estimated_index_memory_bytes": 6912938,
+      "estimated_index_memory_bytes": 10356631,
       "latency_ms_per_query": {
-        "median": 5.349708,
+        "median": 10.216911,
         "samples": [
-          5.895512,
-          5.349708,
-          5.280012
+          10.216911,
+          9.146851,
+          10.985708
         ],
         "unit": "ms"
       },
@@ -177,28 +177,28 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": null
+            "relevant_rank": 9
           }
         ],
-        "mrr": 0.75,
+        "mrr": 0.768519,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
         "recall_at_3": 0.833333,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 987734
+      "serialized_index_bytes": 1572073
     }
   },
   "dataset": {
     "id": "furatena-known-answers",
-    "version": "1.1.11"
+    "version": "1.1.15"
   },
   "default_algorithm": "reranked_hybrid",
   "environment": {
     "gil_enabled": false,
     "implementation": "CPython",
-    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
-    "python": "3.14.2"
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.14.8"
   },
   "filters": {
     "access": {

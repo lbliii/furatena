@@ -914,6 +914,9 @@ class DocCatalog:
                 for n in self.nodes
                 if (
                     _is_docs_tree_slug(n.slug, self.i18n_config)
+                    # Authors can place docs such as release notes alongside the docs tree.
+                    # The default layout alone does not opt a site page into the catalog.
+                    or n.meta.get("type") == "doc"
                     or n.meta.get("source") == "autodoc"
                 )
                 and matches_active_edition(n)

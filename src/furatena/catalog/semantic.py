@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, Protocol
 
 from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
@@ -96,6 +98,53 @@ def _node_matches_filters(
     return not (lang is not None and getattr(node, "lang", "en") != lang)
 
 
+_HOW_TO = re.compile(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+", re.I)
+_FILLER = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "as",
+        "at",
+        "by",
+        "for",
+        "from",
+        "in",
+        "into",
+        "of",
+        "on",
+        "or",
+        "the",
+        "to",
+        "with",
+        "my",
+        "our",
+        "your",
+    ]
+)
+
+
+def _task_terms(task: str) -> tuple[str, ...]:
+    """Identify topic words in explicit English how-to requests only."""
+    words = re.findall(r"\w+", task.lower())
+    # Skip the leading action verb. Asking to configure X is about X.
+    return tuple(dict.fromkeys(word for word in words[1:] if len(word) > 1 and word not in _FILLER))
+
+
+def _supports_task(hit: HybridHit, terms: tuple[str, ...]) -> bool:
+    node = hit.node
+    evidence = " ".join(
+        (node.title, node.description, hit.snippet, node.body_text or node.body_md, *node.tags)
+    ).lower()
+    # Count a topic only once. Repeated boilerplate and partial identifiers
+    # must not compensate for missing parts of the requested feature.
+    words = set(re.findall(r"\w+", evidence))
+    matches = [term in words for term in terms]
+    # Require neighboring topic terms as well as overall coverage. Matching
+    # only the first and last words of a three-word topic is weak evidence.
+    return sum(matches) * 3 >= len(terms) * 2 and any(a and b for a, b in pairwise(matches))
+
+
 def hybrid_search(
     catalog: CatalogLike,
     index: EmbeddingSearchIndex,
@@ -164,9 +213,12 @@ def hybrid_search(
         ]
 
     remote_mount_ids = getattr(catalog, "_remote_mount_ids", lambda: set())()
+    # Do not count a conversational prefix ("do" in "docs", for instance)
+    # as evidence for any page. Preserve the original query for embeddings.
+    task = _HOW_TO.sub("", query.strip()) if ranking == "keyword_guarded" else query
     keyword_hits = search_nodes(
         nodes,
-        query,
+        task or query,
         limit=limit * 2,
         documents=documents,
         status_for=node_status,
@@ -255,6 +307,10 @@ def hybrid_search(
             )
 
     if ranking == "keyword_guarded":
+        terms = _task_terms(task) if task != query.strip() else ()
+        if len(terms) >= 3:
+            combined = {key: hit for key, hit in combined.items() if _supports_task(hit, terms)}
+            semantic_hits = tuple(hit for hit in semantic_hits if hit.chunk.node_id in combined)
         hits = sorted(
             combined.values(),
             key=lambda hit: (

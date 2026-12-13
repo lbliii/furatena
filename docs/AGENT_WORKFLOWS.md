@@ -134,10 +134,26 @@ default. Integrators can inject `ExternalEmbeddingProvider` with the same build,
 query, serialization, and structured failure contracts; Furatena does not
 couple that adapter to a hosted service.
 
-Hybrid search reports `ranking: keyword_guarded`. The default preserves lexical
-ordering when keyword evidence exists and retains TF-IDF-only candidates as
-fallback; `make retrieval-benchmark` compares it with keyword-only, TF-IDF-only,
-and additive-fusion modes against the versioned known-answer corpus.
+Hybrid search reports `ranking: keyword_guarded`. The default ranks keyword hits
+before semantic fallback. Exact qualified names and single-word headings that
+start with a query word of five or more letters receive extra weight. When a
+site has a `docs/` tree, an author can include an outside page such as release
+notes by explicitly setting `type: doc`. Normal edition, language and access
+filters still apply.
+
+For English requests beginning with “How do I”, “How can we”, “How to” and
+similar forms, the default hybrid search drops the introductory phrase from
+keyword scoring. With at least three distinct topic words after the action
+verb and filler words, each candidate must contain two thirds of those words
+including a neighboring pair from the question. The words can occur in
+different parts of the page. A paraphrase can miss the vocabulary of the
+guide. Try shorter keywords when a task returns no evidence. An empty result
+does not establish that a feature is absent.
+
+Run `make retrieval-benchmark` to compare ranking modes and
+`PYTHON_GIL=0 uv run python scripts/check_mcp_evidence.py` to verify local
+public citations. The latter uses an answer key to check passage availability.
+A model still needs to select and use the right passage.
 
 Browser search, DCP `catalog.json`, search and semantic sidecars, and MCP search
 share stable node IDs, URLs, mount/edition identities, tags, and provenance.
