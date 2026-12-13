@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import signal
+import sqlite3
 import threading
 from collections.abc import Mapping
 from pathlib import Path
@@ -304,6 +305,61 @@ def register_public_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
     portal_view = self.config.views.get("portal") or "views/portal.html"
+
+    # Keep the reader stateless. This optional API has an independent bearer
+    # identity and must never inherit author mode's local administrator.
+    team_path = os.environ.get("FURA_TEAM_DB", "").strip()
+    if team_path and self.serve.mode == ServeMode.PREVIEW and self.preview_environment is None:
+        from furatena.catalog.team_store import TeamError, TeamStore
+
+        private_path = Path(team_path).resolve()
+        if any(
+            private_path.is_relative_to(root.resolve())
+            for root in (self.config.root, *(mount.content_root for mount in self.catalog.mounts))
+        ):
+            raise ValueError("Store the workspace database outside the site and content trees.")
+        try:
+            team_store = TeamStore(Path(team_path))
+        except OSError, sqlite3.Error, ValueError:
+            # Keep the public catalog available without falling back to volatile storage.
+            import logging
+
+            logging.getLogger(__name__).exception(
+                "Team storage unavailable. Verify the private volume path and service permissions."
+            )
+            team_store = None
+
+        @app.route("/_fura/v1/team/{action}", methods=["POST"], referenced=True)
+        async def team_action(request: Request, action: str):
+            if (
+                request.headers.get("content-type", "").split(";")[0].lower().strip()
+                != "application/json"
+            ):
+                return _content_json({"error": "Send an application/json body."}, status=415)
+            if team_store is None:
+                return _content_json(
+                    {"error": "Workspace storage unavailable. Contact the operator."}, status=503
+                )
+            try:
+                raw = await request.body()
+                if len(raw) > 131072:
+                    return _content_json({"error": "Send at most 128 KiB."}, status=413)
+                data = json.loads(raw.decode("utf-8"))
+                if not isinstance(data, dict):
+                    raise TeamError(400, "Send one JSON object.")
+                auth = request.headers.get("authorization", "")
+                scheme, _, credential = auth.partition(" ")
+                token = credential if scheme.lower() == "bearer" else ""
+                result = await asyncio.to_thread(team_store.execute, action, token, data)
+            except TeamError as error:
+                return _content_json({"error": str(error)}, status=error.status)
+            except RecursionError, ValueError:
+                return _content_json({"error": "Send a valid UTF-8 JSON object."}, status=400)
+            except sqlite3.Error:
+                return _content_json(
+                    {"error": "Workspace storage unavailable. Retry later."}, status=503
+                )
+            return _content_json({"data": result})
 
     @app.route("/healthz", referenced=True)
     def healthz(request: Request):

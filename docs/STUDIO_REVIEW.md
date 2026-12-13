@@ -1,6 +1,6 @@
 # Studio submit for review
 
-A trusted Studio writer can submit one saved page for review before anyone approves a publication plan. The submission keeps a review-only record for one configured repository. It does not merge, publish, or contact GitHub or Railway.
+A trusted Studio writer can submit one saved page for review before anyone approves a publication plan. For isolated customer drafts and durable approvals, see [team workspaces](TEAM_WORKSPACES.md). The Studio submission keeps a review-only record for one configured repository. It does not merge, publish, or contact GitHub or Railway.
 
 Set both of these to show **Submit for review** in Studio:
 

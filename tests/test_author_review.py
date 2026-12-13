@@ -490,3 +490,25 @@ def _basic(token: str) -> str:
     import base64
 
     return base64.b64encode(f"preview:{token}".encode()).decode("ascii")
+
+
+def test_returning_to_previous_text_requires_a_new_approval_and_token() -> None:
+    service = _service()
+    first = service.submit(_submission("original"))
+    assert first.pull_number is not None
+    assert service.record_review(
+        first.pull_number, first.source_revision, reviewer="second"
+    ).allowed
+    service.submit(_submission("changed"))
+    restored = service.submit(_submission("original"))
+    assert restored.pull_number == first.pull_number
+    assert not service.merge_gate(first.pull_number).allowed
+    revision = first.source_revision.removeprefix("sha256:")
+    assert (
+        service.read_preview(first.pull_number, revision, token=first.preview_token).status
+        == "unauthorized"
+    )
+    assert (
+        service.read_preview(first.pull_number, revision, token=restored.preview_token).status
+        == "current"
+    )
