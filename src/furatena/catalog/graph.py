@@ -6,6 +6,15 @@ from furatena.catalog.models import DocNode
 from furatena.catalog.rewrites import RewriteTable, get_rewrite_table
 
 
+def resolve_page_href(href: str, source_url: str) -> str:
+    """Resolve a path against its page, leaving external URLs and fragments intact."""
+    from urllib.parse import urljoin
+
+    if not source_url or href.startswith(("/", "#", "?")) or ":" in href.split("/", 1)[0]:
+        return href
+    return urljoin(source_url.rstrip("/") + "/", href)
+
+
 def normalize_internal_url(href: str, rewrite_table: RewriteTable | None = None) -> str | None:
     """Normalize an internal docs href, or return None when external/invalid."""
     from html import unescape
@@ -36,10 +45,15 @@ def build_federated_backlinks(
     nodes: list[DocNode], catalog=None
 ) -> dict[str, list[dict[str, str]]]:
     """Map target URL → referring pages across federated mounts (same edition)."""
+    from furatena.catalog.content_ir import collect_node_link_urls
+    from furatena.catalog.lifecycle import is_public_node
+
     by_url = {node.url: node for node in nodes}
     incoming: dict[str, list[dict[str, str]]] = {}
     for node in nodes:
-        targets = extract_page_links(node, catalog=catalog)
+        if not is_public_node(node):
+            continue
+        targets = collect_node_link_urls(node, catalog=catalog, generated=False)
         for target in targets:
             if target == node.url:
                 continue

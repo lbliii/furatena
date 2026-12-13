@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -19,12 +18,11 @@ if TYPE_CHECKING:
 from furatena.catalog.ast_store import document_from_json
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.catalog_nav import CatalogNavConfig, resolve_doc_sections, section_index_slug
-from furatena.catalog.content_ir import content_ir_from_record
+from furatena.catalog.content_ir import collect_content_ir_urls, content_ir_from_record
 from furatena.catalog.context import NodeStub
 from furatena.catalog.exceptions import CatalogError
 from furatena.catalog.freeze_documents import read_document_scope
 from furatena.catalog.graph import build_backlinks
-from furatena.catalog.graph_schema import infer_section_root
 from furatena.catalog.i18n import (
     DocsI18nConfig,
     locale_slug,
@@ -39,6 +37,7 @@ from furatena.catalog.incremental import (
     metadata_invalidation_regions,
     needs_graph_rebuild,
 )
+from furatena.catalog.lifecycle import is_public_meta
 from furatena.catalog.models import DocNode, SectionChunk, TocEntry
 from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
 from furatena.catalog.render import DocsRenderer
@@ -59,7 +58,6 @@ from furatena.catalog.versions import (
 )
 from furatena.catalog.workers import resolve_workers
 
-_MD_LINK_RE = re.compile(r"\]\((/[^)#]+)\)")
 _FULL_AUTHOR_RELOAD_HINTS = ("page-root", "toc-panel", "head-meta", "docs-sidebar")
 _REMOTE_PRESENTATION_CACHE_ENTRIES = 256
 _REMOTE_PRESENTATION_CACHE_BYTES = 64 * 1024 * 1024
@@ -227,33 +225,30 @@ def _docs_slug_prefix(lang: str | None, config: DocsI18nConfig) -> str:
     return f"{lang}/"
 
 
-def _extract_md_links(body: str) -> set[str]:
-    urls: set[str] = set()
-    for match in _MD_LINK_RE.finditer(body):
-        urls.add(_normalize_url(match.group(1)))
-    return urls
-
-
 def _build_md_backlinks(
     pages: list[tuple[str, str, str, str]],
     valid_urls: set[str],
+    *,
+    renderer: DocsRenderer | None = None,
+    formats: dict[str, str] | None = None,
 ) -> dict[str, list[dict[str, str]]]:
-    """Build backlink map from markdown hrefs before HTML render."""
+    """Resolve authored backlinks for the catalog and Patitas snapshot exporter."""
+    renderer = renderer or DocsRenderer()
+    formats = formats or {}
     incoming: dict[str, list[dict[str, str]]] = {}
-    for url, _slug, title, body in pages:
-        for target in _extract_md_links(body):
-            if target == url or target not in valid_urls:
-                continue
-            incoming.setdefault(target, []).append({"title": title, "href": url})
-    for target, refs in incoming.items():
-        seen: set[str] = set()
-        deduped: list[dict[str, str]] = []
-        for ref in refs:
-            if ref["href"] in seen:
-                continue
-            seen.add(ref["href"])
-            deduped.append(ref)
-        incoming[target] = sorted(deduped, key=lambda r: r["title"].lower())
+    for url, slug, title, body in pages:
+        if not body:
+            continue
+        adapter = get_content_adapter(formats.get(slug, "patitas-markdown"), renderer=renderer)
+        _, ir = adapter.parse(body)
+        if ir is None:
+            continue
+        targets = collect_content_ir_urls(ir, renderer.rewrite_table, source_url=url)
+        for target in targets & valid_urls:
+            if target != _normalize_url(url):
+                incoming.setdefault(target, []).append({"href": url, "title": title})
+    for refs in incoming.values():
+        refs.sort(key=lambda ref: ref["title"].lower())
     return incoming
 
 
@@ -571,6 +566,10 @@ class DocCatalog:
                 description=str(meta.get("description") or ""),
                 weight=int(meta.get("weight") or 100),
                 page_type=str(meta.get("type") or meta.get("layout") or "page"),
+                section=bool(meta.get("section_root"))
+                or page["path"].name in self.source_config.index_files,
+                icon=str(meta.get("icon") or ""),
+                public=is_public_meta(meta),
             )
 
         self._raw_pages = raw_pages
@@ -583,13 +582,21 @@ class DocCatalog:
         return self._scan_sources()
 
     def _compute_md_backlinks(self) -> dict[str, list[dict[str, str]]]:
-        valid_urls = {_normalize_url(item["url"]) for item in self._raw_pages}
+        # Only a related block needs references before the normal render pass.
+        if not any("{related}" in page["body"] for page in self._raw_pages):
+            return {}
+        pages = []
+        formats = {}
+        for page in self._raw_pages:
+            stub = self._stubs[page["slug"]]
+            if stub.public:
+                pages.append((stub.url, page["slug"], stub.title, page["body"]))
+                formats[page["slug"]] = page["content_format"]
         return _build_md_backlinks(
-            [
-                (item["url"], item["slug"], self._stubs[item["slug"]].title, item["body"])
-                for item in self._raw_pages
-            ],
-            valid_urls,
+            pages,
+            {_normalize_url(url) for url, _, _, _ in pages},
+            renderer=self._renderer,
+            formats=formats,
         )
 
     def _page_to_node(
@@ -702,7 +709,7 @@ class DocCatalog:
             edition=self.active_channel,
             lang=page_lang,
             translation_key=translation_key,
-            section_root=infer_section_root(meta=meta, slug=slug, source_path=page["source_path"]),
+            section_root=self._stubs[slug].section,
             content_ir=adapted.content_ir,
             ast_json=adapted.native_ast,
             content_format=content_format,
@@ -736,12 +743,10 @@ class DocCatalog:
         if node.url != "/":
             self._nodes_by_url.pop(node.url.rstrip("/"), None)
 
-    def _merge_autodoc_nodes(self) -> None:
+    def _prepare_autodoc(self) -> list[DocNode]:
+        """Expose generated children before rendering any authored pages."""
         if not self.autodoc_enabled or self.autodoc_config is None:
-            return
-        for node in self._nodes[:]:
-            if node.meta.get("source") == "autodoc":
-                self._unregister_slug(node.slug)
+            return []
         cached = self._cached_autodoc_nodes
         if cached is None:
             from furatena.catalog.autodoc_cache import load_cached_autodoc_nodes
@@ -752,24 +757,26 @@ class DocCatalog:
                 frozen_dir=getattr(self, "_frozen_shard_dir", None),
                 mount=self.mount,
             )
-        if cached is not None:
-            for node in cached:
-                meta = dict(node.meta)
-                self._apply_identity_defaults(meta)
-                self._register_node(replace(node, mount=self.mount, meta=meta))
-            if self._frozen_pages_dir is None and self._frozen_shard_dir is not None:
-                pages_dir = self._frozen_shard_dir / "pages"
-                if pages_dir.is_dir():
-                    self._frozen_pages_dir = pages_dir
-            return
-        for node in generate_autodoc_nodes(
-            self.autodoc_config,
-            repo_root=self.repo_root,
-            workers=self._workers,
-        ):
+        if cached is None:
+            cached = generate_autodoc_nodes(
+                self.autodoc_config,
+                repo_root=self.repo_root,
+                workers=self._workers,
+            )
+        elif self._frozen_pages_dir is None and self._frozen_shard_dir is not None:
+            pages_dir = self._frozen_shard_dir / "pages"
+            if pages_dir.is_dir():
+                self._frozen_pages_dir = pages_dir
+        generated = []
+        for node in cached:
+            if node.meta.get("element_type") == "index" and node.slug in self._stubs:
+                continue
             meta = dict(node.meta)
             self._apply_identity_defaults(meta)
-            self._register_node(replace(node, mount=self.mount, meta=meta))
+            node = replace(node, mount=self.mount, edition=self.active_channel, meta=meta)
+            self._stubs[node.slug] = NodeStub.from_node(node)
+            generated.append(node)
+        return generated
 
     def _apply_identity_defaults(self, meta: dict[str, Any]) -> None:
         for key, value in self.identity_meta.items():
@@ -788,6 +795,19 @@ class DocCatalog:
             previous_pages = self._raw_pages
             self._scan_sources()
         graph_dirty = False
+        for node in self._nodes[:]:
+            if node.meta.get("source") == "autodoc":
+                self._unregister_slug(node.slug)
+                graph_dirty = True
+        generated = self._prepare_autodoc()
+        graph_dirty = graph_dirty or bool(generated)
+        # Navigation blocks also depend on other pages' titles, URLs and links.
+        dirty_paths = dirty_paths.union(
+            page["path"]
+            for page in self._raw_pages
+            if "{related}" in page["body"] or "{child-cards}" in page["body"]
+        )
+        md_backlinks = self._compute_md_backlinks()
         indexed_paths = {page["path"] for page in self._raw_pages}
         for path in sorted(dirty_paths):
             if path not in indexed_paths:
@@ -809,7 +829,9 @@ class DocCatalog:
                 old_document = self._ast_documents.get(slug)
                 old_body = self._body_by_slug.get(slug)
                 self._unregister_slug(slug)
-                node = self._page_to_node(page, old_document=old_document, old_body=old_body)
+                node = self._page_to_node(
+                    page, old_document=old_document, old_body=old_body, md_backlinks=md_backlinks
+                )
                 new_document = self._ast_documents.get(slug)
                 content_format = str(page.get("content_format") or "patitas-markdown")
                 adapter = get_content_adapter(content_format, renderer=self._renderer)
@@ -817,11 +839,16 @@ class DocCatalog:
                 regions |= metadata_invalidation_regions(old_node, node)
                 self._last_invalidation_regions[slug] = regions
                 self._last_invalidations[slug] = htmx_swap_hints(regions)
-                if needs_graph_rebuild(regions):
+                if (
+                    needs_graph_rebuild(regions)
+                    or not old_node
+                    or old_node.content_ir != node.content_ir
+                ):
                     graph_dirty = True
                 self._register_node(node)
                 self._html_cache.pop(node.node_id, None)
-        self._merge_autodoc_nodes()
+        for node in generated:
+            self._register_node(node)
         if graph_dirty:
             self._finalize_graph()
         else:
@@ -859,14 +886,15 @@ class DocCatalog:
     def _load(self) -> None:
         self._reset_indexes()
         raw_pages = self._scan_sources()
+        generated = self._prepare_autodoc()
         if self._workers > 1 and len(raw_pages) > 1:
             self._load_pages_parallel(raw_pages)
         else:
             md_backlinks = self._compute_md_backlinks()
             for page in raw_pages:
                 self._register_node(self._page_to_node(page, md_backlinks=md_backlinks))
-        if self.autodoc_config is not None:
-            self._merge_autodoc_nodes()
+        for node in generated:
+            self._register_node(node)
         self._finalize_graph()
 
     def resolve_body_html(self, node: DocNode) -> str:

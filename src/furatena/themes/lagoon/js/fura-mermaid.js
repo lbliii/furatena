@@ -198,6 +198,33 @@
     return loadPromise;
   }
 
+  function updateScrollRegion(node) {
+    if (node.scrollWidth > node.clientWidth + 1) {
+      node.setAttribute('tabindex', '0');
+      node.setAttribute('role', 'region');
+      node.setAttribute('aria-label', 'Diagram, scroll horizontally with the arrow keys');
+    } else {
+      node.removeAttribute('tabindex');
+      node.removeAttribute('role');
+      node.removeAttribute('aria-label');
+    }
+  }
+
+  // Re-evaluate when sidebars or viewport changes alter the article width.
+  var diagramObserver = typeof ResizeObserver === 'undefined' ? null :
+    new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) { updateScrollRegion(entry.target); });
+    });
+
+  function sizeDiagram(node) {
+    var svg = node.querySelector(':scope > svg');
+    if (!svg || !svg.viewBox.baseVal.width) return;
+    // Mermaid emits width="100%" even for diagrams wider than the viewport.
+    svg.setAttribute('width', Math.ceil(svg.viewBox.baseVal.width));
+    updateScrollRegion(node);
+    if (diagramObserver) diagramObserver.observe(node);
+  }
+
   function renderNodes(nodes) {
     if (!nodes.length || typeof window.mermaid === 'undefined') return Promise.resolve();
 
@@ -209,6 +236,7 @@
       suppressErrors: true
     }).then(function () {
       nodes.forEach(function (node) {
+        sizeDiagram(node);
         node.setAttribute('data-fura-mermaid-done', '1');
       });
     }).catch(function (err) {
