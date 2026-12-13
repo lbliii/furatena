@@ -111,6 +111,10 @@ def test_release_shard_contains_semantic_ir_and_inert_presentation(tmp_path: Pat
         manifest["artifacts"]["pages/guide.html"]
         == hashlib.sha256(presentation.read_bytes()).hexdigest()
     )
+    assert (
+        manifest["artifacts"]["document-scope.json"]
+        == hashlib.sha256((shard / "document-scope.json").read_bytes()).hexdigest()
+    )
     assert len(manifest["fingerprint"]) == 64
     assert manifest["artifacts"]
 

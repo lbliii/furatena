@@ -1,13 +1,13 @@
 {
   "algorithms": {
     "hybrid": {
-      "estimated_index_memory_bytes": 10356631,
+      "estimated_index_memory_bytes": 10370335,
       "latency_ms_per_query": {
-        "median": 146.077673,
+        "median": 80.413286,
         "samples": [
-          159.375369,
-          144.085232,
-          146.077673
+          82.942071,
+          75.991143,
+          80.413286
         ],
         "unit": "ms"
       },
@@ -45,16 +45,16 @@
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 1572073
+      "serialized_index_bytes": 1574161
     },
     "keyword": {
       "estimated_index_memory_bytes": 0,
       "latency_ms_per_query": {
-        "median": 136.488435,
+        "median": 72.144411,
         "samples": [
-          118.900744,
-          141.546792,
-          136.488435
+          73.42097,
+          69.25706,
+          72.144411
         ],
         "unit": "ms"
       },
@@ -95,13 +95,13 @@
       "serialized_index_bytes": 0
     },
     "reranked_hybrid": {
-      "estimated_index_memory_bytes": 10356631,
+      "estimated_index_memory_bytes": 10370335,
       "latency_ms_per_query": {
-        "median": 143.834702,
+        "median": 84.967244,
         "samples": [
-          143.834702,
-          150.674708,
-          141.108935
+          78.991089,
+          86.102071,
+          84.967244
         ],
         "unit": "ms"
       },
@@ -139,16 +139,16 @@
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 1572073
+      "serialized_index_bytes": 1574161
     },
     "tfidf": {
-      "estimated_index_memory_bytes": 10356631,
+      "estimated_index_memory_bytes": 10370335,
       "latency_ms_per_query": {
-        "median": 10.216911,
+        "median": 5.578429,
         "samples": [
-          10.216911,
-          9.146851,
-          10.985708
+          5.578429,
+          5.580702,
+          5.506506
         ],
         "unit": "ms"
       },
@@ -186,7 +186,7 @@
         "recall_at_3": 0.833333,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 1572073
+      "serialized_index_bytes": 1574161
     }
   },
   "dataset": {

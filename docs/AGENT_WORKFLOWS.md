@@ -139,7 +139,9 @@ before semantic fallback. Exact qualified names and single-word headings that
 start with a query word of five or more letters receive extra weight. When a
 site has a `docs/` tree, an author can include an outside page such as release
 notes by explicitly setting `type: doc`. Normal edition, language and access
-filters still apply.
+filters still apply. Newly frozen mounts and release shards preserve this
+selection independently of the source checkout. Older artifacts retain their
+original selection until rebuilt.
 
 For English requests beginning with “How do I”, “How can we”, “How to” and
 similar forms, the default hybrid search drops the introductory phrase from

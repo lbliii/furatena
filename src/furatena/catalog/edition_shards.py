@@ -13,6 +13,7 @@ from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.export import catalog_graph
 from furatena.catalog.federation_artifacts import validate_inert_presentation_html
+from furatena.catalog.freeze_documents import write_document_scope
 
 if TYPE_CHECKING:
     from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
@@ -269,6 +270,7 @@ def _build_shard(
             operation="freeze_edition_validate",
         )
     _write_json(target / "catalog.json", graph)
+    write_document_scope(target, shard, {page["node_id"] for page in graph["pages"]})
 
     nodes_by_id = {node.node_id: node for node in shard.nodes}
     for page in graph.get("pages", []):

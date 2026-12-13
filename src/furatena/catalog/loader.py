@@ -22,6 +22,7 @@ from furatena.catalog.catalog_nav import CatalogNavConfig, resolve_doc_sections,
 from furatena.catalog.content_ir import content_ir_from_record
 from furatena.catalog.context import NodeStub
 from furatena.catalog.exceptions import CatalogError
+from furatena.catalog.freeze_documents import read_document_scope
 from furatena.catalog.graph import build_backlinks
 from furatena.catalog.graph_schema import infer_section_root
 from furatena.catalog.i18n import (
@@ -297,6 +298,7 @@ class DocCatalog:
         self.channels: tuple[DocChannel, ...] = infer_release_channels(content_root)
         self._frozen_pages_dir: Path | None = None
         self._frozen_shard_dir: Path | None = None
+        self._frozen_docs_tree: bool | None = None
         self._frozen_edges: list[EdgeRecord] | None = None
         self._remote_presentation_cache: _RemotePresentationCache | None = None
         self._remote_generation_id: str | None = None
@@ -907,7 +909,9 @@ class DocCatalog:
                 return node.edition == self.active_channel
             return node_matches_channel(node.meta.get("doc_version"), self.active_channel)
 
-        has_docs_tree = (self.content_root / "docs").is_dir()
+        has_docs_tree = self._frozen_docs_tree
+        if has_docs_tree is None or self.auto_reload:
+            has_docs_tree = (self.content_root / "docs").is_dir()
         if has_docs_tree:
             candidates = [
                 n
@@ -1367,6 +1371,7 @@ class DocCatalog:
         catalog.channels = infer_release_channels(catalog.content_root)
         catalog._frozen_pages_dir = pages_dir
         catalog._frozen_shard_dir = frozen_dir
+        catalog._frozen_docs_tree, explicit_docs = read_document_scope(frozen_dir)
         catalog._frozen_edges = cast(
             list[EdgeRecord], [edge for edge in raw.get("edges", []) if isinstance(edge, dict)]
         )
@@ -1490,6 +1495,8 @@ class DocCatalog:
                 value = page.get(key)
                 if isinstance(value, dict):
                     meta[key] = value
+            if page.get("node_id") in explicit_docs:
+                meta["type"] = "doc"
             page_url = str(page["url"])
             if edition and edition != "latest":
                 from furatena.catalog.edition_routing import edition_path
@@ -1561,6 +1568,7 @@ class DocCatalog:
         catalog.channels = (DocChannel(id=edition, label=edition, default=True),)
         catalog._frozen_pages_dir = None
         catalog._frozen_shard_dir = None
+        catalog._frozen_docs_tree = None
         catalog._frozen_edges = cast(
             list[EdgeRecord], [edge for edge in raw.get("edges", []) if isinstance(edge, dict)]
         )

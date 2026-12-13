@@ -14,11 +14,14 @@ from chirp.testing import TestClient
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.embeddings import EmbeddingIndex
 from furatena.catalog.export import catalog_graph, search_json
+from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+from furatena.catalog.loader import DocCatalog
 from furatena.catalog.mcp import FuraMCPServer
 from furatena.catalog.query import query_catalog_graph
 from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.retrieval_dataset import load_known_answer_dataset
 from furatena.catalog.semantic import hybrid_search, semantic_index_json
+from tests.support import write_mounts_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -260,3 +263,41 @@ def test_explicit_documents_outside_docs_keep_access_and_task_scope(tmp_path: Pa
     assert hybrid_search(
         catalog, app.embedding_index, "hosted dashboard", include_private=False, url_prefix="/docs/"
     ).hits
+
+
+def test_frozen_scope_preserves_explicit_documents_and_excludes_site_pages(tmp_path: Path) -> None:
+    app_root = tmp_path / "app"
+    app_root.mkdir()
+    content = tmp_path / "content"
+    (content / "docs").mkdir(parents=True)
+    (content / "docs/start.md").write_text("---\ntitle: Getting started\n---\nStart here.")
+    (content / "news.md").write_text("---\ntitle: Announcements\ntype: doc\n---\nRelease notes.")
+    (content / "promo.md").write_text("---\ntitle: Marketing\ntype: page\n---\nHome.")
+    (content / "staff.md").write_text(
+        "---\ntitle: Staff\ntype: doc\nvisibility: private\n---\nStaff."
+    )
+    write_mounts_yaml(app_root / "mounts.yaml", content, mount_id="guide")
+    config = app_root / "docs.yaml"
+    config.write_text("site:\n  name: Test\ntheme:\n  id: furatena\nmounts: mounts.yaml\n")
+    frozen = app_root / "frozen"
+    options = FreezeCatalogOptions(
+        docs_config=config, app_root=app_root, repo_root=tmp_path, output_dir=frozen, autodoc=False
+    )
+    freeze_catalog(options)
+    shard = frozen / "mounts/guide"
+    scope = shard / "document-scope.json"
+    original = scope.read_bytes()
+    assert json.loads(original) == {"docs_tree": True, "documents": ["guide:latest:news"]}
+    assert not freeze_catalog(options).frozen_mounts
+    assert scope.read_bytes() == original
+    for root in (None, content):
+        restored = DocCatalog.from_frozen(shard, mount="guide", content_root=root)
+        assert {node.slug for node in restored.doc_nodes()} == {"docs/start", "news"}
+        assert restored.get_by_slug("promo") is not None
+        assert restored.get_by_slug("staff") is None
+    scope.write_text('{"docs_tree": "false", "documents": []}')
+    with pytest.raises(ValueError, match="Rebuild"):
+        DocCatalog.from_frozen(shard, mount="guide")
+    scope.rename(tmp_path / "scope-backup.json")
+    legacy = DocCatalog.from_frozen(shard, mount="guide", content_root=content)
+    assert {node.slug for node in legacy.doc_nodes()} == {"docs/start"}
