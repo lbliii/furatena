@@ -133,13 +133,15 @@ def starters() -> dict[str, ContentProfile]:
 
 def _name(value: object, where: str) -> str:
     if not isinstance(value, str) or not _NAME.fullmatch(value):
-        raise CatalogConfigError(f"{where} needs a lowercase identifier")
+        raise CatalogConfigError(
+            f"Start {where} with a lowercase letter and use only lowercase letters, digits, underscores or hyphens."
+        )
     return value
 
 
 def _label(value: object, where: str) -> str:
     if not isinstance(value, str) or not value.strip() or not value.isprintable():
-        raise CatalogConfigError(f"{where} needs a nonempty single-line label")
+        raise CatalogConfigError(f"Give {where} a nonempty label on one line.")
     return value.strip()
 
 
@@ -148,20 +150,22 @@ def _validate(name: str, rules: tuple[SectionRule, ...]) -> None:
     for rule in rules:
         if not rule.title and (rule.aliases or not rule.repeatable):
             raise CatalogConfigError(
-                f"{name}.{rule.role} needs a title or a repeatable free section"
+                f"Give {name}.{rule.role} a title or make it repeatable without aliases."
             )
         for label in (rule.title, *rule.aliases):
             key = normalize(label)
             if key in seen and seen[key] != rule.role:
                 raise CatalogConfigError(
-                    f"profiles.{name} has ambiguous section {label or '(free section)'}"
+                    f"Assign {label or '(free section)'} to only one role in profiles.{name}."
                 )
             seen[key] = rule.role
 
 
 def _fields(value: object, allowed: set[str], where: str) -> dict[str, Any]:
     if not isinstance(value, dict) or value.keys() - allowed:
-        raise CatalogConfigError(f"{where} accepts {', '.join(sorted(allowed))}")
+        raise CatalogConfigError(
+            f"Use a mapping for {where} with only these fields — {', '.join(sorted(allowed))}."
+        )
     return {str(key): field for key, field in value.items()}
 
 
@@ -169,7 +173,7 @@ def parse_profiles(raw: object) -> dict[str, ContentProfile]:
     """Replace a starter, inherit selected roles from one, or disable a profile."""
     profiles = starters()
     if not isinstance(raw, dict):
-        raise CatalogConfigError("profiles must be a mapping of names to conventions")
+        raise CatalogConfigError("Set profiles to a mapping of names to conventions.")
     for key, value in raw.items():
         name = _name(key, "profile")
         if value is False:
@@ -181,14 +185,18 @@ def parse_profiles(raw: object) -> dict[str, ContentProfile]:
             parent = _name(value["extends"], f"profiles.{name}.extends")
             base = starters().get(parent)
             if base is None:
-                raise CatalogConfigError(f"profiles.{name} extends unknown starter {parent}")
+                raise CatalogConfigError(
+                    f"Choose a built-in starter for profiles.{name}.extends instead of {parent!r}."
+                )
         severity = value.get("severity", "warning")
         if severity not in ("warning", "error"):
-            raise CatalogConfigError(f"profiles.{name}.severity must be warning or error")
+            raise CatalogConfigError(f"Set profiles.{name}.severity to either warning or error.")
         rules = {s.role: s for s in base.sections} if base else {}
         changes = value.get("sections", [])
         if not isinstance(changes, list) or not (rules or changes):
-            raise CatalogConfigError(f"profiles.{name}.sections needs a nonempty list")
+            raise CatalogConfigError(
+                f"Provide a list of sections for profiles.{name} or inherit sections from a starter."
+            )
         changed: set[str] = set()
         for item in changes:
             item = _fields(
@@ -198,17 +206,21 @@ def parse_profiles(raw: object) -> dict[str, ContentProfile]:
             )
             role = _name(item.get("role"), f"profiles.{name}.role")
             if role in changed:
-                raise CatalogConfigError(f"profiles.{name} repeats role {role}")
+                raise CatalogConfigError(f"Define the role {role!r} only once in profiles.{name}.")
             changed.add(role)
             rule = rules.get(role, SectionRule(role))
             where = f"profiles.{name}.{role}"
             for flag in ("required", "repeatable"):
                 if flag in item and not isinstance(item[flag], bool):
-                    raise CatalogConfigError(f"{where}.{flag} must be a boolean")
+                    raise CatalogConfigError(
+                        f"Set {where}.{flag} to the boolean value true or false."
+                    )
             aliases = rule.aliases
             if "aliases" in item:
                 if not isinstance(item["aliases"], list):
-                    raise CatalogConfigError(f"{where}.aliases must be a list")
+                    raise CatalogConfigError(
+                        f"Provide a list of heading labels for {where}.aliases."
+                    )
                 aliases = tuple(_label(label, where) for label in item["aliases"])
             rules[role] = SectionRule(
                 role,
