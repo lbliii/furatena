@@ -94,7 +94,7 @@ def chunk_node(
                 DocChunk(
                     chunk_id=f"{node.node_id}#{section.id}",
                     node_id=node.node_id,
-                    url=f"{node.url.rstrip('/')}#{section.id}",
+                    url=node.url if section.depth == 0 else f"{node.url.rstrip('/')}#{section.id}",
                     title=node.title,
                     heading=section.heading or node.title,
                     text=section.text,

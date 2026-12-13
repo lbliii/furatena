@@ -232,3 +232,30 @@ def test_scheme_relative_urls_do_not_bypass_local_checks(tmp_path: Path) -> None
     )
     report = audit_static_artifacts(tmp_path, base_path=BASE_PATH, site_url=SITE_URL)
     assert {item.code for item in report.findings} == {"canonical-origin", "missing-fragment"}
+
+
+def test_semantic_fragments_on_dotted_pages_and_template_examples(tmp_path: Path) -> None:
+    _write_valid_artifact(tmp_path)
+    guide = tmp_path / "docs/upgrade-v0.7"
+    guide.mkdir()
+    (guide / "index.html").write_text('<h2 id="strict_undefinedtrue">Strict</h2>')
+    (tmp_path / "semantic.json").write_text(
+        json.dumps(
+            {
+                "chunks": [
+                    {"url": "/furatena/docs/upgrade-v0.7#strict_undefinedtrue"},
+                    {"url": "/furatena/docs/upgrade-v0.7#strict-undefinedtrue"},
+                    {"url": "/furatena/docs/absent-v0.7#missing"},
+                ]
+            }
+        )
+    )
+    (tmp_path / "examples.txt").write_text(
+        '[Guide]({{< ref "intro" >}})\n[Broken](/furatena/missing/)\n'
+    )
+    report = audit_static_artifacts(tmp_path, base_path=BASE_PATH, site_url=SITE_URL)
+    assert {(item.code, item.target) for item in report.findings} == {
+        ("missing-fragment", "/furatena/docs/upgrade-v0.7#strict-undefinedtrue"),
+        ("missing-target", "/furatena/docs/absent-v0.7#missing"),
+        ("missing-target", "/furatena/missing/"),
+    }

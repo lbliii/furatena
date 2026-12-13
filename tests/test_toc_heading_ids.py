@@ -125,6 +125,14 @@ def test_toc_survives_freeze_and_nested_export(tmp_path: Path) -> None:
     )
     public = root / "public"
     page = _Headings((public / "docs/get-started/index.html").read_text())
+    semantic = json.loads((public / "semantic.json").read_text())
+    targets = {
+        chunk["url"].split("#", 1)[1]
+        for chunk in semantic["chunks"]
+        if "/docs/get-started#" in chunk["url"]
+    }
+    assert "datagram_received" in targets
+    assert targets <= set(page.ids)
     assert page.links == ["#" + anchor for anchor in _IDS]
     assert all(page.ids.count(anchor) == 1 for anchor in _IDS)
     catalog = json.loads((public / "catalog.json").read_text())

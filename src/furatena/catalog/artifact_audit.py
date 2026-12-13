@@ -274,6 +274,7 @@ def _references_from_file(
                 references.extend(
                     ArtifactReference(source, referrer, match.group("url"), "markdown")
                     for match in _MARKDOWN_LINK_RE.finditer(navigable)
+                    if match.group("url") not in {"{{<", "{{%"}
                 )
         for line in text.splitlines():
             if line.lower().startswith("sitemap:"):
@@ -423,7 +424,11 @@ def _audit_reference(
         target_file is not None
         and target_file.suffix == ".html"
         and parsed.fragment
-        and (reference.kind == "html:anchor" or sibling)
+        and (
+            reference.kind == "html:anchor"
+            or sibling
+            or (reference.source.name == "semantic.json" and reference.kind.endswith(".url"))
+        )
     ):
         fragment = unquote(parsed.fragment.partition(":~:")[0])
         if fragment and not _has_fragment(target_file, fragment, anchors):
