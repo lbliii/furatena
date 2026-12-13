@@ -26,6 +26,8 @@ reviewed files in `changelog.d/`.
 
 ### Changed
 
+- The Gilded website and reader now share compact menus, scoped search, three landscape finishes and a grouped footer across desktop and mobile.
+  Published Markdown aliases open directly and resolve to their source pages during link checks. ([#708](https://github.com/lbliii/furatena/issues/708))
 - The bundled docs and vanilla layouts support Furatena 0.2. Test any custom packs that exclude 0.2 before updating their runtime ranges.
 - The roadmap now ranks reviewed publishing, cited reader answers and API trials against an inventory of 56 capabilities with maturity ratings and supporting evidence. ([#123](https://github.com/lbliii/furatena/issues/123))
 - The maintainer roadmap now links active Kida and htmx migration work to its GitHub issues and records earlier delivery waves as project history.
