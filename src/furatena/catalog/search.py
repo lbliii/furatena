@@ -71,6 +71,12 @@ def search_nodes(
     if not terms:
         terms = [needle]
 
+    # Keep fully qualified symbols intact. A module mentioned in a question
+    # should outrank pages that merely share its package name.
+    symbols = set(re.findall(r"\w+(?:\.\w+)+", needle))
+    # Single-word headings often name the task in noun form (install → installation).
+    title_prefixes = tuple(term for term in terms if len(term) >= 5 and term.isalpha())
+
     selected_statuses = lifecycle_statuses(
         status=status,
         include_preview=include_preview,
@@ -106,7 +112,13 @@ def search_nodes(
         toc_l = " ".join(entry.text for entry in node.toc).lower()
 
         score = 0
-        if needle in title_l:
+        if title_l in symbols:
+            score += 40
+        elif needle in title_l or (
+            title_l.isalpha()
+            and title_l != node.mount.lower()
+            and title_l.startswith(title_prefixes)
+        ):
             score += 20
         if needle in path_l:
             score += 16

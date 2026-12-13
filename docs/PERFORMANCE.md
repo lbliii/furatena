@@ -26,6 +26,13 @@ controls are the result `limit`, semantic candidate limit (`max(limit * 3,
 listed above. The benchmark rejects candidate rerankers that reduce measured
 quality even when they are technically valid.
 
+Read the quality measures separately. Recall@3 is the share of answerable
+questions with an accepted target in the first three hits. Mean reciprocal
+rank (MRR) averages the reciprocal of the first accepted rank, counting a miss
+as zero. The no-result rate here covers only questions explicitly marked
+`no_results`. It is not the fraction of all reader queries that failed.
+[Scoring implementation](../src/furatena/catalog/retrieval_metrics.py) · [Citation checks](AGENT_WORKFLOWS.md#verify-a-retrieval-change)
+
 The committed `benchmarks/retrieval-baseline.json` records the selected
 free-threaded baseline and every quality, cost, and filter result. Latency is
 informational across machines; quality and filter outcomes are deterministic

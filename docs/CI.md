@@ -20,6 +20,12 @@ Short aliases are available for `make fast`, `make contract`, `make coverage`, `
 `make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make release`. The existing `make export` command remains a
 direct product export; use `make ci-export` for the complete export CI lane.
 
+For retrieval changes, `ci-fast` includes the dataset, scoring and conformance
+tests. `ci-public-safety` repeats the cross-surface conformance checks.
+`ci-agent` checks agent contracts and exercises the CLI evaluation paths.
+[Replaying the public questions against a fresh freeze](AGENT_WORKFLOWS.md#verify-a-retrieval-change)
+is a separate developer check.
+
 The lanes are intentionally independent so CI jobs can run in parallel and
 retain a clear failure owner. `make test` remains the full pytest suite and is
 the final local fallback when a change crosses multiple surfaces.
