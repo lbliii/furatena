@@ -16,17 +16,18 @@ import zipfile
 from pathlib import Path
 
 RUNTIME_SUFFIXES = {".css", ".html", ".js", ".json", ".py", ".svg", ".woff2"}
+CACHE_DIRECTORIES = {"__pycache__", ".docs-cache", ".docs-cache-test"}
 
 
 def _runtime_paths(source_root: Path) -> set[str]:
     package_root = source_root / "src" / "furatena"
-    paths = {
-        path.relative_to(source_root / "src").as_posix()
-        for path in package_root.rglob("*")
-        if path.is_file()
-        and "__pycache__" not in path.parts
-        and (path.suffix in RUNTIME_SUFFIXES or path.name == "py.typed")
-    }
+    paths: set[str] = set()
+    for directory, subdirs, files in package_root.walk():
+        subdirs[:] = [name for name in subdirs if name not in CACHE_DIRECTORIES]
+        for name in files:
+            path = directory / name
+            if (path.suffix in RUNTIME_SUFFIXES or name == "py.typed") and path.is_file():
+                paths.add(path.relative_to(source_root / "src").as_posix())
     if not paths:
         raise RuntimeError(f"no runtime package files found below {package_root}")
     return paths
