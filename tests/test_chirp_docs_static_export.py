@@ -255,6 +255,8 @@ class TestMiniStaticExport:
             "catalog.json",
             "channels.json",
         }
+        sizes = {item["path"]: item.get("bytes") for item in deployment["artifacts"]}
+        assert sizes["channels.json"] == (out / "channels.json").stat().st_size
         assert channels["mode"] == "static"
         assert channels["base_url"] == "http://127.0.0.1:8080"
         assert "catalog.json" in channels["channels"][1]["artifacts"]

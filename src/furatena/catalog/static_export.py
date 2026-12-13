@@ -980,6 +980,20 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
 
         written_paths.add(Path("channels.json"))
         artifact_paths = sorted(str(path) for path in written_paths)
+        # Record the final static channel payload, not the earlier live response.
+        channel_payload = channel_manifest(
+            docs_app.catalog,
+            config=docs_app.config,
+            base_url=options.site_url or "",
+            base_path=base_path,
+            mode="static",
+            paths=artifact_paths,
+            fingerprints=route_fps,
+        )
+        write_deployment_manifest(
+            output_dir / "channels.json",
+            DeploymentManifest.from_dict(channel_payload, target_hint="channels"),
+        )
         write_deployment_manifest(
             output_dir / "export.manifest.json",
             DeploymentManifest(
@@ -1006,19 +1020,6 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     "presentation": docs_app.theme.presentation.to_dict(),
                 },
             ),
-        )
-        channel_payload = channel_manifest(
-            docs_app.catalog,
-            config=docs_app.config,
-            base_url=options.site_url or "",
-            base_path=base_path,
-            mode="static",
-            paths=artifact_paths,
-            fingerprints=route_fps,
-        )
-        write_deployment_manifest(
-            output_dir / "channels.json",
-            DeploymentManifest.from_dict(channel_payload, target_hint="channels"),
         )
         from furatena.catalog.visibility_audit import (
             StaticExportVisibilityError,
