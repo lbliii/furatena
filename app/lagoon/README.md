@@ -11,7 +11,7 @@ Plume pages with fully rendered output in `specimens/`. Keep those examples outs
 Run `sh app/lagoon/render.sh` after edits. Commit the generated templates with
 the source. Use `sh app/lagoon/render.sh --check` for a read-only comparison or
 `make plume-check` to also exercise clean generation and errors in a scratch tree.
-The first run uses uv to fetch the Plume revision and Kida version pinned in
+The first run uses uv to fetch the Plume and Kida releases pinned in
 `build.py` for a separate free-threaded Python 3.14 environment.
 
 ## How a hosted page works
@@ -32,9 +32,23 @@ The first run uses uv to fetch the Plume revision and Kida version pinned in
   declared on hosted pages.
 
 The application, frozen catalog and static exporter use the checked-in
-templates. Plume RC1 requires a newer Kida than the current Chirp dependency
-chain accepts, so deploying and installing Furatena do not require Plume.
+templates. Lagoon pins the published Plume 0.2.0rc1 compiler in its isolated
+build environment. The compiler and the host both use Kida 0.15. Installing
+or serving Furatena does not require the Plume package.
 Custom themes and the separate vanilla layout retain their existing contract.
+
+## Checking a compiler upgrade
+
+Run `make plume-check` to verify every generated file, exercise separate
+header and modes renders, and confirm that a valid local Plume interaction
+is rejected in a hosted view. Run `make ci-browser` and `make ci-export` for
+the reader and the deployed subpath.
+
+A split toolbar can render the same header while losing access to the
+nested `modes` block on the split page. In 0.2.0rc1, use `plume fold` to
+restore the standalone source before using it with this compiler. Keep
+the original hosted sources and host.toml together. Chirp supplies their
+globals, routes and CSP-protected scripts.
 
 ## Gilded and Engraved
 
