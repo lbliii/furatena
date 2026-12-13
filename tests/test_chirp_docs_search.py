@@ -312,3 +312,18 @@ class TestHybridSearchRoutes:
         body = asyncio.run(_fetch())
         assert '"mode": "hybrid"' in body
         assert '"count":' in body
+
+
+def test_live_search_uses_page_url_for_headingless_body(tmp_path: Path) -> None:
+    from furatena.catalog import DocCatalog
+    from furatena.catalog.chunks import chunk_node
+    from furatena.catalog.semantic import HybridHit
+
+    (tmp_path / "plain.md").write_text("---\ntitle: Plain\n---\nJust text.")
+    catalog = DocCatalog(tmp_path, autodoc=False, autodoc_config=None)
+    page = catalog.get_by_slug("plain")
+    assert page is not None
+    chunks = chunk_node(page)
+    body = next(c for c in chunks if c.chunk_id.endswith("#body"))
+    hit = HybridHit(page, 1.0, "Just text.", 0.0, 1.0, body.chunk_id)
+    assert search_hit_url(hit, EmbeddingIndex(chunks)) == page.url
