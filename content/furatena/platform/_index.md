@@ -18,7 +18,7 @@ Compare the same quickstart excerpt in three formats. The catalog example shows 
 
 ::::{tabs}
 :::{tab} Web page
-Quickstart / Start the server
+[Quickstart](/docs/get-started/quickstart/) / Start the server
 
 **Start the server**
 
@@ -29,22 +29,26 @@ uv run fura serve
 ```
 :::{/tab}
 :::{tab} Markdown
-quickstart.md
+[quickstart.md](/docs/get-started/quickstart.md)
 
-**## Start the server**
+**Markdown source**
 
-From the repository root, run
+````text
+## Start the server
 
-```text
-`uv run fura serve`
+From the repository root:
+
+```bash
+uv run fura serve
 ```
+````
 :::{/tab}
 :::{tab} Catalog
 catalog.json
 
 **Quickstart**
 
-Selected fields from the page record.
+Run fura serve and edit your first documentation page
 
 ```text
 {
