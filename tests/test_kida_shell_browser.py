@@ -433,6 +433,14 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
             await expect(page.locator(".docs-content")).to_contain_text("uv run fura serve")
             await page.goto(ORIGIN + "/")
+            await page.set_viewport_size({"width": 768, "height": 900})
+            for label in ("Product", "Resources", "Use cases"):
+                await page.get_by_role("button", name=label, exact=True).hover()
+                menu = page.locator(".chirp-theme-shell__nav-dropdown-menu:visible")
+                await expect(menu).to_be_visible()
+                bounds = await menu.bounding_box()
+                assert bounds and 0 <= bounds["x"] <= 768 - bounds["width"], label
+                await page.mouse.move(0, 400)
             await page.get_by_role("button", name="Use cases").click()
             await page.locator(
                 '.chirp-theme-shell__desktop-nav a[href="/use-cases/api-changes/"]'
@@ -442,6 +450,10 @@ async def test_homepage_compares_quickstart_outputs() -> None:
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("destination")
             await page.set_viewport_size({"width": 390, "height": 844})
             await page.get_by_role("button", name="Open site menu").click()
+            await expect(page.locator(".valley-shortcuts a").first).to_be_visible()
+            assert await page.locator(".valley-shortcuts a").evaluate_all(
+                "links => links.every(link => link.offsetHeight >= 44)"
+            )
             await page.locator('#fura-shell-mobile-nav a[href="/enterprise/"]').click()
             await page.get_by_role("tab", name="Compute").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")

@@ -8,7 +8,26 @@
   white-space: nowrap;
   text-decoration: none;
 }
-.valley-shortcuts { display: flex; flex-wrap: wrap; gap: 5px; }
+.valley-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+}
+#page-root .chirp-theme-shell__mobile-panel .valley-shortcuts a {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 6px 8px;
+  place-items: center;
+  font-size: 13px;
+  border: 1px solid var(--fine);
+  border-radius: 6px;
+  color: var(--jade);
+}
+#page-root .chirp-theme-shell__mobile-panel .valley-shortcuts a:first-child {
+  background: var(--selection);
+}
 @media (max-width: 1040px) { .fura-shell-nav .valley-start { display: none; } }
 .lagoon-home em { font-family: var(--book); font-weight: 400; color: var(--jade); }
 .valley-intro.story-enterprise { --scene: var(--event-scene); }
@@ -405,3 +424,15 @@
   margin-bottom: 10px;
 }
 .story-directory li a::after { content: " →"; color: var(--gold); }
+
+/* Anchor wide menus to the whole bar when the trigger is near the right edge. */
+@media (768px <= width < 1160px) {
+  .fura-shell-nav:has(.lagoon-modes) :is(.chirp-theme-shell__desktop-nav, .chirp-theme-shell__nav-dropdown, .chirpui-navbar__links:not(.chirpui-navbar__links--end)) {
+    position: static;
+  }
+  .fura-shell-nav:has(.lagoon-modes) .chirp-theme-shell__nav-dropdown-menu {
+    inset-inline-start: clamp(14px, calc(100vw - 42rem - 32px), 144px);
+    inset-block-start: 100%;
+    max-width: calc(100vw - 44px);
+  }
+}
