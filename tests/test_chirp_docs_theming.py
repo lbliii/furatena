@@ -423,7 +423,12 @@ class TestThemeHtmlContract:
         assert "Furatena" in html
         assert 'brand-word">Chirp' not in html
         assert 'id="gilded-links"' in html
-        assert 'id="gilded-appearance"' in html
+        assert "data-lagoon-switch" in html
+        assert 'href="/themes/"' in html
+        assert 'id="gilded-appearance"' not in html
+        assert 'id="gilded-kit"' not in html
+        assert 'id="design"' not in html
+        assert 'href="/#design"' not in html
         assert 'class="drop"' in html
         assert 'name="gilded-menu"' in html
         assert "chirp-theme-shell__mega" not in html

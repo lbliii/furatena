@@ -7,6 +7,10 @@
 (function () {
   'use strict';
 
+  // History restores can replay scripts in the same document. The registry
+  // refreshes new page elements, but delegated listeners must only bind once.
+  if (window.FuraDocsTheme) return;
+
   // Retry an interrupted theme download once, in place to retain cascade order.
   window.addEventListener('load', () => {
     for (const link of document.head.querySelectorAll('link[rel="stylesheet"]')) {
@@ -53,18 +57,23 @@
 
   var darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
 
+  function isDarkMode() {
+    var mode = document.documentElement.dataset.theme || 'system';
+    return mode === 'system' ? darkScheme.matches : mode === 'dark' || mode === 'oled';
+  }
+
   function syncQuickModes() {
-    var mode = document.documentElement.getAttribute('data-theme') || 'system';
-    if (mode === 'system') mode = darkScheme.matches ? 'dark' : 'light';
-    if (mode === 'oled') mode = 'dark';
+    var dark = isDarkMode();
     document.querySelectorAll('[data-lagoon-switch]').forEach(function (button) {
-      button.setAttribute('aria-checked', String(mode === 'dark'));
-      button.title = mode === 'dark' ? 'Use light mode' : 'Use dark mode';
+      button.setAttribute('aria-checked', String(dark));
+      button.title = dark ? 'Use light mode' : 'Use dark mode';
     });
   }
 
   darkScheme.addEventListener('change', syncQuickModes);
   window.addEventListener('themechange', syncQuickModes);
+  document.addEventListener('htmx:afterSwap', syncQuickModes);
+  document.addEventListener('htmx:historyRestore', syncQuickModes);
 
   function setTheme(theme) {
     if (THEMES.indexOf(theme) < 0) {
@@ -123,7 +132,8 @@
     if (!(event.target instanceof Element)) return;
     var quick = event.target.closest('[data-lagoon-switch]');
     if (quick) {
-      setTheme(quick.getAttribute('aria-checked') === 'true' ? 'light' : 'dark');
+      // A new header can still have the server's unchecked state during a swap.
+      setTheme(isDarkMode() ? 'light' : 'dark');
       return;
     }
     var btn = event.target.closest('.theme-dropdown__menu--popover[popover] [data-appearance]');
@@ -191,24 +201,6 @@
   });
 
   // The header is replaced during boosted navigation. Bind each instance once.
-  function updateFinish() {
-    const finish = safeGet('gilded-finish');
-    const look = ['Valley', 'Engraved'].includes(finish) ? finish : 'Gilded';
-    document.documentElement.dataset.finish = look;
-    document.querySelectorAll('.gilded .finish span').forEach(el => el.textContent = look);
-    document.querySelectorAll('.gilded [data-look]').forEach(el =>
-      el.setAttribute('aria-pressed', String(el.dataset.look === look)));
-    document.querySelectorAll('.gilded [data-light]').forEach(el =>
-      el.setAttribute('aria-pressed', String(el.dataset.light === getStoredTheme())));
-    document.querySelectorAll('.gilded [data-token]').forEach(el => {
-      const swatch = el.parentElement.querySelector('[data-swatch]');
-      const color = getComputedStyle(swatch).backgroundColor;
-      el.textContent = color.startsWith('rgb(')
-        ? '#' + color.match(/[0-9]+/g).map(n => Number(n).toString(16).padStart(2, '0')).join('')
-        : color;
-    });
-  }
-
   function bindGilded() {
     const nav = document.querySelector('#gilded-links');
     if (!nav || nav.dataset.ready) return;
@@ -255,7 +247,6 @@
     nav.querySelectorAll('a[href]').forEach(link => {
       if (link.pathname === location.pathname) link.setAttribute('aria-current', 'page');
     });
-    updateFinish();
     const ns = 'http://www.w3.org/2000/svg';
     function threads(parent, path, gap) {
       for (let i = -3; i <= 3; ++i) {
@@ -317,27 +308,8 @@
   document.addEventListener('keydown', event => {if (event.key === 'Escape') dismissNav(event);});
   document.addEventListener('click', async event => {
     dismissNav(event);
-    const el = event.target.closest('.gilded button, .gilded dialog');
-    if (!el) return;
-    const dialog = el.closest('dialog');
-    if (dialog && event.target.closest('a')) dialog.close();
-    const design = el.closest('#design');
-    if (el.dataset.state && design) {
-      design.querySelectorAll('[data-state]').forEach(option =>
-        option.setAttribute('aria-pressed', String(el === option)));
-      design.querySelectorAll('[data-sample]').forEach(sample =>
-        sample.hidden = sample.dataset.sample !== el.dataset.state);
-    } else if (el.matches('.nav-search-trigger') && dialog) dialog.close();
-    else if (el.dataset.gildedDialog) {
-      dialog?.close();
-      document.getElementById(el.dataset.gildedDialog)?.showModal();
-    } else if (el.dataset.look || el.dataset.light) {
-      if (el.dataset.look) safeSet('gilded-finish', el.dataset.look);
-      if (el.dataset.light) setTheme(el.dataset.light);
-      updateFinish();
-      dialog?.close();
-    } else if (el.hasAttribute('data-dismiss')) dialog?.close();
-    else if (el.closest('.code')) {
+    const el = event.target.closest('.gilded .code button');
+    if (el) {
       try {
         await navigator.clipboard.writeText(el.previousElementSibling.textContent.trim());
         el.classList.add('copied');
@@ -348,7 +320,6 @@
     }
   });
   window.addEventListener('themechange', () => {
-    updateFinish();
     if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
     document.querySelectorAll('.gilded .art.valley').forEach(scene => {
       scene.getAnimations().filter(a => a.id === 'dusk').forEach(a => a.cancel());
@@ -376,8 +347,5 @@
     setTheme: setTheme,
     getTheme: getStoredTheme,
   };
-  if (window.FuraDocs && window.FuraDocs.enhance && window.FuraDocs.enhance.register) {
-    window.FuraDocs.enhance.register('theme-menu', { enhance: enhance });
-    enhance(document.getElementById('page-root') || document);
-  }
+  enhance(document.getElementById('page-root') || document);
 })();

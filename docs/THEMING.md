@@ -282,7 +282,10 @@ the page supplies author controls.
 The grid icon opens **Your spaces**. When the browser supplies the referring
 documentation page from this site, **Continue reading** returns to its path.
 The reader stores no browsing history. The moon and sun switch changes the
-color mode. The appearance menu also offers system and OLED modes.
+color mode. Furatena follows the system preference until a reader chooses
+light or dark. The site uses Gilded artwork. Site authors can choose
+[Engraved artwork for a page](../app/lagoon/README.md#gilded-and-engraved)
+or preview their own colors and fonts in [Brand Kit](BRAND_AND_STANDARDS.md).
 
 Open **Catalog explorer** from **Your spaces** to follow links between sections.
 Select a section to explore its pages, or search by page title or path. **Backlinks**
