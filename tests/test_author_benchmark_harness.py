@@ -106,3 +106,37 @@ def test_author_runtime_report_schema_and_operation_coverage() -> None:
     }
 
     validate_author_runtime_report(report, repo_root=REPO)
+
+
+def test_preview_trace_correlates_only_one_published_edit() -> None:
+    import runpy
+
+    import pytest
+
+    harness = runpy.run_path(str(REPO / "scripts/benchmark_author_preview.py"))
+    sample = harness["_sample"]
+    ms = 1_000_000
+    window = (10 * ms, 30 * ms, 50 * ms)
+    events = [
+        ("publish", 0, ms, True),  # Warm-up precedes the measured edit.
+        ("scan", 16 * ms, 18 * ms, True),
+        ("refresh", 15 * ms, 20 * ms, True),
+        ("graph", 20 * ms, 21 * ms, True),
+        ("publish", 14 * ms, 22 * ms, True),
+    ]
+    assert sample(window, events) == {
+        "wait_for_refresh": 4,
+        "save_to_request": 20,
+        "request_to_preview": 20,
+        "save_to_preview": 40,
+        "publish": 8,
+        "refresh": 5,
+        "scan": 2,
+        "graph": 1,
+    }
+    with pytest.raises(RuntimeError, match="Missing scan"):
+        sample(window, events[2:])
+    with pytest.raises(RuntimeError, match="one publication"):
+        sample(window, [*events, events[-1]])
+    with pytest.raises(RuntimeError, match="one publication"):
+        sample(window, events[:-1])

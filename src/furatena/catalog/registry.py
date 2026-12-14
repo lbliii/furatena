@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import sys
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -2068,6 +2069,24 @@ class CatalogRegistry:
             extensions.update(mount.source.tracked_extensions())
         self._watcher = SourceWatcher(roots, extensions=frozenset(extensions))
         self._watcher.start()
+
+    async def _author_checks(self) -> AsyncIterator[None]:
+        """Check immediately, then on a watcher hint or the periodic replay deadline."""
+        while True:
+            watcher = self._watcher
+            token = watcher._change_token() if watcher is not None else 0
+            yield None
+            if watcher is None:
+                await asyncio.sleep(0.25)
+            else:
+                await watcher._wait_for_change(token)
+
+    def _prioritize_preview(self, node: DocNode) -> None:
+        """Only local files already discovered by this registry can be accelerated."""
+        watcher = self._watcher
+        mount = self._mount_by_id.get(node.mount)
+        if watcher is not None and mount is not None and mount.source.provider != "remote-shard":
+            watcher._prioritize(mount.content_root, node.source_path)
 
     def refresh_if_stale(self) -> bool:
         if not self.auto_reload:

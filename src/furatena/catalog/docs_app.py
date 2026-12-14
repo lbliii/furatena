@@ -1933,16 +1933,14 @@ class DocsApp:
     def _author_invalidation_payload(
         self, slug: str | None = None, *, replay_for: AccessSubject | None = None
     ) -> dict[str, Any]:
-        """Current author-mode invalidation payload shared by polling and SSE."""
+        """Recheck the latest catalog snapshot on every poll and long-lived SSE event."""
         self._ensure_catalog()
-        # A long-lived SSE request needs the current snapshot for each event.
         with self.catalog.read_snapshot(latest=True):
             normalized = slug.strip("/") if slug else ""
             if normalized and replay_for is not None:
                 node = self.catalog.get_by_slug(normalized)
                 if node is None or not self.catalog.can_access_node(node, replay_for):
-                    # Revisit the normal page route on withdrawal. An inaccessible
-                    # page and a missing one must reveal the same information.
+                    # Revisit the page without distinguishing withdrawal from absence.
                     return {
                         "event": _AUTHOR_SSE_EVENT,
                         "generation": "unavailable",
@@ -1956,6 +1954,8 @@ class DocsApp:
                             "dirty_paths": [],
                         },
                     }
+                if self.serve.mode == ServeMode.AUTHOR:
+                    self.catalog._prioritize_preview(node)
             return self._read_author_invalidation(normalized, replay=replay_for is not None)
 
     def _read_author_invalidation(self, normalized: str, *, replay: bool = False) -> dict[str, Any]:
