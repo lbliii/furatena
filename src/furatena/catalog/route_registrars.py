@@ -640,7 +640,8 @@ def register_author_routes(docs: Any, app: App) -> None:
             if not self.serve.auto_reload:
                 return
             last_generation = ""
-            while True:
+            async for _ in self.catalog._author_checks():
+                # A wakeup carries no data. Recheck this reader's access and revision.
                 payload = self._author_invalidation_payload(slug or None, replay_for=subject)
                 if payload["current"] or payload["stale"]:
                     generation = str(payload["generation"])
@@ -651,7 +652,6 @@ def register_author_routes(docs: Any, app: App) -> None:
                             event=_AUTHOR_SSE_EVENT,
                             id=generation,
                         )
-                await asyncio.sleep(0.25)
 
         return EventStream(stream(), heartbeat_interval=5.0)
 
