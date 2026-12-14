@@ -126,7 +126,12 @@ def test_export_under_prefix_without_search_and_incremental_switch(tmp_path):
     assert 'action="/guide/search"' in build(True)
     with (root / "docs.yaml").open("a") as f:
         f.write("  home: {layout: library}\n")
-    assert 'data-home-layout="library"' in build(True)
+    library = build(True)
+    assert 'data-home-layout="library"' in library
+    assert build(True) == library
+    section = root / "content/section/_index.md"
+    section.write_text(section.read_text().replace("Section", "Renamed"))
+    assert "<strong>Renamed</strong>" in build(True)
 
 
 def test_theme_workflow_reports_home_override(tmp_path):

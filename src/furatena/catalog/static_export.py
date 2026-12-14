@@ -227,11 +227,6 @@ def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None)
     return digest[:16]
 
 
-def _renders_home(docs_app: DocsApp, path: str) -> bool:
-    node = docs_app.catalog.get(path)
-    return node is not None and docs_app.views.is_home_view(docs_app.views.resolve(node))
-
-
 def _route_fingerprint(
     docs_app: DocsApp, url_path: str, *, renderer_fp: str, frozen_dir: Path | None
 ) -> str:
@@ -246,6 +241,14 @@ def _route_fingerprint(
     node = docs_app.catalog.get(url_path) or docs_app.catalog.get(url_path.rstrip("/") + "/")
     if node is None:
         return hashlib.sha256(f"route|{renderer_fp}|{url_path}".encode()).hexdigest()[:16]
+    if docs_app.views.is_home_view(docs_app.views.resolve(node)):
+        # Hash the bounded display model, including peer titles and order.
+        # Comparing rendered bytes instead would treat a new CSP nonce as drift.
+        lang = docs_app.render_context.request_language(node=node)
+        landing = docs_app.render_context.homepage(node, docs_app.catalog.doc_nodes(lang=lang))
+        renderer_fp = hashlib.sha256(
+            repr((renderer_fp, docs_app.config.site, landing)).encode()
+        ).hexdigest()
     return _node_source_fingerprint(node, renderer_fp=renderer_fp, frozen_dir=frozen_dir)
 
 
@@ -721,7 +724,10 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             shutil.rmtree(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-    with _export_environment(site_url=options.site_url, base_path=base_path, static=True):
+    with (
+        _export_environment(site_url=options.site_url, base_path=base_path, static=True),
+        search_available.set(options.include_search),
+    ):
         page_count = 0
         skipped_count = 0
         sidecar_count = 0
@@ -771,18 +777,13 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 rel = url_path_to_output_file(url_path)
                 if (
                     options.incremental
-                    # A homepage also depends on peers, collection order and
-                    # site configuration. Compare rendered bytes below instead.
-                    and url_path != "/"
-                    and not _renders_home(docs_app, url_path)
                     and manifest_fps.get(url_path) == fp
                     and (output_dir / rel).is_file()
                 ):
                     skipped_count += 1
                     written_paths.add(rel)
                     continue
-                with search_available.set(options.include_search):
-                    response = await client.get(url_path)
+                response = await client.get(url_path)
                 if response.status != 200:
                     raise ExportError(
                         f"Export failed for {url_path}: HTTP {response.status}",

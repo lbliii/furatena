@@ -11,7 +11,7 @@ from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
-from furatena.catalog.homepage import resolve_home
+from furatena.catalog.homepage import Landing, resolve_home
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
@@ -118,6 +118,17 @@ class RenderContextService:
             "fura_effects_hero": effects.hero,
         }
 
+    def homepage(self, node: Any, pages: list[Any]) -> Landing | None:
+        """Use the same projection for HTML and its incremental export key."""
+        if self.config.site.home.layout is None and "home_layout" not in node.meta:
+            return None
+        return resolve_home(
+            self.config.site,
+            node,
+            accessible_nodes(self.catalog, pages),
+            self.views.home_members(node),
+        )
+
     def page_context(
         self,
         node: Any,
@@ -193,12 +204,7 @@ class RenderContextService:
         }
         if self.views.is_home_view(view_name):
             context["home_body_has_title"] = has_leading_title(node)
-            context["landing"] = resolve_home(
-                self.config.site,
-                node,
-                accessible_nodes(self.catalog, pages),
-                self.views.home_members(node),
-            )
+            context["landing"] = self.homepage(node, pages)
             # The stock mega menu assumes the publisher's docs tree. A bare
             # collection has only the destinations in its resolved homepage.
             context["minimal_home"] = bool(
