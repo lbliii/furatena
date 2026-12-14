@@ -133,18 +133,26 @@ class PresentationRecord:
         slots = self.artwork_slots()
         images = brand.images if brand else {}
         if unknown := images.keys() - slots.keys():
-            raise PresentationPackError(f"Remove artwork for inactive slot {min(unknown)}.")
+            raise PresentationPackError(
+                f"Remove artwork for inactive slot {min(unknown)} or select its pack."
+            )
         for name, spec in slots.items():
             if name not in images:
                 if spec["kind"] == "required":
-                    raise PresentationPackError(f"Supply required artwork {name} in Brand Kit.")
+                    raise PresentationPackError(
+                        f"Supply required artwork {name} in Brand Kit before publishing."
+                    )
                 continue
             if spec["kind"] == "bundled":
-                raise PresentationPackError(f"{name} is bundled and cannot be replaced.")
+                raise PresentationPackError(
+                    f"Remove the upload for {name} because its pack supplies this artwork."
+                )
             if spec["decorative"] and images[name].alt:
                 raise PresentationPackError(f"Leave alt text empty for decorative artwork {name}.")
             if not spec["decorative"] and not images[name].alt:
-                raise PresentationPackError(f"Provide alt text for artwork {name}.")
+                raise PresentationPackError(
+                    f"Provide alt text describing the image for artwork {name}."
+                )
 
     def to_dict(self) -> dict[str, Any]:
         return {
