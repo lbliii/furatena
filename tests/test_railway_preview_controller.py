@@ -243,6 +243,13 @@ def test_missing_railway_environment_does_not_block_the_pull_request() -> None:
             clock=clock,
         )
     assert [call["state"] for call in required.calls] == ["building", "failed"]
+    message = required.calls[-1]["remediation"]
+    assert isinstance(message, str)
+    assert _preview_environment_name(_config()) in message
+    assert "github.com/owner/repo/settings/installations" in message
+    assert "reopen the PR once" in message
+    assert "cannot create the environment" in message
+    assert TOKEN not in message
 
 
 def test_controller_seals_token_and_publishes_only_exact_sha() -> None:

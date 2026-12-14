@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from furatena.catalog.preview_reporting import report_preview_state
+from furatena.catalog.preview_reporting import MISSING_ENVIRONMENT, report_preview_state
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _TERMINAL_FAILURES = {"CANCELED", "CRASHED", "FAILED", "NEEDS_APPROVAL", "SKIPPED"}
@@ -240,10 +240,14 @@ def configure_preview(
                 failure = isolation_error
         if _missing_workspace_environment(failure):
             guidance = (
-                f"{failure}. Check the Railway GitHub App's access to {config.repository}, "
-                "the author's linked GitHub account and Railway workspace membership, "
-                "and the project's PR environment settings. After restoring access, "
-                "reopen the PR to request a new environment."
+                f"{failure}. Expected {_preview_environment_name(config)}. "
+                f"Check that the Railway GitHub App appears at "
+                f"https://github.com/{config.repository}/settings/installations and can access "
+                "the repository. Verify the author's linked GitHub account, Railway workspace "
+                "membership, PR environment switch and base environment. After restoring access, "
+                "reopen the PR once. If it still fails, check Railway's GitHub delivery history "
+                "and environment name before retrying. Rerunning the controller alone cannot "
+                "create the environment."
             )
             if not config.require_environment:
                 publish(
@@ -363,12 +367,12 @@ def _wait_for_environment(
             config.poll_seconds,
             sleep,
             clock,
-            f"Railway did not create an environment for PR #{config.pr_number}",
+            f"{MISSING_ENVIRONMENT}{config.pr_number}",
         )
 
 
 def _missing_workspace_environment(error: BaseException) -> bool:
-    return str(error).startswith("Railway did not create an environment for PR #")
+    return str(error).startswith(MISSING_ENVIRONMENT)
 
 
 def _preview_environment_name(config: ControllerConfig) -> str:

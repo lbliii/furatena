@@ -18,6 +18,7 @@ from furatena.catalog.preview_conformance import (
     preview_comment_markdown,
 )
 
+MISSING_ENVIRONMENT = "Railway did not create an environment for PR #"
 CHECK_NAME = "Furatena preview conformance"
 COMMENT_MARKER = "<!-- furatena-preview -->"
 
@@ -93,7 +94,7 @@ def report_preview_state(
             comment=comment,
             token=github_token,
             details_url=details_url or origin,
-            summary=_check_summary(state, result),
+            summary=_check_summary(state, result, remediation),
         )
     return payload
 
@@ -165,8 +166,17 @@ def _check_payload(
     return payload
 
 
-def _check_summary(state: str, result: PreviewConformanceResult | None) -> str:
+def _check_summary(
+    state: str, result: PreviewConformanceResult | None, remediation: str | None = None
+) -> str:
     if result is None:
+        if state == "failed" and remediation and remediation.startswith(MISSING_ENVIRONMENT):
+            # Keep provider diagnostics and credentials out of the check output.
+            return (
+                "Railway did not provision the PR environment. Application checks never ran. "
+                "Verify repository access in GitHub Apps and the PR environment settings in Railway. "
+                "See the PR comment for recovery steps."
+            )
         return {
             "queued": "Preview request accepted for the current PR head.",
             "building": "Preview is building for the current PR head.",
