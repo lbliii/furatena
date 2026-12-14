@@ -1,5 +1,7 @@
 ---
 title: Studio review rehearsal
+owner: platform-docs
+reviewed_at: "2026-12-13"
 description: A public sample for checking the Studio publishing workflow.
 visibility: public
 draft: false
@@ -18,3 +20,7 @@ After a second save, submit the page again. The same pull request now points to 
 ## Confirm review status
 
 Check the saved revision against the pull request. A matching commit confirms the review target. Deployment still requires separate verification.
+
+## Hand off to a maintainer
+
+Finish Studio edits before a maintainer adds this page to Publish. That commit ends Studio preview access. Check the final changes in GitHub and leave this rehearsal in draft.
