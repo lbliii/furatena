@@ -1,5 +1,6 @@
 # Public defaults for the site brand kit.
 version: 1
+social_pattern: contours
 system_pages:
   '404':
     headline: Page not found

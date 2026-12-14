@@ -51,16 +51,19 @@ class SocialCard:
         return f"{self.brand} — {self.title}" if self.brand != self.title else self.title
 
 
-def _artwork(config: DocsConfig, url: str) -> bytes | None:
+def _artwork(config: DocsConfig, url: str | None) -> bytes | None:
     """Use site-owned finished artwork only, never a path supplied by a request."""
     root = config.theme_dir / "social"
     if not root.is_dir():
-        return None
-    path = (root / url.strip("/") / "card.png").resolve()
-    if not path.is_file():
+        return config.brand.social_artwork if config.brand else None
+    path = (root / url.strip("/") / "card.png").resolve() if url else None
+    if not path or not path.is_file():
+        if config.brand and config.brand.social_image:
+            return config.brand.social_artwork
         path = (root / "default.png").resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file():
         return None
+    url = url or "the site default"
     with path.open("rb") as stream:
         data = stream.read(_MAX_ART_BYTES + 1)
     if not data:
@@ -72,6 +75,11 @@ def _artwork(config: DocsConfig, url: str) -> bytes | None:
             f"Social image for {url} exceeds 5 MB. Compress {path} or remove it."
         )
     return data
+
+
+def sample_card(config: DocsConfig, theme: SocialTheme) -> SocialCard:
+    """Show the site's default card without requesting or exposing a real document."""
+    return SocialCard("", config.site.name, "Getting started", theme, _artwork(config, None))
 
 
 def _card(config: DocsConfig, theme: SocialTheme, path: str, title: str, key: str) -> SocialCard:
@@ -197,20 +205,60 @@ def _fit(text: str, font: ImageFont.FreeTypeFont, width: int, lines: int) -> lis
     return result
 
 
+def _tint(bg: RGB, accent: RGB, fraction: float) -> tuple[int, ...]:
+    return tuple(round(a + (b - a) * fraction) for a, b in zip(bg, accent, strict=True))
+
+
 @lru_cache(maxsize=4)
-def _background(background: RGB, accent: RGB) -> bytes:
+def _background(background: RGB, accent: RGB, pattern: str) -> bytes:
     """Share only immutable, palette pixels across concurrent requests."""
     from PIL import Image, ImageDraw
 
+    if pattern == "minimal":
+        return bytes(background) * (WIDTH * OG_HEIGHT)
+    if pattern == "gradient":
+        # Two soft corner washes fade to the untouched background behind the text.
+        w, h = WIDTH // 10, OG_HEIGHT // 10
+
+        def wash(x: int, y: int) -> int:
+            near = (x / 31) ** 2 + (y / 58) ** 2
+            far = ((w - 1 - x) / 31) ** 2 + ((h - 1 - y) / 58) ** 2
+            return round(128 * max(0, 1 - min(near, far)) ** 2)
+
+        mask = Image.frombytes("L", (w, h), bytes(wash(x, y) for y in range(h) for x in range(w)))
+        return Image.composite(
+            Image.new("RGB", (WIDTH, OG_HEIGHT), accent),
+            Image.new("RGB", (WIDTH, OG_HEIGHT), background),
+            mask.resize((WIDTH, OG_HEIGHT), Image.Resampling.BICUBIC),
+        ).tobytes()
+
     canvas = Image.new("RGB", (WIDTH * 2, OG_HEIGHT * 2), background)
     draw = ImageDraw.Draw(canvas)
+    if pattern in ("grid", "dots"):
+        # Mirror a fading lattice at the sides, keeping the center crop clear.
+        for i in range(10):
+            strength = (1 - i / 10) ** 1.5
+            offset = 32 + 60 * i
+            tint = _tint(background, accent, strength * (0.62 if pattern == "dots" else 0.34))
+            for x in (offset, canvas.width - offset):
+                if pattern == "grid":
+                    draw.line((x, 0, x, canvas.height), fill=tint, width=2)
+                for y in range(30, canvas.height, 60):
+                    if pattern == "dots":
+                        r = 2 + round(5 * strength)
+                        draw.ellipse((x - r, y - r, x + r, y + r), fill=tint)
+                    else:
+                        draw.line((x - 30, y, x + 30, y), fill=tint, width=2)
+        return canvas.resize((WIDTH, OG_HEIGHT), Image.Resampling.LANCZOS).tobytes()
+    if pattern != "contours":
+        raise CatalogConfigError(
+            f"Unknown social preview pattern {pattern!r}. Choose a Brand Kit preset."
+        )
     # Clip the contour pattern to the edges, away from the title and crop area.
-    for x, y in ((-260, 20), (1460, 610)):
+    for x, y in ((-290, 20), (WIDTH + 290, OG_HEIGHT - 20)):
         for radius in range(290, 601, 18):
             tint = {344: 0.45, 398: 0.7, 452: 1}.get(radius, 0.2)
-            color = tuple(
-                round(a + (b - a) * tint) for a, b in zip(background, accent, strict=True)
-            )
+            color = _tint(background, accent, tint)
             draw.ellipse(
                 ((x - radius) * 2, (y - radius) * 2, (x + radius) * 2, (y + radius) * 2),
                 outline=color,
@@ -237,7 +285,9 @@ def _graphic(card: SocialCard) -> Image.Image:
                 f"Invalid social image for {card.title}. Supply a still 1200 x 630 PNG."
             ) from exc
 
-    image = Image.frombytes("RGB", (WIDTH, OG_HEIGHT), _background(theme.background, theme.accent))
+    image = Image.frombytes(
+        "RGB", (WIDTH, OG_HEIGHT), _background(theme.background, theme.accent, theme.pattern)
+    )
     draw = ImageDraw.Draw(image)
     brand_font = _font(theme.sans, 34)
     # The center 600 px survive a square thumbnail cut from either wide image.

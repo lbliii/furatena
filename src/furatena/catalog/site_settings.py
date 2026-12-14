@@ -26,6 +26,7 @@ from furatena.catalog.author_store import (
 from furatena.catalog.brand import (
     FAMILIES,
     PAIRS,
+    SOCIAL_PATTERNS,
     SYSTEM_PAGES,
     brand_from_data,
     kit_files,
@@ -186,6 +187,10 @@ def _view(config: DocsConfig, user: AccessSubject) -> dict[str, Any]:
             for role, image in kit.artwork:
                 files[view["artwork"][role]["src"]] = image.src
             result["brand"]["system_pages"] = SYSTEM_PAGES
+            if admin:
+                result["brand"]["social_patterns"] = SOCIAL_PATTERNS
+                if kit.social_image:
+                    files[view["social_image"]] = kit.social_image
             for name, page in kit.system_pages:
                 if page.src:
                     files[view["system_pages"][name]["src"]] = page.src
@@ -195,7 +200,23 @@ def _view(config: DocsConfig, user: AccessSubject) -> dict[str, Any]:
     return result
 
 
-def _validate(kind: str, config: DocsConfig, path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+def _social_samples(config: DocsConfig) -> dict[str, str]:
+    """Render a draft privately. Never materialize an unapproved kit in the served cache."""
+    from tempfile import TemporaryDirectory
+
+    from furatena.catalog.seo_cards import render_images, sample_card
+    from furatena.catalog.seo_theme import social_theme
+    from furatena.catalog.theme import DocsTheme
+
+    with TemporaryDirectory() as folder:
+        theme = DocsTheme.from_docs_config(config, state_root=Path(folder))
+        card = sample_card(config, social_theme(config, theme))
+        return {fmt: base64.b64encode(data).decode() for fmt, data in render_images(card).items()}
+
+
+def _validate(
+    kind: str, config: DocsConfig, path: Path, doc: dict[str, Any], *, preview_social: bool = False
+) -> dict[str, Any]:
     if kind == "standards":
         validate_library(doc)
         return {}
@@ -208,6 +229,8 @@ def _validate(kind: str, config: DocsConfig, path: Path, doc: dict[str, Any]) ->
     if "governance" in doc:
         impacts = resolve_rules(doc, meta.site, meta.workspace)
     details: dict[str, Any] = {"impact": impacts, "assets": assets}
+    if preview_social:
+        details["social"] = _social_samples(config.with_brand(kit))
     if record.artwork_slots():
         details["artwork"] = record.artwork_slots()
     return details
@@ -331,7 +354,13 @@ def _change(config: DocsConfig, user: AccessSubject, payload: dict[str, Any]) ->
         _restrict(
             config, user, doc, mapping(payload.get("data"), "site patch", "overrides team_settings")
         )
-    details = _validate(kind, config, path, doc)
+    details = _validate(
+        kind,
+        config,
+        path,
+        doc,
+        preview_social=action == "preview" and payload.get("social") is True,
+    )
     if kind == "standards":
         _check_revisions(doc, old, user.actor)
     source = yaml.safe_dump(doc, allow_unicode=True, sort_keys=False)

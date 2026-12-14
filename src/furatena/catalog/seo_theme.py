@@ -34,10 +34,12 @@ class SocialTheme:
     display: bytes = field(repr=False)
     logo: bytes = field(repr=False)
     mark: str
+    pattern: str = "minimal"
     revision: str = field(init=False)
 
     def __post_init__(self) -> None:
         digest = hashlib.sha256(bytes(self.background + self.text + self.accent))
+        digest.update(self.pattern.encode())
         for data in (self.sans, self.display, self.logo, self.mark.encode()):
             digest.update(hashlib.sha256(data).digest())
         object.__setattr__(self, "revision", digest.hexdigest())
@@ -288,6 +290,7 @@ def _kit_theme(kit: Brand, fallback: bytes) -> SocialTheme:
         body if kit.headings == kit.body else face(kit.headings),
         logo,
         "" if logo else kit.name[0],
+        kit.social_pattern,
     )
 
 
@@ -342,4 +345,5 @@ def social_theme(config: DocsConfig, theme: DocsTheme) -> SocialTheme:
     sans = face("--font-family-sans", fallback)
     logo = _logo(config, theme)
     mark = "" if logo else config.site.mark.strip()[:8]
-    return SocialTheme(bg, text, accent, sans, face("--font-display", sans), logo, mark)
+    pattern = config.brand.social_pattern if config.brand else "minimal"
+    return SocialTheme(bg, text, accent, sans, face("--font-display", sans), logo, mark, pattern)

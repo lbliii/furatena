@@ -1856,6 +1856,25 @@ async def test_reviewed_settings_and_article_starter(
         await expect(page.locator("#notes")).to_contain_text("Button")
         await expect(page.locator("#preview .sample")).to_have_css("color", "rgb(255, 255, 255)")
         await page.get_by_label("Site name").fill("Field manual")
+        await expect(page.get_by_role("radio", name="Minimal")).to_be_checked()
+        await page.get_by_label("Custom artwork", exact=True).set_input_files(
+            {
+                "name": "share.png",
+                "mimeType": "image/png",
+                "buffer": await page.screenshot(
+                    clip={"x": 0, "y": 0, "width": 1200, "height": 630}
+                ),
+            }
+        )
+        await expect(page.get_by_role("radio", name="Minimal")).not_to_be_checked()
+        await page.get_by_text("Dots", exact=True).click()
+        await expect(page.get_by_role("radio", name="Dots")).to_be_checked()
+        await click("Preview link")
+        preview = page.get_by_role("dialog").get_by_role("img")
+        await expect(preview).to_have_js_property("naturalHeight", 630)
+        await click("X · 1200 \N{MULTIPLICATION SIGN} 600")
+        await expect(preview).to_have_js_property("naturalHeight", 600)
+        await click("Close")
         chooser = page.get_by_label("Page to customize")
         await chooser.select_option("404")
         await page.get_by_label("Headline", exact=True).fill("Find another guide")
@@ -1882,6 +1901,8 @@ async def test_reviewed_settings_and_article_starter(
         await expect(page.locator("#message")).to_contain_text("Approved")
         saved = (root / "brand/brand.yaml").read_text()
         assert "#325FD4" in saved
+        assert "social_pattern: dots" in saved and "social_image" not in saved
+        await expect(page.get_by_role("radio", name="Dots")).to_be_checked()
         assert "Reconnect to continue" in saved and "Find another guide" in saved
         await click("Standards")
         await page.get_by_label("Upload guide", exact=False).set_input_files(

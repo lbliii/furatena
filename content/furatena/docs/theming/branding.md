@@ -80,6 +80,20 @@ empty, the home page uses `site.description` and other pages use the title.
 | X (Twitter) | `twitter:card` set to `summary_large_image`, title, description, image and alt text | 1200 × 600 JPEG |
 | Slack, Discord, WhatsApp and Messages | Open Graph metadata, with X tags also available | Same public images |
 
+### Choose a background
+
+New sites use **Minimal**, a solid background. To change it, enable the Brand
+Kit with `brand: true` in `docs.yaml` and restart the author server. As an
+administrator, open **Site settings → Brand kit → Link previews**. Choose
+**Minimal**, **Contours**, **Grid**, **Dots** or **Gradient**. Select
+**Keep existing site identity, fonts and colors** to use the theme with
+your new pattern. Furatena’s own site selects Contours in its starter kit.
+
+Use **Preview link** to check a sample page in both formats. Submit the kit
+for review, then restart and rebuild after approval. To edit a kit directly,
+set `social_pattern` to `minimal`, `contours`, `grid`, `dots` or `gradient`
+at the top level of `brand/brand.yaml`.
+
 ### Match the selected theme
 
 Generated images show the site name and page title. When a Brand Kit is active,
@@ -111,24 +125,30 @@ For SVG logos, use a Brand Kit or provide a PNG companion.
 
 ### Override the artwork
 
-Finished artwork takes priority over generated cards, including Brand Kit
-cards. The first matching file wins. Paths are relative to the app directory
-and exclude the deployment prefix.
+Choose **Custom** to upload a finished 1200 × 630 PNG up to 1 MB. It replaces
+the entire card, including the title and logo. The kit stores the image as
+`social_image` (for example, `assets/share.png`) and includes it in frozen
+builds. Selecting a preset clears this upload from the draft.
+
+The first matching artwork wins. Theme paths are relative to the app
+directory and exclude the deployment prefix.
 
 | Scope | File |
 | --- | --- |
 | Just `/guides/start/` | `theme/social/guides/start/card.png` |
 | Just the home page | `theme/social/card.png` |
-| Every page without its own artwork | `theme/social/default.png` |
+| Brand Kit default | `social_image` in the approved kit |
+| Theme fallback | `theme/social/default.png` |
 
-Supply a still 1200 × 630 PNG of at most 5 MB. Include any branding in the
+Remove any fallback artwork to see the selected pattern. For theme files,
+supply a still 1200 × 630 PNG of at most 5 MB. Include any branding in the
 artwork. Keep key details centered for thumbnail crops. The JPEG drops the
 top and bottom 15 pixels. Finished artwork also works for scripts outside
 your font's coverage. Restart the server or rebuild after changing theme
 assets. The image URLs change when the design changes.
 
 Only pages that anonymous visitors can read and export get generated images.
-Keep custom artwork with your theme when deploying a frozen server.
+Keep theme artwork with your theme when deploying a frozen server.
 A custom layout can include `partials/head_meta.html` inside its head to
 reuse these fields.
 

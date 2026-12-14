@@ -444,6 +444,7 @@ def test_published_kit_controls_card_and_frozen_identity(tmp_path: Path, layout:
     assert config.brand_path is not None
     kit = yaml.safe_load(config.brand_path.read_text())
     kit["colors"]["light"] = {"background": "#FFFAE8", "accent": "#50108A", "text": "#1D1432"}
+    kit["social_pattern"] = "grid"
     kit["fonts"] = {"headings": "Custom", "body": "Reading"}
     kit["font_files"] = {"Custom": "assets/outfit-700.woff2", "Reading": "assets/inter-400.woff2"}
     pack = Path(__file__).parents[1] / "src/furatena/themes/lagoon/assets/fonts"
@@ -464,6 +465,7 @@ def test_published_kit_controls_card_and_frozen_identity(tmp_path: Path, layout:
     )
     assert style.display != style.sans
     assert style.logo and not style.mark
+    assert style.pattern == "grid"
     frozen = tmp_path / "snapshot"
     freeze_catalog(FreezeCatalogOptions(source, root, tmp_path, frozen, workers=1, autodoc=False))
     config.brand_path.write_text(yaml.safe_dump(initial_brand("Later")))
@@ -533,6 +535,11 @@ def test_system_pages_kit_inherits_site_identity(tmp_path: Path) -> None:
     assert inherited.config.brand is not None and inherited.config.brand.inherit_theme
     assert inherited.config.site.name == BRAND
     assert inherited.render_context.card_theme == original.render_context.card_theme
+    kit["social_pattern"] = "contours"
+    (root / "brand/brand.yaml").write_text(yaml.safe_dump(kit))
+    assert build().render_context.card_theme == replace(
+        original.render_context.card_theme, pattern="contours"
+    )
     kit["inherit_theme"] = False
     (root / "brand/brand.yaml").write_text(yaml.safe_dump(kit))
     explicit = build()
@@ -540,3 +547,95 @@ def test_system_pages_kit_inherits_site_identity(tmp_path: Path) -> None:
     style = explicit.render_context.card_theme
     assert not style.logo and style.mark == "U"
     assert style.display != style.sans
+
+
+def test_patterns_are_distinct_deterministic_and_keep_titles_clear(tmp_path: Path) -> None:
+    from furatena.catalog.brand import SOCIAL_PATTERNS
+    from furatena.catalog.seo_cards import sample_card
+
+    docs = _themed_site(tmp_path)
+    base = docs.render_context.card_theme
+    assert base.pattern == "minimal"
+    titles, sides, revisions = set(), set(), set()
+    for pattern in SOCIAL_PATTERNS:
+        style = replace(base, pattern=pattern)
+        revisions.add(style.revision)
+        sample = sample_card(docs.config, style)
+        images = render_images(sample)
+        assert render_images(sample) == images
+        with Image.open(io.BytesIO(images["png"])) as image:
+            titles.add(image.crop((320, 0, 880, 630)).tobytes())
+            edge = image.crop((0, 0, 250, 630))
+            sides.add(edge.tobytes())
+            assert (edge.getcolors(1) is not None) == (pattern == "minimal")
+    assert len(titles) == 1
+    assert len(revisions) == len(sides) == 5
+
+
+def test_reviewed_social_art_is_frozen_and_page_art_still_wins(tmp_path: Path) -> None:
+    import base64
+    from zipfile import ZipFile
+
+    from furatena.catalog.brand import initial_brand
+    from furatena.catalog.config import load_docs_config
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+    from furatena.catalog.site_settings import operate
+    from tests.test_site_settings import app, make_site, payload, subject
+
+    config = make_site(tmp_path)
+    path = config.brand_path
+    assert path is not None
+    source = config.root / "docs.yaml"
+    kit = initial_brand("Field manual")
+    revision = payload(operate(config, subject(), {"action": "read"}, managed=False))["brand"][
+        "revision"
+    ]
+
+    def call(action: str, **extra: object):
+        return operate(
+            config,
+            subject(),
+            {"action": action, "kind": "brand", "revision": revision, "data": kit, **extra},
+            managed=False,
+        )
+
+    for bad in ("rings", "", None, ["dots"]):
+        kit["social_pattern"] = bad
+        response = call("propose")
+        assert response.status == 422 and "social_pattern" in response.text
+    kit["social_pattern"] = "dots"
+    kit["social_image"] = "assets/icon.svg"
+    assert call("preview").status == 422
+    kit["social_image"] = "assets/card.png"
+    image = path.parent / "assets/card.png"
+    Image.new("RGB", (200, 200), "blue").save(image)
+    assert call("propose").status == 422
+    Image.new("RGB", (1200, 630), "blue").save(image)
+    samples = payload(call("preview", social=True))["social"]
+    assert "social_image" not in path.read_text()
+    with ZipFile(io.BytesIO(base64.b64decode(payload(call("download"))["archive"]))) as archive:
+        assert archive.read("brand/assets/card.png") == image.read_bytes()
+    proposal = payload(call("propose"))["id"]
+    assert call("approve", id=proposal, confirmed=True).status == 200
+    assert payload(call("read"))["brand"]["previews"]["assets/card.png"].endswith(".png")
+    frozen = tmp_path / "frozen"
+    freeze_catalog(
+        FreezeCatalogOptions(source, config.root, tmp_path, frozen, workers=1, autodoc=False)
+    )
+    path.write_text(json.dumps(initial_brand("Later")))
+    image.unlink()
+    reader = app(load_docs_config(source), mode=ServeMode.PREVIEW, frozen=frozen)
+    theme = reader.render_context.card_theme
+    assert theme.pattern == "dots"
+    directory = reader.config.theme_dir / "social"
+    directory.mkdir(parents=True)
+    Image.new("RGB", (1200, 630), "green").save(directory / "default.png")
+    Image.new("RGB", (1200, 630), "red").save(directory / "card.png")
+    for url in ("/doc/", "/"):
+        node = reader.catalog.get_path(url)
+        assert node is not None
+        outputs = render_images(page_card(reader.config, node, theme))
+        if url == "/doc/":
+            assert outputs == {key: base64.b64decode(data) for key, data in samples.items()}
+        with Image.open(io.BytesIO(outputs["png"])) as art:
+            assert art.getpixel((600, 315)) == ((255, 0, 0) if url == "/" else (0, 0, 255))

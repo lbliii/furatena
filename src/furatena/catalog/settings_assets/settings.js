@@ -375,6 +375,93 @@ function systemPages(editor, info) {
     render();
   });
 }
+async function previewSharing() {
+  const body = dialog("Link preview");
+  const status = $("dialogStatus");
+  status.textContent = "Rendering your draft…";
+  const result = await request("preview", { data: draft, social: true });
+  if (!status.isConnected || !$("modal").open) return;
+  status.textContent = "Sample page with your default artwork. A page can supply its own image.";
+  const formats = el(body, "div", undefined, "buttons");
+  const image = el(body, "img", undefined, "social-sample");
+  image.alt = "Link preview for Getting started";
+  const buttons = [];
+  function show(format) {
+    image.src = "data:image/" + (format === "jpg" ? "jpeg" : "png") + ";base64," + result.social[format];
+    for (const b of buttons) b.setAttribute("aria-pressed", b.value === format);
+  }
+  for (const [format, title] of [["png", "Open Graph · 1200 × 630"], ["jpg", "X · 1200 × 600"]]) {
+    const b = button(formats, title, () => show(format));
+    b.value = format;
+    buttons.push(b);
+  }
+  show("png");
+}
+
+function sharing(editor, info) {
+  const group = section(editor, "Link previews");
+  el(group, "p", "Choose a background for shared links or upload a finished card.");
+  const list = el(group, "div", undefined, "social-options");
+  let uploadVersion = 0;
+  for (const pattern of info.social_patterns) {
+    const tile = el(list, "label");
+    const radio = el(tile, "input");
+    radio.type = "radio";
+    radio.name = "social-pattern";
+    radio.value = pattern;
+    radio.checked = !draft.social_image && (draft.social_pattern ?? "minimal") === pattern;
+    radio.onchange = () => {
+      uploadVersion++;
+      draft.social_pattern = pattern;
+      delete draft.social_image;
+      edit();
+      upload.classList.remove("chosen");
+      thumb.style.removeProperty("background-image");
+    };
+    el(tile, "span", undefined, "pattern " + pattern);
+    el(tile, "span", pattern[0].toUpperCase() + pattern.slice(1));
+  }
+  const upload = el(list, "label");
+  const picker = el(upload, "input");
+  picker.type = "file";
+  picker.accept = ".png";
+  picker.setAttribute("aria-label", "Custom artwork");
+  const thumb = el(upload, "span", undefined, "pattern custom");
+  thumb.setAttribute("aria-hidden", "true");
+  el(upload, "span", "Custom");
+  function showUpload() {
+    upload.classList.add("chosen");
+    const src = localAssets.get(draft.social_image);
+    if (src) thumb.style.backgroundImage = 'url("' + src + '")';
+  }
+  if (draft.social_image) showUpload();
+  picker.onchange = run(async () => {
+    const file = picker.files[0];
+    picker.value = "";
+    if (!file) return;
+    const target = draft;
+    const version = ++uploadVersion;
+    const error = "Choose a still 1200 × 630 PNG up to 1 MB.";
+    if (file.size > 1000000 || file.type !== "image/png") throw new Error(error);
+    const image = new Image();
+    image.src = await readFile(file);
+    try {
+      await image.decode();
+    } catch {
+      throw new Error(error);
+    }
+    if (image.naturalWidth !== 1200 || image.naturalHeight !== 630) throw new Error(error);
+    if (draft !== target || version !== uploadVersion) return;
+    const path = await asset(file);
+    if (draft !== target || version !== uploadVersion) return;
+    draft.social_image = path;
+    edit();
+    render();
+  });
+  el(group, "small", "Custom artwork replaces the entire card. Use a 1200 × 630 PNG up to 1 MB.");
+  button(group, "Preview link", previewSharing).className = "social-preview";
+}
+
 function brand(editor) {
   el(editor, "h1", "Brand kit");
   const info = state.brand;
@@ -407,6 +494,7 @@ function brand(editor) {
       teamFields(editor, draft.team_settings, info.organization);
   } else {
     systemPages(editor, info);
+    sharing(editor, info);
     if (!draft.governance) {
       const theme = section(editor, "Site styling");
       input(theme, "Keep existing site identity, fonts and colors", !!draft.inherit_theme, (v) => {
@@ -415,7 +503,7 @@ function brand(editor) {
         render();
       }, "checkbox");
       if (draft.inherit_theme) {
-        el(theme, "p", "Only the page content and illustrations change. The preview uses sample colors.");
+        el(theme, "p", "Link previews use the site theme. The site preview uses sample colors.");
         artwork(editor, info.slots ?? {});
         brandToolbar();
         return;
