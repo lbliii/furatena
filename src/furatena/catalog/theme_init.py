@@ -66,7 +66,9 @@ _SKIN_FILES: dict[str, str] = {
 
 _LAYOUT_SHELL = """{% extends "layouts/fura_shell.html" %}
 {% block title %}{{ node.title | default(site_name) }} · {{ site_name }}{% end %}
-{% block head %}{% for href in docs_stylesheets() %}<link rel="stylesheet" href="{{ href }}">{% endfor %}{% end %}
+{% block head %}
+{% include "partials/head_meta.html" %}
+{% for href in docs_stylesheets() %}<link rel="stylesheet" href="{{ href }}">{% endfor %}{% end %}
 {% block scripts %}{% end %}
 {% block shell %}
 <a class="pack-skip" href="#pack-content">Skip to content</a>

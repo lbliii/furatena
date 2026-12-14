@@ -388,9 +388,12 @@ def _default_content_type(url_path: str) -> str:
 
 
 def _finalize_static_html(
-    body: str, base_path: str, search_script: str = "/docs-theme/local/js/fura-static-search.js"
+    body: str,
+    base_path: str,
+    routes: frozenset[str] = frozenset(),
+    search_script: str = "/docs-theme/local/js/fura-static-search.js",
 ) -> str:
-    body = prefix_root_paths(body, base_path)
+    body = prefix_root_paths(body, base_path, routes=routes)
     if "data-fura-static" not in body:
         body = body.replace("<body", '<body data-fura-static="true"', 1)
     prefix = normalize_base_path(base_path)
@@ -412,14 +415,15 @@ def _prepare_body(
     content_type: str,
     base_path: str,
     rel: Path,
+    routes: frozenset[str],
     search_script: str,
 ) -> str:
     if "html" in content_type:
-        return _finalize_static_html(body, base_path, search_script)
+        return _finalize_static_html(body, base_path, routes, search_script)
     if "json" in content_type:
-        return prefix_root_paths(body, base_path)
+        return prefix_root_paths(body, base_path, routes=routes)
     if ("text/plain" in content_type and rel.suffix == ".txt") or "text/markdown" in content_type:
-        return prefix_markdown_links(body, base_path)
+        return prefix_markdown_links(body, base_path, routes=routes)
     return body
 
 
@@ -430,13 +434,19 @@ def _write_response(
     body: str,
     content_type: str,
     base_path: str,
+    routes: frozenset[str] = frozenset(),
     search_script: str = "/docs-theme/local/js/fura-static-search.js",
 ) -> Path:
     rel = url_path_to_output_file(url_path)
     target = output_dir / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     prepared = _prepare_body(
-        body, content_type=content_type, base_path=base_path, rel=rel, search_script=search_script
+        body,
+        content_type=content_type,
+        base_path=base_path,
+        rel=rel,
+        routes=routes,
+        search_script=search_script,
     )
     target.write_text(prepared, encoding="utf-8")
     return target
@@ -449,6 +459,7 @@ def _maybe_skip_existing(
     body: str,
     content_type: str,
     base_path: str,
+    routes: frozenset[str] = frozenset(),
     search_script: str = "/docs-theme/local/js/fura-static-search.js",
     incremental: bool,
 ) -> bool:
@@ -459,7 +470,12 @@ def _maybe_skip_existing(
     if not target.is_file():
         return False
     prepared = _prepare_body(
-        body, content_type=content_type, base_path=base_path, rel=rel, search_script=search_script
+        body,
+        content_type=content_type,
+        base_path=base_path,
+        rel=rel,
+        routes=routes,
+        search_script=search_script,
     )
     return target.read_bytes() == prepared.encode("utf-8")
 
@@ -489,7 +505,7 @@ def _copy_theme_assets(
 
 
 def _copy_frozen_sidecar(
-    frozen_dir: Path | None, name: str, output_dir: Path, base_path: str
+    frozen_dir: Path | None, name: str, output_dir: Path, base_path: str, routes: frozenset[str]
 ) -> bool:
     if frozen_dir is None:
         return False
@@ -498,7 +514,7 @@ def _copy_frozen_sidecar(
         return False
     body = source.read_text(encoding="utf-8")
     if name.endswith(".json"):
-        body = prefix_root_paths(body, base_path)
+        body = prefix_root_paths(body, base_path, routes=routes)
     (output_dir / name).write_text(body, encoding="utf-8")
     return True
 
@@ -792,7 +808,7 @@ async def _write_host_page(
         raise ExportError("The site must return an HTML error page for /404.html.")
     html = response.text.replace("</head>", '<meta name="robots" content="noindex">\n</head>', 1)
     (output_dir / target).write_text(
-        _finalize_static_html(html, base_path, search_script), encoding="utf-8"
+        _finalize_static_html(html, base_path, routes, search_script), encoding="utf-8"
     )
     return target
 
@@ -871,6 +887,18 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             pages: dict[str, DocNode] = {}
             routes = _collect_routes(docs_app, options, pages=pages)
             public_routes = frozenset(routes)
+            # An unmounted route like /docs/ must still be prefixed on a site
+            # hosted at /docs. Keep existing scoped links idempotent elsewhere.
+            markdown_routes = _markdown_routes(docs_app)
+            text_routes = _index_txt_routes(docs_app) if options.include_index_txt else ()
+            overlap = frozenset(
+                alias
+                for path in (*routes, *markdown_routes, *text_routes)
+                if base_path and (path == base_path or path.startswith(base_path + "/"))
+                for alias in (path, path.rstrip("/"))
+            )
+            if overlap:
+                renderer_fp += hashlib.sha256(json.dumps(sorted(overlap)).encode()).hexdigest()
             kit = docs_app.config.brand
             # Page copy can change without altering any artwork or stylesheet.
             if kit and kit.system_pages:
@@ -939,6 +967,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     ),
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                     incremental=options.incremental,
                 ):
                     skipped_count += 1
@@ -953,6 +982,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     ),
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                 )
                 written_paths.add(target.relative_to(output_dir))
                 page_count += 1
@@ -998,6 +1028,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                     incremental=options.incremental,
                 ):
                     skipped_count += 1
@@ -1009,12 +1040,13 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                 )
                 written_paths.add(target.relative_to(output_dir))
                 sidecar_count += 1
 
             if options.include_index_txt:
-                for url_path in _index_txt_routes(docs_app):
+                for url_path in text_routes:
                     doc_path = url_path.rsplit("/index.txt", 1)[0]
                     if not doc_path.endswith("/"):
                         doc_path = f"{doc_path}/"
@@ -1046,6 +1078,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         body=response.text,
                         content_type="text/plain",
                         base_path=base_path,
+                        routes=overlap,
                         incremental=options.incremental,
                     ):
                         skipped_count += 1
@@ -1057,11 +1090,12 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         body=response.text,
                         content_type="text/plain",
                         base_path=base_path,
+                        routes=overlap,
                     )
                     written_paths.add(target.relative_to(output_dir))
                     sidecar_count += 1
 
-            for url_path in _markdown_routes(docs_app):
+            for url_path in markdown_routes:
                 if url_path.endswith("/index.md"):
                     doc_path = f"{url_path[: -len('index.md')].rstrip('/')}/"
                 else:
@@ -1106,6 +1140,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                     incremental=options.incremental,
                 ):
                     skipped_count += 1
@@ -1117,6 +1152,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                 )
                 written_paths.add(target.relative_to(output_dir))
                 sidecar_count += 1
@@ -1129,7 +1165,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             "structure.json",
             EDITION_PROJECTION_FILENAME,
         ):
-            if _copy_frozen_sidecar(frozen_dir, frozen_sidecar, output_dir, base_path):
+            if _copy_frozen_sidecar(frozen_dir, frozen_sidecar, output_dir, base_path, overlap):
                 written_paths.add(Path(frozen_sidecar))
                 sidecar_count += 1
                 projection_copied = projection_copied or (
@@ -1139,7 +1175,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             projection = docs_app.catalog.edition_projection()
             if projection.pages:
                 body = json.dumps(projection.to_dict(), indent=2, sort_keys=True) + "\n"
-                body = prefix_root_paths(body, base_path)
+                body = prefix_root_paths(body, base_path, routes=overlap)
                 (output_dir / EDITION_PROJECTION_FILENAME).write_text(body, encoding="utf-8")
                 written_paths.add(Path(EDITION_PROJECTION_FILENAME))
                 sidecar_count += 1

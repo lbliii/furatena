@@ -597,7 +597,12 @@ def _audit_reference(
                 break
     findings: list[ArtifactAuditFinding] = []
     doubled = f"{base_path}{base_path}" if base_path else ""
-    if doubled and (path == doubled or path.startswith(f"{doubled}/")):
+    target_file = _target_file(root, path, base_path=base_path)
+    if (
+        doubled
+        and (path == doubled or path.startswith(f"{doubled}/"))
+        and (target_file is None or not target_file.is_file())
+    ):
         findings.append(
             _finding(reference, "repeated-base-path", f"base path {base_path} appears twice")
         )
@@ -607,7 +612,6 @@ def _audit_reference(
             _finding(reference, "escaped-base-path", f"URL must remain under {base_path}")
         )
         return findings
-    target_file = _target_file(root, path, base_path=base_path)
     if target_file is not None and not target_file.is_file():
         findings.append(
             _finding(

@@ -66,7 +66,9 @@ Markdown body on `_index.md` still drives the prose section below the hero.
 Set `FURA_BASE_URL` to the public HTTPS address, including any path prefix.
 For a static site at `https://docs.example.org/manual`, export with
 `--base-url https://docs.example.org/manual --base-path /manual`.
-Publish the entire export, including the `og/` directory.
+Publish the entire export, including the `og/` directory. The project path
+and the document path are separate. For example, when a site is hosted at
+`/docs`, its `/docs/` section is published at `/docs/docs/`.
 
 Both built-in layouts put the canonical URL, description, language alternates
 when available, and structured data in the initial HTML. The home page uses
