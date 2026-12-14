@@ -14,3 +14,7 @@ Open the preview for the saved revision. Confirm that its heading and text match
 ## Check a later edit
 
 After a second save, submit the page again. The same pull request now points to the updated commit. The previous preview must no longer serve the earlier page.
+
+## Confirm review status
+
+Check the saved revision against the pull request. A matching commit confirms the review target. Deployment still requires separate verification.
