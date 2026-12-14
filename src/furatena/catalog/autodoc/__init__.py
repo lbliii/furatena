@@ -53,6 +53,48 @@ def _python_block(source: str) -> str:
     return f"{fence}python\n{source}\n{fence}"
 
 
+def _escape_docstring_prose(markdown: str) -> str:
+    """Let Patitas decide which angle brackets are inside literal code.
+
+    Inline source locations cover the whole paragraph. Mark each angle before
+    parsing so repeated examples, escaped ticks and literal entities stay distinct.
+    The markers also keep prose HTML inert during this pass.
+    """
+    if "<" not in markdown and ">" not in markdown:
+        return markdown
+    if (
+        "`" not in markdown
+        and "\n    " not in markdown
+        and "\t" not in markdown
+        and "~~~" not in markdown
+    ):
+        return markdown.replace("<", "&lt;").replace(">", "&gt;")
+
+    from patitas import CodeSpan, FencedCode, IndentedCode, parse
+    from patitas.visitor import BaseVisitor
+
+    prefix = "\ue000"
+    while prefix in markdown:
+        prefix += "\ue001"
+    marker = re.compile(prefix + r"([0-9]+);")
+    literal: set[int] = set()
+
+    class LiteralAngles(BaseVisitor[None]):
+        def visit_default(self, node: object) -> None:
+            if isinstance(node, (CodeSpan, IndentedCode, FencedCode)):
+                code = node.get_code(marked) if isinstance(node, FencedCode) else node.code
+                literal.update(int(m[1]) for m in marker.finditer(code))
+
+    marked = re.sub(r"[<>]", lambda m: f"{prefix}{m.start()};", markdown)
+    LiteralAngles().visit(parse(marked))
+
+    def escape(match: re.Match[str]) -> str:
+        char = match[0]
+        return char if match.start() in literal else html.escape(char)
+
+    return re.sub(r"[<>]", escape, markdown)
+
+
 def _python_docstring(text: str) -> str:
     """Protect doctests before escaping prose or looking for Markdown links."""
     lines = text.split("\n")
@@ -120,8 +162,8 @@ def _python_docstring(text: str) -> str:
             result.append(_python_block(transcript))
             continue
 
-        result.append(line.replace("<", "&lt;").replace(">", "&gt;"))
-    return "\n".join(result)
+        result.append(line)
+    return _escape_docstring_prose("\n".join(result))
 
 
 def _render_markdown(md: str) -> tuple[str, ContentIR]:
