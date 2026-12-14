@@ -88,3 +88,23 @@ def test_reporter_upserts_one_check_and_marker_comment() -> None:
     assert (
         "token" not in script.partition("def _check_payload")[2].partition("def _check_summary")[0]
     )
+
+
+def test_cleanup_verifies_removal_separately_from_provisioning() -> None:
+    jobs = yaml.safe_load((REPO / ".github/workflows/preview-report.yml").read_text())["jobs"]
+    report = jobs["report"]
+    assert "RAILWAY_API_TOKEN" not in report["env"]
+    assert "FURA_PREVIEW_AUTH_TOKEN" not in report["env"]
+    steps = report["steps"]
+    verify = next(step for step in steps if "--verify-removal" in step.get("run", ""))
+    assert verify["if"] == "env.PREVIEW_STATE == 'removed'"
+    assert verify["env"] == {"RAILWAY_API_TOKEN": "${{ secrets.RAILWAY_API_TOKEN }}"}
+    assert jobs["railway"]["env"]["RAILWAY_PROJECT_ID"] in verify["run"]
+    assert jobs["railway"]["env"]["RAILWAY_SERVICE_ID"] in verify["run"]
+    publish = next(step for step in steps if "scripts/preview_report.py" in step.get("run", ""))
+    assert publish["if"] == "env.PREVIEW_STATE != 'removed'"
+    assert "RAILWAY_API_TOKEN" not in publish["env"]
+    configure = jobs["railway"]["steps"][-1]["run"]
+    assert "github.event.pull_request.user.id == github.event.repository.owner.id" in configure
+    assert "github.event_name == 'workflow_dispatch'" in configure
+    assert "--require-environment" in configure
