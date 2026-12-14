@@ -104,7 +104,7 @@ Pull requests always run fast, contract, and public-safety checks. Drafts
 skip coverage, export, browser, agent, release, private-image, PDF, and
 Railway controller work. Converting a PR to draft cancels superseded PR
 work through its PR-number concurrency group. The separate preview reporter
-requests removal when the repository's Actions policy permits it to start.
+verifies provider removal when the repository's Actions policy permits it to start.
 
 The fast job validates the candidate and emits the primary lane plan. All
 other primary proof starts after fast succeeds. The planner reads a Git
@@ -154,10 +154,13 @@ eligible PR, exact head commit, latest matching Pages workflow attempt and a
 successful fast job. It waits up to five minutes for queued fast proof.
 Reapply the preview label after fast succeeds if that wait expires. Removal
 and reporting do not reserve a controller or wait on that proof.
-When Railway does not create the pull-request environment, the preview check
-is neutral and the railway job succeeds. Railway creates that environment only
-for a GitHub account in the Railway workspace. Deployment, conformance, and
-production-isolation failures still fail the check.
+Missing environments fail the preview check for this repository's owner and
+manual configuration requests. For other authors, a missing environment
+remains neutral because Railway requires workspace eligibility. Deployment,
+conformance, and production-isolation failures still fail the check.
+On cleanup, the reporter checks the live PR head and waits for Railway to
+confirm absence before reporting removal. A stale event cannot replace the
+current report. See [Railway previews](RAILWAY_PR_PREVIEWS.md).
 The repository's policy governing trusted events still applies.
 
 The fast job's classification step logs one `Furatena CI plan` JSON record for
@@ -284,7 +287,7 @@ requests stop paying for obsolete or premature proof.
 | Event | Cheap lanes (`fast`, `contract`, `public-safety`) | Expensive lanes | Preview / image / PDF |
 | --- | --- | --- | --- |
 | Draft open, sync, or push | Run | Skipped | Skipped |
-| Convert to draft | Run if triggered | Skipped | Image/PDF work is cancelled. The trusted preview reporter requests `removed` when its repository policy permits the trigger. |
+| Convert to draft | Run if triggered | Skipped | Image/PDF work is cancelled. The trusted preview reporter verifies removal when its repository policy permits the trigger. |
 | Ready for review | Run | Same base-to-head diff as sync | The stable gate includes selected PDF and read-only image proof. The trusted preview reporter uses its own checkout and impact decision. |
 | Superseded push on same PR | New run; prior run canceled | Canceled with workflow | Canceled with workflow |
 | Push to `main` | Run | Selected by push impact | Protected image and Pages publication keep their individual prerequisites. |
