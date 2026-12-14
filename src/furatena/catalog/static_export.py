@@ -736,6 +736,28 @@ def _effective_frozen_dir(docs_app: DocsApp, frozen_dir: Path | None) -> Path | 
     )
 
 
+async def _write_not_found(
+    client: _ExportClient, routes: list[str], output_dir: Path, base_path: str, search_script: str
+) -> Path:
+    """Render the normal error template without inventing a public catalog route."""
+    from furatena.catalog.error_experience import static_error_routes
+
+    target = Path("404.html")
+    if any(url_path_to_output_file(route).parts[0] == target.name for route in routes):
+        raise ExportError(
+            "The host needs /404.html for missing pages. Rename the conflicting route."
+        )
+    with static_error_routes.set(frozenset(routes)):
+        response = await client.get("/404.html")
+    if response.status != 404 or "</head>" not in response.text:
+        raise ExportError("The site must return an HTML error page for /404.html.")
+    html = response.text.replace("</head>", '<meta name="robots" content="noindex">\n</head>', 1)
+    (output_dir / target).write_text(
+        _finalize_static_html(html, base_path, search_script), encoding="utf-8"
+    )
+    return target
+
+
 async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
     output_dir = options.output_dir.resolve()
     site_url, base_path = _export_location(options.site_url, options.base_path)
@@ -804,7 +826,17 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
         client = _ExportClient(docs_app.create_app())
         async with single_worker_lifespan(client.app):
-            for url_path in _collect_routes(docs_app, options):
+            routes = _collect_routes(docs_app, options)
+            written_paths.add(
+                await _write_not_found(
+                    client,
+                    routes,
+                    output_dir,
+                    base_path,
+                    docs_app.asset_release.url("/docs-theme/local/js/fura-static-search.js"),
+                )
+            )
+            for url_path in routes:
                 fp = _route_fingerprint(
                     docs_app,
                     url_path,

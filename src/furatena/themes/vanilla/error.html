@@ -4,6 +4,14 @@
   <p>{{ error_status | default(404) }}</p>
   <h1 id="vanilla-error-title">{{ error_headline | default("Page not found") }}</h1>
   <p>{{ error_message | default(error_lead) }}</p>
+  {% if error_show_search ?? true %}
   <p><a href="/">Return home</a> or <a href="/search">search the documentation</a>.</p>
+  {% else %}
+  <nav aria-label="Recovery">
+    {% for link in error_recovery_links ?? () %}
+    <a href="{{ link.href }}">{{ link.label }}</a>
+    {% end %}
+  </nav>
+  {% end %}
 </section>
 {% end %}

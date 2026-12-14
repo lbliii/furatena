@@ -19,6 +19,10 @@ input = true
 type = "str?"
 input = true
 
+[search_enabled]
+type = "bool?"
+input = true
+
 [node]
 type = "Node?"
 input = true
@@ -110,7 +114,9 @@ input = true
   <span>Publishing disabled</span>
 </aside>
 {% end %}
+{% if search_enabled ?? true %}
 {% block host_search_modal %}{% end %}
+{% end %}
 <main id="main" class="fura-main"
       data-chirp-scroll="auto" tabindex="-1"
       hx-boost="true" hx-target="#main" hx-swap="innerHTML" hx-select="#page-root" hx-sync="#main:replace">

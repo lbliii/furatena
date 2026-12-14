@@ -95,7 +95,7 @@ input = true
 
 <section class="fura-error__panel" aria-labelledby="error-recovery-heading">
   <div class="fura-error__panel-head">
-    <h2 id="error-recovery-heading">Quick recovery</h2>
+    <h2 id="error-recovery-heading">Explore this site</h2>
   </div>
   <div class="fura-cluster fura-cluster--sm fura-error__recovery">
     {% for link in error_recovery_links | default([]) %}

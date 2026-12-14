@@ -1,42 +1,41 @@
 @layer docs.overrides {
   .fura-error-page {
-    padding-block: clamp(1.5rem, 4vw, 2.75rem);
+    padding: clamp(3rem, 9vw, 8rem) 5vw;
+    color: var(--ink, var(--fura-text));
+    font-family: var(--sans, var(--font-family-sans));
+  }
+
+  .fura-error {
+    max-width: var(--fura-container-max, 52rem);
+    margin-inline: auto;
+    overflow-wrap: anywhere;
   }
 
   .fura-error__hero {
-    margin-block-end: clamp(1.5rem, 3vw, 2.25rem);
-    padding: clamp(1.25rem, 3vw, 1.75rem);
-    border: 1px solid color-mix(in srgb, var(--fura-border) 80%, transparent);
-    border-radius: var(--fura-radius-lg, 1rem);
-    background:
-      linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--fura-accent) 8%, transparent),
-        transparent 55%
-      ),
-      var(--fura-surface);
+    margin-block-end: 2rem;
   }
 
   .fura-error__status {
-    margin: 0 0 0.35rem;
-    color: var(--fura-accent);
-    font-family: var(--font-display, var(--font-family-sans));
-    font-size: clamp(2.5rem, 6vw, 3.5rem);
-    font-weight: 750;
-    letter-spacing: -0.06em;
-    line-height: 1;
+    margin: 0 0 0.75rem;
+    color: var(--accent, var(--fura-accent));
+    font: 600 1rem var(--mono, monospace);
+    letter-spacing: 0.09em;
   }
 
-  .fura-error__headline {
-    margin: 0 0 0.65rem;
-    font-size: clamp(1.35rem, 2.5vw, 1.85rem);
-    letter-spacing: -0.03em;
+  .fura-error-page .fura-error__headline {
+    margin: 0 0 1rem;
+    font-family: var(--head, var(--font-display, var(--font-family-sans)));
+    font-size: clamp(2.4rem, 6vw, 5rem);
+    font-weight: var(--heading-weight, 650);
+    line-height: 1.05;
+    letter-spacing: -0.045em;
+    color: inherit;
   }
 
   .fura-error__lead,
   .fura-error__path {
     margin: 0;
-    color: var(--fura-text-muted);
+    color: var(--quiet, var(--fura-text-muted));
   }
 
   .fura-error__path {
@@ -185,4 +184,55 @@
   .fura-error__recovery {
     flex-wrap: wrap;
   }
+}
+
+/* Recovery links share the reader palette, including after a brand override. */
+#page-root .fura-error__panel:has(.fura-error__recovery) {
+  padding: 1.5rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--hair, var(--fura-border));
+  border-radius: 0;
+  background: transparent;
+}
+
+#page-root #error-recovery-heading {
+  color: inherit;
+  font: 600 1rem var(--sans, var(--font-family-sans));
+  margin-bottom: 1rem;
+}
+
+#page-root .fura-error__recovery {
+  display: flex;
+  gap: 0.75rem 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+#page-root .fura-error__recovery a {
+  font: 500 1rem var(--sans, var(--font-family-sans));
+  background: none;
+  color: var(--ink, var(--fura-text));
+  border: 0;
+  padding: 0.75rem 0;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+#page-root .fura-error__recovery a:first-child {
+  background: var(--kit-button, var(--ink, var(--fura-text)));
+  color: var(--kit-label, var(--bg, var(--fura-bg)));
+  box-shadow: inset 0 0 0 1px var(--kit-edge, transparent);
+  padding-inline: 1.25rem;
+  text-decoration: none;
+}
+
+#page-root .fura-error__recovery a:hover {
+  filter: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+#page-root .fura-error__recovery a:focus-visible {
+  outline: 2px solid var(--ink, var(--fura-text));
+  outline-offset: 4px;
 }

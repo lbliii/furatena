@@ -1314,3 +1314,63 @@ async def test_protected_preview_banner_wraps_without_overflow(tmp_path, monkeyp
                 )
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_path: Path) -> None:
+    import asyncio
+
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+    config = _packaged_site(tmp_path / "app")
+    config.write_text(
+        "mounts: mounts.yaml\nsite: {name: Elm}\n"
+        "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+    )
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    output = tmp_path / "public"
+    await asyncio.to_thread(
+        export_static_site, docs, StaticExportOptions(output_dir=output, base_path="/elm")
+    )
+
+    async def serve(route: Route) -> None:
+        url = urlsplit(route.request.url)
+        if url.netloc != "shell.test" or not url.path.startswith("/elm/"):
+            await route.abort()
+            return
+        target = (output / url.path.removeprefix("/elm/")).resolve()
+        if not target.is_relative_to(output):
+            await route.abort()
+            return
+        if target.is_dir():
+            target /= "index.html"
+        if target.is_file():
+            await route.fulfill(path=target)
+        else:
+            await route.fulfill(status=404, path=output / "404.html")
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 360, "height": 780})
+            await page.route("**/*", serve)
+            response = await page.goto(ORIGIN + "/elm/docs/lost/deep/")
+            assert response and response.status == 404
+            await expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
+            await page.add_style_tag(
+                content="body.fura-root { --accent: #862038; --kit-button: #ffe31a; --kit-label: #000; }"
+            )
+            await expect(page.locator(".fura-error__status")).to_have_css(
+                "color", "rgb(134, 32, 56)"
+            )
+            home = page.locator(".fura-error__recovery a").first
+            await home.hover()
+            await expect(home).to_have_css("background-color", "rgb(255, 227, 26)")
+            await expect(home).to_have_css("color", "rgb(0, 0, 0)")
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await home.click()
+            await expect(page).to_have_url(ORIGIN + "/elm/")
+        finally:
+            await browser.close()

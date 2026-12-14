@@ -78,7 +78,9 @@
   <span>Publishing disabled</span>
 </aside>
 {% end %}
+{% if search_enabled ?? true %}
 {% include "partials/search_modal.html" %}
+{% end %}
 <main id="main" class="fura-main"
       data-chirp-scroll="auto" tabindex="-1"
       hx-boost="true" hx-target="#main" hx-swap="innerHTML" hx-select="#page-root" hx-sync="#main:replace">

@@ -1,6 +1,6 @@
 {% extends "layouts/fura_shell.html" %}
 
-{% block title %}{% if node %}{{ node.title }} · {% end %}{{ site_name }}{% end %}
+{% block title %}{% if error_title is defined %}{{ error_title }} · {% elif node %}{{ node.title }} · {% end %}{{ site_name }}{% end %}
 
 {% block head %}
 {% if fura_brand() and fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
@@ -17,7 +17,7 @@
 <a class="vanilla-skip" href="#vanilla-content">Skip to content</a>
 <header class="vanilla-header">
   <a class="vanilla-brand" href="/">{{ site_name }}</a>
-  {% if not (landing | default(false)) %}
+  {% if not (landing | default(false)) and (error_show_search ?? true) %}
   <form action="/search" method="get" role="search">
     <label for="vanilla-search">Search documentation</label>
     <input id="vanilla-search" name="q" type="search" value="{{ search_query | default('') }}">
