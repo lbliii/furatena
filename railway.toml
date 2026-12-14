@@ -13,6 +13,8 @@ overlapSeconds = 5
 drainingSeconds = 15
 
 [environments.pr.deploy]
+# Railway starts the first build before the trusted workflow supplies credentials.
+startCommand = "/usr/bin/env FURA_PR_PREVIEW=1 /app/scripts/railway-start.sh"
 numReplicas = 1
 overlapSeconds = 0
 drainingSeconds = 0
