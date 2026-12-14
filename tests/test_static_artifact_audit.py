@@ -259,3 +259,55 @@ def test_semantic_fragments_on_dotted_pages_and_template_examples(tmp_path: Path
         ("missing-target", "/furatena/docs/absent-v0.7#missing"),
         ("missing-target", "/furatena/missing/"),
     }
+
+
+def test_boosted_links_require_a_fragment_only_when_opted_in(tmp_path: Path) -> None:
+    _write_valid_artifact(tmp_path)
+    (tmp_path / "index.html").write_text(
+        '<main hx-boost="true" hx-select="#page-root">'
+        '<a href="/furatena/docs/guide/">Standalone</a>'
+        '<a hx-boost="false" href="/furatena/docs/guide/?full">Full</a>'
+        '<div hx-boost="false"><a href="/furatena/docs/guide/?nested">Nested</a></div>'
+        '<a target="_blank" href="/furatena/docs/guide/?new">New tab</a>'
+        '</main><a href="/furatena/docs/guide/?outside">Outside</a>'
+    )
+    assert audit_static_artifacts(tmp_path, base_path=BASE_PATH, site_url=SITE_URL).ok
+    args = [str(tmp_path), "--base-path", BASE_PATH, "--site-url", SITE_URL, "--check-boost"]
+    assert main(args) == 1
+    # A named anchor supports a URL fragment but cannot satisfy a CSS ID selector.
+    (tmp_path / "docs/guide/index.html").write_text('<a name="page-root">Guide</a>')
+    report = audit_static_artifacts(
+        tmp_path, base_path=BASE_PATH, site_url=SITE_URL, check_boost=True
+    )
+    assert [(item.code, item.target) for item in report.findings] == [
+        ("missing-page-root", "/furatena/docs/guide/")
+    ]
+    assert 'hx-boost="false"' in report.findings[0].message
+    (tmp_path / "docs/guide/index.html").write_text('<div id="page-root">Guide</div>')
+    assert main(args) == 0
+
+
+def test_search_coverage_compares_public_nodes_without_failing_the_audit(
+    tmp_path: Path, capsys
+) -> None:
+    _write_valid_artifact(tmp_path)
+    (tmp_path / "catalog.json").write_text(
+        json.dumps(
+            {
+                "pages": [
+                    {"node_id": "root", "slug": ""},
+                    {"node_id": "one", "slug": "releases/one", "section": "releases"},
+                    {"node_id": "two", "slug": "releases/two", "section": "releases"},
+                    {"node_id": "three", "slug": "docs/three", "section": "docs"},
+                ]
+            }
+        )
+    )
+    (tmp_path / "search.json").write_text(json.dumps({"entries": [{"node_id": "three"}]}))
+    args = [str(tmp_path), "--base-path", BASE_PATH, "--site-url", SITE_URL]
+    assert main(args) == 0
+    assert "releases" not in capsys.readouterr().out
+    assert main([*args, "--search-coverage"]) == 0
+    log = capsys.readouterr().out
+    assert "releases (2)" in log and "type: doc" in log
+    assert "docs (" not in log and "releases/one" not in log
