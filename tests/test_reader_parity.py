@@ -110,8 +110,15 @@ def browser(manual: Path) -> Iterator[Browser]:
 
 @pytest.fixture
 def page(manual: Path, browser: Browser) -> Iterator[Page]:
-    public = manual / "public"
+    tab = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    _serve_export(tab, manual / "public")
+    try:
+        yield tab
+    finally:
+        tab.close()
 
+
+def _serve_export(tab: Page, public: Path) -> None:
     def serve(route: Route) -> None:
         url = urlsplit(route.request.url)
         path = (public / unquote(url.path).removeprefix("/manual/")).resolve()
@@ -125,12 +132,7 @@ def page(manual: Path, browser: Browser) -> Iterator[Page]:
         else:
             route.fulfill(status=404, body="")
 
-    tab = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     tab.route("**/*", serve)
-    try:
-        yield tab
-    finally:
-        tab.close()
 
 
 def _visit(page: Page, slug: str = "") -> None:
@@ -444,3 +446,228 @@ def test_mobile_rail_uses_site_mark_and_wraps_long_labels(page: Page) -> None:
     }""")
     page.keyboard.press("Escape")
     assert not rail.is_visible()
+
+
+# One small real fence for every lexer in the pinned Rosettes distribution.
+# Plain text deliberately produces no spans.
+_FENCES = {
+    "bash": 'echo "Hello $USER" # greet',
+    "c": "int count = 42;",
+    "clojure": '(def name "Ada")',
+    "cpp": "int main() { return 1; }",
+    "csharp": 'var value = "ok";',
+    "css": "body { color: #333; }",
+    "csv": 'name,age\n"Ada",42',
+    "cuda": "__global__ void add(int n) {}",
+    "cue": 'name: "Ada"',
+    "dart": "final answer = 42;",
+    "diff": "@@ -1,1 +1,1 @@\n-old\n+new",
+    "dockerfile": 'FROM alpine:3\nRUN echo "ok"',
+    "elixir": "def add(n), do: n + 1",
+    "env": 'APP_NAME="docs"\n# note',
+    "gleam": "pub fn main() { 42 }",
+    "go": "var count = 42",
+    "graphql": "query Get { user(id: 2) { name } }",
+    "groovy": "def value = 42",
+    "haskell": 'main = putStrLn "Hello"',
+    "hcl": 'resource "host" "site" { size = 3 }',
+    "html": '<p id="one">Hello</p>',
+    "http": "GET /docs HTTP/1.1\nHost: example.org",
+    "ini": '[site]\nname = "Ada"',
+    "java": "int count = 42;",
+    "javascript": 'const name = "Ada";',
+    "jinja": "{% if user %}{{ user }}{% endif %}",
+    "json": '{"count": 42, "name": "Ada"}',
+    "julia": "function f(x)\n  x + 1\nend",
+    "kida": "{% if user %}{{ user }}{% end %}",
+    "kotlin": "val count = 42",
+    "lua": "local x = 42",
+    "makefile": 'build:\n\techo "hello"',
+    "markdown": "# Title\n**bold** [guide](/docs/)",
+    "merge": "<<<<<<< HEAD\nfirst\n=======\nsecond\n>>>>>>> other",
+    "mojo": 'fn main():\n    print("hello")',
+    "nginx": "server {\n  listen 80;\n}",
+    "nim": "let count = 42",
+    "perl": 'my $name = "Ada";',
+    "php": '<?php echo "hello"; ?>',
+    "pkl": 'name = "Ada"',
+    "plaintext": "An unstyled sample",
+    "powershell": '$name = "Ada"',
+    "protobuf": "message Note { string text = 1; }",
+    "python": 'from math import pi\nprint("hello", 42)',
+    "r": "count <- 42",
+    "ruby": 'def greet\n  puts "hello"\nend',
+    "rust": "let count = 42;",
+    "scala": "val count = 42",
+    "solidity": "contract A { uint public count = 42; }",
+    "sql": "SELECT name FROM users WHERE id = 42;",
+    "stan": "data { int N; }",
+    "swift": "let count = 42",
+    "toml": '[site]\nname = "Ada"',
+    "tree": "(identifier) @variable",
+    "triton": "@triton.jit\ndef add(x):\n    return x + 1",
+    "typescript": "const count: number = 42;",
+    "v": 'fn main() { println("Hi") }',
+    "xml": '<site id="1">Hello</site>',
+    "yaml": "site:\n  name: Furatena\n  href: /docs/get-started/\n  items: 42 # count",
+    "zig": "const count: u32 = 42;",
+}
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+@pytest.mark.parametrize(
+    ("layout", "skin", "palette"),
+    [
+        ("docs", "lagoon", "default"),
+        ("docs", "", "default"),
+        ("vanilla", "", "default"),
+        ("docs", "", "monochrome"),
+        ("docs", "", "brand"),
+        ("docs", "lagoon", "brand"),
+        ("vanilla", "", "brand"),
+    ],
+)
+def test_syntax_palette(
+    browser: Browser, tmp_path: Path, layout: str, skin: str, palette: str
+) -> None:
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+
+    import rosettes
+
+    from furatena.catalog.brand import initial_brand
+    from furatena.catalog.config import load_docs_config
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+    from tests.test_builtin_layouts import _app, _write_site
+
+    assert set(_FENCES) == set(rosettes.list_languages())
+    root, _ = _write_site(tmp_path)
+    settings = root / "docs.yaml"
+    with settings.open("a") as stream:
+        stream.write(f"\npresentation:\n  layout: {layout}\n")
+        if skin:
+            stream.write(f"  skin: {skin}\n  trusted_capabilities: [scripts]\n")
+        if palette == "brand":
+            stream.write("brand: brand/brand.yaml\n")
+            kit = initial_brand("Code samples")
+            kit["colors"]["light"] = {
+                "background": "#fff3e1",
+                "text": "#221829",
+                "accent": "#86223f",
+            }
+            kit["colors"]["dark"] = {
+                "background": "#201329",
+                "text": "#ffecec",
+                "accent": "#ffae80",
+            }
+            (root / "brand").mkdir()
+            (root / "brand/brand.yaml").write_text(json.dumps(kit))
+    article = root / "content/doc.md"
+    with article.open("a") as stream:
+        for lang, source in _FENCES.items():
+            stream.write(f"\n~~~{lang}\n{source}\n~~~\n")
+    app = _app(load_docs_config(settings), tmp_path)
+    public = tmp_path / "public"
+    options = StaticExportOptions(
+        output_dir=public, site_url=_ORIGIN + "/manual", base_path="/manual"
+    )
+    # The sync Playwright fixture already owns an event loop on this thread.
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        worker.submit(export_static_site, app, options).result()
+    tab = browser.new_page(reduced_motion="reduce")
+    try:
+        _serve_export(tab, public)
+        _visit(tab, "doc/")
+        if layout == "vanilla":
+            # Vanilla has no mode script. Its initial colors follow system preferences.
+            for preference in ("dark", "light"):
+                tab.emulate_media(color_scheme=preference)
+                tab.wait_for_function(_COLORS_SETTLED)
+                _, paper = tab.evaluate(_SYNTAX_COLORS)
+                assert (_luminance(paper) > 0.5) == (preference == "light")
+        if palette == "monochrome":
+            # A custom pack can supply only the standard reader tokens. Even a
+            # monochrome accent must leave syntax distinguishable.
+            tab.add_style_tag(
+                content="""
+                body { --bg: #fff; --ink: #111; --accent: var(--ink); }
+                [data-theme="dark"] body { --bg: #111; --ink: #fff; }
+            """
+            )
+        for mode in ("light", "dark"):
+            # Force the page and OS preferences to disagree.
+            tab.emulate_media(color_scheme="dark" if mode == "light" else "light")
+            tab.evaluate("mode=>document.documentElement.dataset.theme=mode", mode)
+            tab.wait_for_function(_COLORS_SETTLED)
+            colors, paper = tab.evaluate(_SYNTAX_COLORS)
+            assert (_luminance(paper) > 0.5) == (mode == "light"), (mode, paper)
+            assert set(colors) == {rosettes.get_lexer(lang).name for lang in _FENCES}
+            for lang, entries in colors.items():
+                if lang == "plaintext":
+                    assert not entries
+                    continue
+                assert len({tuple(color) for color in entries.values()}) > 1, (lang, mode, entries)
+                for role, color in entries.items():
+                    low, high = sorted((_luminance(paper), _luminance(color)))
+                    assert (high + 0.05) / (low + 0.05) >= 4.5, (lang, mode, role, color, paper)
+            yaml = colors["yaml"]
+            assert yaml["attribute"] != yaml["string"]
+            assert yaml["string"] != yaml["number"]
+            # An unquoted path, including the leading slash, is one value.
+            assert tab.locator(".rosettes[data-language=yaml] pre code").evaluate(
+                """code => {
+                    const value = getComputedStyle(code.querySelector('.syntax-string')).color;
+                    const path = [...code.querySelectorAll('span')].filter(
+                        span => span.textContent.includes('/'));
+                    return path.map(span => span.textContent).join('') === '/docs/get-started/'
+                        && path.every(span => getComputedStyle(span).color === value
+                            && getComputedStyle(span).textDecorationLine === 'none');
+                }"""
+            )
+            if palette == "monochrome":
+                assert paper == ([255] * 3 if mode == "light" else [17] * 3)
+            if palette == "brand":
+                assert paper == ([255, 243, 225] if mode == "light" else [32, 19, 41])
+        block = tab.locator(".rosettes[data-language=yaml]")
+        block.evaluate("el => el.style.setProperty('--reader-attribute', '#f4bd87')")
+        tab.wait_for_function(_COLORS_SETTLED)
+        overridden, _ = tab.evaluate(_SYNTAX_COLORS)
+        assert overridden["yaml"]["attribute"] == [244, 189, 135]
+        assert overridden["yaml"]["string"] == yaml["string"]
+    finally:
+        tab.close()
+
+
+def _luminance(rgb: list[int]) -> float:
+    r, g, b = (v / 255 for v in rgb)
+    return sum(
+        weight * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+        for weight, v in zip((0.2126, 0.7152, 0.0722), (r, g, b), strict=True)
+    )
+
+
+_COLORS_SETTLED = """() => !document.getAnimations().some(
+    a => a instanceof CSSTransition && a.playState === 'running')"""
+
+
+_SYNTAX_COLORS = """() => {
+ const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+ function rgb(value) {
+   ctx.fillStyle=value;
+   ctx.fillRect(0,0,1,1);
+   return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+ }
+ const result={};
+ for(const block of document.querySelectorAll('.rosettes[data-language]')){
+   const colors={};
+   for(const span of block.querySelectorAll('pre code span[class^=syntax-]')){
+     const role=span.className.slice(7);
+     colors[role] ??=rgb(getComputedStyle(span).color);
+   }
+   result[block.dataset.language]=colors;
+ }
+ const code=document.querySelector('.rosettes pre code');
+ return [result,rgb(getComputedStyle(code).backgroundColor)];
+}"""

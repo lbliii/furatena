@@ -476,7 +476,6 @@
     border-radius:0; background:none; box-shadow:none; font:13px/1.62 var(--mono);
   }
   #page-root:has(.lagoon-modes, .lagoon-bar) .code-block-wrapper pre code {font:inherit;padding:0;margin:0;white-space:pre}
-  #page-root:has(.lagoon-modes, .lagoon-bar) .code-block-wrapper .syntax-comment {color:var(--muted)}
   #page-root:has(.lagoon-modes, .lagoon-bar) .chirp-theme-page-actions__trigger {
     font:500 12px/1.4 var(--interface); background:none; border:1px solid var(--rule);
     color:var(--ink); border-radius:6px; box-shadow:none; padding:5px 10px;
