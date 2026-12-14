@@ -8,6 +8,8 @@ from typing import Any
 
 from furatena.catalog.access import AccessPermission, AccessSubject
 from furatena.catalog.catalog_shards import is_safe_mount_id
+from furatena.catalog.edition_lifecycle import DEFAULT_RETRIEVAL_STATUSES
+from furatena.catalog.edition_routing import edition_path, edition_segment
 
 
 def discovery_mount_token(mount_id: str) -> str:
@@ -37,6 +39,36 @@ def discovery_mounts(
         for mount in sorted(catalog.mounts, key=lambda item: item.id)
         if catalog.can_access_mount(mount, subject, permission=AccessPermission.EXPORT)
     )
+
+
+def robots_txt(catalog: Any, *, base_url: str, preview: bool) -> str:
+    """Advertise canonical, anonymously discoverable sitemap indexes without loading pages."""
+    if preview:
+        return "User-agent: *\nDisallow: /\n"
+
+    # The unprefixed index serves latest. Edition sitemap routes resolve against
+    # the default mount, even on hubs with independently versioned collections.
+    base = base_url.rstrip("/")
+    lines = ["User-agent: *", "Allow: /", "", f"Sitemap: {base}/sitemap.xml"]
+    mounts = discovery_mounts(catalog, subject=AccessSubject.anonymous())
+    default = catalog.default_mount
+    if default in mounts:
+        aliases = catalog.edition_aliases_for(default.id)
+        editions = {
+            item.id
+            for item in catalog.discovered_editions_for(default.id)
+            if item.id != "latest" and edition_segment(item.id) not in aliases
+        }
+        # A shared index must not promote a preview or retired release of another mount.
+        for mount in mounts:
+            editions.difference_update(
+                item.id
+                for item in catalog.discovered_editions_for(mount.id)
+                if item.status not in DEFAULT_RETRIEVAL_STATUSES
+            )
+        paths = {catalog.scoped_url(edition_path("/sitemap.xml", item)) for item in editions}
+        lines.extend(f"Sitemap: {base}{path}" for path in sorted(paths))
+    return "\n".join(lines) + "\n"
 
 
 def sitemap_index_xml(

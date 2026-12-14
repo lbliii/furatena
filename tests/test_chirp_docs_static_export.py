@@ -22,7 +22,6 @@ from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.static_export import (
     StaticExportOptions,
-    _robots_txt,
     export_static_site,
     normalize_base_path,
     prefix_markdown_links,
@@ -66,10 +65,6 @@ class TestStaticExportHelpers:
         assert '"href":"/chirp/guide/"' in out
         assert '"download_url":"/chirp/artifact/"' in out
         assert '"self":"/chirp/already/"' in out
-
-    def test_robots_txt(self) -> None:
-        body = _robots_txt(site_url="https://example.github.io/chirp", base_path="/chirp")
-        assert "Sitemap: https://example.github.io/chirp/sitemap.xml" in body
 
     def test_prefix_markdown_links(self) -> None:
         text = (
@@ -243,7 +238,9 @@ class TestMiniStaticExport:
         sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
         assert "/sitemaps/chirp.xml</loc>" in sitemap
         assert "/docs/hello/</loc>" in (out / "sitemaps/chirp.xml").read_text(encoding="utf-8")
-        assert (out / "robots.txt").is_file()
+        assert (out / "robots.txt").read_text() == (
+            "User-agent: *\nAllow: /\n\nSitemap: http://127.0.0.1:8080/sitemap.xml\n"
+        )
         assert (out / ".nojekyll").is_file()
         profiles = json.loads((out / "deployment-profiles.json").read_text(encoding="utf-8"))
         profile_ids = {item["id"] for item in profiles["profiles"]}
@@ -324,6 +321,9 @@ class TestMiniStaticExport:
                 include_portal=False,
                 include_search=False,
             ),
+        )
+        assert (pages_out / "robots.txt").read_text() == (
+            "User-agent: *\nAllow: /\n\nSitemap: https://example.github.io/chirp/sitemap.xml\n"
         )
         page_html = (pages_out / "docs/hello/index.html").read_text(encoding="utf-8")
         page_markdown = (pages_out / "docs/hello/index.md").read_text(encoding="utf-8")

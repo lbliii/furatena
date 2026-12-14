@@ -1,5 +1,5 @@
 # Generated pre-refactor route contract. Update intentionally with route changes.
-# handler-origins-sha256: 98ad5e97f083bd60611efb25a6016f8c5de318912eea8ba842c2ff1d282bb4d3
+# handler-origins-sha256: cfefa20b8e052627b3de11de401790b5e7df7847b203116a2427e3f46efecb9b
 GET|/|-|furatena|home|html-document|dynamic:view-kind|-
 GET|/_fura/content/operations/{operation_id}|-|application|content_refresh_operation|html-document|-|-
 POST|/_fura/content/refresh|-|application|content_refresh|html-document|-|-
@@ -70,6 +70,7 @@ GET|/readyz|-|application|readyz|html-document|-|-
 GET|/releases.md|-|furatena|default_releases|markdown|dynamic:view-kind|-
 GET|/releases/|-|furatena|default_releases|html-document|dynamic:view-kind|-
 GET|/releases/{slug:path}|-|furatena|default_releases|html-document|dynamic:view-kind|-
+GET|/robots.txt|-|application|robots|text|-|-
 GET|/routes.json|-|application|routes_json_route|json|-|-
 GET|/search|-|application|search|html-or-fragment|search.html|search_results+oob-rails
 GET|/search.json|-|application|search_json_route|json|-|-

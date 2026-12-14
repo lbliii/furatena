@@ -133,7 +133,8 @@ Agents and tooling can consume live or frozen exports:
 | `/channels.json` | Publication channel manifest for live, static, agent, and PDF outputs |
 | `/deployment-profiles.json` | Local, static, cloud, and self-hosted deployment profiles |
 | `/llms.txt` | Page index for LLMs |
-| `/sitemap.xml` | SEO sitemap |
+| `/robots.txt` | Crawler rules and absolute sitemap URLs |
+| `/sitemap.xml` | Sitemap index for the current documentation |
 | `/objects.inv` | Sphinx-compatible inventory |
 
 Set **`FURA_BASE_URL`** so these URLs resolve correctly in exported JSON.
@@ -145,6 +146,25 @@ uses deployment manifest schema v3, the same `furatena.deployment` envelope used
 `target`, `mode`, `artifacts`, `fingerprints`, and `sync` before target-specific
 fields. PDF is advertised as `planned` until PDF artifacts exist, then the PDF
 channel lists the generated files.
+
+## Crawler discovery
+
+Serve `/robots.txt` at the root of the public host. Live sites and static exports
+allow crawlers to follow public links. The first sitemap covers the current docs.
+Versioned sites also list canonical release indexes such as `/v1.0.0/sitemap.xml`
+for legacy and deprecated releases available on the public default mount.
+Redirects such as `/stable/` and `/latest/` do not get duplicate entries.
+A release shared by multiple public mounts is omitted if any marks it as
+preview or end of life.
+
+Omitting a sitemap does not prevent crawling or protect a page. Keep access
+controls in place for restricted documentation. Pull request previews retain
+their authentication and return a disallow-all policy to authorized readers.
+
+For a site hosted under a path such as `/project/`, set `FURA_BASE_URL` to the
+full public URL including that path. Copy the generated `Sitemap` lines into the
+host's root `/robots.txt` if you control it. Crawlers do not use a project's
+nested `robots.txt` to set policy for the host.
 
 ## PDF artifacts
 

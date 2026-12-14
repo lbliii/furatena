@@ -196,6 +196,7 @@ preserve room for additional pages without changing the public prefix.
 | `/objects.inv` | `binary` | Default Sphinx v2 reference inventory. |
 | `/preview-manifest.json` | `json` | Authenticated PR-only manifest binding the reviewed SHA and frozen fingerprint to Railway environment, deployment, domain, and readiness evidence. |
 | `/readyz` | `json` | Safe-to-serve checks; HTTP 200 for `ready`, HTTP 503 for `not_ready`. |
+| `/robots.txt` | `text` | Public crawler policy with absolute sitemap links for the current docs and eligible canonical releases. |
 | `/routes.json` | `json` | `route_count` and route records with methods, path, handler, response, template, and fragment contracts. |
 | `/search.json` | `json` | Public search records with URLs, text, tags, chunks, API hints, and provenance. |
 | `/search/semantic` | `json` | Query, hybrid ranking mode, count, and accessible result records. |
