@@ -95,10 +95,13 @@ def catalog_graph(
                 public_urls=public_urls if not include_private else None,
             )
         )
+    # Cross-edition sources expand only the source side. Reuse the set for
+    # every edge in this export without sharing it across readers.
+    source_ids = node_ids | public_source_ids if public_source_ids else node_ids
     edges = [
         edge
         for edge in catalog.graph_edges()
-        if edge.get("source") in node_ids | public_source_ids
+        if edge.get("source") in source_ids
         and (
             edge.get("target") in node_ids
             or edge.get("target") in public_target_ids

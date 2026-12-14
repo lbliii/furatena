@@ -260,12 +260,13 @@ def _author_sse_markup(
     node: Any,
     preview_version: str | None,
     include_reload_trigger: bool = True,
+    revision: str = "",
 ) -> Markup:
     slug = html.escape(str(node.slug), quote=True)
     if preview_version is not None:
         return Markup(
             '<div id="fura-author-sse" hidden '
-            f'hx-sse:connect="/docs/_author/events?slug={slug}" '
+            f'data-fura-revision="{revision}" hx-sse:connect="/docs/_author/events?slug={slug}" '
             'data-fura-sse-extension-active="1" '
             'hx-target="this"></div>'
         )
@@ -280,7 +281,7 @@ def _author_sse_markup(
         )
     return Markup(
         '<div id="fura-author-sse" hidden hx-ext="sse" '
-        f'sse-connect="/docs/_author/events?slug={slug}" '
+        f'data-fura-revision="{revision}" sse-connect="/docs/_author/events?slug={slug}" '
         'hx-disinherit="hx-target hx-swap" hx-target="this">'
         '<div hidden sse-swap="author-invalidate" hx-target="this" hx-swap="none"></div>'
         f"{reload_trigger}</div>"
@@ -565,6 +566,11 @@ class DocsApp:
             csp_nonce_enabled=True,
             htmx_version=self.htmx_preview_version or "2.0.10",
             reload_dirs=browser_reload_dirs(self.theme),
+            # Markdown changes are delivered by the catalog's per-page stream.
+            # A second browser reload loses focus and in-progress author drafts.
+            reload_include=(".html", ".css")
+            if self.serve.auto_reload
+            else (".html", ".css", ".md"),
             i18n_enabled=i18n.enabled,
             i18n_supported_locales=supported_app_locales(i18n),
             i18n_default_locale=i18n.default_language,
@@ -638,6 +644,7 @@ class DocsApp:
                 node,
                 self.htmx_preview_version,
                 include_reload_trigger,
+                self.catalog._author_update(node.slug)[0],
             )
         )
         app.template_global("fura_effects_code")(lambda: self.config.theme.effects.code)
@@ -855,12 +862,9 @@ class DocsApp:
                 raise NotFound("Page not found.")
             return self._markdown_node_response(match.node)
         match = self._resolve_page_from_path(path, requested_lang=requested_lang)
-        subject = (
-            self._browser_author_subject() if self._is_author_mode() else AccessSubject.anonymous()
-        )
         if not self.catalog.can_access_node(
             match.node,
-            subject,
+            self._browser_page_subject(),
             permission=AccessPermission.READ,
         ):
             raise NotFound("Page not found.")
@@ -1215,6 +1219,11 @@ class DocsApp:
 
     def _is_author_mode(self) -> bool:
         return self.serve.mode == ServeMode.AUTHOR
+
+    def _browser_page_subject(self) -> AccessSubject:
+        return (
+            self._browser_author_subject() if self._is_author_mode() else AccessSubject.anonymous()
+        )
 
     def _browser_author_subject(self) -> AccessSubject:
         """Resolve the server-owned subject from the signed browser session."""
@@ -1697,6 +1706,7 @@ class DocsApp:
                     "title": page_title,
                     "source_text": source_text or "",
                     "source_revision": read_result.source_revision if node is not None else None,
+                    "preview_revision": self.catalog._author_update(slug)[0] if node else "",
                     "source_path": source_path,
                     "source_regions": _source_heading_regions(source_text or ""),
                     "has_ast": bool(getattr(node, "ast_json", None)) if node is not None else False,
@@ -1926,14 +1936,35 @@ class DocsApp:
     def _is_author_reload(self, request: Request) -> bool:
         return self.serve.auto_reload and bool(request.headers.get("HX-Docs-Author-Reload"))
 
-    def _author_invalidation_payload(self, slug: str | None = None) -> dict[str, Any]:
+    def _author_invalidation_payload(
+        self, slug: str | None = None, *, replay_for: AccessSubject | None = None
+    ) -> dict[str, Any]:
         """Current author-mode invalidation payload shared by polling and SSE."""
         self._ensure_catalog()
         # A long-lived SSE request needs the current snapshot for each event.
         with self.catalog.read_snapshot(latest=True):
-            return self._read_author_invalidation(slug.strip("/") if slug else "")
+            normalized = slug.strip("/") if slug else ""
+            if normalized and replay_for is not None:
+                node = self.catalog.get_by_slug(normalized)
+                if node is None or not self.catalog.can_access_node(node, replay_for):
+                    # Revisit the normal page route on withdrawal. An inaccessible
+                    # page and a missing one must reveal the same information.
+                    return {
+                        "event": _AUTHOR_SSE_EVENT,
+                        "generation": "unavailable",
+                        "stale": [],
+                        "current": {
+                            "slug": normalized,
+                            "dirty": True,
+                            "reload": True,
+                            "hints": [],
+                            "target_hints": [],
+                            "dirty_paths": [],
+                        },
+                    }
+            return self._read_author_invalidation(normalized, replay=replay_for is not None)
 
-    def _read_author_invalidation(self, normalized: str) -> dict[str, Any]:
+    def _read_author_invalidation(self, normalized: str, *, replay: bool = False) -> dict[str, Any]:
         entries = self.catalog.author_stale_entries(normalized or None)
         stale: list[dict[str, Any]] = []
         for entry in entries:
@@ -1950,8 +1981,12 @@ class DocsApp:
             )
 
         current = None
+        revision = ""
         if normalized:
+            revision, saved_hints = self.catalog._author_update(normalized)
             hints = self.catalog.invalidation_hints(normalized)
+            if replay and saved_hints:
+                hints = saved_hints
             if hints:
                 node = self.catalog.get_by_slug(normalized)
                 source_path = node.source_path if node is not None else ""
@@ -1968,7 +2003,7 @@ class DocsApp:
             sort_keys=True,
             separators=(",", ":"),
         )
-        generation = hashlib.sha256(generation_seed.encode("utf-8")).hexdigest()[:16]
+        generation = revision or hashlib.sha256(generation_seed.encode("utf-8")).hexdigest()[:16]
         return {
             "event": _AUTHOR_SSE_EVENT,
             "generation": generation,
@@ -1980,6 +2015,10 @@ class DocsApp:
         node = context.get("node")
         if node is None:
             return Response("", status=204)
+        if request.headers.get("X-Fura-Author-Revision"):
+            # A revision-aware browser needs one complete root, including the
+            # fresh form and nested TOC. Never consume another tab's update.
+            return Template(view_name, **context)
         hints = self.catalog.invalidation_hints(node.slug)
         if not hints:
             return Response("", status=204)

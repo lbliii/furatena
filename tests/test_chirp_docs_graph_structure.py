@@ -258,6 +258,49 @@ class TestAstLinkExtraction:
         assert ("api_auth", "auth:oauth2", "oauth2") in graph_nodes
         assert ("api_environment", "environment:prod", "prod") in graph_nodes
 
+    def test_cross_edition_source_ids_do_not_expand_allowed_targets(self) -> None:
+        page = _node(slug="docs/page", url="/docs/page/")
+        source_only = "chirp:old:docs/source"
+        target_only = "chirp:old:docs/target"
+
+        def edge(source: str, target: str):
+            return {
+                "kind": "links_to",
+                "source": source,
+                "target": target,
+                "mount": "chirp",
+                "edition": "latest",
+            }
+
+        class Catalog:
+            active_channel = "latest"
+            nodes = (page,)
+
+            def backlinks_for(self, _node):
+                return []
+
+            def namespaces(self):
+                return []
+
+            def public_cross_edition_source_ids(self):
+                return {source_only}
+
+            def public_cross_edition_node_ids(self):
+                return {target_only}
+
+            def graph_edges(self):
+                return [
+                    edge(source_only, page.node_id),
+                    edge(page.node_id, source_only),
+                    edge(page.node_id, target_only),
+                    edge(target_only, page.node_id),
+                ]
+
+        assert catalog_graph(Catalog())["edges"] == [
+            edge(source_only, page.node_id),
+            edge(page.node_id, target_only),
+        ]
+
     def test_graph_nodes_include_release_targets(self) -> None:
         node = replace(
             _node(slug="docs/release-note", url="/docs/release-note/"),
