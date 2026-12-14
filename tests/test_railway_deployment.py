@@ -28,6 +28,13 @@ def test_railway_service_is_single_replica_with_readiness_probe() -> None:
     assert config["deploy"]["drainingSeconds"] == 15
 
 
+def test_railway_pr_requires_preview_mode_before_the_controller_runs() -> None:
+    config = tomllib.loads((REPO / "railway.toml").read_text(encoding="utf-8"))
+    deploy = config["environments"]["pr"]["deploy"]
+    command = deploy.get("startCommand", config["deploy"]["startCommand"])
+    assert command == "/usr/bin/env FURA_PR_PREVIEW=1 /app/scripts/railway-start.sh"
+
+
 def test_container_installs_and_enforces_free_threaded_python() -> None:
     dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
     start = (REPO / "scripts" / "railway-start.sh").read_text(encoding="utf-8")
