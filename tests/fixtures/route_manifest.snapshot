@@ -1,5 +1,5 @@
 # Generated pre-refactor route contract. Update intentionally with route changes.
-# handler-origins-sha256: 7635c737f8987ce48fead91cd640bceb293545cc29b795fb800bce3e0fa7951c
+# handler-origins-sha256: 98ad5e97f083bd60611efb25a6016f8c5de318912eea8ba842c2ff1d282bb4d3
 GET|/|-|furatena|home|html-document|dynamic:view-kind|-
 GET|/_fura/content/operations/{operation_id}|-|application|content_refresh_operation|html-document|-|-
 POST|/_fura/content/refresh|-|application|content_refresh|html-document|-|-
@@ -86,6 +86,9 @@ GET|/start/|-|furatena|default_start|html-document|dynamic:view-kind|-
 GET|/start/{slug:path}|-|furatena|default_start|html-document|dynamic:view-kind|-
 GET|/structure.json|-|application|structure_json_route|json|-|-
 GET|/surface.json|-|application|surface_json_route|json|-|-
+GET|/themes.md|-|furatena|default_themes|markdown|dynamic:view-kind|-
+GET|/themes/|-|furatena|default_themes|html-document|dynamic:view-kind|-
+GET|/themes/{slug:path}|-|furatena|default_themes|html-document|dynamic:view-kind|-
 GET|/tools.json|-|application|tools_json|json|-|-
 GET|/use-cases.md|-|furatena|default_use_cases|markdown|dynamic:view-kind|-
 GET|/use-cases/|-|furatena|default_use_cases|html-document|dynamic:view-kind|-
