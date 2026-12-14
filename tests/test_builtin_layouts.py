@@ -548,3 +548,38 @@ def test_lagoon_does_not_decorate_links_with_generated_arrows() -> None:
     skin = DOCS_PACK.parent / "lagoon"
     for sheet in skin.rglob("*.css"):
         assert not re.search(r"""content:\s*["']\s*[→↗]\s*["']""", sheet.read_text()), sheet
+
+
+@pytest.mark.parametrize("layout", ["docs", "vanilla"])
+@pytest.mark.parametrize("prefix", ["", "/notes"])
+def test_static_missing_page_uses_site_shell_and_exported_routes(
+    tmp_path: Path, layout: str, prefix: str
+) -> None:
+    _, config = _write_site(tmp_path)
+    config = replace(config, presentation=PresentationConfig(layout=layout))
+    docs = _app(config, tmp_path)
+    output = tmp_path / "output"
+    options = StaticExportOptions(output_dir=output, base_path=prefix)
+    export_static_site(docs, options)
+    missing = output / "404.html"
+    html = missing.read_text()
+    assert "Page not found" in html and config.site.name in html
+    assert 'name="robots" content="noindex' in html
+    assert f'href="{prefix}/"' in html
+    assert f'href="{prefix}/search/"' in html
+    assert not re.search(r'<link\b[^>]*rel="canonical"', html)
+    assert "Requested path:" not in html
+    assert "/errors/suggest" not in html
+    assert "404.html" in (output / "export.manifest.json").read_text()
+    assert "404.html" not in (output / "sitemap.xml").read_text()
+    missing.write_text("obsolete")
+    export_static_site(
+        docs, replace(options, incremental=True, include_search=False, include_portal=False)
+    )
+    html = missing.read_text()
+    assert "Page not found" in html
+    assert f'href="{prefix}/search/"' not in html
+    assert f'action="{prefix}/search"' not in html
+    assert f'href="{prefix}/search"' not in html
+    assert 'class="nav-search-trigger' not in html
+    assert f'href="{prefix}/portal/"' not in html

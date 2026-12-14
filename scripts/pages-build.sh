@@ -20,7 +20,7 @@ uv run fura export "$OUT" \
   --base-url "$SITE_URL"
 
 touch "$OUT/.nojekyll"
-for required in index.html catalog.json sitemap.xml .nojekyll; do
+for required in index.html 404.html catalog.json sitemap.xml .nojekyll; do
   if [[ ! -f "$OUT/$required" ]]; then
     echo "missing required Pages artifact: $OUT/$required" >&2
     exit 1

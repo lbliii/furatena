@@ -462,3 +462,18 @@ to Google Fonts or adds Google font origins to the site's content security
 policy. If your mark needs an uncommon glyph, bundle the font in your pack and
 declare it with `@font-face`. Sites that use a remote font service must provide
 their own stylesheet and allow the required origins in their host policy.
+
+## Missing pages on a static host
+
+Keep the exported `404.html` at the root of your deployment directory. Configure
+your host to serve it for a missing URL with HTTP status 404, preserving the URL.
+GitHub Pages uses this filename automatically. Avoid redirecting to the home page.
+
+Furatena renders the active error template and prefixes the assets and recovery
+links for the configured base path. The static page omits request-specific
+suggestions and links only to available recovery routes. It stays out of the
+sitemap and carries a noindex directive. The live application can still suggest
+matches for the requested path.
+
+Check a missing nested URL in light and dark mode. Follow the Home link with
+JavaScript off and confirm it returns to the project root.

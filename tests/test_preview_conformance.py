@@ -169,3 +169,12 @@ def test_removed_comment_does_not_present_a_stale_url() -> None:
 
     assert "have been removed" in comment
     assert "https://" not in comment
+
+
+def test_missing_environment_reports_provisioning_separately_from_conformance() -> None:
+    diagnostic = "Railway did not create an environment for PR #17. private-diagnostic"
+    summary = _check_summary("failed", None, diagnostic)
+    assert "did not provision" in summary and "Application checks never ran" in summary
+    assert "private-diagnostic" not in summary
+    assert _check_payload("failed", HEAD_SHA, "external", "", summary)["conclusion"] == "failure"
+    assert "did not provision" not in _check_summary("failed", None, "Deployment failed")

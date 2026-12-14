@@ -115,6 +115,15 @@ and after the rollout. Railway usage is bounded to one replica per open PR and
 the environment is removed on merge or close; report build minutes and active
 wall-clock time as the cost proxy.
 
+If the check says the PR environment was never provisioned, open the repository's
+**Settings → GitHub Apps**. Confirm the Railway App appears on that repository.
+An account-level installation can cover only a subset of repositories. Check
+the PR author’s linked account and workspace membership and compare the project
+settings above. After access is restored, reopen the PR once. If the environment
+is still missing, check the GitHub integration events and compare the expected
+name in the PR comment with Railway's environment list. The controller waits
+for a provider-created environment and cannot provision one by retrying.
+
 If a preview stalls, inspect the deployment logs and unauthenticated `/readyz`
 first. A missing sealed token is an expected fail-closed startup path. Repair
 variables in the ephemeral environment, rebuild the same head SHA, then verify

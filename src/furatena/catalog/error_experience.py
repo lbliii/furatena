@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 from furatena.catalog.search_experience import hybrid_search_hits
@@ -24,7 +25,7 @@ _ERROR_COPY: dict[int, dict[str, str]] = {
     404: {
         "error_title": "404 — Page not found",
         "error_headline": "Page not found",
-        "error_lead": "That URL is not in the catalog.",
+        "error_lead": "Check the address or use one of the links below.",
     },
     405: {
         "error_title": "405 — Method not allowed",
@@ -49,6 +50,9 @@ _RECOVERY_LINKS: tuple[dict[str, str], ...] = (
     {"label": "Search", "href": "/search"},
     {"label": "Portal", "href": "/portal/"},
 )
+
+# Only the exporter sets this while requesting the host's path-independent fallback.
+static_error_routes = ContextVar[frozenset[str] | None]("static_error_routes", default=None)
 
 _SEARCH_STATUSES = frozenset({404})
 
@@ -132,6 +136,16 @@ def build_error_context(
     """Template context for HTML error pages."""
     copy = _ERROR_COPY.get(status, _ERROR_COPY[404])
     path = request.path if request is not None else "/"
+    routes = static_error_routes.get() if status == 404 else None
+    links = _RECOVERY_LINKS
+    if routes is not None:
+        path = ""
+        exc = None
+        links = tuple(
+            {"label": link["label"], "href": href}
+            for link in _RECOVERY_LINKS
+            if (href := link["href"].rstrip("/") + "/") in routes
+        )
     query = guess_search_query(path) if status in _SEARCH_STATUSES else ""
     keyword_hits, semantic_hits = recovery_hits_for_query(app, query) if query else ((), ())
 
@@ -150,12 +164,18 @@ def build_error_context(
         "hits": keyword_hits,
         "semantic_hits": semantic_hits,
         "error_allowed_methods": error_allowed_methods(exc),
-        "error_recovery_links": _RECOVERY_LINKS,
-        "error_show_search": status in _SEARCH_STATUSES,
+        "error_recovery_links": links,
+        "error_show_search": routes is None and status in _SEARCH_STATUSES,
         "app_surface": "page",
         "app_page_cls": f"chirp-theme-page fura-error-page fura-error-page--{status}",
         "node": None,
     }
-    if request is not None:
+    if routes is not None:
+        ctx["canonical_url"] = ""
+        ctx["breadcrumb_items"] = []
+        ctx["search_enabled"] = "/search/" in routes
+        if ctx.get("default_navigation") and "/portal/" not in routes:
+            ctx["minimal_home"] = True
+    elif request is not None:
         ctx["canonical_url"] = app._site_base(request) + path
     return ctx

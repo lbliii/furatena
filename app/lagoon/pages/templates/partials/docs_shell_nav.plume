@@ -24,6 +24,10 @@ href = "str"
 icon = "str"
 blurb = "str"
 
+[search_enabled]
+type = "bool?"
+input = true
+
 [node]
 type = "Node?"
 input = true
@@ -55,7 +59,9 @@ input = true
 {% if default_navigation | default(false) and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
 <nav class="lagoon-site" data-fura-primary-nav aria-label="Primary">
   <a href="/"{{ route_link_attrs('/') | html_attrs }}>{% if fura_brand() and fura_brand().logo %}<span class="brand-mark" aria-hidden="true"></span>{% end %}{{ site_name }}</a>
+  {% if search_enabled ?? true %}
   <button type="button" class="nav-search-trigger" aria-label="Search documentation">{{ gilt_icon("search") }}</button>
+  {% end %}
   <div class="lagoon-modes">
     <button type="button" role="switch" aria-label="Dark mode" aria-checked="false" data-lagoon-switch>{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button>
   </div>
@@ -111,11 +117,13 @@ input = true
   </div>
   <div class="fura-navbar__links fura-navbar__links--end">
     <div class="chirp-theme-shell__actions">
+      {% if search_enabled ?? true %}
       <button type="button" class="nav-search-trigger chirp-theme-shell__nav-link" aria-label="Search documentation">
         {{ docs_icon('magnifying-glass', 16) }}
         <span>Search</span>
         <kbd class="nav-search-shortcut">⌘K</kbd>
       </button>
+      {% end %}
       {% let theme_menu_id = "theme-menu-desktop" %}
       {% block host_theme_menu %}{% end %}
     </div>
