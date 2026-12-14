@@ -296,7 +296,7 @@ Exact rule-id index:
 - `fura.impact.stale_public_output`, `fura.lifecycle`, `fura.mcp`, `fura.mcp.author`, `fura.mcp.privileged_token`, `fura.mcp.rate_limit`
 - `fura.identity.*`
 - `fura.migrate`, `fura.migrate.unmigrated_component`, `fura.migration.compat.mdx`, `fura.migration.compat.myst`, `fura.migration.compat.rst`, `fura.migration.remediation.manual`, `fura.migration.report`, `fura.migration.source_unavailable`
-- `fura.pdf`, `fura.recipes`, `fura.visibility_leak`
+- `fura.pdf`, `fura.pmd`, `fura.recipes`, `fura.visibility_leak`
 - `fura.public_projection`, `fura.public_projection.catalog_stale`, `fura.public_projection.incomplete`, `fura.public_projection.lifecycle_stale`, `fura.public_projection.mutated`, `fura.public_projection.node_mismatch`, `fura.public_projection.node_missing`, `fura.public_projection.operation`, `fura.public_projection.privacy_canary`, `fura.public_projection.source_stale`
 - `fura.publish_shard`, `fura.publish_shard.auth`, `fura.publish_shard.conflict`, `fura.publish_shard.partial`
 - `fura.remote_shard`, `fura.remote_shard.fetch`, `fura.remote_shard.unavailable`, `fura.remote_shard.verify`

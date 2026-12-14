@@ -444,6 +444,22 @@ Command parser contract.
 | `--no-channels` | no | false | — | — | Do not refresh channels.json with generated PDF artifacts |
 | `--json` | no | false | — | — | Emit the standard command result JSON |
 
+### `fura pmd`
+
+Command parser contract.
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `--page` | no | — | — | — | Public page URL or slug |
+| `--collection` | no | — | — | — | Public collection, section or mount |
+| `output` | no | — | — | `Path` | New directory (default app/public/pmd) |
+| `--base-url` | no | — | — | — | Public site URL for resolving links |
+| `--font` | no | — | — | `Path` | Embed a TrueType font for PMD viewers |
+| `--strict` | no | false | — | — | Write nothing on conversion warnings |
+| `--frozen` | no | — | — | `Path` | Use a frozen catalog instead of current sources |
+| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
+| `--json` | no | false | — | — | Emit the standard command result JSON |
+
 ### `fura promotion`
 
 Command parser contract.

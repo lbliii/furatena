@@ -64,7 +64,6 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from furatena.catalog.access import AccessPermission, accessible_nodes
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.deployment_manifest import (
     DeploymentArtifact,
@@ -72,6 +71,7 @@ from furatena.catalog.deployment_manifest import (
     read_deployment_manifest,
     write_deployment_manifest,
 )
+from furatena.catalog.export_selection import select_export_nodes
 from furatena.catalog.patitas_bridge import document_for_node
 from furatena.catalog.pdf_fonts import PrintFonts, print_fonts
 from furatena.catalog.render import DocsRenderer
@@ -109,7 +109,7 @@ def export_pdfs(
     """Render the selected catalog scope to one PDF artifact."""
     output_dir = options.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
-    target, nodes = _selected_nodes(catalog, page=options.page, collection=options.collection)
+    target, nodes = select_export_nodes(catalog, page=options.page, collection=options.collection)
     if not nodes:
         raise ValueError("no public pages matched the PDF export target")
     filename = _filename_for_target(target, options.page or options.collection)
@@ -162,56 +162,6 @@ def export_pdfs(
         node_count=len(nodes),
         byte_count=path.stat().st_size,
     )
-
-
-def _selected_nodes(
-    catalog: Any,
-    *,
-    page: str | None,
-    collection: str | None,
-) -> tuple[str, list[Any]]:
-    catalog_nodes = list(getattr(catalog, "nodes", ()) or catalog.doc_nodes())
-    nodes = accessible_nodes(catalog, catalog_nodes, permission=AccessPermission.EXPORT)
-    if page:
-        node = _resolve_page(catalog, page)
-        if node is None or node.node_id not in {item.node_id for item in nodes}:
-            raise ValueError(f"unknown or non-public page: {page}")
-        return "page", [node]
-    if collection:
-        key = collection.strip().strip("/")
-        selected = [
-            node
-            for node in nodes
-            if node.section == key
-            or node.mount == key
-            or node.slug == key
-            or node.slug.startswith(f"{key}/")
-            or node.url.strip("/").startswith(f"{key}/")
-        ]
-        if not selected:
-            raise ValueError(f"unknown or empty public collection: {collection}")
-        return "collection", sorted(
-            selected, key=lambda item: (item.mount, item.section, item.weight, item.title)
-        )
-    return "site", sorted(
-        nodes, key=lambda item: (item.mount, item.section, item.weight, item.title)
-    )
-
-
-def _resolve_page(catalog: Any, target: str) -> Any | None:
-    text = target.strip()
-    if not text:
-        return None
-    if text.startswith("/") and hasattr(catalog, "get_path"):
-        return catalog.get_path(text)
-    slug = text.strip("/")
-    if hasattr(catalog, "get_by_slug"):
-        node = catalog.get_by_slug(slug)
-        if node is not None:
-            return node
-    if hasattr(catalog, "get_path"):
-        return catalog.get_path(f"/{slug}/")
-    return None
 
 
 class _SemanticDocTemplate(SimpleDocTemplate):

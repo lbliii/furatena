@@ -49,6 +49,7 @@ uv run fura init ./docs-site   # scaffold a standalone docs app
 uv run fura serve --author     # force live index
 uv run fura freeze             # catalog IR + HTML + assets → app/frozen/
 uv run fura export             # static HTML → app/public/
+uv run --with-editable ../patitas fura pmd ./guide-pmd --page /docs/get-started/  # experimental
 uv run fura check              # Chirp contracts + corpus lint
 uv run fura query --directive tabs
 uv run fura migrate --dry-run  # preview MDX → Patitas markdown lowering
