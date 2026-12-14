@@ -16,7 +16,7 @@ from furatena.catalog.presentation_pack import (
 )
 from furatena.catalog.theme_assets import packaged_theme_assets_from_root
 from furatena.catalog.theme_pack import resolve_theme_paths
-from furatena.catalog.theme_preset import write_theme_preset
+from furatena.catalog.theme_preset import write_reader_css, write_theme_preset
 from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
 
 
@@ -137,6 +137,7 @@ class DocsTheme:
 
         _append_presentation_assets(
             (presentation.layout,),
+            vanilla_cache=cache_dir / "vanilla" if minimal_vanilla else None,
             stylesheet_hrefs=stylesheet_hrefs,
             static_mounts=static_mounts,
             browser_reload_dirs=browser_reload_dirs,
@@ -257,6 +258,7 @@ def _append_presentation_assets(
     stylesheet_hrefs: list[str],
     static_mounts: list[ThemeAssets],
     browser_reload_dirs: list[Path],
+    vanilla_cache: Path | None = None,
 ) -> None:
     for pack in packs:
         for asset in pack.assets:
@@ -265,8 +267,17 @@ def _append_presentation_assets(
                 continue
             url_prefix = f"/docs-presentation/{pack.id}/{asset.role}"
             directory = path if path.is_dir() else path.parent
-            static_mounts.append(ThemeAssets(url_prefix=url_prefix, directory=directory))
             browser_reload_dirs.append(directory)
+            if vanilla_cache is not None and asset.role == "styles" and path.is_file():
+                # Vanilla has no theme preset and ships a single CSS file without JavaScript.
+                write_reader_css(vanilla_cache / path.name, path.read_text(encoding="utf-8"))
+                static_mounts.append(
+                    ThemeAssets(
+                        url_prefix=url_prefix, directory=vanilla_cache, export_file=path.name
+                    )
+                )
+            else:
+                static_mounts.append(ThemeAssets(url_prefix=url_prefix, directory=directory))
             if asset.role in {"tokens", "styles", "directives"} and path.is_file():
                 stylesheet_hrefs.append(f"{url_prefix}/{path.name}")
 

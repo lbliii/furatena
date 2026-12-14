@@ -1562,8 +1562,6 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     --reader-code-bg: var(--bg);
     --reader-code-text: var(--ink);
     --reader-keyword: var(--accent);
-    --reader-literal: color-mix(in srgb, var(--accent) 38%, var(--ink));
-    --reader-comment: var(--quiet);
     scrollbar-color: var(--quiet) var(--card);
   }
   html[data-fura-effects-code="flat"] #page-root :is(pre, .code-block-wrapper, .rosettes) {
@@ -1591,14 +1589,6 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
         background: var(--reader-code-bg);
         border: 0;
       }
-      pre code span { color: inherit; }
-      pre code :is(.syntax-keyword,.syntax-control,.syntax-declaration,.syntax-import,.syntax-tag,.syntax-function,.syntax-class) {
-        color: var(--reader-keyword);
-      }
-      pre code :is(.syntax-string,.syntax-literal,.syntax-number,.syntax-boolean,.syntax-docstring,.syntax-attribute) {
-        color: var(--reader-literal);
-      }
-      pre code .syntax-comment { color: var(--reader-comment); }
     }
   }
   #page-root:has(.lagoon-bar) .lagoon-guide {
