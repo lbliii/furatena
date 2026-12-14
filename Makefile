@@ -307,6 +307,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_ci_preview_scope.py \
 		tests/test_ci_preview_fast.py \
 		tests/test_ci_path_classifier.py \
+		tests/test_pmd_export.py \
 		tests/test_ci_workflow_policy.py \
 		tests/test_capability_policy.py \
 		tests/test_capability_schemas.py \
