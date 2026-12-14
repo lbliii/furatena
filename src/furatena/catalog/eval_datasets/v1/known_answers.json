@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "dataset_id": "furatena-known-answers",
-  "version": "1.1.22",
+  "version": "1.1.23",
   "description": "Representative prose, API, release, operations, negative, and access-boundary retrieval questions.",
   "corpora": [
     {
@@ -10,7 +10,7 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:57eb1688acc76d33df1126c65b1506d28a6bc7a2917720ed27920a93bbf73416",
+      "revision": "sha256:0ada376a3595777d54f3c7f361c4e2ee850ebb50a327411e79e9f0d0042496ff",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
@@ -34,7 +34,7 @@
         },
         {
           "path": "content/furatena/docs/reference/integrator-operations.md",
-          "sha256": "7fc4c91e9a371c33a857194290e4eafdc56c2098e91fb210368c70fbda680884"
+          "sha256": "af243030e99120b991bedebde54364ad6a9085663b53de789b7c3a2b98901117"
         },
         {
           "path": "content/furatena/releases/_index.md",
