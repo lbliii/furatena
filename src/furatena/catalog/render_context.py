@@ -49,7 +49,7 @@ def markdown_page_url(base: str, page_url: str) -> str:
     """Return the canonical extension alias for a content page."""
     path = page_url.rstrip("/")
     alias = f"{path}.md" if path else "/index.md"
-    return build_canonical_url(base, alias)
+    return f"{base.rstrip('/')}/{alias.lstrip('/')}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,7 +176,9 @@ class RenderContextService:
         active_url = locale_match.requested_url if locale_match.fallback else node.url
         prev_node, next_node = self.catalog.prev_next(node)
         base = self.site_base(request)
-        page_url = build_canonical_url(base, active_url)
+        # Node and locale paths are site-relative even when a section happens
+        # to have the same name as the deployment prefix.
+        page_url = f"{base.rstrip('/')}/{active_url.lstrip('/')}"
         view_name = self.views.resolve(node, self.catalog)
         surface = self.views.surface(view_name)
         child_count = self.catalog.direct_child_count(node.slug, lang=page_lang, mount=node.mount)

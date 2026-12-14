@@ -66,7 +66,9 @@ Markdown body on `_index.md` still drives the prose section below the hero.
 Set `FURA_BASE_URL` to the public HTTPS address, including any path prefix.
 For a static site at `https://docs.example.org/manual`, export with
 `--base-url https://docs.example.org/manual --base-path /manual`.
-Publish the entire export, including the `og/` directory.
+Publish the entire export, including the `og/` directory. The project path
+and the document path are separate. For example, when a site is hosted at
+`/docs`, its `/docs/` section is published at `/docs/docs/`.
 
 Both built-in layouts put the canonical URL, description, language alternates
 when available, and structured data in the initial HTML. The home page uses
@@ -152,10 +154,29 @@ Keep theme artwork with your theme when deploying a frozen server.
 A custom layout can include `partials/head_meta.html` inside its head to
 reuse these fields.
 
-Check the deployed HTML and both image URLs without signing in. The static
-artifact audit checks local image files, formats and dimensions for generated
-previews. It does not fetch third-party URLs. Clients can crop or cache images,
-or disable previews, so check an actual share when validating a new domain.
+### Verify link previews
+
+Every `fura export` checks public documents before replacing the previous
+export, including pages reused by an incremental build. No setup is required.
+Furatena checks sitemap coverage, canonical URLs and the Open Graph and X tags
+in the initial HTML. It decodes both images for each page and checks their
+format, dimensions, file size and distinct URLs. If a check fails, correct
+the reported page or template and run `fura export --fresh` again.
+
+If your deployment changes files after export, check the final directory
+before uploading it. Keep `catalog.json`, the homepage, the sitemap index
+and its shards in that directory. Include the project path in the public URL.
+
+```sh
+python -m furatena.catalog.preview_audit ./pages --site-url https://docs.example.org/manual
+```
+
+For an additional landing page outside the catalog, add its URL to a sitemap
+shard and pass `--extra-page gallery.html`. Repeat the flag for each such page.
+
+These checks use local files. After deployment, open a public page and both
+image URLs without signing in. Check an actual share when validating a new
+domain because clients can crop or cache images or disable previews.
 
 ## Related
 

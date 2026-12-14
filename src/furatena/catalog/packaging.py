@@ -93,7 +93,9 @@ def normalize_base_path(base_path: str) -> str:
     return "/" + raw.strip("/").rstrip("/")
 
 
-def _already_scoped(url: str, prefix: str) -> bool:
+def _already_scoped(url: str, prefix: str, routes: frozenset[str] = frozenset()) -> bool:
+    if routes and url.partition("#")[0].partition("?")[0] in routes:
+        return False
     return url == prefix or url.startswith(("//", prefix + "/", prefix + "?", prefix + "#"))
 
 
@@ -115,7 +117,7 @@ def prefix_manifest_urls(text: str, base_path: str) -> str:
     return _MANIFEST_URL_RE.sub(replace_url, text)
 
 
-def prefix_root_paths(text: str, base_path: str) -> str:
+def prefix_root_paths(text: str, base_path: str, *, routes: frozenset[str] = frozenset()) -> str:
     """Prefix root-relative URLs in HTML or JSON sidecars."""
 
     normalized = normalize_base_path(base_path)
@@ -124,13 +126,13 @@ def prefix_root_paths(text: str, base_path: str) -> str:
 
     def html_repl(match: re.Match[str]) -> str:
         url = match.group("url")
-        if _already_scoped(url, normalized):
+        if _already_scoped(url, normalized, routes):
             return match.group(0)
         return f"{match.group('prefix')}{normalized}{url}"
 
     def json_repl(match: re.Match[str]) -> str:
         url = match.group(2)
-        if _already_scoped(url, normalized):
+        if _already_scoped(url, normalized, routes):
             return match.group(0)
         return f"{match.group(1)}{normalized}{url}{match.group(3)}"
 
@@ -147,7 +149,9 @@ def prefix_root_paths(text: str, base_path: str) -> str:
     return _JSON_URL_RE.sub(json_repl, text)
 
 
-def prefix_markdown_links(text: str, base_path: str) -> str:
+def prefix_markdown_links(
+    text: str, base_path: str, *, routes: frozenset[str] = frozenset()
+) -> str:
     """Prefix root-relative markdown links while preserving code spans and fences."""
 
     normalized = normalize_base_path(base_path)
@@ -159,11 +163,11 @@ def prefix_markdown_links(text: str, base_path: str) -> str:
 
     def replace_link(match: re.Match[str]) -> str:
         url = match.group(1)
-        if _already_scoped(url, normalized):
+        if _already_scoped(url, normalized, routes):
             return match.group(0)
         # Markdown downloads retain source links, including legacy deploy paths.
         target = rewrites.rewrite(url)
-        if target.startswith("/") and not _already_scoped(target, normalized):
+        if target.startswith("/") and not _already_scoped(target, normalized, routes):
             target = normalized + target
         return f"]({target})"
 
