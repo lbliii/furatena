@@ -524,3 +524,9 @@ def test_official_theme_showcase_links_the_sites_and_recipes() -> None:
             assert (await client.get(image)).status == 200
 
     asyncio.run(exercise())
+
+
+def test_lagoon_does_not_decorate_links_with_generated_arrows() -> None:
+    skin = DOCS_PACK.parent / "lagoon"
+    for sheet in skin.rglob("*.css"):
+        assert not re.search(r"""content:\s*["']\s*[→↗]\s*["']""", sheet.read_text()), sheet

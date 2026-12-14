@@ -301,9 +301,6 @@
     letter-spacing: -0.055em;
     color: var(--ink);
   }
-  .valley-study > p:last-child a::after {
-    content: " →";
-  }
   .valley-study > p:last-child a:last-child {
     grid-area: 1/2 / span 2;
     font: 600 14px var(--interface);
@@ -500,10 +497,6 @@ body:has(.gilded dialog[open]) {
   display: block;
   font-size: 21px;
   margin-bottom: 10px;
-}
-.story-directory li a::after {
-  content: " →";
-  color: var(--gold);
 }
 #page-root .gilded {
   --curve: 8px;
@@ -1239,9 +1232,6 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
   > p a {
     color: var(--accent);
     font: 600 15px var(--interface);
-  }
-  > p a::after {
-    content: " →";
   }
 }
 @media (max-width: 870px) {
