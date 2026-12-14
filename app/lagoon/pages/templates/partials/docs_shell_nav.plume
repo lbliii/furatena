@@ -54,7 +54,7 @@ input = true
 
 {% if default_navigation | default(false) and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
 <nav class="lagoon-site" data-fura-primary-nav aria-label="Primary">
-  <a href="/"{{ route_link_attrs('/') | html_attrs }}>{{ site_name }}</a>
+  <a href="/"{{ route_link_attrs('/') | html_attrs }}>{% if fura_brand() and fura_brand().logo %}<span class="brand-mark" aria-hidden="true"></span>{% end %}{{ site_name }}</a>
   <button type="button" class="nav-search-trigger" aria-label="Search documentation">{{ gilt_icon("search") }}</button>
   <div class="lagoon-modes">
     <button type="button" role="switch" aria-label="Dark mode" aria-checked="false" data-lagoon-switch>{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button>

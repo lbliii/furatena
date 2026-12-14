@@ -288,15 +288,11 @@ dialog button {
   border-bottom: 1px solid #80808035;
 }
 .bar img {
-  max-width: 120px;
-  max-height: 42px;
+  width: 1.45em;
+  height: 1.45em;
+  object-fit: contain;
 }
 #preview .hero {
-  background: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--accent) 5%, transparent),
-    color-mix(in srgb, var(--accent) 20%, transparent)
-  );
   padding: 8% 7%;
 }
 #preview .hero h1 {

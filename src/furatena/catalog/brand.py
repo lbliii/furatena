@@ -301,7 +301,9 @@ class Brand:
  --fura-bg:{p.background}; --fura-text:{p.text}; --fura-surface:{p.background};
  --color-primary-hover:{p.accent}; --color-primary-active:{p.accent}; --color-text-inverse:{p.on_accent};
  --color-primary:{p.accent}; --color-text-link:{p.accent}; --color-text:{p.text};
+ --fura-text-muted:{p.text}; --color-text-muted:{p.text}; --color-bg:{p.background};
  --vanilla-bg:{p.background}; --vanilla-text:{p.text}; --vanilla-link:{p.accent};
+ --kit-button:var(--fura-accent); --kit-label:var(--fura-on-accent);
  --kit-logo:{("url(" + (self.dark_logo if dark else self.logo) + ")") if self.logo else "none"};
 }}"""
 
@@ -326,8 +328,36 @@ background:var(--kit-logo) center/contain no-repeat;mask:none;color:transparent;
 :root{{--font-display:"{self.headings}",sans-serif;--font-display-default:var(--font-display);--font-family-sans:"{self.body}",sans-serif}}
 body{{background-color:var(--fura-bg);color:var(--fura-text);font-family:var(--font-family-sans)}}
 h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
-.fura-marketing-button--primary{{background:var(--fura-accent);color:var(--fura-on-accent)}}
+#page-root .fura-marketing-button--primary,
+#page-root:has(.lagoon-modes) .chirp-theme-home__hero-copy .fura-marketing-button--primary {{
+ background:var(--kit-button);color:var(--kit-label);
+}}
 {logo}
+@media screen {{
+ body.fura-root[data-fura-theme-use="lagoon"] {{
+  /* The reader derives --fura-* from the skin. Inherit the approved root values first. */
+  --fura-bg:inherit; --fura-text:inherit; --fura-accent:inherit; --fura-accent-hover:inherit;
+  --accent:var(--fura-accent); --jade:var(--accent); --glow:var(--accent);
+  --button:var(--fura-accent); --strong:var(--fura-on-accent);
+  --bg:var(--fura-bg); --paper:var(--bg); --card:var(--bg); --sheet:var(--bg);
+  --top:var(--bg); --panel:var(--bg); --wash:var(--bg);
+  --ink:var(--fura-text); --quiet:var(--ink); --muted:var(--ink);
+  --gold:var(--accent); --hair:color-mix(in srgb,var(--ink) 25%,var(--bg));
+  --selection:color-mix(in srgb,var(--accent) 10%,var(--bg));
+  --head:var(--font-display); --sans:var(--font-family-sans); --interface:var(--sans);
+ }}
+ body.fura-root[data-fura-theme-use="lagoon"] #page-root {{
+  --interface:var(--font-family-sans);
+ }}
+ .fura-root .fura-landing {{ --accent:var(--fura-accent); }}
+ .fura-root .fura-landing :is(.landing-actions a:first-child,.landing-find button) {{
+  background:var(--kit-button); color:var(--kit-label);
+ }}
+ .fura-root .fura-landing :is(a,button,input):focus-visible {{ outline-color:var(--fura-text); }}
+ body.fura-root[data-fura-theme-use="lagoon"] #page-content :is(h1,h2,h3,h4,h5,h6) {{
+  font-family:var(--font-display);
+ }}
+}}
 @media print{{{rules(":root:root:root", self.light, False)}}}
 """
 

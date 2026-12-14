@@ -8,7 +8,6 @@ import json
 import os
 import re
 import secrets
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
@@ -67,7 +66,7 @@ from furatena.catalog.conditional_response import (
     AssetResponseMiddleware,
     ConditionalResponseMiddleware,
 )
-from furatena.catalog.config import DocsConfig, ThemeFontsConfig, load_docs_config
+from furatena.catalog.config import DocsConfig, load_docs_config
 from furatena.catalog.content_profiles import ContentProfile, studio_guidance
 from furatena.catalog.deployment_profiles import deployment_profiles_manifest
 from furatena.catalog.dev_banner import configure_pounce_display_defaults
@@ -431,17 +430,7 @@ class DocsApp:
             snapshot = scoped_frozen_dir(frozen, identity.to_meta()) / "brand-kit" / "brand.yaml"
             if snapshot.is_file():
                 brand = read_brand(snapshot, site=identity.site, team=identity.workspace)
-                config = self.config = replace(
-                    config,
-                    brand=brand,
-                    site=replace(
-                        config.site, name=brand.name, mark="" if brand.logo else brand.name[0]
-                    ),
-                    theme=replace(
-                        config.theme,
-                        fonts=ThemeFontsConfig(sans=brand.body, display=brand.headings),
-                    ),
-                )
+                config = self.config = config.with_brand(brand)
         self.theme = DocsTheme.from_docs_config(
             config,
             frozen_dir=frozen if self.serve.mode != ServeMode.AUTHOR else None,

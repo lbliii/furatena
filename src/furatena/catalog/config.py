@@ -406,6 +406,34 @@ class DocsConfig:
     settings_review: bool = False
     brand: Brand | None = None
 
+    def with_brand(self, brand: Brand) -> DocsConfig:
+        """Apply a live or frozen kit without retaining defaults from a previous name."""
+        site = self.site
+        name = brand.name
+        nav = site.navigation
+        if nav and nav.documentation.overview_title == site.name:
+            nav = replace(nav, documentation=replace(nav.documentation, overview_title=name))
+        home = site.home
+        if home.aria_label == _home_label(site.name):
+            home = replace(home, aria_label=_home_label(name))
+        if home.visual.aria_label == _preview_label(site.name):
+            home = replace(home, visual=replace(home.visual, aria_label=_preview_label(name)))
+        return replace(
+            self,
+            brand=brand,
+            site=replace(
+                site,
+                name=name,
+                mark="" if brand.logo else name[0],
+                description=name if site.description == site.name else site.description,
+                navigation=nav,
+                home=home,
+            ),
+            theme=replace(
+                self.theme, fonts=ThemeFontsConfig(sans=brand.body, display=brand.headings)
+            ),
+        )
+
     @property
     def theme_dir(self) -> Path:
         return self.root / "theme"
@@ -839,10 +867,18 @@ def _parse_home_cta_band(
     return SiteHomeCtaBandConfig(title=title, body=body, secondary=secondary)
 
 
+def _home_label(site_name: str) -> str:
+    return f"{site_name} overview"
+
+
+def _preview_label(site_name: str) -> str:
+    return f"Preview of {site_name} documentation"
+
+
 def _parse_home_config(raw: object, *, site_name: str, app_root: Path) -> SiteHomeConfig:
     defaults = SiteHomeConfig(
         hero_points=(),
-        visual=SiteHomeVisualConfig(aria_label=f"Preview of {site_name} documentation"),
+        visual=SiteHomeVisualConfig(aria_label=_preview_label(site_name)),
     )
     if not isinstance(raw, dict):
         return defaults
@@ -862,7 +898,7 @@ def _parse_home_config(raw: object, *, site_name: str, app_root: Path) -> SiteHo
         hero=hero,
         example=example,
         search=search,
-        aria_label=str(merged.get("aria_label") or f"{site_name} overview"),
+        aria_label=str(merged.get("aria_label") or _home_label(site_name)),
         hero_points=hero_points,
         cta_primary=_parse_cta(merged.get("cta_primary"), default=defaults.cta_primary),
         cta_secondary=cta_secondary,
@@ -1148,7 +1184,6 @@ def load_docs_config(path: Path) -> DocsConfig:
         locales_dir = candidate if candidate.is_dir() else root / "locales"
 
     site_raw = raw.get("site")
-    site = _parse_site_config(site_raw, app_root=root)
     catalog = parse_catalog_nav(raw.get("catalog"))
     identity = _parse_identity_config(raw, site_raw=site_raw)
     delivery = _parse_delivery_config(raw.get("delivery"))
@@ -1160,13 +1195,10 @@ def load_docs_config(path: Path) -> DocsConfig:
     brand = None
     if brand_path is not None and (brand_path.exists() or raw.get("brand") is not True):
         brand = read_brand(brand_path, site=identity.site, team=identity.workspace)
-        site = replace(site, name=brand.name, mark="" if brand.logo else brand.name[0])
-        theme = replace(theme, fonts=ThemeFontsConfig(sans=brand.body, display=brand.headings))
-    return DocsConfig(
+    config = DocsConfig(
         root=root,
         profiles=parse_profiles(raw.get("profiles", {})),
         settings_review=raw.get("settings_review", False),
-        brand=brand,
         brand_path=brand_path,
         standards_path=standards_path,
         shell=str(raw.get("shell") or "shell.html"),
@@ -1175,7 +1207,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         compose=compose,
         theme=theme,
         presentation=presentation,
-        site=site,
+        site=_parse_site_config(site_raw, app_root=root),
         catalog=catalog,
         identity=identity,
         delivery=delivery,
@@ -1185,3 +1217,4 @@ def load_docs_config(path: Path) -> DocsConfig:
         i18n=i18n,
         locales_dir=locales_dir,
     )
+    return config.with_brand(brand) if brand else config

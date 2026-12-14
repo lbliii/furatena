@@ -100,6 +100,37 @@ function edit() {
   message();
   if (page === "brand") previewBrand();
 }
+function imageHint(parent, identity, key) {
+  const hint = el(parent, "small");
+  const icon = key === "favicon";
+  const source = identity[key] || identity.logo;
+  if (key === "dark_logo" && identity.dark_logo && !identity.logo) {
+    hint.textContent = "Add a primary logo to use this dark variant.";
+    return;
+  }
+  if (!source) {
+    hint.textContent = icon ? "No custom icon." : "Site name only.";
+    return;
+  }
+  const inherited = identity[key] ? "" : "Uses the primary logo. ";
+  hint.textContent = inherited;
+  const url = localAssets.get(source);
+  if (!url) return;
+  const image = new Image();
+  image.onload = () => {
+    const { naturalWidth: w, naturalHeight: h } = image;
+    const vector = url.startsWith("data:image/svg+xml") || source.endsWith(".svg");
+    const size = vector ? "Scalable SVG" : w + " × " + h + " px";
+    const warning = icon && (w !== h || (!vector && w < 32))
+      ? " Check at tab size. Use a square icon, ideally 32 × 32 px or larger."
+      : "";
+    hint.textContent = inherited + size + "." + warning;
+  };
+  image.onerror = () => {
+    hint.textContent = "Unable to preview this image.";
+  };
+  image.src = url;
+}
 function file(parent, title, accept, fn) {
   const box = el(el(parent, "label", title), "input");
   box.type = "file";
@@ -263,6 +294,11 @@ function brand(editor) {
       id.name = v;
       edit();
     });
+    el(
+      identity,
+      "p",
+      "Images are optional. Use a square mark or icon in SVG, PNG or WebP up to 1 MB. Raster images can be up to 4096 px per side.",
+    );
     for (const [key, title] of Object.entries({
       logo: "Logo",
       dark_logo: "Dark logo",
@@ -273,6 +309,7 @@ function brand(editor) {
         edit();
         render();
       });
+      imageHint(identity, id, key);
       if (id[key])
         button(identity, "Remove " + title.toLowerCase(), () => {
           id[key] = "";
@@ -608,7 +645,7 @@ function previewBrand() {
   box.style.fontFamily = '"' + kit.fonts.body + '",sans-serif';
   box.style.setProperty("--accent", accent);
   const bar = el(box, "div", undefined, "bar"),
-    logo = (dark && kit.identity.dark_logo) || kit.identity.logo;
+    logo = kit.identity.logo && ((dark && kit.identity.dark_logo) || kit.identity.logo);
   if (logo && localAssets.has(logo)) {
     const image = el(bar, "img");
     image.alt = "";
@@ -623,7 +660,7 @@ function previewBrand() {
     "p",
     "Find your first guide, follow a tutorial or look up a reference.",
   );
-  const sample = el(hero, "span", "Get started  →", "sample");
+  const sample = el(hero, "span", "Get started", "sample");
   function lum(hex) {
     const v = hex
       .slice(1)
@@ -632,7 +669,12 @@ function previewBrand() {
       .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
     return v?.[0] * 0.2126 + v?.[1] * 0.7152 + v?.[2] * 0.0722;
   }
-  sample.style.color = lum(accent) > 0.179 ? "black" : "white";
+  function contrast(a, b) {
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+  const black = contrast(lum(accent), 0);
+  const white = contrast(lum(accent), 1);
+  sample.style.color = black >= white ? "black" : "white";
   const guide = el(box, "div", undefined, "guide");
   el(guide, "h2", "Quick guides").style.fontFamily =
     '"' + heading + '",sans-serif';
@@ -640,15 +682,12 @@ function previewBrand() {
   el(guide, "p", "Learn the basics and share your work with your team.");
   if (kit.identity.show_credit) el(box, "footer", "Powered by Furatena");
   const ratio = Math.min(
-    ...[accent, c.text].map(
-      (v) =>
-        (Math.max(lum(v), lum(c.background)) + 0.05) /
-        (Math.min(lum(v), lum(c.background)) + 0.05),
-    ),
+    ...[accent, c.text].map((value) => contrast(lum(value), lum(c.background))),
   );
   $("notes").textContent =
     ratio >= 4.5
-      ? "Text and link contrast · " + ratio.toFixed(2) + ":1 minimum"
+      ? "Text and links " + ratio.toFixed(2) + ":1 minimum · Button " +
+        Math.max(black, white).toFixed(2) + ":1 with " + sample.style.color + " text"
       : "Check the colors. Text and links need 4.5:1 contrast.";
 }
 function library(editor) {
