@@ -94,6 +94,19 @@ _LAYOUT_VIEW = """{% extends "layouts/base.html" %}
 {% end %}
 """
 
+_LAYOUT_HOME = """{% extends "layouts/base.html" %}
+{% block content %}
+{% if landing | default(false) %}
+  {% include "partials/landing.html" %}
+{% else %}
+  <article>
+    <h1>{{ node.title | default('Documentation') }}</h1>
+    {% if node %}{{ node | doc_body | boost_doc_links }}{% end %}
+  </article>
+{% end %}
+{% end %}
+"""
+
 _LAYOUT_FILES: dict[str, str] = {
     "shell.html": _LAYOUT_SHELL,
     "layouts/base.html": _LAYOUT_BASE,
@@ -102,7 +115,7 @@ _LAYOUT_FILES: dict[str, str] = {
 """,
     "search.html": """{% extends "layouts/base.html" %}
 {% block content %}<section aria-labelledby="search-title"><h1 id="search-title">Search</h1>
-<form action="/search" method="get" role="search"><label for="pack-query">Search terms</label><input id="pack-query" name="q" type="search" value="{{ search_query | default('') }}"><button type="submit">Search</button></form>
+<form action="/search" method="get" role="search"><label for="search-page-input">Search terms</label><input id="search-page-input" name="q" type="search" value="{{ search_query | default('') }}"><button type="submit">Search</button></form>
 {% block search_results %}<div id="search-results-panel" aria-live="polite">{% if hits | default([]) %}<ol>{% for hit in hits %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% endfor %}</ol>{% else %}<p role="status">No results.</p>{% end %}</div>{% end %}</section>{% end %}
 """,
     "styles.css": """@layer presentation {
@@ -224,9 +237,19 @@ def scaffold_files(target: Path, *, kind: ScaffoldKind, identity: str) -> dict[s
     )
     if kind == "layout":
         files.update((f"views/{spec.kind}.html", _LAYOUT_VIEW) for spec in VIEW_KINDS)
+        files["views/home.html"] = _LAYOUT_HOME
         files.update((f"views/{name}.html", _LAYOUT_VIEW) for name in _SUPPORTING_LAYOUT_VIEWS)
     files["presentation-pack.json"] = _manifest(identity, kind)
     files["README.md"] = _readme(identity, kind)
+    if kind == "layout":
+        files["README.md"] += """
+## Homepage
+
+Choose a preset with `site.home.layout` in the site's `docs.yaml`.
+Run `fura theme list` to see the choices. Keep the shared
+`partials/landing.html` include in `views/home.html` to follow the site's
+selection. Use `fura theme inspect views/home.html` to locate an override.
+"""
     return dict(sorted(files.items()))
 
 

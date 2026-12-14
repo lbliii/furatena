@@ -213,6 +213,18 @@ class DocsTheme:
             from furatena.themes.lagoon import PACK
 
             scripts = PACK.root / "js"
+        if scripts is None:
+            # The static exporter injects the search runtime independently
+            # of the live shell. Ship only that file when a layout has no scripts.
+            from furatena.themes.lagoon import PACK
+
+            static_mounts.append(
+                ThemeAssets(
+                    url_prefix="/docs-theme/local/js",
+                    directory=PACK.root / "js",
+                    export_file="fura-static-search.js",
+                )
+            )
         if scripts is not None:
             static_mounts.append(ThemeAssets(url_prefix="/docs-theme/local/js", directory=scripts))
             browser_reload_dirs.append(scripts)

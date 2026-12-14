@@ -2,7 +2,11 @@
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 {% from "partials/shell_nav_mega.html" import shell_mega_overview, shell_mega_item, shell_nav_dropdown %}
 
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% if minimal_home | default(false) %}
+<nav class="fura-navbar chirp-theme-shell__nav fura-shell-nav" data-fura-primary-nav aria-label="Primary">
+  <a class="fura-navbar__brand" href="/"{{ route_link_attrs('/') | html_attrs }}>{{ site_name }}</a>
+</nav>
+{% elif site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
 {% include "partials/gilded_nav.html" %}
 {% else %}
 {% let active_url = node?.url ?? '' %}

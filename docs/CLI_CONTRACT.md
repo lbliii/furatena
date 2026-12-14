@@ -210,3 +210,15 @@ failures remain `RuntimeError` subclasses.
 `fura evals --json` runs deterministic, fixture-style agent evaluations through the Milo MCP adapter. The lightweight suite covers prose retrieval, API operation discovery, private-content boundaries, version/channel metadata, stale-impact reports, multi-mount hubs, tool selection, and author workflows without paid model calls. Use `--include-private --category author_workflows` to exercise draft dry-run, publish preview, validation-error repair, failed-publish remediation, and a reversible publish/unpublish retrieval-boundary check.
 
 See [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md) for stable command sequences over these JSON-capable commands.
+
+## Inspect homepage capabilities
+
+`fura theme list --json` includes `data.home_layouts`, an ordered list of
+preset names, components and the next fallback (null for search).
+`fura theme inspect views/home.html --json` includes `data.home` with
+`layout_pack`, `skin_pack`, configured `preset`, `template`, `source`,
+`project_override`, `shared_partial` and `presets`. The latter list describes
+direct use of the shared partial. An empty list means support is unconfirmed.
+The configured preset can differ from a page’s effective preset after applying
+front matter and content fallbacks. The shared article exposes the effective
+value in `data-home-layout`.

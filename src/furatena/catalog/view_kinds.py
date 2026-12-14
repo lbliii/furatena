@@ -57,6 +57,7 @@ _CATALOG_CONTEXT = frozenset(
 _APP_CONTEXT = frozenset({"nav_items", "chirp_docs_surface", "active_view"})
 _APP_CHROME = frozenset(
     {
+        "minimal_home",
         "app_surface",
         "app_page_cls",
         "node",
@@ -140,6 +141,7 @@ _APP_OPTIONAL = (
             "develop_exports",
             "home_body_has_title",
             "home",
+            "landing",
             "home.aria_label",
             "home.cta_primary.href",
             "home.cta_primary.label",

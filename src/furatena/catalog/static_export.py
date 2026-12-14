@@ -32,6 +32,7 @@ from furatena.catalog.deployment_manifest import (
     write_deployment_manifest,
 )
 from furatena.catalog.exceptions import ExportError
+from furatena.catalog.homepage import search_available
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.operation_lease import (
     OperationLease,
@@ -224,6 +225,11 @@ def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None)
     parts.append(html_digest or hashlib.sha256(node.body_html.encode("utf-8")).hexdigest())
     digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
     return digest[:16]
+
+
+def _renders_home(docs_app: DocsApp, path: str) -> bool:
+    node = docs_app.catalog.get(path)
+    return node is not None and docs_app.views.is_home_view(docs_app.views.resolve(node))
 
 
 def _route_fingerprint(
@@ -765,13 +771,18 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 rel = url_path_to_output_file(url_path)
                 if (
                     options.incremental
+                    # A homepage also depends on peers, collection order and
+                    # site configuration. Compare rendered bytes below instead.
+                    and url_path != "/"
+                    and not _renders_home(docs_app, url_path)
                     and manifest_fps.get(url_path) == fp
                     and (output_dir / rel).is_file()
                 ):
                     skipped_count += 1
                     written_paths.add(rel)
                     continue
-                response = await client.get(url_path)
+                with search_available.set(options.include_search):
+                    response = await client.get(url_path)
                 if response.status != 200:
                     raise ExportError(
                         f"Export failed for {url_path}: HTTP {response.status}",
