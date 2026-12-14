@@ -2114,6 +2114,13 @@ class CatalogRegistry:
             self._finalize_federated(updated)
             return True
 
+    def _author_update(self, slug: str) -> tuple[str, tuple[str, ...]]:
+        """Latest per-page update in this reader's pinned generation."""
+        node = self.get_by_slug(slug)
+        if node is None:
+            return "", ()
+        return self._shard_for_node(node)._author_updates.get(node.slug, ("", ()))
+
     def invalidation_hints(self, slug: str) -> tuple[str, ...]:
         """htmx swap targets for the shard that owns ``slug``."""
         slug = slug.strip("/")

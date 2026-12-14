@@ -13,7 +13,6 @@ from furatena.catalog.directives.html import rewrite_doc_links
 from furatena.catalog.directives.registry import create_directive_registry
 from furatena.catalog.directives.steps import step_anchors
 from furatena.catalog.models import ContentIR
-from furatena.catalog.patitas_bridge import single_edit_region
 from furatena.catalog.references.context import (
     ReferenceContext,
     reset_reference_context,
@@ -65,32 +64,12 @@ class DocsRenderer:
         *,
         previous_source: str = "",
     ) -> tuple[Document, ContentIR]:
-        """Re-parse only the edited region when possible, else fall back to full parse."""
-        if previous is None or not previous_source or previous_source == source:
-            return self.parse(source)
+        """Reparse the edited page with the catalog's complete Markdown configuration.
 
-        region = single_edit_region(previous_source, source)
-        if region is None:
-            return self.parse(source)
-
-        edit_start, edit_end, new_length = region
-        if hasattr(self._md, "parse_incremental"):
-            document = self._md.parse_incremental(
-                source, previous, edit_start, edit_end, new_length
-            )
-            return document, extract_content_ir(document)
-
-        from patitas.incremental import parse_incremental
-
-        document = parse_incremental(
-            source,
-            previous,
-            edit_start,
-            edit_end,
-            new_length,
-            directive_registry=self._directive_registry,
-        )
-        return document, extract_content_ir(document)
+        The regional parser cannot carry all plugins and role handlers, and a
+        changed delimiter can extend beyond the previous block boundary.
+        """
+        return self.parse(source)
 
     def render_document(self, document: Document, *, source: str = "") -> Markup:
         """Render a parsed Patitas document to HTML."""

@@ -625,19 +625,23 @@ def register_author_routes(docs: Any, app: App) -> None:
             body = {"event": _AUTHOR_SSE_EVENT, "generation": "0", "stale": [], "current": None}
             return Response(json.dumps(body), content_type="application/json; charset=utf-8")
         slug = (request.query.get("slug") or "").strip("/")
-        body = self._author_invalidation_payload(slug or None)
+        watch = slug and request.query.get("watch") == "1"
+        body = self._author_invalidation_payload(
+            slug or None, replay_for=self._browser_page_subject() if watch else None
+        )
         return Response(json.dumps(body), content_type="application/json; charset=utf-8")
 
     @app.route("/docs/_author/events", referenced=True)
     async def author_events(request: Request):
         slug = (request.query.get("slug") or "").strip("/")
+        subject = self._browser_page_subject() if slug and self.serve.auto_reload else None
 
         async def stream():
             if not self.serve.auto_reload:
                 return
             last_generation = ""
             while True:
-                payload = self._author_invalidation_payload(slug or None)
+                payload = self._author_invalidation_payload(slug or None, replay_for=subject)
                 if payload["current"] or payload["stale"]:
                     generation = str(payload["generation"])
                     if generation != last_generation:
@@ -700,7 +704,11 @@ def register_author_routes(docs: Any, app: App) -> None:
             create_slug=(request.query.get("slug") or "").strip().strip("/"),
             title=(request.query.get("title") or "").strip() or None,
         )
-        if node is not None and self._is_author_reload(request):
+        if (
+            node is not None
+            and self._is_author_reload(request)
+            and not request.headers.get("X-Fura-Author-Revision")
+        ):
             self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
 
