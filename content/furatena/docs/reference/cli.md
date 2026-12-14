@@ -59,6 +59,31 @@ public site. The default output is `app/public/pdf/`; successful runs also refre
 `app/public/channels.json` unless `--no-channels` is set. The default paper size is
 Letter; use `--paper a4` for A4 publication output.
 
+## Portable Markdown
+
+Use `fura pmd` with a Patitas build that provides `patitas.export.export_pmd`.
+The experimental translator is absent from Patitas 0.5.0.
+For local development with adjacent checkouts, run the following from Furatena.
+
+```bash
+uv run --with-editable ../patitas fura pmd ./guide-pmd --page /docs/get-started/
+```
+
+Each public Markdown page becomes a separate editable PMD 0.1 file.
+Choose a new directory for every run. Omit the directory to use
+`app/public/pmd`. Replace `--page` with `--collection docs` or omit both for
+the whole catalog. Pass `--frozen PATH` to use a frozen snapshot.
+
+Use `--base-url https://example.org` to resolve relative links. Without an
+absolute destination or matching local heading, links become text. Images
+become descriptions or links. Non-Markdown pages are omitted with a warning.
+Use `--strict` to stop before publishing on any conversion warning.
+
+The default output contains metadata and body text. For a paginated preview,
+pass `--font PATH` with an embeddable TrueType font covering your text.
+The reference viewer needs a font and supports a limited range of scripts.
+The exporter does not record a fixed layout or change the site channel manifest.
+
 ## Validate
 
 ```bash

@@ -263,6 +263,7 @@
     },
     {
       "paths": [
+        "src/furatena/catalog/export_selection.py", "src/furatena/catalog/pmd_export.py",
         "src/furatena/catalog/freeze*.py", "src/furatena/catalog/static_export.py",
         "src/furatena/catalog/static_provenance.py", "src/furatena/catalog/sitemap.py"
       ],

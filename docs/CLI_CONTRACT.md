@@ -109,6 +109,7 @@ exit codes in both terminal and JSON modes.
 - `fura freeze --json`
 - `fura export --json`
 - `fura pdf --json`
+- `fura pmd --json`
 - `fura promotion current|history|status --state-root PATH --json`
 - `fura migrate --json`
 - `fura activation start|mark|report --json`
@@ -180,6 +181,13 @@ does not certify full OpenAPI compatibility.
 
 
 `fura agent-diff OLD.json NEW.json --json` compares versioned agent-output fixtures by stable record identity instead of byte order. It reports added, removed, changed, and breaking paths across sidecars and MCP contracts. Breaking removals, type/version changes, and URL or URI changes return validation exit code `2` until `--decision` records the explicit compatibility or migration decision.
+
+`fura pmd --json` writes one experimental Portable Markdown file per public
+Markdown page in a new directory. Its `data` contains `output_dir`, `paths`
+and `node_count`. Omitted formats and conversion warnings appear in
+`diagnostics` under `fura.pmd`. With `--strict`, a conversion warning exits
+with 1 and leaves the directory unpublished. An unavailable translator,
+an existing destination or a selection with no exportable pages exits with 3.
 
 `fura pdf --json` exports one public page (`--page`), one public collection (`--collection`), or the full public site as PDF artifacts. The JSON `data` includes `output_dir`, `target`, generated `paths`, physical-sheet `page_count`, selected-catalog `node_count`, `byte_count`, and whether `channels.json` was refreshed. `--paper letter|a4` selects the page box and `--grayscale` uses the print-safe grayscale palette. By default artifacts are written under `app/public/pdf/` and the public channel manifest is updated with available PDF outputs. Consumers that previously treated `page_count` as selected nodes must migrate to `node_count`.
 
