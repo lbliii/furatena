@@ -167,6 +167,36 @@ MiB of persistent state. Wall time and allocation bytes are host evidence, not
 portable thresholds; the executable contract asserts changed/untouched shards,
 bounded neighborhood work, and per-shard persistence.
 
+## Save-to-preview timing
+
+Local author mode checks up to 32 open sources more frequently while the browser
+is watching them. The watcher waits for two matching observations of file size
+and modification time before reporting an edit early. Interest expires after
+1.25 seconds without renewal. Regular scans still cover the whole catalog,
+including inactive files, deletions and new sources. An edit wakes waiting author
+streams without passing any source data. Each stream checks its own access and
+revision again. A 250 ms timeout also catches changes outside the watcher.
+
+Run the comparison with the development dependencies and Playwright Chromium installed.
+
+```bash
+PYTHON_GIL=0 uv run python scripts/benchmark_author_preview.py --synthetic-pages 12 --repeats 7
+```
+
+The script starts two isolated local author servers in sequence. The regular run
+disables active-file checks and early stream wakeups. The active run uses the
+default watcher. Each run warms up once, then replaces equal-length Python
+examples in one Markdown file.
+Chromium waits for the new code and two animation frames as a proxy for visibility.
+This measures external file saves. Studio form submissions have a separate write path.
+
+The JSON report includes the environment, individual samples and medians in
+milliseconds. `wait_for_refresh` ends when the server starts processing a nonempty
+batch. `publish` includes `refresh` and `graph`, and `refresh` includes `scan`.
+These timings overlap. `save_to_request` and `request_to_preview` together cover
+`save_to_preview`. Compare repeated runs on the same machine with similar load.
+The trace runs only in the benchmark process and records no source text or paths.
+
 ## Author-runtime profile
 
 Measure the author-mode paths separately from catalog indexing:

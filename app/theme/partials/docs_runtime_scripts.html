@@ -770,7 +770,10 @@
           }
         }
       }
-      window.scrollTo(snapshot.scrollX, snapshot.scrollY);
+      // A redundant scrollTo would interrupt an in-progress smooth scroll.
+      if (window.scrollX !== snapshot.scrollX || window.scrollY !== snapshot.scrollY) {
+        window.scrollTo(snapshot.scrollX, snapshot.scrollY);
+      }
     }
 
     function payloadFromSseEvent(event) {
@@ -815,6 +818,12 @@
 
     function applyAuthorReloadHtml(html, forceFullReload) {
       if (forceFullReload || !html) return;
+      // The reader may have moved or changed focus while the request was in flight.
+      var snapshot = {
+        focus: focusSnapshot(),
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+      };
       var template = document.createElement("template");
       template.innerHTML = html;
       var editor = document.getElementById("author-studio-source");
@@ -876,6 +885,7 @@
       }
       // The existing marker has already been processed by htmx.
       if (root && marker && nextMarker) root.prepend(marker);
+      restoreViewport(snapshot);
     }
 
     function reloadCurrentPage(forceFullReload) {
@@ -891,11 +901,6 @@
       var slug = currentSlug();
       var location = window.location.pathname + window.location.search;
       var generation = state.requested;
-      var snapshot = {
-        focus: focusSnapshot(),
-        scrollX: window.scrollX,
-        scrollY: window.scrollY,
-      };
       var finished = false;
       function finishReload() {
         if (finished) return;
@@ -908,7 +913,6 @@
         }
         window.setTimeout(function () {
           if (slug !== currentSlug() || location !== window.location.pathname + window.location.search) return;
-          restoreViewport(snapshot);
           if (forceFullReload) requestHardReload();
         }, 0);
       }

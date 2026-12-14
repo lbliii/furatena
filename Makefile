@@ -339,6 +339,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_shard_residency_benchmark.py \
 		tests/test_remote_shards.py \
 		tests/test_author_benchmark_harness.py \
+		tests/test_author_preview_watch.py \
 		tests/test_validation_snapshots.py \
 		tests/test_chirp_docs_incremental.py \
 		tests/test_docs_core.py \

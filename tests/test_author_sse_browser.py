@@ -419,9 +419,13 @@ async def test_author_sse_updates_preview_without_polling(
               probe.id = "fura-e2e-focus-probe";
               probe.value = "preserve-me";
               document.body.appendChild(probe);
-              window.scrollTo(0, 320);
-              probe.focus();
+              probe.focus({preventScroll: true});
               probe.setSelectionRange(2, 8);
+              probe.dataset.scrollFinished = "false";
+              document.addEventListener("scrollend", () => {
+                probe.dataset.scrollFinished = "true";
+              }, {once: true});
+              window.scrollTo({top: 320, behavior: "smooth"});
             }
             """
         )
@@ -448,7 +452,10 @@ async def test_author_sse_updates_preview_without_polling(
             }
             """
         ) == [2, 8]
-        assert await page.evaluate("window.scrollY") >= 300
+        await expect(page.locator("#fura-e2e-focus-probe")).to_have_attribute(
+            "data-scroll-finished", "true", timeout=5000
+        )
+        assert await page.evaluate("window.scrollY") == 320
         assert stale_requests == []
     finally:
         await context.close()

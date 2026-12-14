@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
+import time
+from contextvars import Context
 from pathlib import Path
+
+_ACTIVE_LIMIT = 32
+_ACTIVE_TTL = 1.25  # Five author stream heartbeats.
+_ACTIVE_INTERVAL = 0.06
 
 _SKIP_DIRS = frozenset(
     {".git", ".venv", "venv", "node_modules", "__pycache__", ".mypy_cache", "frozen", ".docs-cache"}
@@ -20,14 +27,21 @@ class SourceWatcher:
         interval: float = 1.0,
         extensions: frozenset[str] | None = None,
     ) -> None:
-        self.roots = tuple(root.resolve() for root in roots if root.is_dir())
+        self._roots = {root: root.resolve() for root in roots if root.is_dir()}
+        self.roots = tuple(self._roots.values())
         self.interval = interval
         self.extensions = extensions or frozenset({".md"})
         self._dirty: set[Path] = set()
         self._lock = threading.Lock()
-        self._mtimes: dict[Path, float] = {}
+        self._wake = threading.Condition(self._lock)
+        self._active: dict[Path, float] = {}
+        self._aliases: dict[Path, Path] = {}
         self._tracked: set[Path] = set()
-        self._stop = threading.Event()
+        # Only the watcher thread touches timestamps after construction.
+        self._mtimes: dict[Path, float] = {}
+        self._revision = 0
+        self._listeners: dict[asyncio.Event, asyncio.AbstractEventLoop] = {}
+        self._stopped = False
         self._thread: threading.Thread | None = None
         self._rescan(initial=True)
 
@@ -38,12 +52,31 @@ class SourceWatcher:
         self._thread.start()
 
     def stop(self) -> None:
-        self._stop.set()
+        with self._wake:
+            self._stopped = True
+            self._wake.notify()
+
+    def _prioritize(self, root: Path, source: str) -> None:
+        """Renew interest without doing filesystem work on a request thread."""
+        canonical = self._roots.get(root)
+        if canonical is None or self.interval <= _ACTIVE_INTERVAL:
+            return
+        path = canonical / source
+        with self._wake:
+            path = self._aliases.get(path, path)
+            if self._stopped or path not in self._tracked:
+                return
+            if len(self._active) >= _ACTIVE_LIMIT and path not in self._active:
+                return
+            if not self._active:
+                self._wake.notify()
+            self._active[path] = time.monotonic() + _ACTIVE_TTL
 
     def note_dirty(self, path: Path) -> None:
         path = path.resolve()
         with self._lock:
             self._dirty.add(path)
+            self._signal_locked()
 
     def drain_dirty(self) -> set[Path]:
         with self._lock:
@@ -51,27 +84,107 @@ class SourceWatcher:
             self._dirty.clear()
             return dirty
 
+    def _change_token(self) -> int:
+        with self._lock:
+            return self._revision
+
+    async def _wait_for_change(self, token: int) -> None:
+        """Wake on a hint or the normal replay check, even if another client drained the paths."""
+        event = asyncio.Event()
+        with self._lock:
+            if token != self._revision:
+                return
+            self._listeners[event] = asyncio.get_running_loop()
+        try:
+            await asyncio.wait_for(event.wait(), timeout=0.25)
+        except TimeoutError:
+            # Changes published outside this watcher still need periodic replay.
+            return
+        finally:
+            with self._lock:
+                self._listeners.pop(event, None)
+
+    def _signal_locked(self) -> None:
+        # Only the owning loop touches its event. Never forward a path or request context.
+        self._revision += 1
+        listeners, self._listeners = self._listeners, {}
+        for event, loop in listeners.items():
+            try:
+                loop.call_soon_threadsafe(event.set, context=Context())
+            except RuntimeError:
+                if not loop.is_closed():
+                    raise
+
     def _loop(self) -> None:
         tick = 0
-        while not self._stop.wait(self.interval):
-            tick += 1
-            if tick % 30 == 0:
-                self._rescan()
-            else:
-                self._poll_tracked()
+        sweep = time.monotonic() + self.interval
+        check = 0.0
+        pending: dict[Path, tuple[float, int]] = {}
+        while True:
+            with self._wake:
+                if self._stopped:
+                    return
+                now = time.monotonic()
+                for path in tuple(self._active):
+                    if self._active[path] <= now:
+                        del self._active[path]
+                deadline = min(sweep, check) if self._active else sweep
+                if now < deadline:
+                    self._wake.wait(deadline - now)
+                    continue
+                active = tuple(self._active)
 
-    def _iter_sources(self) -> list[Path]:
-        files: list[Path] = []
+            # Renewals and fast checks never advance or postpone the rescan counter.
+            if now >= sweep:
+                tick += 1
+                if tick % 30 == 0:
+                    self._rescan(active=active)
+                else:
+                    self._poll_tracked(active)
+                # A normal sweep cannot publish half of an active editor's write.
+                pending = {p: stamp for p, stamp in pending.items() if p in active}
+                sweep = time.monotonic() + self.interval
+            else:
+                pending = self._poll_active(active, pending)
+            with self._lock:
+                if self._dirty:
+                    self._signal_locked()
+            check = time.monotonic() + _ACTIVE_INTERVAL
+
+    def _poll_active(
+        self, paths: tuple[Path, ...], pending: dict[Path, tuple[float, int]]
+    ) -> dict[Path, tuple[float, int]]:
+        """Require two matching observations before accelerating an in-place write."""
+        changed = {}
+        for path in paths:
+            try:
+                stat = path.stat()
+            except OSError:
+                # The regular sweep handles removals and transient rename gaps.
+                continue
+            if self._mtimes.get(path) == stat.st_mtime:
+                continue
+            stamp = (stat.st_mtime, stat.st_size)
+            if pending.get(path) != stamp:
+                changed[path] = stamp
+                continue
+            self._mtimes[path] = stat.st_mtime
+            with self._lock:
+                self._dirty.add(path)
+        return changed
+
+    def _rescan(self, *, initial: bool = False, active: tuple[Path, ...] = ()) -> None:
+        current: set[Path] = set()
+        aliases: dict[Path, Path] = {}
         for root in self.roots:
             for ext in self.extensions:
                 for path in root.rglob(f"*{ext}"):
                     if any(part in _SKIP_DIRS for part in path.parts):
                         continue
-                    files.append(path.resolve())
-        return files
-
-    def _rescan(self, *, initial: bool = False) -> None:
-        current = set(self._iter_sources())
+                    resolved = path.resolve()
+                    current.add(resolved)
+                    if resolved != path:
+                        aliases[path] = resolved
         removed = self._tracked - current
         with self._lock:
             self._dirty |= removed
@@ -79,6 +192,9 @@ class SourceWatcher:
                 self._dirty.update(current - self._tracked)
             for path in removed:
                 self._mtimes.pop(path, None)
+                self._active.pop(path, None)
+            self._tracked = current
+            self._aliases = aliases
         for path in current:
             try:
                 mtime = path.stat().st_mtime
@@ -87,13 +203,12 @@ class SourceWatcher:
             prev = self._mtimes.get(path)
             if prev is None:
                 self._mtimes[path] = mtime
-            elif mtime != prev:
+            elif mtime != prev and path not in active:
                 self._mtimes[path] = mtime
                 with self._lock:
                     self._dirty.add(path)
-        self._tracked = current
 
-    def _poll_tracked(self) -> None:
+    def _poll_tracked(self, active: tuple[Path, ...] = ()) -> None:
         for path in self._tracked:
             try:
                 mtime = path.stat().st_mtime
@@ -102,7 +217,7 @@ class SourceWatcher:
                     self._dirty.add(path)
                 continue
             prev = self._mtimes.get(path)
-            if prev is not None and mtime != prev:
+            if prev is not None and mtime != prev and path not in active:
                 self._mtimes[path] = mtime
                 with self._lock:
                     self._dirty.add(path)
