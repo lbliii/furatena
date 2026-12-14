@@ -1,0 +1,73 @@
+/* Color semantic roles from the active theme. Resolve the palette on each
+   block so inherited tokens, nested examples and mode switches stay live. */
+@media screen {
+  .rosettes :is(.code-block-wrapper, pre, pre code) {
+    background: var(--reader-code-bg, var(--bg, var(--fura-bg, var(--vanilla-bg, Canvas))));
+  }
+
+  .rosettes pre code {
+    --_ink: var(--reader-code-text, var(--ink, var(--fura-text, var(--vanilla-text, CanvasText))));
+    --_accent: var(--reader-keyword, var(--accent, var(--fura-accent, var(--vanilla-link, LinkText))));
+    --_key: light-dark(#154fa0, #a4caff);
+    --_value: light-dark(#923343, #ffb0af);
+    --_number: light-dark(#732c95, #e5adff);
+    --_function: light-dark(#854711, #ffd090);
+    --_added: light-dark(#17673c, #91e5ab);
+    --_removed: light-dark(#a22437, #ffabb6);
+    --_variable: light-dark(#116260, #88dfdc);
+    color: var(--_ink);
+  }
+
+  /* Use the actual foreground's lightness even when a local palette runs
+     opposite to the OS preference. A little accent ties the hues to the site. */
+  @supports (color: oklch(from red l c h)) {
+    .rosettes pre code {
+      --_tone: clamp(0.44, l, 0.85);
+      --_key: color-mix(in srgb, oklch(from var(--_ink) var(--_tone) 0.15 255) 88%, var(--_accent));
+      --_value: color-mix(in srgb, oklch(from var(--_ink) var(--_tone) 0.14 15) 88%, var(--_accent));
+      --_number: color-mix(in srgb, oklch(from var(--_ink) var(--_tone) 0.15 310) 88%, var(--_accent));
+      --_function: color-mix(in srgb, oklch(from var(--_ink) var(--_tone) 0.12 65) 88%, var(--_accent));
+      --_variable: oklch(from var(--_ink) var(--_tone) 0.09 190);
+      --_added: oklch(from var(--_ink) var(--_tone) 0.13 150);
+      --_removed: oklch(from var(--_ink) var(--_tone) 0.16 25);
+    }
+  }
+
+  .rosettes pre code :is(.syntax-control, .syntax-declaration, .syntax-import, .syntax-tag) {
+    color: var(--_accent);
+    font-weight: 600;
+  }
+  .rosettes pre code .syntax-attribute {
+    color: var(--reader-attribute, var(--_key));
+    font-weight: 600;
+  }
+  .rosettes pre code :is(.syntax-string, .syntax-docstring, .syntax-regex) {
+    color: var(--reader-string, var(--reader-literal, var(--_value)));
+  }
+  .rosettes pre code :is(.syntax-number, .syntax-boolean, .syntax-constant, .syntax-escape) {
+    color: var(--reader-number, var(--reader-literal, var(--_number)));
+  }
+  .rosettes pre code :is(.syntax-type, .syntax-namespace) {
+    color: var(--reader-type, var(--_key));
+  }
+  .rosettes pre code .syntax-function {
+    color: var(--reader-function, var(--_function));
+    font-weight: 600;
+  }
+  .rosettes pre code .syntax-variable { color: var(--reader-variable, var(--_variable)); }
+  .rosettes pre code .syntax-operator { color: var(--reader-operator, var(--_number)); }
+  .rosettes pre code .syntax-punctuation { color: var(--reader-punctuation, var(--_ink)); }
+  .rosettes pre code :is(.syntax-comment, .syntax-muted) {
+    color: var(--reader-comment, color-mix(in srgb, var(--_ink) 75%, var(--_accent)));
+    font-style: italic;
+  }
+  .rosettes pre code .syntax-added { color: var(--reader-added, var(--_added)); }
+  .rosettes pre code :is(.syntax-removed, .syntax-error) { color: var(--reader-removed, var(--_removed)); }
+  /* Rosettes 0.2 uses its YAML error token for unclassified characters,
+     including the /, . and $ that start valid unquoted values. */
+  .rosettes[data-language="yaml"] pre code .syntax-error {
+    color: var(--reader-string, var(--reader-literal, var(--_value)));
+    text-decoration: none;
+  }
+  .rosettes pre code .syntax-warning { color: var(--reader-warning, var(--_function)); }
+}

@@ -465,15 +465,28 @@ Set palette values on `body.fura-root[data-fura-presentation]` so the search
 dialog, which sits outside the page root, receives the same colors. Lagoon
 uses `--card` for overlays, `--selection` for inline code and row hover,
 and `--gold` for active indicators. Brand Kit supplies those roles from
-the approved colors. A pack can refine code examples without replacing
-the highlighter or overriding its token classes.
+the approved colors.
+
+### Syntax highlighting
+
+Label each fenced code block with its language, such as `yaml` or `python`.
+Furatena uses Rosettes to highlight supported languages. Plain text stays
+uncolored. The Docs and Vanilla layouts automatically adapt token colors to
+the active foreground and accent, including when readers switch modes.
+YAML keys, strings and numbers have separate colors.
+
+A theme can override individual roles on the reader or a single block.
+Unspecified roles keep their automatic colors. Use `--reader-literal` to set
+strings and numbers together, or set each separately as below.
 
 ```css
 body.fura-root[data-fura-presentation] {
   --reader-code-bg: var(--bg);
   --reader-code-text: var(--ink);
   --reader-keyword: var(--accent);
-  --reader-literal: light-dark(#663572, #e6bcef);
+  --reader-attribute: light-dark(#154fa0, #a4caff);
+  --reader-string: light-dark(#923343, #ffb0af);
+  --reader-number: light-dark(#663572, #e6bcef);
   --reader-comment: var(--quiet);
 }
 ```

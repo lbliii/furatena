@@ -9,6 +9,9 @@
   line-height: 1.55;
 }
 
+:root[data-theme="light"] { color-scheme: light; }
+:root:is([data-theme="dark"], [data-theme="oled"]) { color-scheme: dark; }
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--vanilla-bg); color: var(--vanilla-text); }
