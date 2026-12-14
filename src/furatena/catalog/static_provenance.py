@@ -80,6 +80,7 @@ def static_build_inputs(
     base_path: str,
     site_url: str,
     include_index_txt: bool = True,
+    release_feed: bool = False,
     source: Path | None = None,
     mount: str | None = None,
 ) -> dict[str, str] | None:
@@ -126,6 +127,7 @@ def static_build_inputs(
                 site_url.rstrip("/"),
                 include_index_txt,
                 os.environ.get("SOURCE_DATE_EPOCH"),
+                *(["release-feed"] if release_feed else []),
             ]
         ),
     }

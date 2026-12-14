@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -11,6 +12,20 @@ if TYPE_CHECKING:
     from furatena.catalog.loader import DocCatalog
 
 _FILENAME = "document-scope.json"
+
+
+def publication_date(value: Any) -> str | None:
+    """Normalize a front matter calendar date without inferring it from a file timestamp."""
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, str) and len(value) == 10:
+        try:
+            return date.fromisoformat(value).isoformat()
+        except ValueError:
+            return None
+    return None
 
 
 def write_document_scope(directory: Path, shard: DocCatalog, public_ids: set[str]) -> None:
@@ -23,14 +38,21 @@ def write_document_scope(directory: Path, shard: DocCatalog, public_ids: set[str
             if node.node_id in public_ids and node.meta.get("type") == "doc"
         ),
     }
+    dates = {
+        node.node_id: day
+        for node in shard.nodes
+        if node.node_id in public_ids and (day := publication_date(node.meta.get("date")))
+    }
+    if dates:
+        payload["dates"] = dates
     (directory / _FILENAME).write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def read_document_scope(directory: Path) -> tuple[bool | None, frozenset[str]]:
+def read_document_scope(directory: Path) -> tuple[bool | None, frozenset[str], dict[str, str]]:
     """Older artifacts retain their existing directory-based selection until rebuilt."""
     path = directory / _FILENAME
     if not path.is_file():
-        return None, frozenset()
+        return None, frozenset(), {}
     data = json.loads(path.read_text(encoding="utf-8"))
     if (
         not isinstance(data, dict)
@@ -39,4 +61,9 @@ def read_document_scope(directory: Path) -> tuple[bool | None, frozenset[str]]:
         or not all(isinstance(item, str) for item in data["documents"])
     ):
         raise ValueError(f"Invalid frozen document scope at {path}. Rebuild the frozen catalog.")
-    return data["docs_tree"], frozenset(data["documents"])
+    dates = data.get("dates", {})
+    if not isinstance(dates, dict) or not all(
+        isinstance(day, str) and publication_date(day) == day for day in dates.values()
+    ):
+        raise ValueError(f"Invalid frozen publication dates at {path}. Rebuild the frozen catalog.")
+    return data["docs_tree"], frozenset(data["documents"]), dates
