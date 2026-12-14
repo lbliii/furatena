@@ -29,6 +29,7 @@ Run Furatena locally, build static HTML, publish it, and validate docs in CI.
 | [[docs/operations/agent-readiness-score|Continuous agent-readiness scoring]] | Static/live Agent Score evidence and regression policy |
 | [[docs/operations/deployment-profiles|Deployment profiles]] | Local, static, cloud, and self-hosted operating paths |
 | [[docs/operations/observability-and-recovery|Observability and incident recovery]] | Structured events, telemetry, rollout, rollback, backup, and recovery |
+| [Live previews for pull requests](/platform/governed-pr-previews/) | Connect Railway, protect the review build and post the link to GitHub |
 | [[docs/operations/deploy|Deploy]] | `FURA_BASE_URL`, channels, CI |
 
 ## Command cheat sheet

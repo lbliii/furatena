@@ -115,7 +115,9 @@ def test_governed_preview_starter_has_secure_reference_integration(tmp_path: Pat
     railway = tomllib.loads((app_root / "railway.toml").read_text(encoding="utf-8"))
     assert railway["build"]["builder"] == "dockerfile"
     assert railway["deploy"]["healthcheckPath"] == "/readyz"
+    assert railway["deploy"]["startCommand"] == "sh /app/scripts/railway-start.sh"
     assert railway["environments"]["pr"]["deploy"] == {
+        "startCommand": "/usr/bin/env FURA_PR_PREVIEW=1 sh /app/scripts/railway-start.sh",
         "numReplicas": 1,
         "overlapSeconds": 0,
         "drainingSeconds": 0,

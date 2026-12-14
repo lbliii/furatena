@@ -17,6 +17,10 @@ before freeze/export so SEO metadata is correct.
 For a first project-site deployment with a complete GitHub Actions workflow and
 recovery steps, follow [[docs/get-started/first-github-pages-deploy|First GitHub Pages deploy]].
 
+For a private review link before publication, follow
+[Live previews for pull requests](/platform/governed-pr-previews/).
+You can keep the released site on Pages.
+
 ## Environment variables
 
 | Variable | Purpose |
