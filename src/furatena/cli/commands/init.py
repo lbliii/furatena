@@ -187,6 +187,7 @@ def _governed_preview_repository_files() -> dict[str, str]:
             drainingSeconds = 15
 
             [environments.pr.deploy]
+            startCommand = "/usr/bin/env FURA_PR_PREVIEW=1 sh /app/scripts/railway-start.sh"
             numReplicas = 1
             overlapSeconds = 0
             drainingSeconds = 0
@@ -311,17 +312,25 @@ def _governed_preview_repository_files() -> dict[str, str]:
             environments disabled, and deny untrusted forks. Give production a Railway
             domain so each PR receives a unique domain automatically.
 
+            Keep the PR start command in `railway.toml`. It forces protected mode
+            from the first boot. The reader cannot start until you configure the
+            identity and password, even if Railway deploys before validation finishes.
+            Follow the [setup guide](https://furatena.dev/platform/governed-pr-previews/)
+            to configure the service and send the ready event to the reporter.
+
             Inject the four public identity variables from `.env.preview.example` and a
             fresh sealed `FURA_PREVIEW_AUTH_TOKEN` into each ephemeral environment. Never
             pass the token as a Docker build argument. Configure the same token as a
             short-lived GitHub Actions secret only while reporting conformance.
 
-            Verify any ready deployment with:
+            For a local check, load the token from your secret manager into
+            `FURA_PREVIEW_AUTH_TOKEN` and run the reporter from your trusted branch.
+            Replace the example origin and commit with the verified deployment values.
 
             ```bash
-            FURA_PREVIEW_AUTH_TOKEN=... python scripts/preview_report.py \\
-              --state ready --origin https://<preview-domain> \\
-              --expected-sha <full-head-sha>
+            uv run python scripts/preview_report.py \\
+              --state ready --origin https://review.example.com \\
+              --expected-sha 0123456789abcdef0123456789abcdef01234567
             ```
 
             Close or merge the PR to remove the environment. Cap previews at one replica,

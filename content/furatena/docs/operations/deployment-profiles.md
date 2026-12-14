@@ -1,8 +1,8 @@
 ---
 title: Deployment profiles
 owner: security-operations
-reviewed_at: "2026-07-07"
-description: Local, static, cloud, and self-hosted operating paths
+reviewed_at: "2026-12-14"
+description: Choose a self-managed setup for local writing, GitHub Pages, live previews or private hosting and see what managed hosting would cover.
 draft: false
 weight: 45
 lang: en
@@ -11,9 +11,33 @@ tags: [deploy, profiles, mcp, enterprise]
 category: operations
 ---
 
-Furatena starts as a local repo tool and scales into static, live, and governed
-deployments without changing the content model. Use deployment profiles to choose
-the smallest operating shape that fits the audience.
+## Choose who operates the site
+
+**Self-managed is available today.** Furatena is open source under the MIT
+license. You can install the Python package, run a container or deploy to
+your own Railway project. Using a provider template still leaves your team
+in charge of access, credentials, costs, backups and releases.
+
+**Managed hosting is planned as a paid option.** The intended setup is to
+sign in, create an organization and teams, connect repositories through an
+official Furatena GitHub App and choose who can review and publish. Furatena
+would operate the builds, review sites and deployments. There is no managed
+signup, installable Furatena preview app or published price today.
+Contributor sign-in on an individual site gives access to a draft workspace.
+It does not enroll a team in a hosting service.
+
+## Start small and add services when you need them
+
+| Your goal | What to run | What changes when you grow |
+| --- | --- | --- |
+| Write and check the first page | [A standalone project](/docs/get-started/standalone-site/) on your machine | Keep the Markdown and configuration in Git. |
+| Publish public documentation on a small budget | [GitHub Pages](/docs/get-started/first-github-pages-deploy/) from a public repository | The build runs in Actions. Readers load static files. |
+| Review a change before release | [Protected PR previews](/platform/governed-pr-previews/) in your Railway project | Pay for temporary compute. Keep your existing production host. |
+| Serve live requests or operate privately | A frozen reader on your infrastructure | Manage updates, storage, authentication and monitoring. |
+
+Previewing and publishing are separate decisions. A successful preview
+verifies a proposed revision. Your release workflow decides which revision
+reaches readers.
 
 ## Profile summary
 
@@ -51,6 +75,14 @@ you freeze or export public artifacts.
 
 ## Static publishing
 
+For an eligible public repository, [GitHub Free includes Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+This path needs no paid Furatena plan or running application server. Check
+[Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+and your Actions usage. Only publish material intended for public access.
+
+Follow [First GitHub Pages deploy](/docs/get-started/first-github-pages-deploy/)
+for a complete workflow, including the project URL prefix and the publishing step.
+
 Required services:
 
 - Python build runner
@@ -71,6 +103,22 @@ uv run fura export
 Tradeoff: static output has the lowest operational burden, but no live authoring
 or privileged MCP tools.
 
+## Review a change before publishing
+
+In a trusted checkout of the proposed change, run the following commands
+before setting the Pages URL variables. Open the local address printed by
+the server, find your changed page and try search.
+
+```bash
+export PYTHON_GIL=0
+uv run fura freeze --full
+uv run fura serve --preview
+```
+
+For a shareable review link, add [live PR previews](/platform/governed-pr-previews/).
+Railway runs the temporary site in your account. Your Pages workflow
+continues to publish from `main`.
+
 ## Cloud live app
 
 Required services:
@@ -79,14 +127,14 @@ Required services:
 - reverse proxy
 - git or filesystem source mount
 
-Storage is the mounted content source plus an optional frozen cache for fast
-startup. Put the app behind deployment auth before exposing author routes.
-
-Happy path:
+For a read-only site, build the frozen catalog and serve it behind your
+HTTPS proxy. Keep the author server on a trusted network.
 
 ```bash
+export PYTHON_GIL=0
 export FURA_BASE_URL=https://docs.example.com
-uv run fura serve
+uv run fura freeze --full
+uv run fura serve --preview
 ```
 
 Tradeoff: live app and deployed MCP surfaces need service health, access control,

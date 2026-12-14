@@ -64,4 +64,12 @@ Run fura serve and edit your first documentation page
 2. **Preview the change** Check the guide locally or share a [pull-request preview](/platform/governed-pr-previews/).
 3. **Publish a snapshot** Freeze the catalog and export portable files for your own host.
 
-[Agent readiness](/agents/) · [Get started](/start/)
+## Where does the site run?
+
+Publish the static files on [GitHub Pages](/docs/get-started/first-github-pages-deploy/)
+or run the live application in your own cloud. A team can use both, with a
+temporary server for each review and static files for the public release.
+A paid, Furatena-operated service is planned for teams that want us to
+manage hosting and deployments.
+
+[Compare deployment options](/docs/operations/deployment-profiles/) · [Agent readiness](/agents/) · [Get started](/start/)
