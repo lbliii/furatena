@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from furatena.catalog.homepage import layout_name
 from furatena.catalog.view_kinds import VIEW_KIND_BY_NAME
 
 if TYPE_CHECKING:
@@ -28,6 +29,14 @@ def lint_front_matter(
             warnings.append(
                 f"{source}: custom view kind '{view_kind}' — document it in VIEWS.md",
             )
+
+    if "home_layout" in node.meta:
+        if view_kind != "home" and node.url != "/":
+            errors.append(f"{source}: set layout to home before selecting home_layout.")
+        try:
+            layout_name(node.meta["home_layout"], f"{source}: home_layout")
+        except ValueError as exc:
+            errors.append(str(exc))
 
     if view_kind == "collection" and views is not None:
         collection_id = (

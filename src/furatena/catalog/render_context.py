@@ -6,9 +6,12 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from furatena.catalog.access import accessible_nodes
 from furatena.catalog.check import check_catalog
+from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
+from furatena.catalog.homepage import Landing, resolve_home
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
@@ -100,6 +103,8 @@ class RenderContextService:
             "site_description": site.description,
             "site_mark": site.mark,
             "site_home": site.home,
+            "minimal_home": False,
+            "landing": None,
             "site_nav": site.navigation,
             "llms_url": "/llms.txt",
             "develop_exports": DEVELOP_EXPORTS,
@@ -112,6 +117,17 @@ class RenderContextService:
             "fura_effects_cards": effects.cards,
             "fura_effects_hero": effects.hero,
         }
+
+    def homepage(self, node: Any, pages: list[Any]) -> Landing | None:
+        """Use the same projection for HTML and its incremental export key."""
+        if self.config.site.home.layout is None and "home_layout" not in node.meta:
+            return None
+        return resolve_home(
+            self.config.site,
+            node,
+            accessible_nodes(self.catalog, pages),
+            self.views.home_members(node),
+        )
 
     def page_context(
         self,
@@ -145,6 +161,7 @@ class RenderContextService:
             if surface == "catalog"
             else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
         )
+        pages = self.catalog.doc_nodes(lang=page_lang)
         delivery = resolve_delivery_for_node(self.config, node)
         context: dict[str, Any] = {
             "node": node,
@@ -163,7 +180,7 @@ class RenderContextService:
             "prev_page": prev_node,
             "next_page": next_node,
             "search_query": query,
-            "page_count": len(self.catalog.doc_nodes(lang=page_lang)),
+            "page_count": len(pages),
             "backlinks": self.catalog.backlinks_for(node),
             "canonical_url": page_url,
             "markdown_url": markdown_page_url(base, active_url),
@@ -185,6 +202,15 @@ class RenderContextService:
             **self.locale_service.fallback_context(locale_match),
             **self.theme_effects_context(),
         }
+        if self.views.is_home_view(view_name):
+            context["home_body_has_title"] = has_leading_title(node)
+            context["landing"] = self.homepage(node, pages)
+            # The stock mega menu assumes the publisher's docs tree. A bare
+            # collection has only the destinations in its resolved homepage.
+            context["minimal_home"] = bool(
+                context["landing"]
+                and self.config.site.navigation == default_site_navigation(self.config.site.name)
+            )
         if author_chrome is not None:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))

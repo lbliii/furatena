@@ -1,5 +1,5 @@
 {
-  "documentation_file_count": 151,
+  "documentation_file_count": 152,
   "missing": [
     "route:GET /develop/{export_id}/",
     "route:GET /docs/_author/source",
@@ -19,10 +19,10 @@
         "total": 53
       },
       "config_field": {
-        "documented": 270,
+        "documented": 279,
         "missing": 0,
         "stale": 0,
-        "total": 270
+        "total": 279
       },
       "deployment_profile": {
         "documented": 4,
@@ -61,11 +61,11 @@
         "total": 35
       }
     },
-    "documented": 571,
+    "documented": 580,
     "missing": 6,
     "stale": 0
   },
-  "surface_count": 577,
+  "surface_count": 586,
   "surfaces": [
     {
       "coverage": "documented",
@@ -74,7 +74,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "63dc3a0101dd27be",
+      "documentation_fingerprint": "114dc639d2caed2e",
       "id": "cli_command:activation",
       "implementation": "furatena.cli:fura activation",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -87,7 +87,7 @@
         "content/furatena/docs/concepts/adoption-research.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "577227bd7fe616e0",
+      "documentation_fingerprint": "b96edce7c6eb919f",
       "id": "cli_command:activation mark",
       "implementation": "furatena.cli:fura activation mark",
       "implementation_fingerprint": "2db094001fcfc687",
@@ -100,7 +100,7 @@
         "content/furatena/docs/concepts/adoption-research.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "577227bd7fe616e0",
+      "documentation_fingerprint": "b96edce7c6eb919f",
       "id": "cli_command:activation report",
       "implementation": "furatena.cli:fura activation report",
       "implementation_fingerprint": "26bdd442ae8f38ac",
@@ -114,7 +114,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "63dc3a0101dd27be",
+      "documentation_fingerprint": "114dc639d2caed2e",
       "id": "cli_command:activation start",
       "implementation": "furatena.cli:fura activation start",
       "implementation_fingerprint": "afa3db570e697207",
@@ -131,7 +131,7 @@
         "docs/COMPATIBILITY.md",
         "docs/MCP_APPS_CONTRACT.md"
       ],
-      "documentation_fingerprint": "083ae6f403c70785",
+      "documentation_fingerprint": "aa5bcac339f34ff6",
       "id": "cli_command:agent-diff",
       "implementation": "furatena.cli:fura agent-diff",
       "implementation_fingerprint": "fe347b369cd9965c",
@@ -147,7 +147,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/DCP.md"
       ],
-      "documentation_fingerprint": "bf55b8898ed32ff9",
+      "documentation_fingerprint": "7caba0dfecae04b8",
       "id": "cli_command:api-diff",
       "implementation": "furatena.cli:fura api-diff",
       "implementation_fingerprint": "97982d641c698205",
@@ -166,7 +166,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/PUBLIC_PROJECTION_INSPECTION.md"
       ],
-      "documentation_fingerprint": "b4953f041d26ead9",
+      "documentation_fingerprint": "eda5b9351e4cb87a",
       "id": "cli_command:author",
       "implementation": "furatena.cli:fura author",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -180,7 +180,7 @@
         "docs/AGENT_WORKFLOWS.md",
         "docs/AUTHORING.md"
       ],
-      "documentation_fingerprint": "76e65654d7478930",
+      "documentation_fingerprint": "2b1b7120c8b6cc34",
       "id": "cli_command:author archive",
       "implementation": "furatena.cli:fura author archive",
       "implementation_fingerprint": "621d7d340427558d",
@@ -194,7 +194,7 @@
         "docs/AUTHORING.md",
         "docs/AUTHOR_MUTATION_THREAT_MODEL.md"
       ],
-      "documentation_fingerprint": "b594b31b3a26341c",
+      "documentation_fingerprint": "489d21017ca25428",
       "id": "cli_command:author draft",
       "implementation": "furatena.cli:fura author draft",
       "implementation_fingerprint": "621d7d340427558d",
@@ -209,7 +209,7 @@
         "docs/AUTHORING.md",
         "docs/AUTHOR_MUTATION_THREAT_MODEL.md"
       ],
-      "documentation_fingerprint": "3a9ebd99c0389c8e",
+      "documentation_fingerprint": "300c192ce6d3482d",
       "id": "cli_command:author edit",
       "implementation": "furatena.cli:fura author edit",
       "implementation_fingerprint": "caf0bf309c1ffa5a",
@@ -224,7 +224,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/PUBLIC_PROJECTION_INSPECTION.md"
       ],
-      "documentation_fingerprint": "bfbf277aea6e6aca",
+      "documentation_fingerprint": "7e318961719698aa",
       "id": "cli_command:author inspect-public",
       "implementation": "furatena.cli:fura author inspect-public",
       "implementation_fingerprint": "7a370f854714f6bc",
@@ -241,7 +241,7 @@
         "docs/AUTHOR_MUTATION_THREAT_MODEL.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "3a2614a11b189d0b",
+      "documentation_fingerprint": "4156af8d5660142a",
       "id": "cli_command:author new",
       "implementation": "furatena.cli:fura author new",
       "implementation_fingerprint": "7d7bae2131b5028f",
@@ -255,7 +255,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "8ac3982b1649b063",
+      "documentation_fingerprint": "f6497eedd47378d1",
       "id": "cli_command:author profiles",
       "implementation": "furatena.cli:fura author profiles",
       "implementation_fingerprint": "974f2f2c492b4471",
@@ -270,7 +270,7 @@
         "docs/AGENT_WORKFLOWS.md",
         "docs/AUTHORING.md"
       ],
-      "documentation_fingerprint": "b520c7d65a065735",
+      "documentation_fingerprint": "a582805dca46b582",
       "id": "cli_command:author publish",
       "implementation": "furatena.cli:fura author publish",
       "implementation_fingerprint": "621d7d340427558d",
@@ -285,7 +285,7 @@
         "docs/AGENT_WORKFLOWS.md",
         "docs/AUTHORING.md"
       ],
-      "documentation_fingerprint": "b520c7d65a065735",
+      "documentation_fingerprint": "a582805dca46b582",
       "id": "cli_command:author status",
       "implementation": "furatena.cli:fura author status",
       "implementation_fingerprint": "9e8d53d6106d06e2",
@@ -298,7 +298,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/AUTHORING.md"
       ],
-      "documentation_fingerprint": "64f062079aeb98e4",
+      "documentation_fingerprint": "e31acb91510bc5c5",
       "id": "cli_command:author unpublish",
       "implementation": "furatena.cli:fura author unpublish",
       "implementation_fingerprint": "621d7d340427558d",
@@ -312,7 +312,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/AUTHORING.md"
       ],
-      "documentation_fingerprint": "d1fc292fbd9ceef2",
+      "documentation_fingerprint": "6895cb2f3a824f29",
       "id": "cli_command:author validate",
       "implementation": "furatena.cli:fura author validate",
       "implementation_fingerprint": "9e8d53d6106d06e2",
@@ -363,7 +363,7 @@
         "docs/VIEWS.md",
         "docs/WAVE_E.md"
       ],
-      "documentation_fingerprint": "a5add507d3f365b1",
+      "documentation_fingerprint": "ab23c0c6dc1d4619",
       "id": "cli_command:check",
       "implementation": "furatena.cli:fura check",
       "implementation_fingerprint": "3ad5099f1afc3e6d",
@@ -378,7 +378,7 @@
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "d31ca5df82ae9fc7",
+      "documentation_fingerprint": "8dd468068f19dd5a",
       "id": "cli_command:content",
       "implementation": "furatena.cli:fura content",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -391,7 +391,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/RAILWAY.md"
       ],
-      "documentation_fingerprint": "c350291a03d9f0da",
+      "documentation_fingerprint": "96a5f39cc0c6b69a",
       "id": "cli_command:content reconcile",
       "implementation": "furatena.cli:fura content reconcile",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -405,7 +405,7 @@
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "feb2f8df2ed40cd9",
+      "documentation_fingerprint": "916726048d9e7f31",
       "id": "cli_command:content refresh",
       "implementation": "furatena.cli:fura content refresh",
       "implementation_fingerprint": "9b0d255ab0947fb2",
@@ -418,7 +418,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "4761a7b98dc7f61c",
+      "documentation_fingerprint": "b166cfa300d7c7a1",
       "id": "cli_command:content rollback",
       "implementation": "furatena.cli:fura content rollback",
       "implementation_fingerprint": "4af8c7a6b69150e5",
@@ -431,7 +431,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "4761a7b98dc7f61c",
+      "documentation_fingerprint": "b166cfa300d7c7a1",
       "id": "cli_command:content status",
       "implementation": "furatena.cli:fura content status",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -446,7 +446,7 @@
         "content/furatena/docs/reference/public-surface-inventory.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "00adc23d0a72339f",
+      "documentation_fingerprint": "6f217c34e1707967",
       "id": "cli_command:docs-inventory",
       "implementation": "furatena.cli:fura docs-inventory",
       "implementation_fingerprint": "2e6b1a2f19ab4231",
@@ -459,7 +459,7 @@
         "content/furatena/docs/operations/docs-quality.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "dd2d67b50fc891fa",
+      "documentation_fingerprint": "21f982908d0bbcfe",
       "id": "cli_command:docs-quality",
       "implementation": "furatena.cli:fura docs-quality",
       "implementation_fingerprint": "d3307f32c1746bd8",
@@ -474,7 +474,7 @@
         "docs/CI.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "15803cba7b511e4d",
+      "documentation_fingerprint": "9a05efefb28e8c77",
       "id": "cli_command:docs-reference",
       "implementation": "furatena.cli:fura docs-reference",
       "implementation_fingerprint": "b5ff329c80833120",
@@ -491,7 +491,7 @@
         "docs/AGENT_WORKFLOWS.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7ef052c687926c22",
+      "documentation_fingerprint": "ef612dd3e18a66b5",
       "id": "cli_command:evals",
       "implementation": "furatena.cli:fura evals",
       "implementation_fingerprint": "a13915f4a6b00a0f",
@@ -528,7 +528,7 @@
         "docs/DCP.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "815f6429665175c6",
+      "documentation_fingerprint": "091a29f136774142",
       "id": "cli_command:export",
       "implementation": "furatena.cli:fura export",
       "implementation_fingerprint": "dcc835f4ec8d86cc",
@@ -562,7 +562,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "ddfba30ef398f31d",
+      "documentation_fingerprint": "94023ac5016e5958",
       "id": "cli_command:freeze",
       "implementation": "furatena.cli:fura freeze",
       "implementation_fingerprint": "f6ce513146364ba9",
@@ -576,7 +576,7 @@
         "docs/AGENT_WORKFLOWS.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "e6a0412945e4de59",
+      "documentation_fingerprint": "357457eec1e16002",
       "id": "cli_command:impact",
       "implementation": "furatena.cli:fura impact",
       "implementation_fingerprint": "7ed5cef97eae87d8",
@@ -594,7 +594,7 @@
         "docs/GOVERNED_PR_PREVIEWS.md",
         "docs/PYPI.md"
       ],
-      "documentation_fingerprint": "a345adc6d4e71f90",
+      "documentation_fingerprint": "0310bedb14aa507f",
       "id": "cli_command:init",
       "implementation": "furatena.cli:fura init",
       "implementation_fingerprint": "01c693b17093c869",
@@ -616,7 +616,7 @@
         "docs/COMPETITIVE_RESEARCH.md",
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md"
       ],
-      "documentation_fingerprint": "a7c3fca560637a9d",
+      "documentation_fingerprint": "0338fac4a3e45926",
       "id": "cli_command:mcp",
       "implementation": "furatena.cli:fura mcp",
       "implementation_fingerprint": "5027c7c55e990461",
@@ -637,7 +637,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/WAVE_E.md"
       ],
-      "documentation_fingerprint": "2ec2a9e2f56dcd4a",
+      "documentation_fingerprint": "68911ef7e07e0fde",
       "id": "cli_command:migrate",
       "implementation": "furatena.cli:fura migrate",
       "implementation_fingerprint": "9f761101a1cf417c",
@@ -653,7 +653,7 @@
         "content/furatena/releases/2026-07-semantic-pdf.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "48faa89d623ec464",
+      "documentation_fingerprint": "f4be80c5c427970e",
       "id": "cli_command:pdf",
       "implementation": "furatena.cli:fura pdf",
       "implementation_fingerprint": "7585f19e7b90170c",
@@ -667,7 +667,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/PUBLICATION_WORKFLOW_SERVICE.md"
       ],
-      "documentation_fingerprint": "c22a52e6cf5d2901",
+      "documentation_fingerprint": "d645b7f44c5d7b4f",
       "id": "cli_command:promotion",
       "implementation": "furatena.cli:fura promotion",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -681,7 +681,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/PUBLICATION_WORKFLOW_SERVICE.md"
       ],
-      "documentation_fingerprint": "c22a52e6cf5d2901",
+      "documentation_fingerprint": "d645b7f44c5d7b4f",
       "id": "cli_command:promotion current",
       "implementation": "furatena.cli:fura promotion current",
       "implementation_fingerprint": "032601c68a34023a",
@@ -694,7 +694,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/PUBLICATION_WORKFLOW_SERVICE.md"
       ],
-      "documentation_fingerprint": "909f5793b41337fe",
+      "documentation_fingerprint": "39a28702704609b4",
       "id": "cli_command:promotion history",
       "implementation": "furatena.cli:fura promotion history",
       "implementation_fingerprint": "032601c68a34023a",
@@ -707,7 +707,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/PUBLICATION_WORKFLOW_SERVICE.md"
       ],
-      "documentation_fingerprint": "909f5793b41337fe",
+      "documentation_fingerprint": "39a28702704609b4",
       "id": "cli_command:promotion status",
       "implementation": "furatena.cli:fura promotion status",
       "implementation_fingerprint": "1c32819c6df00467",
@@ -720,7 +720,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/FEDERATION_SHARDS.md"
       ],
-      "documentation_fingerprint": "c8ac1b5a6e762418",
+      "documentation_fingerprint": "308d89a9a3116880",
       "id": "cli_command:publish-shard",
       "implementation": "furatena.cli:fura publish-shard",
       "implementation_fingerprint": "3cef6ab730109813",
@@ -743,7 +743,7 @@
         "docs/PUBLIC_SAFETY_PROOF_MAP.md",
         "docs/ROADMAP_HISTORY.md"
       ],
-      "documentation_fingerprint": "84983db346917972",
+      "documentation_fingerprint": "abe6baf6bb6d93aa",
       "id": "cli_command:query",
       "implementation": "furatena.cli:fura query",
       "implementation_fingerprint": "9507f987d51894fe",
@@ -757,7 +757,7 @@
         "docs/AGENT_WORKFLOWS.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "e6a0412945e4de59",
+      "documentation_fingerprint": "357457eec1e16002",
       "id": "cli_command:recipes",
       "implementation": "furatena.cli:fura recipes",
       "implementation_fingerprint": "a3ea08bc48f74870",
@@ -772,7 +772,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "54304f7c0de3461d",
+      "documentation_fingerprint": "40f4733e257f618b",
       "id": "cli_command:scorecard",
       "implementation": "furatena.cli:fura scorecard",
       "implementation_fingerprint": "46e905abaa5003e8",
@@ -803,6 +803,7 @@
         "content/furatena/docs/reference/components.md",
         "content/furatena/docs/reference/generated-cli-config.md",
         "content/furatena/docs/reference/glossary.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/platform/_index.md",
         "content/furatena/product/studio/_index.md",
         "content/furatena/start/_index.md",
@@ -814,7 +815,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "115c0284246846b3",
+      "documentation_fingerprint": "298da495590356a1",
       "id": "cli_command:serve",
       "implementation": "furatena.cli:fura serve",
       "implementation_fingerprint": "bced76e25ae1d871",
@@ -827,7 +828,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "310e43dc97e0945d",
+      "documentation_fingerprint": "7f63557dc7b4e160",
       "id": "cli_command:stop",
       "implementation": "furatena.cli:fura stop",
       "implementation_fingerprint": "e4e543f84b864417",
@@ -847,13 +848,14 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/customization-cli.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/docs/theming/tokens-and-skin.md",
         "docs/CLI_CONTRACT.md",
         "docs/PRESENTATION_PACKS.md",
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "3f0b66e98f14894c",
+      "documentation_fingerprint": "0876d8bc9fd76168",
       "id": "cli_command:theme",
       "implementation": "furatena.cli:fura theme",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -866,10 +868,11 @@
         "content/furatena/docs/reference/cli.md",
         "content/furatena/docs/reference/generated-cli-config.md",
         "content/furatena/docs/reference/integrator-operations.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/PRESENTATION_PACKS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "002e0721e2fb5391",
+      "documentation_fingerprint": "49a290f61f58ada6",
       "id": "cli_command:theme check",
       "implementation": "furatena.cli:fura theme check",
       "implementation_fingerprint": "6f4ee5fa6e1dc989",
@@ -881,10 +884,11 @@
       "documentation": [
         "content/furatena/docs/reference/cli.md",
         "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/PRESENTATION_PACKS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "62f24c8058324510",
+      "documentation_fingerprint": "7b6bc8eeb653b2e6",
       "id": "cli_command:theme conformance",
       "implementation": "furatena.cli:fura theme conformance",
       "implementation_fingerprint": "c5daed90921f0fb6",
@@ -900,7 +904,7 @@
         "content/furatena/docs/theming/customization-cli.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "a251f6e92ae09381",
+      "documentation_fingerprint": "94addc005e058a32",
       "id": "cli_command:theme diff",
       "implementation": "furatena.cli:fura theme diff",
       "implementation_fingerprint": "c227d834f73d0ed3",
@@ -917,7 +921,7 @@
         "content/furatena/docs/theming/customization-cli.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "2f91e7b1df3ce987",
+      "documentation_fingerprint": "8fa90e1037236c23",
       "id": "cli_command:theme eject",
       "implementation": "furatena.cli:fura theme eject",
       "implementation_fingerprint": "260fed43c48c0673",
@@ -931,13 +935,14 @@
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md",
         "content/furatena/docs/theming/_index.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/docs/theming/tokens-and-skin.md",
         "docs/CLI_CONTRACT.md",
         "docs/PRESENTATION_PACKS.md",
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "b4c9187dbc41e5be",
+      "documentation_fingerprint": "fe3ad0151d5ca8f9",
       "id": "cli_command:theme init",
       "implementation": "furatena.cli:fura theme init",
       "implementation_fingerprint": "5ff523d5019b6e35",
@@ -952,9 +957,10 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/customization-cli.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "2f91e7b1df3ce987",
+      "documentation_fingerprint": "96f6f779ee479acc",
       "id": "cli_command:theme inspect",
       "implementation": "furatena.cli:fura theme inspect",
       "implementation_fingerprint": "e441c6678f103698",
@@ -971,10 +977,11 @@
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md",
         "content/furatena/docs/theming/_index.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/CLI_CONTRACT.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "2c1ad1db7b9a61d0",
+      "documentation_fingerprint": "9afd03d777f661a8",
       "id": "cli_command:theme list",
       "implementation": "furatena.cli:fura theme list",
       "implementation_fingerprint": "6fcc0321412cb8cd",
@@ -986,10 +993,11 @@
       "documentation": [
         "content/furatena/docs/reference/cli.md",
         "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/PRESENTATION_PACKS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "62f24c8058324510",
+      "documentation_fingerprint": "7b6bc8eeb653b2e6",
       "id": "cli_command:theme preview",
       "implementation": "furatena.cli:fura theme preview",
       "implementation_fingerprint": "716d9bb47b14114f",
@@ -1026,7 +1034,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "8b3a7cd9ec4581e1",
+      "documentation_fingerprint": "cb6c648fe230ff95",
       "id": "config_field:brand",
       "implementation": "furatena.catalog.config:DocsConfig.brand_path",
       "implementation_fingerprint": "b612fafb1eb1f409",
@@ -1083,6 +1091,7 @@
         "content/furatena/docs/reference/public-surface-inventory.md",
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/customization-cli.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/docs/theming/views-overrides.md",
         "content/furatena/enterprise/_index.md",
         "content/furatena/platform/_index.md",
@@ -1155,7 +1164,7 @@
         "docs/audit/graphify-tech-debt.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "e5a7914992d453c2",
+      "documentation_fingerprint": "108a7e6283a8f48f",
       "id": "config_field:catalog",
       "implementation": "furatena.catalog.config:DocsConfig.catalog",
       "implementation_fingerprint": "6402f7e10350204f",
@@ -1168,7 +1177,7 @@
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "234120c48809b9a9",
+      "documentation_fingerprint": "90eb4b8d1c6cb9a6",
       "id": "config_field:catalog.append_unlisted",
       "implementation": "furatena.catalog.catalog_nav:CatalogNavConfig.append_unlisted",
       "implementation_fingerprint": "90a34c381e6d42ce",
@@ -1181,7 +1190,7 @@
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "234120c48809b9a9",
+      "documentation_fingerprint": "90eb4b8d1c6cb9a6",
       "id": "config_field:catalog.sections",
       "implementation": "furatena.catalog.catalog_nav:CatalogNavConfig.sections",
       "implementation_fingerprint": "578dbc2232e4122d",
@@ -1194,7 +1203,7 @@
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "234120c48809b9a9",
+      "documentation_fingerprint": "90eb4b8d1c6cb9a6",
       "id": "config_field:catalog.sections[].href",
       "implementation": "furatena.catalog.catalog_nav:CatalogSectionConfig.href",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1206,7 +1215,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:catalog.sections[].icon",
       "implementation": "furatena.catalog.catalog_nav:CatalogSectionConfig.icon",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1218,7 +1227,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:catalog.sections[].id",
       "implementation": "furatena.catalog.catalog_nav:CatalogSectionConfig.id",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -1230,7 +1239,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:catalog.sections[].label",
       "implementation": "furatena.catalog.catalog_nav:CatalogSectionConfig.label",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1242,7 +1251,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:catalog.sections[].mark",
       "implementation": "furatena.catalog.catalog_nav:CatalogSectionConfig.mark",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1255,7 +1264,7 @@
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "234120c48809b9a9",
+      "documentation_fingerprint": "90eb4b8d1c6cb9a6",
       "id": "config_field:catalog.sections[].pages",
       "implementation": "furatena.catalog.catalog_nav:CatalogSectionConfig.pages",
       "implementation_fingerprint": "3572ee762c92a66b",
@@ -1268,7 +1277,7 @@
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "234120c48809b9a9",
+      "documentation_fingerprint": "90eb4b8d1c6cb9a6",
       "id": "config_field:catalog.sections[].sections",
       "implementation": "furatena.catalog.catalog_nav:CatalogSectionConfig.sections",
       "implementation_fingerprint": "3572ee762c92a66b",
@@ -1284,6 +1293,7 @@
         "content/furatena/docs/operations/serve-and-author.md",
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/AGENT_WORKFLOWS.md",
         "docs/B_STACK_PILOT.md",
         "docs/CLI_CONTRACT.md",
@@ -1299,7 +1309,7 @@
         "docs/THEMING.md",
         "docs/VIEWS.md"
       ],
-      "documentation_fingerprint": "50de74de18761080",
+      "documentation_fingerprint": "0efe4c8998acd39e",
       "id": "config_field:compose",
       "implementation": "furatena.catalog.config:DocsConfig.compose",
       "implementation_fingerprint": "7ff18ae3c52641ad",
@@ -1311,7 +1321,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:compose[].data",
       "implementation": "furatena.catalog.config:ComposeConfig.data",
       "implementation_fingerprint": "b612fafb1eb1f409",
@@ -1359,7 +1369,7 @@
         "docs/audit/graphify-baseline.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "78c11ace017d83dc",
+      "documentation_fingerprint": "a2359933336c12ee",
       "id": "config_field:delivery",
       "implementation": "furatena.catalog.config:DocsConfig.delivery",
       "implementation_fingerprint": "3c9e5078d7be6351",
@@ -1371,7 +1381,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.head",
       "implementation": "furatena.catalog.config:DeliveryConfig.head",
       "implementation_fingerprint": "0bc8d5c47ac2765b",
@@ -1384,7 +1394,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "5a112bbbf3728f83",
+      "documentation_fingerprint": "542ebc2c7d91ef04",
       "id": "config_field:delivery.mounts",
       "implementation": "furatena.catalog.config:DeliveryConfig.mounts",
       "implementation_fingerprint": "8501a85cf04e197a",
@@ -1396,7 +1406,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.mounts[].head",
       "implementation": "furatena.catalog.config:DeliveryMountConfig.head",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1408,7 +1418,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.mounts[].theme",
       "implementation": "furatena.catalog.config:DeliveryMountConfig.theme",
       "implementation_fingerprint": "256533d2b7b4cbc3",
@@ -1420,7 +1430,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.mounts[].theme.id",
       "implementation": "furatena.catalog.config:DeliveryThemeConfig.id",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1432,7 +1442,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.mounts[].theme.use",
       "implementation": "furatena.catalog.config:DeliveryThemeConfig.use",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1444,7 +1454,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.theme",
       "implementation": "furatena.catalog.config:DeliveryConfig.theme",
       "implementation_fingerprint": "256533d2b7b4cbc3",
@@ -1456,7 +1466,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.theme.id",
       "implementation": "furatena.catalog.config:DeliveryThemeConfig.id",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1468,7 +1478,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:delivery.theme.use",
       "implementation": "furatena.catalog.config:DeliveryThemeConfig.use",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1483,7 +1493,7 @@
         "docs/DCP.md",
         "docs/I18N.md"
       ],
-      "documentation_fingerprint": "b25f9fd731f51665",
+      "documentation_fingerprint": "98fcbb45f6291567",
       "id": "config_field:i18n",
       "implementation": "furatena.catalog.config:DocsConfig.i18n",
       "implementation_fingerprint": "c4c10877343f0f13",
@@ -1495,7 +1505,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.default_language",
       "implementation": "furatena.catalog.i18n:DocsI18nConfig.default_language",
       "implementation_fingerprint": "77b8c241fe20b177",
@@ -1507,7 +1517,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.fallback_to_default",
       "implementation": "furatena.catalog.i18n:DocsI18nConfig.fallback_to_default",
       "implementation_fingerprint": "90a34c381e6d42ce",
@@ -1519,7 +1529,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.languages",
       "implementation": "furatena.catalog.i18n:DocsI18nConfig.languages",
       "implementation_fingerprint": "66bc6eb7abd87747",
@@ -1531,7 +1541,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.languages[].code",
       "implementation": "furatena.catalog.i18n:DocsLanguage.code",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -1543,7 +1553,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.languages[].hreflang",
       "implementation": "furatena.catalog.i18n:DocsLanguage.hreflang",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -1555,7 +1565,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.languages[].name",
       "implementation": "furatena.catalog.i18n:DocsLanguage.name",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -1567,7 +1577,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.languages[].rtl",
       "implementation": "furatena.catalog.i18n:DocsLanguage.rtl",
       "implementation_fingerprint": "1d7bdc1dc94d72f1",
@@ -1579,7 +1589,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.languages[].weight",
       "implementation": "furatena.catalog.i18n:DocsLanguage.weight",
       "implementation_fingerprint": "c56872a9f26187e5",
@@ -1591,7 +1601,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:i18n.locale_content_dir",
       "implementation": "furatena.catalog.i18n:DocsI18nConfig.locale_content_dir",
       "implementation_fingerprint": "5031c4ac85c405f8",
@@ -1604,7 +1614,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/I18N.md"
       ],
-      "documentation_fingerprint": "5719d5e754f48919",
+      "documentation_fingerprint": "6ab5f661590f2545",
       "id": "config_field:i18n.strategy",
       "implementation": "furatena.catalog.i18n:DocsI18nConfig.strategy",
       "implementation_fingerprint": "39cc7f5d3e7068c8",
@@ -1675,7 +1685,7 @@
         "docs/TRUSTED_GATEWAY_IDENTITY.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "6e56f68f55cf226b",
+      "documentation_fingerprint": "09acba124773d3b9",
       "id": "config_field:identity",
       "implementation": "furatena.catalog.config:DocsConfig.identity",
       "implementation_fingerprint": "3cbae28e93fb3d02",
@@ -1688,7 +1698,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/TRUSTED_GATEWAY_IDENTITY.md"
       ],
-      "documentation_fingerprint": "4d26f833f6acc2d4",
+      "documentation_fingerprint": "58cc07eaad5433ed",
       "id": "config_field:identity.site",
       "implementation": "furatena.catalog.config:CatalogIdentityConfig.site",
       "implementation_fingerprint": "54185aa5802db92e",
@@ -1701,7 +1711,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/TRUSTED_GATEWAY_IDENTITY.md"
       ],
-      "documentation_fingerprint": "4d26f833f6acc2d4",
+      "documentation_fingerprint": "58cc07eaad5433ed",
       "id": "config_field:identity.tenant",
       "implementation": "furatena.catalog.config:CatalogIdentityConfig.tenant",
       "implementation_fingerprint": "54185aa5802db92e",
@@ -1714,7 +1724,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/TRUSTED_GATEWAY_IDENTITY.md"
       ],
-      "documentation_fingerprint": "4d26f833f6acc2d4",
+      "documentation_fingerprint": "58cc07eaad5433ed",
       "id": "config_field:identity.workspace",
       "implementation": "furatena.catalog.config:CatalogIdentityConfig.workspace",
       "implementation_fingerprint": "54185aa5802db92e",
@@ -1749,7 +1759,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/WAVE_E.md"
       ],
-      "documentation_fingerprint": "cb2574456d12adfb",
+      "documentation_fingerprint": "a0b7fe0f4348a2fd",
       "id": "config_field:inventories",
       "implementation": "furatena.catalog.config:DocsConfig.inventories_path",
       "implementation_fingerprint": "b612fafb1eb1f409",
@@ -1763,7 +1773,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/I18N.md"
       ],
-      "documentation_fingerprint": "80fb88662d486441",
+      "documentation_fingerprint": "55d605fa270c06c0",
       "id": "config_field:locales_dir",
       "implementation": "furatena.catalog.config:DocsConfig.locales_dir",
       "implementation_fingerprint": "b612fafb1eb1f409",
@@ -1829,7 +1839,7 @@
         "docs/VIEWS.md",
         "docs/WAVE_E.md"
       ],
-      "documentation_fingerprint": "903b710d1ce81406",
+      "documentation_fingerprint": "40709f117e3e728f",
       "id": "config_field:mounts",
       "implementation": "furatena.catalog.config:DocsConfig.mounts_path",
       "implementation_fingerprint": "b612fafb1eb1f409",
@@ -1841,7 +1851,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].access",
       "implementation": "furatena.catalog.registry:MountConfig.access",
       "implementation_fingerprint": "4bfcc4cf12ba2b22",
@@ -1853,7 +1863,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].access.admin_only",
       "implementation": "furatena.catalog.access:AccessPolicy.admin_only",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -1865,7 +1875,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].access.roles",
       "implementation": "furatena.catalog.access:AccessPolicy.roles",
       "implementation_fingerprint": "d20e14d1d812689a",
@@ -1877,7 +1887,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].access.teams",
       "implementation": "furatena.catalog.access:AccessPolicy.teams",
       "implementation_fingerprint": "b2874917e5d56a44",
@@ -1889,7 +1899,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].access.visibility",
       "implementation": "furatena.catalog.access:AccessPolicy.visibility",
       "implementation_fingerprint": "955aa759cc7f28fd",
@@ -1901,7 +1911,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].content_root",
       "implementation": "furatena.catalog.registry:MountConfig.content_root",
       "implementation_fingerprint": "90f562bcca1c8364",
@@ -1913,7 +1923,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].default",
       "implementation": "furatena.catalog.registry:MountConfig.default",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -1925,7 +1935,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions",
       "implementation": "furatena.catalog.registry:MountConfig.editions",
       "implementation_fingerprint": "ddc3c7c8df050644",
@@ -1937,7 +1947,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.aliases",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.aliases",
       "implementation_fingerprint": "ab43ac34cabe7bd6",
@@ -1949,7 +1959,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.count",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.count",
       "implementation_fingerprint": "c56872a9f26187e5",
@@ -1961,7 +1971,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.include_prereleases",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.include_prereleases",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -1973,7 +1983,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.overrides",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.overrides",
       "implementation_fingerprint": "ad51a6028c83fd27",
@@ -1985,7 +1995,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.overrides[].banner",
       "implementation": "furatena.catalog.sources.types:GitEditionOverride.banner",
       "implementation_fingerprint": "547bd288972c1773",
@@ -1997,7 +2007,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.overrides[].end_of_life",
       "implementation": "furatena.catalog.sources.types:GitEditionOverride.end_of_life",
       "implementation_fingerprint": "547bd288972c1773",
@@ -2009,7 +2019,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.overrides[].release_date",
       "implementation": "furatena.catalog.sources.types:GitEditionOverride.release_date",
       "implementation_fingerprint": "547bd288972c1773",
@@ -2021,7 +2031,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.overrides[].status",
       "implementation": "furatena.catalog.sources.types:GitEditionOverride.status",
       "implementation_fingerprint": "aa33cd205b6749c4",
@@ -2033,7 +2043,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.pattern",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.pattern",
       "implementation_fingerprint": "28479c18b688a20c",
@@ -2045,7 +2055,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.sort",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.sort",
       "implementation_fingerprint": "d27157cdbbf980ce",
@@ -2057,7 +2067,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.source",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.source",
       "implementation_fingerprint": "79aea20d19693c38",
@@ -2069,7 +2079,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].editions.strip_prefix",
       "implementation": "furatena.catalog.sources.types:GitEditionPolicy.strip_prefix",
       "implementation_fingerprint": "a3816cb8f9cefd39",
@@ -2081,7 +2091,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].id",
       "implementation": "furatena.catalog.registry:MountConfig.id",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2093,7 +2103,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].label",
       "implementation": "furatena.catalog.registry:MountConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2105,7 +2115,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source",
       "implementation": "furatena.catalog.registry:MountConfig.source",
       "implementation_fingerprint": "7fa551f573e461d6",
@@ -2117,7 +2127,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.default_format",
       "implementation": "furatena.catalog.sources.types:MountSourceConfig.default_format",
       "implementation_fingerprint": "8c22acba537d3038",
@@ -2129,7 +2139,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.extensions",
       "implementation": "furatena.catalog.sources.types:MountSourceConfig.extensions",
       "implementation_fingerprint": "e668337ffbb1c942",
@@ -2141,7 +2151,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.format_map",
       "implementation": "furatena.catalog.sources.types:MountSourceConfig.format_map",
       "implementation_fingerprint": "ee006646491e52fd",
@@ -2153,7 +2163,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.git",
       "implementation": "furatena.catalog.sources.types:MountSourceConfig.git",
       "implementation_fingerprint": "449367bdd766a843",
@@ -2165,7 +2175,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.git.path",
       "implementation": "furatena.catalog.sources.types:GitSourceConfig.path",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -2177,7 +2187,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.git.ref",
       "implementation": "furatena.catalog.sources.types:GitSourceConfig.ref",
       "implementation_fingerprint": "923a2a2a2c719be5",
@@ -2189,7 +2199,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.git.repo",
       "implementation": "furatena.catalog.sources.types:GitSourceConfig.repo",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2201,7 +2211,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.git.resolved_ref",
       "implementation": "furatena.catalog.sources.types:GitSourceConfig.resolved_ref",
       "implementation_fingerprint": "547bd288972c1773",
@@ -2213,7 +2223,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.git.source_url",
       "implementation": "furatena.catalog.sources.types:GitSourceConfig.source_url",
       "implementation_fingerprint": "547bd288972c1773",
@@ -2225,7 +2235,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.git.sync_root",
       "implementation": "furatena.catalog.sources.types:GitSourceConfig.sync_root",
       "implementation_fingerprint": "547bd288972c1773",
@@ -2237,7 +2247,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.index_files",
       "implementation": "furatena.catalog.sources.types:MountSourceConfig.index_files",
       "implementation_fingerprint": "bf6592ceb9dfea03",
@@ -2249,7 +2259,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].source.provider",
       "implementation": "furatena.catalog.sources.types:MountSourceConfig.provider",
       "implementation_fingerprint": "6fdaa3fb20b648ff",
@@ -2261,7 +2271,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:mounts[].url_prefix",
       "implementation": "furatena.catalog.registry:MountConfig.url_prefix",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -2298,7 +2308,7 @@
         "docs/VIEWS.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "365e07fce30cce75",
+      "documentation_fingerprint": "8bcef24627a71903",
       "id": "config_field:overrides",
       "implementation": "furatena.catalog.config:DocsConfig.overrides",
       "implementation_fingerprint": "0d222882a1edaeb1",
@@ -2318,6 +2328,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "content/furatena/docs/reference/glossary.md",
         "content/furatena/docs/reference/integrator-operations.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/APP-README.md",
         "docs/AUTHOR_MUTATION_THREAT_MODEL.md",
         "docs/CLI_CONTRACT.md",
@@ -2341,7 +2352,7 @@
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "4500b4ab7f546cf9",
+      "documentation_fingerprint": "e85fa325692a401f",
       "id": "config_field:presentation",
       "implementation": "furatena.catalog.config:DocsConfig.presentation",
       "implementation_fingerprint": "ed0128b8c9b32320",
@@ -2352,10 +2363,11 @@
       "coverage": "documented",
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md",
         "docs/PRESENTATION_PACKS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "30a10d62795e4cbc",
+      "documentation_fingerprint": "741251bd5aefbb66",
       "id": "config_field:presentation.layout",
       "implementation": "furatena.catalog.config:PresentationConfig.layout",
       "implementation_fingerprint": "547bd288972c1773",
@@ -2369,7 +2381,7 @@
         "docs/PRESENTATION_PACKS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "30a10d62795e4cbc",
+      "documentation_fingerprint": "f6736d388f6f74b1",
       "id": "config_field:presentation.overrides",
       "implementation": "furatena.catalog.config:PresentationConfig.overrides",
       "implementation_fingerprint": "3572ee762c92a66b",
@@ -2383,7 +2395,7 @@
         "docs/PRESENTATION_PACKS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "30a10d62795e4cbc",
+      "documentation_fingerprint": "f6736d388f6f74b1",
       "id": "config_field:presentation.skin",
       "implementation": "furatena.catalog.config:PresentationConfig.skin",
       "implementation_fingerprint": "547bd288972c1773",
@@ -2396,7 +2408,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "5a112bbbf3728f83",
+      "documentation_fingerprint": "542ebc2c7d91ef04",
       "id": "config_field:presentation.trusted_capabilities",
       "implementation": "furatena.catalog.config:PresentationConfig.trusted_capabilities",
       "implementation_fingerprint": "b2874917e5d56a44",
@@ -2430,7 +2442,7 @@
         "docs/PUBLICATION_WORKFLOW_SERVICE.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "d7fac8360599a976",
+      "documentation_fingerprint": "31a824bc6eb248cf",
       "id": "config_field:profiles",
       "implementation": "furatena.catalog.config:DocsConfig.profiles",
       "implementation_fingerprint": "f049a82486b17917",
@@ -2442,7 +2454,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].extends",
       "implementation": "furatena.catalog.content_profiles:parse_profiles",
       "implementation_fingerprint": "1b272108ccf8d4bc",
@@ -2454,7 +2466,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].sections",
       "implementation": "furatena.catalog.content_profiles:ContentProfile.sections",
       "implementation_fingerprint": "0cd56d51b8db6372",
@@ -2466,7 +2478,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].sections[].aliases",
       "implementation": "furatena.catalog.content_profiles:SectionRule.aliases",
       "implementation_fingerprint": "3572ee762c92a66b",
@@ -2478,7 +2490,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].sections[].repeatable",
       "implementation": "furatena.catalog.content_profiles:SectionRule.repeatable",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -2490,7 +2502,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].sections[].required",
       "implementation": "furatena.catalog.content_profiles:SectionRule.required",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -2502,7 +2514,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].sections[].role",
       "implementation": "furatena.catalog.content_profiles:SectionRule.role",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2514,7 +2526,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].sections[].title",
       "implementation": "furatena.catalog.content_profiles:SectionRule.title",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -2526,7 +2538,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:profiles[].severity",
       "implementation": "furatena.catalog.content_profiles:ContentProfile.severity",
       "implementation_fingerprint": "ccd2a15ca96a7773",
@@ -2547,7 +2559,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/WAVE_E.md"
       ],
-      "documentation_fingerprint": "4a96eff19c9c70e6",
+      "documentation_fingerprint": "28772c11e3a0c812",
       "id": "config_field:rewrites",
       "implementation": "furatena.catalog.config:DocsConfig.rewrites_path",
       "implementation_fingerprint": "b612fafb1eb1f409",
@@ -2560,7 +2572,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/BRAND_AND_STANDARDS.md"
       ],
-      "documentation_fingerprint": "5da2d4474db04774",
+      "documentation_fingerprint": "817e790a01725784",
       "id": "config_field:settings_review",
       "implementation": "furatena.catalog.config:DocsConfig.settings_review",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -2587,6 +2599,7 @@
         "content/furatena/docs/reference/glossary.md",
         "content/furatena/docs/theming/branding.md",
         "content/furatena/docs/theming/customization-cli.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/docs/theming/views-overrides.md",
         "content/furatena/proof/pdf-stress.md",
         "content/furatena/start/_index.md",
@@ -2611,7 +2624,7 @@
         "docs/THEMING.md",
         "docs/VIEWS.md"
       ],
-      "documentation_fingerprint": "7aa4fadc0dbe6520",
+      "documentation_fingerprint": "502cd0464ef68be9",
       "id": "config_field:shell",
       "implementation": "furatena.catalog.config:DocsConfig.shell",
       "implementation_fingerprint": "d30805fd9f81f1db",
@@ -2657,6 +2670,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/branding.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/enterprise/_index.md",
         "content/furatena/platform/_index.md",
         "content/furatena/platform/governed-pr-previews.md",
@@ -2713,10 +2727,10 @@
         "docs/audit/graphify-baseline.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "a0d5df98481d7b6f",
+      "documentation_fingerprint": "8d90d4839479d0be",
       "id": "config_field:site",
       "implementation": "furatena.catalog.config:DocsConfig.site",
-      "implementation_fingerprint": "e98accca974c4563",
+      "implementation_fingerprint": "5198074b279f623b",
       "kind": "config_field",
       "name": "site"
     },
@@ -2725,7 +2739,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.description",
       "implementation": "furatena.catalog.config:SiteConfig.description",
       "implementation_fingerprint": "cf543483349c065b",
@@ -2737,12 +2751,14 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md",
         "content/furatena/docs/theming/branding.md",
-        "docs/CLI_CONTRACT.md"
+        "content/furatena/docs/theming/homepages.md",
+        "docs/CLI_CONTRACT.md",
+        "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "b90826dfd62fa050",
+      "documentation_fingerprint": "2ff3cc66b8b00b2a",
       "id": "config_field:site.home",
       "implementation": "furatena.catalog.config:SiteConfig.home",
-      "implementation_fingerprint": "5e21bfe75ad7cf1f",
+      "implementation_fingerprint": "64a3f439a7282477",
       "kind": "config_field",
       "name": "site.home"
     },
@@ -2751,7 +2767,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.aria_label",
       "implementation": "furatena.catalog.config:SiteHomeConfig.aria_label",
       "implementation_fingerprint": "35069b4116f654a1",
@@ -2763,7 +2779,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.brand",
       "implementation": "furatena.catalog.config:SiteHomeConfig.brand",
       "implementation_fingerprint": "95e2daa4ec332e33",
@@ -2775,7 +2791,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.brand.body",
       "implementation": "furatena.catalog.config:SiteHomeBrandConfig.body",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2787,7 +2803,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.brand.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeBrandConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2799,7 +2815,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.brand.title",
       "implementation": "furatena.catalog.config:SiteHomeBrandConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2811,7 +2827,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta",
       "implementation": "furatena.catalog.config:SiteHomeConfig.cta",
       "implementation_fingerprint": "2e259f79540652b0",
@@ -2823,7 +2839,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta.body",
       "implementation": "furatena.catalog.config:SiteHomeCtaBandConfig.body",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2835,7 +2851,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta.secondary",
       "implementation": "furatena.catalog.config:SiteHomeCtaBandConfig.secondary",
       "implementation_fingerprint": "6ba4a113a77306d4",
@@ -2847,7 +2863,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta.secondary.href",
       "implementation": "furatena.catalog.config:SiteCtaConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2859,7 +2875,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta.secondary.label",
       "implementation": "furatena.catalog.config:SiteCtaConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2871,7 +2887,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta.title",
       "implementation": "furatena.catalog.config:SiteHomeCtaBandConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2883,7 +2899,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta_primary",
       "implementation": "furatena.catalog.config:SiteHomeConfig.cta_primary",
       "implementation_fingerprint": "8092081982d44ffa",
@@ -2895,7 +2911,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta_primary.href",
       "implementation": "furatena.catalog.config:SiteCtaConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2907,7 +2923,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta_primary.label",
       "implementation": "furatena.catalog.config:SiteCtaConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2919,7 +2935,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta_secondary",
       "implementation": "furatena.catalog.config:SiteHomeConfig.cta_secondary",
       "implementation_fingerprint": "74839e854a7005e7",
@@ -2931,7 +2947,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta_secondary.href",
       "implementation": "furatena.catalog.config:SiteCtaConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2943,7 +2959,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.cta_secondary.label",
       "implementation": "furatena.catalog.config:SiteCtaConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2955,7 +2971,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments",
       "implementation": "furatena.catalog.config:SiteHomeConfig.deployments",
       "implementation_fingerprint": "b0f6ea64a19b6b5c",
@@ -2967,7 +2983,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentsConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -2979,7 +2995,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.future",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentsConfig.future",
       "implementation_fingerprint": "8028baaf22e6ab3f",
@@ -2991,7 +3007,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.future.items",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentFutureConfig.items",
       "implementation_fingerprint": "f9f0c7bc2ba87b15",
@@ -3003,7 +3019,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.future.label",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentFutureConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3015,7 +3031,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.options",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentsConfig.options",
       "implementation_fingerprint": "9bdf7b16309455be",
@@ -3027,7 +3043,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.options[].body",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentOptionConfig.body",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3039,7 +3055,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.options[].label",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentOptionConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3051,7 +3067,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.options[].title",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentOptionConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3063,7 +3079,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.subtitle",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentsConfig.subtitle",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3075,7 +3091,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.deployments.title",
       "implementation": "furatena.catalog.config:SiteHomeDeploymentsConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3087,7 +3103,44 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
+      "id": "config_field:site.home.example",
+      "implementation": "furatena.catalog.config:SiteHomeConfig.example",
+      "implementation_fingerprint": "cbed0dd0bb4851ea",
+      "kind": "config_field",
+      "name": "site.home.example"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md"
+      ],
+      "documentation_fingerprint": "3e33fe769bf49f00",
+      "id": "config_field:site.home.example[].code",
+      "implementation": "furatena.catalog.homepage:Sample.code",
+      "implementation_fingerprint": "568caff3f98b24ee",
+      "kind": "config_field",
+      "name": "site.home.example[].code"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md"
+      ],
+      "documentation_fingerprint": "3e33fe769bf49f00",
+      "id": "config_field:site.home.example[].label",
+      "implementation": "furatena.catalog.homepage:Sample.label",
+      "implementation_fingerprint": "568caff3f98b24ee",
+      "kind": "config_field",
+      "name": "site.home.example[].label"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md"
+      ],
+      "documentation_fingerprint": "c34108615d1453f3",
       "id": "config_field:site.home.explore",
       "implementation": "furatena.catalog.config:SiteHomeConfig.explore",
       "implementation_fingerprint": "a1a3b7d8b06cb529",
@@ -3097,9 +3150,10 @@
     {
       "coverage": "documented",
       "documentation": [
-        "content/furatena/docs/reference/generated-cli-config.md"
+        "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "c34108615d1453f3",
       "id": "config_field:site.home.explore.links",
       "implementation": "furatena.catalog.config:SiteHomeExploreConfig.links",
       "implementation_fingerprint": "d19563d41ecffd61",
@@ -3111,7 +3165,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.explore.links[].href",
       "implementation": "furatena.catalog.config:SiteCtaConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3123,7 +3177,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.explore.links[].label",
       "implementation": "furatena.catalog.config:SiteCtaConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3135,7 +3189,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.explore.title",
       "implementation": "furatena.catalog.config:SiteHomeExploreConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3147,7 +3201,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.exports",
       "implementation": "furatena.catalog.config:SiteHomeConfig.exports",
       "implementation_fingerprint": "92e264440c85d6a6",
@@ -3159,7 +3213,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.exports.action",
       "implementation": "furatena.catalog.config:SiteHomeExportsConfig.action",
       "implementation_fingerprint": "6ba4a113a77306d4",
@@ -3171,7 +3225,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.exports.action.href",
       "implementation": "furatena.catalog.config:SiteCtaConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3183,7 +3237,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.exports.action.label",
       "implementation": "furatena.catalog.config:SiteCtaConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3195,7 +3249,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.exports.subtitle",
       "implementation": "furatena.catalog.config:SiteHomeExportsConfig.subtitle",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3207,7 +3261,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.exports.title",
       "implementation": "furatena.catalog.config:SiteHomeExportsConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3219,7 +3273,55 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
+      "id": "config_field:site.home.hero",
+      "implementation": "furatena.catalog.config:SiteHomeConfig.hero",
+      "implementation_fingerprint": "03ac475baf26ecc8",
+      "kind": "config_field",
+      "name": "site.home.hero"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md"
+      ],
+      "documentation_fingerprint": "3e33fe769bf49f00",
+      "id": "config_field:site.home.hero.description",
+      "implementation": "furatena.catalog.homepage:HomeHero.description",
+      "implementation_fingerprint": "b040197f1dbd7023",
+      "kind": "config_field",
+      "name": "site.home.hero.description"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md"
+      ],
+      "documentation_fingerprint": "3e33fe769bf49f00",
+      "id": "config_field:site.home.hero.emphasis",
+      "implementation": "furatena.catalog.homepage:HomeHero.emphasis",
+      "implementation_fingerprint": "b040197f1dbd7023",
+      "kind": "config_field",
+      "name": "site.home.hero.emphasis"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md"
+      ],
+      "documentation_fingerprint": "3e33fe769bf49f00",
+      "id": "config_field:site.home.hero.title",
+      "implementation": "furatena.catalog.homepage:HomeHero.title",
+      "implementation_fingerprint": "b040197f1dbd7023",
+      "kind": "config_field",
+      "name": "site.home.hero.title"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md"
+      ],
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.hero_points",
       "implementation": "furatena.catalog.config:SiteHomeConfig.hero_points",
       "implementation_fingerprint": "3572ee762c92a66b",
@@ -3231,7 +3333,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas",
       "implementation": "furatena.catalog.config:SiteHomeConfig.ideas",
       "implementation_fingerprint": "5316958ef7f3a58f",
@@ -3243,7 +3345,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeIdeasConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3255,7 +3357,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features",
       "implementation": "furatena.catalog.config:SiteHomeIdeasConfig.features",
       "implementation_fingerprint": "a188c154f51fc927",
@@ -3267,7 +3369,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].action",
       "implementation": "furatena.catalog.config:SiteHomeFeatureConfig.action",
       "implementation_fingerprint": "b25f6a6de5a9d327",
@@ -3279,7 +3381,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].action.href",
       "implementation": "furatena.catalog.config:SiteCtaConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3291,7 +3393,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].action.label",
       "implementation": "furatena.catalog.config:SiteCtaConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3303,7 +3405,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].body",
       "implementation": "furatena.catalog.config:SiteHomeFeatureConfig.body",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3315,7 +3417,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].code",
       "implementation": "furatena.catalog.config:SiteHomeFeatureConfig.code",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3327,7 +3429,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeFeatureConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3339,7 +3441,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].reverse",
       "implementation": "furatena.catalog.config:SiteHomeFeatureConfig.reverse",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -3351,7 +3453,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.features[].title",
       "implementation": "furatena.catalog.config:SiteHomeFeatureConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3363,7 +3465,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.subtitle",
       "implementation": "furatena.catalog.config:SiteHomeIdeasConfig.subtitle",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3375,7 +3477,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.ideas.title",
       "implementation": "furatena.catalog.config:SiteHomeIdeasConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3385,9 +3487,23 @@
     {
       "coverage": "documented",
       "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md",
+        "docs/PRESENTATION_PACKS.md"
+      ],
+      "documentation_fingerprint": "63b08d6d56bbb015",
+      "id": "config_field:site.home.layout",
+      "implementation": "furatena.catalog.config:SiteHomeConfig.layout",
+      "implementation_fingerprint": "3758e55551088daa",
+      "kind": "config_field",
+      "name": "site.home.layout"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics",
       "implementation": "furatena.catalog.config:SiteHomeConfig.metrics",
       "implementation_fingerprint": "c570e8cbf859c20a",
@@ -3399,7 +3515,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics[].hint",
       "implementation": "furatena.catalog.config:SiteMetricConfig.hint",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3411,7 +3527,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics[].label",
       "implementation": "furatena.catalog.config:SiteMetricConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3423,7 +3539,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics[].value",
       "implementation": "furatena.catalog.config:SiteMetricConfig.value",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3435,7 +3551,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics_head",
       "implementation": "furatena.catalog.config:SiteHomeConfig.metrics_head",
       "implementation_fingerprint": "a4ad846af29edf57",
@@ -3447,7 +3563,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics_head.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeMetricsHeadConfig.eyebrow",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -3459,7 +3575,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics_head.subtitle",
       "implementation": "furatena.catalog.config:SiteHomeMetricsHeadConfig.subtitle",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -3471,7 +3587,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.metrics_head.title",
       "implementation": "furatena.catalog.config:SiteHomeMetricsHeadConfig.title",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -3483,7 +3599,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline",
       "implementation": "furatena.catalog.config:SiteHomeConfig.pipeline",
       "implementation_fingerprint": "89de012f83a399ae",
@@ -3495,7 +3611,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.current_step",
       "implementation": "furatena.catalog.config:SiteHomePipelineConfig.current_step",
       "implementation_fingerprint": "717a34c71a576651",
@@ -3507,7 +3623,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomePipelineConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3519,7 +3635,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.modes",
       "implementation": "furatena.catalog.config:SiteHomePipelineConfig.modes",
       "implementation_fingerprint": "2ad95111421cb1e8",
@@ -3531,7 +3647,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.modes[].body",
       "implementation": "furatena.catalog.config:SiteHomeModeConfig.body",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3543,7 +3659,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.modes[].subtitle",
       "implementation": "furatena.catalog.config:SiteHomeModeConfig.subtitle",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3555,7 +3671,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.modes[].title",
       "implementation": "furatena.catalog.config:SiteHomeModeConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3567,7 +3683,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.modes[].variant",
       "implementation": "furatena.catalog.config:SiteHomeModeConfig.variant",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -3579,7 +3695,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.steps",
       "implementation": "furatena.catalog.config:SiteHomePipelineConfig.steps",
       "implementation_fingerprint": "7f082afc1aa158c6",
@@ -3591,7 +3707,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.steps[].id",
       "implementation": "furatena.catalog.config:SiteHomePipelineStepConfig.id",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3603,7 +3719,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.steps[].label",
       "implementation": "furatena.catalog.config:SiteHomePipelineStepConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3615,7 +3731,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.subtitle",
       "implementation": "furatena.catalog.config:SiteHomePipelineConfig.subtitle",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3627,7 +3743,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.pipeline.title",
       "implementation": "furatena.catalog.config:SiteHomePipelineConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3639,7 +3755,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.quick_start",
       "implementation": "furatena.catalog.config:SiteHomeConfig.quick_start",
       "implementation_fingerprint": "49a0de391f8eb8a6",
@@ -3651,7 +3767,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.quick_start.caption",
       "implementation": "furatena.catalog.config:SiteHomeQuickStartConfig.caption",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3663,7 +3779,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.quick_start.commands",
       "implementation": "furatena.catalog.config:SiteHomeQuickStartConfig.commands",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3675,7 +3791,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.quick_start.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeQuickStartConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3687,7 +3803,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.quick_start.title",
       "implementation": "furatena.catalog.config:SiteHomeQuickStartConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3697,9 +3813,22 @@
     {
       "coverage": "documented",
       "documentation": [
+        "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/homepages.md"
+      ],
+      "documentation_fingerprint": "c34108615d1453f3",
+      "id": "config_field:site.home.search",
+      "implementation": "furatena.catalog.config:SiteHomeConfig.search",
+      "implementation_fingerprint": "90a34c381e6d42ce",
+      "kind": "config_field",
+      "name": "site.home.search"
+    },
+    {
+      "coverage": "documented",
+      "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources",
       "implementation": "furatena.catalog.config:SiteHomeConfig.sources",
       "implementation_fingerprint": "78e0f0caea2d0f3b",
@@ -3711,7 +3840,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeSourcesConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3723,7 +3852,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.formats",
       "implementation": "furatena.catalog.config:SiteHomeSourcesConfig.formats",
       "implementation_fingerprint": "944fe604e333dc27",
@@ -3735,7 +3864,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.formats[].body",
       "implementation": "furatena.catalog.config:SiteHomeSourceFormatConfig.body",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3747,7 +3876,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.formats[].detail",
       "implementation": "furatena.catalog.config:SiteHomeSourceFormatConfig.detail",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3759,7 +3888,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.formats[].label",
       "implementation": "furatena.catalog.config:SiteHomeSourceFormatConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3771,7 +3900,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.note",
       "implementation": "furatena.catalog.config:SiteHomeSourcesConfig.note",
       "implementation_fingerprint": "b040197f1dbd7023",
@@ -3783,7 +3912,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.subtitle",
       "implementation": "furatena.catalog.config:SiteHomeSourcesConfig.subtitle",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3795,7 +3924,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.sources.title",
       "implementation": "furatena.catalog.config:SiteHomeSourcesConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3807,7 +3936,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack",
       "implementation": "furatena.catalog.config:SiteHomeConfig.stack",
       "implementation_fingerprint": "6fffb198198719d9",
@@ -3819,7 +3948,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeStackConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3831,7 +3960,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.footer",
       "implementation": "furatena.catalog.config:SiteHomeStackConfig.footer",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3843,7 +3972,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.intro",
       "implementation": "furatena.catalog.config:SiteHomeStackConfig.intro",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3855,7 +3984,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.rows",
       "implementation": "furatena.catalog.config:SiteHomeStackConfig.rows",
       "implementation_fingerprint": "6b93fbe55f49ace3",
@@ -3867,7 +3996,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.rows[].description",
       "implementation": "furatena.catalog.config:SiteHomeStackRowConfig.description",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3879,7 +4008,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.rows[].here",
       "implementation": "furatena.catalog.config:SiteHomeStackRowConfig.here",
       "implementation_fingerprint": "60217e474ad3cb9a",
@@ -3891,7 +4020,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.rows[].href",
       "implementation": "furatena.catalog.config:SiteHomeStackRowConfig.href",
       "implementation_fingerprint": "547bd288972c1773",
@@ -3903,7 +4032,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.rows[].mark",
       "implementation": "furatena.catalog.config:SiteHomeStackRowConfig.mark",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3915,7 +4044,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.rows[].name",
       "implementation": "furatena.catalog.config:SiteHomeStackRowConfig.name",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3927,7 +4056,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.stack.title",
       "implementation": "furatena.catalog.config:SiteHomeStackConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -3939,7 +4068,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual",
       "implementation": "furatena.catalog.config:SiteHomeConfig.visual",
       "implementation_fingerprint": "ff8b46436d390e67",
@@ -3951,7 +4080,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.aria_label",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.aria_label",
       "implementation_fingerprint": "a187903bd54a3121",
@@ -3963,7 +4092,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.cta_href",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.cta_href",
       "implementation_fingerprint": "848df39a9ff7f267",
@@ -3975,7 +4104,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.cta_label",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.cta_label",
       "implementation_fingerprint": "807f3040fbf9420f",
@@ -3987,7 +4116,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.description",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.description",
       "implementation_fingerprint": "fdd3e8e69fabba67",
@@ -3999,7 +4128,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.eyebrow",
       "implementation_fingerprint": "2e136a62b9e06ad9",
@@ -4011,7 +4140,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.feature_body",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.feature_body",
       "implementation_fingerprint": "6d6c710981d7c6d2",
@@ -4023,7 +4152,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.feature_title",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.feature_title",
       "implementation_fingerprint": "2c794343d0b265f5",
@@ -4035,7 +4164,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.proof_tags",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.proof_tags",
       "implementation_fingerprint": "fb667eea1de1ae06",
@@ -4047,7 +4176,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.visual.title",
       "implementation": "furatena.catalog.config:SiteHomeVisualConfig.title",
       "implementation_fingerprint": "61fd9333e607393e",
@@ -4059,7 +4188,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows",
       "implementation": "furatena.catalog.config:SiteHomeConfig.workflows",
       "implementation_fingerprint": "b1cc96064b769400",
@@ -4071,7 +4200,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows.eyebrow",
       "implementation": "furatena.catalog.config:SiteHomeWorkflowsConfig.eyebrow",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4083,7 +4212,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows.items",
       "implementation": "furatena.catalog.config:SiteHomeWorkflowsConfig.items",
       "implementation_fingerprint": "2c7c5ce0e4b2d8ce",
@@ -4095,7 +4224,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows.items[].link",
       "implementation": "furatena.catalog.config:SiteHomeWorkflowItemConfig.link",
       "implementation_fingerprint": "0362cfe5d592bdc7",
@@ -4107,7 +4236,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows.items[].link.href",
       "implementation": "furatena.catalog.config:SiteHomeWorkflowLinkConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4119,7 +4248,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows.items[].link.label",
       "implementation": "furatena.catalog.config:SiteHomeWorkflowLinkConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4131,7 +4260,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows.items[].text",
       "implementation": "furatena.catalog.config:SiteHomeWorkflowItemConfig.text",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4143,7 +4272,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.home.workflows.title",
       "implementation": "furatena.catalog.config:SiteHomeWorkflowsConfig.title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4155,7 +4284,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.mark",
       "implementation": "furatena.catalog.config:SiteConfig.mark",
       "implementation_fingerprint": "c3cf3c323b362a16",
@@ -4170,7 +4299,7 @@
         "content/furatena/docs/theming/branding.md",
         "docs/ROADMAP_HISTORY.md"
       ],
-      "documentation_fingerprint": "c7a66f5a61ebbf40",
+      "documentation_fingerprint": "fdf47b4cea12f9bf",
       "id": "config_field:site.name",
       "implementation": "furatena.catalog.config:SiteConfig.name",
       "implementation_fingerprint": "67dc747cf0a9c7bc",
@@ -4185,7 +4314,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "95fdae00a21e3ec2",
+      "documentation_fingerprint": "e1c9cbeccc04f75c",
       "id": "config_field:site.navigation",
       "implementation": "furatena.catalog.config:SiteConfig.navigation",
       "implementation_fingerprint": "22776d93d9b33a11",
@@ -4197,7 +4326,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop",
       "implementation": "furatena.catalog.config:SiteNavigationConfig.develop",
       "implementation_fingerprint": "ff1a528437ad15fd",
@@ -4209,7 +4338,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.dropdown_href",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.dropdown_href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4221,7 +4350,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.links",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.links",
       "implementation_fingerprint": "d98f41ad2d2d32f5",
@@ -4233,7 +4362,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.links[].blurb",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.blurb",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4245,7 +4374,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.links[].href",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4257,7 +4386,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.links[].icon",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.icon",
       "implementation_fingerprint": "a143f335960acab0",
@@ -4269,7 +4398,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.links[].label",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4281,7 +4410,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.menu_label",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.menu_label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4293,7 +4422,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.overview_blurb",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_blurb",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4305,7 +4434,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.overview_href",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4317,7 +4446,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.overview_kicker",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_kicker",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4329,7 +4458,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.develop.overview_title",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4341,7 +4470,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation",
       "implementation": "furatena.catalog.config:SiteNavigationConfig.documentation",
       "implementation_fingerprint": "ff1a528437ad15fd",
@@ -4353,7 +4482,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.dropdown_href",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.dropdown_href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4365,7 +4494,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.links",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.links",
       "implementation_fingerprint": "d98f41ad2d2d32f5",
@@ -4377,7 +4506,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.links[].blurb",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.blurb",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4389,7 +4518,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.links[].href",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4401,7 +4530,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.links[].icon",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.icon",
       "implementation_fingerprint": "a143f335960acab0",
@@ -4413,7 +4542,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.links[].label",
       "implementation": "furatena.catalog.config:SiteNavLinkConfig.label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4425,7 +4554,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.menu_label",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.menu_label",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4437,7 +4566,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.overview_blurb",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_blurb",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4449,7 +4578,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.overview_href",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_href",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4461,7 +4590,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.overview_kicker",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_kicker",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4473,7 +4602,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.navigation.documentation.overview_title",
       "implementation": "furatena.catalog.config:SiteNavSectionConfig.overview_title",
       "implementation_fingerprint": "568caff3f98b24ee",
@@ -4485,7 +4614,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:site.tagline",
       "implementation": "furatena.catalog.config:SiteConfig.tagline",
       "implementation_fingerprint": "230a833115beaabc",
@@ -4502,7 +4631,7 @@
         "docs/RBAC.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "e5439e61acaf39e3",
+      "documentation_fingerprint": "4fc8dab3e35e631a",
       "id": "config_field:standards",
       "implementation": "furatena.catalog.config:DocsConfig.standards_path",
       "implementation_fingerprint": "b612fafb1eb1f409",
@@ -4541,6 +4670,7 @@
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/branding.md",
         "content/furatena/docs/theming/customization-cli.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/docs/theming/tokens-and-skin.md",
         "content/furatena/docs/theming/views-overrides.md",
         "content/furatena/proof/pdf-stress.md",
@@ -4570,7 +4700,7 @@
         "docs/audit/graphify-tech-debt.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "7a2be367555d0f94",
+      "documentation_fingerprint": "9cec0383fd7e19bb",
       "id": "config_field:theme",
       "implementation": "furatena.catalog.config:DocsConfig.theme",
       "implementation_fingerprint": "6a20bf5aac4f463d",
@@ -4584,7 +4714,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "305c631bc3eba29c",
+      "documentation_fingerprint": "723550021ebb44ad",
       "id": "config_field:theme.effects",
       "implementation": "furatena.catalog.config:ThemeConfig.effects",
       "implementation_fingerprint": "dc90785e1d4470d1",
@@ -4596,7 +4726,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.effects.cards",
       "implementation": "furatena.catalog.config:ThemeEffectsConfig.cards",
       "implementation_fingerprint": "3056cdfe35e262cc",
@@ -4609,7 +4739,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "eb995941f3d6b8da",
+      "documentation_fingerprint": "56aa1cf428172324",
       "id": "config_field:theme.effects.code",
       "implementation": "furatena.catalog.config:ThemeEffectsConfig.code",
       "implementation_fingerprint": "3056cdfe35e262cc",
@@ -4621,7 +4751,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.effects.hero",
       "implementation": "furatena.catalog.config:ThemeEffectsConfig.hero",
       "implementation_fingerprint": "5d318c00719b7065",
@@ -4633,7 +4763,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.fonts",
       "implementation": "furatena.catalog.config:ThemeConfig.fonts",
       "implementation_fingerprint": "677d75ebe2356ce6",
@@ -4645,7 +4775,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.fonts.display",
       "implementation": "furatena.catalog.config:ThemeFontsConfig.display",
       "implementation_fingerprint": "09d540e199059ec6",
@@ -4657,7 +4787,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.fonts.sans",
       "implementation": "furatena.catalog.config:ThemeFontsConfig.sans",
       "implementation_fingerprint": "09d540e199059ec6",
@@ -4677,7 +4807,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "e6b775667474678b",
+      "documentation_fingerprint": "8ca8dc82b1940b0a",
       "id": "config_field:theme.id",
       "implementation": "furatena.catalog.config:ThemeConfig.id",
       "implementation_fingerprint": "9126716c1d15d0f2",
@@ -4689,7 +4819,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.measure",
       "implementation": "furatena.catalog.config:ThemeConfig.measure",
       "implementation_fingerprint": "684455849878748a",
@@ -4701,7 +4831,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.measure.container",
       "implementation": "furatena.catalog.config:ThemeMeasureConfig.container",
       "implementation_fingerprint": "73ff234f5eb56c52",
@@ -4713,7 +4843,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.measure.docs",
       "implementation": "furatena.catalog.config:ThemeMeasureConfig.docs",
       "implementation_fingerprint": "a349d8cd50dcd339",
@@ -4725,7 +4855,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.measure.prose",
       "implementation": "furatena.catalog.config:ThemeMeasureConfig.prose",
       "implementation_fingerprint": "a349d8cd50dcd339",
@@ -4737,7 +4867,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.measure.reading",
       "implementation": "furatena.catalog.config:ThemeMeasureConfig.reading",
       "implementation_fingerprint": "ec9db49c6bd8e42c",
@@ -4749,7 +4879,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.overrides",
       "implementation": "furatena.catalog.config:ThemeConfig.overrides",
       "implementation_fingerprint": "cadf9839f1e73dce",
@@ -4761,7 +4891,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.overrides.directives",
       "implementation": "furatena.catalog.config:ThemeOverridesConfig.directives",
       "implementation_fingerprint": "547bd288972c1773",
@@ -4773,7 +4903,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.overrides.fonts",
       "implementation": "furatena.catalog.config:ThemeOverridesConfig.fonts",
       "implementation_fingerprint": "547bd288972c1773",
@@ -4785,7 +4915,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.overrides.js",
       "implementation": "furatena.catalog.config:ThemeOverridesConfig.js",
       "implementation_fingerprint": "547bd288972c1773",
@@ -4797,7 +4927,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.overrides.styles",
       "implementation": "furatena.catalog.config:ThemeOverridesConfig.styles",
       "implementation_fingerprint": "547bd288972c1773",
@@ -4809,7 +4939,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.overrides.templates",
       "implementation": "furatena.catalog.config:ThemeOverridesConfig.templates",
       "implementation_fingerprint": "547bd288972c1773",
@@ -4821,7 +4951,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.overrides.tokens",
       "implementation": "furatena.catalog.config:ThemeOverridesConfig.tokens",
       "implementation_fingerprint": "547bd288972c1773",
@@ -4833,7 +4963,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.styles",
       "implementation": "furatena.catalog.config:ThemeConfig.styles",
       "implementation_fingerprint": "5971fc1b7d070f54",
@@ -4847,7 +4977,7 @@
         "content/furatena/docs/theming/views-overrides.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "0c19c7a839a7c086",
+      "documentation_fingerprint": "3c2070055200245a",
       "id": "config_field:theme.templates",
       "implementation": "furatena.catalog.config:ThemeConfig.templates",
       "implementation_fingerprint": "036b433e0bd88039",
@@ -4859,7 +4989,7 @@
       "documentation": [
         "content/furatena/docs/reference/generated-cli-config.md"
       ],
-      "documentation_fingerprint": "87eb3b707135af3c",
+      "documentation_fingerprint": "3e33fe769bf49f00",
       "id": "config_field:theme.tokens",
       "implementation": "furatena.catalog.config:ThemeConfig.tokens",
       "implementation_fingerprint": "974d8d9ea3fedee2",
@@ -4879,7 +5009,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "bc5d9df2128c38f1",
+      "documentation_fingerprint": "9eb72e473bc8337b",
       "id": "config_field:theme.use",
       "implementation": "furatena.catalog.config:ThemeConfig.use",
       "implementation_fingerprint": "547bd288972c1773",
@@ -4914,6 +5044,7 @@
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/branding.md",
         "content/furatena/docs/theming/customization-cli.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/docs/theming/tokens-and-skin.md",
         "content/furatena/docs/theming/views-overrides.md",
         "content/furatena/platform/_index.md",
@@ -4944,7 +5075,7 @@
         "docs/VIEWS.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "1af8884fabf4f480",
+      "documentation_fingerprint": "df1bcc835c2a51cf",
       "id": "config_field:views",
       "implementation": "furatena.catalog.config:DocsConfig.views",
       "implementation_fingerprint": "0d222882a1edaeb1",
@@ -5046,7 +5177,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.access",
       "implementation": "furatena/catalog/exceptions.py:63",
       "implementation_fingerprint": "e2b853bb92c008a6",
@@ -5059,7 +5190,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.access_denied",
       "implementation": "furatena/catalog/exceptions.py:67",
       "implementation_fingerprint": "11a047febd0089c5",
@@ -5377,7 +5508,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.catalog",
       "implementation": "furatena/catalog/exceptions.py:12",
       "implementation_fingerprint": "ec3aef218ab2b995",
@@ -5390,7 +5521,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.catalog_load",
       "implementation": "furatena/catalog/exceptions.py:71",
       "implementation_fingerprint": "08d5165dd3a8b4b4",
@@ -5415,7 +5546,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.config",
       "implementation": "furatena/catalog/exceptions.py:49",
       "implementation_fingerprint": "fca8a24b2174e36e",
@@ -5430,7 +5561,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/RAILWAY.md"
       ],
-      "documentation_fingerprint": "139468954ab99bc8",
+      "documentation_fingerprint": "ad526b48662d1f26",
       "id": "diagnostic:fura.content",
       "implementation": "furatena/cli/authoring.py:1206,furatena/cli/commands/check.py:108",
       "implementation_fingerprint": "b46e03594cbc73c9",
@@ -5456,7 +5587,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.content_parse",
       "implementation": "furatena/catalog/exceptions.py:59",
       "implementation_fingerprint": "8d9e64fb8cb60821",
@@ -5508,7 +5639,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "a60a9e70fb306793",
+      "documentation_fingerprint": "75ba3c4bc47f172b",
       "id": "diagnostic:fura.docs_reference.drift",
       "implementation": "furatena/cli/commands/docs_reference.py:33",
       "implementation_fingerprint": "03751b048afbdaba",
@@ -5546,7 +5677,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.export",
       "implementation": "furatena/catalog/exceptions.py:76",
       "implementation_fingerprint": "c594bca78113f342",
@@ -5706,7 +5837,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "e8f9ec5ce474ade0",
+      "documentation_fingerprint": "e9aa8232af2f1a58",
       "id": "diagnostic:fura.migration.remediation.manual",
       "implementation": "furatena/cli/commands/migrate.py:74",
       "implementation_fingerprint": "b57ae5ace87f0aad",
@@ -5755,9 +5886,9 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.conformance",
-      "implementation": "furatena/cli/commands/theme.py:331,furatena/cli/commands/theme.py:364",
+      "implementation": "furatena/cli/commands/theme.py:375,furatena/cli/commands/theme.py:408",
       "implementation_fingerprint": "966228dcf12d3987",
       "kind": "diagnostic",
       "name": "fura.presentation.conformance"
@@ -5768,9 +5899,9 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.generated_drift",
-      "implementation": "furatena/cli/commands/theme.py:352",
+      "implementation": "furatena/cli/commands/theme.py:396",
       "implementation_fingerprint": "9b7057296af05832",
       "kind": "diagnostic",
       "name": "fura.presentation.generated_drift"
@@ -5781,7 +5912,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.manifest",
       "implementation": "furatena/catalog/presentation_tooling.py:154",
       "implementation_fingerprint": "5cf1407ad1bc8eeb",
@@ -5794,7 +5925,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.print",
       "implementation": "furatena/catalog/presentation_tooling.py:169",
       "implementation_fingerprint": "57fabb16fe943210",
@@ -5807,9 +5938,9 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.reference_preview",
-      "implementation": "furatena/cli/commands/theme.py:333",
+      "implementation": "furatena/cli/commands/theme.py:377",
       "implementation_fingerprint": "aa856a2b34fd3b39",
       "kind": "diagnostic",
       "name": "fura.presentation.reference_preview"
@@ -5820,7 +5951,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.template_reachability",
       "implementation": "furatena/catalog/presentation_tooling.py:236",
       "implementation_fingerprint": "fef33f8576ad6597",
@@ -5833,7 +5964,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.token_ownership",
       "implementation": "furatena/catalog/presentation_tooling.py:208",
       "implementation_fingerprint": "97f0674766639938",
@@ -5846,7 +5977,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.unsafe_html",
       "implementation": "furatena/catalog/presentation_tooling.py:245",
       "implementation_fingerprint": "862d99c15a66a440",
@@ -5859,7 +5990,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.unsafe_path",
       "implementation": "furatena/catalog/presentation_tooling.py:143",
       "implementation_fingerprint": "2d8647933369f115",
@@ -5872,7 +6003,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/PRESENTATION_PACKS.md"
       ],
-      "documentation_fingerprint": "0ed26d1bc042b649",
+      "documentation_fingerprint": "f70e4bf91c3e1177",
       "id": "diagnostic:fura.presentation.unused_tokens",
       "implementation": "furatena/catalog/presentation_tooling.py:218",
       "implementation_fingerprint": "6e499dd281b5fef6",
@@ -6130,7 +6261,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "7e874b665fc88c41",
+      "documentation_fingerprint": "5e19af35d333778b",
       "id": "diagnostic:fura.source_sync",
       "implementation": "furatena/catalog/exceptions.py:54",
       "implementation_fingerprint": "a821d0d5316646fc",
@@ -6355,7 +6486,7 @@
         "docs/AGENT_WORKFLOWS.md",
         "docs/CLI_CONTRACT.md"
       ],
-      "documentation_fingerprint": "774a638f07ee06aa",
+      "documentation_fingerprint": "766aa672061f9fad",
       "id": "mcp_resource:fura://reports/audit",
       "implementation": "furatena.catalog.mcp:FuraMCPServer.list_resources",
       "implementation_fingerprint": "4dcf92d49c0a0229",
@@ -6657,7 +6788,9 @@
         "content/furatena/docs/reference/components.md",
         "content/furatena/docs/reference/docs-yaml.md",
         "content/furatena/docs/reference/generated-cli-config.md",
+        "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/branding.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/product/studio/_index.md",
         "docs/AGENT_WORKFLOWS.md",
         "docs/CLI_CONTRACT.md",
@@ -6670,7 +6803,7 @@
         "docs/THEMING.md",
         "docs/VIEWS.md"
       ],
-      "documentation_fingerprint": "9a542e41ff98bf43",
+      "documentation_fingerprint": "bf8c180b579694aa",
       "id": "route:GET /",
       "implementation": "furatena.catalog.docs_app:DocsApp._register_mount_routes.<locals>.home",
       "implementation_fingerprint": "58eeb3372baea707",
@@ -6790,7 +6923,7 @@
         "docs/PERFORMANCE.md",
         "docs/PLATFORM_PILOTS.md"
       ],
-      "documentation_fingerprint": "89c2500bf7b1084c",
+      "documentation_fingerprint": "8dceebec6911e7dc",
       "id": "route:GET /catalog/api-operations.json",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.catalog_api_operations_json",
       "implementation_fingerprint": "b8b437f4eda24f13",
@@ -6804,7 +6937,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/LIVE_OPERATIONS.md"
       ],
-      "documentation_fingerprint": "ff1640d175152782",
+      "documentation_fingerprint": "9a7b8a0a9a308b7f",
       "id": "route:GET /catalog/artifacts.json",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.artifacts_json",
       "implementation_fingerprint": "f9664aac0ca9ac78",
@@ -6832,7 +6965,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/LIVE_OPERATIONS.md"
       ],
-      "documentation_fingerprint": "ff1640d175152782",
+      "documentation_fingerprint": "9a7b8a0a9a308b7f",
       "id": "route:GET /catalog/freshness.json",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.freshness_json",
       "implementation_fingerprint": "0c59d9c088577cb2",
@@ -6860,7 +6993,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/DCP.md"
       ],
-      "documentation_fingerprint": "c38d3150ba9e29e7",
+      "documentation_fingerprint": "0ca0232d968c132c",
       "id": "route:GET /catalog/operational-status.json",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.operational_status_json",
       "implementation_fingerprint": "d89a8182daee1f13",
@@ -7007,6 +7140,7 @@
         "content/furatena/docs/reference/public-surface-inventory.md",
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/branding.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/docs/theming/views-overrides.md",
         "content/furatena/platform/_index.md",
         "content/furatena/proof/_index.md",
@@ -7024,6 +7158,7 @@
         "docs/FEDERATION_SHARDS.md",
         "docs/HTMX4_PREVIEW.md",
         "docs/I18N.md",
+        "docs/PRESENTATION_PACKS.md",
         "docs/RAILWAY.md",
         "docs/ROADMAP.md",
         "docs/ROADMAP_HISTORY.md",
@@ -7035,7 +7170,7 @@
         "docs/WAVE_E.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "8fb4f6d00d26331c",
+      "documentation_fingerprint": "8daa696ede5d3d1f",
       "id": "route:GET /docs/",
       "implementation": "furatena.catalog.docs_app:DocsApp._register_mount_routes.<locals>.default_mount_section",
       "implementation_fingerprint": "00056e6227a0376d",
@@ -7207,7 +7342,7 @@
         "docs/BRAND_AND_STANDARDS.md",
         "docs/ROADMAP_HISTORY.md"
       ],
-      "documentation_fingerprint": "56db77ca95e75b7e",
+      "documentation_fingerprint": "bce64f8ed1f32fc9",
       "id": "route:GET /favicon.ico",
       "implementation": "furatena.catalog.route_registrars:register_error_routes.<locals>.favicon",
       "implementation_fingerprint": "cef9785c31de075c",
@@ -7230,7 +7365,7 @@
         "docs/RAILWAY.md",
         "docs/RAILWAY_PR_PREVIEWS.md"
       ],
-      "documentation_fingerprint": "88b977f8b0fe5d1e",
+      "documentation_fingerprint": "36dac7349041e842",
       "id": "route:GET /healthz",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.healthz",
       "implementation_fingerprint": "8511901855d06981",
@@ -7492,7 +7627,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/VIEWS.md"
       ],
-      "documentation_fingerprint": "ecfad95fc724b278",
+      "documentation_fingerprint": "ace978c12f5ba029",
       "id": "route:GET /portal/",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.portal",
       "implementation_fingerprint": "b177e166f4c4f7f3",
@@ -7615,7 +7750,7 @@
         "docs/RAILWAY_TEMPLATE_ARCHITECTURE.md",
         "docs/RELEASING.md"
       ],
-      "documentation_fingerprint": "51fd67d267ff4a7d",
+      "documentation_fingerprint": "6b01cdc27d514f64",
       "id": "route:GET /readyz",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.readyz",
       "implementation_fingerprint": "9c289bb39c2ccd84",
@@ -7717,6 +7852,7 @@
         "content/furatena/docs/reference/integrator-operations.md",
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/branding.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/enterprise/_index.md",
         "content/furatena/migration/_index.md",
         "content/furatena/platform/governed-pr-previews.md",
@@ -7774,7 +7910,7 @@
         "docs/contributor-factory.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "22ccae57d6c0f444",
+      "documentation_fingerprint": "99c057cfd10028e3",
       "id": "route:GET /search",
       "implementation": "furatena.catalog.route_registrars:register_search_routes.<locals>.search",
       "implementation_fingerprint": "479b7d6a3e7d7680",
@@ -7925,7 +8061,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/STACK_PUBLISHING.md"
       ],
-      "documentation_fingerprint": "df0f7f623339cd2c",
+      "documentation_fingerprint": "a1161e6df281778c",
       "id": "route:GET /sitemap.xml",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.sitemap",
       "implementation_fingerprint": "b064bf8d7be78f75",
@@ -8157,7 +8293,7 @@
         "docs/RAILWAY.md",
         "docs/RAILWAY_TEMPLATE_ARCHITECTURE.md"
       ],
-      "documentation_fingerprint": "c33642ff11e0c64a",
+      "documentation_fingerprint": "d0645365d0b92e71",
       "id": "route:POST /_fura/content/refresh",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.content_refresh",
       "implementation_fingerprint": "a89bae3c68344387",
@@ -8271,7 +8407,7 @@
         "docs/PERFORMANCE.md",
         "docs/PLATFORM_PILOTS.md"
       ],
-      "documentation_fingerprint": "89c2500bf7b1084c",
+      "documentation_fingerprint": "8dceebec6911e7dc",
       "id": "sidecar:/catalog/api-operations.json",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.catalog_api_operations_json",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8285,7 +8421,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/LIVE_OPERATIONS.md"
       ],
-      "documentation_fingerprint": "ff1640d175152782",
+      "documentation_fingerprint": "9a7b8a0a9a308b7f",
       "id": "sidecar:/catalog/artifacts.json",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.artifacts_json",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8314,6 +8450,7 @@
         "content/furatena/docs/reference/public-surface-inventory.md",
         "content/furatena/docs/theming/_index.md",
         "content/furatena/docs/theming/customization-cli.md",
+        "content/furatena/docs/theming/homepages.md",
         "content/furatena/enterprise/_index.md",
         "content/furatena/migration/_index.md",
         "content/furatena/product/editions/_index.md",
@@ -8365,7 +8502,7 @@
         "docs/VIEWS.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "c0919b48d1066f42",
+      "documentation_fingerprint": "c3763ea33ff829aa",
       "id": "sidecar:/catalog/diff",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.catalog_content_ir_diff",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8379,7 +8516,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/LIVE_OPERATIONS.md"
       ],
-      "documentation_fingerprint": "ff1640d175152782",
+      "documentation_fingerprint": "9a7b8a0a9a308b7f",
       "id": "sidecar:/catalog/freshness.json",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.freshness_json",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8408,7 +8545,7 @@
         "docs/CLI_CONTRACT.md",
         "docs/DCP.md"
       ],
-      "documentation_fingerprint": "c38d3150ba9e29e7",
+      "documentation_fingerprint": "0ca0232d968c132c",
       "id": "sidecar:/catalog/operational-status.json",
       "implementation": "furatena.catalog.route_registrars:register_public_routes.<locals>.operational_status_json",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8496,7 +8633,7 @@
         "docs/ENTERPRISE_STRATEGY.md",
         "docs/FEDERATION_SHARDS.md"
       ],
-      "documentation_fingerprint": "99658a0dc39343a6",
+      "documentation_fingerprint": "0422009c7be02b5e",
       "id": "sidecar:/channels.json",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.channels_json_route",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8552,7 +8689,7 @@
         "docs/STUDIO_REVIEW.md",
         "docs/TEAM_WORKSPACES.md"
       ],
-      "documentation_fingerprint": "bf95f98f902a918f",
+      "documentation_fingerprint": "8aec51dcb331e664",
       "id": "sidecar:/docs/_author/events",
       "implementation": "furatena.catalog.route_registrars:register_author_routes.<locals>.author_events",
       "implementation_fingerprint": "35527eb700c55de2",
@@ -8606,7 +8743,7 @@
         "docs/THEMING.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "3682773ab92852ba",
+      "documentation_fingerprint": "0d6bd65bfa770104",
       "id": "sidecar:/docs/_author/stale",
       "implementation": "furatena.catalog.route_registrars:register_author_routes.<locals>.author_stale",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8743,7 +8880,7 @@
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md",
         "docs/THEMING.md"
       ],
-      "documentation_fingerprint": "b233b478a0435db1",
+      "documentation_fingerprint": "7b7d67faa26c0a2b",
       "id": "sidecar:/llms.txt",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.llms_txt",
       "implementation_fingerprint": "6319303fd774263d",
@@ -8859,7 +8996,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md"
       ],
-      "documentation_fingerprint": "da6ea6e85e43e52a",
+      "documentation_fingerprint": "6b0efe1a3651ef3f",
       "id": "sidecar:/search.json",
       "implementation": "furatena.catalog.route_registrars:register_search_routes.<locals>.search_json_route",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8917,7 +9054,7 @@
         "docs/WAVE_E.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "6772370fdba0fc28",
+      "documentation_fingerprint": "b37b13c839337cec",
       "id": "sidecar:/search/semantic",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.search_semantic",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -9042,7 +9179,7 @@
         "docs/ROADMAP_HISTORY.md",
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md"
       ],
-      "documentation_fingerprint": "1a3b959085cd9793",
+      "documentation_fingerprint": "2472e97f18d044d3",
       "id": "sidecar:/tools.json",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.tools_json",
       "implementation_fingerprint": "02861148dc96bf1c",

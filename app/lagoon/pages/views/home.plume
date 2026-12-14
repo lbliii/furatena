@@ -16,6 +16,10 @@ title = "str"
 description = "str?"
 body_md = "str?"
 
+[landing]
+type = "dict[str,any]?"
+input = true
+
 [home_body_has_title]
 type = "bool"
 input = true
@@ -57,7 +61,9 @@ input = true
 {% let quick_start = home | get("quick_start") %}
 {% let cta = home | get("cta") %}
 
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and (home | get("ideas")) and (home | get("quick_start")) and (home | get("explore")) %}
+{% if landing | default(false) %}
+{% block host_landing %}{% end %}
+{% elif site_name == "Furatena" and "favicon.svg" in docs_branding_files() and (home | get("ideas")) and (home | get("quick_start")) and (home | get("explore")) %}
 {% if (node.url ?? "/") == "/" %}
 {% block host_product_home %}{% end %}
 {% else %}

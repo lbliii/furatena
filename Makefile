@@ -354,6 +354,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_retrieval_metrics.py \
 		tests/test_search_hot_paths.py \
 		tests/test_safe_html_boundaries.py \
+		tests/test_homepage_layouts.py \
 		tests/test_site_config.py \
 		tests/test_theme_lint.py \
 		tests/test_theme_pack.py \

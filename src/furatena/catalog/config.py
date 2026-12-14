@@ -11,6 +11,7 @@ import yaml
 from furatena.catalog.brand import Brand, read_brand
 from furatena.catalog.catalog_nav import CatalogNavConfig, parse_catalog_nav
 from furatena.catalog.content_profiles import ContentProfile, parse_profiles, starters
+from furatena.catalog.homepage import HomeHero, Sample, parse_options
 from furatena.catalog.i18n import DocsI18nConfig, load_i18n_config
 from furatena.catalog.settings_store import settings_path
 
@@ -269,6 +270,10 @@ class SiteHomeConfig:
     brand: SiteHomeBrandConfig | None = None
     stack: SiteHomeStackConfig | None = None
     cta: SiteHomeCtaBandConfig | None = None
+    layout: str | None = "search"
+    hero: HomeHero = field(default_factory=HomeHero)
+    example: tuple[Sample, ...] = ()
+    search: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -870,7 +875,12 @@ def _parse_home_config(raw: object, *, site_name: str, app_root: Path) -> SiteHo
     metrics = _parse_metrics(metrics_raw) if metrics_raw is not None else defaults.metrics
     visual = _parse_home_visual(merged.get("visual"), defaults=defaults.visual)
     cta_secondary = _parse_cta(merged.get("cta_secondary"), default=defaults.cta_secondary)
+    layout, hero, example, search = parse_options(merged)
     return SiteHomeConfig(
+        layout=layout,
+        hero=hero,
+        example=example,
+        search=search,
         aria_label=str(merged.get("aria_label") or f"{site_name} overview"),
         hero_points=hero_points,
         cta_primary=_parse_cta(merged.get("cta_primary"), default=defaults.cta_primary),
