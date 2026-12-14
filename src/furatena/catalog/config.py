@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from furatena.catalog.brand import Brand, read_brand
+from furatena.catalog.brand import Brand, brand_from_data, read_brand, starter_brand
 from furatena.catalog.catalog_nav import CatalogNavConfig, parse_catalog_nav
 from furatena.catalog.content_profiles import ContentProfile, parse_profiles, starters
 from furatena.catalog.homepage import HomeHero, Sample, parse_options
@@ -409,6 +409,8 @@ class DocsConfig:
     def with_brand(self, brand: Brand) -> DocsConfig:
         """Apply a live or frozen kit without retaining defaults from a previous name."""
         site = self.site
+        if brand.inherit_theme:
+            return replace(self, brand=brand)
         name = brand.name
         nav = site.navigation
         if nav and nav.documentation.overview_title == site.name:
@@ -1184,6 +1186,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         locales_dir = candidate if candidate.is_dir() else root / "locales"
 
     site_raw = raw.get("site")
+    site = _parse_site_config(site_raw, app_root=root)
     catalog = parse_catalog_nav(raw.get("catalog"))
     identity = _parse_identity_config(raw, site_raw=site_raw)
     delivery = _parse_delivery_config(raw.get("delivery"))
@@ -1195,6 +1198,9 @@ def load_docs_config(path: Path) -> DocsConfig:
     brand = None
     if brand_path is not None and (brand_path.exists() or raw.get("brand") is not True):
         brand = read_brand(brand_path, site=identity.site, team=identity.workspace)
+    elif brand_path is not None and brand_path.with_name("starter.yaml").is_file():
+        seed = starter_brand(brand_path, site.name)
+        brand = brand_from_data(brand_path, seed, site=identity.site, team=identity.workspace)
     config = DocsConfig(
         root=root,
         profiles=parse_profiles(raw.get("profiles", {})),
@@ -1207,7 +1213,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         compose=compose,
         theme=theme,
         presentation=presentation,
-        site=_parse_site_config(site_raw, app_root=root),
+        site=site,
         catalog=catalog,
         identity=identity,
         delivery=delivery,

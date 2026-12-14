@@ -31,6 +31,55 @@ with distinct actors and a nonprivileged fallback subject.
 The browser preview uses sample text. Verify the real pages and PDF before
 release, particularly when custom templates override built-in navigation.
 
+## Brand system pages
+
+In **Brand kit → System pages**, choose a page, enter a headline and message,
+and optionally add an illustration and a link. Each text field accepts one
+line of up to 120 characters. Upload a passive SVG, PNG or WebP up to 1 MB.
+Describe informative images and leave the description blank for decoration.
+Use a published page path such as `/docs/` without a deployment prefix.
+Set the label and path together. A link to a page outside the public catalog
+is omitted. The editor uses sample colors when **Keep existing site identity,
+fonts and colors** is on. This option is unavailable for governed kits.
+
+With `brand: true`, a site can supply public defaults in `brand/starter.yaml`.
+The following example needs an image in `brand/assets/recovery.svg`.
+
+```yaml
+version: 1
+system_pages:
+  '404':
+    headline: Page not found
+    body: Search by topic or browse our guides.
+    action: Browse guides
+    href: /docs/
+    src: assets/recovery.svg
+    alt: ''
+  empty:
+    headline: Try a broader search
+  offline:
+    body: Check your connection and reload the page.
+```
+
+Quote numeric keys. The starter uses the current site theme and seeds the
+first draft. After approval, `brand/brand.yaml` takes precedence in full.
+A regular kit can include the same `system_pages` mapping and optionally
+`inherit_theme: true`. Only commit deliberately public starter content
+and its selected assets. Keep review history, uploads and private settings
+out of the public repository.
+
+| Key | Where readers see it |
+| --- | --- |
+| `'404'` | Missing pages and the exported `404.html` |
+| `'403'`, `'405'`, `'413'`, `'500'` | Existing HTML error handlers and configured host files |
+| `'401'`, `'410'`, `'503'`, `offline` | Configured host files, for example `503.html` and `offline.html` |
+| `empty` | Searches with no matches |
+| `archived` | The configured `archived.html` file and the edition banner on public legacy and end-of-life pages |
+
+Rebuild with `fura export --fresh`. Follow the [static hosting instructions](THEMING.md#missing-pages-on-a-static-host)
+to connect each file to its response. Custom layouts need to render the
+corresponding template fields.
+
 ## Manage the files in Git
 
 Boolean settings use the paths below. Set a path explicitly to select a

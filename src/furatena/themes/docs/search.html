@@ -83,6 +83,16 @@
 </div>
 
 {% block search_results %}
+{% if empty_page | default(false) %}
+<template id="static-empty-page">
+<div class="fura-system-note">
+  {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}
+  {% if empty_page.headline %}<h2>{{ empty_page.headline }}</h2>{% end %}
+  {% if empty_page.body %}<p>{{ empty_page.body }}</p>{% end %}
+  {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
+</div>
+</template>
+{% end %}
 <div id="search-results-panel" aria-live="polite" class="search-workspace__results" hx-disinherit="*">
   {% if search_incomplete | default(false) %}
     <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>

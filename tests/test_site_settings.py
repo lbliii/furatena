@@ -741,3 +741,124 @@ async def test_artwork_approval_cli_freeze_and_export(tmp_path, capsys):
     )
     assert (output / url.lstrip("/")).read_bytes() == SVG
     assert any("/manual" + url in f.read_text() for f in output.rglob("index.html"))
+
+
+@pytest.mark.parametrize("layout", ["docs", "vanilla"])
+async def test_system_pages_keep_the_theme_and_public_recovery_links(tmp_path, layout):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    from furatena.catalog.brand import SYSTEM_PAGES
+
+    original = make_site(tmp_path, layout)
+    root = original.root
+    source = root / "docs.yaml"
+    settings = yaml.safe_load(source.read_text())
+    settings.update(brand=True, site={"name": "Orchard"})
+    del settings["identity"]
+    source.write_text(yaml.safe_dump(settings))
+    approved = original.brand_path
+    approved.rename(tmp_path / "previous.yaml")
+    pages = {key: {"headline": "Orchard " + key} for key in SYSTEM_PAGES}
+    pages["404"].update(
+        src="assets/icon.svg", alt="Tree & fruit", action="Read guide", href="/doc/"
+    )
+    for key in ("403", "empty", "archived"):
+        pages[key].update(action="Hidden action", href="/canary-sable-42/")
+    starter = approved.with_name("starter.yaml")
+    starter.write_text(yaml.safe_dump({"version": 1, "system_pages": pages}))
+    for slug, fields in {
+        "canary-sable-42": "visibility: private",
+        "canary-flint-71": "draft: true",
+        "canary-jade-38": "visibility: internal\naccess: {teams: [field]}",
+        "canary-ember-19": "visibility: archived\narchived_at: 2026-07-01",
+    }.items():
+        (root / f"content/{slug}.md").write_text(
+            f"---\ntitle: Canary {slug}\n{fields}\n---\n{PRIVATE}_{slug}\n[Public guide](/doc/)\n"
+        )
+    config = load_docs_config(source)
+    assert config.brand is not None
+    assert config.site.name == "Orchard" and config.brand.inherit_theme
+    assert not approved.exists()
+
+    def call(action, **params):
+        return operate(
+            config, subject(), {"kind": "brand", "action": action, **params}, managed=False
+        )
+
+    state = payload(call("read"))["brand"]
+    assert state["data"]["system_pages"] == pages
+    assert state["system_pages"] == SYSTEM_PAGES
+    args = {"data": state["data"], "revision": state["revision"]}
+    with ZipFile(BytesIO(base64.b64decode(payload(call("download", **args))["archive"]))) as files:
+        assert set(files.namelist()) == {"brand/brand.yaml", "brand/assets/icon.svg"}
+    proposal = payload(call("propose", **args))
+    starter.write_text(starter.read_text() + "\n# changed\n")
+    assert (
+        call("approve", revision=state["revision"], id=proposal["id"], confirmed=True).status == 422
+    )
+    assert not approved.exists()
+    live = TestClient(app(config, mode=ServeMode.PREVIEW).create_app())
+    missing = await live.get("/old/doc/")
+    assert missing.status == 404 and "Orchard 404" in missing.text
+    assert "Orchard empty" in (await live.get("/search?q=zzzznomatch")).text
+    frozen = tmp_path / "frozen"
+    freeze_catalog(FreezeCatalogOptions(source, root, tmp_path, frozen, workers=1, autodoc=False))
+    approved.write_text(yaml.safe_dump(initial_brand("Different")))
+    reader = app(load_docs_config(source), mode=ServeMode.PREVIEW, frozen=frozen)
+    assert reader.config.brand is not None
+    assert reader.config.brand.system_pages == config.brand.system_pages
+    output = tmp_path / "web"
+    options = StaticExportOptions(output_dir=output, base_path="/patitas")
+    await asyncio.to_thread(export_static_site, reader, options)
+    for name in SYSTEM_PAGES.keys() - {"empty"}:
+        html = (output / f"{name}.html").read_text()
+        assert f"Orchard {name}" in html
+        assert 'name="robots" content="noindex' in html
+        assert "Hidden action" not in html and "/errors/suggest" not in html
+        assert f"{name}.html" not in (output / "sitemap.xml").read_text()
+        assert ("data-static-recovery" in html) == (name == "404")
+    html = (output / "404.html").read_text()
+    assert 'href="/patitas/doc/"' in html and "Read guide" in html
+    assert "data-graph=" in html and "canary-sable-42" not in html
+    assert 'alt="Tree &amp; fruit"' in html
+    page = config.brand.system_page("404")
+    assert page is not None
+    url = page.src
+    assert "/patitas" + url in html and (output / url.lstrip("/")).read_bytes() == SVG
+    search = (output / "search/index.html").read_text()
+    assert "Orchard empty" in search and "Hidden action" not in search
+    for path in output.rglob("*"):
+        if path.is_file():
+            assert PRIVATE.encode() not in path.read_bytes()
+    changed = state["data"]
+    changed["system_pages"]["empty"]["headline"] = "Another search"
+    del changed["system_pages"]["offline"]
+    approved.write_text(yaml.safe_dump(changed))
+    updated = app(load_docs_config(source), mode=ServeMode.PREVIEW)
+    await asyncio.to_thread(export_static_site, updated, replace(options, incremental=True))
+    assert "Another search" in (output / "search/index.html").read_text()
+    assert not (output / "offline.html").exists()
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"action": "Go", "href": "//example.org/"},
+        {"action": "Go", "href": "/../private"},
+        {"action": "Go", "href": "javascript:alert(1)"},
+        {"action": "Go"},
+        {"href": "/doc/"},
+        {"alt": "Tree"},
+        {"src": "../private.svg"},
+        {"headline": "A" * 121},
+        {"html": "<b>test</b>"},
+    ],
+)
+def test_system_pages_reject_unsafe_or_incomplete_fields(tmp_path, entry):
+    config = make_site(tmp_path)
+    kit = initial_brand("Orchard")
+    kit["system_pages"] = {"404": entry}
+    config.brand_path.write_text(yaml.safe_dump(kit))
+    with pytest.raises(ValueError):
+        load_docs_config(config.root / "docs.yaml")

@@ -470,10 +470,25 @@ your host to serve it for a missing URL with HTTP status 404, preserving the URL
 GitHub Pages uses this filename automatically. Avoid redirecting to the home page.
 
 Furatena renders the active error template and prefixes the assets and recovery
-links for the configured base path. The static page omits request-specific
-suggestions and links only to available recovery routes. It stays out of the
-sitemap and carries a noindex directive. The live application can still suggest
-matches for the requested path.
+links for the configured base path. With search enabled, the built-in layouts
+search from the last meaningful segment of the missing URL. A fragment
+that matches an indexed heading can take readers directly to that section.
+Query parameters are ignored. Search runs in the browser against the public
+index. Readers can edit the terms, read excerpts, show more matches or follow
+ordinary recovery links without JavaScript.
+
+**Connected pages** shows links to and from the top result and its parent or
+child pages. The export embeds compact connections between eligible public
+pages in the 404 document. A page must also appear in the public search index
+to display. The browser never needs to fetch the full catalog for recovery.
+If there are no connections, the results use the whole page.
+
+[Brand kit system pages](BRAND_AND_STANDARDS.md#brand-system-pages) can add
+other host files beside `404.html`. These pages carry a noindex directive
+and stay out of the sitemap. Map each file at the host while retaining the
+appropriate response status and headers. Exporting these files leaves sign-in,
+access checks, archival policy and offline caching unchanged. The offline
+page and its assets require an existing delivery mechanism to work offline.
 
 Check a missing nested URL in light and dark mode. Follow the Home link with
 JavaScript off and confirm it returns to the project root.

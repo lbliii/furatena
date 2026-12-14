@@ -9,6 +9,7 @@
 #   templates/  — sparse project overrides (wins over theme + framework)
 #   site        — product branding (name, home hero, top navigation copy)
 
+brand: true
 shell: shell.html
 
 views:
