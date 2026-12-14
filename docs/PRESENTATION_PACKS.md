@@ -241,3 +241,59 @@ source kind, compatibility versions, capabilities, trust grants, and content dig
 uses file contents and relative names, never mtimes or absolute paths. It participates in renderer
 fingerprints and is copied into freeze and static deployment manifests plus HTML presentation meta
 tags. It is intentionally absent from Content IR and agent-facing corpus payloads.
+
+## Artwork
+
+The optional `artwork` object in a v1 presentation manifest describes up
+to 16 named images. Existing manifests need no changes. Older readers
+with a strict v1 schema reject this field. Update the publisher before
+adopting it. A pack named `studio` can include the following field.
+
+```json
+{
+  "artwork": {
+    "cover": {
+      "purpose": "Opening illustration",
+      "width": 1200,
+      "height": 600,
+      "crop": "Keep the subject centered and the left third clear for text.",
+      "kind": "optional",
+      "decorative": false,
+      "fallback": "Show the heading on a solid background."
+    }
+  }
+}
+```
+
+Use a lowercase hyphenated name. Supply both recommended dimensions
+in pixels, from 1 to 4096. Choose `bundled` for fixed art such as an
+animated SVG, `optional` for an image with a layout fallback, or
+`required` for an image that must exist before publishing. Preparation
+guidance is visible in `fura theme inspect --json` under `data.artwork`.
+The manifest contains no upload paths or remote image sources.
+
+Enable [Brand Kit](BRAND_AND_STANDARDS.md#images-and-button-colors)
+to manage replacements. A site supplies the image under its qualified
+name in the kit. The pack name prevents collisions between layers.
+
+```yaml
+artwork:
+  studio.cover:
+    src: assets/cover.webp
+    alt: "A cross section of a leaf showing the veins."
+```
+
+Render the approved URL in the pack template. Keep the heading outside
+the conditional so missing art still leaves a usable page.
+
+```html
+{% if fura_brand() and fura_brand().images.get("studio.cover") %}
+  {% let cover = fura_brand().images["studio.cover"] %}
+  <img src="{{ cover.src }}" alt="{{ cover.alt }}">
+{% end %}
+```
+
+Use empty alt text for decorative uploads. Templates own placement, crops
+and fallback rendering. Approval binds the slot descriptions and uploaded
+bytes. Changes require a fresh review. The frozen kit copies the approved
+images and replaces local filenames with content-addressed names.

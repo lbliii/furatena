@@ -280,6 +280,12 @@ def resolve_rules(data: dict[str, Any], site: str, team: str) -> dict[str, Any]:
 
 
 @dataclass(frozen=True, slots=True)
+class BrandImage:
+    src: str
+    alt: str
+
+
+@dataclass(frozen=True, slots=True)
 class Brand:
     name: str
     light: Palette
@@ -293,6 +299,13 @@ class Brand:
     fonts: tuple[tuple[str, str], ...]
     assets: tuple[tuple[str, bytes], ...] = field(repr=False)
 
+    artwork: tuple[tuple[str, BrandImage], ...] = ()
+
+    @property
+    def images(self) -> dict[str, BrandImage]:
+        """Only validated public asset URLs and plain text reach templates."""
+        return dict(self.artwork)
+
     def stylesheet(self) -> str:
         def rules(selector: str, p: Palette, dark: bool) -> str:
             return f"""{selector} {{
@@ -303,7 +316,7 @@ class Brand:
  --color-primary:{p.accent}; --color-text-link:{p.accent}; --color-text:{p.text};
  --fura-text-muted:{p.text}; --color-text-muted:{p.text}; --color-bg:{p.background};
  --vanilla-bg:{p.background}; --vanilla-text:{p.text}; --vanilla-link:{p.accent};
- --kit-button:var(--fura-accent); --kit-label:var(--fura-on-accent);
+ --kit-button:{p.button or p.accent}; --kit-label:{p.on_button}; --kit-edge:{p.button_edge};
  --kit-logo:{("url(" + (self.dark_logo if dark else self.logo) + ")") if self.logo else "none"};
 }}"""
 
@@ -330,7 +343,7 @@ body{{background-color:var(--fura-bg);color:var(--fura-text);font-family:var(--f
 h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
 #page-root .fura-marketing-button--primary,
 #page-root:has(.lagoon-modes) .chirp-theme-home__hero-copy .fura-marketing-button--primary {{
- background:var(--kit-button);color:var(--kit-label);
+ background:var(--kit-button);color:var(--kit-label);box-shadow:inset 0 0 0 1px var(--kit-edge);
 }}
 {logo}
 @media screen {{
@@ -338,7 +351,7 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
   /* The reader derives --fura-* from the skin. Inherit the approved root values first. */
   --fura-bg:inherit; --fura-text:inherit; --fura-accent:inherit; --fura-accent-hover:inherit;
   --accent:var(--fura-accent); --jade:var(--accent); --glow:var(--accent);
-  --button:var(--fura-accent); --strong:var(--fura-on-accent);
+  --button:var(--kit-button); --strong:var(--kit-label);
   --bg:var(--fura-bg); --paper:var(--bg); --card:var(--bg); --sheet:var(--bg);
   --top:var(--bg); --panel:var(--bg); --wash:var(--bg);
   --ink:var(--fura-text); --quiet:var(--ink); --muted:var(--ink);
@@ -351,9 +364,21 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
  }}
  .fura-root .fura-landing {{ --accent:var(--fura-accent); }}
  .fura-root .fura-landing :is(.landing-actions a:first-child,.landing-find button) {{
-  background:var(--kit-button); color:var(--kit-label);
+  background:var(--kit-button); color:var(--kit-label);box-shadow:inset 0 0 0 1px var(--kit-edge);
  }}
- .fura-root .fura-landing :is(a,button,input):focus-visible {{ outline-color:var(--fura-text); }}
+ /* Do not brighten a validated pair on hover. */
+ body.fura-root[data-fura-theme-use="lagoon"] #page-root .gilded .btn,
+ body.fura-root[data-fura-theme-use="lagoon"] #page-root #page-content .chirp-theme-home__hero .chirp-theme-button--primary,
+ body.fura-root[data-fura-theme-use="lagoon"] #page-root .valley-study > p:last-child a:last-child {{
+  filter:none; background:var(--kit-button); color:var(--kit-label);
+  box-shadow:inset 0 0 0 1px var(--kit-edge);
+ }}
+ .fura-root #page-root .gilded .btn:focus-visible,
+ .fura-root #page-root .chirp-theme-button--primary:focus-visible,
+ .fura-root .fura-landing :is(a,button,input):focus-visible,
+ #page-root .fura-marketing-button--primary:focus-visible {{
+   outline:2px solid var(--fura-text);outline-offset:3px;
+ }}
  body.fura-root[data-fura-theme-use="lagoon"] #page-content :is(h1,h2,h3,h4,h5,h6) {{
   font-family:var(--font-display);
  }}
@@ -363,7 +388,10 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
 
     def materialize(self, cache: Path) -> Path:
         css = self.stylesheet().encode()
-        root = cache / "kits" / hashlib.sha256(css).hexdigest()
+        digest = hashlib.sha256(css)
+        for role, image in self.artwork:
+            digest.update(f"\0{role}\0{image.src}".encode())
+        root = cache / "kits" / digest.hexdigest()
         for name, data in self.assets:
             _write_asset(root / name, data)
         _write_asset(root / "brand.css", css)
@@ -371,7 +399,7 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
 
 
 def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -> Brand:
-    mapping(data, "brand", "version identity colors fonts font_files governance")
+    mapping(data, "brand", "version identity colors fonts font_files governance artwork")
     identity = mapping(data.get("identity"), "identity", "name logo dark_logo favicon show_credit")
     name = label(identity.get("name"), "site name")
     if type(identity.get("show_credit", False)) is not bool:
@@ -393,7 +421,7 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         headings = selected["headings"]["value"]
     palettes = []
     for i, mode in enumerate(("light", "dark")):
-        values = mapping(colors.get(mode), mode, "accent background text").copy()
+        values = mapping(colors.get(mode), mode, "accent background text button").copy()
         if selected:
             for accent in {
                 choice for binding in bindings.values() for choice in binding["accent"]["allowed"]
@@ -410,6 +438,7 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
                 accent=values.get("accent"),
                 background=values.get("background"),
                 text=values.get("text"),
+                button=values.get("button"),
                 field="colors." + mode,
             )
         )
@@ -421,6 +450,18 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         return PREFIX + "/" + filename
 
     images = {k: load(identity[k]) if identity.get(k) else "" for k in sorted(_FILES)}
+    artwork = []
+    for role, entry in sorted(mapping(data.get("artwork", {}), "artwork").items()):
+        slot = mapping(entry, "artwork." + role, "src alt")
+        alt = slot.get("alt", "")
+        artwork.append(
+            (
+                key(role, "artwork"),
+                BrandImage(
+                    load(slot.get("src")), "" if alt == "" else label(alt, role + " alt text")
+                ),
+            )
+        )
     # Even unselected library entries must be valid before policy can delegate them.
     for family in sorted(files.keys() - {headings, fonts["body"]}):
         _asset(path.parent, files[family], font=True)
@@ -441,6 +482,7 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         identity.get("show_credit", False),
         faces,
         tuple(sorted(public.items())),
+        tuple(artwork),
     )
 
 
@@ -451,6 +493,9 @@ def read_brand(path: Path, *, site: str, team: str) -> Brand:
 def public_kit(brand: Brand) -> dict[str, Any]:
     """Only selected values and content-addressed paths may leave the author workspace."""
     from dataclasses import asdict
+
+    def colors(palette: Palette) -> dict[str, str]:
+        return {key: value for key, value in asdict(palette).items() if value is not None}
 
     def local(url: str) -> str:
         return url.replace(PREFIX + "/", "assets/")
@@ -464,7 +509,17 @@ def public_kit(brand: Brand) -> dict[str, Any]:
             "favicon": local(brand.favicon),
             "show_credit": brand.show_credit,
         },
-        "colors": {"light": asdict(brand.light), "dark": asdict(brand.dark)},
+        **(
+            {
+                "artwork": {
+                    role: {"src": local(image.src), "alt": image.alt}
+                    for role, image in brand.artwork
+                }
+            }
+            if brand.artwork
+            else {}
+        ),
+        "colors": {"light": colors(brand.light), "dark": colors(brand.dark)},
         "fonts": {"headings": brand.headings, "body": brand.body},
         "font_files": {name: local(url) for name, url in brand.fonts},
     }
@@ -497,6 +552,7 @@ def kit_files(path: Path, doc: dict[str, Any]) -> dict[str, bytes]:
     files = {}
     for font, entries in (
         (False, [doc["identity"].get(name) for name in sorted(_FILES)]),
+        (False, [entry["src"] for entry in doc.get("artwork", {}).values()]),
         (True, list(doc.get("font_files", {}).values())),
     ):
         for value in entries:

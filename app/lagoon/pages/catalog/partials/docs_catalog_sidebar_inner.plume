@@ -6,6 +6,10 @@ title = "Docs Catalog Sidebar Inner"
 type = "str?"
 input = true
 
+[site_tagline]
+type = "str?"
+input = true
+
 [types.Link]
 href = "str"
 label = "str"
@@ -79,7 +83,10 @@ input = true
     {% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
     <div class="gilded-field-guide">
       <button type="button" class="nav-search-trigger">{{ docs_icon("magnifying-glass", 16) }} Search <kbd>⌘ K</kbd></button>
-      <div><span>Field guide</span><strong>{{ site_name }}</strong></div>
+      <div>
+        {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
+        <strong>{{ site_name }}</strong>
+      </div>
     </div>
     {% end %}
     {% block host_locale_switcher %}{% end %}

@@ -488,6 +488,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         managed=False,
     )
     presentation = resolve_presentation(docs_config, roots=presentation_roots)
+    presentation.record.validate_artwork(docs_config.brand)
     validate_packaging_lifecycle(
         registry,
         target="catalog freeze",

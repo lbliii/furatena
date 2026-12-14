@@ -424,11 +424,12 @@ def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) ->
     assert "data-fura-notifications" in overridden
 
 
-def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path) -> None:
+@pytest.mark.parametrize("tagline", ["", "Tools & craft"])
+def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagline: str) -> None:
     app_root, _ = _write_site(tmp_path)
     with (app_root / "docs.yaml").open("a", encoding="utf-8") as stream:
         stream.write(
-            "site: {name: Field Notes}\n"
+            f"site: {{name: Field Notes, tagline: '{tagline}'}}\n"
             "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
         )
     config = load_docs_config(app_root / "docs.yaml")
@@ -481,6 +482,17 @@ def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path) -> 
     for route in ("doc", "api"):
         html = (output / route / "index.html").read_text()
         check_reader(html)
+        assert "Field guide" not in html
+        identity = (
+            html.split('class="gilded-field-guide"', 1)[1]
+            .split("</button>", 1)[1]
+            .split("</div>", 1)[0]
+        )
+        assert "<strong>Field Notes</strong>" in identity
+        if tagline:
+            assert "<span>Tools &amp; craft</span>" in identity
+        else:
+            assert "<span>" not in identity
         assert 'href="/notes/portal/"' in html
         assert 'href="/notes/catalog.json"' in html
 

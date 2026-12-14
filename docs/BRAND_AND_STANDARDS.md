@@ -119,14 +119,41 @@ these source sizes. They illustrate what to prepare for each design.
 The showcase itself uses 1280 × 776 screenshots. Replace a screenshot
 when the design changes. It is independent of the site's own logo.
 
+### Prepare artwork for the active theme
+
+Run `fura theme inspect` or open **Brand kit → Theme artwork** for each
+image's purpose, recommended size, crop and fallback. This section appears
+when an active pack [declares artwork](PRESENTATION_PACKS.md#artwork).
+You can upload an optional or required image. Bundled art stays with its
+pack. Use the crop guidance when preparing or generating an image outside
+the editor. Export SVG, WebP or PNG under the same limits as a logo.
+
+Include alt text for meaningful images and leave it empty for decorations.
+Switch appearance and phone size to inspect the center crop, then check
+the rendered template. The preview has no way to reproduce custom CSS
+or assess contrast over a photo. A required image blocks approval and
+publication until supplied. Remove inactive images when switching packs.
+
 ### Use the approved color pair together
 
 The kit checks body text and the link accent against the page background
-in each mode. Each needs a contrast ratio of at least 4.5 to 1. The same
-accent is the solid button fill, so an accent that fails as a link cannot
-be used just for a button in this kit. The publisher chooses the higher
-contrast of black and white for the button label. The editor reports the
-button ratio separately from the minimum text and link ratio.
+in each mode. Both need a contrast ratio of at least 4.5 to 1. By default
+the solid button follows the link accent. Turn on **Separate button fill**
+in one or both modes to choose any opaque six-digit sRGB color. Turn it
+off to follow the accent again.
+
+```yaml
+colors:
+  light: {accent: "#14634B", button: "#FFE31A", background: "#FFFFFF", text: "#182E26"}
+  dark: {accent: "#87DCB4", background: "#10251F", text: "#EBF5EF"}
+```
+
+In this example the light-mode link stays green. The yellow button gets
+black text and a dark edge. The publisher chooses black or white by the
+higher contrast against the fill. Below 3 to 1 against the page, it adds
+a boundary in the approved text color. The editor reports label contrast
+separately. A button override belongs to the administrator and leaves
+delegated accent choices in effect for links.
 
 Use the following pattern for a custom action. The two inner variables
 are your pack's defaults when a kit is absent. Use `currentColor` for
@@ -136,6 +163,7 @@ the icon's fill or stroke and keep the pair together on hover and focus.
 .action {
   background: var(--kit-button, var(--ink));
   color: var(--kit-label, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--kit-edge, transparent);
 }
 .action:hover { text-decoration: underline; }
 .action:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }

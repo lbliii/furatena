@@ -305,12 +305,43 @@ dialog button {
   font-size: 17px;
   margin: 17px 0;
 }
+.art-slot {
+  display: grid;
+  gap: 8px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#preview figure {
+  margin: 12px 7%;
+  overflow-wrap: anywhere;
+}
+#preview figure img {
+  display: block;
+  width: min(100%, var(--crop-width));
+  margin-inline: auto;
+  object-fit: cover;
+}
 #preview .sample {
   display: inline-block;
   background: var(--accent);
   padding: 11px 18px;
   border-radius: 8px;
   font-weight: 600;
+}
+#preview .sample-icon {
+  display: inline-block;
+  margin-inline-start: 0.65em;
+  width: 0.55em;
+  height: 0.55em;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+  vertical-align: 0.07em;
+}
+#toolbar + #notes {
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
 }
 #preview .guide {
   padding: 6% 7%;

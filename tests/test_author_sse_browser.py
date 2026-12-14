@@ -142,7 +142,7 @@ async def browser() -> AsyncIterator[Browser]:
 
 @pytest.fixture()
 def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
-    branded = getattr(request, "param", None) == "branded"
+    branded = getattr(request, "param", None) in ("branded", "separate")
     page = _write_author_fixture(tmp_path, project_theme=not branded)
     if branded:
         import yaml
@@ -158,6 +158,9 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
         kit = initial_brand("Canopy")
         kit["colors"]["light"]["accent"] = "#767676"
         kit["colors"]["dark"]["accent"] = "#FFE31A"
+        if request.param == "separate":
+            kit["colors"]["light"]["button"] = "#FFE31A"
+            kit["colors"]["dark"]["button"] = "#101010"
         kit["fonts"]["body"] = "Verdana"
         kit["identity"]["logo"] = "assets/logo.svg"
         (tmp_path / "brand/assets").mkdir(parents=True)
@@ -166,9 +169,13 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
             '<circle cx="10" cy="10" r="9" fill="green"/></svg>'
         )
         (tmp_path / "brand/brand.yaml").write_text(yaml.safe_dump(kit))
-    if getattr(request, "param", None) == "settings":
+    if getattr(request, "param", None) in ("settings", "artwork"):
         with (tmp_path / "docs.yaml").open("a") as stream:
             stream.write("\nbrand: true\nstandards: true\n")
+        if request.param == "artwork":
+            from tests.support import write_artwork_pack
+
+            write_artwork_pack(tmp_path)
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
@@ -1993,3 +2000,96 @@ async def test_edit_while_preview_response_is_in_flight(
     finally:
         release.set()
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["separate"], indirect=True)
+async def test_button_override_keeps_links_separate(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page(reduced_motion="reduce")
+    try:
+        await page.goto(url + "/docs/_author/settings")
+        toggle = page.get_by_label("Separate button fill")
+        await expect(toggle).to_be_checked()
+        await expect(page.locator("#notes")).to_contain_text("16.25:1 with black text")
+        await toggle.uncheck()
+        await expect(page.locator("#notes")).to_contain_text("4.62:1 with black text")
+        await toggle.check()
+        await page.get_by_label("light button", exact=True).fill("#112233")
+        await expect(page.locator("#preview .sample span")).to_have_css(
+            "color", "rgb(255, 255, 255)"
+        )
+        for mode, fill, label, link in (
+            ("light", "rgb(255, 227, 26)", "rgb(0, 0, 0)", "rgb(118, 118, 118)"),
+            ("dark", "rgb(16, 16, 16)", "rgb(255, 255, 255)", "rgb(255, 227, 26)"),
+        ):
+            await page.emulate_media(color_scheme=mode)
+            await page.goto(url + "/")
+            await page.evaluate("m=>document.documentElement.dataset.theme=m", mode)
+            action = page.locator(".landing-find button")
+            await expect(action).to_have_css("background-color", fill)
+            await action.hover()
+            await action.focus()
+            await expect(action).to_have_css("outline-style", "solid")
+            await page.mouse.down()
+            await expect(action).to_have_css("color", label)
+            await expect(action).to_have_css("box-shadow", re.compile("inset"))
+            await expect(action).to_have_css("background-color", fill)
+            await page.mouse.move(0, 0)
+            await page.mouse.up()
+            # Exercise the product template selector with the same approved kit.
+            await page.locator("#page-root").evaluate("""root=>{
+                const group=document.createElement("div");
+                group.className="gilded";
+                group.innerHTML='<button class="btn" id="example-action">Example</button>';
+                root.prepend(group);
+            }""")
+            product = page.locator("#example-action")
+            await product.hover()
+            await expect(product).to_have_css("filter", "none")
+            await expect(product).to_have_css("color", label)
+            await expect(product).to_have_css("background-color", fill)
+            await page.goto(url + "/docs/page/")
+            await page.evaluate("m=>document.documentElement.dataset.theme=m", mode)
+            await expect(
+                page.locator("#page-content p a").filter(has_text="Target").first
+            ).to_have_css("color", link)
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["artwork"], indirect=True)
+async def test_artwork_preview_and_removal(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page()
+    page.set_default_timeout(4500)
+    try:
+        await page.goto(url + "/docs/_author/settings")
+        await expect(page.get_by_text("Add an image before approval.")).to_be_visible()
+        await expect(page.get_by_label("Image for studio.poster")).to_have_count(0)
+        await page.get_by_label("Image for studio.cover").set_input_files(
+            {
+                "name": "image.png",
+                "mimeType": "image/png",
+                "buffer": await page.screenshot(clip={"x": 0, "y": 0, "width": 120, "height": 80}),
+            }
+        )
+        await expect(page.get_by_text("Different aspect ratio.", exact=False)).to_be_visible()
+        await page.get_by_label("Alt text for studio.cover").fill("A forest.")
+        for label in ("Dark mode", "Mobile"):
+            await page.get_by_role("button", name=label, exact=True).click()
+            await expect(page.locator("#preview figure img")).to_have_attribute("alt", "A forest.")
+        await page.get_by_role("button", name="Remove studio.cover").click()
+        await expect(page.locator("#preview figure img")).to_have_count(0)
+        await expect(page.locator("#preview")).to_contain_text("Supply before publishing.")
+    finally:
+        await page.close()

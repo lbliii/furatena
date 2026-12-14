@@ -439,6 +439,8 @@ class DocsApp:
             platform_root=self.roots.platform,
             state_root=self.roots.state / "theme",
         )
+        if self.serve.mode != ServeMode.AUTHOR:
+            self.theme.presentation.validate_artwork(config.brand)
         self._asset_lock = RLock()
         self.asset_release = self._build_asset_release()
         self.views = ViewRegistry(

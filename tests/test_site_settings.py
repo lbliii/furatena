@@ -639,3 +639,105 @@ def test_pdf_woff2_with_cubic_opentype_outlines():
     face = _face("Test", out.getvalue(), 400)
     assert face.face.name.startswith(b"Test-Regular-")
     assert face.stringWidth("a", 10) == 5
+
+
+def test_optional_button_fill_round_trip_and_validation(tmp_path):
+    from furatena.catalog.brand import brand_from_data, public_kit
+
+    kit = initial_brand("Canopy")
+
+    def resolve():
+        return brand_from_data(tmp_path / "brand.yaml", kit, site="atlas", team="field")
+
+    assert "button" not in public_kit(resolve())["colors"]["light"]
+    kit["colors"]["light"]["button"] = "#fFe31a"
+    brand = resolve()
+    assert brand.light.on_button == "#000000"
+    assert brand.light.button_edge == brand.light.text
+    assert brand.dark.button_edge == "transparent"
+    assert public_kit(brand)["colors"]["light"]["button"] == "#FFE31A"
+    assert (
+        brand_from_data(tmp_path / "brand.yaml", public_kit(brand), site="atlas", team="field")
+        == brand
+    )
+    for bad in ("red", "#12345678", "url(x)", "", False):
+        kit["colors"]["light"]["button"] = bad
+        with pytest.raises(ValueError, match=r"light\.button"):
+            resolve()
+    kit["colors"]["light"].update(accent="#FFE31A", button="#000000")
+    with pytest.raises(ValueError, match=r"light\.accent"):
+        resolve()
+
+
+async def test_artwork_approval_cli_freeze_and_export(tmp_path, capsys):
+    from furatena.cli.main import main
+    from tests.support import write_artwork_pack
+
+    root = make_site(tmp_path).root
+    manifest = write_artwork_pack(root)
+    config = load_docs_config(root / "docs.yaml")
+
+    def call(action, **params):
+        return operate(
+            config, subject(), {"kind": "brand", "action": action, **params}, managed=False
+        )
+
+    state = payload(call("read"))["brand"]
+    assert state["slots"]["studio.cover"]["width"] == 1200
+    main(["--app-root", str(root), "theme", "inspect", "--json"])
+    assert json.loads(capsys.readouterr().out)["data"]["artwork"] == state["slots"]
+    main(["--app-root", str(root), "theme", "inspect"])
+    assert "studio.cover (required, alt text required, 1200 x 600)" in capsys.readouterr().out
+    kit = state["data"]
+    revision = state["revision"]
+
+    def submit():
+        return call("propose", revision=revision, data=kit)
+
+    assert "required artwork" in submit().text
+    with pytest.raises(ValueError, match="required artwork"):
+        app(config, mode=ServeMode.PREVIEW)
+    file = root / "brand/assets/cover.svg"
+    file.write_bytes(SVG.replace(b"126744", b"993377"))
+    image = {"src": "assets/cover.svg", "alt": ""}
+    kit["artwork"] = {"studio.cover": image}
+    assert "alt text" in submit().text
+    image["alt"] = "Garden & sky"
+    for bad in ("studio.mark", "studio.poster", "unused.cover"):
+        kit["artwork"][bad] = image.copy()
+        assert submit().status == 422
+        del kit["artwork"][bad]
+    for bad in ("assets/../private.svg", "other.svg"):
+        image["src"] = bad
+        assert submit().status == 422
+    image["src"] = "assets/cover.svg"
+
+    def approve(proposal):
+        return call("approve", revision=revision, id=proposal["id"], confirmed=True)
+
+    proposal = payload(submit())
+    original = manifest.read_text()
+    manifest.write_text(original.replace("centered", "on the right"))
+    assert approve(proposal).status == 422
+    manifest.write_text(original)
+    file.write_bytes(SVG)
+    assert approve(proposal).status == 422
+    assert approve(payload(submit())).status == 200
+    config = load_docs_config(root / "docs.yaml")
+    url = config.brand.images["studio.cover"].src
+    client = TestClient(app(config).create_app())
+    assert 'alt="Garden &amp; sky"' in (await client.get("/")).text
+    assert (await client.get(url)).status == 200
+    frozen = tmp_path / "frozen"
+    freeze_catalog(
+        FreezeCatalogOptions(root / "docs.yaml", root, tmp_path, frozen, workers=1, autodoc=False)
+    )
+    config.brand_path.write_text(yaml.safe_dump(initial_brand("New preview")))
+    reader = app(load_docs_config(root / "docs.yaml"), mode=ServeMode.PREVIEW, frozen=frozen)
+    assert reader.config.brand.images == config.brand.images
+    output = tmp_path / "manual"
+    await asyncio.to_thread(
+        export_static_site, reader, StaticExportOptions(output_dir=output, base_path="/manual")
+    )
+    assert (output / url.lstrip("/")).read_bytes() == SVG
+    assert any("/manual" + url in f.read_text() for f in output.rglob("index.html"))
