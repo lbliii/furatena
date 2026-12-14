@@ -7,7 +7,6 @@ hreflang = "str"
 href = "str"
 
 [types.Node]
-description = "str?"
 title = "str"
 
 [alternate_links]
@@ -50,20 +49,49 @@ input = true
 type = "str?"
 input = true
 
+[types.SocialTag]
+id = "str"
+field = "str"
+value = "str"
+open_graph = "bool"
+
+[social_tags]
+type = "list[SocialTag]?"
+input = true
+
+[page_title]
+type = "str?"
+input = true
+
+[page_description]
+type = "str?"
+input = true
+
+[og_type]
+type = "str?"
+input = true
+
 @layout
-{% if node is defined and node %}
-<meta id="fura-doc-description" name="description" content="{{ node.description or node.title }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+{% if page_title is defined %}
+<meta id="fura-doc-description" name="description" content="{{ page_description }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
 <link id="fura-doc-canonical" rel="canonical" href="{{ canonical_url }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
 <link id="fura-llms-index" rel="alternate" type="text/markdown" href="{{ llms_url }}" title="{{ site_name }} documentation index"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+{% if node is defined and node %}
 <link id="fura-page-markdown" rel="alternate" type="text/markdown" href="{{ markdown_url }}" title="{{ node.title }} in Markdown"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
-<meta id="fura-doc-og-title" property="og:title" content="{{ node.title }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
-<meta id="fura-doc-og-description" property="og:description" content="{{ node.description or node.title }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
-<meta id="fura-doc-og-type" property="og:type" content="article"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+{% end %}
+<meta id="fura-doc-og-title" property="og:title" content="{{ page_title }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+<meta id="fura-doc-og-description" property="og:description" content="{{ page_description }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+<meta id="fura-doc-og-type" property="og:type" content="{{ og_type }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
 {% if canonical_url %}
 <meta id="fura-doc-og-url" property="og:url" content="{{ canonical_url }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
 {% end %}
+<meta id="fura-doc-og-site-name" property="og:site_name" content="{{ site_name }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
 {% if og_image_url %}
-<meta id="fura-doc-og-image" property="og:image" content="{{ og_image_url }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+<meta id="fura-doc-twitter-title" name="twitter:title" content="{{ page_title }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+<meta id="fura-doc-twitter-description" name="twitter:description" content="{{ page_description }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+{% for tag in social_tags %}
+<meta id="fura-doc-{{ tag.id }}" {% if tag.open_graph %}property{% else %}name{% end %}="{{ tag.field }}" content="{{ tag.value }}"{% if oob | default(false) %} hx-swap-oob="true"{% end %}>
+{% end %}
 {% end %}
 {% if json_ld is defined and json_ld %}
 {% block host_structured_data %}{% end %}

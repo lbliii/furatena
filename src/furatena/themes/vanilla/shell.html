@@ -1,10 +1,13 @@
 {% extends "layouts/fura_shell.html" %}
 
+{% block lang %}{{ html_lang | default('en') }}{% end %}
+
 {% block title %}{% if error_title is defined %}{{ error_title }} · {% elif node %}{{ node.title }} · {% end %}{{ site_name }}{% end %}
 
 {% block head %}
 {% if fura_brand() and fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
-{% if canonical_url | default('') %}<link rel="canonical" href="{{ canonical_url }}">{% end %}
+{% if pr_preview | default(false) %}<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">{% end %}
+{% include "partials/head_meta.html" %}
 {% for href in docs_stylesheets() %}
 <link rel="stylesheet" href="{{ href }}">
 {% endfor %}

@@ -412,6 +412,7 @@ ci-export:
 		tests/test_catalog_navigation.py \
 		tests/test_portable_autodoc.py \
 		tests/test_reproducible_catalog.py \
+		tests/test_static_social_cards.py \
 		tests/test_static_artifact_audit.py \
 		tests/test_chirp_docs_workers.py
 	FURA_BASE_URL=https://lbliii.github.io/furatena \

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from furatena.catalog.access import AccessPermission, accessible_nodes
@@ -25,9 +25,10 @@ from furatena.catalog.seo import (
 from furatena.catalog.seo import (
     docs_base_url,
     json_ld_article,
-    json_ld_script,
-    og_image_url,
+    page_metadata,
 )
+from furatena.catalog.seo_cards import can_share, page_card, tool_card, tool_description
+from furatena.catalog.seo_theme import SocialTheme, social_theme
 from furatena.catalog.versions import (
     channel_context,
     edition_banner_context,
@@ -62,6 +63,14 @@ class RenderContextService:
     theme: Any = None
     validation: Any = None
     signin_enabled: bool = False
+
+    card_theme: SocialTheme = field(init=False)
+
+    def __post_init__(self) -> None:
+        from furatena.catalog.theme import DocsTheme
+
+        theme = self.theme or DocsTheme.from_docs_config(self.config)
+        object.__setattr__(self, "card_theme", social_theme(self.config, theme))
 
     def system_page(self, name: str) -> SystemPage | None:
         """Keep authored recovery actions within the public catalog for this site."""
@@ -179,6 +188,18 @@ class RenderContextService:
         )
         pages = self.catalog.doc_nodes(lang=page_lang)
         delivery = resolve_delivery_for_node(self.config, node)
+        site = self.config.site
+        home = node.url == "/" or node.layout == "home"
+        description = node.description.strip() or (site.description if home else node.title)
+        card = (
+            page_card(self.config, node, self.card_theme) if can_share(self.catalog, node) else None
+        )
+        if home:
+            structured = {"@context": "https://schema.org", "@type": "WebSite", "name": site.name}
+        else:
+            structured = json_ld_article(node=node, page_url=page_url, site_name=site.name)
+            structured["isPartOf"]["url"] = base.rstrip("/") + "/"
+        structured["inLanguage"] = node.lang
         context: dict[str, Any] = {
             "node": node,
             "delivery": delivery,
@@ -198,11 +219,14 @@ class RenderContextService:
             "search_query": query,
             "page_count": len(pages),
             "backlinks": self.catalog.backlinks_for(node),
-            "canonical_url": page_url,
             "markdown_url": markdown_page_url(base, active_url),
-            "og_image_url": og_image_url(base, node),
-            "json_ld": json_ld_script(
-                json_ld_article(node=node, page_url=page_url, site_name=self.config.site.name)
+            **page_metadata(
+                base=base,
+                page_url=page_url,
+                title=node.title,
+                description=description,
+                card=card,
+                structured=structured,
             ),
             **self.site_context(),
             "signin_enabled": self.signin_enabled and request is not None,
@@ -239,6 +263,24 @@ class RenderContextService:
             context["catalog_title"] = ""
         return context
 
+    def _tool_metadata(self, request: Any) -> dict[str, Any]:
+        if request is None:
+            return {}
+        path = request.path
+        card = tool_card(self.config, path, self.card_theme)
+        if card is None:
+            return {}
+        base = self.site_base(request)
+        url = build_canonical_url(base, "/search" if path == "/search/" else path)
+        return page_metadata(
+            base=base,
+            page_url=url,
+            title=card.title,
+            description=tool_description(self.config, path),
+            card=card,
+            structured={"@context": "https://schema.org", "@type": "WebPage", "name": card.title},
+        )
+
     def shell_context(
         self,
         *,
@@ -274,6 +316,7 @@ class RenderContextService:
             "search_discovery_sections": [],
             "search_result_section_links": [],
             "page_count": len(page_nodes),
+            **self._tool_metadata(request),
             "node": None,
             **channel_context(self.catalog.channels, self.catalog.active_channel),
             **self.site_context(),

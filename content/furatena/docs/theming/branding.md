@@ -1,16 +1,16 @@
 ---
 title: Branding
-description: site config, favicon, and PWA manifest
+description: Set your Brand Kit, site name, icons, search metadata and social preview images.
 draft: false
 weight: 30
 lang: en
 type: doc
-tags: [branding, site, favicon]
+tags: [branding, site, favicon, seo, sharing]
 category: theming
 ---
 
-Product branding is configured in **`site:`** (`docs.yaml`) and static assets under
-**`app/theme/assets/branding/`** — not hardcoded in view templates.
+A Brand Kit supplies the approved site name, colors, fonts and logo. Without
+a kit, use **`site:`** in `docs.yaml` and files in **`theme/assets/branding/`**.
 
 ## Site config
 
@@ -20,7 +20,7 @@ site:
   tagline: Live documentation from markdown
   description: >
     Short string for meta description fallback and Open Graph.
-  mark: "𐂛"          # Linear B ideogram B141 — gold
+  mark: "F"
   home:
     cta_primary:
       label: Get started
@@ -38,9 +38,8 @@ site:
           icon: book-open
 ```
 
-The default **`𐂛`** mark is Linear B Ideogram B141 — **gold** in Mycenaean palace
-inventories (the same material as Muisca tunjos). Requires a Linear B-capable font
-(Noto Sans Linear B is loaded in the docs shell).
+The starter uses the first letter of the site name. A Brand Kit logo replaces
+the text mark.
 
 Templates read **`site_name`**, **`site_home`**, **`site_nav`**, etc. — see
 [[docs/reference/docs-yaml|docs.yaml reference]].
@@ -62,10 +61,81 @@ Update **`site.webmanifest`** `"name"` to match `site.name`.
 `views/home.html` renders hero CTAs, metrics, and product visual from **`site.home`**.
 Markdown body on `_index.md` still drives the prose section below the hero.
 
-## JSON-LD and OG
+## Search and link previews
 
-Per-page meta comes from node title/description. Site name in JSON-LD uses **`site.name`**.
-Set **`FURA_BASE_URL`** before deploy for correct canonical and OG URLs.
+Set `FURA_BASE_URL` to the public HTTPS address, including any path prefix.
+For a static site at `https://docs.example.org/manual`, export with
+`--base-url https://docs.example.org/manual --base-path /manual`.
+Publish the entire export, including the `og/` directory.
+
+Both built-in layouts put the canonical URL, description, language alternates
+when available, and structured data in the initial HTML. The home page uses
+`WebSite` and documentation articles use `TechArticle`. Give each page a clear
+`title` and a short `description` in front matter. When the description is
+empty, the home page uses `site.description` and other pages use the title.
+
+| Sharing destination | Metadata to check | Generated image |
+| --- | --- | --- |
+| LinkedIn and Facebook | Open Graph title, description, URL, site name, type and image details | 1200 × 630 PNG |
+| X (Twitter) | `twitter:card` set to `summary_large_image`, title, description, image and alt text | 1200 × 600 JPEG |
+| Slack, Discord, WhatsApp and Messages | Open Graph metadata, with X tags also available | Same public images |
+
+### Match the selected theme
+
+Generated images show the site name and page title. When a Brand Kit is active,
+the card uses the kit’s light palette, approved name, uploaded heading and body
+fonts, and primary logo (SVG, PNG or WebP). Without a primary logo, the card
+uses the site’s initial. System fonts use bundled equivalents. Frozen previews
+keep the published kit even after a new draft is saved.
+
+When the kit sets `inherit_theme: true` or there is no kit, the card uses the
+selected theme and local overrides. The same card is served to everyone,
+regardless of browser color preferences. Set
+`--fura-bg`, `--fura-text` and `--fura-accent` on `:root` or
+`[data-theme="light"]` in your tokens stylesheet. Vanilla uses
+`--vanilla-bg`, `--vanilla-text` and `--vanilla-link`.
+Use solid hex, RGB or HSL colors. Low-contrast text gets a readable fallback.
+
+For themes without a kit, the title uses the display font and the site name uses the sans font.
+Set `theme.fonts.display` and `theme.fonts.sans` or override `--font-display`
+and `--font-family-sans`. Declare local files with `@font-face` in the theme.
+The renderer prefers weight 700, uses the nearest available normal face,
+and falls back to bundled Vera when a font is unavailable. It never
+downloads remote assets.
+
+For a logo, place a still `logo.png` in `theme/assets/branding/`. The renderer
+also recognizes `mark.png`, `apple-touch-icon.png` and `favicon-32x32.png`,
+in that order. Keep the logo within 4096 pixels per side and 5 MB. A short
+custom `site.mark` serves as a text alternative if no PNG is available.
+For SVG logos, use a Brand Kit or provide a PNG companion.
+
+### Override the artwork
+
+Finished artwork takes priority over generated cards, including Brand Kit
+cards. The first matching file wins. Paths are relative to the app directory
+and exclude the deployment prefix.
+
+| Scope | File |
+| --- | --- |
+| Just `/guides/start/` | `theme/social/guides/start/card.png` |
+| Just the home page | `theme/social/card.png` |
+| Every page without its own artwork | `theme/social/default.png` |
+
+Supply a still 1200 × 630 PNG of at most 5 MB. Include any branding in the
+artwork. Keep key details centered for thumbnail crops. The JPEG drops the
+top and bottom 15 pixels. Finished artwork also works for scripts outside
+your font's coverage. Restart the server or rebuild after changing theme
+assets. The image URLs change when the design changes.
+
+Only pages that anonymous visitors can read and export get generated images.
+Keep custom artwork with your theme when deploying a frozen server.
+A custom layout can include `partials/head_meta.html` inside its head to
+reuse these fields.
+
+Check the deployed HTML and both image URLs without signing in. The static
+artifact audit checks local image files, formats and dimensions for generated
+previews. It does not fetch third-party URLs. Clients can crop or cache images,
+or disable previews, so check an actual share when validating a new domain.
 
 ## Related
 

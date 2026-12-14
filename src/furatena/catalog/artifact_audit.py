@@ -110,7 +110,14 @@ class _HTMLReferenceParser(HTMLParser):
         self.check_boost = check_boost
         self._scopes: list[tuple[str, bool, str]] = []
 
+        self.in_head = False
+        self.canonical = ""
+        self.metadata: dict[str, str] = {}
+
     def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self.in_head = False
+
         if self.check_boost and self._scopes and tag == self._scopes[-1][0]:
             self._scopes.pop()
 
@@ -137,6 +144,10 @@ class _HTMLReferenceParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name.lower(): value for name, value in attrs if value is not None}
+        if tag == "head":
+            self.in_head = True
+        if self.in_head and tag == "link" and values.get("id") == "fura-doc-canonical":
+            self.canonical = values.get("href", "")
         boosted = self.check_boost and self._needs_page_root(tag, values)
         if anchor := values.get("id"):
             self.ids[anchor] += 1
@@ -159,8 +170,60 @@ class _HTMLReferenceParser(HTMLParser):
                 for candidate in value.split(","):
                     target = candidate.strip().split(maxsplit=1)[0]
                     self._append(target, kind="html:srcset")
-        if tag == "meta" and values.get("property", "").lower() == "og:url":
-            self._append(values.get("content", ""), kind="canonical")
+        if tag == "meta":
+            field = (values.get("property") or values.get("name", "")).lower()
+            if self.in_head:
+                self.metadata[field] = values.get("content", "")
+            if field == "og:url":
+                self._append(values.get("content", ""), kind="canonical")
+            if field in {
+                "og:image",
+                "og:image:url",
+                "og:image:secure_url",
+                "twitter:image",
+                "twitter:image:src",
+            }:
+                self._append(values.get("content", ""), kind=field)
+
+    def social_findings(self) -> list[ArtifactAuditFinding]:
+        """Check both formats on pages using the built-in metadata partial."""
+        if not self.canonical:
+            return []
+        required = {
+            "og:title": None,
+            "og:description": None,
+            "og:type": None,
+            "og:site_name": None,
+            "og:url": self.canonical,
+            "og:image": None,
+            "og:image:alt": None,
+            "og:image:type": "image/png",
+            "og:image:width": "1200",
+            "og:image:height": "630",
+            "twitter:card": "summary_large_image",
+            "twitter:title": None,
+            "twitter:description": None,
+            "twitter:image": None,
+            "twitter:image:alt": None,
+        }
+        findings = []
+        for field, expected in required.items():
+            actual = self.metadata.get(field, "").strip()
+            if actual and (expected is None or actual == expected):
+                continue
+            message = (
+                f"Set {field} to {expected}." if expected else f"Supply a nonempty {field} tag."
+            )
+            findings.append(
+                ArtifactAuditFinding(
+                    "invalid-social-tag" if actual else "missing-social-tag",
+                    message,
+                    self.source,
+                    self.referrer,
+                    field,
+                )
+            )
+        return findings
 
     def toc_findings(self) -> list[ArtifactAuditFinding]:
         """Check both the browser href and the script's target after the page is complete."""
@@ -291,6 +354,7 @@ def _references_from_file(
         parser.close()
         anchors[path] = _Anchors(set(parser.ids), parser.names)
         findings.extend(parser.toc_findings())
+        findings.extend(parser.social_findings())
         return parser.references
     if path.suffix in {".json", ".webmanifest"}:
         try:
@@ -407,6 +471,9 @@ def _audit_reference(
             if path.is_file()
             else [_finding(reference, "missing-artifact", "artifact does not exist")]
         )
+    is_image = reference.kind.startswith(("og:image", "twitter:image"))
+    if is_image and not target.lower().startswith(("http://", "https://")):
+        return [_finding(reference, "social-image-url", "Use an absolute HTTP(S) image URL.")]
     if target.startswith("#") and reference.kind != "html:anchor":
         return []
     if target.startswith(("data:", "mailto:", "tel:", "javascript:")):
@@ -425,6 +492,8 @@ def _audit_reference(
     requires_canonical_origin = reference.kind in {"canonical", "sitemap"}
     if parsed.scheme and parsed.scheme not in {"http", "https"}:
         return []
+    if is_image and not parsed.netloc:
+        return [_finding(reference, "social-image-url", "Supply an image URL with a host.")]
     if parsed.netloc and target_origin != configured_origin:
         if requires_canonical_origin:
             return [
@@ -482,6 +551,28 @@ def _audit_reference(
                 f"resolved artifact {target_file.relative_to(root)} does not exist",
             )
         )
+    elif is_image and target_file is not None:
+        from PIL import Image
+
+        try:
+            with Image.open(target_file) as image:
+                if image.format not in {"PNG", "JPEG", "GIF", "WEBP"}:
+                    raise ValueError("unsupported image format")
+                if target_file.stat().st_size >= 5_000_000:
+                    raise ValueError("file must be smaller than 5 MB")
+                if target_file.parent == root / "og":
+                    expected = (
+                        ("JPEG", (1200, 600))
+                        if reference.kind.startswith("twitter:")
+                        else ("PNG", (1200, 630))
+                    )
+                    if (image.format, image.size) != expected:
+                        raise ValueError(f"expected {expected[0]} at {expected[1]}")
+                image.load()
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+            findings.append(
+                _finding(reference, "social-image", f"Replace invalid preview image: {exc}")
+            )
     elif (
         reference.requires_page_root
         and target_file is not None

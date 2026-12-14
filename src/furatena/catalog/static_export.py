@@ -19,6 +19,7 @@ from chirp.app.lifecycle import single_worker_lifespan
 
 if TYPE_CHECKING:
     from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.models import DocNode
 
 from furatena.catalog.access import AccessPermission, AccessSubject
 from furatena.catalog.assets import RELEASE_PATH
@@ -49,6 +50,7 @@ from furatena.catalog.packaging import (
     prune_stale_files,
     validate_packaging_lifecycle,
 )
+from furatena.catalog.seo_cards import SocialCard, can_share, page_card, render_images, tool_card
 from furatena.catalog.version_artifacts import public_versioned_mounts, versions_mount_url
 
 _EXPORT_LOCK = RLock()
@@ -508,7 +510,37 @@ def _canonical_export_path(url_path: str) -> str:
     return url_path
 
 
-def _collect_routes(docs_app: DocsApp, options: StaticExportOptions) -> list[str]:
+def _write_card(
+    output_dir: Path,
+    card: SocialCard,
+    previous: dict[str, str],
+    fingerprints: dict[str, str],
+    written: set[Path],
+) -> None:
+    """Repair missing/corrupt variants even when the page itself is unchanged."""
+    paths = {ext: Path("og") / f"{card.stem}.{ext}" for ext in ("png", "jpg")}
+    missing = []
+    for ext, rel in paths.items():
+        key = "/" + rel.as_posix()
+        written.add(rel)
+        target = output_dir / rel
+        if key in previous and target.is_file():
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            if digest == previous[key]:
+                fingerprints[key] = digest
+                continue
+        missing.append(ext)
+    if missing:
+        (output_dir / "og").mkdir(exist_ok=True)
+        for ext, payload in render_images(card, tuple(missing)).items():
+            rel = paths[ext]
+            (output_dir / rel).write_bytes(payload)
+            fingerprints["/" + rel.as_posix()] = hashlib.sha256(payload).hexdigest()
+
+
+def _collect_routes(
+    docs_app: DocsApp, options: StaticExportOptions, *, pages: dict[str, DocNode] | None = None
+) -> list[str]:
     from furatena.catalog.access import AccessPermission, accessible_nodes
     from furatena.catalog.i18n import collect_i18n_export_routes, collect_i18n_home_routes
 
@@ -523,9 +555,11 @@ def _collect_routes(docs_app: DocsApp, options: StaticExportOptions) -> list[str
             )
             edition_urls = {node.url for node in public_nodes}
             public_urls.update(edition_urls)
-            routes.update(
-                docs_app.catalog.scoped_url(_canonical_export_path(url)) for url in edition_urls
-            )
+            for node in public_nodes:
+                route = docs_app.catalog.scoped_url(_canonical_export_path(node.url))
+                routes.add(route)
+                if pages is not None and can_share(docs_app.catalog, node):
+                    pages[route] = node
     i18n = docs_app.config.i18n
     if i18n.enabled:
         routes.update(collect_i18n_home_routes(i18n))
@@ -819,6 +853,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 platform_root=docs_app.roots.platform,
                 presentation_digest=docs_app.theme.presentation.content_digest,
             )
+        renderer_fp = hashlib.sha256(
+            json.dumps([renderer_fp, base_path, os.environ.get("FURA_BASE_URL", "")]).encode()
+        ).hexdigest()[:16]
         if options.release_feed:
             renderer_fp += ":release-feed"
         route_fps: dict[str, str] = {}
@@ -831,7 +868,8 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
         client = _ExportClient(docs_app.create_app())
         async with single_worker_lifespan(client.app):
-            routes = _collect_routes(docs_app, options)
+            pages: dict[str, DocNode] = {}
+            routes = _collect_routes(docs_app, options, pages=pages)
             public_routes = frozenset(routes)
             kit = docs_app.config.brand
             # Page copy can change without altering any artwork or stylesheet.
@@ -858,6 +896,17 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     renderer_fp=f"{renderer_fp}:{docs_app.asset_release.identity}",
                     frozen_dir=frozen_dir,
                 )
+                node = pages.get(url_path)
+                card = (
+                    page_card(docs_app.config, node, docs_app.render_context.card_theme)
+                    if node
+                    else tool_card(docs_app.config, url_path, docs_app.render_context.card_theme)
+                )
+                if card is not None:
+                    _write_card(output_dir, card, manifest_fps, route_fps, written_paths)
+                    fp = hashlib.sha256(
+                        json.dumps([fp, card.stem, docs_app.config.site.description]).encode()
+                    ).hexdigest()
                 route_fps[url_path] = fp
                 rel = url_path_to_output_file(url_path)
                 if (
