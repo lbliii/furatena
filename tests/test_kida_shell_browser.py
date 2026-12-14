@@ -57,7 +57,9 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
             await route.abort()
             return
         path = url.path + ("?" + url.query if url.query else "")
-        response = await client.request(request.method, path, headers=await request.all_headers())
+        response = await client.request(
+            request.method, path, headers=await request.all_headers(), body=request.post_data_buffer
+        )
         await route.fulfill(
             status=response.status,
             content_type=response.content_type,
@@ -1221,5 +1223,94 @@ async def test_lagoon_code_controls_clear_first_line_in_tabs_and_steps(tmp_path:
                     pre.scrollLeft = pre.scrollWidth;
                     return controls.bottom <= first.top && pre.scrollLeft > 0;
                 }""")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
+async def test_studio_browser_remote_review_and_status(tmp_path):
+    from tests.test_author_github import PAGE, PUBLIC, SECRET, Repository
+
+    repo = Repository(tmp_path / "repository")
+    repo.repo["private"] = False
+    repo.env["FURA_STUDIO_REVIEW_PUBLIC_PATH"] = PAGE
+    docs = DocsApp.from_paths(
+        repo.path / "app/docs.yaml",
+        repo_root=repo.path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+        studio_review=repo.service(),
+    )
+    async with async_playwright() as driver:
+        browser = await _launch_chromium(driver)
+        try:
+            context = await browser.new_context(viewport={"width": 1280, "height": 850})
+            await context.route("**/*", _serve_docs(docs))
+            page = await context.new_page()
+            await page.goto(ORIGIN + "/docs/_author/studio?slug=docs/start")
+            await expect(page.locator("#author-studio-review")).to_contain_text(
+                "source public on GitHub"
+            )
+            editor = page.locator("#author-studio-source")
+            await editor.fill(PUBLIC + "Reviewed from Studio.\n")
+            submit = page.get_by_role("button", name="Submit for review")
+            await expect(submit).to_be_disabled()
+            await page.get_by_role("button", name="Save source").click()
+            await expect(submit).to_be_enabled()
+            async with page.expect_response(
+                lambda response: response.url.endswith("/studio/review")
+            ) as result:
+                await submit.click()
+            response = await result.value
+            assert "no-store" in response.headers.get("cache-control", "")
+            receipt = page.locator('[data-review-remote="true"]')
+            await expect(
+                receipt.get_by_role("link", name="Open pull request #9")
+            ).to_have_attribute("href", "https://github.com/example/docs/pull/9")
+            await receipt.locator("summary").click()
+            password = await receipt.get_by_label("Password").input_value()
+            url = await receipt.get_by_role("link", name="Protected preview").get_attribute("href")
+            assert password and url and password not in url
+            assert SECRET not in await page.content()
+            assert repo.git("show", repo.pull["head"]["sha"] + ":" + PAGE) == (
+                PUBLIC + "Reviewed from Studio."
+            )
+            repo.calls.clear()
+            await editor.fill("Unsaved local note")
+            async with context.expect_page() as opened:
+                await page.get_by_role("button", name="Check review status").click()
+            status = await opened.value
+            await expect(status.locator('[data-review-ok="true"]')).to_be_visible()
+            await expect(editor).to_have_value("Unsaved local note")
+            assert repo.calls and all(method == "GET" for method, _ in repo.calls)
+            await page.set_viewport_size({"width": 390, "height": 844})
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_protected_preview_banner_wraps_without_overflow(tmp_path, monkeypatch):
+    from tests.test_preview_security import _basic, _docs
+
+    docs = _docs(tmp_path, monkeypatch)
+    async with async_playwright() as driver:
+        browser = await _launch_chromium(driver)
+        try:
+            context = await browser.new_context(extra_http_headers=_basic())
+            await context.route("**/*", _serve_docs(docs))
+            page = await context.new_page()
+            await page.goto(ORIGIN + "/")
+            banner = page.locator("[data-fura-pr-preview]")
+            await expect(banner).to_be_visible()
+            for width in (320, 390, 1440):
+                await page.set_viewport_size({"width": width, "height": 844})
+                assert await banner.evaluate("el => el.scrollWidth <= el.clientWidth")
+                assert await banner.locator("code").evaluate(
+                    "el => el.offsetHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight)"
+                )
         finally:
             await browser.close()

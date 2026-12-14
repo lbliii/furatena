@@ -39,6 +39,9 @@ required = "bool"
 headings = "str"
 
 [types.Review]
+missing_navigation = "bool"
+supports_status = "bool"
+public_source = "bool"
 available = "bool"
 receipt = "Receipt?"
 base_ref = "str"
@@ -46,6 +49,9 @@ repository = "str"
 submit_url = "str"
 
 [types.Receipt]
+state = "str"
+merge_commit = "str"
+head_commit = "str"
 merged = "bool"
 ok = "bool"
 opened_remotely = "bool"
@@ -120,9 +126,27 @@ input = true
         {{ csrf_field() }}
         <input type="hidden" name="slug" value="{{ author_studio.slug }}">
         <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
+        <input type="hidden" name="review_action" value="submit">
+        {% if author_studio.review.public_source %}
+        <strong>Submitting makes this source public on GitHub immediately.</strong><br>
+        {% elif author_studio.review.supports_status %}
+        <span>Private GitHub repository · {{ author_studio.review.repository }}</span><br>
+        {% end %}
+        {% if author_studio.review.missing_navigation %}
+        <small data-review-navigation="unlisted">This page is missing from navigation. Ask a maintainer to add it after your final Studio edit.</small><br>
+        {% end %}
         <small id="studio-review-hint" role="status">Review uses the saved revision.</small>
         <noscript>Save changes first. Review opens in a new tab.</noscript>
       </form>
+      {% if author_studio.review.supports_status %}
+      <form id="studio-review-status" method="post" action="{{ author_studio.review.submit_url }}" hx-boost="false" target="_blank" rel="noopener">
+        {{ csrf_field() }}
+        <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+        <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
+        <input type="hidden" name="review_action" value="status">
+        <button type="submit">Check review status ↗</button>
+      </form>
+      {% end %}
       {% end %}
     </div>
   </header>
@@ -171,6 +195,7 @@ input = true
   {% if author_studio.review.receipt %}
   <section
     class="chirp-theme-author-studio__notice"
+    hx-history="false"
     data-review-ok="{{ 'true' if author_studio.review.receipt.ok else 'false' }}"
     data-review-pull-number="{{ author_studio.review.receipt.pull_number | default('') }}"
     data-review-revision="{{ author_studio.review.receipt.source_revision }}"
@@ -182,17 +207,35 @@ input = true
     data-review-remote="{{ 'true' if author_studio.review.receipt.opened_remotely else 'false' }}"
   >
     {% if author_studio.review.receipt.ok %}
+    {% if author_studio.review.receipt.opened_remotely %}
     <p>
-      Submitted for review as #{{ author_studio.review.receipt.pull_number }}
+      <a href="https://github.com/{{ author_studio.review.repository }}/pull/{{ author_studio.review.receipt.pull_number }}" target="_blank" rel="noopener noreferrer" hx-boost="false">Open pull request #{{ author_studio.review.receipt.pull_number }}</a>
+      in {{ author_studio.review.repository }}.
+    </p>
+    {% if author_studio.review.receipt.merged %}
+    <p>Merged on GitHub. The saved page matches commit <code>{{ author_studio.review.receipt.merge_commit }}</code>. Deployment is unverified.</p>
+    {% elif author_studio.review.receipt.state == "closed" %}
+    <p>Closed without merging. Preview access has ended.</p>
+    {% else %}
+    <p>Review commit <code>{{ author_studio.review.receipt.head_commit }}</code> on GitHub before merging.</p>
+    {% end %}
+    {% else %}
+    <p>Submitted for review as #{{ author_studio.review.receipt.pull_number }}
       on {{ author_studio.review.repository }} ({{ author_studio.review.base_ref }}).
-      The reviewer is looking at revision {{ author_studio.review.receipt.source_revision }}.
-      GitHub review is required before merge. This pilot did not open a GitHub pull request
-      or a Railway preview.
-    </p>
+      Local review only. This pilot did not open a GitHub pull request or a Railway preview.</p>
+    {% end %}
+    {% if author_studio.review.receipt.preview_url %}
     <p>
-      <a href="{{ author_studio.review.receipt.preview_url }}">Protected preview</a>
-      for this revision. Share the preview token outside the pull request.
+      <a href="{{ author_studio.review.receipt.preview_url }}" hx-boost="false" target="_blank" rel="noopener noreferrer">Protected preview</a>
+      for this saved revision.
     </p>
+    <details>
+      <summary>Share preview access</summary>
+      <p>Send the preview link and password separately to the reviewer. Keep the password out of the pull request.</p>
+      <p>Username <code>preview</code></p>
+      <label>Password <input type="text" readonly autocomplete="off" value="{{ author_studio.review.receipt.share_code }}"></label>
+    </details>
+    {% end %}
     {% end %}
   </section>
   {% end %}

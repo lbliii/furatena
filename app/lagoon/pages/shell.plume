@@ -72,7 +72,19 @@ input = true
 {% if pr_preview | default(false) %}
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <style nonce="{{ csp_nonce() }}">
-.fura-pr-preview-banner{position:sticky;inset-block-start:0;z-index:1000;display:flex;justify-content:center;gap:.5rem;padding:.55rem 1rem;background:#6b4300;color:#fff;font:600 .875rem/1.4 system-ui,sans-serif;text-align:center}.fura-pr-preview-banner a{color:inherit;text-decoration:underline;text-underline-offset:.15em}.fura-pr-preview-banner code{color:inherit}
+@media screen {
+  .fura-pr-preview-banner {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+    gap:.2rem .75rem; padding:.45rem .75rem; box-sizing:border-box;
+    background:#073b33; color:#f7faf5; border-bottom:1px solid #c7a157;
+    font:500 .8125rem/1.5 var(--interface, system-ui, sans-serif); text-align:center;
+  }
+  .fura-pr-preview-banner a {color:#ffe0a2; text-underline-offset:.2em}
+  .fura-pr-preview-banner code {
+    background:transparent; color:inherit; padding:0; font:500 .75rem/1.5 monospace;
+  }
+}
+@media print { .fura-pr-preview-banner {display:none} }
 </style>
 {% end %}
 {% if fura_form_proof() %}
@@ -89,8 +101,9 @@ input = true
 {% block shell %}
 {% if pr_preview | default(false) %}
 <aside class="fura-pr-preview-banner" role="status" data-fura-pr-preview="{{ pr_preview.pull_request_number }}" data-fura-preview-sha="{{ pr_preview.head_sha }}">
-  Reviewing <a href="{{ pr_preview.review_url }}">pull request #{{ pr_preview.pull_request_number }}</a>
-  at commit <code>{{ pr_preview.short_sha }}</code>. This environment is temporary and cannot publish.
+  <span>Preview of <a href="{{ pr_preview.review_url }}" hx-boost="false">pull request #{{ pr_preview.pull_request_number }}</a></span>
+  <code>{{ pr_preview.short_sha }}</code>
+  <span>Publishing disabled</span>
 </aside>
 {% end %}
 {% block host_search_modal %}{% end %}

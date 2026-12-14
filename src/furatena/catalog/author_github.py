@@ -1,0 +1,538 @@
+"""Opt-in Studio review adapter. Only a single Markdown change can leave the checkout.
+
+GitHub is the durable source of PR identity. An authenticated commit message binds the original
+base, file, tree and parent, allowing safe retries without retaining drafts or
+credentials in a second store. A review does not grant publication authority.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import http.client
+import json
+import re
+import time
+from collections.abc import Mapping
+from pathlib import PurePosixPath
+from typing import Any
+from urllib.parse import quote, urlencode
+
+from furatena.catalog.author_review import (
+    AuthorReviewConfigError,
+    AuthorReviewError,
+    AuthorReviewTarget,
+    PreviewRead,
+    ReviewRecord,
+    ReviewSubmission,
+)
+from furatena.catalog.author_store import source_revision
+
+_SHA = re.compile("[0-9a-f]{40}")
+_LIMIT = 2_000_000
+
+
+def _error(message: str, *, conflict: bool = False) -> AuthorReviewError:
+    return AuthorReviewError(
+        message,
+        rule_id="fura.studio_review.conflict" if conflict else "fura.studio_review.provider",
+        next_action=(
+            "Check the base and review branch with the repository owner before retrying."
+            if conflict
+            else "Check GitHub access and the existing pull request, then retry the saved revision."
+        ),
+        failure="conflict" if conflict else "provider",
+    )
+
+
+def _require(ok: bool) -> None:
+    if not ok:
+        raise _error("GitHub review no longer matches this page or revision.", conflict=True)
+
+
+def _sha(value: str) -> str:
+    _require(bool(_SHA.fullmatch(value)))
+    return value
+
+
+def _safe(path: str) -> bool:
+    return all(
+        re.fullmatch(r"[\w-][\w. -]*", part) and not part.endswith((".", " "))
+        for part in path.split("/")
+    )
+
+
+class GitHubAPI:
+    """Fixed origin, no redirects, no response bodies in diagnostics or automatic retries."""
+
+    def __init__(self, repository: str, token: str):
+        self._path = "/repos/" + repository
+        self._token = token
+
+    def request(self, method: str, path: str, data: dict[str, Any] | None = None) -> Any:
+        connection = http.client.HTTPSConnection("api.github.com", timeout=10)
+        try:
+            connection.request(
+                method,
+                self._path + path,
+                json.dumps(data).encode() if data is not None else None,
+                {
+                    "Authorization": "Bearer " + self._token,
+                    "User-Agent": "Furatena-Studio",
+                    "Accept": "application/vnd.github+json",
+                    "Content-Type": "application/json",
+                },
+            )
+            response = connection.getresponse()
+            if response.status == 404 and method == "GET" and path.startswith("/git/ref/"):
+                return None
+            if response.status not in (200, 201):
+                raise _error(
+                    f"GitHub returned HTTP {response.status}. The review could not be confirmed.",
+                    conflict=response.status in (409, 422),
+                )
+            raw = response.read(_LIMIT + 1)
+            if len(raw) > _LIMIT:
+                raise _error("The GitHub response exceeded the configured review size limit.")
+            return json.loads(raw)
+        except OSError, http.client.HTTPException, ValueError:
+            raise _error(
+                "GitHub did not confirm the review. Your saved page is still available."
+            ) from None
+        finally:
+            connection.close()
+
+
+class GitHubReviewTransport:
+    """One repository, one pinned checkout and a managed branch per page."""
+
+    def __init__(self, target: AuthorReviewTarget, env: Mapping[str, str]):
+        self.target = target
+        self.base = env.get("FURA_STUDIO_REVIEW_BASE_SHA", "")
+        self.prefix = env.get("FURA_STUDIO_REVIEW_PREFIX", "")
+        policy = env.get("FURA_STUDIO_REVIEW_CHANGELOG", "")
+        if policy not in ("", "towncrier"):
+            raise AuthorReviewConfigError(
+                "Set FURA_STUDIO_REVIEW_CHANGELOG to towncrier or leave it unset for page-only submissions."
+            )
+        self.towncrier = bool(policy)
+        self.public_path = env.get("FURA_STUDIO_REVIEW_PUBLIC_PATH", "")
+        self._key = env.get("FURA_STUDIO_REVIEW_SECRET", "").strip().encode()
+        token = env.get("FURA_STUDIO_REVIEW_TOKEN", "").strip()
+        if not (
+            token
+            and token.isascii()
+            and token.isprintable()
+            and len(self._key) >= 32
+            and self._key != token.encode()
+            and _SHA.fullmatch(self.base)
+            and _safe(self.prefix)
+            and (
+                not self.public_path
+                or (
+                    _safe(self.public_path)
+                    and self.public_path.startswith(self.prefix + "/")
+                    and self.public_path.endswith(".md")
+                )
+            )
+            and _safe(target.base_ref)
+            and not target.base_ref.startswith("furatena/studio/")
+            and all(part not in (".", "..") for part in target.repository.split("/"))
+        ):
+            raise AuthorReviewConfigError(
+                "GitHub requires FURA_STUDIO_REVIEW_TOKEN, a separate FURA_STUDIO_REVIEW_SECRET "
+                "(at least 32 bytes), FURA_STUDIO_REVIEW_PREFIX and FURA_STUDIO_REVIEW_BASE_SHA. "
+                "Use memory without credentials for local review."
+            )
+        self.api = GitHubAPI(target.repository, token)
+
+    def _sign(self, *fields: object) -> str:
+        message = json.dumps([self.target.repository, self.target.base_ref, self.base, *fields])
+        return hmac.new(self._key, message.encode(), hashlib.sha256).hexdigest()
+
+    def _branch(self, path: str) -> str:
+        return (
+            "furatena/studio/"
+            + hashlib.sha256(f"{self.target.base_ref}\0{path}".encode()).hexdigest()[:32]
+        )
+
+    def _file(self, path: str) -> None:
+        _require(
+            _safe(path)
+            and path.startswith(self.prefix + "/")
+            and path.endswith(".md")
+            and (not self.public_path or path == self.public_path)
+        )
+
+    def _repository(self) -> None:
+        repo = self.api.request("GET", "")
+        _require(
+            repo["full_name"] == self.target.repository
+            and repo["private"] is (not self.public_path)
+        )
+
+    def _check_visibility(self, submission: ReviewSubmission) -> None:
+        if not self.public_path:
+            return
+        from furatena.catalog.lifecycle import is_public_meta
+        from furatena.catalog.patitas_bridge import split_frontmatter
+
+        meta, _ = split_frontmatter(submission.source_text)
+        if not (
+            submission.public_eligible
+            and self.public_path == submission.repository_path
+            and meta.get("visibility") == "public"
+            and meta.get("draft") is False
+            and not meta.get("archived_at")
+            and is_public_meta(meta)
+        ):
+            raise AuthorReviewError(
+                "Public review is unavailable for this page.",
+                rule_id="fura.studio_review.visibility",
+                next_action="Use a private repository for unapproved or restricted source.",
+            )
+
+    def _ref(self, branch: str) -> str | None:
+        ref = self.api.request("GET", "/git/ref/heads/" + quote(branch))
+        if ref is None:
+            return None
+        _require(ref["ref"] == "refs/heads/" + branch and ref["object"]["type"] == "commit")
+        return _sha(ref["object"]["sha"])
+
+    def _verify_pull(
+        self, pull: dict[str, Any], branch: str, head: str, *, observed: bool = False
+    ) -> None:
+        _require(
+            (pull["state"] == "open" or (observed and pull["state"] == "closed"))
+            and pull["base"]["ref"] == self.target.base_ref
+            and pull["head"]["ref"] == branch
+            and pull["head"]["sha"] == head
+            and pull["head"]["repo"]["full_name"] == self.target.repository
+            and pull["base"]["repo"]["full_name"] == self.target.repository
+            and type(pull["number"]) is int
+            and pull["number"] > 0
+        )
+
+    def _metadata(self, head: str) -> tuple[str, str, int]:
+        commit = self.api.request("GET", "/git/commits/" + _sha(head))
+        _require(commit["sha"] == head and len(commit["parents"]) == 1)
+        payload = json.loads(commit["message"].split("\n\n")[-1])
+        path, revision, signature = payload["path"], payload["revision"], payload["signature"]
+        self._file(path)
+        note = payload.get("note", 0)
+        _require(type(note) is int and note >= 0)
+        expected = self._sign(
+            f"commit-note-{note}" if note else "commit",
+            path,
+            revision,
+            commit["parents"][0]["sha"],
+            commit["tree"]["sha"],
+        )
+        _require(hmac.compare_digest(signature, expected))
+        return path, revision, note
+
+    def _commit(
+        self,
+        path: str,
+        submission: ReviewSubmission,
+        branch: str,
+        head: str | None,
+        *,
+        note: int = 0,
+    ) -> str:
+        # Always derive the tree from the exact source base. Never include another local edit.
+        base = self.api.request("GET", "/git/commits/" + self.base)
+        _require(base["sha"] == self.base)
+        tree = _sha(base["tree"]["sha"])
+        new = self.api.request(
+            "POST",
+            "/git/trees",
+            {
+                "base_tree": tree,
+                "tree": [
+                    {
+                        "path": path,
+                        "mode": "100644",
+                        "type": "blob",
+                        "content": submission.source_text,
+                    }
+                ],
+            },
+        )
+        updated = _sha(new["sha"])
+        if updated == tree:
+            raise _error(
+                "This page already matches the base. No review change to submit.", conflict=True
+            )
+        if note:
+            updated = self._note_tree(updated, path, note)
+        return self._update_branch(path, submission.source_revision, branch, head, updated, note)
+
+    def _note_tree(self, tree: str, path: str, number: int) -> str:
+        """Generate only a new numbered fragment. Never replace an existing note."""
+        _require(type(number) is int and number > 0)
+        filename = f"{number}.changed.md"
+        directory = tree
+        for segment in ("changelog.d", filename):
+            listing = self.api.request("GET", "/git/trees/" + directory)
+            _require(listing["truncated"] is False)
+            entry = next((entry for entry in listing["tree"] if entry["path"] == segment), None)
+            if entry is None:
+                break
+            _require(segment == "changelog.d" and entry["type"] == "tree")
+            directory = _sha(entry["sha"])
+        name = PurePosixPath(path).stem.replace("-", " ").replace("_", " ")
+        result = self.api.request(
+            "POST",
+            "/git/trees",
+            {
+                "base_tree": tree,
+                "tree": [
+                    {
+                        "path": "changelog.d/" + filename,
+                        "type": "blob",
+                        "mode": "100644",
+                        "content": f"Updated the {name} documentation.\n",
+                    }
+                ],
+            },
+        )
+        return _sha(result["sha"])
+
+    def _add_note(self, path: str, revision: str, head: str, number: int) -> str:
+        """Complete an opened draft once the server has allocated its pull number."""
+        _require(
+            type(number) is int
+            and number > 0
+            and self.towncrier
+            and self._metadata(head) == (path, revision, 0)
+        )
+        branch = self._branch(path)
+        current = self.api.request("GET", f"/pulls/{number}")
+        self._verify_pull(current, branch, head)
+        _require(current["number"] == number and current["draft"] is True)
+        commit = self.api.request("GET", "/git/commits/" + _sha(head))
+        _require(commit["sha"] == head)
+        updated = self._note_tree(_sha(commit["tree"]["sha"]), path, number)
+        return self._update_branch(path, revision, branch, head, updated, number)
+
+    def _update_branch(
+        self, path: str, revision: str, branch: str, head: str | None, updated: str, note: int
+    ) -> str:
+        parent = head or self.base
+        metadata = json.dumps(
+            {
+                "path": path,
+                "revision": revision,
+                "note": note,
+                "signature": self._sign(
+                    f"commit-note-{note}" if note else "commit", path, revision, parent, updated
+                ),
+            }
+        )
+        result = self.api.request(
+            "POST",
+            "/git/commits",
+            {
+                "tree": updated,
+                "parents": [parent],
+                "message": "Review Studio page\n\n" + metadata,
+            },
+        )
+        new_head = _sha(result["sha"])
+        if head:
+            self.api.request(
+                "PATCH", "/git/refs/heads/" + branch, {"sha": new_head, "force": False}
+            )
+        else:
+            self.api.request("POST", "/git/refs", {"ref": "refs/heads/" + branch, "sha": new_head})
+        return new_head
+
+    def upsert(self, submission: ReviewSubmission) -> ReviewRecord:
+        return self._run(submission, status_only=False)
+
+    def observe(self, submission: ReviewSubmission) -> ReviewRecord:
+        return self._run(submission, status_only=True)
+
+    def _run(self, submission: ReviewSubmission, *, status_only: bool) -> ReviewRecord:
+        try:
+            return self._submit(submission, status_only=status_only)
+        except ValueError, TypeError, KeyError, IndexError, AttributeError:
+            raise _error(
+                "GitHub returned an unrecognized review or branch.", conflict=True
+            ) from None
+
+    def _submit(self, submission: ReviewSubmission, *, status_only: bool) -> ReviewRecord:
+        path = submission.repository_path
+        self._file(path)
+        _require(
+            submission.repository == self.target.repository
+            and submission.base_ref == self.target.base_ref
+            and len(submission.source_text.encode()) <= 1_000_000
+        )
+        self._check_visibility(submission)
+        branch = self._branch(path)
+        self._repository()
+        query = urlencode(
+            {
+                "head": self.target.repository.split("/")[0] + ":" + branch,
+                "state": "all",
+                "sort": "created",
+                "direction": "desc",
+                "per_page": 1,
+            }
+        )
+        pulls = self.api.request("GET", "/pulls?" + query)
+        _require(isinstance(pulls, list))
+        if status_only:
+            if not pulls:
+                raise _error("No GitHub review was found for this page.")
+            return self._receipt(
+                submission, pulls[0]["number"], pulls[0]["head"]["sha"], observed=True
+            )
+        head = self._ref(branch)
+        previous = ""
+        note = 0
+        pull = pulls[0] if pulls and pulls[0]["state"] == "open" else None
+        if pull:
+            _require(head is not None)
+            self._verify_pull(pull, branch, head or "")
+        elif head and pulls and pulls[0]["head"]["sha"] == head:
+            raise _error(
+                "The previous review is closed. Retire its branch before resubmitting.",
+                conflict=True,
+            )
+        if head:
+            owner, previous, note = self._metadata(head)
+            _require(owner == path and (not note or bool(pull and pull["number"] == note)))
+        # A retry may finish a missing generated note on the same authenticated
+        # draft after unrelated base changes. New source always requires the pin.
+        base = self._ref(self.target.base_ref)
+        _require(base is not None)
+        if base != self.base:
+            _require(
+                bool(
+                    pull
+                    and head
+                    and previous == submission.source_revision
+                    and (note or not self.towncrier or pull.get("draft") is True)
+                )
+            )
+        prior_head = head
+        if not head or previous != submission.source_revision:
+            note = pull["number"] if pull and (note or self.towncrier) else 0
+            head = self._commit(path, submission, branch, head, note=note)
+        if not pull:
+            pull = self.api.request(
+                "POST",
+                "/pulls",
+                {
+                    "title": "Review documentation change to " + PurePosixPath(path).name,
+                    "draft": True,
+                    "head": branch,
+                    "base": self.target.base_ref,
+                    "body": "Submitted from Furatena Studio. Review the current commit before merging. "
+                    "Obtain protected preview credentials separately.",
+                },
+            )
+        if self.towncrier and not note:
+            prior_head = head
+            head = self._add_note(path, submission.source_revision, head, pull["number"])
+        return self._receipt(
+            submission, pull["number"], head, observed=False, prior_head=prior_head
+        )
+
+    def _receipt(
+        self,
+        submission: ReviewSubmission,
+        number: int,
+        head: str,
+        *,
+        observed: bool,
+        prior_head: str | None = None,
+    ) -> ReviewRecord:
+        _require(type(number) is int and number > 0)
+        branch = self._branch(submission.repository_path)
+        current = self.api.request("GET", f"/pulls/{number}")
+        # GitHub may briefly report the previous PR head after accepting a branch
+        # update. Only retry reads of that exact old head, never replay the write.
+        if prior_head and prior_head != head:
+            for delay in (0.25, 0.5, 1.0, 2.0):
+                if current["head"]["sha"] != prior_head or current["state"] != "open":
+                    break
+                self._verify_pull(current, branch, prior_head)
+                time.sleep(delay)
+                current = self.api.request("GET", f"/pulls/{number}")
+        self._verify_pull(current, branch, head, observed=observed)
+        _require(current["number"] == number)
+        if observed:
+            _require(
+                self._metadata(head)[:2] == (submission.repository_path, submission.source_revision)
+            )
+        merged = current.get("merged") is True
+        merge_commit = ""
+        if merged:
+            _require(current["state"] == "closed")
+            merge_commit = _sha(current["merge_commit_sha"])
+            self._source(submission.repository_path, merge_commit, submission.source_revision)
+
+        token = head + "." + self._sign("preview", number, submission.source_revision, head)
+        return ReviewRecord(
+            pull_number=number,
+            repository=self.target.repository,
+            base_ref=self.target.base_ref,
+            source_key=submission.source_key,
+            slug=submission.slug,
+            head_revision=submission.source_revision,
+            source_text=submission.source_text,
+            state=current["state"],
+            merged=merged,
+            merge_commit=merge_commit,
+            review_required=True,
+            opened_remotely=True,
+            preview_token=token if current["state"] == "open" else "",
+            submitters=((submission.source_revision, submission.actor),),
+            approvals=(),
+            invalidated_revisions=(),
+            head_commit=head,
+        )
+
+    def _source(self, path: str, head: str, revision: str) -> str:
+        file = self.api.request("GET", "/contents/" + quote(path) + "?ref=" + head)
+        _require(file["type"] == "file" and file["path"] == path and file["encoding"] == "base64")
+        source = base64.b64decode(file["content"]).decode()
+        _require(source_revision(source) == revision)
+        return source
+
+    def read_preview(self, number: int, revision: str, token: str) -> PreviewRead:
+        head, _, signature = token.partition(".")
+        if not (
+            _SHA.fullmatch(head)
+            and signature.isascii()
+            and hmac.compare_digest(signature, self._sign("preview", number, revision, head))
+        ):
+            return PreviewRead("unauthorized", number, revision, "", "")
+        try:
+            self._repository()
+            pull = self.api.request("GET", f"/pulls/{number}")
+            _require(pull["number"] == number)
+            if pull["state"] != "open" or pull["head"]["sha"] != head:
+                return PreviewRead("absent", number, revision, "", "")
+            path, actual, _ = self._metadata(head)
+            _require(actual == revision)
+            self._verify_pull(pull, self._branch(path), head)
+            _require(self._ref(self._branch(path)) == head)
+            source = self._source(path, head, revision)
+            return PreviewRead("current", number, revision, revision, source)
+        except AuthorReviewError, ValueError, TypeError, KeyError, IndexError, AttributeError:
+            return PreviewRead("absent", number, revision, "", "")
+
+    def get(self, pull_number: int) -> ReviewRecord | None:
+        # No local gate can authorize a remote merge. Read the PR on GitHub.
+        return None
+
+    def approve(
+        self, pull_number: int, source_revision: str, *, reviewer: str
+    ) -> tuple[ReviewRecord, bool]:
+        raise _error("Review the current commit directly on GitHub before merging.", conflict=True)

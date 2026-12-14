@@ -29,6 +29,9 @@ class ConditionalResponseMiddleware:
 
     async def __call__(self, request: Request, next: Next):
         response = await next(request)
+        if request.path == "/docs/_author/studio/review":
+            # Review receipts include a credential for a single preview.
+            return response.with_header("Cache-Control", "private, no-store")
         if request.method not in {"GET", "HEAD"} or not isinstance(response, Response):
             return response
         if response.status != 200:

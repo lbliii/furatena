@@ -87,7 +87,7 @@ Pages with no lifecycle fields remain public by legacy default. To opt into life
 
 ## Submit for review
 
-A saved Studio page can be submitted for review before a publication plan is approved. The review stays local to one configured repository, requires a different reviewer before merge, and does not publish. See [Studio submit for review](STUDIO_REVIEW.md).
+A saved Studio page can be submitted for review before a publication plan is approved. Choose an in-process review or send one saved Markdown page to a GitHub draft PR. Check the committed revision, require an independent reviewer on GitHub and verify deployment separately. See [Studio submit for review](STUDIO_REVIEW.md).
 
 ## Safety Checks
 

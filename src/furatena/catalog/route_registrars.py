@@ -855,16 +855,27 @@ def register_author_routes(docs: Any, app: App) -> None:
                     ),
                 ),
             )
-        receipt = service.submit(
+        from furatena.catalog.lifecycle import is_public_node
+
+        resolved = Path(str(source_info["path"])).resolve()
+        root = self.repo_root.resolve()
+        repository_path = (
+            resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else ""
+        )
+        receipt = await asyncio.to_thread(
+            service.submit,
             ReviewSubmission(
                 repository=service.target.repository,
                 base_ref=service.target.base_ref,
                 source_key=f"{node.mount}/{source_path}",
+                repository_path=repository_path,
+                public_eligible=is_public_node(node),
                 slug=slug,
                 source_revision=expected_revision,
                 source_text=source_text,
                 actor=self._browser_author_subject().actor,
-            )
+            ),
+            status_only=service.supports_status and form.get("review_action") != "submit",
         )
         return _studio_review_response(self, request, node, receipt)
 
@@ -872,11 +883,18 @@ def register_author_routes(docs: Any, app: App) -> None:
         "/docs/_review/{pull_number}/{revision_hex}",
         referenced=True,
     )
-    def author_review_preview(request: Request, pull_number: str, revision_hex: str):
+    async def author_review_preview(request: Request, pull_number: str, revision_hex: str):
         service = self.author_review
-        if service is None or not pull_number.isdigit() or not revision_hex:
+        if (
+            service is None
+            or not pull_number.isascii()
+            or len(pull_number) > 16
+            or not pull_number.isdigit()
+            or not revision_hex
+        ):
             raise NotFound("The protected preview for this review revision was not found.")
-        read = service.read_preview(
+        read = await asyncio.to_thread(
+            service.read_preview,
             int(pull_number),
             revision_hex,
             token=presented_preview_token(request.headers.get("authorization")),
@@ -2012,6 +2030,8 @@ def _studio_review_response(docs: Any, request: Request, node: Any, receipt: Rev
         return fragment
     if receipt.ok:
         return Page.mounted("views/author_studio.html", **ctx)
+    if "text/html" in request.headers.get("accept", ""):
+        return Page.mounted("views/author_studio.html", **ctx), status
     return _json_response({"ok": False, "data": receipt.to_dict()}, status=status)
 
 

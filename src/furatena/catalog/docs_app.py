@@ -108,7 +108,7 @@ from furatena.catalog.i18n import (
 )
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.incremental import is_partial_reload
-from furatena.catalog.lifecycle import visibility_state
+from furatena.catalog.lifecycle import is_public_node, visibility_state
 from furatena.catalog.links import boost_internal_links, shell_link_attrs
 from furatena.catalog.observability import OperationalEventEmitter
 from furatena.catalog.preview_grant_runtime import PreviewGrantRuntime
@@ -414,7 +414,9 @@ class DocsApp:
         )
         self.author_store = author_store or FilesystemAuthorMutationStore()
         if studio_review is _AUTHOR_REVIEW_UNSET:
-            self.author_review: AuthorReviewService | None = author_review_from_environment()
+            self.author_review: AuthorReviewService | None = (
+                author_review_from_environment() if self._is_author_mode() else None
+            )
         elif studio_review is None or isinstance(studio_review, AuthorReviewService):
             self.author_review = studio_review
         else:
@@ -1665,6 +1667,14 @@ class DocsApp:
         if result is not None:
             data = result.to_dict() if hasattr(result, "to_dict") else result
             diagnostics = list(data.get("diagnostics") or []) if isinstance(data, dict) else []
+        public_review_path = self.author_review.public_path if self.author_review else ""
+        review_available = self.author_review is not None and mode == "edit"
+        if public_review_path:
+            review_available = bool(
+                review_available
+                and source_path
+                and Path(source_path).resolve() == self.repo_root.resolve() / public_review_path
+            )
         review_payload = review_receipt.to_dict() if review_receipt is not None else None
         if isinstance(review_payload, dict):
             review_payload = dict(review_payload)
@@ -1697,8 +1707,21 @@ class DocsApp:
                     "visibility": visibility,
                     "save_url": "/docs/_author/studio/save",
                     "review": {
-                        "available": self.author_review is not None and mode == "edit",
+                        "available": review_available,
+                        "public_source": bool(public_review_path),
+                        "missing_navigation": bool(
+                            review_available
+                            and self.author_review
+                            and self.author_review.supports_status
+                            and not self.config.catalog.append_unlisted
+                            and node is not None
+                            and is_public_node(node)
+                            and not _navigation_includes(self.catalog.nav_tree(), node.url)
+                        ),
                         "submit_url": "/docs/_author/studio/review",
+                        "supports_status": bool(
+                            self.author_review and self.author_review.supports_status
+                        ),
                         "repository": (
                             self.author_review.target.repository
                             if self.author_review is not None
@@ -2315,6 +2338,13 @@ def _draft_source_text(source_text: str, *, slug: str, title: str | None = None)
     )
     front = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True).strip()
     return f"---\n{front}\n---\n\n{body.lstrip()}"
+
+
+def _navigation_includes(items: list[dict[str, Any]], url: str) -> bool:
+    return any(
+        item.get("href") == url or _navigation_includes(item.get("children") or [], url)
+        for item in items
+    )
 
 
 def _source_heading_regions(source_text: str) -> list[dict[str, object]]:

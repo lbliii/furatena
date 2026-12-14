@@ -657,6 +657,18 @@
     margin:6px 0 0;color:var(--muted);text-align:end;font:13px/1.45 var(--interface)
   }
   #page-root:has(.lagoon-modes) #studio-review-hint {font:inherit}
+  #page-root:has(.lagoon-modes) #studio-review-status {
+    margin:0;text-align:end;
+    button {background:none;border:0;font:500 13px/1.5 var(--interface);padding:4px 0;color:var(--jade);cursor:pointer}
+    button:hover {text-decoration:underline}
+    @media (max-width:900px) {text-align:start}
+  }
+  #page-root:has(.lagoon-modes) [data-review-ok="true"] {
+    min-width:0;overflow-wrap:anywhere;
+    code {white-space:normal;overflow-wrap:anywhere}
+    summary {cursor:pointer;font-weight:550}
+    input {color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:6px;max-width:100%;width:26ch;padding:6px;user-select:all}
+  }
   #page-root:has(.lagoon-modes) button[form="author-studio-review"]:disabled {
     color:var(--muted);border-color:var(--rule);cursor:not-allowed;background:transparent;
   }
