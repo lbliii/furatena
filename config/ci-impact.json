@@ -217,6 +217,13 @@
     },
     {
       "paths": [
+        "src/furatena/catalog/site_upgrade.py", "src/furatena/catalog/upgrade_workflow.py",
+        "src/furatena/cli/commands/upgrade.py", "tests/test_site_upgrade.py"
+      ],
+      "lanes": ["fast", "contract", "public-safety", "export", "browser", "release", "image"]
+    },
+    {
+      "paths": [
         "src/furatena/cli/commands/export.py", "src/furatena/cli/commands/freeze.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "export"]
