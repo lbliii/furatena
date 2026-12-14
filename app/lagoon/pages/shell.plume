@@ -44,7 +44,7 @@ input = true
 
 {% block lang %}{{ html_lang | default('en') }}{% end %}
 
-{% block title %}{% if error_title is defined %}{{ error_title }}{% elif node is defined and node %}{{ node.title }}{% else %}{{ site_name | default('Furatena') }}{% end %}{% end %}
+{% block title %}{% if error_title is defined %}{{ error_title }}{% elif node is defined and node %}{{ node.title }}{% else %}{{ site_name | default('Documentation') }}{% end %}{% end %}
 
 {% block head %}
 <style nonce="{{ csp_nonce() }}">

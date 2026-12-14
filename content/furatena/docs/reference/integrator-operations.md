@@ -145,6 +145,8 @@ preserve room for additional pages without changing the public prefix.
 
 | Stable route identifier | Purpose |
 |---|---|
+| `route:GET /themes.md` | Markdown for the [theme showcase](/themes/). |
+| `route:GET /themes/{slug:path}` | [Theme showcase](/themes/) and its design recipes. |
 | `route:GET /platform.md` | Markdown for [Publishing](/platform/). |
 | `route:GET /platform/{slug:path}` | Publishing and [governed previews](/platform/governed-pr-previews/). |
 | `route:GET /agents.md` | Markdown for [Agent readiness](/agents/). |

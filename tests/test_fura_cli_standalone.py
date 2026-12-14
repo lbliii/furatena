@@ -150,6 +150,10 @@ def test_init_home_uses_packaged_docs_layout(tmp_path: Path) -> None:
 
     home = (app_root / "public" / "index.html").read_text(encoding="utf-8")
     assert "chirp-theme-home" in home
+    assert "Acme Docs" in home
+    assert "Edit markdown and see it live" not in home
+    assert "Live documentation from markdown" not in home
+    assert "Write markdown. Get a fast" not in home
     assert "/docs/get-started/" in home
     for rel in (
         "docs/get-started/index.html",

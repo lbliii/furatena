@@ -75,14 +75,12 @@ class SiteMetricConfig:
 @dataclass(frozen=True, slots=True)
 class SiteHomeVisualConfig:
     aria_label: str = "Product preview"
-    eyebrow: str = "Example interface"
+    eyebrow: str = ""
     title: str = ""
-    description: str = (
-        "Your markdown becomes a live, queryable catalog — pages update instantly, no rebuild loop."
-    )
-    proof_tags: tuple[str, ...] = ("htmx", "catalog", "freeze")
-    feature_title: str = "Author reload"
-    feature_body: str = "Edit markdown and see partial swaps on the open page — no export loop."
+    description: str = ""
+    proof_tags: tuple[str, ...] = ()
+    feature_title: str = ""
+    feature_body: str = ""
     cta_label: str = "Browse collections"
     cta_href: str = "/portal/"
 
@@ -322,11 +320,8 @@ class SiteConfig:
     """Product branding and shell copy — variabilizes home and top navigation."""
 
     name: str = "Documentation"
-    tagline: str = "Live documentation from markdown"
-    description: str = (
-        "Write markdown. Get a fast, searchable doc site that reloads while you work — "
-        "and exports to GitHub Pages when you're ready to ship."
-    )
+    tagline: str = ""
+    description: str = "Documentation"
     mark: str = "D"
     home: SiteHomeConfig = field(default_factory=SiteHomeConfig)
     navigation: SiteNavigationConfig | None = None
