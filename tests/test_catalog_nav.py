@@ -247,3 +247,18 @@ class TestFuratenaCatalogRail:
         for url, title in expected.items():
             nav = shard.docs_section_nav(url)
             assert nav and nav[0]["title"] == title, url
+
+
+def test_discovered_api_uses_acronym_unless_configured() -> None:
+    node = _node(slug="api/example", title="Example", section="api")
+    for config, expected in (
+        (None, "API"),
+        (CatalogNavConfig(sections=(CatalogSectionConfig(id="api", label="SDK"),)), "SDK"),
+    ):
+        sections = resolve_doc_sections(
+            sections_map={"api": [node]},
+            slug_prefix="",
+            nav_config=config,
+            get_index_node=lambda slug: None,
+        )
+        assert sections[0].label == expected

@@ -270,7 +270,8 @@ Code fences and code-tabs panels are wrapped server-side via `directives/code_bl
 
 The Furatena site uses a centered reading column, a section tree and a page outline.
 On smaller screens, **Browse** opens the tree and **On this page** opens the outline.
-The book icon lists the major sections. Type there to find a page in the current
+On desktop the current tree stays expanded above the other section names.
+The Sections button also lists the major sections. Type there to find a page in the current
 tree, including collapsed branches. Use catalog search to find pages across spaces.
 
 **Focus mode** hides navigation until you choose **Show navigation**. **Page formats**
@@ -459,6 +460,27 @@ home and search suggestions live in its own `app/templates/`. Other sites can pr
 and place type and color tokens in the pack stylesheet. The shared reader uses
 `--bg`, `--ink`, `--accent`, `--head` and `--heading-weight`. Test a deep link, a
 search result, a narrow screen and a subpath export before publishing.
+
+Set palette values on `body.fura-root[data-fura-presentation]` so the search
+dialog, which sits outside the page root, receives the same colors. Lagoon
+uses `--card` for overlays, `--selection` for inline code and row hover,
+and `--gold` for active indicators. Brand Kit supplies those roles from
+the approved colors. A pack can refine code examples without replacing
+the highlighter or overriding its token classes.
+
+```css
+body.fura-root[data-fura-presentation] {
+  --reader-code-bg: var(--bg);
+  --reader-code-text: var(--ink);
+  --reader-keyword: var(--accent);
+  --reader-literal: light-dark(#663572, #e6bcef);
+  --reader-comment: var(--quiet);
+}
+```
+
+Check contrast against the code background in both modes and with the
+system preference selected. The flat code effect disables the animated
+shadow on product pages as well as articles.
 
 The default shell uses local assets and system fonts. It no longer preconnects
 to Google Fonts or adds Google font origins to the site's content security

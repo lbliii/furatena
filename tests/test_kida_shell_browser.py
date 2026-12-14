@@ -1043,11 +1043,14 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
             await page.mouse.move(0, 0)
             for name in ("Page formats", "Backlinks", "Agent view"):
                 tool = page.get_by_role("button", name=name, exact=True)
-                await expect(tool).to_have_attribute("title", name)
+                assert await tool.get_attribute("title") is None
                 await expect(tool.locator("svg")).to_be_visible()
                 await expect(tool.locator("span")).to_be_hidden()
                 await expect(tool).to_have_css("color", muted)
                 await tool.hover()
+                assert await tool.evaluate("el => getComputedStyle(el, '::after').content") == (
+                    f'"{name}"'
+                )
                 await expect(tool).to_have_css("color", accent)
                 await tool.click()
                 await page.mouse.move(0, 0)
