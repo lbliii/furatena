@@ -34,6 +34,7 @@ from furatena.catalog.brand import (
     upload_asset,
 )
 from furatena.catalog.config import DocsConfig
+from furatena.catalog.presentation_pack import resolve_presentation
 from furatena.catalog.settings_store import (
     check_path,
     mapping,
@@ -173,6 +174,9 @@ def _view(config: DocsConfig, user: AccessSubject) -> dict[str, Any]:
             for field in ("logo", "dark_logo", "favicon"):
                 if name := view["identity"].get(field):
                     files[name] = getattr(kit, field)
+            result["brand"]["slots"] = resolve_presentation(config).record.artwork_slots()
+            for role, image in kit.artwork:
+                files[view["artwork"][role]["src"]] = image.src
             for family, url in kit.fonts:
                 files[view["font_files"][family]] = url
             result["brand"]["previews"] = files
@@ -184,12 +188,17 @@ def _validate(kind: str, config: DocsConfig, path: Path, doc: dict[str, Any]) ->
         validate_library(doc)
         return {}
     meta = config.identity
-    brand_from_data(path, doc, site=meta.site, team=meta.workspace)
+    kit = brand_from_data(path, doc, site=meta.site, team=meta.workspace)
+    record = resolve_presentation(config).record
+    record.validate_artwork(kit)
     assets = {key: hashlib.sha256(data).hexdigest() for key, data in kit_files(path, doc).items()}
     impacts = {}
     if "governance" in doc:
         impacts = resolve_rules(doc, meta.site, meta.workspace)
-    return {"impact": impacts, "assets": assets}
+    details: dict[str, Any] = {"impact": impacts, "assets": assets}
+    if record.artwork_slots():
+        details["artwork"] = record.artwork_slots()
+    return details
 
 
 def _restrict(

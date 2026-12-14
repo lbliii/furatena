@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import lru_cache
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -19,6 +19,7 @@ from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.view_kinds import VIEW_KINDS
 
 if TYPE_CHECKING:
+    from furatena.catalog.brand import Brand
     from furatena.catalog.config import DocsConfig
 
 PRESENTATION_MANIFEST_SCHEMA_VERSION = 1
@@ -53,6 +54,19 @@ class PresentationAsset:
 
 
 @dataclass(frozen=True, slots=True)
+class ArtworkSlot:
+    """Preparation guidance, separate from file paths and executable pack assets."""
+
+    purpose: str
+    width: int
+    height: int
+    crop: str
+    kind: Literal["required", "optional", "bundled"]
+    decorative: bool
+    fallback: str
+
+
+@dataclass(frozen=True, slots=True)
 class PresentationPack:
     """One validated immutable presentation pack."""
 
@@ -70,6 +84,7 @@ class PresentationPack:
     content_digest: str
     deprecated: bool = False
     migration: str | None = None
+    artwork: tuple[tuple[str, ArtworkSlot], ...] = ()
 
     def template_roots(self) -> tuple[Path, ...]:
         shadows = self.root / "templates"
@@ -104,6 +119,32 @@ class PresentationRecord:
     capabilities: frozenset[str]
     trusted_capabilities: frozenset[str]
     content_digest: str
+
+    def artwork_slots(self) -> dict[str, dict[str, Any]]:
+        """Namespace slots by pack so layers can reuse local names."""
+        return {
+            f"{pack.id}.{name}": asdict(slot)
+            for pack in (self.layout, self.skin, *self.overrides)
+            if pack is not None
+            for name, slot in pack.artwork
+        }
+
+    def validate_artwork(self, brand: Brand | None) -> None:
+        slots = self.artwork_slots()
+        images = brand.images if brand else {}
+        if unknown := images.keys() - slots.keys():
+            raise PresentationPackError(f"Remove artwork for inactive slot {min(unknown)}.")
+        for name, spec in slots.items():
+            if name not in images:
+                if spec["kind"] == "required":
+                    raise PresentationPackError(f"Supply required artwork {name} in Brand Kit.")
+                continue
+            if spec["kind"] == "bundled":
+                raise PresentationPackError(f"{name} is bundled and cannot be replaced.")
+            if spec["decorative"] and images[name].alt:
+                raise PresentationPackError(f"Leave alt text empty for decorative artwork {name}.")
+            if not spec["decorative"] and not images[name].alt:
+                raise PresentationPackError(f"Provide alt text for artwork {name}.")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -192,12 +233,17 @@ def load_presentation_manifest(path: Path, *, source: PackSource) -> Presentatio
         source=source,
         templates=templates,
         assets=assets,
+        artwork=tuple(
+            (name, ArtworkSlot(**spec)) for name, spec in sorted(payload.get("artwork", {}).items())
+        ),
         capabilities=frozenset(str(value) for value in payload["capabilities"]),
         requires_trust=frozenset(str(value) for value in payload["requires_trust"]),
         content_digest=_tree_digest(root),
         deprecated=bool(payload.get("deprecated")),
         migration=str(payload.get("migration") or "") or None,
     )
+    if any(len(pack.id + "." + name) > 96 for name, _ in pack.artwork):
+        raise PresentationPackError("Keep each qualified artwork name within 96 characters.")
     _validate_pack(pack, contract=payload.get("contract"))
     return pack
 

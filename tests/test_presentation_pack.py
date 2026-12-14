@@ -423,3 +423,34 @@ def test_static_manifest_and_html_retain_path_free_presentation_provenance(
     assert 'name="furatena:presentation-digest"' in html
     assert f'data-fura-presentation="{docs.theme.presentation.content_digest}"' in html
     assert str(tmp_path) not in html
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"width": 0},
+        {"height": 4097},
+        {"kind": "remote"},
+        {"crop": " "},
+        {"src": "url"},
+        {"decorative": "yes"},
+    ],
+)
+def test_artwork_hints_are_bounded_and_closed(tmp_path: Path, bad: dict[str, object]) -> None:
+    path = _manifest(tmp_path / "example", identity="example", kind="override")
+    data = json.loads(path.read_text())
+    data["artwork"] = {
+        "cover": {
+            "width": 100,
+            "height": 100,
+            "kind": "optional",
+            "crop": "Center.",
+            "purpose": "Cover",
+            "fallback": "Omit.",
+            "decorative": True,
+            **bad,
+        }
+    }
+    path.write_text(json.dumps(data))
+    with pytest.raises(PresentationPackError, match="artwork"):
+        load_presentation_manifest(path, source="local")

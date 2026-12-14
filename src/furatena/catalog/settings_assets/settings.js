@@ -257,6 +257,64 @@ function render() {
     "Changes stay private until approved. Reload to discard unsaved edits.",
   );
 }
+function artwork(editor, slots) {
+  const names = Object.keys(slots);
+  const inactive = Object.keys(draft.artwork ?? {}).filter(name => !names.includes(name));
+  if (!names.length && !inactive.length) return;
+  const panel = section(editor, "Theme artwork");
+  el(panel, "p", "Use SVG, PNG or WebP up to 1 MB. Sizes are recommendations. Check text over images at each crop.");
+  for (const name of [...names, ...inactive]) {
+    const slot = slots[name];
+    const entry = draft.artwork?.[name];
+    const field = el(panel, "div", undefined, "art-slot");
+    el(field, "strong", name);
+    if (slot) {
+      el(field, "p", slot.purpose);
+      el(field, "small", [slot.kind, slot.width + " × " + slot.height + " px", slot.decorative ? "decorative" : "alt text required"].join(" · "));
+      el(field, "p", slot.crop);
+      el(field, "p", "Without an upload · " + slot.fallback);
+      if (slot.kind !== "bundled") {
+        file(field, "Image for " + name, ".png,.webp,.svg", async (f) => {
+          const src = await asset(f);
+          draft.artwork ??= {};
+          draft.artwork[name] = {src, alt: ""};
+          edit();
+          render();
+        });
+        if (!entry && slot.kind === "required") el(field, "strong", "Add an image before approval.");
+        if (entry) {
+          imageHint(field, entry, "src");
+          if (!slot.decorative)
+            input(field, "Alt text for " + name, entry.alt ?? "", (v) => {
+              entry.alt = v;
+              edit();
+            }).maxLength = 120;
+        }
+      }
+    } else el(field, "p", "Inactive slot. Remove this image before approval.");
+    if (entry)
+      button(field, "Remove " + name, () => {
+        delete draft.artwork[name];
+        if (!Object.keys(draft.artwork).length) delete draft.artwork;
+        edit();
+        render();
+      });
+  }
+}
+function previewArtwork(box, kit) {
+  for (const [name, slot] of Object.entries(state.brand.slots ?? {})) {
+    const entry = kit.artwork?.[name];
+    const source = entry && localAssets.get(entry.src);
+    const row = el(box, "figure");
+    if (source && slot.kind !== "bundled") {
+      const image = el(row, "img");
+      image.alt = slot.decorative ? "" : entry.alt || "";
+      image.style.aspectRatio = slot.width + " / " + slot.height;
+      image.src = source;
+      el(row, "figcaption", name + " · Center crop preview. Check the final layout.");
+    } else el(row, "figcaption", name + " · " + slot.fallback);
+  }
+}
 function brand(editor) {
   el(editor, "h1", "Brand kit");
   const info = state.brand;
@@ -327,6 +385,7 @@ function brand(editor) {
       },
       "checkbox",
     );
+    artwork(editor, info.slots ?? {});
     const colors = section(editor, "Color palette");
     const mode = dark ? "dark" : "light";
     const swatches = el(colors, "div", undefined, "swatches");
@@ -344,7 +403,15 @@ function brand(editor) {
         b.setAttribute("aria-pressed", pair[0] === draft.colors.light.accent);
       }
     }
-    for (const key of ["accent", "background", "text"]) {
+    const palette = draft.colors[mode];
+    input(colors, "Separate button fill", palette.button != null, (checked) => {
+      if (checked) palette.button = palette.accent;
+      else delete palette.button;
+      edit();
+      render();
+    }, "checkbox");
+    for (const key of ["accent", "background", "text", "button"]) {
+      if (key === "button" && palette.button == null) continue;
       if (draft.governance && key === "accent") continue;
       const line = el(colors, "div", undefined, "row");
       const text = input(
@@ -672,9 +739,16 @@ function previewBrand() {
   function contrast(a, b) {
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   }
-  const black = contrast(lum(accent), 0);
-  const white = contrast(lum(accent), 1);
+  const fill = c.button ?? accent;
+  const black = contrast(lum(fill), 0);
+  const white = contrast(lum(fill), 1);
+  sample.style.backgroundColor = fill;
+  if (contrast(lum(fill), lum(c.background)) < 3)
+    sample.style.boxShadow = "inset 0 0 0 1px " + c.text;
+  const symbol = el(sample, "span", " →");
+  symbol.setAttribute("aria-hidden", "true");
   sample.style.color = black >= white ? "black" : "white";
+  previewArtwork(box, kit);
   const guide = el(box, "div", undefined, "guide");
   el(guide, "h2", "Quick guides").style.fontFamily =
     '"' + heading + '",sans-serif';
@@ -685,7 +759,7 @@ function previewBrand() {
     ...[accent, c.text].map((value) => contrast(lum(value), lum(c.background))),
   );
   $("notes").textContent =
-    ratio >= 4.5
+    !/^#[0-9a-f]{6}$/i.test(fill) ? "Use six hex digits for the button fill." : ratio >= 4.5
       ? "Text and links " + ratio.toFixed(2) + ":1 minimum · Button " +
         Math.max(black, white).toFixed(2) + ":1 with " + sample.style.color + " text"
       : "Check the colors. Text and links need 4.5:1 contrast.";

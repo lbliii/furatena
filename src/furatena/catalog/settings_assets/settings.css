@@ -305,6 +305,23 @@ dialog button {
   font-size: 17px;
   margin: 17px 0;
 }
+.art-slot {
+  display: grid;
+  gap: 8px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#preview figure {
+  margin: 12px 7%;
+  overflow-wrap: anywhere;
+}
+#preview figure img {
+  display: block;
+  width: 100%;
+  max-height: 380px;
+  object-fit: cover;
+}
 #preview .sample {
   display: inline-block;
   background: var(--accent);

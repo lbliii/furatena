@@ -114,6 +114,7 @@ def _run_theme_inspect(args: argparse.Namespace) -> None:
                     "project_overrides": docs.templates_dir,
                     "theme_root": docs.theme_dir,
                     "home": home,
+                    "artwork": presentation.record.artwork_slots(),
                     "files": [
                         {
                             "logical_path": resolution.logical_path,
@@ -143,6 +144,12 @@ def _run_theme_inspect(args: argparse.Namespace) -> None:
         )
         return
     print("Resolved theme:")
+    for name, slot in presentation.record.artwork_slots().items():
+        alt = "decorative" if slot["decorative"] else "alt text required"
+        print(
+            f"  {name} ({slot['kind']}, {alt}, {slot['width']} x {slot['height']}): {slot['purpose']}"
+        )
+        print(f"    {slot['crop']} Fallback: {slot['fallback']}")
     print(f"  homepage preset: {home['preset'] or '(existing theme view)'}")
     print(f"  homepage source: {home['source'] or '(missing)'}")
     if home["project_override"]:
