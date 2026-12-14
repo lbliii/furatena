@@ -456,6 +456,35 @@ can stage a cutover once hosted event and cost evidence meet the issue.
    then remove the new requirement if needed. Revert routing independently
    and retain the full backstop.
 
+## Orphaned workflow runs
+
+[Inspect and clean orphaned Actions runs](https://github.com/lbliii/furatena/actions/workflows/orphan-runs.yml)
+scans queued runs across this repository at 05:43 and 17:43 UTC. Dispatching
+it manually on `main` always performs a read-only scan. The same report is
+available locally with an authenticated GitHub CLI and Python 3.12 or newer.
+
+```console
+python3 scripts/ci_orphan_runs.py
+```
+
+The job summary links to empty runs. A warning appears after six hours without
+activity. Check the affected workflow and trigger a replacement only if the
+work is still needed. Cleanup never retries a deployment or cancels a job.
+
+Only a scheduled scan on `main` can start the separate write job. It rechecks
+up to ten candidates per scan. Both the run and its matching Actions check
+suite must still be queued on the first attempt. The run must be
+[over two weeks old](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run)
+and idle for at least a day. Jobs across all attempts, check runs, artifacts,
+pending deployments or review history each protect the record. A changed run
+is skipped. Missing evidence or a failed API request blocks deletion of that
+record and fails the job. An incomplete queue or a search at GitHub’s
+1,000-result limit stops the scan before cleanup.
+
+The schedule depends on GitHub Actions. If the repository’s scheduled workflows
+were disabled for inactivity, re-enable them and verify a manual scan creates
+a job. A run listed as queued can still have no job for GitHub to cancel.
+
 ## Repository hygiene
 
 `make hygiene` validates Towncrier fragment names and content, requires
