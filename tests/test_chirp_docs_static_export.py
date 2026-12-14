@@ -226,7 +226,7 @@ class TestMiniStaticExport:
         assert 'href="/llms.txt"' in hello_html
         assert 'id="fura-page-markdown"' in hello_html
         assert "http://127.0.0.1:8080/docs/hello.md" in hello_html
-        assert 'id="fura-agent-discovery"' in hello_html
+        assert '<aside id="fura-agent-discovery" hidden' in hello_html
         assert (out / "catalog.json").is_file()
         shard_path = out / "catalog" / "mounts" / "chirp.json"
         assert shard_path.is_file()
