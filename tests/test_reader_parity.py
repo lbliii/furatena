@@ -65,6 +65,7 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("stack/_index", "Resources", ":::{child-cards}\n:columns: 1\n:::{/child-cards}"),
         ("stack/first", "Introduction", "Start here."),
         ("stack/second", "Next", "Keep reading."),
+        ("operations/_index", "Quality and Operations", "Operations guide."),
         (
             "pipeline",
             "Pipeline",
@@ -372,3 +373,25 @@ def test_native_lazy_image_and_flat_marketing_code(page: Page) -> None:
         assert page.locator(selector).evaluate(
             "el => [getComputedStyle(el).animationName, getComputedStyle(el).boxShadow]"
         ) == ["none", "none"]
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+def test_mobile_rail_uses_site_mark_and_wraps_long_labels(page: Page) -> None:
+    _visit(page, "docs/guides/ink/")
+    page.locator(".docs-sidebar-toggle").click()
+    rail = page.locator(".chirp-theme-doc-catalog__primary")
+    mark = rail.locator(".chirp-theme-doc-catalog-rail__brand-mark")
+    assert mark.is_visible()
+    assert mark.inner_text().strip()
+    assert mark.evaluate("el => getComputedStyle(el).backgroundImage") == "none"
+    label = rail.get_by_text("Quality and Operations", exact=True)
+    assert label.is_visible()
+    assert label.evaluate("""el => {
+        const col = el.closest('.chirp-theme-doc-catalog__primary').getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return box.left >= col.left && box.right <= col.right && el.scrollWidth <= el.clientWidth;
+    }""")
+    page.keyboard.press("Escape")
+    assert not rail.is_visible()

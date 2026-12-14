@@ -317,6 +317,7 @@ class Brand:
  --fura-text-muted:{p.text}; --color-text-muted:{p.text}; --color-bg:{p.background};
  --vanilla-bg:{p.background}; --vanilla-text:{p.text}; --vanilla-link:{p.accent};
  --kit-button:{p.button or p.accent}; --kit-label:{p.on_button}; --kit-edge:{p.button_edge};
+ --reader-mark:{"transparent" if self.logo else "var(--fura-accent)"};
  --kit-logo:{("url(" + (self.dark_logo if dark else self.logo) + ")") if self.logo else "none"};
 }}"""
 
