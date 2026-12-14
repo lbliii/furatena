@@ -468,7 +468,7 @@ def test_content_pages_advertise_agent_discovery_resources(docs_client: TestClie
     assert 'href="/llms.txt"' in response.text
     assert 'id="fura-page-markdown"' in response.text
     assert "/docs/get-started/installation.md" in response.text
-    assert 'id="fura-agent-discovery"' in response.text
+    assert '<aside id="fura-agent-discovery" hidden' in response.text
     assert "For AI agents: a complete documentation index" in response.text
 
 
