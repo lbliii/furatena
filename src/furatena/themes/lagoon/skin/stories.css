@@ -852,6 +852,7 @@ html:has(.gilded) {
       background: none;
     }
     div {
+      overflow-wrap: anywhere;
       margin-top: 24px;
       padding: 22px 14px;
       background:
