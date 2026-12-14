@@ -23,6 +23,7 @@ from furatena.catalog.settings_store import (
 )
 
 PREFIX = "/docs-theme/kit"
+SOCIAL_PATTERNS = ("minimal", "contours", "grid", "dots", "gradient")
 PAIRS = {
     "Forest": ("#14634B", "#87DCB4"),
     "Lagoon": ("#087280", "#83E6EA"),
@@ -350,6 +351,14 @@ class Brand:
     artwork: tuple[tuple[str, BrandImage], ...] = ()
     system_pages: tuple[tuple[str, SystemPage], ...] = ()
     inherit_theme: bool = False
+    social_pattern: str = "minimal"
+    social_image: str = ""
+
+    @property
+    def social_artwork(self) -> bytes | None:
+        if not self.social_image:
+            return None
+        return dict(self.assets)[self.social_image.rsplit("/", 1)[-1]]
 
     def system_page(self, name: str) -> SystemPage | None:
         return dict(self.system_pages).get(name)
@@ -458,8 +467,14 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
     mapping(
         data,
         "brand",
-        "version identity colors fonts font_files governance artwork system_pages inherit_theme",
+        "version identity colors fonts font_files governance artwork system_pages inherit_theme "
+        "social_pattern social_image",
     )
+    pattern = data.get("social_pattern", "minimal")
+    if pattern not in SOCIAL_PATTERNS:
+        raise ValueError(
+            "Set social_pattern in the Brand Kit to one of " + ", ".join(SOCIAL_PATTERNS) + "."
+        )
     inherit = data.get("inherit_theme", False)
     if type(inherit) is not bool:
         raise ValueError("Set inherit_theme to true or false in the brand kit.")
@@ -519,6 +534,24 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         public[filename] = body
         return PREFIX + "/" + filename
 
+    social_image = ""
+    if "social_image" in data:
+        from io import BytesIO
+
+        from PIL import Image
+
+        social_image = load(data["social_image"])
+        error = "Choose a still 1200 x 630 PNG up to 1 MB for social_image."
+        if not social_image.endswith(".png"):
+            raise ValueError(error)
+        with Image.open(BytesIO(public[social_image.rsplit("/", 1)[-1]])) as image:
+            if image.size != (1200, 630):
+                raise ValueError(error)
+            try:
+                image.load()
+            except OSError as exc:
+                raise ValueError(error) from exc
+
     if inherit:
         for name in sorted(_FILES):
             if identity.get(name):
@@ -561,6 +594,8 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         tuple(artwork),
         system_pages,
         inherit,
+        pattern,
+        social_image,
     )
 
 
@@ -569,7 +604,11 @@ def starter_brand(path: Path, name: str) -> dict[str, Any]:
     data = initial_brand(name)
     starter = path.with_name("starter.yaml")
     if starter.is_file():
-        seed = mapping(parse_settings(read_source(starter)), "starter", "version system_pages")
+        seed = mapping(
+            parse_settings(read_source(starter)), "starter", "version system_pages social_pattern"
+        )
+        if "social_pattern" in seed:
+            data["social_pattern"] = seed["social_pattern"]
         data["inherit_theme"] = True
         data["system_pages"] = seed.get("system_pages", {})
     return data
@@ -598,6 +637,8 @@ def public_kit(brand: Brand) -> dict[str, Any]:
     return {
         "version": 1,
         **({"inherit_theme": True} if brand.inherit_theme else {}),
+        "social_pattern": brand.social_pattern,
+        **({"social_image": local(brand.social_image)} if brand.social_image else {}),
         **({"system_pages": pages} if pages else {}),
         "identity": {
             "name": brand.name,
@@ -648,6 +689,7 @@ def kit_files(path: Path, doc: dict[str, Any]) -> dict[str, bytes]:
     """Collect explicitly named, validated brand assets, including delegated choices."""
     files = {}
     for font, entries in (
+        (False, [doc.get("social_image")]),
         (False, [doc["identity"].get(name) for name in sorted(_FILES)]),
         (False, [entry["src"] for entry in doc.get("artwork", {}).values()]),
         (False, [entry.get("src") for entry in doc.get("system_pages", {}).values()]),

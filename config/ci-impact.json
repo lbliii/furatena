@@ -245,7 +245,7 @@
         "src/furatena/catalog/loader.py", "src/furatena/catalog/models.py",
         "src/furatena/catalog/pdf_*.py", "src/furatena/catalog/render*.py",
         "src/furatena/catalog/route_*.py", "src/furatena/catalog/safe_html.py",
-        "src/furatena/catalog/search*.py", "src/furatena/catalog/seo.py",
+        "src/furatena/catalog/search*.py", "src/furatena/catalog/seo*.py",
         "src/furatena/catalog/template_env.py", "src/furatena/catalog/theme*.py",
         "src/furatena/catalog/toc.py", "src/furatena/catalog/vendor_paths.py",
         "src/furatena/catalog/view*.py"
@@ -315,7 +315,8 @@
         "src/furatena/catalog/inventories/**", "src/furatena/catalog/text.py",
         "src/furatena/catalog/structure_index.py", "src/furatena/catalog/docs_inventory.py",
         "src/furatena/catalog/query.py", "src/furatena/catalog/record_types.py",
-        "tests/test_chirp_docs_workers.py", "tests/test_chirp_docs_static_export.py"
+        "tests/test_chirp_docs_workers.py", "tests/test_chirp_docs_static_export.py",
+        "tests/test_static_social_cards.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "export"]
     },

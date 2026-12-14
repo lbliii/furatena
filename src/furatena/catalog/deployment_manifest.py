@@ -237,6 +237,8 @@ def _media_type(path: str) -> str:
         ".js": "text/javascript",
         ".json": "application/json",
         ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
         ".txt": "text/plain",
         ".xml": "application/xml",
     }.get(Path(path).suffix.lower(), "application/octet-stream")

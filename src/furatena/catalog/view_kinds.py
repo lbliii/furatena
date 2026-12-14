@@ -49,6 +49,10 @@ _CATALOG_CONTEXT = frozenset(
         "page_count",
         "canonical_url",
         "og_image_url",
+        "og_type",
+        "social_tags",
+        "page_description",
+        "page_title",
         "json_ld",
         "llm_txt_url",
     }

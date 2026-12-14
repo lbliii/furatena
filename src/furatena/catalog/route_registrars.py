@@ -10,6 +10,7 @@ import signal
 import sqlite3
 import threading
 from collections.abc import Mapping
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +66,7 @@ from furatena.catalog.deployment_profiles import deployment_profiles_manifest
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS, develop_export
 from furatena.catalog.docs_app import (
     _AUTHOR_SSE_EVENT,
+    DocsApp,
     _author_authorization_denied,
     _author_conflict,
     _draft_source_text,
@@ -103,6 +105,7 @@ from furatena.catalog.semantic import (
     semantic_index_json,
     semantic_search_json,
 )
+from furatena.catalog.seo_cards import render_images, resolve_card
 from furatena.catalog.shard_discovery import (
     discovery_mount_id,
     llms_hub_txt,
@@ -2055,19 +2058,31 @@ def _with_preview_headers(response: Response, *, status: str, revision: str) -> 
     return secured
 
 
-def og_image(name: str) -> Response:
-    """Render the source-inspectable Open Graph image route."""
-    label = name.replace("-", " ").title()
+async def og_image(name: str, docs: DocsApp) -> Response:
+    """Serve revisioned public images and keep existing section links valid."""
+    stem, _, extension = name.rpartition(".")
+    if extension in {"png", "jpg"}:
+        card = resolve_card(docs.config, docs.catalog, stem, docs.render_context.card_theme)
+        if card is None:
+            raise NotFound(
+                "Preview image unavailable. Reload the public page for its current image URL."
+            )
+        images = await asyncio.to_thread(render_images, card, (extension,))
+        mime = "image/png" if extension == "png" else "image/jpeg"
+        return Response(images[extension], content_type=mime)
+    label = escape(name.replace("-", " ").title())
+    brand = escape(docs.config.site.name)
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#0f172a"/>
-  <text x="80" y="180" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="48" font-weight="700">Furatena</text>
+  <text x="80" y="180" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="48" font-weight="700">{brand}</text>
   <text x="80" y="280" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="36">{label}</text>
 </svg>"""
     return Response(svg, content_type="image/svg+xml; charset=utf-8")
 
 
-def register_media_routes(app: App) -> None:
+def register_media_routes(docs: DocsApp, app: App) -> None:
     """Register source-inspectable media handlers."""
+    app.provide(DocsApp, lambda: docs)
     app.route("/og/{name}", referenced=True)(og_image)
 
 
