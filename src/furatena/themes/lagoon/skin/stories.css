@@ -1610,29 +1610,27 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
         flex: none;
         justify-content: flex-start;
         gap: 4px;
-        :is(a,button) { gap: 6px; padding-inline: 6px; }
-        span { display: inline; }
       }
-      .lagoon-tools [popovertarget="reader-sections"] { padding-inline-start: 0; color: var(--accent); }
+      .lagoon-tools [popovertarget="reader-sections"] { justify-content: flex-start; padding-inline-start: 0; }
       .lagoon-explore { border-inline-start: 1px solid var(--hair); padding-inline-start: 6px; }
     }
-    @media (width < 40rem) or (width >= 80rem) {
-      :is(.lagoon-tools,.lagoon-explore) [title]:focus-visible {
-        position: relative;
-        &::after {
-          content: attr(title);
-          position: absolute;
-          z-index: 2;
-          inset-block-start: 100%;
-          padding: 4px 8px;
-          background: var(--ink);
-          color: var(--bg);
-          white-space: nowrap;
-          font: 13px/1.5 var(--interface);
-        }
-        &:first-child::after { inset-inline-start: 0; }
-        &:last-child::after { inset-inline-end: 0; }
+    :is(.lagoon-tools,.lagoon-explore) [data-reader-hint] {
+      &:not([aria-pressed="true"]) { position: relative; }
+      &::after {
+        content: attr(aria-label);
+        position: absolute;
+        z-index: 2;
+        inset-block-start: 100%;
+        padding: 4px 8px;
+        border-radius: 4px;
+        background: var(--ink);
+        color: var(--bg);
+        white-space: nowrap;
+        font: 13px/1.5 var(--interface);
       }
+      &:is(:first-child, strong + button)::after { inset-inline-start: 0; }
+      &:last-child::after { inset-inline-end: 0; }
+      &[aria-pressed="true"]::after { inset-block: auto 100%; inset-inline-end: 0; }
     }
   }
 }

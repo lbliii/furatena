@@ -1245,7 +1245,6 @@
     [data-reader-focus] {
       display:flex;position:fixed;z-index:32;bottom:18px;right:18px;
       padding:10px 14px;background:var(--jade);color:var(--sheet);box-shadow:var(--depth);
-      &::after {content:"Show navigation"}
     }
   }
   /* Search and the site masthead share the same large-screen bounds. */

@@ -462,6 +462,34 @@
 
   window.addEventListener('pageshow', restoreReaderLink);
 
+  // Keep native titles until enhancement. Use the live accessible name for
+  // the visual hint too, including the focus mode toggle's changing action.
+  function hideReaderHint() {
+    var current = document.querySelector('[data-reader-hint]');
+    if (current) current.removeAttribute('data-reader-hint');
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') hideReaderHint();
+  });
+
+  function readerHints(guide) {
+    guide.querySelectorAll('.lagoon-tools [title], .lagoon-explore [title]').forEach(function (tool) {
+      tool.removeAttribute('title');
+      function show(event) {
+        if (event.pointerType === 'touch' || (event.type === 'focus' && !tool.matches(':focus-visible'))) return;
+        hideReaderHint();
+        tool.setAttribute('data-reader-hint', '');
+      }
+      tool.addEventListener('pointerenter', show);
+      tool.addEventListener('focus', show);
+      ['pointerleave', 'blur', 'click'].forEach(function (type) {
+        tool.addEventListener(type, function () {
+          tool.removeAttribute('data-reader-hint');
+        });
+      });
+    });
+  }
+
   function enhanceReader() {
     restoreReaderLink();
     var guide = document.querySelector('.lagoon-guide');
@@ -472,12 +500,12 @@
     var time = document.querySelector('[data-reader-time]');
     if (time) time.textContent = Math.ceil(words / 220) + ' min read';
     var focus = guide.querySelector('[data-reader-focus]');
+    readerHints(guide);
     focus.hidden = false;
     focus.addEventListener('click', function () {
       var active = focus.getAttribute('aria-pressed') !== 'true';
       focus.setAttribute('aria-pressed', String(active));
-      focus.title = active ? 'Show navigation' : 'Focus mode';
-      focus.setAttribute('aria-label', focus.title);
+      focus.setAttribute('aria-label', active ? 'Show navigation' : 'Focus mode');
     });
     sectionFinder(guide);
     previewMarkdown(guide);

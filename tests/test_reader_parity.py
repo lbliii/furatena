@@ -341,7 +341,24 @@ def test_reader_palette_and_sibling_navigation(page: Page, scheme: str) -> None:
     sibling = '.chirp-theme-doc-catalog__primary a[href$="/docs/stack/"]'
     assert page.locator(sibling).is_visible()
     assert css(sibling + " strong", "opacity") == "1"
-    assert page.locator('.lagoon-tools [popovertarget="reader-sections"] span').is_visible()
+    sections = page.get_by_role("button", name="All sections", exact=True)
+    assert sections.locator("span").is_hidden()
+    assert sections.get_attribute("title") is None
+    hint = "el => getComputedStyle(el, '::after').content"
+    assert sections.evaluate(hint) == "none"
+    sections.hover()
+    assert sections.evaluate(hint) == '"All sections"'
+    page.keyboard.press("Escape")
+    assert sections.evaluate(hint) == "none"
+    page.mouse.move(0, 0)
+    sections.focus()
+    page.keyboard.press("Tab")
+    page.keyboard.press("Shift+Tab")
+    assert sections.evaluate(hint) == '"All sections"'
+    page.keyboard.press("Enter")
+    assert page.locator("#reader-sections").is_visible()
+    assert sections.evaluate(hint) == "none"
+    page.keyboard.press("Escape")
     page.locator(sibling).click()
     page.wait_for_function("location.pathname === '/manual/docs/stack/'", timeout=5000)
     page.locator(".docs-content").get_by_text("Introduction", exact=True).first.wait_for(
