@@ -1849,6 +1849,22 @@ async def test_reviewed_settings_and_article_starter(
         await expect(page.locator("#notes")).to_contain_text("Button")
         await expect(page.locator("#preview .sample")).to_have_css("color", "rgb(255, 255, 255)")
         await page.get_by_label("Site name").fill("Field manual")
+        chooser = page.get_by_label("Page to customize")
+        await chooser.select_option("404")
+        await page.get_by_label("Headline", exact=True).fill("Find another guide")
+        await page.get_by_label("Page illustration").set_input_files(
+            {
+                "name": "guide.svg",
+                "mimeType": "image/svg+xml",
+                "buffer": b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+            }
+        )
+        await page.get_by_label("Image description", exact=True).fill("Circle")
+        await expect(page.locator("#preview .hero img")).to_have_attribute("alt", "Circle")
+        await chooser.select_option("offline")
+        await page.get_by_label("Headline", exact=True).fill("Reconnect to continue")
+        await chooser.select_option("404")
+        await expect(page.locator("#preview h1")).to_have_text("Find another guide")
         await click("Edit YAML")
         await expect(page.get_by_label("Current draft")).to_have_value(re.compile("Field manual"))
         await click("Apply to draft")
@@ -1857,7 +1873,9 @@ async def test_reviewed_settings_and_article_starter(
         assert not (root / "brand/brand.yaml").exists()
         await click("Approve revision")
         await expect(page.locator("#message")).to_contain_text("Approved")
-        assert "#325FD4" in (root / "brand/brand.yaml").read_text()
+        saved = (root / "brand/brand.yaml").read_text()
+        assert "#325FD4" in saved
+        assert "Reconnect to continue" in saved and "Find another guide" in saved
         await click("Standards")
         await page.get_by_label("Upload guide", exact=False).set_input_files(
             {

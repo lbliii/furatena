@@ -6,7 +6,7 @@ title = "Docs Head Assets"
 
 @layout
 {% block host_head_meta %}{% end %}
-{% if fura_brand() %}
+{% if fura_brand() and not fura_brand().inherit_theme %}
 {% if fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
 {% else %}
 {% let branding = docs_branding_files() %}

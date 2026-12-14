@@ -699,7 +699,7 @@
   #page-root:has(.lagoon-modes) .chirp-theme-docs-layout__hero {
     .fura-hero__subtitle {margin-inline:0}
     .fura-hero__metadata {margin-top:10px}
-    .fura-hero__eyebrow {justify-self:start;min-width:0;max-width:calc(100% - 2 * var(--inset));text-shadow:0 1px 3px #002823}
+    .fura-hero__eyebrow {justify-self:start;min-width:0;max-width:calc(100% - 2 * var(--inset));text-shadow:none}
     .fura-breadcrumbs__item:first-child {flex:none}
     .fura-breadcrumbs__link {line-height:20px}
     .fura-breadcrumbs__link:hover {text-decoration:underline;text-underline-offset:3px}
@@ -810,6 +810,8 @@
       [hidden] {display:none}
       .search-modal__backdrop {position:absolute;inset:0;background:none;backdrop-filter:none}
       .search-modal__container {
+        /* Flex centers the panel. The base animation translates it by half its width. */
+        animation:none;
         position:relative;inset:auto;display:flex;flex-direction:column;overflow:hidden;
         width:min(620px,calc(100% - 32px));height:auto;min-height:0;max-height:min(660px,82dvh);
         margin:10dvh auto 0;padding:0;background:var(--surface);border:1px solid var(--rule);

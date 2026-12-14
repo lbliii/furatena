@@ -259,12 +259,19 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await expect(page.locator("#main")).to_be_focused()
             assert await page.evaluate("window.appearanceDuringSwap") == "oled"
 
-            appearance = page.get_by_role("button", name="Open appearance menu").first
-            await appearance.focus()
-            await appearance.press("Enter")
-            dark = page.get_by_role("button", name="Dark", exact=True)
-            await dark.focus()
-            await dark.press("Enter")
+            if source == "repository":
+                quick = page.get_by_role("switch", name="Dark mode")
+                await expect(quick).to_be_checked()
+                await quick.press("Space")
+                await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+                await quick.press("Enter")
+            else:
+                appearance = page.get_by_role("button", name="Open appearance menu").first
+                await appearance.focus()
+                await appearance.press("Enter")
+                dark = page.get_by_role("button", name="Dark", exact=True)
+                await dark.focus()
+                await dark.press("Enter")
             await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             assert await page.evaluate("localStorage.getItem('fura-theme')") == "dark"
             await page.reload()
@@ -525,13 +532,9 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             intro = page.locator("header.valley-intro .art")
-            await page.locator('footer a[href="/#design"]').click()
-            await expect(page.locator("#design")).to_be_visible()
-            await expect(intro).to_be_hidden()
-            await page.locator('[data-state="missed"]').click()
-            await expect(page.locator('[data-sample="missed"]')).to_be_visible()
-            await page.go_back()
-            await expect(page.locator("#design")).to_be_hidden()
+            await expect(
+                page.locator('#design, [data-look], [data-gilded-dialog], a[href="/#design"]')
+            ).to_have_count(0)
             await expect(intro).to_be_visible()
             await expect(page.locator(".fura-shell-nav .brand-mark")).to_have_css(
                 "background-image", re.compile(r"ridge(-light)?[.]svg")
@@ -564,11 +567,10 @@ async def test_gilded_home_report_and_navigation() -> None:
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("quickstart")
             await page.goto(ORIGIN + "/")
             await page.set_viewport_size({"width": 960, "height": 900})
-            await page.get_by_role("button", name="Open appearance menu").click()
-            await page.get_by_role("button", name="Engraved").click()
-            await expect(intro).to_have_css("background-image", re.compile("engraved-night"))
+            # An old preview preference must not change the public artwork.
+            await page.evaluate("localStorage.setItem('gilded-finish', 'Engraved')")
             await page.reload()
-            await expect(page.locator("html")).to_have_attribute("data-finish", "Engraved")
+            await expect(intro).to_have_css("background-image", re.compile("gilded-night"))
             for label in ("Product", "Use cases"):
                 await page.get_by_role("button", name=label, exact=True).hover()
                 menu = page.locator("#gilded-links details[open] .drop")
@@ -593,6 +595,49 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.locator('#gilded-links a[href="/enterprise/"]').click()
             await page.get_by_role("tab", name="Compute").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_lagoon_breadcrumbs_and_search_entry() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="no-preference")
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/get-started/installation/")
+            crumbs = page.get_by_role("navigation", name="Breadcrumb", exact=True)
+            await expect(crumbs).to_be_visible()
+            for width, scheme in ((1280, "light"), (1920, "dark"), (390, "light")):
+                await page.set_viewport_size({"width": width, "height": 844})
+                await page.emulate_media(color_scheme=scheme)
+                assert await crumbs.evaluate("""nav =>
+                    [nav, ...nav.querySelectorAll('*')].every(el =>
+                        getComputedStyle(el).textShadow === 'none')""")
+                # Read layout on the opening frame. Waiting for the dialog to settle
+                # would miss an animation that translates the panel to the left.
+                centers = await page.locator(".lagoon-search").evaluate("""async trigger => {
+                    trigger.click();
+                    const panel = document.querySelector('#search-modal .search-modal__container');
+                    const center = () => {
+                        const rect = panel.getBoundingClientRect();
+                        return rect.left + rect.width / 2;
+                    };
+                    const start = center();
+                    await Promise.all(panel.getAnimations().map(a => a.finished));
+                    return [start, center()];
+                }""")
+                assert centers == pytest.approx([width / 2, width / 2], abs=1)
+                await page.keyboard.press("Escape")
         finally:
             await browser.close()
 
@@ -634,7 +679,7 @@ async def test_gilded_mobile_partial_styles() -> None:
             )
             await expect(bar).to_have_css("height", "59px")
 
-            # Losing the current screen styles must not expand icons or expose two views.
+            # The menu and homepage remain usable even with both screen sheets missing.
             await page.route(
                 re.compile(r"/skin/(?:product|stories)\.css\?"), lambda route: route.abort()
             )
@@ -645,9 +690,8 @@ async def test_gilded_mobile_partial_styles() -> None:
             await expect(chevron).to_be_visible()
             await expect(chevron).to_have_css("height", "18px")
             await page.goto(ORIGIN + "/#design")
-            await expect(page.locator("#design")).to_be_visible()
-            await expect(page.locator(".lagoon-home")).to_be_hidden()
-            await expect(page.locator("#design .label svg").first).to_have_css("width", "18px")
+            await expect(page.locator("#design")).to_have_count(0)
+            await expect(page.locator(".lagoon-home")).to_be_visible()
         finally:
             await browser.close()
 
@@ -672,18 +716,24 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
             )
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/docs/")
-            await page.evaluate("window.originalDocument = document")
+            await page.evaluate("""() => {
+                window.originalDocument = document;
+                window.themeChanges = [];
+                window.addEventListener("themechange", e => window.themeChanges.push(e.detail.theme));
+            }""")
+            quick = page.get_by_role("switch", name="Dark mode")
+            await expect(quick).to_be_checked()
             panel = page.locator("#reader-sections")
             trigger = page.get_by_role("button", name="All sections", exact=True)
             field = panel.get_by_role("searchbox")
 
-            async def check_sections() -> None:
+            async def check_sections(background: str) -> None:
                 await expect(page.locator("#page-root")).to_have_attribute(
                     "data-fura-surface", "catalog"
                 )
                 await trigger.tap()
                 await expect(panel).to_be_visible()
-                await expect(panel).to_have_css("background-color", "rgb(12, 36, 36)")
+                await expect(panel).to_have_css("background-color", background)
                 await expect(field).to_have_count(1)
                 await field.fill("Adopt")
                 await expect(panel.get_by_text("Adopt", exact=True)).to_be_visible()
@@ -691,17 +741,40 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
                 await panel.get_by_role("button", name="Close").tap()
                 await expect(panel).to_be_hidden()
 
-            await check_sections()
+            await check_sections("rgb(12, 36, 36)")
+            # Click the incoming header before deferred enhancements can update its ARIA state.
+            await page.evaluate("""() => {
+                document.addEventListener('htmx:afterSwap', () => {
+                    document.querySelector('[data-lagoon-switch]').click();
+                }, {once: true, capture: true});
+            }""")
             await page.locator('#page-content a[href="/platform/"]').first.tap()
+            await expect(page.locator("html")).to_have_attribute("data-theme", "light")
             for _ in range(2):
                 await expect(page.locator("#page-root")).to_have_attribute(
                     "data-fura-surface", "app"
                 )
                 await expect(page.locator("body")).to_have_class(re.compile(r"\bfura-root\b"))
                 await page.go_back(wait_until="domcontentloaded")
-                await check_sections()
+                await check_sections("rgb(255, 255, 250)")
                 assert await page.evaluate("window.originalDocument === document")
+                await expect(quick).not_to_be_checked()
+                await quick.tap()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
                 await page.go_forward(wait_until="domcontentloaded")
+                await expect(page.locator("#page-root")).to_have_attribute(
+                    "data-fura-surface", "app"
+                )
+                await expect(quick).to_be_checked()
+                await quick.tap()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+            assert await page.evaluate("window.themeChanges") == [
+                "light",
+                "dark",
+                "light",
+                "dark",
+                "light",
+            ]
             await expect(page.locator("#page-root")).to_have_attribute("data-fura-surface", "app")
             await expect(page.locator("body")).to_have_class(re.compile(r"\bfura-root\b"))
         finally:
@@ -1332,6 +1405,8 @@ async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_pa
         "mounts: mounts.yaml\nsite: {name: Elm}\n"
         "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
     )
+    with (config.parent / "content/docs/first.md").open("a") as stream:
+        stream.write("\n## Special settings\n\nChoose an option.\n")
     docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
     output = tmp_path / "public"
     await asyncio.to_thread(
@@ -1359,8 +1434,31 @@ async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_pa
         try:
             page = await browser.new_page(viewport={"width": 360, "height": 780})
             await page.route("**/*", serve)
-            response = await page.goto(ORIGIN + "/elm/docs/lost/deep/")
+            response = await page.goto(
+                ORIGIN + "/elm/docs/lost/first-article/?token=private#anchor"
+            )
+            await expect(page.locator("#recovery-search")).to_have_value("first article")
+            await expect(page.locator("#recovery-results .recovery-title").first).to_have_attribute(
+                "href", "/elm/docs/first/"
+            )
             assert response and response.status == 404
+            await expect(page.locator(".recovery-graph a").first).to_have_attribute(
+                "href", "/elm/docs/next/"
+            )
+            await expect(page.locator(".recovery-matches")).to_contain_text("result")
+            await page.goto(ORIGIN + "/elm/old/first/?q=secret#special-settings")
+            await expect(page.locator("#recovery-search")).to_have_value("special settings")
+            await expect(page.locator(".recovery-title").first).to_have_attribute(
+                "href", "/elm/docs/first/#special-settings"
+            )
+            await page.locator("#recovery-search").fill("next article")
+            await expect(page.locator(".recovery-title").first).to_have_text("Next article")
+            await expect(page.locator(".recovery-graph a").first).to_have_attribute(
+                "href", "/elm/docs/first/"
+            )
+            await page.locator("#recovery-search").fill("zzzzunfindable")
+            await expect(page.locator(".recovery-matches")).to_contain_text("No results")
+            await expect(page.locator(".recovery-graph")).to_have_count(0)
             await expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
             await page.add_style_tag(
                 content="body.fura-root { --accent: #862038; --kit-button: #ffe31a; --kit-label: #000; }"

@@ -11,6 +11,7 @@ let state,
   selected,
   article;
 const localAssets = new Map();
+let systemPage = "";
 
 function message(text = "", error = false) {
   const target = $("modal").open ? $("dialogStatus") : $("message");
@@ -177,6 +178,7 @@ function go(next) {
   dirty = false;
   selected = null;
   article = null;
+  systemPage = "";
   const data = state[page];
   draft = copy(
     data?.data ??
@@ -318,6 +320,61 @@ function previewArtwork(box, kit) {
     } else el(row, "figcaption", name + " · " + slot.fallback);
   }
 }
+function systemPages(editor, info) {
+  const panel = section(editor, "System pages");
+  const labels = Object.entries(info.system_pages);
+  select(panel, "Page to customize", [
+    ["", "Choose a page"],
+    ...labels.map(([key, title]) => [key, /^\d+$/.test(key) ? key + " · " + title : title]),
+  ], systemPage, (key) => {
+    systemPage = key;
+    render();
+  });
+  if (!systemPage) return;
+  const key = systemPage;
+  const entry = draft.system_pages?.[key] ?? {};
+  function update(fields) {
+    Object.assign(entry, fields);
+    for (const field of Object.keys(entry)) if (!entry[field]) delete entry[field];
+    draft.system_pages ??= {};
+    if (Object.keys(entry).length) draft.system_pages[key] = entry;
+    else delete draft.system_pages[key];
+    if (!Object.keys(draft.system_pages).length) delete draft.system_pages;
+    edit();
+  }
+  el(panel, "p", "Leave fields blank to use the default. Only public copy and artwork belong here.");
+  for (const [field, title, hint] of [
+    ["headline", "Headline", info.system_pages[key]],
+    ["body", "Message", "Help readers find their next step"],
+    ["action", "Link label", "Browse guides"],
+    ["href", "Site path", "/docs/"],
+  ]) {
+    const box = input(panel, title, entry[field] || "", (v) => update({[field]: v}));
+    box.maxLength = 120;
+    box.placeholder = hint;
+  }
+  el(panel, "small", "Use a published site path without the hosting prefix. The link label and path go together.");
+  file(panel, "Page illustration", ".png,.webp,.svg", async (f) => {
+    const src = await asset(f);
+    update({src, alt: ""});
+    render();
+  });
+  el(panel, "small", "SVG, PNG or WebP up to 1 MB. A landscape illustration works well.");
+  if (entry.src) {
+    input(panel, "Image description", entry.alt || "", (alt) => update({alt})).maxLength = 120;
+    el(panel, "small", "Leave blank for decorative artwork.");
+    button(panel, "Remove illustration", () => {
+      update({src: "", alt: ""});
+      render();
+    });
+  }
+  if (draft.system_pages?.[key]) button(panel, "Restore page defaults", () => {
+    delete draft.system_pages[key];
+    if (!Object.keys(draft.system_pages).length) delete draft.system_pages;
+    edit();
+    render();
+  });
+}
 function brand(editor) {
   el(editor, "h1", "Brand kit");
   const info = state.brand;
@@ -349,6 +406,21 @@ function brand(editor) {
     if (info.team_settings)
       teamFields(editor, draft.team_settings, info.organization);
   } else {
+    systemPages(editor, info);
+    if (!draft.governance) {
+      const theme = section(editor, "Site styling");
+      input(theme, "Keep existing site identity, fonts and colors", !!draft.inherit_theme, (v) => {
+        draft.inherit_theme = v;
+        edit();
+        render();
+      }, "checkbox");
+      if (draft.inherit_theme) {
+        el(theme, "p", "Only the page content and illustrations change. The preview uses sample colors.");
+        artwork(editor, info.slots ?? {});
+        brandToolbar();
+        return;
+      }
+    }
     const id = draft.identity;
     const identity = section(editor, "Identity");
     input(identity, "Site name", id.name, (v) => {
@@ -534,6 +606,9 @@ function brand(editor) {
     });
     governance(editor);
   }
+  brandToolbar();
+}
+function brandToolbar() {
   const toolbar = $("toolbar");
   el(toolbar, "h2", "Site preview");
   $("canvas").insertBefore($("notes"), $("preview"));
@@ -724,14 +799,24 @@ function previewBrand() {
   }
   el(bar, "span", kit.identity.name);
   const hero = el(box, "div", undefined, "hero");
-  el(hero, "h1", "Explore " + kit.identity.name).style.fontFamily =
+  const example = systemPage && kit.system_pages?.[systemPage];
+  if (systemPage) {
+    el(hero, "small", /^\d+$/.test(systemPage) ? systemPage : state.brand.system_pages[systemPage]);
+    if (example?.src && localAssets.has(example.src)) {
+      const img = el(hero, "img");
+      img.alt = example.alt || "";
+      img.src = localAssets.get(example.src);
+      img.style.cssText = "display:block;max-width:100%;max-height:160px;margin:1rem auto";
+    }
+  }
+  el(hero, "h1", systemPage ? example?.headline || state.brand.system_pages[systemPage] : "Explore " + kit.identity.name).style.fontFamily =
     '"' + heading + '",sans-serif';
   el(
     hero,
     "p",
-    "Find your first guide, follow a tutorial or look up a reference.",
+    systemPage ? example?.body || "Use the links below to continue browsing." : "Find your first guide, follow a tutorial or look up a reference.",
   );
-  const sample = el(hero, "span", "Get started", "sample");
+  const sample = el(hero, "span", systemPage ? example?.action || "Home" : "Get started", "sample");
   function lum(hex) {
     const v = hex
       .slice(1)
@@ -752,8 +837,9 @@ function previewBrand() {
   const symbol = el(sample, "span", "", "sample-icon");
   symbol.setAttribute("aria-hidden", "true");
   sample.style.color = black >= white ? "black" : "white";
-  previewArtwork(box, kit);
+  if (!systemPage) previewArtwork(box, kit);
   const guide = el(box, "div", undefined, "guide");
+  guide.hidden = !!systemPage;
   el(guide, "h2", "Quick guides").style.fontFamily =
     '"' + heading + '",sans-serif';
   el(guide, "p", "Create your first project").style.color = accent;

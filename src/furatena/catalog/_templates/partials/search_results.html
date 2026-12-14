@@ -102,6 +102,14 @@
 </div>
 {% elif search_query %}
 <div class="search-results-empty">
+{% if empty_page | default(false) %}
+<div class="fura-system-note">
+  {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}
+  {% if empty_page.headline %}<h2>{{ empty_page.headline }}</h2>{% end %}
+  {% if empty_page.body %}<p>{{ empty_page.body }}</p>{% end %}
+  {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
+</div>
+{% end %}
   <p class="search-results-empty__title">No results for “{{ search_query }}”{% if active_section %} in {{ active_section }}{% end %}</p>
   <div class="search-results-empty__actions">
     {% if expand_url and (active_section or search_mount or search_tag) and not (search_global | default(false)) %}

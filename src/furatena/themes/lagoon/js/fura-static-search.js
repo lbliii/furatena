@@ -12,7 +12,7 @@
 
   function loadIndex() {
     if (!indexPromise) {
-      indexPromise = fetch(searchUrl)
+      indexPromise = fetch(searchUrl, {referrerPolicy: "no-referrer"})
         .then(function (response) {
           if (!response.ok) throw new Error("search index unavailable");
           return response.json();
@@ -163,7 +163,7 @@
   // Index fields and search terms are text, including strings that look like HTML.
   function element(tag, className, text) {
     var el = document.createElement(tag);
-    el.className = className;
+    if (className) el.className = className;
     if (text) el.textContent = text;
     return el;
   }
@@ -203,6 +203,193 @@
       return renderHits(searchEntries(payload.entries, query, 6), query, true);
     },
   };
+
+  // Keep all recovery matching on the device. Only indexed headings can contribute a fragment.
+  function bindRecovery() {
+    var form = document.querySelector("[data-static-recovery]");
+    if (!form || form.dataset.bound) return;
+    form.dataset.bound = "true";
+    var input = form.querySelector('input[name="q"]');
+    var panel = document.getElementById("recovery-results");
+    var revision = 0;
+    var timer;
+
+    function words(value) {
+      try {
+        value = decodeURIComponent(value);
+      } catch {
+        return "";
+      }
+      if (!/^[\p{L}\p{N}._ -]{1,80}$/u.test(value) || /[a-z0-9]{24,}/i.test(value)) return "";
+      return value.replace(/[._ -]+/g, " ").trim().toLowerCase();
+    }
+
+    var path = location.pathname;
+    if (basePath && path.startsWith(basePath + "/")) path = path.slice(basePath.length);
+    var parts = path.replace(/\.(?:html?|md)$/i, "").split("/")
+      .filter(function (v) { return v && !/^(?:docs|index|404|v\d+(?:\.\d+)*)$/i.test(v); });
+    var slug = words(parts.pop() || "");
+    var fragment = words(location.hash.slice(1));
+    input.value = slug;
+
+    function graphLinks(entries, root) {
+      if (!form.dataset.graph) return [];
+      var [ids, edges] = JSON.parse(form.dataset.graph);
+      var index = ids.indexOf(root.node_id);
+      if (index < 0) return [];
+      var pages = new Map(entries.map(function (entry) { return [entry.node_id, entry]; }));
+      var seen = new Map();
+      for (var [source, target, parent] of edges) {
+        if (source !== index && target !== index) continue;
+        var outgoing = source === index;
+        var page = pages.get(ids[outgoing ? target : source]);
+        if (!page || page.lang !== root.lang || page.edition !== root.edition) continue;
+        var relation = parent ? (outgoing ? "Parent page" : "Child page") :
+          (outgoing ? "Links to" : "Linked from");
+        if (!seen.has(page) || !parent) seen.set(page, relation);
+      }
+      return Array.from(seen).slice(0, 6);
+    }
+
+    function graph(entries, root) {
+      var links = graphLinks(entries, root);
+      if (!links.length) return;
+      var aside = element("aside", "recovery-graph");
+      var list = element("ul");
+      aside.append(element("h2", "", "Connected pages"), element("strong", "", root.title), list);
+      for (var [page, relation] of links) {
+        var row = element("li");
+        var link = element("a", "", page.title);
+        link.href = pageUrl(page);
+        row.append(element("small", "", relation), link);
+        list.append(row);
+      }
+      aside.id = "recovery-graph";
+      aside.tabIndex = -1;
+      var jump = element("a", "recovery-jump", "Connected pages ↓");
+      jump.href = "#recovery-graph";
+      jump.setAttribute("hx-boost", "false");
+      panel.querySelector(".recovery-matches h2").after(jump);
+      panel.append(aside);
+    }
+
+    function result(hit, query) {
+      var entry = hit.entry;
+      var row = element("li", "recovery-match");
+      var link = element("a", "recovery-title", entry.title);
+      link.href = pageUrl(entry, hit.sectionMatch);
+      var path = pageUrl(entry).split(/[?#]/)[0].slice(basePath.length);
+      var trail = path.split("/").filter(Boolean).slice(0, -1)
+        .map(function (part) { return part.replace(/[-_]/g, " "); }).join("  /  ");
+      if (trail) row.append(element("small", "recovery-trail", trail));
+      row.append(link);
+      var section = hit.sectionMatch && hit.sectionMatch.section;
+      if (section && section.heading && section.heading.toLowerCase() !== entry.title.toLowerCase()) {
+        row.append(element("span", "recovery-section", section.heading));
+      }
+      var text = (entry.description || hit.snippet || entry.snippet || "").replace(/\s+/g, " ").trim();
+      if (text) {
+        var snippet = element("p");
+        if (text.length > 190) text = text.slice(0, 187).replace(/\s+\S*$/, "") + "…";
+        var pos = text.toLowerCase().indexOf(query);
+        if (pos < 0) snippet.textContent = text;
+        else snippet.append(text.slice(0, pos), element("mark", "", text.slice(pos, pos + query.length)),
+          text.slice(pos + query.length));
+        row.append(snippet);
+      }
+      return row;
+    }
+
+    function render(entries, query, heading) {
+      var needle = query.toLowerCase();
+      var hits = searchEntries(entries, query, entries.length);
+      // An exact page title or slug beats incidental mentions in a long reference page.
+      var ranked = new Map(hits.map(function (hit) { return [hit.entry, hit]; }));
+      var exact = [];
+      var anchors = [];
+      for (var entry of entries) {
+        var title = entry.title.toLowerCase() === needle;
+        var tail = pageUrl(entry).split("/").filter(Boolean).pop();
+        var section = heading && (entry.sections || []).find(function (part) {
+          return words(part.anchor || "") === heading;
+        });
+        if (section) {
+          var anchored = {entry: entry, sectionMatch: {section: section}, snippet: section.body};
+          if (words(tail || "") === slug || entry.title.toLowerCase() === slug) anchors.unshift(anchored);
+          else anchors.push(anchored);
+          ranked.delete(entry);
+        } else if (title || words(tail || "") === needle) {
+          var match = {entry: entry, sectionMatch: null, snippet: entry.snippet};
+          if (title) exact.unshift(match);
+          else exact.push(match);
+          ranked.delete(entry);
+        }
+      }
+      hits = anchors.concat(exact, Array.from(ranked.values()));
+      panel.replaceChildren();
+      var matches = element("div", "recovery-matches");
+      panel.append(matches);
+      if (!hits.length) {
+        matches.append(element("h2", "", "No results for “" + query + "”"),
+          element("p", "", "Try a shorter phrase or use one of the links below."));
+        return;
+      }
+      var list = element("ol", "recovery-list");
+      matches.append(element("h2", "", hits.length + (hits.length === 1 ? " result" : " results")), list);
+      var shown = 0;
+      var more = element("button", "recovery-more", "Show more results");
+      more.type = "button";
+      function next() {
+        var start = shown;
+        for (var hit of hits.slice(start, start + 6)) {
+          list.append(result(hit, needle));
+          shown++;
+        }
+        if (start) list.children[start].querySelector("a").focus();
+        if (shown === hits.length) more.remove();
+      }
+      matches.append(more);
+      more.addEventListener("click", next);
+      next();
+      graph(entries, hits[0].entry);
+    }
+
+    async function search(initial) {
+      var id = ++revision;
+      var query = input.value.trim();
+      panel.replaceChildren();
+      if (!query && !(initial && fragment)) return;
+      panel.textContent = "Searching…";
+      try {
+        var entries = (await loadIndex()).entries;
+        if (id !== revision) return;
+        var heading = initial && fragment && entries.some(function (entry) {
+          return (entry.sections || []).some(function (section) {
+            return words(section.anchor || "") === fragment;
+          });
+        });
+        if (heading) query = input.value = fragment;
+        if (query) render(entries, query, heading ? fragment : "");
+        else panel.replaceChildren();
+      } catch {
+        if (id === revision) panel.textContent = "Search is unavailable. Try the links below.";
+      }
+    }
+    input.addEventListener("input", function () {
+      revision++;
+      clearTimeout(timer);
+      timer = setTimeout(function () { search(false); }, 160);
+    });
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      clearTimeout(timer);
+      search(false);
+    });
+    search(true);
+  }
+
+  bindRecovery();
+
 
   function bindSearchPage() {
     var panel = document.getElementById("search-results-panel");
@@ -282,6 +469,8 @@
         var hits = query ? searchEntries(entries, query, entries.length)
           : entries.map(function (entry) { return {entry: entry, snippet: entry.description}; });
         panel.replaceChildren(renderHits(hits, query, false));
+        var empty = document.getElementById("static-empty-page");
+        if (query && !hits.length && empty) panel.prepend(empty.content.cloneNode(true));
         if (filters) {
           var count = element("strong", "", hits.length + (hits.length === 1 ? " result" : " results"));
           var reset = element("a", "search-workspace-panel__reset", "Reset");

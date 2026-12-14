@@ -736,18 +736,23 @@ def _effective_frozen_dir(docs_app: DocsApp, frozen_dir: Path | None) -> Path | 
     )
 
 
-async def _write_not_found(
-    client: _ExportClient, routes: list[str], output_dir: Path, base_path: str, search_script: str
+async def _write_host_page(
+    client: _ExportClient,
+    routes: frozenset[str],
+    output_dir: Path,
+    base_path: str,
+    search_script: str,
+    name: str,
 ) -> Path:
     """Render the normal error template without inventing a public catalog route."""
-    from furatena.catalog.error_experience import static_error_routes
+    from furatena.catalog.error_experience import static_error_page
 
-    target = Path("404.html")
+    target = Path(f"{name}.html")
     if any(url_path_to_output_file(route).parts[0] == target.name for route in routes):
         raise ExportError(
-            "The host needs /404.html for missing pages. Rename the conflicting route."
+            f"The host needs /{target.name} for recovery. Rename the conflicting route."
         )
-    with static_error_routes.set(frozenset(routes)):
+    with static_error_page.set((name, routes)):
         response = await client.get("/404.html")
     if response.status != 404 or "</head>" not in response.text:
         raise ExportError("The site must return an HTML error page for /404.html.")
@@ -827,15 +832,25 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         client = _ExportClient(docs_app.create_app())
         async with single_worker_lifespan(client.app):
             routes = _collect_routes(docs_app, options)
-            written_paths.add(
-                await _write_not_found(
-                    client,
-                    routes,
-                    output_dir,
-                    base_path,
-                    docs_app.asset_release.url("/docs-theme/local/js/fura-static-search.js"),
+            public_routes = frozenset(routes)
+            kit = docs_app.config.brand
+            # Page copy can change without altering any artwork or stylesheet.
+            if kit and kit.system_pages:
+                renderer_fp += hashlib.sha256(repr(kit.system_pages).encode()).hexdigest()
+            host_pages = {"404"}
+            if kit:
+                host_pages.update(key for key, _ in kit.system_pages if key != "empty")
+            for name in sorted(host_pages):
+                written_paths.add(
+                    await _write_host_page(
+                        client,
+                        public_routes,
+                        output_dir,
+                        base_path,
+                        docs_app.asset_release.url("/docs-theme/local/js/fura-static-search.js"),
+                        name,
+                    )
                 )
-            )
             for url_path in routes:
                 fp = _route_fingerprint(
                     docs_app,

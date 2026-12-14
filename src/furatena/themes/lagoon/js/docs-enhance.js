@@ -529,6 +529,12 @@
     },
   });
 
+  register('theme-menu', {
+    enhance: function (root) {
+      window.FuraDocsTheme?.enhance(root);
+    },
+  });
+
   register('docs-nav', {
     enhance: function (root) {
       if (window.FuraDocsNav) {
