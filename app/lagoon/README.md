@@ -32,7 +32,7 @@ The first run uses uv to fetch the Plume and Kida releases pinned in
   declared on hosted pages.
 
 The application, frozen catalog and static exporter use the checked-in
-templates. Lagoon pins the published Plume 0.2.0rc1 compiler in its isolated
+templates. Lagoon pins the published Plume 0.2.0rc2 compiler in its isolated
 build environment. The compiler and the host both use Kida 0.15. Installing
 or serving Furatena does not require the Plume package.
 Custom themes and the separate vanilla layout retain their existing contract.
@@ -44,11 +44,16 @@ header and modes renders, and confirm that a valid local Plume interaction
 is rejected in a hosted view. Run `make ci-browser` and `make ci-export` for
 the reader and the deployed subpath.
 
-A split toolbar can render the same header while losing access to the
-nested `modes` block on the split page. In 0.2.0rc1, use `plume fold` to
-restore the standalone source before using it with this compiler. Keep
-the original hosted sources and host.toml together. Chirp supplies their
-globals, routes and CSP-protected scripts.
+Plume RC2 keeps the toolbar header in `page.plume` so `modes` remains
+independently callable. The skipped header warning is expected. The check
+splits the toolbar in a temporary directory, compares the full header and
+each named block, then folds it back to the exact original bytes. It repeats
+this check with edits inside and outside `modes`.
+
+For a toolbar split with RC1, start again from the standalone source. If
+your edits exist only in the split project, fold a trusted copy using RC1
+first. Keep the original hosted sources and `host.toml` together. Chirp
+supplies their globals, routes and CSP-protected scripts.
 
 ## Gilded and Engraved
 

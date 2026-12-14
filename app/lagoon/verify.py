@@ -29,6 +29,7 @@ def verify_toolbar(source: Path) -> None:
         original.replace(marker, f"outside-probe{marker}inside-probe", 1), encoding="utf-8"
     )
     render(source)
+    render(source, "--check")
     specimens = source / "specimens"
     header = (specimens / "lagoon_header.html").read_text(encoding="utf-8")
     modes = (specimens / "lagoon_modes.html").read_text(encoding="utf-8")
