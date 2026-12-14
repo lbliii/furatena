@@ -40,7 +40,14 @@ RUN uv python install --install-dir /opt/python 3.14t
 
 # Cache third-party dependencies separately from project source.
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --no-dev --no-install-project --python 3.14t
+# Brotli can require a source build on free-threaded Python. Keep the
+# compiler and headers out of the runtime image.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends g++ libc6-dev \
+    && uv sync --locked --no-dev --no-install-project --python 3.14t \
+    && apt-get purge --yes --auto-remove g++ libc6-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -c 'from fontTools.ttLib import woff2; assert woff2.haveBrotli, "PDF brand fonts require WOFF2 decoding"'
 
 ARG FURA_BASE_URL=""
 ARG RAILWAY_GIT_COMMIT_SHA=""
