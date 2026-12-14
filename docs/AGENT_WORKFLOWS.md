@@ -1,6 +1,6 @@
 # Agent Workflow Recipes
 
-For authorized style guides and templates over local MCP, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
+For authorized style guides and templates over local or authenticated remote MCP, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
 
 Furatena exposes stable command recipes through `fura recipes`. Agents should read these recipes instead of inferring hidden state from terminal output.
 
