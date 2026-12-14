@@ -10,6 +10,7 @@ from textwrap import dedent
 from typing import Any
 
 from furatena import __version__
+from furatena.catalog.exceptions import CatalogConfigError
 from furatena.cli.commands._shared import CommandModule
 from furatena.cli.contracts import CommandResult, command_name
 
@@ -132,6 +133,16 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             ```
 
             Open the printed URL, then edit `{first_edits[starter]}`.
+
+            ## Updates
+
+            Run `uvx --isolated --refresh --python 3.14t --from furatena fura upgrade --enable` to opt in.
+            Commit the generated files. GitHub checks daily and opens a PR with
+            light and dark previews. Allow Actions to create PRs. Set a repository
+            secret named `FURA_UPGRADE_TOKEN` with repository contents and pull
+            request write access to allow compatible patch merges and trigger
+            your normal deployment. Otherwise, review and merge updates yourself.
+            Use `--enable review` for manual approval, or `--disable` to pause.
 
             ## Check, freeze, and export
 
@@ -841,6 +852,16 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
             files.update(_api_portal_files(args.name))
 
     files.update(_repository_files(args.starter, args.name, skin=skin))
+    if args.updates != "pinned":
+        from furatena.catalog.site_upgrade import POLICY, WORKFLOW, policy_text
+        from furatena.catalog.upgrade_workflow import workflow
+
+        if any((app_root / name).exists() for name in (POLICY, WORKFLOW)):
+            raise CatalogConfigError(
+                "Existing update settings found. Use fura upgrade --enable to change them."
+            )
+        files[POLICY] = policy_text(args.updates, "github")
+        files[WORKFLOW] = workflow()
 
     written: list[Path] = []
     for rel, body in files.items():
@@ -905,6 +926,12 @@ def configure(sub: Any) -> None:
         choices=SKINS,
         default="lagoon",
         help="Presentation skin (default: lagoon on the docs layout; none selects vanilla)",
+    )
+    init.add_argument(
+        "--updates",
+        choices=("automatic", "review", "pinned"),
+        default="pinned",
+        help="Opt into scheduled GitHub update PRs (default: pinned)",
     )
     init.add_argument("--force", action="store_true", help="Overwrite scaffold files")
     init.add_argument("--json", action="store_true", help="Emit the standard command result JSON")

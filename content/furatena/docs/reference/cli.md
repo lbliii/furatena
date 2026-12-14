@@ -34,6 +34,19 @@ fura init ./docs-site --name "Acme Docs"
 Scaffolds a standalone Furatena app with `docs.yaml`, `mounts.yaml`, starter content,
 minimal view templates, search template, and branding assets.
 
+## Upgrade
+
+```bash
+fura upgrade                   # Check available releases
+fura upgrade --enable review   # Request update PRs with previews
+fura upgrade --apply           # Validate and rebuild a local site
+fura upgrade --disable         # Pause scheduled upgrades
+```
+
+The [existing site guide](/docs/get-started/upgrades/)
+includes the opt-in command for projects pinned to older versions, automatic
+patches, local scheduling and rollback.
+
 ## Serve
 
 ```bash

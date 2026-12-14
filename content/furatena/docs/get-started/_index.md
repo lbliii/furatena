@@ -33,6 +33,7 @@ reload — markdown in `content/`, hypermedia out in the browser.
 3. [[docs/get-started/standalone-site|Starter repositories]] — choose minimal, API-portal, or multi-mount and validate through export
 4. [[docs/get-started/first-github-pages-deploy|First GitHub Pages deploy]] — build, verify, publish, and recover
 5. [[docs/get-started/project-layout|Project layout]] — `app/`, `content/`, `src/furatena/`
+6. [[docs/get-started/upgrades|Update an existing site]] — opt in to updates or review a new release
 
 ## What you'll have running
 

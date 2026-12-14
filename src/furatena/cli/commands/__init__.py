@@ -27,11 +27,13 @@ from furatena.cli.commands import (
     serve,
     stop,
     theme,
+    upgrade,
 )
 from furatena.cli.commands._shared import CommandModule
 
 COMMANDS: tuple[CommandModule, ...] = (
     init.COMMAND,
+    upgrade.COMMAND,
     serve.COMMAND,
     stop.COMMAND,
     freeze.COMMAND,

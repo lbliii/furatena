@@ -332,6 +332,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_preview_reporting_workflow.py \
 		tests/test_pdf_proof.py \
 		tests/test_starter_repositories.py \
+		tests/test_site_upgrade.py \
 		tests/test_migration_playbooks.py \
 		tests/test_benchmark_harness.py \
 		tests/test_catalog_update_boundaries.py \
