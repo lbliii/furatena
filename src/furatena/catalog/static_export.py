@@ -1267,6 +1267,27 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         if not visibility_report.ok:
             raise StaticExportVisibilityError(visibility_report)
 
+        from furatena.catalog.preview_audit import verify_previews
+
+        try:
+            verify_previews(
+                output_dir,
+                site_url,
+                {
+                    route: "website" if node.url == "/" or node.layout == "home" else "article"
+                    for route, node in pages.items()
+                },
+                scope=docs_app.catalog.scoped_url("/").rstrip("/"),
+                indexes=tuple(route for route in sidecar_routes if route.endswith("/sitemap.xml")),
+            )
+        except (OSError, ValueError) as exc:
+            raise ExportError(
+                f"Link preview check failed: {exc} Check the public URL, head metadata and "
+                "card files, then retry fura export --fresh.",
+                path=output_dir,
+                operation="export_previews",
+            ) from exc
+
     return StaticExportResult(
         output_dir=output_dir,
         page_count=page_count,

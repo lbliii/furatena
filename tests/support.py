@@ -132,7 +132,9 @@ def write_artwork_pack(root: Path) -> Path:
     target.mkdir(parents=True)
     template = target / "templates" / "views" / "home.html"
     template.parent.mkdir(parents=True)
-    template.write_text("""<html><body><main id="page-root">
+    template.write_text("""<html>
+    <head>{% include "partials/head_meta.html" %}</head>
+    <body><main id="page-root">
     {% if fura_brand() and fura_brand().images.get("studio.cover") %}
     {% let cover = fura_brand().images["studio.cover"] %}
     <img src="{{ cover.src }}" alt="{{ cover.alt }}">
