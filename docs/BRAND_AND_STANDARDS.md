@@ -85,6 +85,69 @@ For example, set `font_files: {Editorial: assets/editorial.woff2}` and choose
 editor on request, saving the Latin file locally. Check redistribution rights
 and choose fonts covering all published languages.
 
+## Images and button colors
+
+A site can ship without custom images. The site name remains text. Use a
+compact symbol for the logo because the reader fits it into a square about
+1.45 times the surrounding text size. Wide wordmarks look small there.
+The settings editor shows the dimensions of an uploaded raster image.
+A size hint is guidance. The upload checks still enforce file type, byte
+limits and a maximum of 4096 pixels per side for still raster images.
+
+| Asset | When to supply it | If absent |
+| --- | --- | --- |
+| Logo | A square mark in SVG or a crisp PNG or WebP, for example 128 × 128 | The stock Lagoon bar shows the site name |
+| Dark logo | The primary mark disappears on dark backgrounds | Reuse the primary logo |
+| Favicon | A simple square icon that reads at tab size, for example 32 × 32 or larger | Reuse the logo if present |
+| Hero art, diagrams or sample images | A particular pack references them | Follow that pack's requirements and test with images disabled |
+
+Keep the logo and favicon in Brand Kit. A theme owns art direction and crops.
+When commissioning or generating art, leave clear space behind text. Review
+the crop at the smallest and largest widths and on both sides of each
+breakpoint. A foreground and background color check cannot measure a photo.
+
+The four [showcase examples](https://lbliii.github.io/furatena/themes/) use
+these source sizes. They illustrate what to prepare for each design.
+
+| Pack | Source art | Placement |
+| --- | --- | --- |
+| Engraving · Rosettes | Three 1200 × 1200 WebP plates | Align the center and outer radius across the palette choices |
+| Cipher · Milo | Inline SVG with an 830 × 720 viewBox | Keep the poster separate from interactive controls |
+| Assembly · Kida | Inline SVG with a 650 × 600 viewBox | Keep each moving piece in its own group |
+| Folio · Patitas | 2500 × 1275 desktop and 1080 × 2052 portrait JPEGs | Leave space for text on the left at desktop size and at the top on phones |
+
+The showcase itself uses 1280 × 776 screenshots. Replace a screenshot
+when the design changes. It is independent of the site's own logo.
+
+### Use the approved color pair together
+
+The kit checks body text and the link accent against the page background
+in each mode. Each needs a contrast ratio of at least 4.5 to 1. The same
+accent is the solid button fill, so an accent that fails as a link cannot
+be used just for a button in this kit. The publisher chooses the higher
+contrast of black and white for the button label. The editor reports the
+button ratio separately from the minimum text and link ratio.
+
+Use the following pattern for a custom action. The two inner variables
+are your pack's defaults when a kit is absent. Use `currentColor` for
+the icon's fill or stroke and keep the pair together on hover and focus.
+
+```css
+.action {
+  background: var(--kit-button, var(--ink));
+  color: var(--kit-label, var(--bg));
+}
+.action:hover { text-decoration: underline; }
+.action:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+```
+
+Check the actual output. A custom filter, overlay, opacity, hardcoded SVG
+fill or independent hover color can change the effective contrast.
+See the W3C guidance on [text](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
+
+## Governance
+
 Omit `governance` for an administrator-only kit. With governance, the
 organization sets the heading font and light/dark accent pair. Available
 pairs are Forest, Lagoon, Cobalt, Iris, Berry, Ember and Graphite. A single

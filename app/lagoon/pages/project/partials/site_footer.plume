@@ -1,0 +1,5 @@
+@plume 1
+title = "Official Site Footer"
+
+@layout
+{% block host_gilded_footer %}{% end %}

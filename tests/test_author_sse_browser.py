@@ -142,7 +142,30 @@ async def browser() -> AsyncIterator[Browser]:
 
 @pytest.fixture()
 def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
-    page = _write_author_fixture(tmp_path)
+    branded = getattr(request, "param", None) == "branded"
+    page = _write_author_fixture(tmp_path, project_theme=not branded)
+    if branded:
+        import yaml
+
+        from furatena.catalog.brand import initial_brand
+
+        with (tmp_path / "docs.yaml").open("a") as stream:
+            stream.write(
+                "\nsite: {name: Old name}\nbrand: brand/brand.yaml\n"
+                "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+            )
+        (tmp_path / "content/_index.md").write_text("---\ntitle: Home\nlayout: home\n---\n")
+        kit = initial_brand("Canopy")
+        kit["colors"]["light"]["accent"] = "#767676"
+        kit["colors"]["dark"]["accent"] = "#FFE31A"
+        kit["fonts"]["body"] = "Verdana"
+        kit["identity"]["logo"] = "assets/logo.svg"
+        (tmp_path / "brand/assets").mkdir(parents=True)
+        (tmp_path / "brand/assets/logo.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">'
+            '<circle cx="10" cy="10" r="9" fill="green"/></svg>'
+        )
+        (tmp_path / "brand/brand.yaml").write_text(yaml.safe_dump(kit))
     if getattr(request, "param", None) == "settings":
         with (tmp_path / "docs.yaml").open("a") as stream:
             stream.write("\nbrand: true\nstandards: true\n")
@@ -1803,7 +1826,21 @@ async def test_reviewed_settings_and_article_starter(
         async def click(name: str) -> None:
             await page.get_by_role("button", name=name, exact=True).click()
 
+        await page.get_by_label("Favicon", exact=True).set_input_files(
+            {
+                "name": "favicon.png",
+                "mimeType": "image/png",
+                "buffer": await page.screenshot(clip={"x": 0, "y": 0, "width": 24, "height": 16}),
+            }
+        )
+        await expect(
+            page.get_by_text("24 \N{MULTIPLICATION SIGN} 16 px.", exact=False)
+        ).to_contain_text("square icon")
+        await click("Remove favicon")
+        await expect(page.get_by_text("No custom icon.", exact=True)).to_be_visible()
         await click("Cobalt")
+        await expect(page.locator("#notes")).to_contain_text("Button")
+        await expect(page.locator("#preview .sample")).to_have_css("color", "rgb(255, 255, 255)")
         await page.get_by_label("Site name").fill("Field manual")
         await click("Edit YAML")
         await expect(page.get_by_label("Current draft")).to_have_value(re.compile("Field manual"))
@@ -1842,6 +1879,52 @@ async def test_reviewed_settings_and_article_starter(
         await click("MCP preview")
         await click("Voice")
         await expect(page.locator("#preview")).to_contain_text("Internal writing guidance.")
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["branded"], indirect=True)
+async def test_approved_kit_reaches_lagoon_and_landing_controls(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page(reduced_motion="reduce")
+    try:
+        await page.goto(url + "/docs/_author/settings")
+        await expect(page.locator("#notes")).to_contain_text("4.62:1 with black text")
+        await expect(page.locator("#preview .sample")).to_have_css("color", "rgb(0, 0, 0)")
+        await expect(page.get_by_text("Scalable SVG.", exact=True)).to_be_visible()
+        for mode, accent, ink in (
+            ("light", "rgb(118, 118, 118)", "rgb(24, 46, 38)"),
+            ("dark", "rgb(255, 227, 26)", "rgb(235, 245, 239)"),
+        ):
+            await page.emulate_media(color_scheme=mode)
+            await page.goto(url + "/docs/page/")
+            await page.evaluate("m => document.documentElement.dataset.theme = m", mode)
+            bar = page.locator(".lagoon-site")
+            await expect(bar).to_contain_text("Canopy")
+            await expect(bar.locator(".brand-mark")).to_have_css(
+                "background-image", re.compile("/docs-theme/kit/")
+            )
+            await expect(bar.locator(".nav-search-trigger svg")).to_have_css("color", ink)
+            await expect(
+                page.locator("#page-content p a").filter(has_text="Target").first
+            ).to_have_css("color", accent)
+            await expect(page.locator("#page-content p").first).to_have_css(
+                "font-family", re.compile("Verdana")
+            )
+            await page.goto(url + "/")
+            await page.evaluate("m => document.documentElement.dataset.theme = m", mode)
+            action = page.locator(".landing-find button")
+            await expect(action).to_have_css("background-color", accent)
+            await expect(action).to_have_css("color", "rgb(0, 0, 0)")
+            await action.hover()
+            await expect(action).to_have_css("background-color", accent)
+            await action.focus()
+            await expect(action).to_have_css("outline-color", ink)
     finally:
         await page.close()
 

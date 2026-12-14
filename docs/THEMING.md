@@ -435,3 +435,30 @@ at `/docs-assets/release.json` under the site base path.
 - Reload tabs opened before this upgrade once to start checking. JavaScript-free
   layouts and custom shells without the shared runtime get versioned asset
   references on the next page load.
+
+## Carry a brand into the reader
+
+The [theme showcase](https://lbliii.github.io/furatena/themes/) links to four working
+examples. Select the docs layout with the Lagoon skin to get sections, focus mode,
+page formats and connections on articles and API pages. The site name and favicon
+no longer select the reader.
+
+A project without navigation gets its own name, search and an appearance switch.
+Set `site.name` and `site.mark` in `docs.yaml` to control the identity. A missing
+name falls back to Documentation and an absent mark uses the first letter. Define
+`site.navigation` for a custom menu. The stock destinations are the portal and search.
+The previous starter links and sample metrics require explicit configuration.
+
+For a bespoke design, share `partials/docs_shell_nav.html` across views and use
+`partials/site_footer.html` for optional links. The official site's product menu,
+home and search suggestions live in its own `app/templates/`. Other sites can provide
+`partials/search_shortcuts.html` for relevant destinations. Keep the catalog layout
+and place type and color tokens in the pack stylesheet. The shared reader uses
+`--bg`, `--ink`, `--accent`, `--head` and `--heading-weight`. Test a deep link, a
+search result, a narrow screen and a subpath export before publishing.
+
+The default shell uses local assets and system fonts. It no longer preconnects
+to Google Fonts or adds Google font origins to the site's content security
+policy. If your mark needs an uncommon glyph, bundle the font in your pack and
+declare it with `@font-face`. Sites that use a remote font service must provide
+their own stylesheet and allow the required origins in their host policy.

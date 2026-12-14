@@ -48,6 +48,7 @@ class TestSiteConfig:
         assert "uv run fura serve" in home.quick_start.commands
         assert home.explore is not None
         assert {link.href for link in home.explore.links} == {
+            "/themes/",
             "/platform/",
             "/agents/",
             "/product/editions/",
@@ -115,3 +116,17 @@ site:
         assert config.identity.tenant == "acme"
         assert config.identity.workspace == "docs"
         assert config.identity.site == "support-kb"
+
+    def test_partial_home_panel_has_no_publisher_copy(self, tmp_path: Path) -> None:
+        from furatena.catalog.config import load_docs_config
+
+        path = tmp_path / "docs.yaml"
+        path.write_text("site:\n  name: Field Notes\n  home:\n    visual:\n      title: Map\n")
+        site = load_docs_config(path).site
+        assert site.description == "Field Notes"
+        assert not site.tagline
+        assert site.home.visual.title == "Map"
+        assert not site.home.visual.feature_title
+        assert not site.home.visual.feature_body
+        assert not site.home.visual.description
+        assert not site.home.visual.proof_tags

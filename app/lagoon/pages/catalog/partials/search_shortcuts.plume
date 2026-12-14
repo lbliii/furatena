@@ -1,0 +1,5 @@
+@plume 1
+title = "Search Shortcuts"
+
+@layout
+<p class="search-modal__empty-hint">Search by title, heading or keyword</p>

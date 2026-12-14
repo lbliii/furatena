@@ -1,11 +1,11 @@
 /* Lagoon reading surface. Keep the host layout's mobile drawers, article
-   semantics and print flow. Only the Furatena toolbar opts into this skin. */
+   semantics and print flow. Reader tools belong to every site using this skin. */
 @media screen {
   /* Full navigations between the reader and workspace can stall before
      the first frame during a cross-document transition. Keep swaps local. */
   @view-transition { navigation: none; }
 
-  .fura-root:has(.lagoon-modes) {
+  .fura-root:has(.lagoon-modes, .lagoon-bar) {
     --gold: light-dark(#85500e, #f5d38c);
     --filament: light-dark(#99621d, #d5b36c);
     --fine: color-mix(in srgb, var(--filament) 35%, var(--rule));
@@ -80,7 +80,7 @@
     text-decoration: none;
     justify-self: start;
   }
-  #page-root:has(.lagoon-modes) :is(.brand-mark, .chirp-theme-home__mark) {
+  #page-root .gilded .brand-mark {
     display: inline-block;
     width: 28px;
     height: 28px;
@@ -404,7 +404,7 @@
 @media print { .lagoon-bar, .lagoon-modes { display: none; } }
 /* Reader controls and content share the column edges, including the compact rail. */
 @media screen {
-  #page-root:has(.lagoon-modes) {
+  #page-root:has(.lagoon-modes, .lagoon-bar) {
     --interface: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
     font-family: var(--interface);
@@ -526,7 +526,7 @@
   @media (width < 64rem) {
     #page-root:has(.lagoon-bar) .lagoon-bar {padding-inline-start:53px}
     #page-root:has(.lagoon-bar) .docs-sidebar-toggle {
-      position:fixed;z-index:39;inset:7px auto auto 7px;transform:none;display:grid;place-items:center;
+      position:absolute;z-index:39;inset:7px auto auto 7px;transform:none;display:grid;place-items:center;
       width:38px;height:38px;padding:0;min-height:0;background:var(--bar);border-radius:6px;box-shadow:none;
       border:1px solid #33504d;color:#eefaf7;
     }
@@ -788,7 +788,7 @@
      the first frame during a cross-document transition. Keep swaps local. */
   @view-transition { navigation: none; }
 
-  .fura-root:has(.lagoon-modes) {
+  .fura-root:has(.lagoon-modes, .lagoon-bar) {
     --surface:light-dark(#fafffc,#0d1c1d);
     --ui-shadow:0 18px 54px #00161730;
     --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
@@ -846,7 +846,6 @@
         background:linear-gradient(var(--jade),var(--jade)) center 4px/6px 1px no-repeat,
           linear-gradient(var(--jade),var(--jade)) center 8px/6px 1px no-repeat;
       }
-      .lagoon-shortcuts a::after,.lagoon-all-results::after {content:"→";margin-left:auto;color:var(--jade)}
       .search-modal__results-list,.fura-search-suggest {display:grid;gap:2px;padding:0;margin:0;list-style:none}
       .search-modal__result {display:block;margin:0;padding:0;border:0;min-width:0}
       .search-modal__result-link {
@@ -891,7 +890,7 @@
 }
 /* Give page titles and matching headings the same reading order at every width. */
 @media screen {
-  #page-root:has(.lagoon-modes) {
+  #page-root:has(.lagoon-modes, .lagoon-bar) {
     .search-workspace {
       display:block;min-width:0;padding:clamp(18px,3vw,40px) clamp(16px,3vw,48px);
       color:var(--ink);font:14px/1.5 var(--interface);
@@ -955,7 +954,6 @@
     .search-product-card__title,.search-product-card__title a,.search-page__result-link .search-modal__result-title {
       font:600 19px/1.35 var(--interface);letter-spacing:-.02em;color:var(--ink);margin:0;text-decoration:none;
     }
-    .search-product-card__open {display:grid;place-items:center;color:var(--jade);width:38px;height:38px;flex:none;text-decoration:none}
     .search-product-card__snippet,.search-page__result-link .search-modal__result-snippet {
       display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
       white-space:normal;color:var(--muted);font:14px/1.55 var(--interface);margin:6px 0 0;overflow-wrap:anywhere;
@@ -965,7 +963,7 @@
     .search-product-card__match {padding:8px 12px;margin-top:4px;background:var(--surface);border-radius:6px}
     .search-product-card__match-label,.search-results-empty__action {color:var(--jade)}
     .search-page__result-link {display:block;text-decoration:none}
-    :is(.search-product-card__title a,.search-page__result-link,.search-product-card__open):hover {color:var(--jade);text-decoration:underline;text-underline-offset:3px}
+    :is(.search-product-card__title a,.search-page__result-link):hover {color:var(--jade);text-decoration:underline;text-underline-offset:3px}
     .search-scope-panel {padding:18px 12px;gap:14px}
     .search-scope-panel__layer {display:block;padding:0;margin:0}
     .search-scope-panel__layer-header {display:block;margin:0;padding:4px 9px 8px}

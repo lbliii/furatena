@@ -31,6 +31,7 @@ input = true
         </div>
       </details>
       <a href="/enterprise/"{{ route_link_attrs("/enterprise/") | html_attrs }}>Enterprise</a>
+      <a href="/themes/"{{ route_link_attrs("/themes/") | html_attrs }}>Themes</a>
       <a href="/docs/"{{ route_link_attrs("/docs/") | html_attrs }}>Docs</a>
       {% if signin_enabled | default(false) %}
       <a href="/_fura/v1/signin" hx-boost="false">Sign in</a>

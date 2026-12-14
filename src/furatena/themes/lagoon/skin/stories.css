@@ -301,9 +301,6 @@
     letter-spacing: -0.055em;
     color: var(--ink);
   }
-  .valley-study > p:last-child a::after {
-    content: " →";
-  }
   .valley-study > p:last-child a:last-child {
     grid-area: 1/2 / span 2;
     font: 600 14px var(--interface);
@@ -501,10 +498,6 @@ body:has(.gilded dialog[open]) {
   font-size: 21px;
   margin-bottom: 10px;
 }
-.story-directory li a::after {
-  content: " →";
-  color: var(--gold);
-}
 #page-root .gilded {
   --curve: 8px;
   .tools .menu {
@@ -669,7 +662,7 @@ body:has(.gilded dialog[open]) {
 html:has(.gilded) {
   scrollbar-gutter: auto;
 }
-#page-root:has(.gilded) {
+#page-root:has(.gilded, .lagoon-bar) {
   --sheet: var(--card);
   --rule: var(--hair);
   --inset: clamp(16px, 2vw, 32px);
@@ -677,7 +670,7 @@ html:has(.gilded) {
   padding: 0;
   max-width: none;
 }
-#page-root:has(.gilded) > .lagoon-bar {
+#page-root:has(.lagoon-bar) > .lagoon-bar {
   display: block;
   position: sticky;
   top: 0;
@@ -835,7 +828,7 @@ html:has(.gilded) {
     }
   }
 }
-#page-root:has(.gilded) {
+#page-root:has(.gilded, .lagoon-bar) {
   .gilded-field-guide {
     display: block;
     padding-bottom: 16px;
@@ -975,10 +968,6 @@ html:has(.gilded) {
     opacity: 1;
     display: flex;
     background: none;
-    position: absolute;
-    right: 6px;
-    top: 6px;
-    left: auto;
     width: auto;
     min-height: 0;
     padding: 0;
@@ -996,7 +985,7 @@ html:has(.gilded) {
     height: 32px;
   }
   #page-content .docs-content .code-block-wrapper pre {
-    padding: 16px 46px 16px 16px;
+    padding: 16px;
   }
   #docs-sidebar .chirp-theme-doc-catalog__secondary {
     background: transparent;
@@ -1097,7 +1086,7 @@ html:has(.gilded) {
     }
   }
 }
-#page-root:has(.gilded) #page-content {
+#page-root:has(.gilded, .lagoon-bar) #page-content {
   .fura-card__top-meta {
     display: none;
   }
@@ -1129,11 +1118,11 @@ html:has(.gilded) {
 #page-root .gilded .art[data-lagoon-finish="engraved"] {
   background-image: var(--event-scene);
 }
-#page-root:has(.gilded) .chirp-theme-docs-layout:has(.lagoon-guide) {
+#page-root:has(.lagoon-bar) .chirp-theme-docs-layout:has(.lagoon-guide) {
   width: min(1160px, 86%);
 }
 @media (max-width: 1100px) {
-  #page-root:has(.gilded) .chirp-theme-docs-layout:has(.lagoon-guide) {
+  #page-root:has(.lagoon-bar) .chirp-theme-docs-layout:has(.lagoon-guide) {
     width: 90%;
   }
 }
@@ -1164,12 +1153,12 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
 }
 
 @media (64rem <= width < 80rem) {
-  #page-root:has(.gilded) .chirp-theme-docs-layout:has(.lagoon-guide) {
+  #page-root:has(.lagoon-bar) .chirp-theme-docs-layout:has(.lagoon-guide) {
     margin-top: 20px;
     row-gap: 12px;
   }
 }
-#page-root:has(.gilded) #page-content .docs-content .code-block-wrapper {
+#page-root:has(.gilded, .lagoon-bar) #page-content .docs-content .code-block-wrapper {
   pre:has(code) {
     box-sizing: border-box;
     max-width: 100%;
@@ -1240,9 +1229,6 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     color: var(--accent);
     font: 600 15px var(--interface);
   }
-  > p a::after {
-    content: " →";
-  }
 }
 @media (max-width: 870px) {
   #page-root .gilded .case .valley-study > :is(.label, h2, p:not(:last-child)) {
@@ -1253,7 +1239,7 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     grid-area: auto;
   }
 }
-#page-root:has(.gilded) #page-content .docs-content .code-block-wrapper {
+#page-root:has(.gilded, .lagoon-bar) #page-content .docs-content .code-block-wrapper {
   overflow: hidden;
   .code-header-inline {
     z-index: 1;
@@ -1261,11 +1247,10 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
   pre:has(code) {
     padding-block: 16px;
     line-height: 1.6;
-    white-space: pre-wrap;
+    white-space: pre;
   }
   pre code {
     white-space: inherit;
-    overflow-wrap: anywhere;
   }
 }
 
@@ -1376,7 +1361,7 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     }
   }
 }
-#page-root:has(.gilded) {
+#page-root:has(.gilded, .lagoon-bar) {
   #page-content
     :is(.chirp-theme-home__hero .fura-hero__title, #portal-title, .search-workspace__intro h1) {
     font: 600 clamp(32px, 4vw, 54px) / 1.08 var(--interface);
@@ -1406,4 +1391,109 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     letter-spacing: -0.035em;
   }
 }
+}
+
+/* Shared reader tokens also reach native cards, tabs and form controls. */
+@media screen {
+  .fura-root:has(.lagoon-bar) {
+    --fura-bg: var(--bg);
+    --fura-bg-subtle: var(--bg);
+    --fura-surface: var(--card);
+    --fura-surface-alt: var(--wash);
+    --fura-text: var(--ink);
+    --fura-text-muted: var(--quiet);
+    --fura-border: var(--hair);
+    --fura-border-subtle: var(--hair);
+    --fura-accent: var(--accent);
+    --fura-accent-hover: var(--ink);
+    --color-primary: var(--accent);
+    --color-primary-light: var(--selection);
+    --color-text-primary: var(--ink);
+    --color-text-secondary: var(--quiet);
+    --color-text-link: var(--accent);
+    --color-bg-primary: var(--bg);
+    --color-bg-secondary: var(--card);
+    --color-bg-tertiary: var(--wash);
+    --color-border: var(--hair);
+  }
+  #page-root:has(.lagoon-bar) {
+    padding: 0;
+    & > .lagoon-bar { padding: 0; }
+    & .lagoon-bar .header-appshell { display: block; }
+    @media (width < 64rem) {
+      /* The official toolbar already reserves room inside its own row. */
+      & > .lagoon-bar:not(:has(.gilded-header)) { padding-inline-start: 52px; }
+      &:has(.gilded-header) .docs-sidebar-toggle { position: fixed; }
+    }
+    & .fura-breadcrumbs :is(a, span, li) { text-shadow: none; }
+    & .docs-sidebar-toggle {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--hair);
+    }
+    & .docs-content :is(p, li, td) > a {
+      color: var(--accent);
+      text-underline-offset: .17em;
+    }
+    & .docs-content .fura-card {
+      background: var(--card);
+      border-color: var(--hair);
+    }
+    & .docs-content .fura-card:hover { border-color: var(--accent); }
+    & .docs-content .fura-card__icon { color: var(--accent); }
+    & .docs-content .fura-card__title { color: var(--ink); }
+    & .docs-content .fura-card__description { color: var(--quiet); }
+    & .docs-content .code-block-wrapper { border-left-color: var(--gold); }
+    & #page-content :is(.fura-hero__title, .docs-content > h1:first-child) {
+      font: var(--heading-weight, 600) clamp(35px, 4.2vw, 54px)/1.08 var(--head, var(--interface));
+      color: var(--ink);
+      letter-spacing: -.045em;
+      overflow-wrap: anywhere;
+    }
+    & .gilded-field-guide strong {
+      font-family: var(--head, var(--book));
+      font-weight: var(--heading-weight, 400);
+      overflow-wrap: anywhere;
+    }
+  }
+  #page-root:has(.lagoon-bar):not(:has(.gilded)) {
+    & .gilded-field-guide div {
+      background: linear-gradient(120deg, var(--card), var(--selection));
+    }
+    & .gilded-field-guide strong { font-style: normal; }
+    & .lagoon-bar { color: var(--ink); }
+  }
+}
+
+@media screen {
+  #page-root .lagoon-site {
+    display: flex;
+    align-items: center;
+    min-height: 64px;
+    gap: 6px;
+    padding-inline: max(5%, (100% - 1160px)/2);
+    border-bottom: 1px solid var(--hair);
+    color: var(--ink);
+    font: 650 20px/1.2 var(--interface);
+    & a {
+      margin-right: auto;
+      color: inherit;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    & button {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      cursor: pointer;
+    }
+    & svg { width: 20px; height: 20px; }
+    & button:hover { background: var(--selection); }
+    & :focus-visible { outline: 2px solid var(--accent); }
+    & [aria-checked="false"] svg + svg, & [aria-checked="true"] svg:first-child { display: none; }
+  }
 }

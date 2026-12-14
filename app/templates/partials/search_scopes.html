@@ -1,0 +1,5 @@
+    <div class="search-scopes" role="group" aria-label="Search scope">
+      {% for scope in ["All", "Docs", "Product", "Use cases"] %}
+      <button type="button" data-search-scope="{{ scope }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ scope }}</button>
+      {% end %}
+    </div>

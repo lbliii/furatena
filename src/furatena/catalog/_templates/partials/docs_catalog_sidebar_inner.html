@@ -54,10 +54,10 @@
   </div>
 
   <div class="chirp-theme-doc-catalog__secondary" data-chirp-theme-doc-nav="sections">
-    {% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+    {% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
     <div class="gilded-field-guide">
       <button type="button" class="nav-search-trigger">{{ docs_icon("magnifying-glass", 16) }} Search <kbd>⌘ K</kbd></button>
-      <div><span>Field guide</span><strong>Furatena</strong></div>
+      <div><span>Field guide</span><strong>{{ site_name }}</strong></div>
     </div>
     {% end %}
     {% include "partials/locale_switcher.html" %}

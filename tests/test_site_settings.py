@@ -17,7 +17,7 @@ from pypdf import PdfReader
 
 from furatena.catalog.access import AccessRole, AccessSubject
 from furatena.catalog.brand import initial_brand, resolve_rules, validate_asset
-from furatena.catalog.config import load_docs_config
+from furatena.catalog.config import default_site_navigation, load_docs_config
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
 from furatena.catalog.mcp import FuraMCPServer, MCPAccessPolicy, MCPError, build_milo_cli
@@ -239,6 +239,12 @@ def test_mcp_private_standards_native_and_milo(tmp_path):
 @pytest.mark.parametrize("layout", ["docs", "vanilla"])
 async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
     config = make_site(tmp_path, layout)
+    if layout == "docs":
+        path = config.root / "docs.yaml"
+        raw = yaml.safe_load(path.read_text())
+        raw["presentation"].update(skin="lagoon", trusted_capabilities=["scripts"])
+        path.write_text(yaml.safe_dump(raw))
+        config = load_docs_config(path)
     docs = app(config)
     client = TestClient(docs.create_app())
     page = await client.get("/")
@@ -258,7 +264,8 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
     config.brand_path.write_text(yaml.safe_dump(initial_brand("New draft")))
     changed = load_docs_config(config.root / "docs.yaml")
     reader = app(changed, mode=ServeMode.PREVIEW, frozen=frozen)
-    assert reader.config.site.name == "Canopy" and reader.config.brand.logo == config.brand.logo
+    assert reader.config.site == config.site
+    assert reader.config.brand.logo == config.brand.logo
     live = TestClient(reader.create_app())
     assert (await live.get(URL)).status in (404, 405)
     assert "/docs-theme/kit/brand.css" in (await live.get("/doc/")).text
@@ -273,6 +280,10 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
         "/manual/docs-theme/kit/brand.css"
         in (output / "tenants/org/workspaces/field/sites/atlas/doc/index.html").read_text()
     )
+    if layout == "docs":
+        guide = (output / "tenants/org/workspaces/field/sites/atlas/doc/index.html").read_text()
+        assert 'class="lagoon-site"' in guide
+        assert 'class="brand-mark" aria-hidden="true"></span>Canopy' in guide
     assert (output / "docs-theme/kit/brand.css").is_file()
     pdf = export_pdfs(reader.catalog, config=config, options=PDFExportOptions(output_dir=output))
     assert "Canopy" in PdfReader(str(pdf.paths[0])).metadata.title
@@ -280,6 +291,24 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
         for f in folder.rglob("*"):
             if f.is_file():
                 assert PRIVATE.encode() not in f.read_bytes(), f
+
+
+def test_brand_name_resolves_before_navigation_and_home_defaults(tmp_path):
+    config = make_site(tmp_path)
+    assert config.site.navigation == default_site_navigation("Canopy")
+    assert config.site.description == "Canopy"
+    assert "Canopy" in config.site.home.visual.aria_label
+
+    source = config.root / "docs.yaml"
+    with source.open("a") as stream:
+        stream.write(
+            "site:\n  name: Former name\n  description: Read the guide\n"
+            "  navigation:\n    documentation:\n      overview: {title: Field trips}\n"
+        )
+    configured = load_docs_config(source).site
+    assert configured.name == "Canopy"
+    assert configured.description == "Read the guide"
+    assert configured.navigation.documentation.overview_title == "Field trips"
 
 
 def test_asset_boundary_and_yaml(tmp_path):

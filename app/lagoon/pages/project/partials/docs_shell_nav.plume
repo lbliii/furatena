@@ -1,0 +1,5 @@
+@plume 1
+title = "Official Docs Shell Nav"
+
+@layout
+{% block host_gilded_nav %}{% end %}

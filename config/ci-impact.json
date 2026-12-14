@@ -152,7 +152,7 @@
     },
     {
       "paths": [
-        "scripts/pages-build.sh"
+        "scripts/pages-build.sh", "scripts/audit-showcase.sh"
       ],
       "lanes": ["fast", "contract", "public-safety", "export", "pdf"]
     },

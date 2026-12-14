@@ -64,6 +64,8 @@ explore:
   links:
     - label: Product
       href: /product/
+    - label: Theme showcase
+      href: /themes/
     - label: Publishing
       href: /platform/
     - label: Agent readiness

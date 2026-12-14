@@ -44,11 +44,15 @@ input = true
 
 {% block lang %}{{ html_lang | default('en') }}{% end %}
 
-{% block title %}{% if error_title is defined %}{{ error_title }}{% elif node is defined and node %}{{ node.title }}{% else %}{{ site_name | default('Furatena') }}{% end %}{% end %}
+{% block title %}{% if error_title is defined %}{{ error_title }}{% elif node is defined and node %}{{ node.title }}{% else %}{{ site_name | default('Documentation') }}{% end %}{% end %}
 
 {% block head %}
 <style nonce="{{ csp_nonce() }}">
 @media screen {
+  @media (max-width: 540px) {
+    .fura-shell-nav .theme-dropdown__label,
+    .fura-shell-nav .theme-dropdown__chevron { display:none; }
+  }
   #fura-release-notice {
     position:fixed; inset:auto 1rem max(1rem, env(safe-area-inset-bottom)) auto;
     z-index:10000; display:flex; align-items:center; flex-wrap:wrap; gap:8px;

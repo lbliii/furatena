@@ -416,9 +416,7 @@ ci-export:
 		FURA_BASE_PATH=/furatena \
 		FURA_WORKERS=8 \
 		$(MAKE) pages-build
-	$(UV_RUN) python -m furatena.catalog.artifact_audit app/public \
-		--base-path /furatena \
-		--site-url https://lbliii.github.io/furatena
+	bash scripts/audit-showcase.sh $(UV_RUN) python -m furatena.catalog.artifact_audit app/public
 
 ci-browser:
 	$(MAKE) ci-browser-full

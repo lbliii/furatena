@@ -9,9 +9,6 @@ title = "Docs Head Assets"
 {% if fura_brand() %}
 {% if fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
 {% else %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Linear+B&display=swap">
 {% let branding = docs_branding_files() %}
 {% if "favicon.svg" in branding %}
 <link rel="icon" type="image/svg+xml" href="/docs-theme/branding/favicon.svg">

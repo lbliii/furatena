@@ -372,8 +372,6 @@ def _docs_yaml(
     return (
         _presentation_block(skin=skin) + "\n" + f"site:\n"
         f"  name: {site_name}\n"
-        f"  tagline: Live documentation from markdown\n"
-        f"  description: Write markdown. Get a fast, searchable docs site with static and agent exports.\n"
         f"  home:\n"
         f"    cta_primary:\n"
         f"      label: Get started\n"
@@ -381,10 +379,6 @@ def _docs_yaml(
         f"    cta_secondary:\n"
         f"      label: Browse docs\n"
         f"      href: {docs_href}\n"
-        f"    hero_points:\n"
-        f"      - Edit markdown and see it live\n"
-        f"      - Search and static export from the same corpus\n"
-        f"      - Agent-readable catalog sidecars included\n"
         f"  navigation:\n"
         f"    documentation:\n"
         f"      menu_label: Documentation\n"
@@ -420,7 +414,7 @@ def _branding_files(name: str) -> dict[str, str]:
             """\
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
               <rect width="64" height="64" rx="12" fill="#111827"/>
-              <path d="M18 44V20h30v6H26v6h18v6H26v6z" fill="#f8fafc"/>
+              <path d="M12 16h12q5 0 7 4v30q-3-4-8-4H12zM52 16H40q-5 0-7 4v30q3-4 8-4h11z" fill="#f8fafc"/>
             </svg>
             """
         ),
@@ -890,7 +884,7 @@ def configure(sub: Any) -> None:
         default=".",
         help="Target app directory (default current directory)",
     )
-    init.add_argument("--name", default="Furatena Docs", help="Site name")
+    init.add_argument("--name", default="Documentation", help="Site name")
     init.add_argument(
         "--starter",
         choices=STARTERS,

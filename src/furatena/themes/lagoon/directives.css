@@ -861,11 +861,6 @@
     color: var(--color-text-link, var(--fura-accent));
   }
 
-  .chirp-theme-directive-related__links a::before {
-    content: "→";
-    color: var(--color-text-muted, var(--fura-text-muted));
-  }
-
   .chirp-theme-directive-related__links a:hover {
     color: var(--color-text-link-hover, var(--fura-accent-hover));
   }

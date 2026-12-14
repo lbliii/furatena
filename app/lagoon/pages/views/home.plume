@@ -63,19 +63,6 @@ input = true
 
 {% if landing | default(false) %}
 {% block host_landing %}{% end %}
-{% elif site_name == "Furatena" and "favicon.svg" in docs_branding_files() and (home | get("ideas")) and (home | get("quick_start")) and (home | get("explore")) %}
-{% if (node.url ?? "/") == "/" %}
-{% block host_product_home %}{% end %}
-{% else %}
-{# Other mount roots share the home view but own their content. #}
-{% call marketing_container() %}
-<article class="chirp-theme-page__article">
-  <div class="prose docs-content chirp-theme-docs-layout__content">
-    {{ node | doc_body | boost_doc_links }}
-  </div>
-</article>
-{% end %}
-{% end %}
 {% else %}
 <div class="chirp-theme-home" aria-label="{{ home.aria_label }}">
   {% call marketing_container(max_width="80rem") %}
@@ -86,7 +73,7 @@ input = true
           <p class="chirp-theme-home__hero-eyebrow">
             <span class="chirp-theme-home__mark" aria-hidden="true">{{ site_mark }}</span>
             {{ site_name }}
-            <span class="chirp-theme-home__hero-tagline">{{ site_tagline }}</span>
+            {% if site_tagline %}<span class="chirp-theme-home__hero-tagline">{{ site_tagline }}</span>{% end %}
           </p>
           {% if home_body_has_title ?? false %}
           <div class="prose docs-content chirp-theme-docs-layout__content">
@@ -111,32 +98,37 @@ input = true
           {% end %}
         </header>
 
+        {% if visual.title %}
         {% call marketing_surface(variant="glass", extra_class="chirp-theme-home__hero-panel") %}
           <div class="chirp-theme-home__product-visual" aria-label="{{ visual.aria_label }}">
             <div class="chirp-theme-home__visual-topbar" aria-hidden="true">
               <span></span><span></span><span class="chirp-theme-home__live-dot"></span>
             </div>
-            <nav class="chirp-theme-home__visual-nav" aria-label="Publishing outputs">
+            {% if visual.proof_tags %}
+            <nav class="chirp-theme-home__visual-nav" aria-label="Highlights">
               {% for tag in visual.proof_tags %}
               <span{% if loop.last %} class="chirp-theme-home__live-tag"{% end %}>{{ tag }}</span>
               {% end %}
             </nav>
+            {% end %}
             <div class="chirp-theme-home__visual-screen">
-              <p class="chirp-theme-home__visual-eyebrow">{{ visual.eyebrow }}</p>
+              {% if visual.eyebrow %}<p class="chirp-theme-home__visual-eyebrow">{{ visual.eyebrow }}</p>{% end %}
               <h2 class="chirp-theme-home__visual-title">{{ visual.title }}</h2>
-              <p class="chirp-theme-home__visual-description">{{ visual.description }}</p>
+              {% if visual.description %}<p class="chirp-theme-home__visual-description">{{ visual.description }}</p>{% end %}
             </div>
             <div class="chirp-theme-home__visual-compose">
+              {% if visual.feature_title or visual.feature_body %}
               <div class="chirp-theme-home__visual-status" aria-label="{{ visual.feature_title }}">
                 <span class="chirp-theme-home__visual-status-label">{{ visual.feature_title }}</span>
                 <p>{{ visual.feature_body }}</p>
               </div>
+              {% end %}
               <a class="chirp-theme-home__visual-cta" href="{{ visual.cta_href }}"{{ route_link_attrs(visual.cta_href) | html_attrs }}>
                 <strong>{{ visual.cta_label }}</strong>
-                <span>Browse the published docs</span>
               </a>
             </div>
           </div>
+        {% end %}
         {% end %}
       </section>
 

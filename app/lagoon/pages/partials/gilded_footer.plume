@@ -10,6 +10,7 @@ title = "Gilded navigation and brand assets"
     <div><a class="brand" href="/"{{ route_link_attrs("/") | html_attrs }}><i class="brand-mark" aria-hidden="true"></i><span class="brand-word">Furatena</span></a><p>Documentation for<br>people and agents.</p></div>
     <div>
       <strong><a href="/product/">Product</a></strong>
+      <a href="/themes/"{{ route_link_attrs("/themes/") | html_attrs }}>Theme showcase</a>
       <a href="/platform/"{{ route_link_attrs("/platform/") | html_attrs }}>Publishing</a>
       <a href="/agents/"{{ route_link_attrs("/agents/") | html_attrs }}>Agent readiness</a>
       <a href="/product/editions/"{{ route_link_attrs("/product/editions/") | html_attrs }}>Editions</a>
@@ -27,13 +28,13 @@ title = "Gilded navigation and brand assets"
       <a href="/enterprise/">Enterprise</a>
       <a href="/docs/">Documentation</a>
       <a href="/develop/"{{ route_link_attrs("/develop/") | html_attrs }}>Inspect live outputs</a>
-      <a href="https://github.com/lbliii/furatena">GitHub ↗</a>
+      <a href="https://github.com/lbliii/furatena">GitHub</a>
       <a href="/start/">Get started</a>
     </div>
   </div>
   <div class="wrap base">
     <a href="/#design" hx-boost="false">Design system</a>
-    <button type="button" data-gilded-dialog="gilded-kit">Valley brand kit ↗</button>
+    <button type="button" data-gilded-dialog="gilded-kit">Valley brand kit</button>
   </div>
 </footer>
 <dialog id="gilded-kit" aria-label="Valley brand kit">

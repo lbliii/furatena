@@ -61,6 +61,8 @@ class TestThemeLint:
         config = replace(
             docs_config,
             root=tmp_path,
+            # This temporary theme has no official showcase pack.
+            presentation=replace(docs_config.presentation, overrides=()),
             theme=replace(
                 docs_config.theme,
                 overrides=replace(docs_config.theme.overrides, styles="theme/styles.css"),

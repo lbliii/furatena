@@ -172,6 +172,8 @@ def compile_pages() -> dict[Path, str]:
     for name, html in layouts.items():
         if name.startswith("catalog/"):
             outputs[catalog / (name.removeprefix("catalog/") + ".html")] = html
+        elif name.startswith("project/"):
+            outputs[ROOT / "app/templates" / (name.removeprefix("project/") + ".html")] = html
         elif name in SPECIAL:
             outputs[SPECIAL[name]] = html
         else:

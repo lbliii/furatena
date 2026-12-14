@@ -1,0 +1,5 @@
+@plume 1
+title = "Site Footer"
+
+@layout
+{# Optional project footer. Override partials/site_footer.html to share it across views. #}

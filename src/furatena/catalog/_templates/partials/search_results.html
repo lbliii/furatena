@@ -11,7 +11,6 @@
         <a href="{{ page_href }}"{{ route_link_attrs(page_href) | html_attrs }}>{{ node.title | highlight_search(query) }}</a>
       </h3>
     </div>
-    <a class="search-product-card__open" href="{{ page_href }}" aria-label="Open {{ node.title }}"{{ route_link_attrs(page_href) | html_attrs }}>↗</a>
   </header>
 
   {% if card.snippet %}
@@ -65,7 +64,6 @@
     </p>
     {% end %}
   </div>
-  <a class="search-result__open" href="{{ hit_href }}" aria-label="Open {{ hit.node.title }}"{{ route_link_attrs(hit_href) | html_attrs }}>↗</a>
 </article>
 {% end %}
 

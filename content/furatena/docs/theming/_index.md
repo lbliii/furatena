@@ -15,6 +15,8 @@ cascade:
 Furatena separates **data** (catalog), **views** (page templates), and **theme** (look-and-feel).
 Most rebrands need only tokens and `site:` branding — not a template fork.
 
+Explore the [[themes|theme showcase]] for working examples and their source files.
+
 ## Guides
 
 | Page | Covers |
