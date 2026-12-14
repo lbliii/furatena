@@ -2,7 +2,7 @@
 <div class="recovery-results">
 <div class="recovery-matches">
 {% if keyword_hits | default(hits | default([])) | length > 0 %}
-<h3 class="fura-error__suggest-kicker">Search results</h3>
+<h3 class="fura-error__suggest-kicker">Did you mean?</h3>
 {% let hits = keyword_hits | default(hits | default([])) %}
 {% include "partials/error_suggest.html" %}
 {% end %}
