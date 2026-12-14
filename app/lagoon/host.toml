@@ -30,7 +30,6 @@
 "search_scopes" = "partials/search_scopes.html"
 "search_shortcuts" = "partials/search_shortcuts.html"
 "landing" = "partials/landing.html"
-"gilded_design" = "partials/gilded_design.html"
 "gilded_nav" = "partials/gilded_nav.html"
 "gilded_footer" = "partials/gilded_footer.html"
 "retrieval_example" = "partials/retrieval_example.html"
@@ -155,9 +154,6 @@
 "partials/docs_nav_icons.html" = "docs_icon"
 
 [imports."partials/gilded_nav"]
-"partials/gilded_icons.html" = "gilt_icon"
-
-[imports."partials/gilded_footer"]
 "partials/gilded_icons.html" = "gilt_icon"
 
 [imports."partials/retrieval_example"]
