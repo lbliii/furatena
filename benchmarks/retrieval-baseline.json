@@ -3,11 +3,11 @@
     "hybrid": {
       "estimated_index_memory_bytes": 11598544,
       "latency_ms_per_query": {
-        "median": 168.755679,
+        "median": 167.797184,
         "samples": [
-          163.606048,
-          168.755679,
-          219.620256
+          223.710565,
+          167.797184,
+          154.768482
         ],
         "unit": "ms"
       },
@@ -50,11 +50,11 @@
     "keyword": {
       "estimated_index_memory_bytes": 0,
       "latency_ms_per_query": {
-        "median": 215.67919,
+        "median": 238.211095,
         "samples": [
-          215.67919,
-          173.05244,
-          318.041661
+          226.412089,
+          238.211095,
+          246.63425
         ],
         "unit": "ms"
       },
@@ -97,11 +97,11 @@
     "reranked_hybrid": {
       "estimated_index_memory_bytes": 11598544,
       "latency_ms_per_query": {
-        "median": 462.735167,
+        "median": 181.605684,
         "samples": [
-          347.911345,
-          462.735167,
-          671.147917
+          181.757113,
+          181.605684,
+          172.633232
         ],
         "unit": "ms"
       },
@@ -144,11 +144,11 @@
     "tfidf": {
       "estimated_index_memory_bytes": 11598544,
       "latency_ms_per_query": {
-        "median": 10.262351,
+        "median": 14.104065,
         "samples": [
-          12.618286,
-          9.5115,
-          10.262351
+          18.029476,
+          13.804548,
+          14.104065
         ],
         "unit": "ms"
       },
