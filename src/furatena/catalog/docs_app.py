@@ -2149,7 +2149,7 @@ class DocsApp:
         register_author_routes(self, app)
         register_search_routes(self, app)
         register_catalog_routes(self, app)
-        register_media_routes(app)
+        register_media_routes(self, app)
         self._register_localized_routes(app)
         register_error_routes(self, app)
 

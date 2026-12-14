@@ -301,6 +301,8 @@ def _freeze_assets(
             branding_dir,
             assets_dir / "branding",
             names=(
+                "logo.png",
+                "mark.png",
                 "favicon.svg",
                 "favicon.ico",
                 "favicon-16x16.png",

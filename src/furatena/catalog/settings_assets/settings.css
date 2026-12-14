@@ -196,6 +196,100 @@ input[type="color"] {
 input[type="file"] {
   font-size: 12px;
 }
+.social-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 13px 0 8px;
+}
+.social-options label {
+  position: relative;
+  margin: 0;
+  padding: 4px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: center;
+  font-size: 12px;
+}
+.social-options label:hover {
+  border-color: var(--muted);
+}
+.social-options label:has(:checked),
+.social-options .chosen {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+  color: var(--green);
+  font-weight: 700;
+}
+.social-options label:has(:focus-visible) {
+  outline: 3px solid #25966c;
+  outline-offset: 2px;
+}
+.social-options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+}
+.pattern {
+  border-radius: 5px;
+  aspect-ratio: 1.9;
+  background: #edf5f1;
+  display: grid;
+  place-items: center;
+}
+.pattern:not(.custom)::after {
+  content: "";
+  width: 39%;
+  height: 4px;
+  transform: translateY(3px);
+  background: var(--green);
+  box-shadow: 0 -7px 0 -1px #589180;
+  border-radius: 2px;
+}
+.pattern.contours {
+  background-image: repeating-radial-gradient(circle at -13% 0%, transparent 0 4px, #539985 4px 5px, transparent 5px 7px),
+    repeating-radial-gradient(circle at 113% 100%, transparent 0 4px, #539985 4px 5px, transparent 5px 7px);
+  background-position: left, right;
+  background-size: 26% 100%;
+  background-repeat: no-repeat;
+}
+.pattern.grid {
+  background-image: linear-gradient(90deg, transparent, #edf5f1 30% 70%, transparent),
+    linear-gradient(90deg, #83b7a6 1px, transparent 1px),
+    linear-gradient(#83b7a6 1px, transparent 1px);
+  background-size: 100% 100%, 9px 9px, 9px 9px;
+}
+.pattern.dots {
+  background-image: linear-gradient(90deg, transparent, #edf5f1 34% 66%, transparent),
+    radial-gradient(#619d8a 1.25px, transparent 1.5px);
+  background-size: 100% 100%, 7px 7px;
+}
+.pattern.gradient {
+  background-image: linear-gradient(135deg, #46977d, transparent 40% 60%, #46977d);
+}
+.pattern.custom {
+  font-size: 22px;
+  background-size: cover;
+  color: var(--green);
+}
+.social-options label:not(.chosen) .custom::after {
+  content: "+";
+}
+.social-preview {
+  margin-top: 10px;
+  width: 100%;
+}
+.social-sample {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+}
 .swatches {
   display: flex;
   justify-content: space-between;
