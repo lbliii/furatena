@@ -175,7 +175,7 @@ API version, and compatible Furatena runtime range are independent fields.
   "version": "1.2.3",
   "type": "layout",
   "render_context_api_version": "1",
-  "runtime": ">=0.1.0,<0.4.0",
+  "runtime": ">=0.1.0,<0.5.0",
   "templates": {
     "doc": "views/doc.html",
     "doc_list": "views/doc_list.html",
