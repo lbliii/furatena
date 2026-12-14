@@ -1041,6 +1041,20 @@ class DocCatalog:
         next_node = docs[index + 1] if index + 1 < len(docs) else None
         return prev_node, next_node
 
+    @staticmethod
+    def _nav_index_slug(prefix: str, member_id: str, pages: list[DocNode]) -> str:
+        """Generated references can live next to docs instead of under docs/."""
+        standard = section_index_slug(prefix, member_id)
+        root = f"{prefix}{member_id}"
+        if any(page.slug == standard or page.slug.startswith(f"{standard}/") for page in pages):
+            return standard
+        if any(page.slug == root for page in pages) and any(
+            page.meta.get("source") == "autodoc" and page.slug.startswith(f"{root}/")
+            for page in pages
+        ):
+            return root
+        return standard
+
     def _section_nav_children(
         self,
         section_slug: str,
@@ -1163,7 +1177,7 @@ class DocCatalog:
                 pages = sections.get(member_id, [])
                 if not pages:
                     continue
-                index_slug = section_index_slug(slug_prefix, member_id)
+                index_slug = self._nav_index_slug(slug_prefix, member_id, pages)
                 index_node = self.get_by_slug(index_slug)
                 member_href = index_node.url if index_node else pages[0].url
                 member_urls = {member_href, *(page.url for page in pages)}
@@ -1327,7 +1341,7 @@ class DocCatalog:
                 pages = sections.get(member_id, [])
                 if not pages:
                     continue
-                index_slug = section_index_slug(slug_prefix, member_id)
+                index_slug = self._nav_index_slug(slug_prefix, member_id, pages)
                 index_node = self.get_by_slug(index_slug)
                 member_href = index_node.url if index_node else pages[0].url
                 member_hrefs.append(member_href)

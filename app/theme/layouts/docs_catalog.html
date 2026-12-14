@@ -47,18 +47,20 @@
 {% if node is defined and node and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
 <div class="lagoon-guide">
   <nav class="lagoon-tools" aria-label="Reading tools">
-    <a href="/portal/" hx-boost="false" class="lagoon-spaces" aria-label="Your spaces" title="Your spaces">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>
-    </a>
     <button type="button" popovertarget="reader-sections" aria-label="All sections" title="All sections">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12"/></svg>
       <span>Sections</span>
     </button>
+    <a href="/portal/" hx-boost="false" class="lagoon-spaces" aria-label="Your spaces" title="Your spaces">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>
+      <span>Spaces</span>
+    </a>
     {% if author_chrome is defined and author_chrome %}
     <a href="{{ author_chrome.actions.studio }}" class="lagoon-studio">Studio</a>
     {% end %}
     <button type="button" data-reader-focus hidden aria-pressed="false" aria-label="Focus mode" title="Focus mode">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg>
+      <span>Focus</span>
     </button>
   </nav>
   <section id="reader-sections" class="lagoon-sheet" popover aria-label="All sections">

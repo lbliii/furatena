@@ -50,6 +50,17 @@ def test_authored_index_sees_generated_package_children(
     assert "api/other" not in index.body_html
     assert extract_page_links(index, catalog) == {"/api/demo/"}
     assert catalog.get("/api/demo/example/")
+    section = catalog.docs_section_nav("/api/demo/example/")[0]
+    assert section["href"] == "/api/"
+    package = next(item for item in section["children"] if item["href"] == "/api/demo/")
+    assert package["open"]
+    assert any(
+        child["href"] == "/api/demo/example/" and child["active"] for child in package["children"]
+    )
+    assert any(
+        link["href"] == "/api/" and link["active"]
+        for link in catalog.catalog_rail_items("/api/demo/example/")
+    )
 
 
 @pytest.mark.parametrize(

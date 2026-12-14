@@ -591,15 +591,15 @@ body:has(.gilded dialog[open]) {
   .valley-study .rosettes .code-block-wrapper {
     position: relative;
     display: block;
-    background: var(--code);
+    background: var(--reader-code-bg);
     border-radius: 7px;
     border: 0;
-    border-left: 2px solid #ccaa68;
+    border-left: 2px solid var(--filament);
     overflow: hidden;
   }
   .valley-study .rosettes pre {
     background: transparent;
-    color: #cce9df;
+    color: var(--reader-code-text);
     padding: 18px 48px 18px 18px;
     white-space: pre-wrap;
     border: 0;
@@ -633,7 +633,7 @@ body:has(.gilded dialog[open]) {
     background: none;
     border: none;
     opacity: 1;
-    color: #add8ce;
+    color: var(--reader-code-text);
   }
   .valley-study .rosettes button:hover {
     background: #ffffff15;
@@ -958,12 +958,12 @@ html:has(.gilded) {
   }
   #page-content .docs-content .code-block-wrapper {
     border-radius: 7px;
-    border-left: 2px solid #ccaa68;
-    background: var(--code);
+    border-left: 2px solid var(--filament);
+    background: var(--reader-code-bg);
   }
   #page-content .docs-content .code-block-wrapper pre {
-    color: #d0f4df;
-    background: var(--code);
+    color: var(--reader-code-text);
+    background: var(--reader-code-bg);
   }
   #page-content .docs-content .code-block-wrapper .code-header-inline {
     opacity: 1;
@@ -978,8 +978,8 @@ html:has(.gilded) {
     display: none;
   }
   #page-content .docs-content .code-block-wrapper .code-header-inline button {
-    color: #add8ce;
-    background: var(--code);
+    color: var(--reader-code-text);
+    background: var(--reader-code-bg);
     border: 0;
     opacity: 1;
     width: 32px;
@@ -1032,11 +1032,65 @@ html:has(.gilded) {
     .chirp-theme-docs-layout:has(.lagoon-guide) {
       grid-template-columns: 230px minmax(0, 1fr);
     }
+    /* The catalog already owns the localized section links. Keep the current
+       tree and the other sections in one scroll area, including short screens. */
     .chirp-theme-docs-layout:has(.lagoon-guide) #docs-sidebar .chirp-theme-doc-catalog {
-      display: block;
-    }
-    .chirp-theme-docs-layout:has(.lagoon-guide) #docs-sidebar .chirp-theme-doc-catalog__primary {
-      display: none;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      gap: 0;
+      > div { flex: none; overflow: visible; max-height: none; }
+      .chirp-theme-doc-catalog__secondary { order: -1; }
+      .chirp-theme-doc-catalog__primary:not(:has(.chirp-theme-doc-catalog-rail__group--sections a:not(.is-active))) {
+        display: none;
+      }
+      .chirp-theme-doc-catalog__primary {
+        display: block;
+        padding: 0 10px;
+        background: none;
+        border: 0;
+      }
+      .chirp-theme-doc-catalog-rail__group:not(.chirp-theme-doc-catalog-rail__group--sections),
+      .fura-filter-rail__mark, .fura-filter-rail__item.is-active { display: none; }
+      .chirp-theme-doc-catalog-rail__group--sections {
+        display: grid;
+        gap: 2px;
+        width: 100%;
+        border-top: 1px solid var(--hair);
+        padding-top: 10px;
+      }
+      .fura-filter-rail__item:not(.is-active) {
+        display: flex;
+        width: 100%;
+        height: auto;
+        padding: 7px 6px;
+        color: var(--ink);
+        text-decoration: none;
+        justify-content: start;
+        &:is(:hover,:focus-visible) { background: var(--selection); }
+      }
+      :is(.fura-filter-rail__body,.fura-filter-rail__label) {
+        display: block;
+        position: static;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        clip: auto;
+        clip-path: none;
+        min-inline-size: 0;
+        min-block-size: 0;
+        background: none;
+        border: 0;
+        padding: 0;
+        box-shadow: none;
+        height: auto;
+        width: auto;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        color: inherit;
+        font: 500 14px/1.4 var(--interface);
+      }
     }
   }
   @media (min-width: 80rem) {
@@ -1096,11 +1150,8 @@ html:has(.gilded) {
   }
   .docs-content .code-block-wrapper pre,
   .docs-content .code-block-wrapper pre code {
-    background: var(--code);
-    color: #d0f4df;
-  }
-  .docs-content .code-block-wrapper pre code span {
-    color: inherit;
+    background: var(--reader-code-bg);
+    color: var(--reader-code-text);
   }
   .docs-content .code-block-wrapper .code-header-inline {
     top: 5px;
@@ -1108,7 +1159,7 @@ html:has(.gilded) {
   }
   .docs-content .code-block-wrapper .code-header-inline .code-copy-button {
     display: grid;
-    color: #cce9df;
+    color: var(--reader-code-text);
     position: static;
     visibility: visible;
   }
@@ -1380,12 +1431,12 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
   }
   #page-content .chirp-theme-develop__sample,
   #page-content .chirp-theme-develop__sample code {
-    background: var(--code);
-    color: #d0f4df;
+    background: var(--reader-code-bg);
+    color: var(--reader-code-text);
   }
   #page-content .chirp-theme-develop__sample {
     border-radius: 7px;
-    border-left: 2px solid #ccaa68;
+    border-left: 2px solid var(--filament);
   }
   #page-content .lagoon-workspace strong {
     font: 600 22px/1.25 var(--interface);
@@ -1496,5 +1547,92 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     & button:hover { background: var(--selection); }
     & :focus-visible { outline: 2px solid var(--accent); }
     & [aria-checked="false"] svg + svg, & [aria-checked="true"] svg:first-child { display: none; }
+  }
+}
+/* Apply the active palette at the common ancestor of the article and dialogs.
+   Presentation packs may supply paired syntax colors without overriding markup. */
+@media screen {
+  body.fura-root[data-fura-theme-use="lagoon"] {
+    --rule: var(--hair);
+    --filament: var(--gold);
+    --color-bg-hover: var(--selection);
+    --color-bg-active: var(--selection);
+    --color-code-text: var(--ink);
+    --color-bg-code: var(--card);
+    --reader-code-bg: var(--bg);
+    --reader-code-text: var(--ink);
+    --reader-keyword: var(--accent);
+    --reader-literal: color-mix(in srgb, var(--accent) 38%, var(--ink));
+    --reader-comment: var(--quiet);
+    scrollbar-color: var(--quiet) var(--card);
+  }
+  html[data-fura-effects-code="flat"] #page-root :is(pre, .code-block-wrapper, .rosettes) {
+    animation: none;
+    box-shadow: none;
+  }
+  #page-root #page-content {
+    :is(p,li,td,dd,th,dt,a,h2,h3,h4) > code {
+      color: var(--ink);
+      background: var(--selection);
+      border-color: var(--hair);
+    }
+    a > code { color: var(--accent); background: var(--bg); text-decoration: underline; }
+    .rosettes:has(.code-block-wrapper) {
+      border-color: var(--hair);
+      background: var(--reader-code-bg);
+      color: var(--reader-code-text);
+    }
+    .code-block-wrapper {
+      background: var(--reader-code-bg);
+      border-color: var(--hair);
+      color: var(--reader-code-text);
+      pre, pre code {
+        color: var(--reader-code-text);
+        background: var(--reader-code-bg);
+        border: 0;
+      }
+      pre code span { color: inherit; }
+      pre code :is(.syntax-keyword,.syntax-control,.syntax-declaration,.syntax-import,.syntax-tag,.syntax-function,.syntax-class) {
+        color: var(--reader-keyword);
+      }
+      pre code :is(.syntax-string,.syntax-literal,.syntax-number,.syntax-boolean,.syntax-docstring,.syntax-attribute) {
+        color: var(--reader-literal);
+      }
+      pre code .syntax-comment { color: var(--reader-comment); }
+    }
+  }
+  #page-root:has(.lagoon-bar) .lagoon-guide {
+    @media (40rem <= width < 80rem) {
+      padding-inline: 0;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      :is(.lagoon-tools,.lagoon-explore) {
+        flex: none;
+        justify-content: flex-start;
+        gap: 4px;
+        :is(a,button) { gap: 6px; padding-inline: 6px; }
+        span { display: inline; }
+      }
+      .lagoon-tools [popovertarget="reader-sections"] { padding-inline-start: 0; color: var(--accent); }
+      .lagoon-explore { border-inline-start: 1px solid var(--hair); padding-inline-start: 6px; }
+    }
+    @media (width < 40rem) or (width >= 80rem) {
+      :is(.lagoon-tools,.lagoon-explore) [title]:focus-visible {
+        position: relative;
+        &::after {
+          content: attr(title);
+          position: absolute;
+          z-index: 2;
+          inset-block-start: 100%;
+          padding: 4px 8px;
+          background: var(--ink);
+          color: var(--bg);
+          white-space: nowrap;
+          font: 13px/1.5 var(--interface);
+        }
+        &:first-child::after { inset-inline-start: 0; }
+        &:last-child::after { inset-inline-end: 0; }
+      }
+    }
   }
 }

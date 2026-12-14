@@ -55,6 +55,12 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("literal", "Literal", "~~~md\n# Literal\n~~~"),
         ("guides/_index", "Guides", ":::{child-cards}\n:columns: 1-2-3\n:::{/child-cards}"),
         ("guides/one", "First guide", "First steps."),
+        (
+            "guides/ink",
+            "Ink",
+            "Use `print`.\n\n~~~python\nfrom example import greet\ngreet('hello')\n~~~\n\n"
+            "| Example | Value |\n| --- | --- |\n| Ink | Paper |",
+        ),
         ("guides/two", "Second guide", "Second steps."),
         ("stack/_index", "Resources", ":::{child-cards}\n:columns: 1\n:::{/child-cards}"),
         ("stack/first", "Introduction", "Start here."),
@@ -288,3 +294,81 @@ def test_callout_phrase_opens_its_section(page: Page) -> None:
     result.click()
     assert page.locator("#main aside .fura-callout__title").inner_text() == "Zircon boundary"
     assert page.url == _ORIGIN + "/manual/docs/callouts/#testing"
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_reader_palette_and_sibling_navigation(page: Page, scheme: str) -> None:
+    page.set_viewport_size({"width": 1079, "height": 865})
+    page.emulate_media(color_scheme=scheme, reduced_motion="no-preference")
+    _visit(page, "docs/guides/ink/")
+    # A presentation can supply a palette after the base CSS loads.
+    page.evaluate("""() => {
+        const palette = document.body.style;
+        palette.setProperty('--ink', 'light-dark(#141012, #fff8f2)');
+        palette.setProperty('--card', 'light-dark(#fcfaf3, #201718)');
+        palette.setProperty('--accent', 'light-dark(#872111, #ffa78d)');
+        palette.setProperty('--selection', 'light-dark(#ffeede, #442321)');
+    }""")
+    dark = scheme == "dark"
+
+    def css(selector: str, prop: str) -> str:
+        return page.locator(selector).first.evaluate("(el, key) => getComputedStyle(el)[key]", prop)
+
+    assert css(".docs-content p > code", "color") == (
+        "rgb(255, 248, 242)" if dark else "rgb(20, 16, 18)"
+    )
+    assert css(".docs-content .syntax-import", "color") == (
+        "rgb(255, 167, 141)" if dark else "rgb(135, 33, 17)"
+    )
+    assert css(".docs-content .syntax-string", "color") != css(
+        ".docs-content .syntax-import", "color"
+    )
+    page.locator(".docs-content tbody tr").first.hover()
+    page.wait_for_function(
+        "expected => getComputedStyle(document.querySelector('.docs-content tbody tr')).backgroundColor === expected",
+        arg="rgb(68, 35, 33)" if dark else "rgb(255, 238, 222)",
+    )
+    page.keyboard.press("Control+k")
+    assert page.locator("#search-modal").is_visible()
+    assert css(".search-modal__container", "backgroundColor") == (
+        "rgb(32, 23, 24)" if dark else "rgb(252, 250, 243)"
+    )
+    page.keyboard.press("Escape")
+    sibling = '.chirp-theme-doc-catalog__primary a[href$="/docs/stack/"]'
+    assert page.locator(sibling).is_visible()
+    assert css(sibling + " strong", "opacity") == "1"
+    assert page.locator('.lagoon-tools [popovertarget="reader-sections"] span').is_visible()
+    page.locator(sibling).click()
+    page.wait_for_function("location.pathname === '/manual/docs/stack/'", timeout=5000)
+    page.locator(".docs-content").get_by_text("Introduction", exact=True).first.wait_for(
+        timeout=5000
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+def test_native_lazy_image_and_flat_marketing_code(page: Page) -> None:
+    _visit(page)
+    # Mimic a CSS-only image switcher without any image enhancement script.
+    page.evaluate("""() => {
+        const art = document.createElement("img");
+        art.id = "alternate";
+        art.loading = "lazy";
+        art.hidden = true;
+        art.src = "data:image/svg+xml," + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle r="20"/></svg>');
+        const root = document.querySelector("#page-content");
+        root.prepend(art);
+        root.insertAdjacentHTML("beforeend", '<div class="code-block-wrapper" id="command"><pre>install</pre></div>');
+    }""")
+    image = page.locator("#alternate")
+    image.evaluate("el => { el.hidden = false; el.scrollIntoView() }")
+    page.wait_for_function("() => document.querySelector('#alternate').naturalWidth === 20")
+    assert image.evaluate("el => getComputedStyle(el).opacity") == "1"
+    for selector in ("#command", "#command pre"):
+        assert page.locator(selector).evaluate(
+            "el => [getComputedStyle(el).animationName, getComputedStyle(el).boxShadow]"
+        ) == ["none", "none"]
