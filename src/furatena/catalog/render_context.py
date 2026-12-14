@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from furatena.catalog.access import accessible_nodes
+from furatena.catalog.access import AccessPermission, accessible_nodes
+from furatena.catalog.brand import SystemPage
 from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
@@ -61,6 +62,20 @@ class RenderContextService:
     theme: Any = None
     validation: Any = None
     signin_enabled: bool = False
+
+    def system_page(self, name: str) -> SystemPage | None:
+        """Keep authored recovery actions within the public catalog for this site."""
+        kit = self.config.brand
+        page = kit.system_page(name) if kit else None
+        if not page or not page.href:
+            return page
+        href = page.href.rstrip("/") + "/"
+        node = self.catalog.get(href)
+        if node is None or not self.catalog.can_access_node(
+            node, permission=AccessPermission.EXPORT
+        ):
+            return replace(page, action="", href="")
+        return replace(page, href=self.catalog.scoped_url(node.url))
 
     def request_language(self, request: Any | None = None, *, node: Any = None) -> str:
         return self.locale_service.request_language(
@@ -197,6 +212,7 @@ class RenderContextService:
                 catalog=self.catalog,
                 node=node,
             ),
+            "archived_page": self.system_page("archived"),
             **edition_banner_context(self.catalog, node),
             **version_fallback_context(self.catalog, node, request),
             **self.locale_context(request=request, node=node, locale_match=locale_match),

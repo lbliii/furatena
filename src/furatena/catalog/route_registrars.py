@@ -72,7 +72,7 @@ from furatena.catalog.docs_app import (
     _json_response,
     _query_bool,
 )
-from furatena.catalog.error_experience import recovery_hits_for_query
+from furatena.catalog.error_experience import recovery_connections, recovery_hits_for_query
 from furatena.catalog.export import (
     _query_entries,
     api_operations_json,
@@ -1291,6 +1291,7 @@ def register_search_routes(docs: Any, app: App) -> None:
             "partials/error_suggest_panel.html",
             "error_suggest_panel",
             search_query=query,
+            connections=recovery_connections(self, keyword_hits or semantic_hits),
             keyword_hits=keyword_hits,
             semantic_hits=semantic_hits,
             hits=keyword_hits,
@@ -2076,7 +2077,7 @@ def register_error_routes(docs: Any, app: App) -> None:
 
     @app.route("/favicon.ico", referenced=False)
     def favicon():
-        if kit := self.config.brand:
+        if (kit := self.config.brand) and not kit.inherit_theme:
             if not kit.favicon:
                 raise NotFound("This brand has no icon. Add a favicon to the kit.")
             name = kit.favicon.rsplit("/", 1)[1]

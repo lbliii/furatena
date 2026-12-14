@@ -26,11 +26,12 @@ from furatena.catalog.author_store import (
 from furatena.catalog.brand import (
     FAMILIES,
     PAIRS,
+    SYSTEM_PAGES,
     brand_from_data,
-    initial_brand,
     kit_files,
     public_kit,
     resolve_rules,
+    starter_brand,
     upload_asset,
 )
 from furatena.catalog.config import DocsConfig
@@ -88,9 +89,9 @@ def _proposal_path(path: Path, proposal_id: str) -> Path:
 def _current(path: Path, config: DocsConfig) -> tuple[str, dict[str, Any]]:
     if not path.exists():
         if path == config.brand_path:
-            if config.brand:
+            if config.brand and not path.with_name("starter.yaml").is_file():
                 raise FileNotFoundError
-            return "", initial_brand(config.site.name)
+            return "", starter_brand(path, config.site.name)
         return "", starter_library()
     source = read_source(path)
     return source_revision(source), parse_settings(source)
@@ -103,6 +104,13 @@ def _review_context(config: DocsConfig) -> dict[str, Any]:
         "theme": config.theme.id,
         "skin": config.theme.use,
         "language": config.i18n.default_language,
+        **(
+            {"starter": source_revision(read_source(config.brand_path.with_name("starter.yaml")))}
+            if config.brand_path
+            and not config.brand_path.exists()
+            and config.brand_path.with_name("starter.yaml").is_file()
+            else {}
+        ),
     }
 
 
@@ -177,6 +185,10 @@ def _view(config: DocsConfig, user: AccessSubject) -> dict[str, Any]:
             result["brand"]["slots"] = resolve_presentation(config).record.artwork_slots()
             for role, image in kit.artwork:
                 files[view["artwork"][role]["src"]] = image.src
+            result["brand"]["system_pages"] = SYSTEM_PAGES
+            for name, page in kit.system_pages:
+                if page.src:
+                    files[view["system_pages"][name]["src"]] = page.src
             for family, url in kit.fonts:
                 files[view["font_files"][family]] = url
             result["brand"]["previews"] = files

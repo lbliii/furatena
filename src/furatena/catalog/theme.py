@@ -189,11 +189,13 @@ class DocsTheme:
         )
 
         if docs.brand:
-            static_mounts = [m for m in static_mounts if m.url_prefix != "/docs-theme/branding"]
+            if not docs.brand.inherit_theme:
+                static_mounts = [m for m in static_mounts if m.url_prefix != "/docs-theme/branding"]
             static_mounts.append(
                 ThemeAssets(url_prefix=PREFIX, directory=docs.brand.materialize(cache_dir))
             )
-            stylesheet_hrefs.append(PREFIX + "/brand.css")
+            if not docs.brand.inherit_theme:
+                stylesheet_hrefs.append(PREFIX + "/brand.css")
 
         template_roots: list[Path] = list(presentation.override_template_roots)
         if skin.templates is not None:

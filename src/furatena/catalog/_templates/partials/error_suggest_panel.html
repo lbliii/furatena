@@ -1,4 +1,6 @@
 {% block error_suggest_panel %}
+<div class="recovery-results">
+<div class="recovery-matches">
 {% if keyword_hits | default(hits | default([])) | length > 0 %}
 <h3 class="fura-error__suggest-kicker">Did you mean?</h3>
 {% let hits = keyword_hits | default(hits | default([])) %}
@@ -15,4 +17,19 @@
 {% let hits = [] %}
 {% include "partials/error_suggest.html" %}
 {% end %}
+</div>
+{% if connections | default([]) | length > 0 %}
+<aside class="recovery-graph">
+  <h2>Connected pages</h2>
+  {% if keyword_hits | default([]) | length > 0 %}
+  <strong>{{ keyword_hits[0].node.title }}</strong>
+  {% elif semantic_hits | default([]) | length > 0 %}
+  <strong>{{ semantic_hits[0].node.title }}</strong>
+  {% end %}
+  <ul>{% for page in connections %}
+    <li><small>{{ page.relation }}</small><a href="{{ page.href }}">{{ page.title }}</a></li>
+  {% end %}</ul>
+</aside>
+{% end %}
+</div>
 {% end %}

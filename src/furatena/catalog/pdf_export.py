@@ -122,6 +122,8 @@ def export_pdfs(
         if (banner := edition_banner_context(catalog, node).get("edition_banner")) is not None
     }
     brand = getattr(config, "brand", None)
+    if brand and brand.inherit_theme:
+        brand = None
     with print_fonts(brand) as fonts:
         _write_pdf(
             path,

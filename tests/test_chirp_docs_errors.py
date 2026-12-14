@@ -67,11 +67,13 @@ class TestErrorPages:
         import asyncio
 
         async def _fetch() -> str:
+            assert (await docs_client.get("/favicon.ico")).status == 200
             resp = await docs_client.get("/definitely-missing-page/")
             assert resp.status == 404
             return resp.text
 
         html = asyncio.run(_fetch())
+        assert "/docs-theme/branding/favicon.svg" in html
         assert "fura-error-page" in html
         assert "fura-error-page--404" in html
         assert "fura-error__hero" in html

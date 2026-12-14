@@ -615,7 +615,9 @@ class DocsApp:
             if asset.is_file()
         )
         app.template_global("docs_branding_files")(
-            lambda: () if self.config.brand else branding_files
+            lambda: (
+                () if self.config.brand and not self.config.brand.inherit_theme else branding_files
+            )
         )
         app.template_global("fura_brand")(lambda: self.config.brand)
         app.template_global("fura_settings")(
@@ -1876,6 +1878,7 @@ class DocsApp:
                 },
             )
         layout = {
+            "empty_page": self.render_context.system_page("empty"),
             "catalog_surface": "search",
             "catalog_with_toc": True,
             "catalog_layout_extra": "chirp-theme-search-layout",

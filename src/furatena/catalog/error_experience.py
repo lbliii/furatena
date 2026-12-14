@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import re
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
+from furatena.catalog.access import AccessPermission, accessible_nodes
+from furatena.catalog.brand import SYSTEM_PAGES, SystemPage
+from furatena.catalog.edition_lifecycle import DEFAULT_RETRIEVAL_STATUSES
 from furatena.catalog.search_experience import hybrid_search_hits
 from furatena.catalog.semantic import HybridHit
 
@@ -17,6 +21,21 @@ if TYPE_CHECKING:
 _PATH_TOKEN_RE = re.compile(r"[-_/]+")
 
 _ERROR_COPY: dict[int, dict[str, str]] = {
+    401: {
+        "error_title": "401 — Sign in required",
+        "error_headline": "Sign in required",
+        "error_lead": "Sign in to continue to this page.",
+    },
+    410: {
+        "error_title": "410 — Page retired",
+        "error_headline": "Page retired",
+        "error_lead": "This page is no longer available. Browse the current documentation.",
+    },
+    503: {
+        "error_title": "503 — Temporarily unavailable",
+        "error_headline": "Temporarily unavailable",
+        "error_lead": "Please try again in a few minutes.",
+    },
     403: {
         "error_title": "403 — Forbidden",
         "error_headline": "Access denied",
@@ -52,7 +71,7 @@ _RECOVERY_LINKS: tuple[dict[str, str], ...] = (
 )
 
 # Only the exporter sets this while requesting the host's path-independent fallback.
-static_error_routes = ContextVar[frozenset[str] | None]("static_error_routes", default=None)
+static_error_page = ContextVar[tuple[str, frozenset[str]] | None]("static_error_page", default=None)
 
 _SEARCH_STATUSES = frozenset({404})
 
@@ -126,6 +145,60 @@ def recovery_hits_for_query(
     return split_recovery_hits(result.hits)
 
 
+def _public_graph(app: DocsApp, routes: frozenset[str] | None = None):
+    """Intersect both ends of real links with the public search and export audiences."""
+    catalog = app.catalog
+    searchable = accessible_nodes(
+        catalog, catalog.all_doc_nodes(), permission=AccessPermission.SEARCH
+    )
+    nodes = {
+        node.node_id: node
+        for node in accessible_nodes(catalog, searchable, permission=AccessPermission.EXPORT)
+        if catalog.edition_status_for(node.mount, node.edition) in DEFAULT_RETRIEVAL_STATUSES
+        and (routes is None or catalog.scoped_url(node.url).rstrip("/") + "/" in routes)
+    }
+    edges = (
+        (edge["source"], edge["target"], edge["kind"])
+        for edge in catalog.graph_edges()
+        if edge["kind"] in {"link", "parent"}
+        and edge["source"] != edge["target"]
+        and edge["source"] in nodes
+        and edge["target"] in nodes
+    )
+    return nodes, edges
+
+
+def _static_connections(app: DocsApp, routes: frozenset[str]) -> str:
+    # IDs and compact index pairs only. Never download catalog bodies to recover a URL.
+    nodes, edges = _public_graph(app, routes)
+    ids = sorted(nodes)
+    positions = {key: i for i, key in enumerate(ids)}
+    pairs = sorted({(positions[a], positions[b], int(kind == "parent")) for a, b, kind in edges})
+    return json.dumps([ids, pairs], separators=(",", ":"))
+
+
+def recovery_connections(app: DocsApp, hits: tuple[HybridHit, ...]) -> list[dict[str, str]]:
+    if not hits:
+        return []
+    root = hits[0].node
+    nodes, edges = _public_graph(app)
+    related: dict[str, str] = {}
+    for source, target, kind in edges:
+        if root.node_id == source:
+            related.setdefault(target, "Parent page" if kind == "parent" else "Links to")
+        elif root.node_id == target:
+            related.setdefault(source, "Child page" if kind == "parent" else "Linked from")
+    return [
+        {
+            "href": app.catalog.scoped_url(nodes[key].url),
+            "title": nodes[key].title,
+            "relation": relation,
+        }
+        for key, relation in related.items()
+        if nodes[key].lang == root.lang and nodes[key].edition == root.edition
+    ][:6]
+
+
 def build_error_context(
     app: DocsApp,
     request: Request | None,
@@ -134,9 +207,23 @@ def build_error_context(
     exc: Exception | None = None,
 ) -> dict[str, Any]:
     """Template context for HTML error pages."""
+    host = static_error_page.get() if status == 404 else None
+    name, routes = host if host else (str(status), None)
+    if name.isdecimal():
+        status = int(name)
     copy = _ERROR_COPY.get(status, _ERROR_COPY[404])
+    if name in {"offline", "archived"}:
+        copy = {
+            "error_title": SYSTEM_PAGES[name],
+            "error_headline": SYSTEM_PAGES[name],
+            "error_lead": (
+                "Reconnect and try again."
+                if name == "offline"
+                else "Visit the current documentation for the latest guidance."
+            ),
+        }
+    design = app.render_context.system_page(name) or SystemPage()
     path = request.path if request is not None else "/"
-    routes = static_error_routes.get() if status == 404 else None
     links = _RECOVERY_LINKS
     if routes is not None:
         path = ""
@@ -146,16 +233,30 @@ def build_error_context(
             for link in _RECOVERY_LINKS
             if (href := link["href"].rstrip("/") + "/") in routes
         )
+    if design.href:
+        href = design.href.rstrip("/") + "/"
+        if routes is None or href in routes:
+            links = (
+                {"label": design.action, "href": href},
+                *(link for link in links if link["href"].rstrip("/") != href.rstrip("/")),
+            )
     query = guess_search_query(path) if status in _SEARCH_STATUSES else ""
     keyword_hits, semantic_hits = recovery_hits_for_query(app, query) if query else ((), ())
 
+    static_search = name == "404" and routes is not None and "/search/" in routes
     ctx: dict[str, Any] = {
         **app._shell_context(request=request),
-        "error_status": status,
+        "error_status": status if name.isdecimal() else name.capitalize(),
         "error_title": copy["error_title"],
-        "error_headline": copy["error_headline"],
+        "error_headline": design.headline or copy["error_headline"],
+        "error_image": design.src,
+        "error_alt": design.alt,
+        "error_static_search": static_search,
+        "error_graph": _static_connections(app, routes) if static_search and routes else "",
+        "connections": recovery_connections(app, keyword_hits or semantic_hits),
         "error_lead": copy["error_lead"],
-        "error_message": error_detail_message(exc, status=status),
+        "error_message": design.body
+        or (copy["error_lead"] if host else error_detail_message(exc, status=status)),
         "error_path": path,
         "error_query": query,
         "error_keyword_hits": keyword_hits,
@@ -167,7 +268,7 @@ def build_error_context(
         "error_recovery_links": links,
         "error_show_search": routes is None and status in _SEARCH_STATUSES,
         "app_surface": "page",
-        "app_page_cls": f"chirp-theme-page fura-error-page fura-error-page--{status}",
+        "app_page_cls": f"chirp-theme-page fura-error-page fura-error-page--{name}",
         "node": None,
     }
     if routes is not None:

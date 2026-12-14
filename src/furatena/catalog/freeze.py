@@ -791,7 +791,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             app_root=options.app_root,
             theme_id=docs_config.theme.id,
             skin_pack=docs_config.theme.use,
-            branded=docs_config.brand is not None,
+            branded=docs_config.brand is not None and not docs_config.brand.inherit_theme,
         )
     write_freeze_manifest(
         out_dir,

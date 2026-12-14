@@ -52,3 +52,15 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   a { color: inherit; }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; }
 }
+
+.fura-error__art, .fura-system-note img { display: block; max-width: 100%; height: auto; object-fit: contain; }
+.fura-error__controls { display: flex; gap: .5rem; flex-wrap: wrap; }
+.fura-error__controls input { min-width: 0; max-width: 100%; }
+.recovery-results { display: grid; gap: 2rem; margin-block: 1.5rem; }
+.recovery-results ol, .recovery-results ul { padding: 0; list-style: none; }
+.recovery-results li { padding-block: 1rem; border-top: 1px solid var(--vanilla-border); }
+.recovery-results small, .recovery-section { display: block; color: var(--vanilla-muted); }
+.recovery-title { font-size: 1.25rem; font-weight: bold; }
+@media (min-width: 58rem) {
+  .recovery-results:has(.recovery-graph) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}

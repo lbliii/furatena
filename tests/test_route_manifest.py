@@ -6,10 +6,12 @@ import asyncio
 import hashlib
 import inspect
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from chirp.testing.client import TestClient
 
+from furatena.catalog.config import load_docs_config
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.route_manifest import route_manifest_entries
 from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -30,7 +32,14 @@ def _docs() -> DocsApp:
 
 
 def test_route_manifest_matches_pre_refactor_snapshot() -> None:
-    docs = _docs()
+    # Keep the complete pre-opt-in contract and check the site-specific delta below.
+    config = load_docs_config(APP_ROOT / "docs.yaml")
+    docs = DocsApp(
+        replace(config, brand=None, brand_path=None),
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+    )
     app = docs.create_app()
 
     entries = route_manifest_entries(app, catalog=docs.catalog)
@@ -51,6 +60,29 @@ def test_route_manifest_matches_pre_refactor_snapshot() -> None:
 
     assert actual == expected
     assert origin_digest == origin_header.partition(": ")[2]
+
+    branded = _docs()
+    enabled = route_manifest_entries(branded.create_app(), catalog=branded.catalog)
+    assert set(entries) <= set(enabled)
+    settings = [entry for entry in enabled if entry not in entries]
+    assert len(enabled) == len(entries) + 2
+    assert [entry.snapshot_line() for entry in settings] == [
+        "GET|/docs/_author/settings|-|catalog|author_settings|private-settings|-|-",
+        "POST|/docs/_author/settings|-|catalog|author_settings_update|json|-|-",
+    ]
+    for entry in settings:
+        assert entry.handler_origin == (
+            f"furatena.catalog.route_registrars:register_author_routes.<locals>.{entry.handler}"
+        )
+
+    reader = DocsApp(
+        config,
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    public = route_manifest_entries(reader.create_app(), catalog=reader.catalog)
+    assert all(entry.path != "/docs/_author/settings" for entry in public)
 
 
 def test_route_manifest_records_required_contract_metadata() -> None:

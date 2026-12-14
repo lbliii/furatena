@@ -1402,6 +1402,8 @@ async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_pa
         "mounts: mounts.yaml\nsite: {name: Elm}\n"
         "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
     )
+    with (config.parent / "content/docs/first.md").open("a") as stream:
+        stream.write("\n## Special settings\n\nChoose an option.\n")
     docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
     output = tmp_path / "public"
     await asyncio.to_thread(
@@ -1429,8 +1431,31 @@ async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_pa
         try:
             page = await browser.new_page(viewport={"width": 360, "height": 780})
             await page.route("**/*", serve)
-            response = await page.goto(ORIGIN + "/elm/docs/lost/deep/")
+            response = await page.goto(
+                ORIGIN + "/elm/docs/lost/first-article/?token=private#anchor"
+            )
+            await expect(page.locator("#recovery-search")).to_have_value("first article")
+            await expect(page.locator("#recovery-results .recovery-title").first).to_have_attribute(
+                "href", "/elm/docs/first/"
+            )
             assert response and response.status == 404
+            await expect(page.locator(".recovery-graph a").first).to_have_attribute(
+                "href", "/elm/docs/next/"
+            )
+            await expect(page.locator(".recovery-matches")).to_contain_text("result")
+            await page.goto(ORIGIN + "/elm/old/first/?q=secret#special-settings")
+            await expect(page.locator("#recovery-search")).to_have_value("special settings")
+            await expect(page.locator(".recovery-title").first).to_have_attribute(
+                "href", "/elm/docs/first/#special-settings"
+            )
+            await page.locator("#recovery-search").fill("next article")
+            await expect(page.locator(".recovery-title").first).to_have_text("Next article")
+            await expect(page.locator(".recovery-graph a").first).to_have_attribute(
+                "href", "/elm/docs/first/"
+            )
+            await page.locator("#recovery-search").fill("zzzzunfindable")
+            await expect(page.locator(".recovery-matches")).to_contain_text("No results")
+            await expect(page.locator(".recovery-graph")).to_have_count(0)
             await expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
             await page.add_style_tag(
                 content="body.fura-root { --accent: #862038; --kit-button: #ffe31a; --kit-label: #000; }"

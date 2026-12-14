@@ -2,6 +2,18 @@
 title = "Edition Lifecycle Banner"
 
 @data
+[types.SystemPage]
+headline = "str"
+body = "str"
+src = "str"
+alt = "str"
+action = "str"
+href = "str"
+
+[archived_page]
+type = "SystemPage?"
+input = true
+
 [types.Banner]
 current_href = "str?"
 end_of_life = "bool"
@@ -20,6 +32,16 @@ input = true
      data-edition-status="{{ edition_banner.status }}">
   <div class="version-banner__content">
     <span class="version-banner__icon" aria-hidden="true">ⓘ</span>
+    {% if edition_banner.status == "eol" or edition_banner.status == "legacy" %}
+{% if archived_page | default(false) %}
+<div class="fura-system-note">
+  {% if archived_page.src %}<img src="{{ archived_page.src }}" alt="{{ archived_page.alt }}" width="200" height="125">{% end %}
+  {% if archived_page.headline %}<strong>{{ archived_page.headline }}</strong>{% end %}
+  {% if archived_page.body %}<p>{{ archived_page.body }}</p>{% end %}
+  {% if archived_page.href %}<a href="{{ archived_page.href }}" hx-boost="false">{{ archived_page.action }}</a>{% end %}
+</div>
+{% end %}
+    {% end %}
     <p class="version-banner__message">
       {{ edition_banner.message }}
       {% if edition_banner.end_of_life %} End of life: {{ edition_banner.end_of_life }}.{% end %}

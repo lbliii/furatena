@@ -285,6 +285,54 @@ class BrandImage:
     alt: str
 
 
+# These are presentation choices. They never decide access, status or redirects.
+SYSTEM_PAGES = {
+    "404": "Page not found",
+    "403": "Access denied",
+    "401": "Sign in required",
+    "405": "Method not allowed",
+    "410": "Page retired",
+    "413": "Request too large",
+    "500": "Something went wrong",
+    "503": "Temporarily unavailable",
+    "empty": "No search results",
+    "offline": "You're offline",
+    "archived": "Archived documentation",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class SystemPage:
+    headline: str = ""
+    body: str = ""
+    action: str = ""
+    href: str = ""
+    src: str = ""
+    alt: str = ""
+
+
+def _system_page(name: str, raw: object, folder: Path, public: dict[str, bytes]) -> SystemPage:
+    field = "system_pages." + name
+    entry = mapping(raw, field, "headline body action href src alt")
+    values = {k: label(v, field + "." + k) for k, v in entry.items() if k != "src" and v != ""}
+    href = values.get("href", "")
+    if bool(href) != bool(values.get("action")):
+        raise ValueError(f"Set both action and href for {field}, or remove both.")
+    if href and (
+        not re.fullmatch(r"/[a-zA-Z0-9_./~-]*", href)
+        or "//" in href
+        or any(part in {".", ".."} for part in href.split("/"))
+    ):
+        raise ValueError(f"Use a local page path such as /docs/ for {field}.href.")
+    if "src" in entry:
+        filename, body = _asset(folder, entry["src"])
+        public[filename] = body
+        values["src"] = PREFIX + "/" + filename
+    elif "alt" in values:
+        raise ValueError(f"Choose an image before adding alt text to {field}.")
+    return SystemPage(**values)
+
+
 @dataclass(frozen=True, slots=True)
 class Brand:
     name: str
@@ -300,6 +348,11 @@ class Brand:
     assets: tuple[tuple[str, bytes], ...] = field(repr=False)
 
     artwork: tuple[tuple[str, BrandImage], ...] = ()
+    system_pages: tuple[tuple[str, SystemPage], ...] = ()
+    inherit_theme: bool = False
+
+    def system_page(self, name: str) -> SystemPage | None:
+        return dict(self.system_pages).get(name)
 
     @property
     def images(self) -> dict[str, BrandImage]:
@@ -387,8 +440,10 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
 """
 
     def materialize(self, cache: Path) -> Path:
-        css = self.stylesheet().encode()
+        css = b"" if self.inherit_theme else self.stylesheet().encode()
         digest = hashlib.sha256(css)
+        for _, page in self.system_pages:
+            digest.update(page.src.encode())
         for role, image in self.artwork:
             digest.update(f"\0{role}\0{image.src}".encode())
         root = cache / "kits" / digest.hexdigest()
@@ -399,7 +454,16 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
 
 
 def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -> Brand:
-    mapping(data, "brand", "version identity colors fonts font_files governance artwork")
+    mapping(
+        data,
+        "brand",
+        "version identity colors fonts font_files governance artwork system_pages inherit_theme",
+    )
+    inherit = data.get("inherit_theme", False)
+    if type(inherit) is not bool:
+        raise ValueError("Set inherit_theme to true or false in the brand kit.")
+    if inherit and "governance" in data:
+        raise ValueError("Use the approved brand palette and fonts for a governed kit.")
     identity = mapping(data.get("identity"), "identity", "name logo dark_logo favicon show_credit")
     name = label(identity.get("name"), "site name")
     if type(identity.get("show_credit", False)) is not bool:
@@ -442,14 +506,25 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
                 field="colors." + mode,
             )
         )
-    public = {}
+    public: dict[str, bytes] = {}
+    pages = mapping(data.get("system_pages", {}), "system_pages", " ".join(SYSTEM_PAGES))
+    system_pages = tuple(
+        (name, _system_page(name, entry, path.parent, public))
+        for name, entry in sorted(pages.items())
+    )
 
     def load(value: object, font: bool = False) -> str:
         filename, body = _asset(path.parent, value, font=font)
         public[filename] = body
         return PREFIX + "/" + filename
 
-    images = {k: load(identity[k]) if identity.get(k) else "" for k in sorted(_FILES)}
+    if inherit:
+        for name in sorted(_FILES):
+            if identity.get(name):
+                _asset(path.parent, identity[name])
+    images = {
+        k: load(identity[k]) if identity.get(k) and not inherit else "" for k in sorted(_FILES)
+    }
     artwork = []
     for role, entry in sorted(mapping(data.get("artwork", {}), "artwork").items()):
         slot = mapping(entry, "artwork." + role, "src alt")
@@ -463,12 +538,12 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
             )
         )
     # Even unselected library entries must be valid before policy can delegate them.
-    for family in sorted(files.keys() - {headings, fonts["body"]}):
+    for family in sorted(files.keys() if inherit else files.keys() - {headings, fonts["body"]}):
         _asset(path.parent, files[family], font=True)
     faces = tuple(
         (family, load(files[family], True))
         for family in sorted({headings, fonts["body"]})
-        if family in files
+        if family in files and not inherit
     )
     return Brand(
         name,
@@ -483,7 +558,20 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         faces,
         tuple(sorted(public.items())),
         tuple(artwork),
+        system_pages,
+        inherit,
     )
+
+
+def starter_brand(path: Path, name: str) -> dict[str, Any]:
+    """Read public page defaults for a new kit. Approved kits are self-contained."""
+    data = initial_brand(name)
+    starter = path.with_name("starter.yaml")
+    if starter.is_file():
+        seed = mapping(parse_settings(read_source(starter)), "starter", "version system_pages")
+        data["inherit_theme"] = True
+        data["system_pages"] = seed.get("system_pages", {})
+    return data
 
 
 def read_brand(path: Path, *, site: str, team: str) -> Brand:
@@ -500,8 +588,16 @@ def public_kit(brand: Brand) -> dict[str, Any]:
     def local(url: str) -> str:
         return url.replace(PREFIX + "/", "assets/")
 
+    pages = {}
+    for name, page in brand.system_pages:
+        fields = {k: v for k, v in asdict(page).items() if v}
+        if page.src:
+            fields["src"] = local(page.src)
+        pages[name] = fields
     return {
         "version": 1,
+        **({"inherit_theme": True} if brand.inherit_theme else {}),
+        **({"system_pages": pages} if pages else {}),
         "identity": {
             "name": brand.name,
             "logo": local(brand.logo),
@@ -553,6 +649,7 @@ def kit_files(path: Path, doc: dict[str, Any]) -> dict[str, bytes]:
     for font, entries in (
         (False, [doc["identity"].get(name) for name in sorted(_FILES)]),
         (False, [entry["src"] for entry in doc.get("artwork", {}).values()]),
+        (False, [entry.get("src") for entry in doc.get("system_pages", {}).values()]),
         (True, list(doc.get("font_files", {}).values())),
     ):
         for value in entries:
