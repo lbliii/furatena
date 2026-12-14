@@ -2071,6 +2071,7 @@ async def test_artwork_preview_and_removal(
                 "buffer": await page.screenshot(clip={"x": 0, "y": 0, "width": 120, "height": 80}),
             }
         )
+        await expect(page.get_by_text("Different aspect ratio.", exact=False)).to_be_visible()
         await page.get_by_label("Alt text for studio.cover").fill("A forest.")
         for label in ("Dark mode", "Mobile"):
             await page.get_by_role("button", name=label, exact=True).click()

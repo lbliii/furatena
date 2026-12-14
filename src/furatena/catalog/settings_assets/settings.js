@@ -100,7 +100,7 @@ function edit() {
   message();
   if (page === "brand") previewBrand();
 }
-function imageHint(parent, identity, key) {
+function imageHint(parent, identity, key, slot) {
   const hint = el(parent, "small");
   const icon = key === "favicon";
   const source = identity[key] || identity.logo;
@@ -124,7 +124,9 @@ function imageHint(parent, identity, key) {
     const warning = icon && (w !== h || (!vector && w < 32))
       ? " Check at tab size. Use a square icon, ideally 32 × 32 px or larger."
       : "";
-    hint.textContent = inherited + size + "." + warning;
+    const mismatch = slot && !vector && w * slot.height !== h * slot.width;
+    hint.textContent = inherited + size + "." + warning +
+      (mismatch ? " Different aspect ratio. Check what gets cropped." : "");
   };
   image.onerror = () => {
     hint.textContent = "Unable to preview this image.";
@@ -205,7 +207,7 @@ function render() {
   reset("preview").removeAttribute("style");
   $("preview").className = "";
   reset("toolbar");
-  reset("notes");
+  $("canvas").append(reset("notes"));
   for (const [id, title] of Object.entries({
     brand: "Brand kit",
     standards: "Standards",
@@ -274,7 +276,7 @@ function artwork(editor, slots) {
       el(field, "p", slot.crop);
       el(field, "p", "Without an upload · " + slot.fallback);
       if (slot.kind !== "bundled") {
-        file(field, "Image for " + name, ".png,.webp,.svg", async (f) => {
+        file(field, (entry ? "Replace image for " : "Image for ") + name, ".png,.webp,.svg", async (f) => {
           const src = await asset(f);
           draft.artwork ??= {};
           draft.artwork[name] = {src, alt: ""};
@@ -283,7 +285,7 @@ function artwork(editor, slots) {
         });
         if (!entry && slot.kind === "required") el(field, "strong", "Add an image before approval.");
         if (entry) {
-          imageHint(field, entry, "src");
+          imageHint(field, entry, "src", slot);
           if (!slot.decorative)
             input(field, "Alt text for " + name, entry.alt ?? "", (v) => {
               entry.alt = v;
@@ -310,6 +312,7 @@ function previewArtwork(box, kit) {
       const image = el(row, "img");
       image.alt = slot.decorative ? "" : entry.alt || "";
       image.style.aspectRatio = slot.width + " / " + slot.height;
+      image.style.setProperty("--crop-width", 320 * slot.width / slot.height + "px");
       image.src = source;
       el(row, "figcaption", name + " · Center crop preview. Check the final layout.");
     } else el(row, "figcaption", name + " · " + slot.fallback);
@@ -533,6 +536,7 @@ function brand(editor) {
   }
   const toolbar = $("toolbar");
   el(toolbar, "h2", "Site preview");
+  $("canvas").insertBefore($("notes"), $("preview"));
   const options = el(toolbar, "div", undefined, "buttons");
   button(options, dark ? "Light mode" : "Dark mode", () => {
     dark = !dark;
@@ -745,7 +749,7 @@ function previewBrand() {
   sample.style.backgroundColor = fill;
   if (contrast(lum(fill), lum(c.background)) < 3)
     sample.style.boxShadow = "inset 0 0 0 1px " + c.text;
-  const symbol = el(sample, "span", " →");
+  const symbol = el(sample, "span", "", "sample-icon");
   symbol.setAttribute("aria-hidden", "true");
   sample.style.color = black >= white ? "black" : "white";
   previewArtwork(box, kit);
