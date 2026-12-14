@@ -12,6 +12,18 @@ category: authoring
 Furatena builds navigation from the **catalog graph** — folder structure, front matter
 `weight`, and section roots. No separate nav config file is required for standard docs trees.
 
+## Include a sibling section in search
+
+When a site has a `docs/` directory, placing a page in a sibling directory
+such as `tracks/` makes it routable but does not automatically include it in
+documentation search. Put `type: doc` in the front matter of each lesson and
+its index. Link the lessons from the index so readers can follow them in order.
+A shared layout or an index's metadata alone does not opt in the children.
+Standalone marketing pages can keep their existing layout.
+
+Compare the public catalog and search index with
+[the migration checks](/docs/operations/deploy/#check-navigation-during-a-migration).
+
 ## Section hierarchy
 
 Folders under `docs/` become nested sections:

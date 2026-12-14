@@ -32,6 +32,7 @@ from furatena.catalog.deployment_manifest import (
     write_deployment_manifest,
 )
 from furatena.catalog.exceptions import ExportError
+from furatena.catalog.freeze_documents import publication_date
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.operation_lease import (
     OperationLease,
@@ -80,6 +81,7 @@ class StaticExportOptions:
     extra_routes: tuple[str, ...] = ()
     allow_lifecycle_errors: bool = False
     expected_build: dict[str, str] | None = None
+    release_feed: bool = False
 
 
 class StaticExportLifecycleError(PackagingLifecycleError):
@@ -213,6 +215,7 @@ def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str)
 
 def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
     parts = [renderer_fp, node.slug, node.title, node.description, node.body_md]
+    parts.append(publication_date(node.meta.get("date")) or "")
     html_digest = None
     html_ref = getattr(node, "html_path", None)
     if html_ref and frozen_dir is not None:
@@ -608,6 +611,39 @@ def _robots_txt(*, site_url: str | None, base_path: str) -> str:
     )
 
 
+def _release_feed(docs_app: DocsApp, site_url: str, base_path: str) -> bytes:
+    """The active edition's exportable release notes, newest first."""
+    from datetime import UTC, datetime
+    from email.utils import format_datetime
+    from xml.etree import ElementTree as ET
+
+    from furatena.catalog.access import AccessPermission, accessible_nodes
+
+    catalog = docs_app.catalog
+    notes = accessible_nodes(
+        catalog,
+        [node for node in catalog.nodes if node.slug.startswith("releases/")],
+        permission=AccessPermission.EXPORT,
+    )
+    rss = ET.Element("rss", version="2.0")
+    channel = ET.SubElement(rss, "channel")
+    name = docs_app.config.site.name
+    ET.SubElement(channel, "title").text = name
+    ET.SubElement(channel, "link").text = site_url.rstrip("/") + "/"
+    ET.SubElement(channel, "description").text = f"{name} release notes"
+    dated = [(day, node) for node in notes if (day := publication_date(node.meta.get("date")))]
+    for day, node in sorted(dated, key=lambda pair: (pair[0], pair[1].url), reverse=True):
+        path = catalog.scoped_url(node.url)
+        item = ET.SubElement(channel, "item")
+        ET.SubElement(item, "title").text = node.title
+        ET.SubElement(item, "link").text = site_url.rstrip("/") + path
+        ET.SubElement(item, "guid", isPermaLink="false").text = base_path + path
+        ET.SubElement(item, "description").text = node.description
+        published = datetime.fromisoformat(day).replace(tzinfo=UTC)
+        ET.SubElement(item, "pubDate").text = format_datetime(published)
+    return ET.tostring(rss, encoding="utf-8", xml_declaration=True)
+
+
 def _write_hosting_files(output_dir: Path, *, site_url: str | None, base_path: str) -> None:
     (output_dir / ".nojekyll").touch()
     (output_dir / "robots.txt").write_text(
@@ -744,6 +780,8 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 platform_root=docs_app.roots.platform,
                 presentation_digest=docs_app.theme.presentation.content_digest,
             )
+        if options.release_feed:
+            renderer_fp += ":release-feed"
         route_fps: dict[str, str] = {}
         sidecar_routes = (
             *_sidecar_routes(),
@@ -780,10 +818,14 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         operation="export_page",
                     )
                 content_type = _response_header(response.headers, "content-type", "text/html")
+                page_body = response.text
+                if options.release_feed and "html" in content_type:
+                    discovery = '<link rel="alternate" type="application/rss+xml" href="/rss.xml">'
+                    page_body = page_body.replace("</head>", discovery + "\n</head>", 1)
                 if _maybe_skip_existing(
                     output_dir,
                     url_path,
-                    body=response.text,
+                    body=page_body,
                     search_script=docs_app.asset_release.url(
                         "/docs-theme/local/js/fura-static-search.js"
                     ),
@@ -797,7 +839,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 target = _write_response(
                     output_dir,
                     url_path,
-                    body=response.text,
+                    body=page_body,
                     search_script=docs_app.asset_release.url(
                         "/docs-theme/local/js/fura-static-search.js"
                     ),
@@ -1020,6 +1062,10 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         written_paths.update(asset_paths)
         _write_hosting_files(output_dir, site_url=options.site_url, base_path=base_path)
         written_paths.update({Path(".nojekyll"), Path("robots.txt")})
+        if options.release_feed:
+            (output_dir / "rss.xml").write_bytes(_release_feed(docs_app, site_url, base_path))
+            written_paths.add(Path("rss.xml"))
+            sidecar_count += 1
 
         if options.incremental:
             prune_stale_files(
@@ -1062,6 +1108,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 base_path=base_path,
                 site_url=options.site_url or "",
                 include_index_txt=options.include_index_txt,
+                release_feed=options.release_feed,
             )
             if current is None or not options.expected_build.items() <= current.items():
                 raise ExportError("Build inputs changed during export. Retry fura export --fresh.")
@@ -1084,11 +1131,13 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 extensions={
                     "skipped_count": skipped_count,
                     "include_index_txt": options.include_index_txt,
+                    "release_feed": options.release_feed,
                     "base_path": base_path or "/",
                     "site_url": options.site_url or "",
                     "incremental": options.incremental,
                     "sidecars": [
                         *list(sidecar_routes),
+                        *(["/rss.xml"] if options.release_feed else []),
                         "semantic.json",
                         "structure.json",
                     ],
