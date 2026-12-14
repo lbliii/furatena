@@ -6,6 +6,37 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.4.0] — 2026-12-13
+
+**Upgrading a static site** — Rebuild with `fura export --fresh` to capture
+publication dates. Remove any staging step that adds `datePublished` to article
+metadata. To let Furatena publish the feed, add `--release-feed` and retire
+manual RSS generation and discovery links. Check your project prefix and
+existing subscriber IDs before deploying.
+
+### Added
+
+- A twice-daily GitHub Actions scan flags stalled, empty runs and removes confirmed orphans after two weeks. ([#491](https://github.com/lbliii/furatena/issues/491))
+- Administrators can review visual or YAML brand kits, lock team styling, and share approved writing guides and article templates with authors and authorized local MCP clients. ([#747](https://github.com/lbliii/furatena/issues/747))
+- Authors can use content profiles to generate Markdown outlines, check heading conventions in Studio and CI, and find sections by purpose in search. ([#748](https://github.com/lbliii/furatena/issues/748))
+- Dated documentation pages retain publication dates after freezing. Static sites can publish an RSS feed of public releases with `fura export --release-feed`. ([#752](https://github.com/lbliii/furatena/issues/752))
+- PDF exports now embed selected Brand Kit fonts, and authorized remote MCP clients can read approved guides and templates within their enterprise scope. ([#753](https://github.com/lbliii/furatena/issues/753))
+- The static artifact audit can report sections with published pages missing from documentation search using `--search-coverage`. ([#754](https://github.com/lbliii/furatena/issues/754))
+- The optional `--check-boost` artifact check flags boosted links to standalone HTML that lacks the requested page fragment. ([#755](https://github.com/lbliii/furatena/issues/755))
+
+### Changed
+
+- Lagoon uses Plume 0.2.0rc2 at build time and verifies that the toolbar controls render independently after splitting and editing. Sites need no Plume runtime dependency. ([#746](https://github.com/lbliii/furatena/issues/746), [#761](https://github.com/lbliii/furatena/issues/761))
+
+### Fixed
+
+- Public exports distinguish private page routes from ordinary words in generated prose, author status selectors, interface properties and public links to earlier editions of the same page. ([#234](https://github.com/lbliii/furatena/issues/234))
+- Freezing a historical edition preserves highlighted examples and language labels without embedding interactive copy buttons. ([#427](https://github.com/lbliii/furatena/issues/427))
+- Railway Git deployments now verify the deployed commit and the downloaded catalog against a build receipt. Private-image installations retain separate image and managed-content checks. ([#491](https://github.com/lbliii/furatena/issues/491))
+- Search now includes callout titles, even when a note or tip appears late in a section. ([#698](https://github.com/lbliii/furatena/issues/698))
+- Python API documentation preserves literal angle brackets in inline and indented code examples in HTML and downloadable Markdown. ([#744](https://github.com/lbliii/furatena/issues/744))
+
+
 ## [0.3.0] — 2026-12-13
 
 ### Changed

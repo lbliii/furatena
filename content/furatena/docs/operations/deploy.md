@@ -37,6 +37,65 @@ uv run fura freeze --workers 8
 uv run fura export
 ```
 
+## Keep release dates and subscribers
+
+For an existing release feed, add `--release-feed` to `fura export`. This
+writes `rss.xml` at the project root and advertises it in the HTML head. Leave
+the flag off for sites without a feed. For example, save this release as
+`releases/1.2.0.md` in the content directory.
+
+```markdown
+---
+title: Release 1.2.0
+description: Faster builds for large projects
+type: doc
+date: 2026-06-15
+---
+
+Incremental builds now reuse unchanged pages.
+```
+
+A valid calendar `date` becomes `datePublished` in the page's TechArticle
+metadata, even without a feed. Rebuild old frozen catalogs with `--fresh`
+to capture the dates. The feed includes dated public pages under `releases/`
+in the active edition. It uses midnight UTC and orders the newest days first.
+The item link includes the full origin. The item ID is the project-prefixed
+path, such as `/REPOSITORY/releases/1.2.0/`. Keep that path stable for subscribers.
+Changing `date` does not schedule publication or grant access to a draft.
+
+If a staging script already creates RSS or edits JSON-LD, remove those steps
+when adopting the flag. Check the staged feed and a release link before publishing.
+
+## Check navigation during a migration
+
+Run these optional checks on the directory you will actually upload, including
+any standalone HTML added after export. Set `FURA_BASE_PATH` to the project
+path, such as `/REPOSITORY`, or leave it empty at the domain root.
+
+```bash
+uv run python -m furatena.catalog.artifact_audit app/public \
+  --site-url "$FURA_BASE_URL" --base-path "$FURA_BASE_PATH" \
+  --search-coverage --check-boost
+```
+
+`--search-coverage` compares public catalog and search entries by node ID.
+It reports missing pages by section, excluding the homepage. A landing page
+can be absent by design. For a release or tutorial outside `docs/`, set
+`type: doc` on the individual page and rebuild. Check its visibility and
+edition if it is still absent. The report does not change search or fail the build.
+
+The guide shell uses boosted navigation to replace just `#page-root`.
+A standalone HTML page can open directly but appear empty after a click if
+it lacks that element. Use a full browser navigation at that boundary.
+
+```html
+<a href="/REPOSITORY/tags/1.2.0/" hx-boost="false">Version 1.2.0</a>
+```
+
+`--check-boost` fails on boosted links that select `#page-root` from a local
+HTML target without it. It checks the exported markup. Also click through to
+the standalone page and back with JavaScript enabled.
+
 ## URL rewrites
 
 Legacy deploy prefixes map to app routes via **`data/url_rewrites.yaml`**:

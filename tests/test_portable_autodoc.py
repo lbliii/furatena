@@ -228,3 +228,35 @@ def test_module_visibility_applies_to_entire_package_paths(tmp_path: Path) -> No
             for slug in public | private | special:
                 assert (f"/{slug}/" in index.body_md) == (slug in expected)
                 assert (f"/{slug}/" in index.body_html) == (slug in expected)
+
+
+def test_literal_angles_in_generated_examples(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    (tmp_path / "src/sample/cache.py").write_text(
+        '''"""Angle examples.
+
+Use `<sup>1</sup>` or `` <tag>`text`</tag> `` alongside <b>prose</b>.
+Keep `&lt;literal&gt;` literal.
+
+Diagnostic::
+
+    >42 | <h1>{{ user }}</h1>
+
+An unmatched ` leaves <script>inert()</script> as prose.
+"""'''
+    )
+    run_command(["--app-root", str(site), "export", "--fresh", "--base-path", "/manual"])
+    folder = site / "public/api/sample/cache"
+    md = (folder / "index.md").read_text()
+    html = (folder / "index.html").read_text()
+    for example in (
+        "<sup>1</sup>",
+        "<tag>`text`</tag>",
+        "&lt;literal&gt;",
+        ">42 | <h1>{{ user }}</h1>",
+    ):
+        assert example in md
+        assert any(example in code for code in _Article(html).code)
+    for raw in ("<b>prose</b>", "<script>inert()</script>"):
+        assert raw not in md and raw not in html
+    assert "<sup>1</sup>" not in html

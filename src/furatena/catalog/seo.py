@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from kida.template import Markup
 
+from furatena.catalog.freeze_documents import publication_date
 from furatena.catalog.preview_security import PreviewEnvironment
 
 if TYPE_CHECKING:
@@ -66,6 +67,8 @@ def json_ld_article(*, node: DocNode, page_url: str, site_name: str = "Furatena"
     description = (node.description or "").strip()
     if description:
         payload["description"] = description
+    if day := publication_date(node.meta.get("date")):
+        payload["datePublished"] = day
     if node.tags:
         payload["keywords"] = sorted(node.tags)
     return payload
