@@ -49,6 +49,25 @@ actions. `validate` returns target-scoped diagnostics. Fix validation errors bef
 requesting a lifecycle transition; do not use publication state to hide broken
 content.
 
+### Submit a saved revision for review
+
+If your operator has [configured Studio review](https://github.com/lbliii/furatena/blob/main/docs/STUDIO_REVIEW.md),
+save a Markdown page and select **Submit for review**. The receipt identifies
+a local rehearsal or links to a GitHub draft pull request. A public GitHub
+branch exposes its source immediately. Send unpublished work only to a private
+repository whose readers are authorized to see the source.
+
+Open **Share preview access**. Give the reviewer the **Protected preview**
+link and send the password separately. Sign in as `preview`. The reviewer
+can check the saved page body against the diff. Each new submission of a
+changed page updates the open pull request and invalidates the prior preview.
+
+Use **Check review status** to read the GitHub result in another tab without
+replacing your edits. An independent reviewer approves the current commit on
+GitHub. After merge, Studio verifies the saved text at the merge commit.
+Deployment still needs a separate check. If a lifecycle change below alters
+the file, submit the updated source for review before releasing it.
+
 ## 3. Preview the lifecycle change
 
 ```bash

@@ -1,10 +1,4 @@
-"""Review-only handoff for a saved Studio page.
-
-An ordinary page edit can be submitted before any publication approval. The
-submission opens or updates one local review for a single configured repository.
-It does not merge, publish, or contact GitHub or Railway. A later pilot can
-replace the transport; this module is the contract that pilot must keep.
-"""
+"""Review-only handoff of one saved Studio page. No merge or publication authority."""
 
 from __future__ import annotations
 
@@ -17,7 +11,7 @@ import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
 from threading import RLock
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from furatena.catalog.author_store import source_revision
 
@@ -88,6 +82,8 @@ class ReviewSubmission:
     source_revision: str
     source_text: str
     actor: str
+    repository_path: str = ""
+    public_eligible: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +103,8 @@ class ReviewRecord:
     submitters: tuple[tuple[str, str], ...]
     approvals: tuple[tuple[str, str], ...]
     invalidated_revisions: tuple[str, ...]
+    head_commit: str = ""
+    merge_commit: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +123,8 @@ class ReviewReceipt:
     merged: bool
     failure: str
     diagnostics: tuple[ReviewDiagnostic, ...]
+    head_commit: str = ""
+    merge_commit: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -138,6 +138,8 @@ class ReviewReceipt:
             "preview_token": self.preview_token,
             "review_required": self.review_required,
             "opened_remotely": self.opened_remotely,
+            "head_commit": self.head_commit,
+            "merge_commit": self.merge_commit,
             "state": self.state,
             "merged": self.merged,
             "failure": self.failure,
@@ -186,8 +188,19 @@ class ReviewTransport(Protocol):
     ) -> tuple[ReviewRecord, bool]: ...
 
 
+@runtime_checkable
+class RemoteReviewTransport(ReviewTransport, Protocol):
+    """A remote provider rechecks the PR before disclosing any preview."""
+
+    public_path: str
+
+    def observe(self, submission: ReviewSubmission) -> ReviewRecord: ...
+
+    def read_preview(self, number: int, revision: str, token: str) -> PreviewRead: ...
+
+
 class MemoryReviewTransport:
-    """In-process review store for local tests and the unpiloted Studio path.
+    """In-process review store for tests and local Studio sessions.
 
     Pull numbers are local. Nothing is sent to GitHub or Railway.
     """
@@ -359,10 +372,29 @@ class AuthorReviewService:
         self.target = target
         self.transport = transport if transport is not None else MemoryReviewTransport()
 
-    def submit(self, submission: ReviewSubmission) -> ReviewReceipt:
+    @property
+    def supports_status(self) -> bool:
+        return isinstance(self.transport, RemoteReviewTransport)
+
+    @property
+    def public_path(self) -> str:
+        return (
+            self.transport.public_path if isinstance(self.transport, RemoteReviewTransport) else ""
+        )
+
+    def submit(self, submission: ReviewSubmission, *, status_only: bool = False) -> ReviewReceipt:
         try:
             self._validate_submission(submission)
-            record = self.transport.upsert(submission)
+            if status_only:
+                if not isinstance(self.transport, RemoteReviewTransport):
+                    raise AuthorReviewError(
+                        "No remote review is configured for this Studio session.",
+                        rule_id="fura.studio_review.rejected",
+                        next_action="Use the local review receipt.",
+                    )
+                record = self.transport.observe(submission)
+            else:
+                record = self.transport.upsert(submission)
         except AuthorReviewError as error:
             return _failed_receipt(
                 submission,
@@ -371,7 +403,7 @@ class AuthorReviewService:
                 next_action=error.next_action,
                 failure=error.failure,
             )
-        return _receipt(record, preview_status="current")
+        return _receipt(record, preview_status="current" if record.state == "open" else "absent")
 
     def read_preview(self, pull_number: int, revision_hex: str, *, token: str) -> PreviewRead:
         if pull_number < 1:
@@ -379,6 +411,8 @@ class AuthorReviewService:
         requested = f"sha256:{revision_hex}"
         if not _REVISION_RE.fullmatch(requested):
             return PreviewRead("absent", pull_number, requested, "", "")
+        if isinstance(self.transport, RemoteReviewTransport):
+            return self.transport.read_preview(pull_number, requested, token)
         record = self.transport.get(pull_number)
         if record is None or record.state != "open":
             return PreviewRead("absent", pull_number, requested, "", "")
@@ -537,36 +571,40 @@ class AuthorReviewService:
 def author_review_from_environment(
     environ: Mapping[str, str] | None = None,
 ) -> AuthorReviewService | None:
-    """Build the local review service from explicit repository settings.
+    """Only the explicitly selected GitHub transport can use credentials."""
 
-    Unset settings leave the Studio control hidden. A token or a non-local
-    transport is refused so this process cannot call GitHub or Railway.
-    """
-
-    if environ is None:
-        repository = os.environ.get("FURA_STUDIO_REVIEW_REPOSITORY", "")
-        base_ref = os.environ.get("FURA_STUDIO_REVIEW_BASE", "")
-        transport_name = os.environ.get("FURA_STUDIO_REVIEW_TRANSPORT", "")
-        token = os.environ.get("FURA_STUDIO_REVIEW_TOKEN", "")
-    else:
-        repository = environ.get("FURA_STUDIO_REVIEW_REPOSITORY", "")
-        base_ref = environ.get("FURA_STUDIO_REVIEW_BASE", "")
-        transport_name = environ.get("FURA_STUDIO_REVIEW_TRANSPORT", "")
-        token = environ.get("FURA_STUDIO_REVIEW_TOKEN", "")
-    repository = repository.strip()
-    base_ref = base_ref.strip()
-    transport_name = transport_name.strip().lower()
-    if token.strip():
+    env = (
+        environ
+        if environ is not None
+        else {
+            "FURA_STUDIO_REVIEW_REPOSITORY": os.environ.get("FURA_STUDIO_REVIEW_REPOSITORY", ""),
+            "FURA_STUDIO_REVIEW_BASE": os.environ.get("FURA_STUDIO_REVIEW_BASE", ""),
+            "FURA_STUDIO_REVIEW_TRANSPORT": os.environ.get("FURA_STUDIO_REVIEW_TRANSPORT", ""),
+            "FURA_STUDIO_REVIEW_CHANGELOG": os.environ.get("FURA_STUDIO_REVIEW_CHANGELOG", ""),
+            "FURA_STUDIO_REVIEW_TOKEN": os.environ.get("FURA_STUDIO_REVIEW_TOKEN", ""),
+            "FURA_STUDIO_REVIEW_SECRET": os.environ.get("FURA_STUDIO_REVIEW_SECRET", ""),
+            "FURA_STUDIO_REVIEW_PUBLIC_PATH": os.environ.get("FURA_STUDIO_REVIEW_PUBLIC_PATH", ""),
+            "FURA_STUDIO_REVIEW_PREFIX": os.environ.get("FURA_STUDIO_REVIEW_PREFIX", ""),
+            "FURA_STUDIO_REVIEW_BASE_SHA": os.environ.get("FURA_STUDIO_REVIEW_BASE_SHA", ""),
+        }
+    )
+    repository = env.get("FURA_STUDIO_REVIEW_REPOSITORY", "").strip()
+    base_ref = env.get("FURA_STUDIO_REVIEW_BASE", "").strip()
+    transport_name = env.get("FURA_STUDIO_REVIEW_TRANSPORT", "").strip().lower()
+    if transport_name not in {"", "memory", "github"}:
         raise AuthorReviewConfigError(
-            "Unset FURA_STUDIO_REVIEW_TOKEN. This pilot keeps reviews local and does not call GitHub."
+            "Set FURA_STUDIO_REVIEW_TRANSPORT to memory or github for Studio review."
         )
-    if transport_name not in {"", "memory"}:
-        raise AuthorReviewConfigError(
-            "Set FURA_STUDIO_REVIEW_TRANSPORT to memory or unset it. "
-            "GitHub and Railway transports are not part of this pilot."
-        )
-    if not repository and not base_ref:
-        return None
+    if transport_name != "github":
+        if (
+            env.get("FURA_STUDIO_REVIEW_TOKEN", "").strip()
+            or env.get("FURA_STUDIO_REVIEW_SECRET", "").strip()
+        ):
+            raise AuthorReviewConfigError(
+                "Unset FURA_STUDIO_REVIEW_TOKEN and FURA_STUDIO_REVIEW_SECRET before using local Studio review."
+            )
+        if not repository and not base_ref:
+            return None
     if not repository or not base_ref:
         raise AuthorReviewConfigError(
             "Set both FURA_STUDIO_REVIEW_REPOSITORY (owner/name) and "
@@ -576,6 +614,10 @@ def author_review_from_environment(
         target = AuthorReviewTarget(repository, base_ref)
     except ValueError as error:
         raise AuthorReviewConfigError(str(error)) from error
+    if transport_name == "github":
+        from furatena.catalog.author_github import GitHubReviewTransport
+
+        return AuthorReviewService(target, GitHubReviewTransport(target, env))
     return AuthorReviewService(target, MemoryReviewTransport())
 
 
@@ -666,13 +708,17 @@ def _receipt(record: ReviewRecord, *, preview_status: str) -> ReviewReceipt:
         base_ref=record.base_ref,
         pull_number=record.pull_number,
         source_revision=record.head_revision,
-        preview_url=preview_url(record.pull_number, record.head_revision),
+        preview_url=preview_url(record.pull_number, record.head_revision)
+        if record.state == "open"
+        else "",
         preview_status=preview_status,
         preview_token=record.preview_token,
         review_required=True,
-        opened_remotely=False,
+        opened_remotely=record.opened_remotely,
+        head_commit=record.head_commit,
         state=record.state,
-        merged=False,
+        merge_commit=record.merge_commit,
+        merged=record.merged,
         failure="",
         diagnostics=(),
     )
@@ -766,4 +812,4 @@ def _base_ref(value: str) -> str:
 def _token_matches(provided: str, expected: str) -> bool:
     if not provided or not expected:
         return False
-    return secrets.compare_digest(provided, expected)
+    return provided.isascii() and secrets.compare_digest(provided, expected)

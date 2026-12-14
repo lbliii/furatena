@@ -1,30 +1,74 @@
-# Studio submit for review
+# Submit a Studio page for review
 
-A trusted Studio writer can submit one saved page for review before anyone approves a publication plan. For isolated customer drafts and durable approvals, see [team workspaces](TEAM_WORKSPACES.md). The Studio submission keeps a review-only record for one configured repository. It does not merge, publish, or contact GitHub or Railway.
+A trusted Studio writer can send **one saved Markdown page** to a draft GitHub pull request. The reviewer gets the commit and a protected preview of the saved page. A release operator can verify the merged file before selecting a deployment. Submitting, merging and deploying are separate actions.
 
-Set both of these to show **Submit for review** in Studio:
+## Choose the review transport
 
-- `FURA_STUDIO_REVIEW_REPOSITORY` as `owner/name`
-- `FURA_STUDIO_REVIEW_BASE` as the base branch, such as `main`
+Unset the review settings to hide the controls. For an in-process rehearsal set `FURA_STUDIO_REVIEW_REPOSITORY` and `FURA_STUDIO_REVIEW_BASE` only. Studio allocates local review numbers, keeps submissions in memory and never contacts GitHub. Its test approval gate rejects the writer and stale approvals. Local reviews disappear on restart.
 
-Leave `FURA_STUDIO_REVIEW_TRANSPORT` unset or set it to `memory`. The local transport assigns a pull number in this process and reuses that number when the same page is submitted again. Unset `FURA_STUDIO_REVIEW_TOKEN`. This pilot does not read a GitHub token and does not deploy a preview to Railway.
+For GitHub, use a trusted author instance and a checkout of the repository at the exact base revision. Keep this instance behind the author access boundary. A local author process can default to an administrator. Do not expose a development server on the public internet. Use a dedicated identity scoped to the configured repository. Inject both secrets through the server’s secret store, outside the repository.
 
-A contributor, publisher, or admin can submit a saved revision. A reader cannot. Studio disables **Submit for review** while you have unsaved changes. Save the page or undo your edits to enable the button. Browsers that support a leave-page prompt also warn before leaving an unsaved draft. When metadata changes require a full reload, Studio keeps an unsaved draft open and shows a warning. If a live update replaces the saved revision, copy your edits before reloading and reconcile them with the new source.
+| Setting | GitHub pilot |
+| --- | --- |
+| `FURA_STUDIO_REVIEW_TRANSPORT` | `github` |
+| `FURA_STUDIO_REVIEW_REPOSITORY` | One exact `owner/name` on GitHub.com |
+| `FURA_STUDIO_REVIEW_BASE` | Protected target branch, for example `main` |
+| `FURA_STUDIO_REVIEW_BASE_SHA` | Full 40-character commit of the clean base checkout before editing |
+| `FURA_STUDIO_REVIEW_PREFIX` | One repository-relative content directory, for example `content/guides` |
+| `FURA_STUDIO_REVIEW_TOKEN` | Server credential with repository metadata read access, contents and pull requests read/write |
+| `FURA_STUDIO_REVIEW_SECRET` | Independent random signing secret of at least 32 bytes. Keep it stable across restarts and workers. |
+| `FURA_STUDIO_REVIEW_CHANGELOG` | Optional. Set to `towncrier` for a generated `changelog.d/NUMBER.changed.md` alongside the page. |
+| `FURA_STUDIO_REVIEW_PUBLIC_PATH` | Leave unset for private repositories. For a public rehearsal, specify one exact approved Markdown path under the prefix. |
 
-Without JavaScript, the button submits the last saved revision and opens the receipt in a new tab. Save first to include your changes. The original tab keeps your unsaved text.
+**A draft PR on a public repository is public immediately.** This includes the branch, commit history, raw front matter and comments inside the source. The protected preview cannot hide the GitHub copy. Use a public path only for content already approved for public distribution. The saved source must explicitly set `visibility: public` and `draft: false`. Restricted metadata, a nonpublic catalog page or an unexpected repository visibility blocks submission. For a private repository, every person and integration with repository access must be cleared for the drafts under the prefix.
 
-`POST /docs/_author/studio/review` returns the local pull number, the source revision, and a protected preview URL. Retrying the same revision returns the same pull number and the same preview token. A later saved edit updates that same open review, rotates the preview token, and marks the previous revision's preview invalid. Closing a review makes the next submission allocate a new number.
+GitHub branch rules must require an independent reviewer and invalidate stale approvals on new commits. Keep the integration identity out of bypass lists. The adapter does not verify these settings, approve changes or merge on behalf of a writer. It uses [Git trees](https://docs.github.com/en/rest/git/trees), [commits](https://docs.github.com/en/rest/git/commits), [non-forced reference updates](https://docs.github.com/en/rest/git/refs) and [pull requests](https://docs.github.com/en/rest/pulls/pulls). It never pushes the local working tree. The operator owns the choice of checkout and base commit.
 
-`GET /docs/_review/{pull_number}/{revision_hex}` serves the rendered page for the current head only. Send the preview token as `Authorization: Bearer` or as Basic username `preview`. The token is not accepted in the query string. Share it outside the review. A missing or wrong token is rejected with no page body. A superseded revision responds that it is no longer current and does not include the old page. Responses are `private, no-store` and `noindex`.
+## Writer and reviewer
 
-GitHub review is required before merge. The writer cannot approve their own revision. An approval of a previous revision cannot authorize the current edit. A current approval from a different reviewer opens the merge gate and still does not publish the catalog or merge a pull request.
+1. Save the page in Studio. **Submit for review** sends the saved revision. Unsaved editor text stays local. Studio checks the contributor’s review capability and reads the path from the catalog.
+2. Follow the link to the draft PR. Review the diff for unexpected metadata or private notes. Use **Share preview access** to send the protected link and password separately. Keep credentials out of GitHub comments and logs. The reviewer needs network access to the trusted Studio host.
+3. Open **Protected preview** with username `preview` and the supplied password. The page shows the saved body and revision. The preview is a single page. A [full-site PR environment](GOVERNED_PR_PREVIEWS.md) requires its own controller and credentials.
+4. For a correction, save and submit again. Studio updates the same open PR. An unchanged retry reuses its commit. A new commit retires the previous preview password. Opening or reading a preview does not approve the change.
+5. Mark the PR ready and request an independent review on GitHub. After approval and the required checks, merge there. **Check review status** opens a read-only report for the saved revision without replacing unsaved edits. A merged result verifies the file at GitHub’s merge commit. It does not establish that the site is serving it.
 
-These diagnostics name the Studio review surface:
+### Repositories that require release notes
 
-- `fura.studio_review.rejected` means the submission or approval was refused. Save the page, submit that revision to the configured repository, or ask a different reviewer to approve the current preview.
-- `fura.studio_review.preview` means the saved page could not be rendered. Correct the source and submit the new revision.
+The optional Towncrier setting adds a short note based on the document filename. GitHub assigns the number only after opening the draft, so the first submit makes a second commit. Wait for the final head before reviewing checks. Further page edits retain the note. Studio refuses to overwrite a pre-existing fragment. To write a more specific release note, finish Studio edits first, then have the maintainer take over the branch. That independent edit ends automatic Studio updates and expires the protected page preview.
 
-The live GitHub pull request, required reviews on the remote branch, Railway preview environments, and publication after merge are later pilot work.
+### Failure recovery
+
+- A lost response can leave a branch or PR on GitHub. Retry the same saved revision. The adapter checks the managed branch, commit metadata and PR before making a change. If a PR still shows the previous commit after a branch update, Studio briefly retries reads.
+- A changed base stops new page edits. A retry can complete a missing generated fragment on an existing, authenticated draft with identical source after the base advances. A foreign branch edit, mismatched signature or wrong file blocks updates. Keep the local draft, reconcile with the repository owner and refresh the checkout and pin together. Do not force-push. A closed review with a retained head needs branch retirement before a new submission.
+- The signing secret authenticates managed commits and preview access. Replacing it invalidates earlier preview credentials and prevents updates based on old signatures. Resolve outstanding reviews before rotation when possible.
+- Preview reads require the matching open PR head, file revision and valid signed token. Closing or merging the PR ends access. Invalid credentials never trigger GitHub reads. A provider failure suppresses the preview.
+
+## Release operator
+
+Use the repository’s approved deployment process. A site configured for [managed public Git content](LIVE_OPERATIONS.md) can request the exact verified merge commit. The managed public fetcher cannot fetch a private draft repository with the Studio credential. For private source, publish through the team's separately authorized build pipeline.
+
+On a configured managed content service, check the active commit before refresh. Use `none` only for the first activation. Reuse the same operation key for a retry of the same request.
+
+```sh
+fura content status
+fura content refresh --expected-active-commit "$ACTIVE" --requested-commit "$MERGED" --idempotency-key "$OPERATION"
+fura content status
+```
+
+Wait for the serving process to load the selected generation. Verify the running revision, reader page, search result and agent text. If the selected build fails those checks, an authorized operator can return to the previous verified generation.
+
+```sh
+fura content rollback --reason "The deployed instructions failed the reader and agent check"
+fura content status
+```
+
+Verify the restored revision and the same reader and agent surfaces. Keep the rollback hold until the correction is reviewed. See the [publication workflow service](PUBLICATION_WORKFLOW_SERVICE.md) for plan-bound approvals and artifact promotion. This review transport does not grant those capabilities.
+
+## HTTP contract
+
+`POST /docs/_author/studio/review` accepts the existing CSRF-protected Studio form with slug and source revision. GitHub writes require `review_action=submit`. The status form uses `review_action=status`. Missing or unrecognized actions in GitHub mode only inspect. The local transport retains its original form behavior.
+
+`GET /docs/_review/{pull_number}/{revision_hex}` accepts the preview credential through Bearer authentication or Basic username `preview`. Tokens are excluded from URLs. Review receipts and current preview bodies use private, no-store caching. The preview also excludes indexing. The preview token is separate from the server credential.
 
 ## Concurrent source saves
 
