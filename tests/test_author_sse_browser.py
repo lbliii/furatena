@@ -650,7 +650,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-async def test_htmx4_preview_sse_signal_exposes_focus_regression(
+async def test_htmx4_preview_sse_preserves_focus_and_selection(
     browser: Browser,
     htmx4_author_server: tuple[str, Path],
 ) -> None:
@@ -697,8 +697,7 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
             """
         )
         _dirty_page(page_path, "Updated through the htmx 4 SSE extension.")
-        # Beta5 can replace the document while settling the invalidation. Count the
-        # real reload request in Playwright so the observation survives navigation.
+        # Count requests outside the page so a full navigation cannot reset the evidence.
         await _wait_for_request_count(reload_requests, timeout=20.0)
         await (
             page.locator("#page-root")
@@ -708,10 +707,10 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
         await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await asyncio.sleep(0.5)
         assert len(reload_requests) == 1
-        # Known beta5 blocker: the content reload succeeds but active focus is
-        # lost during v4 SSE processing. In repeated runs the control may also
-        # be removed before the manual reload fetch settles.
-        assert await page.evaluate("document.activeElement.id") != "htmx4-focus-probe"
+        probe = page.locator("#htmx4-focus-probe")
+        await expect(probe).to_be_focused()
+        await expect(probe).to_have_value("preserve-me")
+        assert await probe.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"
     finally:
         await context.close()
@@ -1510,11 +1509,20 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         await page.reload(wait_until="domcontentloaded")
         await _wait_for_request_count(streams, count=2)
         await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
+        # Reconnecting replays the edit already rendered by the fresh page.
+        # That signal must not replace the editor during the next keystroke.
+        await _wait_for_window_state(
+            page, "window.__furaAuthorLastInvalidation?.current?.slug === 'docs/page'"
+        )
+        assert await page.evaluate("window.__furaAuthorReloadCount || 0") == 0
         await source.fill("")
         async with page.expect_response(lambda r: r.request.method == "POST") as invalid:
             await page.get_by_role("button", name="Save source").click()
         validation = await invalid.value
         assert validation.request.headers["hx-request-type"] == "partial"
+        assert parse_qs(validation.request.post_data or "", keep_blank_values=True)["source"] == [
+            ""
+        ]
         assert validation.status == 422
         await (
             page.get_by_label("Save diagnostics")
@@ -1564,14 +1572,24 @@ async def test_studio_review_keeps_unsaved_edits(
     page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
     # Keep the editor open if the development server also offers a browser reload.
     page.on("dialog", lambda dialog: dialog.dismiss())
-    # Deliver the refresh from Save after the review receipt, even on a fast machine.
+    # Once the Save response is rendered, Studio skips same-revision events.
+    # Hold that response until the original editor has requested a refresh,
+    # then deliver the refresh after the review receipt.
+    refresh_started = asyncio.Event()
     release_refresh = asyncio.Event()
+
+    async def defer_save(route: Any) -> None:
+        response = await route.fetch()
+        await asyncio.wait_for(refresh_started.wait(), timeout=10)
+        await route.fulfill(response=response)
 
     async def defer_refresh(route: Any) -> None:
         if route.request.headers.get("hx-docs-author-reload"):
+            refresh_started.set()
             await release_refresh.wait()
         await route.continue_()
 
+    await page.route("**/_author/studio/save", defer_save)
     await page.route("**/docs/_author/studio?**", defer_refresh)
     try:
         await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
@@ -1909,3 +1927,69 @@ async def test_approved_kit_reaches_lagoon_and_landing_controls(
             await expect(action).to_have_css("outline-color", ink)
     finally:
         await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_author_tabs_follow_code_undo_and_redo(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context()
+    try:
+        tabs = [await context.new_page() for _ in range(2)]
+        for tab in tabs:
+            await tab.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+            await _wait_for_window_state(tab, "window.__furaAuthorReloadMode === 'sse'")
+        for name in ("first", "other", "first", "other"):
+            page_path.write_text(
+                f"---\ntitle: Page\n---\n# Page\n\n## Example\n\n```python\n{name}()\n```\n"
+            )
+            for tab in tabs:
+                await expect(tab.locator("#page-root pre code")).to_contain_text(
+                    name, timeout=10000
+                )
+                await expect(tab.locator("#toc-panel")).to_have_count(1)
+                await expect(tab.locator("#fura-author-sse")).to_have_count(1)
+                await expect(tab.locator("#fura-author-chrome")).to_have_count(1)
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_edit_while_preview_response_is_in_flight(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context()
+    tab = await context.new_page()
+    captured = asyncio.Event()
+    release = asyncio.Event()
+
+    async def hold_first_preview(route: Any) -> None:
+        if not route.request.headers.get("x-fura-author-revision") or captured.is_set():
+            await route.continue_()
+            return
+        response = await route.fetch()
+        captured.set()
+        await release.wait()
+        await route.fulfill(response=response)
+
+    try:
+        await tab.route("**/docs/page/", hold_first_preview)
+        await tab.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+        await _wait_for_window_state(tab, "window.__furaAuthorReloadMode === 'sse'")
+        _dirty_page(page_path, "First version.")
+        await asyncio.wait_for(captured.wait(), timeout=10)
+        _dirty_page(page_path, "Final version.")
+        await _wait_for_window_state(tab, "window.__furaAuthorReloadCount >= 2", timeout=10)
+        release.set()
+        await expect(tab.locator("#page-root")).to_contain_text("Final version.", timeout=10000)
+        await expect(tab.locator("#page-root")).not_to_contain_text("First version.")
+        await expect(tab.locator("#fura-author-sse")).to_have_count(1)
+    finally:
+        release.set()
+        await context.close()

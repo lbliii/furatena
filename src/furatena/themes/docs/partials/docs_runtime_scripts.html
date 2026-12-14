@@ -842,6 +842,19 @@
           }
         }
       }
+      var marker = authorMarker();
+      var nextMarker = template.content.querySelector("#fura-author-sse");
+      if (marker && nextMarker) {
+        // Preserve the live connection when replacing its surrounding root.
+        marker.dataset.furaRevision = nextMarker.dataset.furaRevision || "";
+        nextMarker.remove();
+      }
+      var title = template.content.querySelector("title");
+      if (title) document.title = title.textContent;
+      template.content.querySelectorAll('meta[id], link[id], script[type="application/ld+json"][id]').forEach(function (item) {
+        var previous = document.head.querySelector("#" + CSS.escape(item.id));
+        if (previous) previous.replaceWith(item);
+      });
       var root = replaceFragmentById(template.content, "page-root");
       var fallback = root ? null : document.getElementById("page-root");
       ["toc-panel", "docs-sidebar"].forEach(function (id) {
@@ -851,6 +864,9 @@
         }
       });
       if (fallback) {
+        if (marker && !nextMarker && fallback.contains(marker)) {
+          template.content.prepend(marker);
+        }
         fallback.replaceChildren(template.content);
         root = fallback;
       }
@@ -858,15 +874,23 @@
       if (root && window.htmx && typeof htmx.process === "function") {
         htmx.process(root);
       }
+      // The existing marker has already been processed by htmx.
+      if (root && marker && nextMarker) root.prepend(marker);
     }
 
     function reloadCurrentPage(forceFullReload) {
-      if (state.reloading) return;
+      if (state.reloading) {
+        state.pending = true;
+        return;
+      }
       if (!window.fetch) {
         if (forceFullReload) requestHardReload();
         return;
       }
       state.reloading = true;
+      var slug = currentSlug();
+      var location = window.location.pathname + window.location.search;
+      var generation = state.requested;
       var snapshot = {
         focus: focusSnapshot(),
         scrollX: window.scrollX,
@@ -877,20 +901,32 @@
         if (finished) return;
         finished = true;
         state.reloading = false;
+        if (state.pending) {
+          state.pending = false;
+          if (state.requestedSlug === currentSlug()) reloadCurrentPage(state.forceFullReload);
+          return;
+        }
         window.setTimeout(function () {
+          if (slug !== currentSlug() || location !== window.location.pathname + window.location.search) return;
           restoreViewport(snapshot);
           if (forceFullReload) requestHardReload();
         }, 0);
       }
-      fetch(window.location.pathname + window.location.search, {
+      fetch(location, {
+        cache: "no-store",
         headers: {
           "Accept": "text/html",
           "HX-Request": "true",
           "HX-Docs-Author-Reload": "1",
+          "X-Fura-Author-Revision": generation || "current",
         },
       })
         .then(function (response) {
           window.__furaAuthorLastReloadStatus = response.status;
+          if (!response.ok || response.redirected) {
+            if (slug === currentSlug() && !state.pending) requestHardReload();
+            return "";
+          }
           return response.text();
         })
         .then(function (html) {
@@ -899,9 +935,17 @@
           window.__furaAuthorLastReloadHtmlSample = html.slice(0, 300);
           return html;
         })
-        .then(function (html) { applyAuthorReloadHtml(html, forceFullReload); })
+        .then(function (html) {
+          if (state.pending || slug !== currentSlug() ||
+              location !== window.location.pathname + window.location.search) return;
+          applyAuthorReloadHtml(html, forceFullReload);
+          if (html) {
+            state.applied = generation;
+            state.appliedSlug = slug;
+          }
+        })
         .catch(function () {
-          if (forceFullReload) requestHardReload();
+          if (slug === currentSlug()) startPollingFallback();
         })
         .finally(finishReload);
     }
@@ -909,9 +953,21 @@
     function applyAuthorInvalidation(payload) {
       window.__furaAuthorLastInvalidation = payload || null;
       if (payload && payload.current && payload.current.dirty) {
+        // Studio owns its stream without an htmx marker. Its workspace carries
+        // the same catalog revision as the preview rendered inside it.
+        var marker = authorMarker() || document.getElementById("author-studio-workspace");
+        var slug = currentSlug();
+        if (payload.current.slug && payload.current.slug !== slug) return;
+        if (payload.generation && (
+            (state.appliedSlug === slug && state.applied === payload.generation) ||
+            (marker && marker.dataset.furaRevision === payload.generation) ||
+            (state.reloading && state.requestedSlug === slug && state.requested === payload.generation))) return;
+        state.requestedSlug = slug;
+        state.requested = payload.generation;
         window.__furaAuthorReloadCount = (window.__furaAuthorReloadCount || 0) + 1;
         window.__furaAuthorLastReloadHints = payload.current.target_hints || payload.current.hints || [];
         var forceFullReload = Boolean(payload.current.reload);
+        state.forceFullReload = forceFullReload;
         window.__furaAuthorLastReloadKind = forceFullReload ? "full" : "partial";
         reloadCurrentPage(forceFullReload);
       }
@@ -920,7 +976,7 @@
     function pollAuthorStale() {
       var slug = currentSlug();
       if (!slug) return;
-      fetch("/docs/_author/stale?slug=" + encodeURIComponent(slug), {
+      fetch("/docs/_author/stale?slug=" + encodeURIComponent(slug) + "&watch=1", {
         headers: { "Accept": "application/json" },
       })
         .then(function (response) { return response.json(); })

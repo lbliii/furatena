@@ -464,6 +464,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         inventories_path=docs_config.inventories_path,
         catalog_identity=docs_config.identity.to_meta(),
         profiles=docs_config.profiles,
+        i18n_config=docs_config.i18n,
         autodoc_config=options.autodoc_config,
         autodoc=options.autodoc,
         workers=worker_count,

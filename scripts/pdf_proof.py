@@ -307,10 +307,16 @@ def _print_state(page: Any) -> dict[str, Any]:
     )
 
 
+class _ProofServer(ThreadingHTTPServer):
+    # Chromium opens parallel connections for local styles and fonts. A small
+    # listen queue can reset those requests and leave the print partly unstyled.
+    request_queue_size = socket.SOMAXCONN
+
+
 @contextlib.contextmanager
 def _site_server(root: Path) -> Iterator[str]:
     handler = functools.partial(SimpleHTTPRequestHandler, directory=str(root))
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+    with _ProofServer(("127.0.0.1", 0), handler) as server:
         server.daemon_threads = True
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

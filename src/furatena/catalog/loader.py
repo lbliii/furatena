@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Event, Lock
 from typing import TYPE_CHECKING, Any, cast
+from uuid import uuid4
 
 if TYPE_CHECKING:
     from patitas.nodes import Document
@@ -60,6 +61,7 @@ from furatena.catalog.versions import (
 from furatena.catalog.workers import resolve_workers
 
 _FULL_AUTHOR_RELOAD_HINTS = ("page-root", "toc-panel", "head-meta", "docs-sidebar")
+_DEPENDENCY_DIRECTIVES = frozenset({"include", "literalinclude", "related", "child-cards"})
 _REMOTE_PRESENTATION_CACHE_ENTRIES = 256
 _REMOTE_PRESENTATION_CACHE_BYTES = 64 * 1024 * 1024
 
@@ -321,6 +323,9 @@ class DocCatalog:
         self._cached_autodoc_nodes = cached_autodoc_nodes
         self._ast_documents: dict[str, Document] = {}
         self._body_by_slug: dict[str, str] = {}
+        # Independent of the legacy one-shot hints. A tab can reconnect after
+        # another reader has acknowledged the same publication.
+        self._author_updates: dict[str, tuple[str, tuple[str, ...]]] = {}
         self._last_invalidations: dict[str, tuple[str, ...]] = {}
         self._last_invalidation_regions: dict[str, frozenset[str]] = {}
         self._workers = resolve_workers(workers)
@@ -402,6 +407,9 @@ class DocCatalog:
             return False
 
         clear_directive_cache()
+        previous_nodes = self._nodes_by_slug.copy()
+        updates = self._author_updates.copy()
+        previous_backlinks = self._backlinks
         full_reload_threshold = max(1, len(current) // 2)
         if len(dirty_paths) > full_reload_threshold:
             dirty_slugs = self._slugs_for_paths(dirty_paths)
@@ -414,6 +422,27 @@ class DocCatalog:
                     )
         else:
             self._reindex_paths(dirty_paths, previous_pages=previous_pages)
+
+        # A link removal changes the old target's footer as well as the new
+        # target's. Re-rendered include parents may have unchanged source.
+        revision = uuid4().hex
+        for slug in previous_nodes.keys() - self._nodes_by_slug.keys():
+            updates.pop(slug, None)
+        for slug, node in self._nodes_by_slug.items():
+            old = previous_nodes.get(slug)
+            if old is None:
+                updates[slug] = (revision, _FULL_AUTHOR_RELOAD_HINTS)
+                continue
+            changed_view = old.body_html != node.body_html or previous_backlinks.get(
+                _normalize_url(old.url)
+            ) != self._backlinks.get(_normalize_url(node.url))
+            if changed_view:
+                regions = self.invalidation_regions_for(slug) | {"body"}
+                self._last_invalidation_regions[slug] = regions
+                self._last_invalidations[slug] = htmx_swap_hints(regions)
+            if changed_view or old.body_md != node.body_md or old.meta != node.meta:
+                updates[slug] = (revision, self.invalidation_hints(slug) or ("page-root",))
+        self._author_updates = updates
         return True
 
     def _slugs_for_paths(self, paths: set[Path]) -> tuple[str, ...]:
@@ -604,8 +633,6 @@ class DocCatalog:
         self,
         page: dict[str, Any],
         *,
-        old_document: object | None = None,
-        old_body: str | None = None,
         renderer: DocsRenderer | None = None,
         md_backlinks: dict[str, list[dict[str, str]]] | None = None,
     ) -> DocNode:
@@ -624,14 +651,6 @@ class DocCatalog:
             url=page["url"],
             slug=slug,
         )
-
-        parsed_document = None
-        if old_document is not None and old_body is not None and old_body != body:
-            parsed_document, _content_ir = adapter.parse_incremental(
-                body,
-                old_document,
-                previous_body=old_body,
-            )
 
         if md_backlinks is None:
             md_backlinks = self._compute_md_backlinks()
@@ -672,7 +691,6 @@ class DocCatalog:
             render_markdown=render_markdown,
             get_backlinks=lambda url: md_backlinks.get(_normalize_url(url), []),
             content_root=self.content_root,
-            document=parsed_document,
             mount=self.mount,
         )
         document = adapted.native_document
@@ -802,52 +820,62 @@ class DocCatalog:
                 graph_dirty = True
         generated = self._prepare_autodoc()
         graph_dirty = graph_dirty or bool(generated)
-        # Navigation blocks also depend on other pages' titles, URLs and links.
-        dirty_paths = dirty_paths.union(
-            page["path"]
-            for page in self._raw_pages
-            if "{related}" in page["body"] or "{child-cards}" in page["body"]
-        )
-        md_backlinks = self._compute_md_backlinks()
-        indexed_paths = {page["path"] for page in self._raw_pages}
-        for path in sorted(dirty_paths):
-            if path not in indexed_paths:
-                for page in previous_pages:
-                    if page["path"] == path:
-                        slug = page["slug"]
-                        self._unregister_slug(slug)
-                        self._ast_documents.pop(slug, None)
-                        self._body_by_slug.pop(slug, None)
-                        self._last_invalidations.pop(slug, None)
-                        self._last_invalidation_regions.pop(slug, None)
-                        graph_dirty = True
-                continue
-            for page in self._raw_pages:
-                if page["path"] != path:
-                    continue
+        current = {page["path"]: page for page in self._raw_pages}
+        for page in previous_pages:
+            if page["path"] in dirty_paths and (
+                page["path"] not in current or current[page["path"]]["slug"] != page["slug"]
+            ):
                 slug = page["slug"]
-                old_node = self._nodes_by_slug.get(slug)
-                old_document = self._ast_documents.get(slug)
-                old_body = self._body_by_slug.get(slug)
                 self._unregister_slug(slug)
-                node = self._page_to_node(
-                    page, old_document=old_document, old_body=old_body, md_backlinks=md_backlinks
-                )
-                new_document = self._ast_documents.get(slug)
-                content_format = str(page.get("content_format") or "patitas-markdown")
-                adapter = get_content_adapter(content_format, renderer=self._renderer)
-                regions = frozenset(adapter.invalidation_regions(old_document, new_document))
-                regions |= metadata_invalidation_regions(old_node, node)
-                self._last_invalidation_regions[slug] = regions
-                self._last_invalidations[slug] = htmx_swap_hints(regions)
-                if (
-                    needs_graph_rebuild(regions)
-                    or not old_node
-                    or old_node.content_ir != node.content_ir
-                ):
-                    graph_dirty = True
-                self._register_node(node)
-                self._html_cache.pop(node.node_id, None)
+                self._ast_documents.pop(slug, None)
+                self._body_by_slug.pop(slug, None)
+                self.clear_invalidation_hints(slug)
+                graph_dirty = True
+
+        # Include chains can cross nested directives and depend on files that
+        # were just deleted. Re-evaluate dependency readers against the fresh
+        # source set, sharing one computed backlink table for the whole batch.
+        md_backlinks = self._compute_md_backlinks()
+        for page in self._raw_pages:
+            slug = page["slug"]
+            old_node = self._nodes_by_slug.get(slug)
+            dirty = page["path"] in dirty_paths
+            if not dirty:
+                ir = old_node.content_ir if old_node else None
+                if ir is None or not any(d.name in _DEPENDENCY_DIRECTIVES for d in ir.directives):
+                    continue
+            old_document = self._ast_documents.get(slug)
+            node = self._page_to_node(page, md_backlinks=md_backlinks)
+            if not dirty and old_node and node.body_html == old_node.body_html:
+                continue
+            self._unregister_slug(slug)
+            self._register_node(node)
+            self._html_cache.pop(node.node_id, None)
+            if not dirty:
+                continue
+            new_document = self._ast_documents.get(slug)
+            adapter = get_content_adapter(node.content_format, renderer=self._renderer)
+            regions = frozenset(adapter.invalidation_regions(old_document, new_document))
+            regions |= metadata_invalidation_regions(old_node, node)
+            if old_node is None or old_node.body_md != node.body_md:
+                # Fences store source offsets. Same-width edits can leave every
+                # AST field unchanged while replacing the rendered code.
+                regions |= {"body", "content_ir"}
+            if (
+                old_node
+                and old_node.content_ir
+                and node.content_ir
+                and old_node.content_ir.links != node.content_ir.links
+            ):
+                regions |= {"graph"}
+            self._last_invalidation_regions[slug] = regions
+            self._last_invalidations[slug] = htmx_swap_hints(regions)
+            if (
+                needs_graph_rebuild(regions)
+                or not old_node
+                or old_node.content_ir != node.content_ir
+            ):
+                graph_dirty = True
         for node in generated:
             self._register_node(node)
         if graph_dirty:
@@ -1431,6 +1459,7 @@ class DocCatalog:
         catalog._slug_to_url = {}
         catalog._renderer = DocsRenderer(rewrite_table)
         catalog._ast_documents = {}
+        catalog._author_updates = {}
         catalog._last_invalidations = {}
         catalog._last_invalidation_regions = {}
         catalog.i18n_config = DocsI18nConfig()
@@ -1636,6 +1665,7 @@ class DocCatalog:
         catalog._renderer = DocsRenderer(rewrite_table)
         catalog._ast_documents = {}
         catalog._body_by_slug = {}
+        catalog._author_updates = {}
         catalog._last_invalidations = {}
         catalog._last_invalidation_regions = {}
         catalog.i18n_config = DocsI18nConfig()
