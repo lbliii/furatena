@@ -15,7 +15,7 @@ package. Keep the publisher separate from the libraries you document so their
 dependency ranges can evolve independently.
 
 ```sh
-pip install furatena==0.4.0
+pip install furatena==0.5.0
 fura init manual --name "Release guide"
 cd manual
 printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
@@ -31,6 +31,12 @@ is gone. Run `fura serve` to browse the guide locally.
 Replace the example URL before publishing. For a site under `/manual`, pass
 both `--base-path /manual` and `--base-url https://example.org/manual`.
 Keep the previous export for rollback.
+
+## Keep an existing site up to date
+
+Sites keep their exact Furatena pin until the owner chooses to update.
+The [upgrade guide](content/furatena/docs/get-started/upgrades.md)
+covers one-time upgrades, scheduled pull requests with previews and managed rollouts.
 
 ## Develop from a checkout
 

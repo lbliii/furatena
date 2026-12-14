@@ -6,6 +6,62 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.5.0] — 2026-12-14
+
+**Update an existing site** — From the site repository, run the new CLI independently of the version your site uses.
+
+```bash
+uvx --isolated --refresh --python 3.14t --from furatena==0.5.0 fura upgrade --enable
+```
+
+Commit and push the generated files. Allow GitHub Actions to create pull requests. Updates include light and dark previews and require review unless you configure a merge token for compatible patches. Enabling updates leaves your current version in place. To install this release locally, replace `--enable` with `--apply --to 0.5.0`, then redeploy. Check custom presentation packs for compatibility with 0.5.0.
+
+See the [upgrade guide](https://github.com/lbliii/furatena/blob/v0.5.0/content/furatena/docs/get-started/upgrades.md) for automatic patches, local scheduling and managed rollbacks.
+
+### Added
+
+- Export public Markdown pages as editable Portable Markdown files with the experimental `fura pmd` command and a PMD-capable Patitas build. ([#37](https://github.com/lbliii/furatena/issues/37))
+- Existing sites can opt into Furatena update pull requests with light and dark previews, rebuild locally, or verify managed updates with rollback. ([#142](https://github.com/lbliii/furatena/issues/142))
+- Shared links now include Open Graph and X preview images that use the selected theme’s colors, local fonts and branding. Brand Kit administrators can preview five backgrounds or upload a custom card. New sites use a solid background by default. Page artwork takes priority. The static audit flags broken previews. ([#749](https://github.com/lbliii/furatena/issues/749))
+- Choose search, library, product or platform homepages in the docs and vanilla layouts and discover the available components with `fura theme list --json`. ([#758](https://github.com/lbliii/furatena/issues/758))
+- Studio can now open and update a draft pull request for a saved Markdown page, protect previews by revision, and verify the merged source on GitHub. ([#764](https://github.com/lbliii/furatena/issues/764))
+- Brand kits can customize error pages, empty searches and archive notices with copy, links and illustrations. Missing pages show search results and connected public pages. Static sites can also recover links to indexed headings. ([#773](https://github.com/lbliii/furatena/issues/773))
+- Presentation packs can describe bundled, optional and required artwork. Inspect preparation guidance in the CLI and preview replacement images in Brand Kit before approval. ([#775](https://github.com/lbliii/furatena/issues/775))
+- Brand Kit now lets you choose a solid button fill per color mode while keeping links legible. The editor previews the automatic label color and button outline. ([#776](https://github.com/lbliii/furatena/issues/776))
+
+### Changed
+
+- Local author previews wake waiting browsers sooner after edits to open pages while retaining regular checks for the rest of the catalog. ([#364](https://github.com/lbliii/furatena/issues/364))
+- Static exports now stop before replacing the previous site when public documents have broken link previews. Sites that modify an export can run the same checks on the final directory before upload. New sites created with the official GitHub install retain its exact revision in CI. Generated layouts include preview metadata, and a section that shares the hosting path keeps its own URL. ([#749](https://github.com/lbliii/furatena/issues/749))
+- Lagoon now brings site navigation and reading tools to downstream documentation and API pages, and the theme showcase explains how four projects customize them.
+  New projects start with a neutral book icon and no publisher tagline or sample selling points. A partial homepage panel displays only the details supplied by the site.
+  The stock shell uses local fonts and stops requesting Google Fonts or adding its origins to the site policy. ([#771](https://github.com/lbliii/furatena/issues/771))
+- The deployment guides explain how to publish on GitHub Pages, operate protected Railway previews and distinguish self-managed sites from planned managed hosting. ([#779](https://github.com/lbliii/furatena/issues/779))
+- Code examples now distinguish YAML keys from values and adapt syntax colors to the active theme in light and dark modes. ([#783](https://github.com/lbliii/furatena/issues/783))
+
+### Fixed
+
+- Documentation pages now keep the AI agent notice out of view and its links out of the tab order even when browsers block inline styles. ([#305](https://github.com/lbliii/furatena/issues/305))
+- Live previews now follow repeated edits across tabs, preserve editor focus and refresh nested includes and backlinks, while frozen catalogs retain configured languages and alternate links. ([#364](https://github.com/lbliii/furatena/issues/364))
+- Static search now loads its index and displays matching pages when exporting the vanilla layout without a skin. ([#763](https://github.com/lbliii/furatena/issues/763))
+- The preview check now flags missing Railway environments for repository owners and manual configuration requests, and verifies cleanup before reporting removal. ([#770](https://github.com/lbliii/furatena/issues/770))
+- Lagoon keeps search centered as it opens, removes the breadcrumb shadow and responds to the first light or dark mode click after navigation. Furatena keeps design previews and brand downloads out of public navigation. ([#771](https://github.com/lbliii/furatena/issues/771))
+- Static exports now include a branded 404.html with a noindex directive and recovery links rooted at the site prefix. ([#773](https://github.com/lbliii/furatena/issues/773))
+- Brand Kit now carries the approved site identity, fonts and colors into Lagoon and frozen navigation. The editor shows image sizes, fallbacks and separate button contrast. ([#774](https://github.com/lbliii/furatena/issues/774))
+- The Lagoon reader sidebar uses the configured site tagline when available and omits the label when it is blank. ([#778](https://github.com/lbliii/furatena/issues/778))
+- The preview check distinguishes a missing Railway PR environment from application failures. The review comment identifies the expected environment and how to verify GitHub access.\n ([#779](https://github.com/lbliii/furatena/issues/779))
+- Static pages now show native lazy images when a reader reveals them, even without a script. ([#782](https://github.com/lbliii/furatena/issues/782))
+- Flat code blocks now stay flat across layouts. Lagoon preserves distinct syntax colors and lets theme packs customize code colors. The Vanilla error page uses its native search button without requiring a separate theme. ([#783](https://github.com/lbliii/furatena/issues/783))
+- Search dialogs, inline code and table hover states now follow the active Lagoon palette. ([#784](https://github.com/lbliii/furatena/issues/784))
+- Desktop readers can open sibling sections from the sidebar and browse generated API modules. Reading tools stay icon-only and show tooltips on hover and keyboard focus.
+  Mobile navigation uses the site mark and wraps long section names without covering adjacent links. ([#785](https://github.com/lbliii/furatena/issues/785))
+- Mermaid flowcharts on live sites now show distinct nodes and arrows when the browser blocks inline styles. ([#794](https://github.com/lbliii/furatena/issues/794))
+
+### Security
+
+- Railway pull-request previews now refuse to serve documentation until the trusted workflow supplies the review identity and authentication token. Newly generated `governed-preview` starters enforce the same protection from the first boot. ([#779](https://github.com/lbliii/furatena/issues/779))
+
+
 ## [0.4.0] — 2026-12-13
 
 **Upgrading a static site** — Rebuild with `fura export --fresh` to capture

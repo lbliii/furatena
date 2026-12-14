@@ -97,6 +97,7 @@ exit codes in both terminal and JSON modes.
 ## Current JSON commands
 
 - `fura init --json`
+- `fura upgrade --json`
 - `fura serve --json`
 - `fura stop --json`
 - `fura check --json`
@@ -145,6 +146,28 @@ local installs use the package version. Static export checks link previews
 automatically before replacing the previous output. If deployment modifies
 the files, run `python -m furatena.catalog.preview_audit OUTPUT --site-url URL`
 on the staged directory before upload.
+
+### Site upgrades
+
+`fura upgrade --json` is a read-only check against the PyPI release index.
+`--to X.Y.Z` plans an explicit target without discovery. A plan reports
+`current`, `policy`, `runner` and `action` (pinned, current, review or automatic).
+An available update adds `target`, `change`, `requires_explicit_target` and
+`overrides`. A successful rebuild adds `applied: true`. Only `--apply` authorizes
+manual application. Require an explicit target for custom presentation files,
+a major boundary or a pre-1.0 minor boundary.
+
+`--enable [automatic|review|pinned]` configures an existing site offline and
+returns `files` for the operator to commit. `--disable` selects pinned. The
+default for new sites is pinned unless `fura init --updates` opts in.
+`--scheduled` runs local policy only, and `--prepare-pr` builds proposals
+including review-only updates in a disposable GitHub checkout. Pinned and
+mismatched runners are successful no-ops. Project and upgrade failures
+return a configuration diagnostic. No command changes remote repository
+settings. See [site updates](../content/furatena/docs/get-started/upgrades.md)
+for the provider contract and rollback.
+
+### Documentation inventory
 
 `fura docs-inventory --json` derives public CLI commands, routes, config fields,
 MCP tools/resources, sidecars, diagnostic rule ids, and deployment profiles from
