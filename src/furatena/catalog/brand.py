@@ -461,7 +461,7 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
     )
     inherit = data.get("inherit_theme", False)
     if type(inherit) is not bool:
-        raise ValueError("Set inherit_theme to true or false.")
+        raise ValueError("Set inherit_theme to true or false in the brand kit.")
     if inherit and "governance" in data:
         raise ValueError("Use the approved brand palette and fonts for a governed kit.")
     identity = mapping(data.get("identity"), "identity", "name logo dark_logo favicon show_credit")
