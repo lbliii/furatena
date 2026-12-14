@@ -53,6 +53,9 @@
         {% elif author_studio.review.supports_status %}
         <span>Private GitHub repository · {{ author_studio.review.repository }}</span><br>
         {% end %}
+        {% if author_studio.review.missing_navigation %}
+        <small data-review-navigation="unlisted">This page is missing from navigation. Ask a maintainer to add it after your final Studio edit.</small><br>
+        {% end %}
         <small id="studio-review-hint" role="status">Review uses the saved revision.</small>
         <noscript>Save changes first. Review opens in a new tab.</noscript>
       </form>

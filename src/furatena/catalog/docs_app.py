@@ -108,7 +108,7 @@ from furatena.catalog.i18n import (
 )
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.incremental import is_partial_reload
-from furatena.catalog.lifecycle import visibility_state
+from furatena.catalog.lifecycle import is_public_node, visibility_state
 from furatena.catalog.links import boost_internal_links, shell_link_attrs
 from furatena.catalog.observability import OperationalEventEmitter
 from furatena.catalog.preview_grant_runtime import PreviewGrantRuntime
@@ -1709,6 +1709,15 @@ class DocsApp:
                     "review": {
                         "available": review_available,
                         "public_source": bool(public_review_path),
+                        "missing_navigation": bool(
+                            review_available
+                            and self.author_review
+                            and self.author_review.supports_status
+                            and not self.config.catalog.append_unlisted
+                            and node is not None
+                            and is_public_node(node)
+                            and not _navigation_includes(self.catalog.nav_tree(), node.url)
+                        ),
                         "submit_url": "/docs/_author/studio/review",
                         "supports_status": bool(
                             self.author_review and self.author_review.supports_status
@@ -2329,6 +2338,13 @@ def _draft_source_text(source_text: str, *, slug: str, title: str | None = None)
     )
     front = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True).strip()
     return f"---\n{front}\n---\n\n{body.lstrip()}"
+
+
+def _navigation_includes(items: list[dict[str, Any]], url: str) -> bool:
+    return any(
+        item.get("href") == url or _navigation_includes(item.get("children") or [], url)
+        for item in items
+    )
 
 
 def _source_heading_regions(source_text: str) -> list[dict[str, object]]:

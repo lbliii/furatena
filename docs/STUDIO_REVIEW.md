@@ -36,6 +36,12 @@ GitHub branch rules must require an independent reviewer and invalidate stale ap
 
 The optional Towncrier setting adds a short note based on the document filename. GitHub assigns the number only after opening the draft, so the first submit makes a second commit. Wait for the final head before reviewing checks. Further page edits retain the note. Studio refuses to overwrite a pre-existing fragment. To write a more specific release note, finish Studio edits first, then have the maintainer take over the branch. That independent edit ends automatic Studio updates and expires the protected page preview.
 
+### New pages and navigation
+
+When the catalog excludes unlisted pages, Studio warns if a public page is missing from the local navigation tree. A writer can still submit the draft. Studio never edits site configuration. In this repository, each docs page needs exactly one journey in `app/docs.yaml`. Check for a section that already covers the page before adding a specific entry.
+
+Finish the page and review its protected preview first. A maintainer can then add the navigation entry on the draft branch and run `uv run pytest tests/test_docs_journeys.py`. This handoff retires Studio preview credentials and stops Studio updates and status verification. Review the final diff on GitHub, request approval on that head and verify the merged page through the release pipeline.
+
 ### Failure recovery
 
 - A lost response can leave a branch or PR on GitHub. Retry the same saved revision. The adapter checks the managed branch, commit metadata and PR before making a change. If a PR still shows the previous commit after a branch update, Studio briefly retries reads.

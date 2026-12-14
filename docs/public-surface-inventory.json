@@ -378,7 +378,7 @@
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "d283f8a4d23f61ae",
+      "documentation_fingerprint": "95752c0823d494b7",
       "id": "cli_command:content",
       "implementation": "furatena.cli:fura content",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -405,7 +405,7 @@
         "docs/STATIC_VS_LIVE_AGENT_READINESS.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "01ed60765364c306",
+      "documentation_fingerprint": "6164de818746409a",
       "id": "cli_command:content refresh",
       "implementation": "furatena.cli:fura content refresh",
       "implementation_fingerprint": "9b0d255ab0947fb2",
@@ -418,7 +418,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "f36284aeea79c01e",
+      "documentation_fingerprint": "e6abbb71a1600191",
       "id": "cli_command:content rollback",
       "implementation": "furatena.cli:fura content rollback",
       "implementation_fingerprint": "4af8c7a6b69150e5",
@@ -431,7 +431,7 @@
         "content/furatena/docs/reference/generated-cli-config.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "f36284aeea79c01e",
+      "documentation_fingerprint": "e6abbb71a1600191",
       "id": "cli_command:content status",
       "implementation": "furatena.cli:fura content status",
       "implementation_fingerprint": "82bb6b3e9c00dcea",
@@ -1155,7 +1155,7 @@
         "docs/audit/graphify-tech-debt.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "5b53f9c4cb8cb347",
+      "documentation_fingerprint": "492ec7de0f38700b",
       "id": "config_field:catalog",
       "implementation": "furatena.catalog.config:DocsConfig.catalog",
       "implementation_fingerprint": "6402f7e10350204f",
@@ -1675,7 +1675,7 @@
         "docs/TRUSTED_GATEWAY_IDENTITY.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "5f1901b40c6e745c",
+      "documentation_fingerprint": "d3c3016d20eaddd2",
       "id": "config_field:identity",
       "implementation": "furatena.catalog.config:DocsConfig.identity",
       "implementation_fingerprint": "3cbae28e93fb3d02",
@@ -2712,7 +2712,7 @@
         "docs/audit/graphify-baseline.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "504d315e1ab7a9bb",
+      "documentation_fingerprint": "793740955d2cf728",
       "id": "config_field:site",
       "implementation": "furatena.catalog.config:DocsConfig.site",
       "implementation_fingerprint": "e98accca974c4563",
@@ -4943,7 +4943,7 @@
         "docs/VIEWS.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "f5edef2ebfbd7145",
+      "documentation_fingerprint": "40b97b1f6417de61",
       "id": "config_field:views",
       "implementation": "furatena.catalog.config:DocsConfig.views",
       "implementation_fingerprint": "0d222882a1edaeb1",
@@ -5315,7 +5315,7 @@
       ],
       "documentation_fingerprint": "1e3a4797b99453f7",
       "id": "diagnostic:fura.author.authorization",
-      "implementation": "furatena/catalog/docs_app.py:1262,furatena/catalog/docs_app.py:1287,furatena/catalog/docs_app.py:2273,furatena/catalog/mcp.py:1383,furatena/catalog/route_registrars.py:1060,furatena/cli/authoring.py:986",
+      "implementation": "furatena/catalog/docs_app.py:1262,furatena/catalog/docs_app.py:1287,furatena/catalog/docs_app.py:2282,furatena/catalog/mcp.py:1383,furatena/catalog/route_registrars.py:1060,furatena/cli/authoring.py:986",
       "implementation_fingerprint": "a17bac970683094e",
       "kind": "diagnostic",
       "name": "fura.author.authorization"
@@ -5329,7 +5329,7 @@
       ],
       "documentation_fingerprint": "58a3714d345a6a3e",
       "id": "diagnostic:fura.author.conflict",
-      "implementation": "furatena/catalog/docs_app.py:2280,furatena/cli/authoring.py:840,furatena/cli/authoring.py:894,furatena/cli/commands/author.py:323",
+      "implementation": "furatena/catalog/docs_app.py:2289,furatena/cli/authoring.py:840,furatena/cli/authoring.py:894,furatena/cli/commands/author.py:323",
       "implementation_fingerprint": "f86a80999ee0a68d",
       "kind": "diagnostic",
       "name": "fura.author.conflict"
@@ -7034,7 +7034,7 @@
         "docs/WAVE_E.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "14771d40ee6b5e73",
+      "documentation_fingerprint": "549f57c8d2b51a78",
       "id": "route:GET /docs/",
       "implementation": "furatena.catalog.docs_app:DocsApp._register_mount_routes.<locals>.default_mount_section",
       "implementation_fingerprint": "00056e6227a0376d",
@@ -7114,7 +7114,7 @@
         "docs/AUTHOR_MUTATION_THREAT_MODEL.md",
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "000b246d81ce9470",
+      "documentation_fingerprint": "9eb014ca66c98ac9",
       "id": "route:GET /docs/_author/studio",
       "implementation": "furatena.catalog.route_registrars:register_author_routes.<locals>.author_studio",
       "implementation_fingerprint": "28701341dcaa5d6f",
@@ -7126,7 +7126,7 @@
       "documentation": [
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "78f8d26c5f8c67d0",
+      "documentation_fingerprint": "f880cfb509febca1",
       "id": "route:GET /docs/_review/{pull_number}/{revision_hex}",
       "implementation": "furatena.catalog.route_registrars:register_author_routes.<locals>.author_review_preview",
       "implementation_fingerprint": "e92acd9c68e9dd6e",
@@ -7772,7 +7772,7 @@
         "docs/contributor-factory.md",
         "docs/feature-inventory/README.md"
       ],
-      "documentation_fingerprint": "57150ba289ecd9f4",
+      "documentation_fingerprint": "273b4726c3379461",
       "id": "route:GET /search",
       "implementation": "furatena.catalog.route_registrars:register_search_routes.<locals>.search",
       "implementation_fingerprint": "479b7d6a3e7d7680",
@@ -8179,7 +8179,7 @@
       "documentation": [
         "docs/STUDIO_REVIEW.md"
       ],
-      "documentation_fingerprint": "78f8d26c5f8c67d0",
+      "documentation_fingerprint": "f880cfb509febca1",
       "id": "route:POST /docs/_author/studio/review",
       "implementation": "furatena.catalog.route_registrars:register_author_routes.<locals>.author_studio_review",
       "implementation_fingerprint": "c3106439b8a41d47",
@@ -8363,7 +8363,7 @@
         "docs/VIEWS.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "54b4a87ba344f83e",
+      "documentation_fingerprint": "7e16b2d20a69e869",
       "id": "sidecar:/catalog/diff",
       "implementation": "furatena.catalog.route_registrars:register_catalog_routes.<locals>.catalog_content_ir_diff",
       "implementation_fingerprint": "02861148dc96bf1c",
@@ -8550,7 +8550,7 @@
         "docs/STUDIO_REVIEW.md",
         "docs/TEAM_WORKSPACES.md"
       ],
-      "documentation_fingerprint": "39ef1a7b52a8cacc",
+      "documentation_fingerprint": "0e2147f439754ab0",
       "id": "sidecar:/docs/_author/events",
       "implementation": "furatena.catalog.route_registrars:register_author_routes.<locals>.author_events",
       "implementation_fingerprint": "35527eb700c55de2",
@@ -8604,7 +8604,7 @@
         "docs/THEMING.md",
         "docs/contributor-factory.md"
       ],
-      "documentation_fingerprint": "7b5ac9ddee9065f2",
+      "documentation_fingerprint": "7eb059e2b610c5fe",
       "id": "sidecar:/docs/_author/stale",
       "implementation": "furatena.catalog.route_registrars:register_author_routes.<locals>.author_stale",
       "implementation_fingerprint": "02861148dc96bf1c",

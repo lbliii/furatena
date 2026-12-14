@@ -323,6 +323,10 @@ def test_divergent_head_and_closed_review_stop_before_writing(tmp_path):
     repo.git("update-ref", "refs/heads/" + branch, foreign)
     repo.pull["head"]["sha"] = foreign
     assert not service.submit(submission("Later edit")).ok
+    assert not service.submit(submission("Private guide\n"), status_only=True).ok
+    assert not service.read_preview(
+        9, first.source_revision[7:], token=first.preview_token
+    ).source_text
     assert all(method == "GET" for method, _ in repo.calls)
 
 
@@ -360,3 +364,32 @@ def test_after_base_advances_only_the_missing_note_can_be_added(tmp_path):
     repo.calls.clear()
     assert not repo.service().submit(submission("Two")).ok
     assert all(method == "GET" for method, _ in repo.calls)
+
+
+@pytest.mark.parametrize("listed", [True, False])
+def test_studio_checks_curated_navigation_before_remote_review(tmp_path, listed):
+    repo = Repository(tmp_path / "repository")
+    config = repo.path / "app/docs.yaml"
+    page = "operations/start" if listed else "operations/other"
+    with config.open("a") as stream:
+        stream.write(
+            "catalog:\n  append_unlisted: false\n  sections:\n"
+            f"    - id: publish\n      pages: [{page}]\n"
+        )
+    path = repo.path / PAGE
+    target = path.parent / "operations/start.md"
+    target.parent.mkdir()
+    path.rename(target)
+    docs = DocsApp.from_paths(
+        config,
+        repo_root=repo.path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+        studio_review=repo.service(),
+    )
+    client = TestClient(docs.create_app())
+    response = asyncio.run(client.get("/docs/_author/studio?slug=docs/operations/start"))
+    assert response.status == 200
+    assert "Submit for review" in response.text
+    assert ('data-review-navigation="unlisted"' in response.text) is not listed
+    assert not repo.calls
