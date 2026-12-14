@@ -55,6 +55,7 @@ def selected(paths: list[str]) -> set[str]:
         ),
         ("src/furatena/catalog/develop_exports.py", RENDER_LANES),
         ("src/furatena/catalog/glossary_data.py", RENDER_LANES),
+        ("src/furatena/catalog/homepage.py", RENDER_LANES),
         (
             "src/furatena/catalog/conditional_response.py",
             MANDATORY | {"browser", "preview", "image", "release"},
