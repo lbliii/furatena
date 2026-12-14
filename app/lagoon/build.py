@@ -2,7 +2,7 @@
 # requires-python = ">=3.14"
 # dependencies = [
 #   "kida-templates==0.15.0",
-#   "plume-pages==0.2.0rc1",
+#   "plume-pages==0.2.0rc2",
 # ]
 # ///
 """Compile first-party Plume layouts for Furatena's existing Chirp template loader."""
@@ -12,10 +12,13 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from plume import Page, analyze
 from plume.layout import make_environment
 from plume.model import InputSource
+from plume.roundtrip import fold, split
+from plume.routes import RouteTree
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[1]
@@ -177,6 +180,27 @@ def compile_pages() -> dict[Path, str]:
     return outputs
 
 
+def check_toolbar_split() -> None:
+    """Whole-header parity alone misses a lost modes fragment."""
+    source = SOURCE / "toolbar.plume"
+    original = Page.load(source)
+    with TemporaryDirectory() as tmp:
+        app = Path(tmp) / "app"
+        split(source, app)
+        projected = RouteTree.load(app).page("page.plume")
+        if projected.render() != original.render():
+            raise ValueError("Splitting the toolbar changed the header")
+        if projected.blocks != original.blocks:
+            raise ValueError("Splitting the toolbar changed its named blocks")
+        for name in original.blocks:
+            if projected.render_block(name) != original.render_block(name):
+                raise ValueError(f"Splitting the toolbar changed the {name} block")
+        restored = Path(tmp) / "restored"
+        fold(app, restored)
+        if (restored / source.name).read_bytes() != source.read_bytes():
+            raise ValueError("Folding the toolbar changed its source")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="report drift without writing")
@@ -185,6 +209,8 @@ def main() -> int:
         parser.error("Use a free-threaded Python 3.14 with PYTHON_GIL=0")
     try:
         outputs = compile_pages()
+        if args.check:
+            check_toolbar_split()
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     drift = False
