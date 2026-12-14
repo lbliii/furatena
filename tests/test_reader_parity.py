@@ -220,6 +220,38 @@ def test_responsive_grid(page: Page, slug: str, columns: str, expected: list[int
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_flowchart_paint_under_live_style_policy(manual: Path, page: Page, scheme: str) -> None:
+    # The live shell requires a nonce. Mermaid's SVG stylesheet has none.
+    page.route(
+        "**/docs/pipeline/",
+        lambda route: route.fulfill(
+            path=manual / "public/docs/pipeline/index.html",
+            headers={"Content-Security-Policy": "style-src 'self' 'nonce-dGVzdA=='"},
+        ),
+    )
+    page.emulate_media(color_scheme=scheme)
+    _visit(page, "docs/pipeline/")
+    diagram = page.locator(".mermaid[data-fura-mermaid-done] svg")
+    diagram.wait_for(state="visible")
+    edges = diagram.locator("path.flowchart-link")
+    assert edges.count() == 6
+    assert edges.evaluate_all("""paths => paths.every(path => {
+        const style = getComputedStyle(path);
+        return style.fill === 'none' && style.stroke !== 'none';
+    })""")
+    assert diagram.locator(".marker path").first.evaluate(
+        "arrow => getComputedStyle(arrow).fill === "
+        "getComputedStyle(arrow.closest('svg').querySelector('.flowchart-link')).stroke"
+    )
+    assert diagram.locator(".node rect").first.evaluate(
+        "rect => getComputedStyle(rect).stroke !== 'none'"
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
 def test_phone_diagram_has_a_readable_view(page: Page) -> None:
     _visit(page, "docs/pipeline/")
     diagram = page.locator(".mermaid-wrapper").first
