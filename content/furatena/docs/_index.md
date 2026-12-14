@@ -14,7 +14,7 @@ cascade:
 
 [See one edit reach four outputs](/docs/get-started/one-edit/) · [Explore the Bengal stack](/docs/get-started/stack/)
 
-## Start with the control-plane model (preview 1)
+## Start with the control-plane model (preview 2)
 
 Furatena connects technical sources to one governed content graph, then projects that
 graph into browser documentation, static releases, search, references, and agent-facing
