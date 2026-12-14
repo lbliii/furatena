@@ -3,7 +3,7 @@
 #page-root .vanilla-content:has(.fura-landing) {max-width:none}
 .fura-landing {
   --ink: var(--fura-text, CanvasText);
-  --accent: var(--fura-accent, LinkText);
+  --accent: color-mix(in srgb, var(--fura-accent, LinkText) 65%, var(--ink));
   --line: color-mix(in srgb, currentColor 18%, transparent);
   color: var(--ink);
   width: min(90%, 68rem);
@@ -34,7 +34,7 @@
 .fura-landing .landing-directory {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:0 2rem;align-items:stretch;margin-block:2.6rem}
 .fura-landing .landing-directory a {border-top:1px solid var(--line);padding:1.4rem 0;display:block;text-decoration:none}
 .fura-landing .landing-directory strong {font-size:1.16rem;color:var(--accent)}
-.fura-landing .landing-directory strong::after {content:" ↗"}
+.fura-landing .landing-directory strong::after {content:" →"}
 .fura-landing .landing-directory span {display:block;margin-top:.6rem;line-height:1.55}
 .fura-landing .landing-directory a:hover strong {text-decoration:underline;text-underline-offset:.22em}
 .fura-landing .landing-copy {max-width:48rem;margin:2.5rem auto 0;line-height:1.7}
@@ -83,7 +83,7 @@
     {% end %}
     {% if landing.search %}
     <form class="landing-find" role="search" method="get" action="/search" hx-boost="false">
-      <input type="search" name="q" aria-label="Search documentation" placeholder="Search documentation" required>
+      <input type="search" name="q" aria-label="Search documentation" placeholder="Find a page" required>
       <button type="submit">Search</button>
     </form>
     {% end %}
