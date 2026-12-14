@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import subprocess
 from dataclasses import replace
@@ -10,6 +11,7 @@ from typing import Any
 from urllib.parse import unquote
 
 import pytest
+from chirp.testing import TestClient
 
 from furatena.catalog.author_github import GitHubAPI, GitHubReviewTransport
 from furatena.catalog.author_review import (
@@ -21,6 +23,8 @@ from furatena.catalog.author_review import (
 )
 from furatena.catalog.author_store import source_revision
 from furatena.catalog.content_deployment import ContentDeploymentStore
+from furatena.catalog.docs_app import DocsApp
+from furatena.catalog.runtime import ServeConfig, ServeMode
 from tests.test_content_deployment import _config
 
 PAGE = "app/content/docs/start.md"
@@ -189,12 +193,36 @@ class Repository(GitHubAPI):
         return sha
 
 
+def _verify_serving(generation: Path, expected: str, absent: str) -> None:
+    source = generation.resolve() / "source"
+    frozen = generation.resolve() / "frozen"
+    app = DocsApp.from_paths(
+        source / "app/docs.yaml",
+        repo_root=source,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    client = TestClient(app.create_app())
+
+    async def verify() -> None:
+        for media in ("text/html", "text/markdown"):
+            page = await client.get("/docs/start/", headers={"Accept": media})
+            assert page.status == 200 and page.content_type.startswith(media)
+            assert expected in page.text and absent not in page.text
+        agent = await client.get("/llms-full.txt")
+        assert agent.status == 200 and expected in agent.text and absent not in agent.text
+
+    asyncio.run(verify())
+
+
 def test_review_replay_update_merge_deploy_and_rollback(tmp_path, monkeypatch):
     repo = Repository(tmp_path / "repository")
     repo.repo["private"] = False
     repo.env["FURA_STUDIO_REVIEW_PUBLIC_PATH"] = PAGE
     deploy = ContentDeploymentStore(_config(tmp_path / "state", max_bytes=8_000_000, max_files=300))
     monkeypatch.setattr(deploy, "_checkout", repo.checkout)
+    monkeypatch.setenv("FURA_RUNTIME_STATE_ROOT", str(tmp_path / "runtime"))
+    monkeypatch.setenv("FURA_OUTPUT_ROOT", str(tmp_path / "public"))
     deploy.refresh()
     original = deploy.active.resolve()
     draft = submission(PUBLIC + "First revision.\n")
@@ -250,10 +278,10 @@ def test_review_replay_update_merge_deploy_and_rollback(tmp_path, monkeypatch):
         expected_active_commit=repo.base, requested_commit=observed.merge_commit
     )
     assert receipt["resolved_ref"] == merged
-    assert "Reviewed replacement." in (deploy.active / "frozen/llms-full.txt").read_text()
+    _verify_serving(deploy.active, "Reviewed replacement.", "Original instructions.")
     deploy.rollback(actor="release-manager", reason="Rehearse recovery")
     assert deploy.active.resolve() == original
-    assert "Original instructions." in (deploy.active / "frozen/llms-full.txt").read_text()
+    _verify_serving(deploy.active, "Original instructions.", "Reviewed replacement.")
 
 
 def test_no_writes_on_private_source_or_other_repository(tmp_path):
