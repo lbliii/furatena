@@ -456,3 +456,9 @@ home and search suggestions live in its own `app/templates/`. Other sites can pr
 and place type and color tokens in the pack stylesheet. The shared reader uses
 `--bg`, `--ink`, `--accent`, `--head` and `--heading-weight`. Test a deep link, a
 search result, a narrow screen and a subpath export before publishing.
+
+The default shell uses local assets and system fonts. It no longer preconnects
+to Google Fonts or adds Google font origins to the site's content security
+policy. If your mark needs an uncommon glyph, bundle the font in your pack and
+declare it with `@font-face`. Sites that use a remote font service must provide
+their own stylesheet and allow the required origins in their host policy.

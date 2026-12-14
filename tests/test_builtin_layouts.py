@@ -452,6 +452,8 @@ def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path) -> 
             'href="/docs/concepts/"',
             "Set up Furatena",
             'class="gilded-header"',
+            "fonts.googleapis.com",
+            "fonts.gstatic.com",
             "𐂛",
         ):
             assert foreign not in html
@@ -462,6 +464,10 @@ def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path) -> 
             response = await client.get(path)
             assert response.status == 200
             check_reader(response.text)
+            policy = response.header("Content-Security-Policy")
+            assert policy
+            assert "fonts.googleapis.com" not in policy
+            assert "fonts.gstatic.com" not in policy
         fragment = await client.get("/doc/", headers={"HX-Request": "true"})
         check_reader(fragment.text)
         search = await client.get("/search?q=document")
