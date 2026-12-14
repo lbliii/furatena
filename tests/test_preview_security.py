@@ -175,6 +175,7 @@ def test_review_auth_covers_html_machine_routes_and_assets(
             "/",
             "/catalog.json",
             "/llms.txt",
+            "/robots.txt",
             "/docs-assets/release.json",
             "/docs-theme/branding/favicon.svg",
         ):
@@ -187,6 +188,8 @@ def test_review_auth_covers_html_machine_routes_and_assets(
 
             allowed = await client.get(path, headers=_bearer())
             assert allowed.status == 200
+            if path == "/robots.txt":
+                assert allowed.text == "User-agent: *\nDisallow: /\n"
             assert allowed.header("X-Robots-Tag") == ("noindex, nofollow, noarchive, nosnippet")
             assert allowed.header("Cache-Control") == "private, no-store"
             assert "Authorization" in (allowed.header("Vary") or "")

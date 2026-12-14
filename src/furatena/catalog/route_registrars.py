@@ -109,6 +109,7 @@ from furatena.catalog.seo_cards import render_images, resolve_card
 from furatena.catalog.shard_discovery import (
     discovery_mount_id,
     llms_hub_txt,
+    robots_txt,
     sitemap_index_xml,
 )
 from furatena.catalog.sitemap import sitemap_xml
@@ -1445,6 +1446,16 @@ def register_catalog_routes(docs: Any, app: App) -> None:
             subject=self._output_access_subject(request),
         )
         return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+
+    @app.route("/robots.txt", referenced=True)
+    def robots(request: Request):
+        self._ensure_catalog()
+        body = robots_txt(
+            self.catalog,
+            base_url=self._site_base(request),
+            preview=self.preview_environment is not None,
+        )
+        return Response(body, content_type="text/plain; charset=utf-8")
 
     @app.route("/sitemap.xml", referenced=True)
     def sitemap(request: Request):

@@ -51,6 +51,7 @@ from furatena.catalog.packaging import (
     validate_packaging_lifecycle,
 )
 from furatena.catalog.seo_cards import SocialCard, can_share, page_card, render_images, tool_card
+from furatena.catalog.shard_discovery import robots_txt
 from furatena.catalog.version_artifacts import public_versioned_mounts, versions_mount_url
 
 _EXPORT_LOCK = RLock()
@@ -640,20 +641,6 @@ def _sharded_discovery_routes(docs_app: DocsApp) -> tuple[str, ...]:
     return tuple(routes)
 
 
-def _robots_txt(*, site_url: str | None, base_path: str) -> str:
-    origin, _ = _export_location(site_url, base_path)
-    sitemap = f"{origin}/sitemap.xml"
-    return "\n".join(
-        (
-            "User-agent: *",
-            "Allow: /",
-            "",
-            f"Sitemap: {sitemap}",
-            "",
-        )
-    )
-
-
 def _release_feed(docs_app: DocsApp, site_url: str, base_path: str) -> bytes:
     """The active edition's exportable release notes, newest first."""
     from datetime import UTC, datetime
@@ -687,10 +674,14 @@ def _release_feed(docs_app: DocsApp, site_url: str, base_path: str) -> bytes:
     return ET.tostring(rss, encoding="utf-8", xml_declaration=True)
 
 
-def _write_hosting_files(output_dir: Path, *, site_url: str | None, base_path: str) -> None:
+def _write_hosting_files(output_dir: Path, docs_app: DocsApp, *, site_url: str) -> None:
     (output_dir / ".nojekyll").touch()
     (output_dir / "robots.txt").write_text(
-        _robots_txt(site_url=site_url, base_path=base_path),
+        robots_txt(
+            docs_app.catalog,
+            base_url=site_url,
+            preview=docs_app.preview_environment is not None,
+        ),
         encoding="utf-8",
     )
 
@@ -1168,7 +1159,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         asset_paths: set[Path] = set()
         asset_mounts = _copy_theme_assets(docs_app, output_dir, asset_paths, base_path)
         written_paths.update(asset_paths)
-        _write_hosting_files(output_dir, site_url=options.site_url, base_path=base_path)
+        _write_hosting_files(output_dir, docs_app, site_url=site_url)
         written_paths.update({Path(".nojekyll"), Path("robots.txt")})
         if options.release_feed:
             (output_dir / "rss.xml").write_bytes(_release_feed(docs_app, site_url, base_path))
