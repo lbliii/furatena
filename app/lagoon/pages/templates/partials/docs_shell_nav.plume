@@ -28,6 +28,10 @@ blurb = "str"
 type = "Node?"
 input = true
 
+[minimal_home]
+type = "bool?"
+input = true
+
 [site_mark]
 type = "str"
 input = true
@@ -44,7 +48,11 @@ input = true
 {# Site top bar — app-surface pages only (home, search, portal). #}
 {% block host_preamble %}{% end %}
 
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% if minimal_home | default(false) %}
+<nav class="fura-navbar chirp-theme-shell__nav fura-shell-nav" data-fura-primary-nav aria-label="Primary">
+  <a class="fura-navbar__brand" href="/"{{ route_link_attrs('/') | html_attrs }}>{{ site_name }}</a>
+</nav>
+{% elif site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
 {% block host_gilded_nav %}{% end %}
 {% else %}
 {% let active_url = node?.url ?? '' %}

@@ -239,6 +239,7 @@
         "src/furatena/catalog/csp.py",
         "src/furatena/catalog/diagrams.py", "src/furatena/catalog/docs_app.py",
         "src/furatena/catalog/develop_exports.py", "src/furatena/catalog/glossary_data.py",
+        "src/furatena/catalog/homepage.py",
         "src/furatena/catalog/docs_core.py", "src/furatena/catalog/error_experience.py",
         "src/furatena/catalog/highlight.py", "src/furatena/catalog/i18n.py",
         "src/furatena/catalog/loader.py", "src/furatena/catalog/models.py",

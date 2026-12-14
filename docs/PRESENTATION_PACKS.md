@@ -49,6 +49,15 @@ To customize a built-in, shadow only the files you own in project `templates/` o
 override pack. Installed layout files are never copied into or rewritten inside the project, so a
 Furatena upgrade cannot overwrite adopter-owned templates.
 
+### Portable homepage presets
+
+The [homepage guide](../content/furatena/docs/theming/homepages.md) covers
+`site.home.layout`, collection membership and fallbacks. The built-in layouts
+and newly scaffolded layouts share `partials/landing.html`. This partial reads
+the resolved `landing` context on a home view. Override the partial to restyle
+a family of sites or keep the include inside your own home template. Existing
+complete packs retain ownership of their views. No new trust grant is required.
+
 ### Shared documentation shell
 
 The packaged `docs` layout and the repository app use the same Kida shell and

@@ -33,6 +33,7 @@ from furatena.catalog.deployment_manifest import (
 )
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.freeze_documents import publication_date
+from furatena.catalog.homepage import search_available
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.operation_lease import (
     OperationLease,
@@ -243,6 +244,14 @@ def _route_fingerprint(
     node = docs_app.catalog.get(url_path) or docs_app.catalog.get(url_path.rstrip("/") + "/")
     if node is None:
         return hashlib.sha256(f"route|{renderer_fp}|{url_path}".encode()).hexdigest()[:16]
+    if docs_app.views.is_home_view(docs_app.views.resolve(node)):
+        # Hash the bounded display model, including peer titles and order.
+        # Comparing rendered bytes instead would treat a new CSP nonce as drift.
+        lang = docs_app.render_context.request_language(node=node)
+        landing = docs_app.render_context.homepage(node, docs_app.catalog.doc_nodes(lang=lang))
+        renderer_fp = hashlib.sha256(
+            repr((renderer_fp, docs_app.config.site, landing)).encode()
+        ).hexdigest()
     return _node_source_fingerprint(node, renderer_fp=renderer_fp, frozen_dir=frozen_dir)
 
 
@@ -751,7 +760,10 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             shutil.rmtree(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-    with _export_environment(site_url=options.site_url, base_path=base_path, static=True):
+    with (
+        _export_environment(site_url=options.site_url, base_path=base_path, static=True),
+        search_available.set(options.include_search),
+    ):
         page_count = 0
         skipped_count = 0
         sidecar_count = 0

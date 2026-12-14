@@ -3,6 +3,7 @@
 {% block page_root %}
 <div id="page-root" class="vanilla-page" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
   {% block page_root_inner %}
+  {% if not (landing | default(false)) %}
   <aside class="vanilla-sidebar" aria-label="Documentation navigation">
     <nav>
       <ul>
@@ -10,9 +11,10 @@
       </ul>
     </nav>
   </aside>
+  {% end %}
   <div id="vanilla-content" class="vanilla-content">
     {% block page_content %}
-    {% if breadcrumb_items | default([]) %}
+    {% if not (landing | default(false)) and (breadcrumb_items | default([])) %}
     <nav aria-label="Breadcrumb">
       <ol class="vanilla-breadcrumbs">
         {% for item in breadcrumb_items %}

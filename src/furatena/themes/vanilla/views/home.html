@@ -1,5 +1,8 @@
 {% extends "layouts/base.html" %}
 {% block content %}
+{% if landing | default(false) %}
+{% include "partials/landing.html" %}
+{% else %}
 <article>
   <header>
     <p>{{ site_tagline }}</p>
@@ -8,4 +11,5 @@
   </header>
   <div class="vanilla-prose">{{ node | doc_body | boost_doc_links }}</div>
 </article>
+{% end %}
 {% end %}

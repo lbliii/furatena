@@ -23,6 +23,7 @@
 "error" = "layouts/docs_app.html"
 
 [slots]
+"landing" = "partials/landing.html"
 "gilded_design" = "partials/gilded_design.html"
 "gilded_nav" = "partials/gilded_nav.html"
 "gilded_footer" = "partials/gilded_footer.html"

@@ -19,6 +19,7 @@ Most rebrands need only tokens and `site:` branding — not a template fork.
 
 | Page | Covers |
 |------|--------|
+| [[docs/theming/homepages|Choose a homepage]] | Search, library, product and platform presets |
 | [[docs/theming/tokens-and-skin|Tokens and skin]] | `theme.use`, lagoon, effects |
 | [[docs/theming/views-overrides|Views and overrides]] | Template loader stack |
 | [[docs/theming/customization-cli|Customization CLI]] | Inspect, eject, and diff overrides |
