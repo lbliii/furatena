@@ -1,0 +1,48 @@
+@plume 1
+title = "Official Home"
+
+@data
+[types.Export]
+preview_href = "str"
+label = "str"
+description = "str"
+icon = "str"
+raw_href = "str"
+content_type = "str"
+
+[types.Node]
+url = "str?"
+title = "str"
+description = "str?"
+body_md = "str?"
+
+[landing]
+type = "dict[str,any]?"
+input = true
+
+[node]
+type = "Node"
+input = true
+
+[site_home]
+type = "dict[str, any]"
+input = true
+
+@layout
+{% block app_content %}
+{% let home = site_home %}
+{% if landing | default(false) %}
+{% block host_landing %}{% end %}
+{% elif (node.url ?? "/") == "/" %}
+{% block host_product_home %}{% end %}
+{% else %}
+{# Other mount roots share the home view but own their content. #}
+{% call marketing_container() %}
+<article class="chirp-theme-page__article">
+  <div class="prose docs-content chirp-theme-docs-layout__content">
+    {{ node | doc_body | boost_doc_links }}
+  </div>
+</article>
+{% end %}
+{% end %}
+{% end %}

@@ -1,7 +1,7 @@
 {% extends "layouts/docs_app.html" %}
 
 {% block app_content %}
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
+{% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
 <section class="lagoon-workspace" aria-labelledby="portal-title">
   <header>
     <p>Workspace</p>

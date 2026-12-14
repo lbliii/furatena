@@ -106,6 +106,7 @@ class RenderContextService:
             "minimal_home": False,
             "landing": None,
             "site_nav": site.navigation,
+            "default_navigation": site.navigation == default_site_navigation(site.name),
             "llms_url": "/llms.txt",
             "develop_exports": DEVELOP_EXPORTS,
         }
@@ -205,12 +206,9 @@ class RenderContextService:
         if self.views.is_home_view(view_name):
             context["home_body_has_title"] = has_leading_title(node)
             context["landing"] = self.homepage(node, pages)
-            # The stock mega menu assumes the publisher's docs tree. A bare
+            # Keep the minimal landing page free of extra navigation. A bare
             # collection has only the destinations in its resolved homepage.
-            context["minimal_home"] = bool(
-                context["landing"]
-                and self.config.site.navigation == default_site_navigation(self.config.site.name)
-            )
+            context["minimal_home"] = bool(context["landing"] and context["default_navigation"])
         if author_chrome is not None:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))

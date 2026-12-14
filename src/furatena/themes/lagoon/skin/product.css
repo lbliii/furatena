@@ -1,6 +1,6 @@
 @media screen {
 /* Plume's Gilded palette. Keep color-scheme in sync with the reader. */
-.fura-root:has(.gilded) {
+.fura-root:has(.gilded, .lagoon-bar) {
   --bg: light-dark(#fbfaf3, #051919);
   --top: light-dark(#f8f9ef, #081e1f);
   --ink: light-dark(#0a2c26, #f1f8f3);

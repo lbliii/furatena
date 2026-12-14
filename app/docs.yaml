@@ -25,6 +25,7 @@ views:
 
 # Frozen catalogs keep the slug but omit authoring layout metadata.
 overrides:
+  themes: views/themes.html
   agents: views/marketing_page.html
   migration: views/marketing_page.html
   platform: views/marketing_page.html
@@ -136,6 +137,12 @@ site:
           label: Inspect live outputs
           blurb: Browse the catalog, search, routes, and tool manifests.
           icon: search
+
+presentation:
+  layout: docs
+  skin: lagoon
+  overrides: [showcase]
+  trusted_capabilities: [scripts]
 
 theme:
   use: lagoon

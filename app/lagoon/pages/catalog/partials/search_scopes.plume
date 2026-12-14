@@ -1,0 +1,5 @@
+@plume 1
+title = "Search Scopes"
+
+@layout
+{# No predefined scopes. A project may supply its own supported filters. #}

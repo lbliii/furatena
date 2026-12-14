@@ -4,6 +4,9 @@
 "views/changelog" = "views/doc.html"
 
 [parents]
+"project/views/home" = "layouts/docs_app.html"
+"project/views/marketing_page" = "layouts/docs_app.html"
+"project/views/themes" = "layouts/docs_app.html"
 "layouts/docs_app" = "shell.html"
 "layouts/docs_catalog" = "shell.html"
 "layouts/docs_search" = "shell.html"
@@ -23,6 +26,9 @@
 "error" = "layouts/docs_app.html"
 
 [slots]
+"site_footer" = "partials/site_footer.html"
+"search_scopes" = "partials/search_scopes.html"
+"search_shortcuts" = "partials/search_shortcuts.html"
 "landing" = "partials/landing.html"
 "gilded_design" = "partials/gilded_design.html"
 "gilded_nav" = "partials/gilded_nav.html"
@@ -68,6 +74,7 @@
 "partials/doc_link.html" = "doc_link"
 
 [imports."templates/partials/docs_shell_nav"]
+"partials/gilded_icons.html" = "gilt_icon"
 "partials/docs_nav_icons.html" = "docs_icon"
 "partials/shell_nav_mega.html" = "shell_mega_overview, shell_mega_item, shell_nav_dropdown"
 
@@ -97,6 +104,15 @@
 "partials/gilded_icons.html" = "gilt_icon"
 
 [imports."views/marketing_page"]
+"components/marketing.html" = "marketing_container, marketing_page_hero, marketing_stack"
+
+[imports."project/views/home"]
+"components/marketing.html" = "marketing_container"
+
+[imports."project/views/themes"]
+"partials/gilded_icons.html" = "gilt_icon"
+
+[imports."project/views/marketing_page"]
 "partials/gilded_icons.html" = "gilt_icon"
 "components/marketing.html" = "marketing_container, marketing_page_hero, marketing_stack"
 

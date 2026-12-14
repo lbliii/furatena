@@ -256,7 +256,7 @@ def test_error_panel_passes_each_result_group_to_the_suggestions_partial() -> No
     assert "suggest-empty" in panel.render(search_query="guide", hits=[])
 
 
-def test_custom_site_retains_configurable_marketing_layout() -> None:
+def test_custom_site_retains_configurable_marketing_layout(tmp_path: Path) -> None:
     from dataclasses import asdict
 
     from furatena.catalog.config import load_docs_config
@@ -281,7 +281,12 @@ def test_custom_site_retains_configurable_marketing_layout() -> None:
             action=home["cta_primary"],
         ),
     )
-    template = _app_environment(config).get_template("views/home.html")
+    # Use a downstream app without the official site's project overrides.
+    write_minimal_docs_yaml(tmp_path / "docs.yaml")
+    content = tmp_path / "content"
+    content.mkdir()
+    write_mounts_yaml(tmp_path / "mounts.yaml", content)
+    template = _app_environment(tmp_path / "docs.yaml").get_template("views/home.html")
     html = template.render_block(
         "app_content",
         site_home=home,

@@ -14,10 +14,6 @@ input = true
 type = "str?"
 input = true
 
-[site_name]
-type = "str"
-input = true
-
 @layout
 {# Dedicated search workspace — scope rail | command + results | discovery aside. #}
 {% block host_preamble %}{% end %}
@@ -27,8 +23,8 @@ input = true
 {% block page_root_inner %}
 {% block page_content %}
 <a href="#page-content" class="skip-link">Skip to main content</a>
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-<div class="lagoon-bar">{% block host_gilded_nav %}{% end %}</div>
+{% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
+<div class="lagoon-bar">{% block host_docs_shell_nav %}{% end %}</div>
 {% end %}
 {% block host_docs_mobile_nav %}{% end %}
 <div class="chirp-theme-docs-layout chirp-theme-docs-layout--with-toc{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('search') }}">
@@ -47,9 +43,7 @@ input = true
   {% end %}
 </div>
 
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-{% block host_gilded_footer %}{% end %}
-{% end %}
+{% block host_site_footer %}{% end %}
 {% end %}
 {% end %}
 </div>

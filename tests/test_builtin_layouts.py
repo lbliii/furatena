@@ -422,3 +422,105 @@ def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) ->
     assert '<nav aria-label="Project"><a href="/doc/">Project guide</a></nav>' in overridden
     assert "data-fura-primary-nav" not in overridden
     assert "data-fura-notifications" in overridden
+
+
+def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path) -> None:
+    app_root, _ = _write_site(tmp_path)
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as stream:
+        stream.write(
+            "site: {name: Field Notes}\n"
+            "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+        )
+    config = load_docs_config(app_root / "docs.yaml")
+    assert config.site.mark == "F"
+    docs = _app(config, tmp_path)
+
+    def check_reader(html: str) -> None:
+        for marker in (
+            'class="lagoon-bar"',
+            'class="lagoon-guide"',
+            "data-reader-focus",
+            'id="reader-formats"',
+            'id="reader-links"',
+            'id="reader-sections"',
+            ">Field Notes</a>",
+        ):
+            assert marker in html
+        for foreign in (
+            'href="/platform/"',
+            'href="/docs/get-started/installation/"',
+            'href="/docs/concepts/"',
+            "Set up Furatena",
+            'class="gilded-header"',
+            "𐂛",
+        ):
+            assert foreign not in html
+
+    async def exercise() -> None:
+        client = TestClient(docs.create_app())
+        for path in ("/doc/", "/api/", "/section/"):
+            response = await client.get(path)
+            assert response.status == 200
+            check_reader(response.text)
+        fragment = await client.get("/doc/", headers={"HX-Request": "true"})
+        check_reader(fragment.text)
+        search = await client.get("/search?q=document")
+        assert 'class="lagoon-bar"' in search.text
+        assert "↗" not in search.text
+        assert "Set up Furatena" not in search.text
+
+    asyncio.run(exercise())
+    output = tmp_path / "export"
+    export_static_site(docs, StaticExportOptions(output_dir=output, base_path="/notes"))
+    for route in ("doc", "api"):
+        html = (output / route / "index.html").read_text()
+        check_reader(html)
+        assert 'href="/notes/portal/"' in html
+        assert 'href="/notes/catalog.json"' in html
+
+
+def test_same_name_and_favicon_do_not_select_official_site_templates(tmp_path: Path) -> None:
+    app_root, _ = _write_site(tmp_path)
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as stream:
+        stream.write("site: {name: Furatena, mark: X}\n")
+    branding = app_root / "theme" / "assets" / "branding"
+    branding.mkdir(parents=True)
+    (branding / "favicon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    config = load_docs_config(app_root / "docs.yaml")
+
+    async def exercise() -> None:
+        client = TestClient(_app(config, tmp_path).create_app())
+        for path in ("/", "/doc/", "/search"):
+            response = await client.get(path)
+            assert response.status == 200
+            assert 'href="/platform/"' not in response.text
+            assert "Set up Furatena" not in response.text
+            assert "gilded-header" not in response.text
+
+    asyncio.run(exercise())
+
+
+def test_official_theme_showcase_links_the_sites_and_recipes() -> None:
+    docs = DocsApp.from_paths(REPO / "app" / "docs.yaml", repo_root=REPO, autodoc=False)
+
+    async def exercise() -> None:
+        client = TestClient(docs.create_app())
+        home = await client.get("/")
+        assert 'href="/themes/"' in home.text
+        page = await client.get("/themes/")
+        assert page.status == 200
+        for repo, name in (
+            ("rosettes", "engraving"),
+            ("milo-cli", "cipher"),
+            ("kida", "assembly"),
+            ("patitas", "folio"),
+        ):
+            assert f'href="https://lbliii.github.io/{repo}/"' in page.text
+            assert f'href="#{name}"' in page.text
+            assert f'id="{name}"' in page.text
+            assert f"github.com/lbliii/{repo}/tree/main/site/presentation/{name}" in page.text
+            image = f"/docs-presentation/showcase/branding/theme-{repo}.jpg"
+            assert image in page.text
+            assert (await client.get(image)).status == 200
+
+    asyncio.run(exercise())

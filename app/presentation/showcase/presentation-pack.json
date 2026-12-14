@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "showcase",
+  "version": "0.1.0",
+  "type": "override",
+  "render_context_api_version": "1",
+  "runtime": ">=0.3.0,<0.5.0",
+  "templates": {},
+  "assets": [
+    {
+      "role": "styles",
+      "path": "styles/showcase.css"
+    },
+    {
+      "role": "branding",
+      "path": "branding"
+    }
+  ],
+  "capabilities": [
+    "styles",
+    "branding"
+  ],
+  "requires_trust": []
+}

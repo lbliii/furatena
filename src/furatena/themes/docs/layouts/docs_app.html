@@ -11,9 +11,7 @@
 <div id="page-content" class="{{ app_page_cls | default('') }}" data-chirp-theme-surface="{{ app_surface | default('page') }}">
   {% block app_content %}{% end %}
 </div>
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-{% include "partials/gilded_footer.html" %}
-{% end %}
+{% include "partials/site_footer.html" %}
 {% end %}
 {% end %}
 </div>

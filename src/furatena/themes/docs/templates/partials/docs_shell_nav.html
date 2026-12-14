@@ -1,13 +1,20 @@
-{# Site top bar — app-surface pages only (home, search, portal). #}
+{# Site top bar — shared by app and reader surfaces. #}
+{% from "partials/gilded_icons.html" import gilt_icon %}
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 {% from "partials/shell_nav_mega.html" import shell_mega_overview, shell_mega_item, shell_nav_dropdown %}
 
-{% if minimal_home | default(false) %}
+{% if default_navigation | default(false) and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
+<nav class="lagoon-site" data-fura-primary-nav aria-label="Primary">
+  <a href="/"{{ route_link_attrs('/') | html_attrs }}>{{ site_name }}</a>
+  <button type="button" class="nav-search-trigger" aria-label="Search documentation">{{ gilt_icon("search") }}</button>
+  <div class="lagoon-modes">
+    <button type="button" role="switch" aria-label="Dark mode" aria-checked="false" data-lagoon-switch>{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button>
+  </div>
+</nav>
+{% elif minimal_home | default(false) %}
 <nav class="fura-navbar chirp-theme-shell__nav fura-shell-nav" data-fura-primary-nav aria-label="Primary">
   <a class="fura-navbar__brand" href="/"{{ route_link_attrs('/') | html_attrs }}>{{ site_name }}</a>
 </nav>
-{% elif site_name == "Furatena" and "favicon.svg" in docs_branding_files() %}
-{% include "partials/gilded_nav.html" %}
 {% else %}
 {% let active_url = node?.url ?? '' %}
 {% let docs_nav = site_nav.documentation %}

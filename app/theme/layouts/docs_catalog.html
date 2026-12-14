@@ -12,8 +12,8 @@
 {% let page_title = catalog_title ?? node?.title ?? '' %}
 {% let page_subtitle = catalog_subtitle ?? node?.description ?? '' %}
 <a href="#page-content" class="skip-link">{% if i18n_enabled | default(false) %}{{ t('Skip to main content') }}{% else %}Skip to main content{% end %}</a>
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
-<div class="lagoon-bar">{% include "partials/gilded_nav.html" %}</div>
+{% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
+<div class="lagoon-bar">{% include "partials/docs_shell_nav.html" %}</div>
 {% end %}
 {% include "partials/locale_fallback_banner.html" %}
 {% include "partials/version_fallback_notice.html" %}
@@ -44,7 +44,7 @@
   </div>
 
   {% include "partials/docs_catalog_sidebar.html" %}
-{% if node is defined and node and site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
+{% if node is defined and node and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
 <div class="lagoon-guide">
   <nav class="lagoon-tools" aria-label="Reading tools">
     <a href="/portal/" hx-boost="false" class="lagoon-spaces" aria-label="Your spaces" title="Your spaces">
@@ -73,7 +73,7 @@
   </section>
 {% end %}
 {% block catalog_toc_aside %}{% end %}
-{% if node is defined and node and site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
+{% if node is defined and node and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
   <nav class="lagoon-explore" aria-label="Explore">
     <strong>Explore</strong>
     <button type="button" popovertarget="reader-formats" aria-label="Page formats" title="Page formats">
@@ -125,9 +125,7 @@
 {% end %}
 </div>
 
-{% if site_name == "Furatena" and "favicon.svg" in docs_branding_files() and resolved_theme?.theme_use == "lagoon" %}
-{% include "partials/gilded_footer.html" %}
-{% end %}
+{% include "partials/site_footer.html" %}
 {% end %}
 {% end %}
 </div>

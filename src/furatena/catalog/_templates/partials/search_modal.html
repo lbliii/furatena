@@ -25,25 +25,10 @@
       </button>
     </header>
 
-    {% if "favicon.svg" in docs_branding_files() and site_name == "Furatena" %}
-    <div class="search-scopes" role="group" aria-label="Search scope">
-      {% for scope in ["All", "Docs", "Product", "Use cases"] %}
-      <button type="button" data-search-scope="{{ scope }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ scope }}</button>
-      {% end %}
-    </div>
-    {% end %}
+    {% include "partials/search_scopes.html" %}
     <section class="search-modal__results" id="search-modal-results" aria-label="Search results">
       <div class="search-modal__empty" id="search-modal-empty">
-        {% if "favicon.svg" in docs_branding_files() and site_name == "Furatena" %}
-        <div class="lagoon-shortcuts">
-          <a href="/docs/get-started/installation/"><small>Docs</small><strong>Installation</strong><span>Set up Furatena in a local checkout.</span></a>
-          <a href="/docs/get-started/quickstart/"><small>Docs</small><strong>Quickstart</strong><span>Run a site and preview your first edit.</span></a>
-          <a href="/docs/operations/check-and-lint/"><small>Docs</small><strong>Check and lint</strong><span>Catch broken links and missing assets.</span></a>
-          <a href="/api/"><small>Docs</small><strong>API reference</strong><span>Browse packages and symbols.</span></a>
-        </div>
-        {% else %}
-        <p class="search-modal__empty-hint">Search by title, heading or keyword</p>
-        {% end %}
+        {% include "partials/search_shortcuts.html" %}
       </div>
       <div class="search-modal__results-list" id="search-modal-results-list" role="listbox" aria-label="Matching pages"></div>
       <p class="search-modal__status" role="status"></p>
