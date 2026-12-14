@@ -140,6 +140,13 @@ audience and first edit, and serve-first plus check/freeze/export commands.
 adds a lint-clean OpenAPI projection; the multi-mount profile adds independently
 rooted product, SDK, and operations mounts.
 
+When installed from the official GitHub repository, `fura init` pins that
+exact Git commit in the starter so CI uses the same publisher. Release and
+local installs use the package version. Static export checks link previews
+automatically before replacing the previous output. If deployment modifies
+the files, run `python -m furatena.catalog.preview_audit OUTPUT --site-url URL`
+on the staged directory before upload.
+
 ### Site upgrades
 
 `fura upgrade --json` is a read-only check against the PyPI release index.

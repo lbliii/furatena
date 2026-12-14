@@ -113,6 +113,8 @@ class _HTMLReferenceParser(HTMLParser):
         self.in_head = False
         self.canonical = ""
         self.metadata: dict[str, str] = {}
+        self.social_counts: Counter[str] = Counter()
+        self.misplaced_fields: dict[str, str] = {}
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "head":
@@ -156,6 +158,9 @@ class _HTMLReferenceParser(HTMLParser):
         if tag == "a" and "data-toc-item" in values:
             self.toc.append((values.get("href", ""), values["data-toc-item"]))
         rel_tokens = set(values.get("rel", "").lower().split())
+        if self.in_head and tag == "link" and "canonical" in rel_tokens:
+            self.social_counts["canonical"] += 1
+            self.metadata["canonical"] = values.get("href", "")
         for name, value in values.items():
             if name in _HTML_URL_ATTRS:
                 if name == "hx-push-url" and value.lower() in {"true", "false"}:
@@ -173,6 +178,11 @@ class _HTMLReferenceParser(HTMLParser):
         if tag == "meta":
             field = (values.get("property") or values.get("name", "")).lower()
             if self.in_head:
+                if field.startswith(("og:", "twitter:")):
+                    self.social_counts[field] += 1
+                    attribute = "property" if field.startswith("og:") else "name"
+                    if values.get(attribute) != field:
+                        self.misplaced_fields[field] = attribute
                 self.metadata[field] = values.get("content", "")
             if field == "og:url":
                 self._append(values.get("content", ""), kind="canonical")
@@ -185,16 +195,18 @@ class _HTMLReferenceParser(HTMLParser):
             }:
                 self._append(values.get("content", ""), kind=field)
 
-    def social_findings(self) -> list[ArtifactAuditFinding]:
+    def social_findings(
+        self, *, expected_url: str = "", page_type: str | None = None
+    ) -> list[ArtifactAuditFinding]:
         """Check both formats on pages using the built-in metadata partial."""
-        if not self.canonical:
+        if not self.canonical and not expected_url:
             return []
-        required = {
+        required: dict[str, str | None] = {
             "og:title": None,
             "og:description": None,
-            "og:type": None,
+            "og:type": page_type,
             "og:site_name": None,
-            "og:url": self.canonical,
+            "og:url": expected_url or self.canonical,
             "og:image": None,
             "og:image:alt": None,
             "og:image:type": "image/png",
@@ -207,6 +219,31 @@ class _HTMLReferenceParser(HTMLParser):
             "twitter:image:alt": None,
         }
         findings = []
+        if expected_url:
+            required["canonical"] = expected_url
+            for key in ("title", "description", "image:alt"):
+                required[f"twitter:{key}"] = self.metadata.get(f"og:{key}", "").strip()
+            for field, attribute in self.misplaced_fields.items():
+                findings.append(
+                    ArtifactAuditFinding(
+                        "invalid-social-tag",
+                        f'Use {attribute}="{field}" on the meta tag.',
+                        self.source,
+                        self.referrer,
+                        field,
+                    )
+                )
+            for field, count in self.social_counts.items():
+                if count > 1:
+                    findings.append(
+                        ArtifactAuditFinding(
+                            "duplicate-social-tag",
+                            f"Keep only one {field} tag.",
+                            self.source,
+                            self.referrer,
+                            field,
+                        )
+                    )
         for field, expected in required.items():
             actual = self.metadata.get(field, "").strip()
             if actual and (expected is None or actual == expected):
@@ -454,6 +491,34 @@ def _has_fragment(path: Path, fragment: str, anchors: dict[Path, _Anchors]) -> b
     return fragment.lower() == "top" or fragment in page.ids or fragment in page.names
 
 
+def check_social_image(
+    reference: ArtifactReference, target_file: Path, *, generated: bool
+) -> ArtifactAuditFinding | None:
+    """Decode the actual bytes and enforce the generated card dimensions."""
+    from PIL import Image
+
+    try:
+        with Image.open(target_file) as image:
+            if image.format not in {"PNG", "JPEG", "GIF", "WEBP"}:
+                raise ValueError("Use a supported image format for this preview file.")
+            if target_file.stat().st_size >= 5_000_000:
+                raise ValueError("The preview image file must be smaller than 5 MB.")
+            if generated:
+                expected = (
+                    ("JPEG", (1200, 600))
+                    if reference.kind.startswith("twitter:")
+                    else ("PNG", (1200, 630))
+                )
+                if (image.format, image.size) != expected:
+                    raise ValueError(
+                        f"Use a {expected[0]} preview image with dimensions {expected[1]}."
+                    )
+            image.load()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        return _finding(reference, "social-image", f"Replace invalid preview image: {exc}")
+    return None
+
+
 def _audit_reference(
     reference: ArtifactReference,
     *,
@@ -532,7 +597,12 @@ def _audit_reference(
                 break
     findings: list[ArtifactAuditFinding] = []
     doubled = f"{base_path}{base_path}" if base_path else ""
-    if doubled and (path == doubled or path.startswith(f"{doubled}/")):
+    target_file = _target_file(root, path, base_path=base_path)
+    if (
+        doubled
+        and (path == doubled or path.startswith(f"{doubled}/"))
+        and (target_file is None or not target_file.is_file())
+    ):
         findings.append(
             _finding(reference, "repeated-base-path", f"base path {base_path} appears twice")
         )
@@ -542,7 +612,6 @@ def _audit_reference(
             _finding(reference, "escaped-base-path", f"URL must remain under {base_path}")
         )
         return findings
-    target_file = _target_file(root, path, base_path=base_path)
     if target_file is not None and not target_file.is_file():
         findings.append(
             _finding(
@@ -552,27 +621,10 @@ def _audit_reference(
             )
         )
     elif is_image and target_file is not None:
-        from PIL import Image
-
-        try:
-            with Image.open(target_file) as image:
-                if image.format not in {"PNG", "JPEG", "GIF", "WEBP"}:
-                    raise ValueError("unsupported image format")
-                if target_file.stat().st_size >= 5_000_000:
-                    raise ValueError("file must be smaller than 5 MB")
-                if target_file.parent == root / "og":
-                    expected = (
-                        ("JPEG", (1200, 600))
-                        if reference.kind.startswith("twitter:")
-                        else ("PNG", (1200, 630))
-                    )
-                    if (image.format, image.size) != expected:
-                        raise ValueError(f"expected {expected[0]} at {expected[1]}")
-                image.load()
-        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-            findings.append(
-                _finding(reference, "social-image", f"Replace invalid preview image: {exc}")
-            )
+        if failure := check_social_image(
+            reference, target_file, generated=target_file.parent == root / "og"
+        ):
+            findings.append(failure)
     elif (
         reference.requires_page_root
         and target_file is not None

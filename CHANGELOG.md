@@ -32,6 +32,7 @@ See the [upgrade guide](https://github.com/lbliii/furatena/blob/v0.5.0/content/f
 ### Changed
 
 - Local author previews wake waiting browsers sooner after edits to open pages while retaining regular checks for the rest of the catalog. ([#364](https://github.com/lbliii/furatena/issues/364))
+- Static exports now stop before replacing the previous site when public documents have broken link previews. Sites that modify an export can run the same checks on the final directory before upload. New sites created with the official GitHub install retain its exact revision in CI. Generated layouts include preview metadata, and a section that shares the hosting path keeps its own URL. ([#749](https://github.com/lbliii/furatena/issues/749))
 - Lagoon now brings site navigation and reading tools to downstream documentation and API pages, and the theme showcase explains how four projects customize them.
   New projects start with a neutral book icon and no publisher tagline or sample selling points. A partial homepage panel displays only the details supplied by the site.
   The stock shell uses local fonts and stops requesting Google Fonts or adding its origins to the site policy. ([#771](https://github.com/lbliii/furatena/issues/771))

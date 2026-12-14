@@ -179,3 +179,18 @@ def test_section_aliases_respect_mount_and_exact_routes(tmp_path: Path) -> None:
     assert resolved.body.strip() == (
         "[SDK](/sdk/docs/guide/?lang=en#intro) [Exact](/literal/) [Unknown](/docs/absent/_index/)"
     )
+
+
+def test_project_and_section_with_the_same_name(tmp_path: Path) -> None:
+    from furatena.catalog.preview_audit import main
+
+    root = _starter(tmp_path)
+    base = "https://example.org/docs"
+    public = _export(root, "--base-url", base, "--fresh")
+    _assert_public_urls(public, base, "/docs")
+    paths = [page["url"] for page in json.loads((public / "catalog.json").read_text())["pages"]]
+    assert paths.count("/docs/") == paths.count("/docs/docs/") == 1
+    assert main([str(public), "--site-url", base]) == 0
+    assert 'href="/docs/docs/get-started/"' in (public / "index.html").read_text()
+    audit = audit_static_artifacts(public, base_path="/docs", site_url=base)
+    assert audit.ok, [f.format() for f in audit.findings]

@@ -639,3 +639,71 @@ def test_reviewed_social_art_is_frozen_and_page_art_still_wins(tmp_path: Path) -
             assert outputs == {key: base64.b64decode(data) for key, data in samples.items()}
         with Image.open(io.BytesIO(outputs["png"])) as art:
             assert art.getpixel((600, 315)) == ((255, 0, 0) if url == "/" else (0, 0, 255))
+
+
+def test_preview_failure_keeps_the_previous_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog import static_export
+    from furatena.catalog.exceptions import ExportError
+
+    docs = _site(tmp_path)
+    out = tmp_path / "out"
+    options = StaticExportOptions(output_dir=out, site_url=ORIGIN)
+    export_static_site(docs, options)
+    before = (out / "index.html").read_bytes()
+    render = static_export.render_images
+
+    def broken(*args, **kwargs):
+        return {**render(*args, **kwargs), "jpg": b"invalid"}
+
+    (out / "index.html").write_bytes(before.replace(b"twitter:card", b"missing:card"))
+    with pytest.raises(ExportError, match="twitter:card"):
+        export_static_site(docs, replace(options, incremental=True))
+    (out / "index.html").write_bytes(before)
+
+    monkeypatch.setattr(static_export, "render_images", broken)
+    with pytest.raises(ExportError, match=r"Link preview check failed.*social-image"):
+        export_static_site(docs, replace(options, incremental=False))
+    assert (out / "index.html").read_bytes() == before
+    assert all(card.read_bytes().startswith(b"\xff\xd8") for card in (out / "og").glob("*.jpg"))
+
+
+def test_recheck_staged_previews(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from furatena.catalog.preview_audit import main
+
+    out = tmp_path / "out"
+    base = ORIGIN + "/manual"
+    export_static_site(_site(tmp_path), StaticExportOptions(output_dir=out, site_url=base))
+    args = [str(out), "--site-url", base]
+    assert main(args) == 0
+    path = out / "guides/start/index.html"
+    html = path.read_text()
+    home = _Head((out / "index.html").read_text()).fields
+    fields = _Head(html).fields
+    for changed, reason in (
+        ("<head></head>", "og:title"),
+        (html.replace('property="og:title"', 'name="og:title"'), 'property="og:title"'),
+        (html.replace('rel="canonical"', 'rel="alternate"'), "canonical"),
+        (
+            html.replace("</head>", '<meta name="twitter:title" content="Again"></head>'),
+            "duplicate-social-tag",
+        ),
+        (
+            html.replace('name="twitter:title" content="', 'name="twitter:title" content="Other '),
+            "twitter:title",
+        ),
+        (html.replace(fields["og:image"], home["og:image"]), "distinct"),
+        (html.replace(fields["og:image"], ORIGIN + "/og/other.png"), "absolute"),
+        (html.replace(fields["og:image"], base + "/og/../outside.png"), "absolute"),
+    ):
+        path.write_text(changed)
+        assert main(args) == 1
+        assert reason in capsys.readouterr().err
+    path.write_text(html)
+    assert main([*args, "--extra-page", "gallery.html"]) == 1
+    assert "gallery.html" in capsys.readouterr().err
+    shard = next((out / "sitemaps").glob("*.xml"))
+    shard.write_text(shard.read_text().replace("/guides/start/", "/missing/"))
+    assert main(args) == 1
+    assert "/guides/start/" in capsys.readouterr().err

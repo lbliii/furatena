@@ -18,7 +18,34 @@ STARTERS = ("minimal", "api-portal", "multi-mount", "governed-preview")
 SKINS = ("none", "lagoon")
 
 
+def _publisher_dependency() -> str:
+    """Carry an official Git install into CI without copying arbitrary install URLs."""
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    release = f"furatena=={__version__}"
+    try:
+        origin = distribution("furatena").origin
+    except PackageNotFoundError:
+        return release
+    repository = "https://github.com/lbliii/furatena"
+    if getattr(origin, "url", "").removesuffix(".git") not in {
+        repository,
+        "ssh://git@github.com/lbliii/furatena",
+    }:
+        return release
+    vcs = getattr(origin, "vcs_info", None)
+    commit = getattr(vcs, "commit_id", None)
+    if (
+        getattr(vcs, "vcs", None) == "git"
+        and isinstance(commit, str)
+        and re.fullmatch("[0-9a-f]{40}", commit)
+    ):
+        return f"furatena @ git+{repository}.git@{commit}"
+    return release
+
+
 def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
+    dependency = _publisher_dependency()
     project_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "furatena"
     audiences = {
         "minimal": "A small repo-owned documentation site with the shortest path to static output.",
@@ -59,7 +86,7 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             name = {json.dumps(f"{project_slug}-docs")}
             version = "0.1.0"
             requires-python = ">=3.14,<3.15"
-            dependencies = ["furatena=={__version__}"]
+            dependencies = ["{dependency}"]
 
             [tool.uv]
             python-preference = "only-managed"
@@ -120,7 +147,7 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             f"""\
             # {name}
 
-            Furatena `{starter}` starter pinned to Furatena `{__version__}`.
+            Furatena `{starter}` starter pinned to `{dependency}`.
 
             **Audience:** {audiences[starter]}
 
@@ -156,14 +183,21 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             project path. The workflow derives it from the GitHub Pages repository.
             For a custom domain, set the `FURA_BASE_URL` repository variable.
 
-            The deployable site is written to `public/`; `frozen/` contains the portable
-            catalog and agent sidecars.
+            Export checks public link previews automatically. Keep the generated
+            `og/` images when publishing `public/`. The `frozen/` directory contains
+            the portable catalog and agent sidecars.
             """
         )
         + lagoon_note,
     }
     if starter == "governed-preview":
         files.update(_governed_preview_repository_files())
+        if "git+" in dependency:
+            files["Dockerfile"] = files["Dockerfile"].replace(
+                "WORKDIR /app",
+                "RUN apt-get update && apt-get install -y --no-install-recommends git"
+                " && rm -rf /var/lib/apt/lists/*\nWORKDIR /app",
+            )
         files[".gitignore"] += ".env.preview\n"
         files["README.md"] += dedent(
             """\
