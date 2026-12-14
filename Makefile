@@ -403,6 +403,7 @@ ci-coverage:
 ci-export:
 	env -u FURA_BASE_URL -u FURA_BASE_PATH -u FURA_WORKERS $(PYTEST) \
 		tests/test_chirp_docs_static_export.py \
+		tests/test_release_feed.py \
 		tests/test_subpath_portability.py \
 		tests/test_toc_heading_ids.py \
 		tests/test_catalog_navigation.py \

@@ -73,6 +73,7 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
             base_path=base_path,
             site_url=site_url,
             include_index_txt=not args.no_index_txt,
+            release_feed=args.release_feed,
         )
     autodoc_config = _autodoc_config(args, repo_root)
     # Explicit frozen inputs are pinned snapshots. Only refresh the local cache.
@@ -117,6 +118,7 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
         site_url=site_url,
         frozen_dir=frozen,
         include_index_txt=not args.no_index_txt,
+        release_feed=args.release_feed,
         incremental=args.incremental,
         expected_build=expected_build,
         allow_lifecycle_errors=args.allow_lifecycle_errors,
@@ -232,6 +234,9 @@ def configure(sub: Any) -> None:
     export.add_argument(
         "--base-url",
         help="Public site URL or origin (defaults to FURA_BASE_URL or local preview)",
+    )
+    export.add_argument(
+        "--release-feed", action="store_true", help="Publish rss.xml for dated public release notes"
     )
     export.add_argument("--no-index-txt", action="store_true")
     export.add_argument("--incremental", action="store_true")

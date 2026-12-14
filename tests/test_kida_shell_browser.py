@@ -446,11 +446,17 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
+            await expect(page.locator(".fura-navbar")).to_have_css("display", "flex")
+            await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
+            await expect(page.get_by_role("searchbox", name="Search documentation")).to_be_visible()
+            await expect(page.locator(".fura-navbar-dropdown__trigger")).to_have_count(0)
+
+            # A bare homepage has minimal navigation. The portal uses the full shell.
+            await page.goto(ORIGIN + "/portal/")
+            await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
             html = await page.content()
             assert 'querySelector(".fura-navbar-dropdown__trigger")' in html
-            navbar = page.locator(".fura-navbar")
-            await expect(navbar).to_have_css("display", "flex")
-            await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
+            await expect(page.locator(".fura-navbar")).to_have_css("display", "flex")
             trigger = page.locator(".fura-navbar-dropdown__trigger").first
             menu = page.locator(
                 "[data-fura-shell-mega] .chirp-theme-shell__nav-dropdown-menu"
@@ -466,7 +472,6 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await expect(menu).to_be_visible()
             await expect(trigger).to_have_attribute("aria-haspopup", "true")
 
-            await page.goto(ORIGIN + "/portal/")
             card = page.locator(".fura-card").first
             await expect(card).to_be_visible()
             await expect(card).to_have_css("border-top-width", "1px")

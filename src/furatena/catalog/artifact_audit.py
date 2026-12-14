@@ -40,6 +40,7 @@ class ArtifactReference:
     referrer: str
     target: str
     kind: str
+    requires_page_root: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,8 +72,34 @@ class ArtifactAuditReport:
         return not self.findings
 
 
+_VOID = frozenset(
+    [
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr",
+    ]
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _Anchors:
+    ids: set[str]
+    names: set[str]
+
+
 class _HTMLReferenceParser(HTMLParser):
-    def __init__(self, *, source: Path, referrer: str) -> None:
+    def __init__(self, *, source: Path, referrer: str, check_boost: bool = False) -> None:
         super().__init__(convert_charrefs=True)
         self.source = source
         self.referrer = referrer
@@ -80,9 +107,37 @@ class _HTMLReferenceParser(HTMLParser):
         self.ids: Counter[str] = Counter()
         self.names: set[str] = set()
         self.toc: list[tuple[str, str]] = []
+        self.check_boost = check_boost
+        self._scopes: list[tuple[str, bool, str]] = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.check_boost and self._scopes and tag == self._scopes[-1][0]:
+            self._scopes.pop()
+
+    def _needs_page_root(self, tag: str, attrs: dict[str, str]) -> bool:
+        """Follow the inherited boost and selector used by the Furatena shell."""
+        _, boost, selector = self._scopes[-1] if self._scopes else ("", False, "")
+        disinherit = attrs.get("hx-disinherit", "").split()
+        if "*" in disinherit or "hx-boost" in disinherit:
+            boost = False
+        if "*" in disinherit or "hx-select" in disinherit:
+            selector = ""
+        if "hx-boost" in attrs:
+            boost = attrs["hx-boost"] == "true"
+        selector = attrs.get("hx-select", selector)
+        if tag not in _VOID:
+            self._scopes.append((tag, boost, selector))
+        return (
+            tag == "a"
+            and boost
+            and selector == "#page-root"
+            and attrs.get("target", "_self") == "_self"
+            and not attrs.get("href", "").startswith("#")
+        )
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name.lower(): value for name, value in attrs if value is not None}
+        boosted = self.check_boost and self._needs_page_root(tag, values)
         if anchor := values.get("id"):
             self.ids[anchor] += 1
         if tag == "a" and values.get("name"):
@@ -99,7 +154,7 @@ class _HTMLReferenceParser(HTMLParser):
                 )
                 if tag == "a" and name == "href" and "data-toc-item" not in values:
                     kind = "html:anchor"
-                self._append(value, kind=kind)
+                self._append(value, kind=kind, requires_page_root=boosted and name == "href")
             elif name == "srcset":
                 for candidate in value.split(","):
                     target = candidate.strip().split(maxsplit=1)[0]
@@ -124,7 +179,7 @@ class _HTMLReferenceParser(HTMLParser):
                 )
         return findings
 
-    def _append(self, target: str, *, kind: str) -> None:
+    def _append(self, target: str, *, kind: str, requires_page_root: bool = False) -> None:
         target = target.strip()
         if target:
             self.references.append(
@@ -133,6 +188,7 @@ class _HTMLReferenceParser(HTMLParser):
                     referrer=self.referrer,
                     target=target,
                     kind=kind,
+                    requires_page_root=requires_page_root,
                 )
             )
 
@@ -221,7 +277,8 @@ def _references_from_file(
     root: Path,
     base_path: str,
     findings: list[ArtifactAuditFinding],
-    anchors: dict[Path, set[str]],
+    anchors: dict[Path, _Anchors],
+    check_boost: bool = False,
 ) -> list[ArtifactReference]:
     source = path.relative_to(root)
     referrer = _public_referrer(source, base_path=base_path)
@@ -229,10 +286,10 @@ def _references_from_file(
     if path.suffix == ".html":
         if path.name != "index.html":
             return []
-        parser = _HTMLReferenceParser(source=source, referrer=referrer)
+        parser = _HTMLReferenceParser(source=source, referrer=referrer, check_boost=check_boost)
         parser.feed(text)
         parser.close()
-        anchors[path] = parser.names.union(parser.ids)
+        anchors[path] = _Anchors(set(parser.ids), parser.names)
         findings.extend(parser.toc_findings())
         return parser.references
     if path.suffix in {".json", ".webmanifest"}:
@@ -318,14 +375,19 @@ def _navigation(kind: str) -> bool:
     )
 
 
-def _has_fragment(path: Path, fragment: str, anchors: dict[Path, set[str]]) -> bool:
+def _page_anchors(path: Path, anchors: dict[Path, _Anchors]) -> _Anchors:
     # A sibling page need not have been crawled in this invocation.
     if path not in anchors:
         parser = _HTMLReferenceParser(source=path, referrer="")
         parser.feed(path.read_text(encoding="utf-8", errors="replace"))
         parser.close()
-        anchors[path] = parser.names.union(parser.ids)
-    return fragment.lower() == "top" or fragment in anchors[path]
+        anchors[path] = _Anchors(set(parser.ids), parser.names)
+    return anchors[path]
+
+
+def _has_fragment(path: Path, fragment: str, anchors: dict[Path, _Anchors]) -> bool:
+    page = _page_anchors(path, anchors)
+    return fragment.lower() == "top" or fragment in page.ids or fragment in page.names
 
 
 def _audit_reference(
@@ -335,7 +397,7 @@ def _audit_reference(
     base_path: str,
     site_url: str,
     sibling_sites: Mapping[str, Path],
-    anchors: dict[Path, set[str]],
+    anchors: dict[Path, _Anchors],
 ) -> list[ArtifactAuditFinding]:
     target = reference.target
     if reference.kind == "artifact":
@@ -421,6 +483,19 @@ def _audit_reference(
             )
         )
     elif (
+        reference.requires_page_root
+        and target_file is not None
+        and target_file.suffix == ".html"
+        and "page-root" not in _page_anchors(target_file, anchors).ids
+    ):
+        findings.append(
+            _finding(
+                reference,
+                "missing-page-root",
+                'Boosted link selects #page-root but the target has none. Set hx-boost="false" on the link.',
+            )
+        )
+    elif (
         target_file is not None
         and target_file.suffix == ".html"
         and parsed.fragment
@@ -464,6 +539,7 @@ def audit_static_artifacts(
     base_path: str,
     site_url: str,
     sibling_sites: Mapping[str, Path] | None = None,
+    check_boost: bool = False,
 ) -> ArtifactAuditReport:
     """Audit published URLs and HTML anchors against local output.
 
@@ -473,14 +549,19 @@ def audit_static_artifacts(
     root = output_dir.resolve()
     normalized_base = _normalize_base_path(base_path)
     siblings = _sibling_roots(sibling_sites or {}, normalized_base)
-    anchors: dict[Path, set[str]] = {}
+    anchors: dict[Path, _Anchors] = {}
     references: list[ArtifactReference] = []
     findings: list[ArtifactAuditFinding] = []
     for path in sorted(root.rglob("*")):
         if path.is_file() and path.suffix in {".html", ".json", ".txt", ".webmanifest", ".xml"}:
             references.extend(
                 _references_from_file(
-                    path, root=root, base_path=normalized_base, findings=findings, anchors=anchors
+                    path,
+                    root=root,
+                    base_path=normalized_base,
+                    findings=findings,
+                    anchors=anchors,
+                    check_boost=check_boost,
                 )
             )
     for reference in references:
@@ -509,6 +590,24 @@ def audit_static_artifacts(
     )
 
 
+def _search_coverage(root: Path) -> None:
+    """Report section counts only, without consulting source or non-public records."""
+    pages = json.loads((root / "catalog.json").read_text(encoding="utf-8"))["pages"]
+    entries = json.loads((root / "search.json").read_text(encoding="utf-8"))["entries"]
+    indexed = {entry["node_id"] for entry in entries}
+    missing = Counter(
+        page.get("section") or "top-level"
+        for page in pages
+        if page.get("slug") and page["node_id"] not in indexed
+    )
+    if missing:
+        summary = ", ".join(f"{key} ({count})" for key, count in sorted(missing.items()))
+        print(
+            f"Published pages absent from search — {summary}. "
+            "For intended docs outside docs/, check type: doc and the search policy."
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output_dir", type=Path)
@@ -520,6 +619,14 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         metavar="/PREFIX=DIRECTORY",
         help="Check same-origin links to another project against its local export (repeatable).",
+    )
+    parser.add_argument(
+        "--check-boost", action="store_true", help="Check boosted links selecting #page-root"
+    )
+    parser.add_argument(
+        "--search-coverage",
+        action="store_true",
+        help="List sections with published pages missing from search",
     )
     args = parser.parse_args(argv)
     siblings: dict[str, Path] = {}
@@ -534,8 +641,11 @@ def main(argv: list[str] | None = None) -> int:
             base_path=args.base_path,
             site_url=args.site_url,
             sibling_sites=siblings,
+            check_boost=args.check_boost,
         )
-    except ValueError as exc:
+        if args.search_coverage:
+            _search_coverage(report.output_dir)
+    except (ValueError, KeyError, OSError) as exc:
         parser.error(str(exc))
     if report.ok:
         print(f"Audited {len(report.references)} static artifact references: no URL failures")
