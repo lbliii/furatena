@@ -24,9 +24,17 @@ Configure the Railway project with:
 - a Railway-provided domain on the base service so ephemeral domains are
   provisioned automatically.
 
-The checked-in `railway.toml` keeps production deployment settings intact and
-uses `[environments.pr.deploy]` only to remove overlap and draining time from
-ephemeral environments.
+Railway can start a PR deployment before GitHub finishes validation. The
+`[environments.pr.deploy]` start command in `railway.toml` forces
+`FURA_PR_PREVIEW=1` from the first boot. The reader refuses to start until
+the controller supplies the PR identity and sealed token. An initial deployment
+can fail while the preview check is queued. Wait for the trusted workflow to
+redeploy the reviewed revision and report it ready. If validation fails, fix
+the failing check before retrying. Keep the PR override in place, including
+when customizing the production start command.
+
+Ephemeral deployments also use zero overlap and draining time. Production
+keeps its normal start command and deployment timing.
 
 Create a Railway workspace API token with access to this project, then add it
 to the GitHub repository as the Actions secret `RAILWAY_API_TOKEN`. Create and
