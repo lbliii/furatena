@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import subprocess
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ from furatena.catalog.railway_preview_controller import (
     _redact,
     _trusted_pull_request,
     configure_preview,
+    verify_removal,
 )
 
 SHA = "a" * 40
@@ -229,6 +232,18 @@ def test_missing_railway_environment_does_not_block_the_pull_request() -> None:
     assert "Railway workspace" in remediation
     assert "does not block the pull request" in remediation
 
+    required = Publisher()
+    with pytest.raises(PreviewControllerError, match="Railway GitHub App"):
+        configure_preview(
+            replace(_config(), require_environment=True),
+            preview_token=TOKEN,
+            railway=MissingEnvironment(),
+            publish=required,
+            sleep=sleep,
+            clock=clock,
+        )
+    assert [call["state"] for call in required.calls] == ["building", "failed"]
+
 
 def test_controller_seals_token_and_publishes_only_exact_sha() -> None:
     railway = FakeRailway()
@@ -381,11 +396,115 @@ def test_trusted_pr_requires_current_internal_nonbot_head() -> None:
     payload = {
         "html_url": "https://github.com/owner/repo/pull/424",
         "state": "open",
+        "draft": False,
         "head": {"sha": SHA, "repo": {"full_name": "owner/repo"}},
         "user": {"type": "User"},
     }
     assert _trusted_pull_request(payload, "owner/repo", SHA) == payload["html_url"]
+    with pytest.raises(PreviewControllerError, match="ready"):
+        _trusted_pull_request({**payload, "draft": True}, "owner/repo", SHA)
 
     payload["head"] = {"sha": "b" * 40, "repo": {"full_name": "owner/repo"}}
     with pytest.raises(PreviewControllerError, match="no longer"):
         _trusted_pull_request(payload, "owner/repo", SHA)
+
+
+def _closed() -> Mapping[str, Any]:
+    return {"state": "closed", "head": {"sha": SHA}}
+
+
+@pytest.mark.parametrize(
+    "detail,removed",
+    [
+        ('Environment "repo-pr-424" not found.', True),
+        ('Environment "repo-pr-42" not found.', False),
+        ("Unauthorized", False),
+        ("", False),
+    ],
+)
+def test_cleanup_requires_positive_provider_evidence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    detail: str,
+    removed: bool,
+) -> None:
+    publisher = Publisher()
+    calls = []
+
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(command, int(bool(detail)), "{}", detail)
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    def check() -> None:
+        verify_removal(
+            _config(), railway=RailwayCLI(cwd=tmp_path), read_pull=_closed, publish=publisher
+        )
+
+    if removed:
+        check()
+    else:
+        with pytest.raises(PreviewControllerError):
+            check()
+    assert [call["state"] for call in publisher.calls] == ["removed" if removed else "failed"]
+    assert calls == [
+        ["railway", "status", "--project", "project-1", "--environment", "repo-pr-424", "--json"]
+    ]
+
+
+def test_running_preview_cannot_be_reported_as_removed() -> None:
+    publisher = Publisher()
+    railway = FakeRailway()
+    times = iter([0.0, 0.5, 1.0])
+    with pytest.raises(PreviewControllerError, match="still lists"):
+        verify_removal(
+            _config(),
+            railway=railway,
+            read_pull=_closed,
+            publish=publisher,
+            clock=lambda: next(times),
+            sleep=lambda _: None,
+        )
+    assert [call[0][0] for call in railway.calls] == ["status", "status"]
+    assert [call["state"] for call in publisher.calls] == ["failed"]
+
+
+@pytest.mark.parametrize("head,draft", [(SHA, False), ("b" * 40, True)])
+def test_stale_cleanup_cannot_replace_another_report(head: str, draft: bool) -> None:
+    publisher = Publisher()
+    railway = FakeRailway()
+    with pytest.raises(PreviewControllerError, match="Stale"):
+        verify_removal(
+            _config(),
+            railway=railway,
+            publish=publisher,
+            read_pull=lambda: {"state": "open", "draft": draft, "head": {"sha": head}},
+        )
+    assert not publisher.calls
+    assert not railway.calls
+
+
+def test_reopened_during_cleanup_preserves_current_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    publisher = Publisher()
+    pulls = iter([_closed(), {"state": "open", "draft": False, "head": {"sha": SHA}}])
+
+    def missing(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            command,
+            1,
+            "",
+            'Environment "repo-pr-424" not found.\nRun `railway environment` to connect to an environment.',
+        )
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(PreviewControllerError, match="Stale"):
+        verify_removal(
+            _config(),
+            railway=RailwayCLI(cwd=tmp_path),
+            publish=publisher,
+            read_pull=lambda: next(pulls),
+        )
+    assert not publisher.calls

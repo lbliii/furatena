@@ -69,15 +69,14 @@ jobs:
     if: >-
       needs.scope.outputs.report == 'true' &&
       (github.event_name != 'pull_request_target' ||
-      github.event.action == 'closed' ||
-      github.event.action == 'converted_to_draft' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.type != 'Bot' &&
-       github.event.pull_request.draft == false))
+       (github.event.action == 'closed' ||
+        github.event.action == 'converted_to_draft' ||
+        github.event.pull_request.draft == false)))
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ github.token }}
-      FURA_PREVIEW_AUTH_TOKEN: ${{ secrets.FURA_PREVIEW_AUTH_TOKEN }}
       PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr_number || github.event.client_payload.pr_number }}
       PREVIEW_STATE: ${{ (github.event.action == 'closed' || github.event.action == 'converted_to_draft') && 'removed' || (github.event_name == 'pull_request_target' && 'queued') || github.event.inputs.state || github.event.client_payload.state }}
       EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.event.inputs.expected_sha || github.event.client_payload.expected_sha }}
@@ -94,7 +93,25 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install reporter dependencies
         run: uv sync --no-dev
+      - name: Install pinned Railway CLI for cleanup verification
+        if: env.PREVIEW_STATE == 'removed'
+        run: npm install --global @railway/cli@5.30.4
+      - name: Verify provider removal before publishing the cleanup report
+        if: env.PREVIEW_STATE == 'removed'
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+        run: >-
+          uv run python scripts/railway_preview_controller.py --verify-removal
+          --project-id 2790b5ec-382b-4155-acc8-8a3445bff9dd
+          --service-id d3c3fcdc-7942-4458-9744-dc2e9bff88ba
+          --repository "${GITHUB_REPOSITORY}"
+          --pr-number "${PR_NUMBER}"
+          --expected-sha "${EXPECTED_SHA}"
+          --timeout-seconds 120
       - name: Publish idempotent preview report
+        if: env.PREVIEW_STATE != 'removed'
+        env:
+          FURA_PREVIEW_AUTH_TOKEN: ${{ secrets.FURA_PREVIEW_AUTH_TOKEN }}
         run: >-
           uv run python scripts/preview_report.py
           --publish
@@ -169,3 +186,4 @@ jobs:
           --pr-number "${PR_NUMBER}"
           --expected-sha "${EXPECTED_SHA}"
           --timeout-seconds 480
+          ${{ (github.event_name == 'workflow_dispatch' || github.event.pull_request.user.id == github.event.repository.owner.id) && '--require-environment' || '' }}
