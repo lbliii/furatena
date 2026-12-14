@@ -301,6 +301,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_publication_provider_contracts.py \
 		tests/test_publication_provider_schemas.py \
 		tests/test_ci_lanes.py \
+		tests/test_ci_orphan_runs.py \
 		tests/test_ci_cost_ratchets.py \
 		tests/test_ci_event_gates.py \
 		tests/test_ci_preview_scope.py \

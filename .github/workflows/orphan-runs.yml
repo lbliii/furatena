@@ -1,0 +1,57 @@
+name: Inspect and clean orphaned Actions runs
+
+on:
+  schedule:
+    - cron: "43 5,17 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: orphan-run-maintenance
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.repository == 'lbliii/furatena' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      candidates: ${{ steps.inspect.outputs.candidates }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Inspect empty queued runs across all workflows
+        id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_orphan_runs.py
+
+  cleanup:
+    needs: scan
+    if: >-
+      github.event_name == 'schedule' &&
+      github.repository == 'lbliii/furatena' &&
+      github.ref == 'refs/heads/main' &&
+      needs.scan.outputs.candidates != '' &&
+      needs.scan.outputs.candidates != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Recheck and delete confirmed orphans
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATES: ${{ needs.scan.outputs.candidates }}
+        run: python3 scripts/ci_orphan_runs.py --apply
