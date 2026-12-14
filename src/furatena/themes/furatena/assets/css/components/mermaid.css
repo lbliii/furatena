@@ -33,6 +33,36 @@
   height: auto;
 }
 
+/* The live shell blocks Mermaid's inline SVG stylesheet. Keep the basic
+   flowchart readable there. Mermaid's own unlayered theme wins on Pages. */
+.mermaid svg[aria-roledescription^="flowchart"] .flowchart-link {
+  fill: none;
+  stroke: var(--color-text-secondary, currentColor);
+  stroke-width: 2px;
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .marker {
+  fill: var(--color-text-secondary, currentColor);
+  stroke: var(--color-text-secondary, currentColor);
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .node > :is(rect, circle, ellipse, polygon, path) {
+  fill: var(--color-bg-primary);
+  stroke: var(--color-primary);
+  stroke-width: 1.5px;
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .nodeLabel,
+.mermaid svg[aria-roledescription^="flowchart"] .edgeLabel {
+  color: var(--color-text-primary);
+  fill: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .edgeLabel {
+  background: var(--color-bg-secondary);
+}
+
 /* Keep Mermaid's natural label scale. The local viewport owns horizontal
    scrolling, while paper retains the complete fit-to-page diagram. */
 @media screen {

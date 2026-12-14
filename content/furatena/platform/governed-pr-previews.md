@@ -24,14 +24,15 @@ usage. For a review without a hosted runtime, run `uv run fura freeze` and
 
 ```mermaid
 flowchart TD
-  PR[GitHub pull request] -->|Railway GitHub App| Site[Temporary Railway environment]
-  PR -->|Default branch workflow| Report[GitHub Actions reporter]
-  Operator[Your operator or automation] -->|Revision and sealed token| Site
-  Operator -->|Ready event without token| Report
-  Report -->|Verify the protected build| Site
-  Report -->|Check and review link| PR
-  PR -->|Close or merge| Cleanup[Railway removes the environment]
+  PR[Open or update a pull request] -->|Railway GitHub App| Site[Railway creates a preview]
+  Site -->|Set the commit and seal the token| Ready[Send GitHub a ready event]
+  Ready -->|Workflow on the default branch| Verify[GitHub Actions verifies access]
+  Verify -->|Post the review link on the PR| Review[Review the change]
+  Review -->|Close or merge| Cleanup[Railway removes the preview]
 ```
+
+The ready event carries the preview URL and commit. The token stays in Railway
+and GitHub Actions secrets.
 
 The `governed-preview` starter supplies a Dockerfile, Railway settings and a
 reporter. **You supply the connection between them.** This walkthrough uses a
