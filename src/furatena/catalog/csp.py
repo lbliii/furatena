@@ -54,6 +54,35 @@ def _replace_csp_header(response: AnyResponse, value: str) -> AnyResponse:
     return dataclasses.replace(response, headers=(*filtered, ("Content-Security-Policy", value)))
 
 
+def allow_shell_styles(csp: str) -> str:
+    """Reuse the response nonce on the shell's style elements, respecting explicit policies."""
+    directives = [directive.split() for directive in csp.split(";") if directive.strip()]
+    if any(tokens[0].lower() in {"style-src", "style-src-elem"} for tokens in directives):
+        return csp
+    for tokens in directives:
+        if tokens[0].lower() == "script-src":
+            for token in tokens[1:]:
+                if re.fullmatch(r"'nonce-[a-zA-Z0-9+/_=-]+'", token):
+                    return f"{csp}; style-src 'self' {token}"
+    return csp
+
+
+class ShellStylesCSPMiddleware:
+    """Permit only same-origin sheets and the server's nonced shell styles."""
+
+    __slots__ = ()
+
+    async def __call__(self, request: Request, next: Next) -> AnyResponse:
+        response = await next(request)
+        if not isinstance(response, (Response, StreamingResponse, FileResponse)):
+            return response
+        current = _csp_value(response)
+        if not current:
+            return response
+        updated = allow_shell_styles(current)
+        return response if updated == current else _replace_csp_header(response, updated)
+
+
 class GoogleFontsCSPMiddleware:
     """Extend the nonce CSP so external Google Fonts assets are permitted."""
 

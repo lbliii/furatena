@@ -526,7 +526,7 @@
   @media (width < 64rem) {
     #page-root:has(.lagoon-bar) .lagoon-bar {padding-inline-start:53px}
     #page-root:has(.lagoon-bar) .docs-sidebar-toggle {
-      position:fixed;z-index:39;inset:7px auto auto 7px;transform:none;display:grid;place-items:center;
+      position:absolute;z-index:39;inset:7px auto auto 7px;transform:none;display:grid;place-items:center;
       width:38px;height:38px;padding:0;min-height:0;background:var(--bar);border-radius:6px;box-shadow:none;
       border:1px solid #33504d;color:#eefaf7;
     }

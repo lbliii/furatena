@@ -537,3 +537,13 @@ enforces that contract so new browser tests cannot silently bypass tiered runs.
 | Responsive | `browser_responsive` | `make ci-browser-responsive` | Mobile and responsive layout/interaction checks |
 | htmx 4 preview | `browser_htmx4` | `make ci-browser-htmx4-preview` | Browser checks for the exact beta5 and 4.0.2 pins |
 | Full | `browser_full` | `make ci-browser-full` or `make ci-browser` | Complete browser regression set used by main CI |
+
+
+### Theme showcase destinations
+
+The official `make ci-export` run uses `scripts/audit-showcase.sh` to fetch
+the public home, docs and API pages for each featured library over HTTPS.
+Each destination needs to return HTML directly with status 200. The URL
+auditor checks references against these temporary sibling roots. Other
+routes, canonical URLs and asset references still obey the normal base path
+rules. Network failures fail this check. Local export itself stays offline.

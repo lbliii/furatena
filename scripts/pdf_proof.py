@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator, Mapping
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -220,19 +221,25 @@ def _browser_records(url: str, output: Path, *, scope: str) -> list[dict[str, An
             "title": page.title(),
             "canonical_url": page.locator('link[rel="canonical"]').first.get_attribute("href"),
         }
-        page.add_style_tag(
-            content=(
-                "html.pdf-proof-grayscale, html.pdf-proof-grayscale body { "
-                "background: white !important; } "
-                "html.pdf-proof-grayscale *, html.pdf-proof-grayscale *::before, "
-                "html.pdf-proof-grayscale *::after { color: #222 !important; "
-                "border-color: #999 !important; background-color: transparent !important; "
-                "background-image: none !important; "
-                "box-shadow: none !important; text-shadow: none !important; } "
-                "html.pdf-proof-grayscale pre, html.pdf-proof-grayscale code, "
-                "html.pdf-proof-grayscale table { background: #f3f3f3 !important; }"
-            )
+        proof_css = urllib.parse.urljoin(page.url, "/__print-proof.css")
+        page.route(
+            proof_css,
+            lambda route: route.fulfill(
+                content_type="text/css",
+                body=(
+                    "html.pdf-proof-grayscale, html.pdf-proof-grayscale body { "
+                    "background: white !important; } "
+                    "html.pdf-proof-grayscale *, html.pdf-proof-grayscale *::before, "
+                    "html.pdf-proof-grayscale *::after { color: #222 !important; "
+                    "border-color: #999 !important; background-color: transparent !important; "
+                    "background-image: none !important; "
+                    "box-shadow: none !important; text-shadow: none !important; } "
+                    "html.pdf-proof-grayscale pre, html.pdf-proof-grayscale code, "
+                    "html.pdf-proof-grayscale table { background: #f3f3f3 !important; }"
+                ),
+            ),
         )
+        page.add_style_tag(url=proof_css)
         for profile, paper, print_background, grayscale, source_theme in profiles:
             pdf_path = browser_dir / f"{scope}-{profile}-pdf-stress.pdf"
             page.emulate_media(media="print")

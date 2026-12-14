@@ -68,6 +68,7 @@ from furatena.catalog.conditional_response import (
 )
 from furatena.catalog.config import DocsConfig, load_docs_config
 from furatena.catalog.content_profiles import ContentProfile, studio_guidance
+from furatena.catalog.csp import ShellStylesCSPMiddleware
 from furatena.catalog.deployment_profiles import deployment_profiles_manifest
 from furatena.catalog.dev_banner import configure_pounce_display_defaults
 from furatena.catalog.dev_reload import (
@@ -658,6 +659,7 @@ class DocsApp:
                     cache_control="public, no-cache",
                 )
             )
+        app.add_middleware(ShellStylesCSPMiddleware())
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
         app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)

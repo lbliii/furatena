@@ -25,3 +25,18 @@ class TestGoogleFontsCSP:
         once = extend_csp_for_google_fonts(_SAMPLE_CSP)
         twice = extend_csp_for_google_fonts(once)
         assert once == twice
+
+
+def test_shell_nonce_reaches_style_elements_without_external_permissions() -> None:
+    from furatena.catalog.csp import allow_shell_styles
+
+    policy = "default-src 'self'; script-src 'self' 'nonce-a9_B-2'"
+    expected = policy + "; style-src 'self' 'nonce-a9_B-2'"
+    assert allow_shell_styles(policy) == expected
+    for existing in (
+        expected,
+        policy + "; style-src 'none'",
+        policy + "; style-src-elem 'none'",
+        "default-src 'self'",
+    ):
+        assert allow_shell_styles(existing) == existing

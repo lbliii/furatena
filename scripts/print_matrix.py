@@ -55,12 +55,19 @@ def browser_matrix(
                 page = browser.new_page(viewport={"width": 650, "height": 970})
                 page.set_default_timeout(15000)
                 page.route("https://**/*", lambda route: route.abort())
+                # Serve the proof-only stylesheet on the fixture origin. Use the
+                # publication's actual CSP, including its restriction on inline CSS.
+                proof_css = origin.rstrip("/") + "/__print-proof.css"
+                page.route(
+                    proof_css,
+                    lambda route: route.fulfill(content_type="text/css", body=GRAYSCALE_CSS),
+                )
                 for name, path in ROUTES.items():
                     response = page.goto(origin + path, wait_until="load")
                     if not response or response.status != 200:
                         raise RuntimeError(f"{scope} fixture unavailable: {path}")
                     page.evaluate("document.fonts.ready")
-                    page.add_style_tag(content=GRAYSCALE_CSS)
+                    page.add_style_tag(url=proof_css)
                     for profile in PROFILES:
                         record = _print_fixture(page, output, scope, name, path, profile)
                         record.update(source_revision=source_revision, browser=browser.version)
