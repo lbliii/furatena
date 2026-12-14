@@ -1284,3 +1284,28 @@ async def test_studio_browser_remote_review_and_status(tmp_path):
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_protected_preview_banner_wraps_without_overflow(tmp_path, monkeypatch):
+    from tests.test_preview_security import _basic, _docs
+
+    docs = _docs(tmp_path, monkeypatch)
+    async with async_playwright() as driver:
+        browser = await _launch_chromium(driver)
+        try:
+            context = await browser.new_context(extra_http_headers=_basic())
+            await context.route("**/*", _serve_docs(docs))
+            page = await context.new_page()
+            await page.goto(ORIGIN + "/")
+            banner = page.locator("[data-fura-pr-preview]")
+            await expect(banner).to_be_visible()
+            for width in (320, 390, 1440):
+                await page.set_viewport_size({"width": width, "height": 844})
+                assert await banner.evaluate("el => el.scrollWidth <= el.clientWidth")
+                assert await banner.locator("code").evaluate(
+                    "el => el.offsetHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight)"
+                )
+        finally:
+            await browser.close()
