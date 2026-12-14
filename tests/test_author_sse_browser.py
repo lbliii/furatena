@@ -2041,6 +2041,18 @@ async def test_button_override_keeps_links_separate(
             await expect(action).to_have_css("background-color", fill)
             await page.mouse.move(0, 0)
             await page.mouse.up()
+            # Exercise the product template selector with the same approved kit.
+            await page.locator("#page-root").evaluate("""root=>{
+                const group=document.createElement("div");
+                group.className="gilded";
+                group.innerHTML='<button class="btn" id="example-action">Example</button>';
+                root.prepend(group);
+            }""")
+            product = page.locator("#example-action")
+            await product.hover()
+            await expect(product).to_have_css("filter", "none")
+            await expect(product).to_have_css("color", label)
+            await expect(product).to_have_css("background-color", fill)
             await page.goto(url + "/docs/page/")
             await page.evaluate("m=>document.documentElement.dataset.theme=m", mode)
             await expect(

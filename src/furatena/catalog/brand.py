@@ -366,6 +366,15 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
  .fura-root .fura-landing :is(.landing-actions a:first-child,.landing-find button) {{
   background:var(--kit-button); color:var(--kit-label);box-shadow:inset 0 0 0 1px var(--kit-edge);
  }}
+ /* Do not brighten a validated pair on hover. */
+ body.fura-root[data-fura-theme-use="lagoon"] #page-root .gilded .btn,
+ body.fura-root[data-fura-theme-use="lagoon"] #page-root #page-content .chirp-theme-home__hero .chirp-theme-button--primary,
+ body.fura-root[data-fura-theme-use="lagoon"] #page-root .valley-study > p:last-child a:last-child {{
+  filter:none; background:var(--kit-button); color:var(--kit-label);
+  box-shadow:inset 0 0 0 1px var(--kit-edge);
+ }}
+ .fura-root #page-root .gilded .btn:focus-visible,
+ .fura-root #page-root .chirp-theme-button--primary:focus-visible,
  .fura-root .fura-landing :is(a,button,input):focus-visible,
  #page-root .fura-marketing-button--primary:focus-visible {{
    outline:2px solid var(--fura-text);outline-offset:3px;
