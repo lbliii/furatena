@@ -13,6 +13,10 @@ title = "str"
 type = "list[Link]"
 input = true
 
+[catalog_body]
+type = "str?"
+input = true
+
 [node]
 type = "Node"
 input = true
@@ -23,7 +27,7 @@ input = true
 
 <article class="prose chirp-theme-docs-layout__article">
   <div class="docs-content chirp-theme-docs-layout__content">
-    {{ node | doc_body | boost_doc_links }}
+    {{ (catalog_body ?? (node | doc_body)) | boost_doc_links }}
   </div>
 
   {% if backlinks %}
