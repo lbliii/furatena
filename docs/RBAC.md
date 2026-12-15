@@ -219,3 +219,92 @@ A guide at `/docs/terrain/` produces the following files.
 Use a separate ordinary `fura export` for the anonymous edition. Public
 export, freeze and deployment checks reject marked reader trees. Those
 checks do not protect copied files after the marker has been removed.
+
+## Serve a protected reader snapshot
+
+Use `fura reader` for local testing or mount `furatena.reader.create_app` at
+the root of a dedicated HTTPS origin. Both load one trusted export into
+memory. The host validates reader access at the page and mount levels,
+checks catalog and search routes, and rejects symlinks and unexpected files.
+It serves the loaded copy until restart. Keep the build and all theme files
+under trusted control. The manifest contains no signatures or content hashes.
+
+Generate two independent random keys, each with at least 32 random bytes
+encoded as URL-safe text. Give the first to readers and the second only to
+the intended agent. Store them securely. Configure the server with the
+lowercase SHA-256 hex digest of each exact key string, without a trailing
+newline. Use random keys because a fast digest gives weak protection to
+human-chosen passwords. Never put raw keys in URLs, logs or command lines.
+
+- `GUIDE_ORIGIN` is the exact external origin such as `https://guide.example.org`,
+  including a non-default port when applicable. Omit the trailing slash.
+- `READER_HASH` and `AGENT_HASH` contain the distinct digests.
+- `PORT` defaults to 8000. The CLI binds to loopback by default.
+
+For a direct local TLS test, use a certificate trusted by your browser for
+the configured host. Match the origin port to the listening port.
+
+```sh
+GUIDE_ORIGIN=https://localhost:8443 fura reader protected --port 8443 \
+  --certfile localhost.pem --keyfile localhost-key.pem
+```
+
+For deployment, use one WSGI worker. This example assumes a trusted HTTPS
+proxy. Put it in a module outside the snapshot and run it with a WSGI server
+such as `gunicorn --workers 1 --threads 4 service:app`.
+
+```python
+import os
+from furatena.reader import create_app
+
+app = create_app(
+    "protected",
+    origin=os.environ["GUIDE_ORIGIN"],
+    reader_hash=os.environ["READER_HASH"],
+    agent_hash=os.environ["AGENT_HASH"],
+    trust_proxy=True,
+)
+```
+
+Enable `trust_proxy=True` (CLI `--trust-proxy`) only when the server is
+reachable exclusively through a trusted ingress that enforces HTTPS,
+preserves the exact Host and overwrites X-Forwarded-Proto with a single
+`https` value. Block direct access to that listener. For direct HTTPS leave
+proxy mode off and ensure the server derives the WSGI scheme from TLS,
+ignoring client forwarding headers. Disable request logging of private paths,
+headers and bodies and bypass any proxy cache. All responses carry
+`Cache-Control: private, no-store`. Public GET or HEAD `/healthz` checks
+skip origin and TLS validation and return only a health signal.
+
+Browser navigation to a protected page returns a sign-in form with HTTP 401.
+Same-origin POST `/session` accepts form field `key` and an optional
+`return_to` pointing to a known HTML page. Success redirects with HTTP 303.
+The Secure, HttpOnly, SameSite=Lax `__Host-guide` cookie contains a random
+token. Only its digest and expiration remain in memory. A new login rotates
+the presented session. Same-origin POST `/logout` revokes it immediately.
+Sessions expire after eight hours by default. Set `session_seconds` (CLI
+`--session-seconds`) between 1 and 86400. At most 64 sessions remain active,
+with the oldest evicted first.
+
+Use `Authorization: Bearer <agent-key>` for GET and HEAD of Markdown,
+plain-text indexes and downloads, search and catalog JSON. The agent has
+no HTML, session, mutation or authoring access. This server offers no MCP
+endpoint. Both credentials cover one reader audience. Rotate the affected
+key and restart to withdraw shared access. Restart also clears all sessions
+and rate counters. The process admits up to 20 sign-in attempts and 300
+authorization-header reads per minute across callers. Use a single replica
+and one worker to keep sessions and counters consistent. Rebuild and restart
+after policy or content changes.
+
+For an optional custom theme, place `www/` beside `reader-manifest.json`.
+Keep all reader indexes and article aliases in `www/`, render each
+`index.html` from its approved fragment, and omit the fragment files.
+An optional home `index.html` must match an approved page when no root
+article exists. The host also accepts protected `guide.css`, `guide.js`,
+`fulltext.json` (an array of entries with approved URLs), `login.html` and
+`retry.html`. The last two supply the public sign-in and retry responses.
+Include `<!-- reader-return -->` in both forms to preserve chapter links,
+and add a POST logout form to the signed-in theme. Only these root assets
+are public by filename: `login.css`, `spark.png`, `wordmark.png`,
+`landscape.svg`, `pixel-display.ttf` and `pixel-display-OFL.txt`. Review
+their contents and both login templates for public release.

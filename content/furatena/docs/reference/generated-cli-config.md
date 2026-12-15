@@ -540,6 +540,20 @@ Command parser contract.
 | `--json` | no | false | — | — | — |
 | `--no-autodoc` | no | false | — | — | — |
 
+### `fura reader`
+
+Command parser contract.
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `snapshot_root` | yes | — | — | `Path` | Directory containing reader-manifest.json |
+| `--host` | no | `127.0.0.1` | — | — | Bind address for the local reader |
+| `--port` | no | — | — | `int` | Listen port (default PORT or 8000) |
+| `--session-seconds` | no | `28800` | — | `int` | Fixed browser session lifetime in seconds |
+| `--certfile` | no | — | — | `Path` | TLS certificate chain for direct HTTPS |
+| `--trust-proxy` | no | false | — | — | Require a trusted TLS terminator that overwrites X-Forwarded-Proto |
+| `--keyfile` | no | — | — | `Path` | Private TLS key for direct HTTPS |
+
 ### `fura recipes`
 
 Command parser contract.

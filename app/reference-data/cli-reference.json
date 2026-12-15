@@ -2400,6 +2400,76 @@
       "url": "/docs/reference/generated-cli-config/#fura-query"
     },
     {
+      "command": "fura reader",
+      "description": "Serve a protected export with browser and agent authentication",
+      "options": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "Directory containing reader-manifest.json",
+          "label": "snapshot_root",
+          "nargs": null,
+          "required": true,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": "127.0.0.1",
+          "help": "Bind address for the local reader",
+          "label": "--host",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Listen port (default PORT or 8000)",
+          "label": "--port",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
+          "default": 28800,
+          "help": "Fixed browser session lifetime in seconds",
+          "label": "--session-seconds",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "TLS certificate chain for direct HTTPS",
+          "label": "--certfile",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Require a trusted TLS terminator that overwrites X-Forwarded-Proto",
+          "label": "--trust-proxy",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Private TLS key for direct HTTPS",
+          "label": "--keyfile",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        }
+      ],
+      "url": "/docs/reference/generated-cli-config/#fura-reader"
+    },
+    {
       "command": "fura recipes",
       "description": "Show stable agent workflow recipes",
       "options": [
