@@ -57,6 +57,7 @@ zero-diagnostic author/public-contract boundaries to the direct ty invocation:
 
 - `catalog/api_governance.py`
 - `catalog/author_store.py`
+- `catalog/authoring.py`
 - `catalog/lifecycle.py`
 - `catalog/models.py`
 - `cli/authoring.py`
@@ -433,6 +434,8 @@ weights candidate mean seconds per revision by the baseline count in each
 cohort and reports the reduction against original occupancy. The field
 `meets_60_percent_target` compares the exact ratio before display rounding. Report the
 sample counts, cohort definitions and p50/p95 alongside the result.
+For each cohort, `job_occupancy` describes individual job durations and
+`revision_occupancy` describes total runner time per revision.
 A comparable post-routing window and a second observation after artifact
 reuse are still required for [#590](https://github.com/lbliii/furatena/issues/590)
 and [#594](https://github.com/lbliii/furatena/issues/594).

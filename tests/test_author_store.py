@@ -19,13 +19,13 @@ from furatena.catalog.author_store import (
     InMemoryAuthorMutationStore,
     source_revision,
 )
-from furatena.catalog.registry import load_mounts
-from furatena.cli.authoring import (
+from furatena.catalog.authoring import (
     author_apply_edit,
     author_new,
     author_read_source,
     author_transition,
 )
+from furatena.catalog.registry import load_mounts
 from furatena.cli.main import main
 
 

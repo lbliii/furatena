@@ -262,6 +262,7 @@
     {
       "paths": [
         "src/furatena/catalog/dev_*.py", "src/furatena/catalog/author_*.py",
+        "src/furatena/catalog/authoring.py",
         "src/furatena/catalog/conditional_response.py",
         "src/furatena/catalog/incremental.py", "src/furatena/catalog/watch.py",
         "src/furatena/catalog/runtime.py"
@@ -358,6 +359,7 @@
         "src/furatena/catalog/application_*.py", "src/furatena/catalog/artifact_*.py",
         "src/furatena/catalog/ast_*.py", "src/furatena/catalog/atomic_*.py",
         "src/furatena/catalog/audit_*.py", "src/furatena/catalog/author_*.py",
+        "src/furatena/catalog/authoring.py",
         "src/furatena/catalog/benchmark*.py", "src/furatena/catalog/build_*.py",
         "src/furatena/catalog/catalog_shards.py", "src/furatena/catalog/channel_manifest.py",
         "src/furatena/catalog/check.py", "src/furatena/catalog/chunks.py",

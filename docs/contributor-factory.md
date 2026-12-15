@@ -4,6 +4,18 @@ Pick a journey someone can repeat, such as following a search result into a docu
 
 ## Start a change
 
+Keep the primary checkout on `main`. For each new task, fetch from GitHub and create a short-lived worktree from the fetched `origin/main`. A worktree keeps its own revision when another checkout advances. Check `git worktree list` and `git status --short --branch` before reusing one. Preserve any edits and unpublished commits before switching branches.
+
+From a clean primary checkout, replace `topic` with the task name and choose an unused path.
+
+```sh
+git fetch origin main &&
+git merge --ff-only origin/main &&
+git worktree add --no-track -b codex/topic "$HOME/.codex/worktrees/topic/furatena" origin/main
+```
+
+Push the task branch to its own name and target `main` in the PR. After the merge, fast-forward the primary checkout with `git pull --ff-only` and verify the change there. Retire a finished worktree once it is clean and its work is accounted for. If a fast-forward fails, compare the local commits with GitHub before proceeding.
+
 > Read the root map and the nearest map for my change. Record the revision, user action and expected outcome. For backlog work, inspect the live issue, native parent and blockers, and overlapping open PRs. Honor contributor reservations. Name the owning files, two cases that should behave differently, and the smallest check that distinguishes them. Identify any decision the maintainer must make.
 
 The planner writes the brief and places one implementer in charge of each changed path. For an ambiguous handoff, give a fresh reader the brief and ask what they would change and how they would test it. Resolve material disagreement before implementation. The implementer returns the diff, revision and evidence. An independent reviewer exercises the claimed entry point and its nearby control on that revision.

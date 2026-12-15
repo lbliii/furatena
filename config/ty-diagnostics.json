@@ -31,6 +31,7 @@
     "zero_diagnostic_modules": [
       "src/furatena/catalog/api_governance.py",
       "src/furatena/catalog/author_store.py",
+      "src/furatena/catalog/authoring.py",
       "src/furatena/catalog/lifecycle.py",
       "src/furatena/catalog/models.py",
       "src/furatena/cli/authoring.py",

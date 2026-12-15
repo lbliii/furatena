@@ -14,9 +14,9 @@ from threading import RLock
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from furatena.catalog.authoring import AuthorOperationResult
     from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
-    from furatena.cli.authoring import AuthorOperationResult
 
 import yaml
 from chirp import (
@@ -59,6 +59,9 @@ from furatena.catalog.author_truth import (
     AuthorTruthProvider,
     LifecycleTruthState,
     build_author_truth_surface,
+)
+from furatena.catalog.authoring import (
+    author_read_source,
 )
 from furatena.catalog.brand import read_brand
 from furatena.catalog.channel_manifest import channel_manifest
@@ -145,9 +148,6 @@ from furatena.catalog.vendor_paths import HTMX2_VERSION, HTMX4_STABLE_VERSION, r
 from furatena.catalog.versions import channel_context
 from furatena.catalog.views import ViewRegistry
 from furatena.catalog.workers import resolve_workers
-from furatena.cli.authoring import (
-    author_read_source,
-)
 
 
 class _CatalogReadSnapshotMiddleware:

@@ -44,10 +44,10 @@ def _run_public_inspection(
     subject,
     store,
 ) -> None:
+    from furatena.catalog.authoring import author_status, author_transition
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.public_projection import inspect_public_transition
     from furatena.catalog.runtime import ServeConfig, ServeMode
-    from furatena.cli.authoring import author_status, author_transition
 
     status = author_status(
         args.target,
@@ -182,15 +182,15 @@ def _run_author(args: argparse.Namespace) -> CommandResult | None:
     sys.path.insert(0, str(_app_root(args)))
     from furatena.catalog.access import AccessSubject
     from furatena.catalog.author_store import FilesystemAuthorMutationStore
-    from furatena.catalog.config import load_docs_config
-    from furatena.catalog.registry import load_mounts
-    from furatena.cli.authoring import (
+    from furatena.catalog.authoring import (
         author_apply_edit,
         author_new,
         author_status,
         author_transition,
         author_validate,
     )
+    from furatena.catalog.config import load_docs_config
+    from furatena.catalog.registry import load_mounts
 
     app_root = _app_root(args)
     repo = _repo_for_app(app_root)
