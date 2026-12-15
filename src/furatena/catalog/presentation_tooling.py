@@ -13,8 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from chirp.testing import TestClient
-
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
@@ -25,7 +23,7 @@ from furatena.catalog.presentation_pack import (
     load_presentation_manifest,
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from furatena.catalog.static_export import StaticExportOptions, export_static_site
+from furatena.catalog.static_export import StaticExportOptions, _ExportClient, export_static_site
 from furatena.catalog.view_lint import check_view_templates
 from furatena.catalog.visibility_audit import scan_visibility_leaks, visibility_canaries
 
@@ -490,13 +488,13 @@ def _write_fixture_content(content: Path) -> None:
 
 
 async def _render_routes(docs: DocsApp) -> dict[str, dict[str, Any]]:
-    client = TestClient(docs.create_app())
+    client = _ExportClient(docs.create_app())
     rendered: dict[str, dict[str, Any]] = {}
     content_format_routes, _unavailable_content_formats = _available_content_format_routes()
     routes = {**_VIEW_ROUTES, **content_format_routes, **_FIXTURE_ROUTES, **_EXTRA_ROUTES}
     for name, route in sorted(routes.items()):
         full = await client.get(route)
-        fragment = await client.get(route, headers={"HX-Request": "true"})
+        fragment = await client.get(route, fragment=True)
         rendered[name] = {
             "route": route,
             "status": full.status,
@@ -508,7 +506,7 @@ async def _render_routes(docs: DocsApp) -> dict[str, dict[str, Any]]:
 
 
 async def _agent_outputs(docs: DocsApp) -> dict[str, str]:
-    client = TestClient(docs.create_app())
+    client = _ExportClient(docs.create_app())
     catalog = await client.get("/catalog.json")
     llms = await client.get("/llms.txt")
     payload = json.loads(catalog.text)

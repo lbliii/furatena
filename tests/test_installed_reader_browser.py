@@ -118,6 +118,7 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
             "--type",
             kind,
         )
+    run(*cli, "--app-root", "custom", "theme", "check", "presentation/site-override")
     settings = custom / "docs.yaml"
     default = settings.read_text()
     independent = default.replace(

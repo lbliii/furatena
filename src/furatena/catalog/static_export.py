@@ -108,7 +108,7 @@ class _ExportClient:
     def __init__(self, app: Any) -> None:
         self.app = app
 
-    async def get(self, path: str) -> _CapturedResponse:
+    async def get(self, path: str, *, fragment: bool = False) -> _CapturedResponse:
         path_part, separator, query_string = path.partition("?")
         scope = {
             "type": "http",
@@ -119,7 +119,7 @@ class _ExportClient:
             "raw_path": path_part.encode("latin-1"),
             "query_string": query_string.encode("latin-1") if separator else b"",
             "root_path": "",
-            "headers": [],
+            "headers": [(b"hx-request", b"true")] if fragment else [],
             "server": ("export", 80),
             "client": ("127.0.0.1", 0),
         }
