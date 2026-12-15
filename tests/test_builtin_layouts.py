@@ -525,6 +525,9 @@ def test_official_theme_showcase_links_the_sites_and_recipes() -> None:
         client = TestClient(docs.create_app())
         home = await client.get("/")
         assert 'href="/themes/"' in home.text
+        assert home.text.count('class="gilded gilded-header"') == 1
+        assert home.text.count('class="valley-footer"') == 1
+        assert 'id="design"' not in home.text
         page = await client.get("/themes/")
         assert page.status == 200
         for repo, name in (

@@ -2,4 +2,6 @@
 title = "Official Site Footer"
 
 @layout
+{% block site_footer %}
 {% block host_gilded_footer %}{% end %}
+{% end %}

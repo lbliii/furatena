@@ -118,6 +118,37 @@ def test_source_to_search_at_card_boundaries(tmp_path: Path, source: str) -> Non
     assert text in node.sections[0].text
     assert node in catalog.search("manager")
 
+    from furatena.catalog.chunks import chunk_node
+    from furatena.catalog.export import search_json
+
+    entry = search_json(catalog)["entries"][0]
+    section = entry["sections"][0]
+    assert section["anchor"] == "go-further"
+    chunk = next(c for c in chunk_node(node) if c.chunk_id.endswith("#go-further"))
+    for value in (entry["snippet"], section["body"], chunk.text):
+        assert value.count(text) == 1
+        assert all(token not in value for token in ("/docs/install/", "Core", "book", ":::"))
+
+
+def test_headingless_cards_use_readable_labels_after_an_edit() -> None:
+    from furatena.catalog.patitas_bridge import search_text
+    from furatena.catalog.text import derive_sections
+
+    source = (
+        EXPLICIT.split("\n\n", 1)[1]
+        .replace("Install", "**Install**")
+        .replace("Choose a package manager", "Use [Pine](/internal-target/) & `uv`")
+    )
+    renderer = DocsRenderer()
+    document, _ = renderer.parse(source)
+    restored = document_from_json(document_to_json(document))
+    updated = source.replace("Pine", "Birch")
+    changed, ir = renderer.parse_incremental(updated, restored, previous_source=source)
+    assert changed is not None
+    expected = "Install Use Birch & uv Read the guide. Next Deploy the app"
+    assert search_text(changed, updated) == expected
+    assert derive_sections(ir, changed, source=updated)[0].text == expected
+
 
 @pytest.mark.parametrize(
     "source",

@@ -61,8 +61,17 @@ def document_for_node(
     return None
 
 
+def _search_label(value: str) -> str:
+    """Use the same inline formatting as the reader without indexing link targets."""
+    if not any(char in value for char in ("*", "_", "[", "`", "&", "<")):
+        return value.strip()
+    from furatena.catalog.directives.html import render_inline_text
+
+    return unescape(str(render_inline_text(value).striptags()))
+
+
 def search_text(node: Node, source: str, titles: list[str] | None = None) -> str:
-    """Include visible callout labels without changing Patitas text or heading IDs."""
+    """Include callout titles and card labels without changing heading IDs."""
     from patitas import extract_text
     from patitas.nodes import BlockQuote, Directive, Document, FootnoteDef, List, ListItem
 
@@ -72,13 +81,22 @@ def search_text(node: Node, source: str, titles: list[str] | None = None) -> str
         return " ".join(search_text(item, source, titles) for item in node.items)
     if isinstance(node, (Document, BlockQuote, ListItem)):
         return " ".join(search_text(child, source, titles) for child in node.children)
+    if isinstance(node, Directive) and node.name in ("cards", "card"):
+        parts: list[str] = []
+        if node.name == "card":
+            from furatena.catalog.directives.cards import CardOptions
+
+            parts.append(_search_label(node.title or "Card"))
+            if isinstance(node.options, CardOptions) and node.options.description:
+                parts.append(_search_label(node.options.description))
+            if titles is not None:
+                titles.extend(parts)
+        parts.extend(search_text(child, source, titles) for child in node.children)
+        return " ".join(part for part in parts if part)
     if isinstance(node, (Directive, FootnoteDef)):
         title = ""
         if isinstance(node, Directive) and node.name in AdmonitionHandler.names and node.title:
-            from furatena.catalog.directives.html import render_inline_text
-
-            # Markup concatenation would escape the surrounding plain text.
-            title = unescape(str(render_inline_text(node.title).striptags()))
+            title = _search_label(node.title)
             if title and titles is not None:
                 titles.append(title)
         body = "".join(search_text(child, source, titles) for child in node.children)
@@ -87,7 +105,7 @@ def search_text(node: Node, source: str, titles: list[str] | None = None) -> str
 
 
 def intro_titles(document: Document | None, source: str) -> list[str]:
-    """Callouts before the first heading belong to the page, not its first section."""
+    """Labels before the first heading belong to the page, not its first section."""
     from patitas.nodes import BlockQuote, Directive, FootnoteDef, Heading, List
 
     titles: list[str] = []
