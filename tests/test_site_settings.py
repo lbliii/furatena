@@ -386,6 +386,37 @@ def test_guidance_does_not_grant_library_or_source_access(tmp_path):
     )
 
 
+def test_without_woff2_browser_keeps_font_and_pdf_explains_embedding(tmp_path, monkeypatch):
+    from importlib.resources import files
+
+    from fontTools.ttLib import woff2
+
+    from furatena.catalog import seo_theme
+
+    config = make_site(tmp_path)
+    src = Path(__file__).parents[1] / "app/theme/site/assets/fonts/inter-400.woff2"
+    kit = initial_brand("Canopy")
+    kit["fonts"] = {"headings": "Custom", "body": "Custom"}
+    kit["font_files"] = {"Custom": "assets/reading.woff2"}
+    (config.brand_path.parent / "assets/reading.woff2").write_bytes(src.read_bytes())
+    config.brand_path.write_text(yaml.safe_dump(kit))
+    config = load_docs_config(config.root / "docs.yaml")
+    monkeypatch.setattr(woff2, "haveBrotli", False)
+    # Simulate a fresh interpreter without reusing or populating the decoder cache.
+    monkeypatch.setattr(seo_theme, "_web_font", seo_theme._web_font.__wrapped__)
+    with pytest.warns(UserWarning, match=r"furatena\[woff2\]"):
+        docs = app(config)
+    card = docs.render_context.card_theme
+    assert card.display == card.sans == files("reportlab").joinpath("fonts/VeraBd.ttf").read_bytes()
+    out = tmp_path / "public"
+    export_static_site(docs, StaticExportOptions(output_dir=out, site_url="https://example.org"))
+    assert any(font.read_bytes() == src.read_bytes() for font in out.rglob("*.woff2"))
+    pdf = tmp_path / "pdf"
+    with pytest.raises(ValueError, match=r"cannot embed Custom.*furatena\[woff2\]"):
+        export_pdfs(docs.catalog, config=config, options=PDFExportOptions(output_dir=pdf))
+    assert not list(pdf.glob("*.pdf"))
+
+
 def test_selected_woff2_faces_are_embedded_in_frozen_pdf(tmp_path):
     import shutil
 

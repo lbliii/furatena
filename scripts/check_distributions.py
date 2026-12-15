@@ -121,6 +121,8 @@ for entry in sys.path:
         contaminated.append(str(resolved))
 assert not contaminated, f"repository paths leaked into sys.path: {{contaminated}}"
 assert importlib.util.find_spec("chirp_ui") is None, "base installation pulled in legacy Chirp UI"
+for decoder in ("brotli", "brotlicffi"):
+    assert importlib.util.find_spec(decoder) is None, f"base install pulled in optional {{decoder}}"
 assert hasattr(sys, "_is_gil_enabled"), "distribution smoke requires CPython 3.14t"
 assert not sys._is_gil_enabled(), "distribution smoke unexpectedly enabled the GIL"
 
@@ -374,6 +376,8 @@ def _check_isolated_install(
                 "--link-mode",
                 "copy",
                 "--no-config",
+                # A fresh wheel install must not need a compiler, even with a warm cache.
+                *(["--only-binary", ":all:"] if artifact.suffix == ".whl" else []),
                 str(artifact),
             ],
             cwd=workspace,

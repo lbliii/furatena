@@ -6,6 +6,14 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.1] — 2026-12-15
+
+### Fixed
+
+- The Product and Use Cases directories now stay centered at desktop widths, and CI checks every exported page for common layout problems before publication. ([#809](https://github.com/lbliii/furatena/issues/809))
+- The default install no longer builds Brotli from source. Install `furatena[woff2]` to render custom WOFF2 fonts in social previews and embed them in PDFs. ([#810](https://github.com/lbliii/furatena/issues/810))
+
+
 ## [0.6.0] — 2026-12-15
 
 ### Breaking changes
