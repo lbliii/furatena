@@ -647,3 +647,227 @@ def test_team_markers_cannot_be_swapped_or_downgraded(snapshot, team_editions):
         raw = _directory({"id": "alice", "key_hash": _CONFIG["reader_hash"], "teams": groups})
         with pytest.raises(ReaderError):
             _account_app(snapshot, accounts_json=raw, team_snapshots=team_editions)
+
+
+def test_reader_audit_correlates_decisions_without_recording_inputs(snapshot):
+    from furatena.reader_audit import JsonLinesAuditStream
+
+    stream = io.StringIO()
+    sink = JsonLinesAuditStream(stream)
+    directory = _directory({"id": "alex", "key_hash": _CONFIG["reader_hash"]})
+    app = _account_app(snapshot, accounts_json=directory, audit_store=sink)
+    assert "X-Furatena-Audit-Id" not in request(app, "/healthz")[1]
+    assert not stream.getvalue()
+    expected = []
+
+    def probe(path, actor, status, **kwargs):
+        code, headers, _ = request(
+            app,
+            path,
+            HTTP_X_FURATENA_AUDIT_ID="spoofed-id",
+            HTTP_X_FORWARDED_USER="spoofed-user",
+            HTTP_USER_AGENT="spoofed-browser",
+            QUERY_STRING="s=secret-query",
+            REMOTE_ADDR="192.0.2.88",
+            **kwargs,
+        )
+        event = json.loads(stream.getvalue().splitlines()[-1])
+        assert code == status == event["status"]
+        assert event["event_id"] == headers["X-Furatena-Audit-Id"] == event["correlation_id"]
+        assert event["event_type"] == "furatena.reader.audit"
+        assert event["actor"] == actor
+        assert event["timestamp"] > 0
+        assert event["event_id"] not in expected
+        expected.append(event["event_id"])
+        assert event["outcome"] == ("allow" if code < 400 else "deny")
+        if code != 200:
+            assert "document_ref" not in event
+        return headers, event
+
+    probe("/docs/field/", "anonymous", 401)
+    probe("/session", "anonymous", 401, method="POST", body=b"key=invalid-key")
+    probe("/session", "anonymous", 403, method="POST", HTTP_ORIGIN="https://untrusted.invalid")
+    probe("/private-name", "anonymous", 405, method="spoofed-method")
+    probe("/catalog.json", "anonymous", 401, bearer="fake-agent-key")
+    headers, event = probe(
+        "/session", "reader:alex", 303, method="POST", body=b"key=" + _KEY.encode()
+    )
+    cookie = headers["Set-Cookie"].split(";")[0]
+    assert event["action"] == "reader.login"
+    _, event = probe("/docs/field/", "reader:alex", 200, cookie=cookie)
+    reference = event["document_ref"]
+    for suffix in ("/index.html", "/index.fragment.html", "/index.md", "/index.txt", ".md"):
+        _, event = probe("/docs/field" + suffix, "reader:alex", 200, cookie=cookie)
+        assert event["document_ref"] == reference
+    _, event = probe("/docs/field.md", "agent", 200, bearer=_AGENT, method="HEAD")
+    assert event["method"] == "HEAD" and event["document_ref"] == reference
+    probe("/docs/field/", "agent", 403, cookie=cookie, bearer=_AGENT)
+    probe("/secret-missing-route.md", "reader:alex", 404, cookie=cookie)
+    for path, kind in (
+        ("/search.json", "search"),
+        ("/me.json", "identity"),
+        ("/llms-full.txt", "text"),
+        ("/catalog.json", "catalog"),
+    ):
+        _, event = probe(path, "reader:alex", 200, cookie=cookie)
+        assert event["target"] == kind and "document_ref" not in event
+    _, event = probe("/logout", "reader:alex", 303, method="POST", cookie=cookie)
+    assert event["action"] == "reader.logout"
+    assert event["session_effects"] == [{"actor": "reader:alex", "reason": "logout"}]
+    probe("/docs/field.md", "anonymous", 401, cookie=cookie)
+    app = _account_app(snapshot, accounts_json=directory, audit_store=sink)
+    _, event = probe("/docs/field.md", "agent", 200, bearer=_AGENT)
+    assert event["document_ref"] == reference
+    log = stream.getvalue()
+    assert len(log.splitlines()) == len(expected)
+    for private in (
+        _KEY,
+        _AGENT,
+        _CONFIG["reader_hash"],
+        _CONFIG["agent_hash"],
+        "__Host-guide",
+        cookie.split("=")[1],
+        "field-sentinel",
+        "docs/field",
+        "Guide field",
+        "secret-query",
+        "spoofed-",
+        "fake-agent-key",
+        "invalid-key",
+        "192.0.2.88",
+        "private-name",
+        "secret-missing-route",
+        "untrusted.invalid",
+    ):
+        assert private not in log
+    result = run_command(["reader-audit-ref", str(snapshot), reference, "--json"])
+    assert result and result.ok and result.data["url"] == "/docs/field/"
+
+
+def test_audit_edition_lookup_and_membership_transition(snapshot, team_editions):
+    from furatena.catalog.audit_store import InMemoryAuditStore
+    from furatena.reader_audit import resolve_document_reference
+
+    audit = InMemoryAuditStore()
+    directory = snapshot.parent / "members.json"
+    alice = {"id": "alex", "key_hash": _CONFIG["reader_hash"]}
+    directory.write_text(_directory(alice))
+    app = _account_app(
+        snapshot, accounts_file=directory, team_snapshots=team_editions, audit_store=audit
+    )
+    baseline = login(app)
+    request(app, "/docs/field/", cookie=baseline)
+    base_ref = audit.query()[-1]["document_ref"]
+    directory.write_text(_directory({**alice, "teams": ["blue"]}))
+    assert request(app, "/docs/field/", cookie=baseline)[0] == 401
+    event = audit.query()[-1]
+    assert event["session_effects"] == [{"actor": "reader:alex", "reason": "membership_changed"}]
+    assert "document_ref" not in event
+    cookie = login(app)
+    request(app, "/docs/field/", cookie=cookie)
+    team_ref = audit.query()[-1]["document_ref"]
+    assert team_ref != base_ref
+    assert resolve_document_reference(team_editions[("blue",)], team_ref) == "/docs/field/"
+    with pytest.raises(ValueError):
+        resolve_document_reference(snapshot, team_ref)
+    directory.write_text(_directory({**alice, "enabled": False}))
+    request(app, "/me.json", cookie=cookie)
+    assert audit.query()[-1]["session_effects"][0]["reason"] == "revoked"
+    assert not any("blue" in json.dumps(e) for e in audit.query())
+
+
+def test_audit_expiry_limits_and_invalid_directory(snapshot, monkeypatch):
+    from furatena.catalog.audit_store import InMemoryAuditStore
+
+    clock = [120.0]
+    monkeypatch.setattr("furatena.reader.time.monotonic", lambda: clock[0])
+    audit = InMemoryAuditStore()
+    path = snapshot.parent / "accounts.json"
+    path.write_text(_directory({"id": "alice", "key_hash": _CONFIG["reader_hash"]}))
+    app = _account_app(snapshot, accounts_file=path, audit_store=audit, session_seconds=20)
+    cookie = login(app)
+    clock[0] += 20
+    assert request(app, cookie=cookie)[0] == 401
+    assert audit.query()[-1]["session_effects"][0]["reason"] == "session_expired"
+    cookie = login(app)
+    for _ in range(19):
+        request(app, "/session", "POST", b"key=no")
+    assert audit.query()[-1]["reason"] == "rate_limited"
+    path.write_text("{")
+    assert request(app, cookie=cookie)[0] == 503
+    last = audit.query()[-1]
+    assert last["reason"] == "directory_unavailable" and last["outcome"] == "error"
+    assert last["session_effects"][0]["reason"] == "directory_unavailable"
+
+
+def test_unavailable_audit_aborts_login_reads_and_operator_mutations(snapshot):
+    from furatena.reader_accounts import AccountError, update_account
+    from furatena.reader_audit import JsonLinesAuditStream
+
+    stream = io.StringIO()
+    sink = JsonLinesAuditStream(stream)
+    app = create_app(snapshot, **_CONFIG, audit_store=sink)
+    cookie = login(app)
+    stream.close()
+    for path, method, body in (
+        ("/session", "POST", b"key=" + _KEY.encode()),
+        ("/docs/field/", "GET", b""),
+        ("/logout", "POST", b""),
+    ):
+        code, headers, data = request(app, path, method, body, cookie=cookie)
+        assert code == 503 and not data
+        assert not {"X-Furatena-Audit-Id", "Location", "Set-Cookie"} & headers.keys()
+    assert request(app, "/healthz")[0] == 200
+    directory = snapshot.parent / "directory.json"
+    keyfile = snapshot.parent / "alice.key"
+    with pytest.raises(AccountError):
+        update_account("add", "alice", accounts_file=directory, key_file=keyfile, audit_store=sink)
+    assert not keyfile.exists() and not directory.exists()
+
+
+def test_account_auditing_uses_private_files_and_json_only_stdout(snapshot, capsys):
+    from furatena.catalog.audit_store import JsonLinesAuditStore
+
+    capsys.readouterr()
+    directory = snapshot.parent / "members.json"
+    keyfile = snapshot.parent / "new.key"
+    logfile = snapshot.parent / "private.jsonl"
+    opts = ["--accounts-file", str(directory)]
+    main(
+        [
+            "reader-account",
+            "add",
+            "alex",
+            *opts,
+            "--key-file",
+            str(keyfile),
+            "--audit-file",
+            str(logfile),
+        ]
+    )
+    assert logfile.stat().st_mode & 0o777 == 0o600
+    capsys.readouterr()
+    main(["reader-account", "set-teams", "alex", *opts, "--team", "private-team", "--audit-stdout"])
+    event = json.loads(capsys.readouterr().out)
+    assert event["account_id"] == "alex" and "private-team" not in json.dumps(event)
+    with pytest.raises(SystemExit):
+        main(["reader-account", "revoke", "invalid/id", *opts, "--audit-stdout"])
+    out, err = capsys.readouterr()
+    assert json.loads(out)["outcome"] == "deny" and "invalid/id" not in out and err
+    main(["reader-account", "revoke", "alex", *opts, "--audit-file", str(logfile)])
+    assert [r["action"] for r in JsonLinesAuditStore(logfile).query()] == [
+        "reader.account.add",
+        "reader.account.revoke",
+    ]
+    key = keyfile.read_text()
+    assert (
+        key not in logfile.read_text()
+        and hashlib.sha256(key.encode()).hexdigest() not in logfile.read_text()
+    )
+    with pytest.raises(ReaderError):
+        create_app(snapshot, **_CONFIG, audit_store=JsonLinesAuditStore(snapshot / "logs.jsonl"))
+    before = directory.read_bytes()
+    result = run_command(
+        ["reader-account", "revoke", "alex", *opts, "--audit-file", str(directory)]
+    )
+    assert result and not result.ok and before == directory.read_bytes()

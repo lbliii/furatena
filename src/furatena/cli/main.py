@@ -58,7 +58,11 @@ def run_command(argv: list[str]) -> CommandResult | None:
 def main(argv: list[str] | None = None) -> None:
     args, result = _invoke(argv)
     if result is not None:
-        _finish_result(result, json_output=_json_output(args))
+        _finish_result(
+            result,
+            json_output=_json_output(args),
+            diagnostics_stderr=getattr(args, "audit_stdout", False),
+        )
 
 
 if __name__ == "__main__":

@@ -32207,6 +32207,25 @@
       "url": "/api/furatena/cli/commands/reader_account/"
     },
     {
+      "description": "Resolve an opaque access reference against one trusted reader edition.",
+      "name": "furatena.cli.commands.reader_audit_ref",
+      "source_path": "src/furatena/cli/commands/reader_audit_ref.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "None",
+            "sub": "Any"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.commands.reader_audit_ref.configure",
+          "signature": "def configure(sub: Any) -> None",
+          "url": "/api/furatena/cli/commands/reader_audit_ref/#furatenaclicommandsreader_audit_refconfigure"
+        }
+      ],
+      "url": "/api/furatena/cli/commands/reader_audit_ref/"
+    },
+    {
       "description": "recipes command parser and execution.",
       "name": "furatena.cli.commands.recipes",
       "source_path": "src/furatena/cli/commands/recipes.py",
@@ -32633,6 +32652,7 @@
             "accounts_file": "str | Path | None",
             "accounts_json": "str | None",
             "agent_hash": "str",
+            "audit_store": "ReaderAuditSink | None",
             "origin": "str",
             "reader_hash": "str | None",
             "return": "Callable[[dict[str, Any], Any], list[bytes]]",
@@ -32644,7 +32664,7 @@
           "description": "Load a baseline and optional team editions into a single-process WSGI application.",
           "kind": "function",
           "qualified_name": "furatena.reader.create_app",
-          "signature": "def create_app(snapshot_root: str | Path, *, origin: str, agent_hash: str, reader_hash: str | None = None, accounts_json: str | None = None, accounts_file: str | Path | None = None, team_snapshots: Mapping[tuple[str, ...], str | Path] | None = None, trust_proxy: bool = False, session_seconds: int = 28800) -> Callable[[dict[str, Any], Any], list[bytes]]",
+          "signature": "def create_app(snapshot_root: str | Path, *, origin: str, agent_hash: str, reader_hash: str | None = None, accounts_json: str | None = None, accounts_file: str | Path | None = None, team_snapshots: Mapping[tuple[str, ...], str | Path] | None = None, trust_proxy: bool = False, session_seconds: int = 28800, audit_store: ReaderAuditSink | None = None) -> Callable[[dict[str, Any], Any], list[bytes]]",
           "url": "/api/furatena/reader/#furatenareadercreate_app"
         }
       ],
@@ -32706,20 +32726,159 @@
             "account_id": "str",
             "accounts_file": "Path",
             "action": "str",
+            "audit_store": "ReaderAuditSink | None",
             "clear_teams": "bool",
             "expires_at": "str | None",
             "key_file": "Path | None",
             "return": "None",
             "teams": "tuple[str, ...]"
           },
-          "description": "Atomically provision or update a local reader account. Never return its key.",
+          "description": "Provision an account and optionally record the operator's decision before writing.",
           "kind": "function",
           "qualified_name": "furatena.reader_accounts.update_account",
-          "signature": "def update_account(action: str, account_id: str, *, accounts_file: Path, key_file: Path | None = None, expires_at: str | None = None, teams: tuple[str, ...] = (), clear_teams: bool = False) -> None",
+          "signature": "def update_account(action: str, account_id: str, *, accounts_file: Path, key_file: Path | None = None, expires_at: str | None = None, teams: tuple[str, ...] = (), clear_teams: bool = False, audit_store: ReaderAuditSink | None = None) -> None",
           "url": "/api/furatena/reader_accounts/#furatenareader_accountsupdate_account"
         }
       ],
       "url": "/api/furatena/reader_accounts/"
+    },
+    {
+      "description": "Opt-in, structured reader decisions. Never pass request data to a sink.",
+      "name": "furatena.reader_audit",
+      "source_path": "src/furatena/reader_audit.py",
+      "symbols": [
+        {
+          "description": "Append-only subset of the existing catalog AuditStore contract.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_audit.ReaderAuditSink",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditreaderauditsink"
+        },
+        {
+          "annotations": {
+            "event": "Mapping[str, Any]",
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.reader_audit.ReaderAuditSink.append",
+          "signature": "def append(self, event: Mapping[str, Any]) -> dict[str, Any]",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditreaderauditsinkappend"
+        },
+        {
+          "description": "A configured sink could not accept an access decision.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_audit.AuditUnavailable",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditauditunavailable"
+        },
+        {
+          "description": "Serialize one flushed JSON object per decision to an operator-owned stream.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_audit.JsonLinesAuditStream",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditjsonlinesauditstream"
+        },
+        {
+          "annotations": {
+            "event": "Mapping[str, Any]",
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.reader_audit.JsonLinesAuditStream.append",
+          "signature": "def append(self, event: Mapping[str, Any]) -> dict[str, Any]",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditjsonlinesauditstreamappend"
+        },
+        {
+          "annotations": {
+            "path": "Path",
+            "private": "str | Path | None",
+            "return": "None"
+          },
+          "description": "Keep audit records outside snapshots, credentials and other private inputs.",
+          "kind": "function",
+          "qualified_name": "furatena.reader_audit.check_audit_file",
+          "signature": "def check_audit_file(path: Path, *private: str | Path | None) -> None",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditcheck_audit_file"
+        },
+        {
+          "annotations": {
+            "private": "str | Path | None",
+            "return": "None",
+            "sink": "ReaderAuditSink | None"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.reader_audit.validate_sink",
+          "signature": "def validate_sink(sink: ReaderAuditSink | None, *private: str | Path | None) -> None",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditvalidate_sink"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "route": "str",
+            "teams": "tuple[str, ...]"
+          },
+          "description": "Opaque route identifier scoped to the exact edition, stable across restarts.",
+          "kind": "function",
+          "qualified_name": "furatena.reader_audit.document_reference",
+          "signature": "def document_reference(route: str, teams: tuple[str, ...]) -> str",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditdocument_reference"
+        },
+        {
+          "annotations": {
+            "reference": "str",
+            "return": "str",
+            "snapshot_root": "str | Path"
+          },
+          "description": "Resolve a reference against an operator-provided trusted manifest locally.",
+          "kind": "function",
+          "qualified_name": "furatena.reader_audit.resolve_document_reference",
+          "signature": "def resolve_document_reference(snapshot_root: str | Path, reference: str) -> str",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditresolve_document_reference"
+        },
+        {
+          "annotations": {
+            "account_id": "str",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.reader_audit.reader_actor",
+          "signature": "def reader_actor(account_id: str) -> str",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditreader_actor"
+        },
+        {
+          "annotations": {
+            "path": "str",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.reader_audit.resource_type",
+          "signature": "def resource_type(path: str) -> str",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditresource_type"
+        },
+        {
+          "annotations": {
+            "account_id": "str | None",
+            "action": "str",
+            "actor": "str",
+            "document_ref": "str | None",
+            "method": "str | None",
+            "reason": "str",
+            "return": "str",
+            "session_effects": "list[dict[str, str]] | None",
+            "sink": "ReaderAuditSink",
+            "status": "int",
+            "target": "str"
+          },
+          "description": "Emit only trusted identity, bounded protocol fields and approved references.",
+          "kind": "function",
+          "qualified_name": "furatena.reader_audit.record_decision",
+          "signature": "def record_decision(sink: ReaderAuditSink, *, actor: str, action: str, target: str, status: int, reason: str, method: str | None = None, document_ref: str | None = None, session_effects: list[dict[str, str]] | None = None, account_id: str | None = None) -> str",
+          "url": "/api/furatena/reader_audit/#furatenareader_auditrecord_decision"
+        }
+      ],
+      "url": "/api/furatena/reader_audit/"
     },
     {
       "description": "Installable Furatena theme packs (``furatena.themes`` entry points).",

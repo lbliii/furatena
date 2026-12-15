@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -80,12 +81,14 @@ def _json_output(args: argparse.Namespace) -> bool:
     return bool(getattr(args, "json", False))
 
 
-def _finish_result(result: CommandResult, *, json_output: bool) -> None:
+def _finish_result(
+    result: CommandResult, *, json_output: bool, diagnostics_stderr: bool = False
+) -> None:
     if json_output:
         result.write_json()
     else:
         for line in result.terminal_lines or (result.summary,):
-            print(line)
+            print(line, file=sys.stderr if diagnostics_stderr else None)
     if result.exit_code:
         raise SystemExit(int(result.exit_code))
 
@@ -96,3 +99,30 @@ def _coerce_exit_code(code: object) -> int:
     if isinstance(code, int):
         return code
     return int(ExitCode.INTERNAL_ERROR)
+
+
+def _reader_audit_options(parser: argparse.ArgumentParser) -> None:
+    audit = parser.add_mutually_exclusive_group()
+    audit.add_argument(
+        "--audit-file", type=Path, help="Append reader decisions to a private JSON Lines file"
+    )
+    audit.add_argument(
+        "--audit-stdout", action="store_true", help="Write reader audit JSON Lines to stdout"
+    )
+
+
+def _reader_audit_sink(args: argparse.Namespace, *private: Path | None) -> Any:
+    from furatena.catalog.audit_store import JsonLinesAuditStore
+    from furatena.reader_audit import JsonLinesAuditStream, check_audit_file
+
+    if args.audit_stdout:
+        return JsonLinesAuditStream(sys.stdout)
+    if args.audit_file is None:
+        return None
+    try:
+        check_audit_file(args.audit_file, *private)
+        return JsonLinesAuditStore(args.audit_file)
+    except OSError, ValueError:
+        raise CatalogConfigError(
+            "Use a separate private audit file outside snapshots and credentials."
+        ) from None
