@@ -6,6 +6,12 @@ created. Operator steps for that path are in [PYPI.md](PYPI.md). The product
 decision is recorded in
 [OSS_DISTRIBUTION_DECISION.md](OSS_DISTRIBUTION_DECISION.md).
 
+Before upload, the package build tests the release wheel against each active
+library's deployed publisher and saves the exact inputs as `reader-baselines`.
+The [reader checks](CI.md#migrated-readers) pick up each library upgrade
+after its Pages deployment succeeds. Run **Reader upgrades** manually after a
+rollout for immediate verification, or let the daily run pick it up.
+
 An optional proprietary-era **GHCR private image** workflow remains for Railway
 experiments that still pin digests. It is not the license boundary and is not
 required for open-source adopters. Prefer PyPI installs in Railway templates

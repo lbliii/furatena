@@ -1,5 +1,6 @@
 """Offline mutations of the historical reader comparison."""
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -24,9 +25,24 @@ def test_firefox_covers_every_library_once_per_snapshot(monkeypatch, upgrade) ->
     from scripts.migrated_readers import PINS, SNAPSHOTS
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/reader-upgrades.yml").read_text())
-    assert "pull_request" in (workflow.get("on") or workflow[True])
+    events = workflow.get("on") or workflow[True]
+    assert events["schedule"] and events["release"]["types"] == ["published"]
+    assert "config/reader-baselines*.json" in events["pull_request"]["paths"]
+    resolve = workflow["jobs"]["resolve"]["steps"]
+    assert any(
+        "reader_baselines.py --write build/reader-baselines.json" in step.get("run", "")
+        for step in resolve
+    )
+    assert resolve[-1]["with"]["path"] == "build/reader-baselines.json"
     assert workflow["permissions"] == {"contents": "read"}
     job = workflow["jobs"]["firefox"]
+    assert job["needs"] == "resolve"
+    assert job["env"]["FURA_READER_MANIFEST"] == "build/reader-baselines.json"
+    assert any(
+        step.get("uses", "").startswith("actions/download-artifact@")
+        and step["with"] == {"name": resolve[-1]["with"]["name"], "path": "build"}
+        for step in job["steps"]
+    )
     assert "if" not in job and "continue-on-error" not in job
     assert job["env"]["FURA_READER_BROWSERS"] == "firefox"
     assert "matrix.shard" in job["env"]["FURA_READER_SHARD"]
@@ -48,6 +64,24 @@ def test_firefox_covers_every_library_once_per_snapshot(monkeypatch, upgrade) ->
     )
     with pytest.raises(ValueError):
         upgrade.shard(tuple(PINS), "0/3")
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"), [("pages", "release"), ("python-publish", "release-build")]
+)
+def test_release_gates_use_live_manifest(workflow, job):
+    data = yaml.safe_load((ROOT / f".github/workflows/{workflow}.yml").read_text())
+    steps = data["jobs"][job]["steps"]
+    (check,) = [step for step in steps if step.get("run") == "make ci-migrated-readers"]
+    assert check["env"]["FURA_READER_WHEEL_DIR"] == "dist"
+    assert "FURA_READER_MANIFEST" not in check["env"]
+    assert any(step.get("with", {}).get("path") == "build/reader-baselines.json" for step in steps)
+    target = (
+        (ROOT / "Makefile").read_text().split("ci-migrated-readers:\n", 1)[1].split("\n\n", 1)[0]
+    )
+    assert target.index("scripts/reader_baselines.py --write") < target.index(
+        "scripts/migrated_readers.py"
+    )
 
 
 def test_changed_lock_requires_review(tmp_path, upgrade) -> None:
@@ -173,3 +207,133 @@ def test_reference_release_preserves_generated_parameters(pair, upgrade) -> None
     path.write_text("# demo")
     with pytest.raises(AssertionError, match="downloadable"):
         upgrade.compare_exports(old, new, version="0.6.3")
+
+
+@pytest.fixture
+def baselines(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    from scripts import reader_baselines
+
+    return reader_baselines
+
+
+def test_reviewed_and_historical_manifests(baselines, tmp_path):
+    pins = baselines.load()
+    legacy = baselines.load(ROOT / "config/reader-baselines-legacy.json")
+    assert set(legacy["current"]) == set(pins["current"])
+    assert {pin.version for pin in legacy["current"].values()} == {"0.6.3"}
+    assert {pin.version for pin in legacy["previous"].values()} == {"0.6.1", "0.6.2"}
+    path = tmp_path / "bad.json"
+    data = json.loads(baselines.DEFAULT.read_bytes())
+    data["previous"]["chirp"] = data["current"]["chirp"]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="duplicate comparison"):
+        baselines.load(path)
+    del data["current"]["milo-cli"]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="all active libraries"):
+        baselines.load(path)
+
+
+def test_rollout_rotates_only_deployed_libraries(baselines, monkeypatch, tmp_path):
+    def lock(version):
+        return f"example==1.0.0\nfuratena=={version}\n".encode()
+
+    def pin(revision, version):
+        return baselines.Pin(
+            revision * 40, version, hashlib.sha256(lock(version)).hexdigest(), version[-1] * 64
+        )
+
+    current, previous = pin("c", "0.6.5"), pin("d", "0.6.4")
+    seed = {
+        "current": dict.fromkeys(baselines.LIBRARIES, current),
+        "previous": dict.fromkeys(baselines.LIBRARIES, previous),
+    }
+    updated = pin("a", "0.6.6")
+
+    def fetch(url):
+        if url.startswith("https://api.github.com/"):
+
+            def run(sha, event="push", branch="main", status="success"):
+                return {
+                    "head_sha": sha * 40,
+                    "event": event,
+                    "head_branch": branch,
+                    "conclusion": status,
+                }
+
+            runs = [
+                run("f", "pull_request"),
+                run("f", branch="feature"),
+                run("f", status="failure"),
+            ]
+            if "/kida/" in url:
+                runs.extend([run("a", "workflow_dispatch"), run("b")])
+            runs.extend([run("c"), run("d")])
+            return json.dumps({"workflow_runs": runs}).encode()
+        assert url.startswith("https://raw.githubusercontent.com/lbliii/")
+        version = {"a": "0.6.6", "b": "0.6.6", "c": "0.6.5", "d": "0.6.4"}[url.split("/")[-3][0]]
+        return lock(version) if url.endswith(".txt") else f"furatena[woff2]=={version}\n".encode()
+
+    monkeypatch.setattr(baselines, "fetch", fetch)
+    monkeypatch.setattr(baselines, "wheel_digest", lambda v: v[-1] * 64)
+    path = tmp_path / "run.json"
+    original_load = baselines.load
+    monkeypatch.setattr(baselines, "load", lambda *args: original_load(*args) if args else seed)
+    monkeypatch.setattr("sys.argv", ["reader_baselines", "--write", str(path)])
+    baselines.main()
+    result = original_load(path)
+    assert result["current"] == {**seed["current"], "kida": updated}
+    assert result["previous"] == {**seed["previous"], "kida": current}
+    monkeypatch.setattr("sys.argv", ["reader_baselines", "--check"])
+    with pytest.raises(SystemExit, match="differ"):
+        baselines.main()
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("dependency", "review changed"),
+        ("input", "disagrees"),
+        ("wheel", "digest changed"),
+        ("history", "two distinct"),
+    ],
+)
+def test_resolution_fails_closed(baselines, monkeypatch, change, reason):
+    lock = b"furatena==0.6.5\n"
+    pin = baselines.Pin("a" * 40, "0.6.5", hashlib.sha256(lock).hexdigest(), "a" * 64)
+
+    def fetch(url):
+        if url.endswith(".in"):
+            return b"furatena[woff2]==0.6.6" if change == "input" else b"furatena[woff2]==0.6.5"
+        return lock + b"other==1.0.0\n" if change == "dependency" else lock
+
+    monkeypatch.setattr(baselines, "deployed_revisions", lambda name: [pin.revision])
+    monkeypatch.setattr(
+        baselines, "wheel_digest", lambda v: ("b" if change == "wheel" else "a") * 64
+    )
+    monkeypatch.setattr(baselines, "fetch", fetch)
+    with pytest.raises(ValueError, match=reason):
+        baselines.resolve_site("chirp", {"current": {"chirp": pin}})
+
+
+def test_yanked_wheel_cannot_be_a_baseline(baselines, monkeypatch):
+    file = {
+        "filename": "furatena-0.6.6-py3-none-any.whl",
+        "packagetype": "bdist_wheel",
+        "digests": {"sha256": "b" * 64},
+        "yanked": True,
+    }
+    monkeypatch.setattr(baselines, "fetch", lambda url: json.dumps({"urls": [file]}).encode())
+    with pytest.raises(ValueError, match="published"):
+        baselines.wheel_digest("0.6.6")
+
+
+def test_current_reader_does_not_inherit_legacy_title_exception(pair, upgrade):
+    old, new = pair
+    for root in pair:
+        (root / "api").mkdir()
+    (old / "api/demo.md").write_text("# demo\n\n# `demo`\n\nbody")
+    (new / "api/demo.md").write_text("# demo\n\nbody")
+    with pytest.raises(AssertionError, match="downloadable"):
+        upgrade.compare_exports(old, new, version="0.6.5")
