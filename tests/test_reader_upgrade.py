@@ -317,6 +317,35 @@ def test_resolution_fails_closed(baselines, monkeypatch, change, reason):
         baselines.resolve_site("chirp", {"current": {"chirp": pin}})
 
 
+def test_partial_rollout_honors_wheels_reviewed_for_another_library(baselines, monkeypatch):
+    lock = b"furatena==0.6.5\n"
+    current = baselines.Pin("a" * 40, "0.6.5", hashlib.sha256(lock).hexdigest(), "b" * 64)
+    updated = current._replace(version="0.6.6", wheel_sha256="c" * 64)
+    monkeypatch.setattr(baselines, "deployed_revisions", lambda name: ["d" * 40])
+    monkeypatch.setattr(baselines, "wheel_digest", lambda version: "e" * 64)
+    monkeypatch.setattr(
+        baselines,
+        "fetch",
+        lambda url: b"furatena[woff2]==0.6.6" if url.endswith(".in") else b"furatena==0.6.6\n",
+    )
+    with pytest.raises(ValueError, match="digest changed"):
+        baselines.resolve_site("chirp", {"current": {"chirp": current, "kida": updated}})
+
+
+def test_failed_discovery_leaves_previous_file_intact(baselines, monkeypatch, tmp_path):
+    path = tmp_path / "existing.json"
+    path.write_bytes(baselines.DEFAULT.read_bytes())
+    monkeypatch.setattr("sys.argv", ["reader_baselines", "--write", str(path)])
+
+    def offline(url):
+        raise TimeoutError
+
+    monkeypatch.setattr(baselines, "fetch", offline)
+    with pytest.raises(TimeoutError):
+        baselines.main()
+    assert path.read_bytes() == baselines.DEFAULT.read_bytes()
+
+
 def test_yanked_wheel_cannot_be_a_baseline(baselines, monkeypatch):
     file = {
         "filename": "furatena-0.6.6-py3-none-any.whl",

@@ -131,7 +131,13 @@ def resolve_site(name: str, seed: Snapshots) -> tuple[Pin, Pin]:
         ):
             raise ValueError(f"{name}@{revision}: review changed publisher.txt dependencies")
         wheel = wheel_digest(version)
-        if any(pin.version == version and pin.wheel_sha256 != wheel for pin in reviewed):
+        # A wheel already reviewed for another library must match here too,
+        # even when the offline pins capture a staggered rollout.
+        if any(
+            pin.version == version and pin.wheel_sha256 != wheel
+            for sites in seed.values()
+            for pin in sites.values()
+        ):
             raise ValueError(f"{name}: published {version} wheel digest changed")
         pins.append(Pin(revision, version, hashlib.sha256(lock).hexdigest(), wheel))
         if len(pins) == 2:
