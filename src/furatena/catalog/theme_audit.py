@@ -35,6 +35,14 @@ def _edges(page: Page) -> None:
     shell = page.locator("#main")
     region: FloatRect = {"x": 0, "y": 0, "width": page.evaluate("innerWidth"), "height": 32}
     actual = _pixels(page.screenshot(clip=region, animations="disabled"))
+    # Restoring the inline style can start a transition from the reference layout.
+    # Measure the real geometry before making any changes, even in reduced motion.
+    flush_layout = shell.evaluate("""el => {
+        const root = el.querySelector(':scope > #page-root');
+        const box = root.getBoundingClientRect();
+        return box.top === el.getBoundingClientRect().top &&
+            box.width === el.clientWidth && parseFloat(getComputedStyle(el).paddingBottom) === 0;
+    }""")
     previous = shell.get_attribute("style")
     try:
         shell.evaluate("el => el.style.setProperty('padding-block', '0', 'important')")
@@ -44,15 +52,11 @@ def _edges(page: Page) -> None:
             shell.evaluate("el => el.removeAttribute('style')")
         else:
             shell.evaluate("(el,s) => el.setAttribute('style',s)", previous)
-    diff = ImageChops.difference(actual, flush).convert("L")
-    if sum(diff.histogram()[10:]) > actual.width:
+    red, green, blue = ImageChops.difference(actual, flush).split()
+    diff = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    if sum(diff.histogram()[10:]) >= actual.width:
         raise ValueError("Painted top edge differs from the flush shell. Check the cover marker.")
-    if not shell.evaluate("""el => {
-        const root = el.querySelector(':scope > #page-root');
-        const box = root.getBoundingClientRect();
-        return box.top === el.getBoundingClientRect().top &&
-            box.width === el.clientWidth && parseFloat(getComputedStyle(el).paddingBottom) === 0;
-    }"""):
+    if not flush_layout:
         raise ValueError("Unexpected space above, below or beside the page. Check shell padding.")
 
 

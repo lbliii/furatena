@@ -924,3 +924,19 @@ def test_search_replaces_prompt_and_announces_one_empty_state(page: Page) -> Non
     expect(prompt).to_be_visible()
     field.press("Escape")
     expect(dialog).to_be_hidden()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_theme_edges_detect_matching_background_before_padding_transitions(page: Page) -> None:
+    from furatena.catalog.theme_audit import _edges
+
+    # The reference screenshot looks identical. Restoring the padding takes time.
+    page.set_content("""
+        <style>body {margin:0} #main {padding-block:24px 40px; transition:padding 2s}</style>
+        <main id="main"><div id="page-root" style="height:100px"></div></main>
+    """)
+    with pytest.raises(ValueError, match="Unexpected space"):
+        _edges(page)
+    assert page.locator("#main").get_attribute("style") is None
