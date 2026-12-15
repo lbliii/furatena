@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from furatena.catalog.access import AccessPolicy, AccessSubject, can_access
 from furatena.catalog.rate_limit import InMemoryRateLimitStore, RateLimitRequest, RateLimitRule
+from furatena.reader_accounts import AccountDirectory, AccountError, ReaderAccount
 
 _COOKIE = "__Host-guide"
 _READER = AccessSubject.from_values(actor="snapshot-reader", roles=["reader"])
@@ -182,31 +183,52 @@ def _snapshot(root: Path) -> tuple[dict[str, bytes], set[str]]:
 
 
 class _Sessions:
-    """Store digests only. Logout, rotation and expiry invalidate the previous cookie."""
+    """Bind each opaque session to its issuing account and credential revision."""
 
-    def __init__(self, seconds: int) -> None:
+    def __init__(self, seconds: int, directory: AccountDirectory) -> None:
         self.seconds = seconds
-        self.expirations: dict[str, float] = {}
+        self.directory = directory
+        self.sessions: dict[str, tuple[float, ReaderAccount]] = {}
         self.lock = Lock()
 
-    def current(self, digest: str) -> bool:
-        with self.lock:
-            return self.expirations.get(digest, 0) > time.monotonic()
+    def _refresh(self) -> dict[str, ReaderAccount]:
+        # Under the session lock, discard revoked or changed credentials across
+        # all sessions, even if this request belongs to an unaffected reader.
+        try:
+            active = self.directory.active()
+        except AccountError:
+            self.sessions.clear()
+            raise
+        now = time.monotonic()
+        for digest, (until, account) in tuple(self.sessions.items()):
+            if until <= now or active.get(account.id) != account:
+                del self.sessions[digest]
+        return active
 
-    def rotate(self, previous: str, *, login: bool) -> str:
+    def current(self, digest: str) -> ReaderAccount | None:
         with self.lock:
-            now = time.monotonic()
-            self.expirations.pop(previous, None)
-            for key, until in tuple(self.expirations.items()):
-                if until <= now:
-                    del self.expirations[key]
-            if not login:
-                return ""
-            if len(self.expirations) >= 64:
-                del self.expirations[next(iter(self.expirations))]
+            self._refresh()
+            session = self.sessions.get(digest)
+            return session[1] if session is not None else None
+
+    def login(self, previous: str, supplied: str) -> str | None:
+        with self.lock:
+            account = next(
+                (a for a in self._refresh().values() if hmac.compare_digest(supplied, a.key_hash)),
+                None,
+            )
+            if account is None:
+                return None
+            self.sessions.pop(previous, None)
+            if len(self.sessions) >= 64:
+                del self.sessions[next(iter(self.sessions))]
             token = secrets.token_urlsafe(32)
-            self.expirations[_digest(token)] = now + self.seconds
+            self.sessions[_digest(token)] = (time.monotonic() + self.seconds, account)
             return token
+
+    def logout(self, previous: str) -> None:
+        with self.lock:
+            self.sessions.pop(previous, None)
 
 
 def _cookie_digest(env: dict[str, Any]) -> str:
@@ -254,19 +276,25 @@ def create_app(
     snapshot_root: str | Path,
     *,
     origin: str,
-    reader_hash: str,
     agent_hash: str,
+    reader_hash: str | None = None,
+    accounts_json: str | None = None,
+    accounts_file: str | Path | None = None,
     trust_proxy: bool = False,
     session_seconds: int = 28800,
 ) -> Callable[[dict[str, Any], Any], list[bytes]]:
     """Load a trusted protected export and return a single-process WSGI application."""
     if not re.fullmatch(r"https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?", origin):
         raise ReaderError("Set the exact HTTPS reader origin without a path.")
-    if reader_hash == agent_hash or not all(
-        re.fullmatch(r"[0-9a-f]{64}", digest) and digest != _digest("")
-        for digest in (reader_hash, agent_hash)
-    ):
-        raise ReaderError("Set distinct SHA-256 digests for the reader and agent keys.")
+    try:
+        directory = AccountDirectory(
+            reader_hash=reader_hash,
+            agent_hash=agent_hash,
+            accounts_json=accounts_json,
+            accounts_file=accounts_file,
+        )
+    except AccountError as exc:
+        raise ReaderError(str(exc)) from exc
     if (
         type(trust_proxy) is not bool
         or type(session_seconds) is not int
@@ -277,7 +305,7 @@ def create_app(
         files, agent_routes = _snapshot(Path(snapshot_root))
     except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
         raise ReaderError("Rebuild the malformed or unreadable protected reader snapshot.") from exc
-    sessions = _Sessions(session_seconds)
+    sessions = _Sessions(session_seconds, directory)
     limits = InMemoryRateLimitStore(clock=time.monotonic)
     # One shared reader and one agent. Forwarding headers never identify a caller.
     signin_limit = RateLimitRule("reader-signin", "tenant", 20, 60)
@@ -321,7 +349,11 @@ def create_app(
                 if submitted is None:
                     return reply(400)
                 supplied, requested = submitted
-                if not hmac.compare_digest(supplied, reader_hash):
+                try:
+                    token = sessions.login(_cookie_digest(env), supplied)
+                except AccountError:
+                    return reply(503)
+                if token is None:
                     return reply(401, _login_page(retry, requested), _HTML)
                 if (
                     requested in files
@@ -329,7 +361,9 @@ def create_app(
                     and requested.isascii()
                 ):
                     destination = requested
-            token = sessions.rotate(_cookie_digest(env), login=signing_in)
+            else:
+                sessions.logout(_cookie_digest(env))
+                token = ""
             age = session_seconds if signing_in else 0
             headers.extend(
                 [
@@ -344,21 +378,29 @@ def create_app(
         if method not in {"GET", "HEAD"}:
             return reply(405)
         if path not in _LOGIN_ASSETS:
+            try:
+                account = sessions.current(_cookie_digest(env))
+            except AccountError:
+                return reply(503)
             if authorization:
                 if not authorization.startswith("Bearer ") or not hmac.compare_digest(
                     _digest(authorization[7:]), agent_hash
                 ):
                     return reply(401)
+                if path == "/me.json":
+                    return reply(403)
                 if path not in agent_routes:
                     return reply(
                         403 if path in files or not path.endswith((".md", ".txt", ".json")) else 404
                     )
-            elif not sessions.current(_cookie_digest(env)):
+            elif account is None:
                 return (
                     reply(401, _login_page(login, path), _HTML)
                     if path.endswith(("/", "/index.html"))
                     else reply(401)
                 )
+            elif path == "/me.json" and account.id:
+                return reply(200, json.dumps({"id": account.id}).encode(), "application/json")
         if path not in files:
             return reply(404)
         mime = (

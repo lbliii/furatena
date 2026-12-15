@@ -2414,6 +2414,15 @@
         },
         {
           "choices": [],
+          "default": null,
+          "help": "Reload a private reader account directory at each request",
+          "label": "--accounts-file",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
           "default": "127.0.0.1",
           "help": "Bind address for the local reader",
           "label": "--host",
@@ -2468,6 +2477,62 @@
         }
       ],
       "url": "/docs/reference/generated-cli-config/#fura-reader"
+    },
+    {
+      "command": "fura reader-account",
+      "description": "Manage individual reader credentials locally",
+      "options": [
+        {
+          "choices": [
+            "add",
+            "rotate",
+            "revoke"
+          ],
+          "default": null,
+          "help": "Account operation",
+          "label": "action",
+          "nargs": null,
+          "required": true,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Unique lowercase reader ID",
+          "label": "account_id",
+          "nargs": null,
+          "required": true,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Private JSON account directory",
+          "label": "--accounts-file",
+          "nargs": null,
+          "required": true,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "New owner-only key file for add or rotate",
+          "label": "--key-file",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "UTC expiration in YYYY-MM-DDTHH:MM:SSZ format",
+          "label": "--expires-at",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        }
+      ],
+      "url": "/docs/reference/generated-cli-config/#fura-reader-account"
     },
     {
       "command": "fura recipes",

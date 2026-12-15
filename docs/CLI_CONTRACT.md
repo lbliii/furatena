@@ -26,12 +26,20 @@ directory off public hosts.
 
 ## Reader host
 
-`fura reader protected` starts a long-running server. Set `GUIDE_ORIGIN`,
-`READER_HASH` and `AGENT_HASH`. Choose direct TLS with `--certfile` and
+`fura reader protected` starts a long-running server. Set `GUIDE_ORIGIN` and
+`AGENT_HASH`. Choose exactly one browser credential source among
+`--accounts-file`, `READER_ACCOUNTS_JSON` and `READER_HASH`.
+Choose direct TLS with `--certfile` and
 `--keyfile` or an isolated trusted ingress with `--trust-proxy`. The CLI
 uses `--host`, `--port` (overrides `PORT`) and `--session-seconds`.
 See [the authenticated host guide](RBAC.md#serve-a-protected-reader-snapshot)
 for key generation requirements, the WSGI deployment contract and revocation.
+
+`fura reader-account add|rotate|revoke ID --accounts-file PATH` updates
+the [private account directory](RBAC.md#manage-individual-reader-accounts).
+Add and rotate require a fresh `--key-file PATH` and accept an optional
+`--expires-at YYYY-MM-DDTHH:MM:SSZ`. The CLI writes the credential only
+to the new file. Revoke accepts neither key nor expiry options.
 
 ## Authoring conventions
 
