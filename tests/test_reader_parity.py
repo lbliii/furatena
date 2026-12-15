@@ -1073,6 +1073,13 @@ def test_cover_motion_replacement_and_visual_sensitivity(page: Page) -> None:
     with pytest.raises(ValueError, match="Expected one fura-press"):
         _scenes(page, 751, expected="fura-press")
     _scenes(page, 751, expected="fura-fold")
+    page.evaluate("""() => {
+        const el = document.querySelector("main");
+        el.addEventListener("click", () => PlumeMotion.getTimeline(el).seek(0),
+                            {capture: true, once: true});
+    }""")
+    with pytest.raises(ValueError, match="one reduced-motion update"):
+        _scenes(page, 751, expected="fura-fold")
     page.emulate_media(reduced_motion="no-preference")
     page.evaluate("""() => {
         const el = document.querySelector("main");

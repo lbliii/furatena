@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 from furatena.catalog._scene_contracts import (
+    SCENES,
     changed_pixels,
     check_budget,
     check_paint,
@@ -40,7 +41,27 @@ def _exercise(scene: Locator, seed: int, *, expected: str | None) -> None:
     # Exercise a keyboard activation with reduced motion first.
     headline = scene.locator('[data-plume-track="line"]')
     before_title = headline.all_text_contents() if product and name == "fura-edition" else []
-    control.press("Space")
+    if product and name in SCENES:
+        # An intermediate reset can reach a live region without ever painting.
+        monitor = scene.evaluate_handle("""el => {
+            const clock = PlumeMotion.getTimeline(el);
+            const seen = [];
+            const unsubscribe = clock.subscribe(p => seen.push(p));
+            seen.length = 0; // Ignore the initial snapshot at subscription.
+            return () => {
+                unsubscribe();
+                return seen.length === 1 && seen[0] === clock.destination;
+            };
+        }""")
+        try:
+            control.press("Space")
+        finally:
+            atomic = monitor.evaluate("stop => stop()")
+            monitor.dispose()
+        if not atomic:
+            raise ValueError(f"Expected one reduced-motion update for {name}. Check replay.")
+    else:
+        control.press("Space")
     if before_title and headline.all_text_contents() == before_title:
         raise ValueError("The edition control replayed without changing its headline.")
     if not scene.evaluate("""el => {

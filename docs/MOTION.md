@@ -46,12 +46,13 @@ listeners scoped to the setup signal.
 ### Scene lifecycle
 
 Each recipe registers independently. A broken stack must leave a valid fold
-usable. The packaged Plume 0.3.0 runtime binds targets at mount, so replace
-the entire root to change tracks with that runtime. The recipes use
-`clock.replay()` when present and settle directly at 1 in static mode on
-older runtimes. A replay must never announce a transient reset to the user.
+usable. The publisher ships Plume Motion 0.3.1. Its `clock.replay()` settles
+directly at the destination under reduced motion. The keyboard audit observes
+the playhead to catch transient resets and duplicate announcements even when
+the final screenshot looks correct. Cached 0.3.0 runtimes use a static seek
+and need a root replacement to bind new tracks.
 
-With the lifecycle-enabled Plume runtime, the same root keeps its playhead
+In 0.3.1 the same root keeps its playhead
 when a track changes. Unrelated track groups keep their effects. The host can
 call `PlumeMotion.refreshTimeline(root)` for same-task measurements and
 `PlumeMotion.disposeTimeline(root)` for deliberate teardown. Prefer delegated
