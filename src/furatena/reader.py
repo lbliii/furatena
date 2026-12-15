@@ -1,4 +1,4 @@
-"""Read-only WSGI host for one immutable, single-audience reader snapshot."""
+"""Read-only WSGI host for immutable reader snapshots selected by account membership."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import mimetypes
 import re
 import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from html import escape
 from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
@@ -20,10 +20,10 @@ from urllib.parse import parse_qs, urlsplit
 
 from furatena.catalog.access import AccessPolicy, AccessSubject, can_access
 from furatena.catalog.rate_limit import InMemoryRateLimitStore, RateLimitRequest, RateLimitRule
+from furatena.catalog.reader_teams import matches_reader_audience, reader_teams
 from furatena.reader_accounts import AccountDirectory, AccountError, ReaderAccount
 
 _COOKIE = "__Host-guide"
-_READER = AccessSubject.from_values(actor="snapshot-reader", roles=["reader"])
 _LOGIN_ASSETS = frozenset(
     {
         "/login.css",
@@ -68,39 +68,33 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def _check_policy(raw: dict[str, Any]) -> None:
+def _check_policy(raw: dict[str, Any], reader: AccessSubject) -> None:
     policy = AccessPolicy.from_mapping({"access": raw})
     if (
         raw != policy.to_meta()
         or raw["admin_only"] is not False
         or not all(
-            can_access(policy, _READER, permission=permission)
+            can_access(policy, reader, permission=permission)
             for permission in ("read", "search", "retrieve", "export")
         )
     ):
         raise ReaderError("This publication requires a different audience than the reader role.")
 
 
-def _snapshot(root: Path) -> tuple[dict[str, bytes], set[str]]:
+def _snapshot(root: Path, teams: tuple[str, ...]) -> tuple[dict[str, bytes], set[str]]:
     marker = root / "reader-manifest.json"
     if root.is_symlink() or marker.is_symlink() or not marker.is_file():
         raise ReaderError("Supply a protected export with a regular reader manifest.")
     manifest = json.loads(marker.read_bytes())
-    if (
-        not isinstance(manifest, dict)
-        or type(manifest.get("schema_version")) is not int
-        or manifest["schema_version"] != 1
-        or manifest.get("audience") != "reader"
-        or manifest.get("requires_authentication") is not True
-        or not manifest.get("pages")
-    ):
-        raise ReaderError("A protected reader manifest is required to start this host.")
+    if not matches_reader_audience(manifest, teams):
+        raise ReaderError("The reader manifest must match the exact configured team set.")
+    reader = AccessSubject.from_values(actor="snapshot-reader", roles=["reader"], teams=teams)
     mounts = manifest["mounts"]
     agent = {"/llms.txt", "/llms-full.txt", "/catalog.json", "/search.json"}
     for name, policy in mounts.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
             raise ReaderError("Use a reader export with valid documentation mount names.")
-        _check_policy(policy)
+        _check_policy(policy, reader)
         agent.add(f"/llms/{name}.txt")
 
     themed = (root / "www").is_dir()
@@ -124,7 +118,7 @@ def _snapshot(root: Path) -> tuple[dict[str, bytes], set[str]]:
             or page["fragment"] != url + "index.fragment.html"
         ):
             raise ReaderError("Rebuild the reader export with unique, valid page routes.")
-        _check_policy(page["access"])
+        _check_policy(page["access"], reader)
         routes.add(url)
         html.add(url + "index.html")
         if not themed:
@@ -185,7 +179,10 @@ def _snapshot(root: Path) -> tuple[dict[str, bytes], set[str]]:
 class _Sessions:
     """Bind each opaque session to its issuing account and credential revision."""
 
-    def __init__(self, seconds: int, directory: AccountDirectory) -> None:
+    def __init__(
+        self, seconds: int, directory: AccountDirectory, available: frozenset[tuple[str, ...]]
+    ) -> None:
+        self.available = available
         self.seconds = seconds
         self.directory = directory
         self.sessions: dict[str, tuple[float, ReaderAccount]] = {}
@@ -211,20 +208,20 @@ class _Sessions:
             session = self.sessions.get(digest)
             return session[1] if session is not None else None
 
-    def login(self, previous: str, supplied: str) -> str | None:
+    def login(self, previous: str, supplied: str) -> tuple[str, ReaderAccount] | None:
         with self.lock:
             account = next(
                 (a for a in self._refresh().values() if hmac.compare_digest(supplied, a.key_hash)),
                 None,
             )
-            if account is None:
+            if account is None or account.teams not in self.available:
                 return None
             self.sessions.pop(previous, None)
             if len(self.sessions) >= 64:
                 del self.sessions[next(iter(self.sessions))]
             token = secrets.token_urlsafe(32)
             self.sessions[_digest(token)] = (time.monotonic() + self.seconds, account)
-            return token
+            return token, account
 
     def logout(self, previous: str) -> None:
         with self.lock:
@@ -280,10 +277,11 @@ def create_app(
     reader_hash: str | None = None,
     accounts_json: str | None = None,
     accounts_file: str | Path | None = None,
+    team_snapshots: Mapping[tuple[str, ...], str | Path] | None = None,
     trust_proxy: bool = False,
     session_seconds: int = 28800,
 ) -> Callable[[dict[str, Any], Any], list[bytes]]:
-    """Load a trusted protected export and return a single-process WSGI application."""
+    """Load a baseline and optional team editions into a single-process WSGI application."""
     if not re.fullmatch(r"https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?", origin):
         raise ReaderError("Set the exact HTTPS reader origin without a path.")
     try:
@@ -302,21 +300,29 @@ def create_app(
     ):
         raise ReaderError("Use a boolean proxy setting and a session lifetime up to one day.")
     try:
-        files, agent_routes = _snapshot(Path(snapshot_root))
+        baseline, agent_routes = _snapshot(Path(snapshot_root), ())
+        editions: dict[tuple[str, ...], dict[str, bytes]] = {(): baseline}
+        if team_snapshots is not None:
+            for names, source in team_snapshots.items():
+                teams = reader_teams(names)
+                if teams in editions:
+                    raise ReaderError("Configure each nonempty set of reader teams exactly once.")
+                editions[teams], _ = _snapshot(Path(source), teams)
     except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
         raise ReaderError("Rebuild the malformed or unreadable protected reader snapshot.") from exc
-    sessions = _Sessions(session_seconds, directory)
+    sessions = _Sessions(session_seconds, directory, frozenset(editions))
     limits = InMemoryRateLimitStore(clock=time.monotonic)
-    # One shared reader and one agent. Forwarding headers never identify a caller.
+    # The sign-in form and agent always use the no-team edition.
     signin_limit = RateLimitRule("reader-signin", "tenant", 20, 60)
     agent_limit = RateLimitRule("reader-bearer", "tenant", 300, 60)
-    login = files.get("/login.html", _LOGIN)
-    retry = files.get("/retry.html", _LOGIN + b'<p role="alert">Invalid reader key.</p>')
+    login = baseline.get("/login.html", _LOGIN)
+    retry = baseline.get("/retry.html", _LOGIN + b'<p role="alert">Invalid reader key.</p>')
 
     def app(env: dict[str, Any], start_response: Any) -> list[bytes]:
         path = env.get("PATH_INFO", "")
         method = env.get("REQUEST_METHOD")
         headers = list(_HEADERS)
+        files = baseline
 
         def reply(
             status: int, body: bytes = b"", mime: str = "text/plain; charset=utf-8"
@@ -350,13 +356,14 @@ def create_app(
                     return reply(400)
                 supplied, requested = submitted
                 try:
-                    token = sessions.login(_cookie_digest(env), supplied)
+                    signed_in = sessions.login(_cookie_digest(env), supplied)
                 except AccountError:
                     return reply(503)
-                if token is None:
+                if signed_in is None:
                     return reply(401, _login_page(retry, requested), _HTML)
+                token, reader = signed_in
                 if (
-                    requested in files
+                    requested in editions[reader.teams]
                     and requested.endswith(("/", "/index.html"))
                     and requested.isascii()
                 ):
@@ -399,8 +406,13 @@ def create_app(
                     if path.endswith(("/", "/index.html"))
                     else reply(401)
                 )
-            elif path == "/me.json" and account.id:
-                return reply(200, json.dumps({"id": account.id}).encode(), "application/json")
+            else:
+                files = editions[account.teams]
+                if path == "/me.json" and account.id:
+                    identity: dict[str, Any] = {"id": account.id}
+                    if account.teams:
+                        identity["teams"] = account.teams
+                    return reply(200, json.dumps(identity).encode(), "application/json")
         if path not in files:
             return reply(404)
         mime = (

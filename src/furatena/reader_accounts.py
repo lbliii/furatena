@@ -1,4 +1,4 @@
-"""Digest-only account directories and local provisioning for a single reader audience."""
+"""Digest-only account directories and local provisioning for protected reader editions."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
+from furatena.catalog.reader_teams import reader_teams
+
 
 class AccountError(ValueError):
     """Invalid reader configuration. Messages never include credentials or input data."""
@@ -27,6 +29,7 @@ class ReaderAccount:
     key_hash: str
     enabled: bool = True
     expires_at: str | None = None
+    teams: tuple[str, ...] = ()
 
     def active(self, now: float) -> bool:
         return self.enabled and (
@@ -64,6 +67,7 @@ def _parse(raw: str, agent_hash: str | None = None) -> dict[str, ReaderAccount]:
         hashes = {agent_hash}
         for fields in data["accounts"]:
             account = ReaderAccount(**fields)
+            account = replace(account, teams=reader_teams(account.teams))
             if (
                 not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", account.id)
                 or type(account.enabled) is not bool
@@ -135,9 +139,15 @@ class AccountDirectory:
 def _encode(accounts: dict[str, ReaderAccount]) -> str:
     rows = []
     for account in accounts.values():
-        row = {"id": account.id, "key_hash": account.key_hash, "enabled": account.enabled}
+        row: dict[str, Any] = {
+            "id": account.id,
+            "key_hash": account.key_hash,
+            "enabled": account.enabled,
+        }
         if account.expires_at is not None:
             row["expires_at"] = account.expires_at
+        if account.teams:
+            row["teams"] = list(account.teams)
         rows.append(row)
     return json.dumps({"schema_version": 1, "accounts": rows}, indent=2) + "\n"
 
@@ -149,14 +159,26 @@ def update_account(
     accounts_file: Path,
     key_file: Path | None = None,
     expires_at: str | None = None,
+    teams: tuple[str, ...] = (),
+    clear_teams: bool = False,
 ) -> None:
-    """Atomically add, rotate or revoke a local account. Never return its key."""
+    """Atomically provision or update a local reader account. Never return its key."""
     import fcntl
 
-    if action not in {"add", "rotate", "revoke"} or (action == "revoke") != (key_file is None):
+    issuing = action in {"add", "rotate"}
+    if (not issuing and action not in {"revoke", "set-teams"}) or issuing != (key_file is not None):
         raise AccountError("Only add and rotate require a new private key file.")
-    if action == "revoke" and expires_at is not None:
-        raise AccountError("Revoke an account without specifying a new expiry time.")
+    if not issuing and expires_at is not None:
+        raise AccountError("Set expiry only when adding or rotating a reader key.")
+    try:
+        teams = reader_teams(teams)
+    except ValueError as exc:
+        raise AccountError(str(exc)) from exc
+    if action == "set-teams":
+        if bool(teams) == clear_teams:
+            raise AccountError("Specify one or more teams or explicitly clear all memberships.")
+    elif clear_teams or (teams and action != "add"):
+        raise AccountError("Change reader teams only when adding or updating memberships.")
     try:
         if key_file is not None and key_file.resolve() == accounts_file.resolve():
             raise AccountError("Use different paths for the directory and the key.")
@@ -171,8 +193,10 @@ def update_account(
             if action == "add" and existing is not None:
                 raise AccountError("Choose a new reader ID or rotate the existing account.")
             if action != "add" and (existing is None or not existing.enabled):
-                raise AccountError("Select an existing enabled account to rotate or revoke.")
-            if key_file is None:
+                raise AccountError("Select an existing enabled reader account for this operation.")
+            if action == "set-teams":
+                accounts[account_id] = replace(accounts[account_id], teams=teams)
+            elif key_file is None:
                 accounts[account_id] = replace(accounts[account_id], enabled=False)
             else:
                 key = secrets.token_urlsafe(32)
@@ -183,7 +207,12 @@ def update_account(
                     )
                 if existing is not None and expires_at is None:
                     expires_at = existing.expires_at
-                accounts[account_id] = ReaderAccount(account_id, digest, expires_at=expires_at)
+                accounts[account_id] = ReaderAccount(
+                    account_id,
+                    digest,
+                    expires_at=expires_at,
+                    teams=existing.teams if existing is not None else teams,
+                )
             encoded = _encode(accounts)
             validated = _parse(encoded)
             if key_file is not None and not validated[account_id].active(time.time()):

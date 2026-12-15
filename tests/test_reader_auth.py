@@ -476,3 +476,174 @@ def test_file_missing_corrupt_or_symlinked_invalidates_sessions(snapshot):
         directory.write_text(valid)
         assert request(app, "/docs/field/", cookie=cookie)[0] == 401
         login(app)
+
+
+@pytest.fixture
+def team_editions(snapshot):
+    root = snapshot.parent
+    for team in ("blue", "red"):
+        (root / f"content/docs/{team}.md").write_text(
+            f"---\ntitle: {team} chapter\nvisibility: private\naccess: {{teams: [{team}]}}\n---\n\n{team}-marker\n"
+        )
+    editions = {}
+    for names in (("red",), ("blue",), ("blue", "red")):
+        main(
+            [
+                "--app-root",
+                str(root),
+                "export",
+                "--audience",
+                "reader",
+                "--base-path",
+                "",
+                "--base-url",
+                _ORIGIN,
+                *(arg for name in names for arg in ("--team", name)),
+            ]
+        )
+        editions[names] = root / ("protected-" + "+".join(names))
+    return editions
+
+
+def test_only_exact_membership_selects_files(snapshot, team_editions):
+    directory = snapshot.parent / "accounts.json"
+    keys = {}
+    for groups in ((), *team_editions):
+        name = "-".join(groups) or "baseline"
+        key = snapshot.parent / (name + ".key")
+        main(
+            [
+                "reader-account",
+                "add",
+                name,
+                "--accounts-file",
+                str(directory),
+                "--key-file",
+                str(key),
+                *(arg for group in reversed(groups) for arg in ("--team", group)),
+            ]
+        )
+        keys[groups] = key.read_text()
+    app = _account_app(snapshot, accounts_file=directory, team_snapshots=team_editions)
+    sessions = {names: _personal(app, key) for names, key in keys.items()}
+    for groups, cookie in sessions.items():
+        expected = {"id": "-".join(groups) or "baseline"}
+        if groups:
+            expected["teams"] = list(groups)
+        assert json.loads(request(app, "/me.json", cookie=cookie)[2]) == expected
+        for team in ("red", "blue"):
+            for suffix in (
+                "/",
+                "/index.html",
+                "/index.fragment.html",
+                ".md",
+                "/index.md",
+                "/index.txt",
+            ):
+                code, _, data = request(
+                    app,
+                    "/docs/" + team + suffix,
+                    cookie=cookie,
+                    HTTP_X_FORWARDED_TEAMS=team,
+                    QUERY_STRING="team=" + team,
+                )
+                assert code == (200 if team in groups else 404)
+                assert ((team + "-marker").encode() in data) == (team in groups)
+            for path in (
+                "/catalog.json",
+                "/search.json",
+                "/llms-full.txt",
+                "/llms.txt",
+                "/llms/docs.txt",
+            ):
+                code, _, data = request(app, path, cookie=cookie)
+                marker = (
+                    team + "-marker" if path == "/llms-full.txt" else "/docs/" + team
+                ).encode()
+                assert code == 200 and (marker in data) == (team in groups)
+                code, _, agent_data = request(app, path, cookie=cookie, bearer=_AGENT)
+                assert code == 200 and marker not in agent_data
+            assert request(app, "/docs/" + team + ".md", cookie=cookie, bearer=_AGENT)[0] == 404
+    partial = _account_app(
+        snapshot, accounts_file=directory, team_snapshots={("red",): team_editions[("red",)]}
+    )
+    code, headers, _ = request(
+        partial, "/session", "POST", urlencode({"key": keys[("blue", "red")]}).encode()
+    )
+    assert code == 401 and "Set-Cookie" not in headers
+    assert request(partial, "/docs/red/", cookie=_personal(partial, keys[("red",)]))[0] == 200
+
+
+def test_membership_reassignment_revokes_only_changed_reader(snapshot, team_editions):
+    root = snapshot.parent
+    directory = root / "accounts.json"
+    opts = ["--accounts-file", str(directory)]
+    for name in ("alice", "bob"):
+        main(
+            ["reader-account", "add", name, *opts, "--key-file", str(root / name), "--team", "blue"]
+        )
+    app = _account_app(snapshot, accounts_file=directory, team_snapshots=team_editions)
+    key = (root / "alice").read_text()
+    alice = _personal(app, key)
+    bob = _personal(app, (root / "bob").read_text())
+    assert request(app, "/docs/blue/", cookie=alice)[0] == 200
+    for invalid in (
+        [],
+        ["--clear-teams", "--team", "red"],
+        ["--team", "red", "--team", "red"],
+        ["--team", "../red"],
+    ):
+        result = run_command(["reader-account", "set-teams", "alice", *opts, *invalid])
+        assert result and not result.ok
+    assert request(app, "/docs/blue/", cookie=alice)[0] == 200
+    main(["reader-account", "set-teams", "alice", *opts, "--team", "red"])
+    assert request(app, "/docs/blue/", cookie=bob)[0] == 200
+    assert request(app, "/me.json", cookie=alice)[0] == 401
+    alice = _personal(app, key)
+    assert request(app, "/docs/blue/", cookie=alice)[0] == 404
+    assert request(app, "/docs/red/", cookie=alice)[0] == 200
+    main(["reader-account", "rotate", "alice", *opts, "--key-file", str(root / "updated")])
+    assert request(app, "/me.json", cookie=alice)[0] == 401
+    newkey = (root / "updated").read_text()
+    alice = _personal(app, newkey)
+    assert json.loads(request(app, "/me.json", cookie=alice)[2])["teams"] == ["red"]
+    main(["reader-account", "set-teams", "alice", *opts, "--clear-teams"])
+    assert request(app, "/docs/red/", cookie=alice)[0] == 401
+    alice = _personal(app, newkey)
+    assert json.loads(request(app, "/me.json", cookie=alice)[2]) == {"id": "alice"}
+    assert request(app, "/docs/red/", cookie=alice)[0] == 404
+    assert request(app, "/docs/blue/", cookie=bob)[0] == 200
+
+
+def test_team_markers_cannot_be_swapped_or_downgraded(snapshot, team_editions):
+    red = team_editions[("red",)]
+    both = team_editions[("blue", "red")]
+    for mapping in (
+        {("blue",): red},
+        {("red",): snapshot},
+        {(): snapshot},
+        {("red", "blue"): both, ("blue", "red"): both},
+        {("blue", "blue"): both},
+    ):
+        with pytest.raises(ReaderError):
+            create_app(snapshot, team_snapshots=mapping, **_CONFIG)
+    with pytest.raises(ReaderError):
+        create_app(red, **_CONFIG)
+    marker = red / "reader-manifest.json"
+    for scope in ("mount", "page", "manifest"):
+        data = json.loads(marker.read_text())
+        original = marker.read_text()
+        if scope == "mount":
+            data["mounts"]["docs"]["teams"] = ["blue"]
+        elif scope == "page":
+            data["pages"][0]["access"]["teams"] = ["blue"]
+        else:
+            data["schema_version"] = 1
+        marker.write_text(json.dumps(data))
+        with pytest.raises(ReaderError):
+            create_app(snapshot, team_snapshots=team_editions, **_CONFIG)
+        marker.write_text(original)
+    for groups in ("red", ["red", "red"], [""], ["red+blue"], None, ["red", 1]):
+        raw = _directory({"id": "alice", "key_hash": _CONFIG["reader_hash"], "teams": groups})
+        with pytest.raises(ReaderError):
+            _account_app(snapshot, accounts_json=raw, team_snapshots=team_editions)

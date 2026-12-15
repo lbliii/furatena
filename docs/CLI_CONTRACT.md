@@ -21,8 +21,11 @@ audience, use [the protected reader snapshot](RBAC.md#build-a-protected-reader-s
 `page_count`, `audience` and `requires_authentication`. This export always
 rebuilds from local sources at the application root. Omit positional output,
 frozen and incremental options, feed and lifecycle overrides, and output
-redirection. The only destination is `APP_ROOT/protected`. Keep that
-directory off public hosts.
+redirection. Without teams the destination is `APP_ROOT/protected`.
+Repeated `--team ID` values select a single authenticated edition and
+add a sorted `teams` list to the result. For teams A and B named `a`
+and `b`, the destination is `APP_ROOT/protected-a+b`. Public exports
+reject team options. Keep every protected directory off public hosts.
 
 ## Reader host
 
@@ -35,11 +38,15 @@ uses `--host`, `--port` (overrides `PORT`) and `--session-seconds`.
 See [the authenticated host guide](RBAC.md#serve-a-protected-reader-snapshot)
 for key generation requirements, the WSGI deployment contract and revocation.
 
-`fura reader-account add|rotate|revoke ID --accounts-file PATH` updates
+`fura reader-account add|rotate|revoke|set-teams ID --accounts-file PATH` updates
 the [private account directory](RBAC.md#manage-individual-reader-accounts).
 Add and rotate require a fresh `--key-file PATH` and accept an optional
 `--expires-at YYYY-MM-DDTHH:MM:SSZ`. The CLI writes the credential only
-to the new file. Revoke accepts neither key nor expiry options.
+to the new file. Revoke and set-teams accept neither key nor expiry options.
+Use repeated `--team ID` values with add or set-teams. To remove all
+memberships supply `--clear-teams` with set-teams. Register each
+[team edition](RBAC.md#serve-team-editions) with the reader host using
+`--team-snapshot a,b=PATH`. Repeat once per distinct team combination.
 
 ## Authoring conventions
 

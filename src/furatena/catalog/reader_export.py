@@ -28,10 +28,15 @@ from furatena.catalog.lifecycle import (
 )
 from furatena.catalog.operation_lease import OperationLease
 from furatena.catalog.packaging import READER_MANIFEST
+from furatena.catalog.reader_teams import (
+    audience_fields,
+    matches_reader_audience,
+    reader_output_name,
+    reader_teams,
+)
 from furatena.catalog.registry import CatalogRegistry, MountConfig, load_mounts
 from furatena.catalog.visibility_audit import projection_canaries, scan_visibility_leaks
 
-_READER = AccessSubject.from_values(actor="reader-export", roles=["reader"])
 _PERMISSIONS = ("read", "search", "retrieve", "export")
 
 
@@ -40,8 +45,8 @@ class _Sources:
     mounts: tuple[MountConfig, ...]
 
 
-def _allowed(policy: AccessPolicy) -> bool:
-    return all(can_access(policy, _READER, permission=p) for p in _PERMISSIONS)
+def _allowed(policy: AccessPolicy, reader: AccessSubject) -> bool:
+    return all(can_access(policy, reader, permission=p) for p in _PERMISSIONS)
 
 
 def _write(root: Path, relative: str, content: str) -> None:
@@ -52,10 +57,12 @@ def _write(root: Path, relative: str, content: str) -> None:
     path.write_text(content, encoding="utf-8")
 
 
-def _render(root: Path, catalog: CatalogRegistry, config: DocsConfig, site_url: str) -> int:
+def _render(
+    root: Path, catalog: CatalogRegistry, config: DocsConfig, site_url: str, reader: AccessSubject
+) -> int:
     pages = []
     for node in catalog.nodes:
-        if not all(catalog.can_access_node(node, _READER, permission=p) for p in _PERMISSIONS):
+        if not all(catalog.can_access_node(node, reader, permission=p) for p in _PERMISSIONS):
             raise ExportError("Reader policy changed while building the snapshot.")
         if (
             not node.url.startswith("/")
@@ -88,8 +95,8 @@ def _render(root: Path, catalog: CatalogRegistry, config: DocsConfig, site_url: 
         )
 
     site = config.site
-    graph = catalog_graph(catalog, subject=_READER)
-    search = search_json(catalog, base_url=site_url, subject=_READER)
+    graph = catalog_graph(catalog, subject=reader)
+    search = search_json(catalog, base_url=site_url, subject=reader)
     if len(graph["pages"]) != len(pages):
         raise ExportError("Reader catalog does not match the authorized pages.")
     _write(root, "catalog.json", json.dumps(graph))
@@ -97,23 +104,21 @@ def _render(root: Path, catalog: CatalogRegistry, config: DocsConfig, site_url: 
     _write(
         root,
         "llms.txt",
-        llms_txt(catalog, site_name=site.name, site_description=site.description, subject=_READER),
+        llms_txt(catalog, site_name=site.name, site_description=site.description, subject=reader),
     )
-    _write(root, "llms-full.txt", llms_full_txt(catalog, site_name=site.name, subject=_READER))
+    _write(root, "llms-full.txt", llms_full_txt(catalog, site_name=site.name, subject=reader))
     for mount in catalog.mounts:
         _write(
             root,
             f"llms/{mount.id}.txt",
-            llms_txt(catalog, mount=mount.id, site_name=site.name, subject=_READER),
+            llms_txt(catalog, mount=mount.id, site_name=site.name, subject=reader),
         )
     _write(
         root,
         READER_MANIFEST,
         json.dumps(
             {
-                "schema_version": 1,
-                "audience": "reader",
-                "requires_authentication": True,
+                **audience_fields(tuple(sorted(reader.teams))),
                 "mounts": {mount.id: mount.access.to_meta() for mount in catalog.mounts},
                 "pages": pages,
             },
@@ -123,7 +128,11 @@ def _render(root: Path, catalog: CatalogRegistry, config: DocsConfig, site_url: 
     return len(pages)
 
 
-def _build(config: DocsConfig, scratch: Path, output: Path, site_url: str) -> int:
+def _build(
+    config: DocsConfig, scratch: Path, output: Path, site_url: str, teams: tuple[str, ...]
+) -> int:
+    reader = AccessSubject.from_values(actor="reader-export", roles=["reader"], teams=teams)
+    target = config.root / reader_output_name(teams)
     mounts = load_mounts(config.mounts_path or config.root / "mounts.yaml", repo_root=config.root)
     if len({m.id for m in mounts}) != len(mounts) or any(
         m.source.provider != "filesystem"
@@ -133,7 +142,10 @@ def _build(config: DocsConfig, scratch: Path, output: Path, site_url: str) -> in
         for m in mounts
     ):
         raise ExportError("Reader export requires uniquely named local filesystem mounts.")
-    if any((config.root / "protected").is_relative_to(m.content_root) for m in mounts):
+    if any(
+        target.is_relative_to(m.content_root) or m.content_root.is_relative_to(target)
+        for m in mounts
+    ):
         raise ExportError("Reader snapshots must be outside the mounted source directories.")
     for mount in mounts:
         if not mount.content_root.is_relative_to(config.root) or any(
@@ -146,14 +158,16 @@ def _build(config: DocsConfig, scratch: Path, output: Path, site_url: str) -> in
     selected = {
         m.id: replace(m, content_root=scratch / "sources" / m.id)
         for m in mounts
-        if _allowed(m.access)
+        if _allowed(m.access, reader)
     }
     allowed = set()
     # Stage only approved originals. Even generated child cards, namespaces, ASTs and
     # link resolution must never see a denied document or depend on a public cache.
     for record in records:
         errors.extend(lint_lifecycle_record(record)[0])
-        if record.mount not in selected or not _allowed(AccessPolicy.from_page_meta(record.meta)):
+        if record.mount not in selected or not _allowed(
+            AccessPolicy.from_page_meta(record.meta), reader
+        ):
             continue
         path = selected[record.mount].content_root / record.source_path
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -176,7 +190,7 @@ def _build(config: DocsConfig, scratch: Path, output: Path, site_url: str) -> in
     )
     if {(node.mount, node.source_path) for node in catalog.nodes} != allowed:
         raise ExportError("Reader catalog failed to load exactly the selected sources.")
-    count = _render(output, catalog, config, site_url)
+    count = _render(output, catalog, config, site_url, reader)
     report = scan_visibility_leaks(output, projection_canaries(records, allowed, {}))
     if not report.ok:
         finding = report.findings[0]
@@ -187,10 +201,16 @@ def _build(config: DocsConfig, scratch: Path, output: Path, site_url: str) -> in
     return count
 
 
-def export_reader(docs_yaml: Path, *, site_url: str, state: Path) -> int:
+def export_reader(
+    docs_yaml: Path, *, site_url: str, state: Path, teams: tuple[str, ...] = ()
+) -> int:
     """Atomically replace only a previously marked reader directory after a full audit."""
     config = load_docs_config(docs_yaml)
-    target = config.root / "protected"
+    try:
+        teams = reader_teams(teams)
+    except ValueError as error:
+        raise ExportError(str(error)) from error
+    target = config.root / reader_output_name(teams)
     if (
         target.is_symlink()
         or {"public", "frozen"} & {part.casefold() for part in config.root.parts}
@@ -222,12 +242,7 @@ def export_reader(docs_yaml: Path, *, site_url: str, state: Path) -> int:
                 raise ExportError(
                     "The protected directory contains an invalid reader manifest.", path=target
                 ) from error
-            if (
-                not isinstance(previous, dict)
-                or previous.get("schema_version") != 1
-                or previous.get("audience") != "reader"
-                or previous.get("requires_authentication") is not True
-            ):
+            if not matches_reader_audience(previous, teams):
                 raise ExportError(
                     "Refusing to replace a protected directory without a valid reader manifest.",
                     path=target,
@@ -236,7 +251,7 @@ def export_reader(docs_yaml: Path, *, site_url: str, state: Path) -> int:
             transaction.staging.mkdir(mode=0o700)
             _write(transaction.staging, ".gitignore", "*\n")
             with TemporaryDirectory(prefix="fura-reader-") as work:
-                count = _build(config, Path(work).resolve(), transaction.staging, site_url)
+                count = _build(config, Path(work).resolve(), transaction.staging, site_url, teams)
             transaction.commit()
             return count
         finally:
