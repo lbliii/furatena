@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -52,6 +53,12 @@ def markdown_page_url(base: str, page_url: str) -> str:
     return f"{base.rstrip('/')}/{alias.lstrip('/')}"
 
 
+def _playground_url() -> str:
+    from furatena.catalog.playground_policy import public_endpoint
+
+    return public_endpoint(os.environ.get("FURA_PLAYGROUND_URL", ""))
+
+
 @dataclass(frozen=True, slots=True)
 class RenderContextService:
     """Produce render-ready dictionaries without route registration or app startup."""
@@ -63,6 +70,7 @@ class RenderContextService:
     theme: Any = None
     validation: Any = None
     signin_enabled: bool = False
+    playground_url: str = field(default_factory=_playground_url)
 
     card_theme: SocialTheme = field(init=False)
 
@@ -258,6 +266,8 @@ class RenderContextService:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))
         context.update(self.view_chrome_context(view_name, node, context))
+        if view_name == "views/api_reference.html":
+            context["playground_url"] = self.playground_url
         # Keep the article H1 and its inbound fragment. Suppress only the
         # matching generated title, never a different view-specific title.
         if (

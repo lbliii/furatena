@@ -134,6 +134,20 @@ def _run_serve(args: argparse.Namespace) -> None:
         else:
             os.environ["CHIRP_SKIP_CONTRACT_CHECKS"] = contract_setting
 
+    playground_config = os.environ.get("FURA_PLAYGROUND_CONFIG")
+    if playground_config and serve.mode == ServeMode.PREVIEW and docs.preview_environment is None:
+        from dataclasses import replace
+
+        from furatena.catalog.export import api_operations_json
+        from furatena.catalog.playground import Playground
+        from furatena.catalog.playground_policy import ROUTE
+
+        if docs.app.config.workers != 1:
+            raise SystemExit("Set FURA_SERVER_WORKERS=1 to keep sandbox sessions in one process.")
+        service = Playground.load(Path(playground_config), api_operations_json(docs.catalog))
+        service.register(docs.app)
+        docs.render_context = replace(docs.render_context, playground_url=ROUTE)
+
     port = args.port or int(os.environ.get("FURA_PORT", "8001"))
     url = f"http://{host}:{port}/"
     startup = _compose_serve_preflight(

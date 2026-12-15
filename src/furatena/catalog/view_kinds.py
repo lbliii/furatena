@@ -222,6 +222,8 @@ VIEW_KINDS: tuple[ViewKindSpec, ...] = (
         optional_context=_CATALOG_OPTIONAL
         | frozenset(
             {
+                "node.node_id",
+                "playground_url",
                 "node.meta.api_operation",
                 "node.meta.api_operation.operation_id",
                 "node.meta.api_operation.method",

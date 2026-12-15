@@ -25,6 +25,7 @@ CORE_COVERAGE_TESTS = \
 	tests/test_chirp_docs_link_and_inventory_contracts.py \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
+	tests/test_api_execution_browser.py \
 	tests/test_author_sse_browser.py \
 	tests/test_installed_reader_browser.py \
 	tests/test_kida_shell_browser.py \
@@ -368,6 +369,7 @@ ci-fast: format-check hygiene plume-check
 		tests/stewards
 
 ci-contract:
+	$(PYTEST) tests/test_playground*.py
 	$(PYTEST) -m "not browser" tests/test_reader_parity.py
 	$(UV_RUN) fura check
 	$(UV_RUN) fura docs-reference \

@@ -227,6 +227,283 @@
     }, 2000));
   }
 
+  // Serialized history restores the DOM without its listeners. Rebuild fields
+  // on a restored panel, but never rebind a panel that survived a partial swap.
+  const requestPanels = new WeakSet();
+
+  function requestPreview(panel) {
+    if (requestPanels.has(panel) || !panel.isConnected) return;
+    requestPanels.add(panel);
+    // Only HTMX 2 stores a history snapshot locally. Keep API data out of it.
+    if (window.htmx?.version?.startsWith('2.')) panel.setAttribute('hx-history', 'false');
+    const find = selector => panel.querySelector(selector);
+    const {method, path, nodeId, operationId, playgroundUrl} = panel.dataset;
+    const preview = find('[data-preview]');
+    const hint = find('[data-hint]');
+    const status = find('[data-status]');
+    const server = find('[data-server] select');
+    const inputs = find('[data-fields]');
+    const body = find('[data-body] textarea');
+    const paths = new Map();
+    const queries = new Map();
+    let mode = 'local';
+    let liveBase = '';
+    let busy = false;
+
+    function notice(message, error = false) {
+      status.textContent = message;
+      status.classList.toggle('is-error', error);
+    }
+
+    function addField(fields, key) {
+      if (fields.has(key)) return;
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      label.textContent = key;
+      if (fields === paths) {
+        label.dataset.pathField = key;
+        input.placeholder = '{' + key + '}';
+      } else {
+        label.dataset.queryField = key;
+        input.placeholder = 'Optional query parameter';
+        label.hidden = true;
+      }
+      label.append(input);
+      fields.set(key, input);
+      inputs.append(label);
+    }
+
+    function values(fields) {
+      return Object.fromEntries(Array.from(fields, ([key, field]) => [key, field.value]).filter(([, value]) => value));
+    }
+
+    function destination() {
+      const base = mode === 'live' ? liveBase : mode === 'local' && server ? server.value : '';
+      const target = path.replace(/\{([^{}]+)\}/g, (token, key) => {
+        const value = paths.get(key).value;
+        return value ? encodeURIComponent(value.toWellFormed()) : token;
+      });
+      const query = mode === 'live' ? new URLSearchParams(values(queries)).toString() : '';
+      return base.replace(/\/+$/, '') + target + (query ? '?' + query : '');
+    }
+
+    function update() {
+      const json = body.value.trim();
+      preview.textContent = method + ' ' + destination() + (json ? '\n\n' + json : '');
+    }
+
+    inputs.replaceChildren();
+    for (const [, key] of path.matchAll(/\{([^{}]+)\}/g)) addField(paths, key);
+    body.parentElement.hidden = !['POST', 'PATCH', 'PUT'].includes(method);
+    if (server) server.parentElement.hidden = !server.options.length;
+    panel.addEventListener('input', update);
+    update();
+    const modes = find('[role="radiogroup"]');
+    if (!playgroundUrl || !modes) return;
+    const local = modes.querySelector('[value="local"]');
+    const sandbox = modes.querySelector('[value="sandbox"]');
+    const live = modes.querySelector('[value="live"]');
+    const token = find('[data-token] input');
+    const create = find('[data-action="create"]');
+    const reset = find('[data-action="reset"]');
+    const execute = find('[data-action="execute"]');
+    const result = find('.fura-request__result');
+    const response = find('[data-response]');
+    const responseStatus = find('[data-response-status]');
+    const unavailable = 'Playground unavailable. You can still preview requests locally.';
+    const namespace = nodeId.split(':', 2).join(':');
+    const storageKey = 'fura-sandbox:' + playgroundUrl + ':' + namespace;
+    let ttl = 0;
+
+    function clearResponse() {
+      result.hidden = true;
+      response.textContent = '';
+      responseStatus.textContent = '';
+    }
+
+    function showMode() {
+      const inSandbox = mode === 'sandbox';
+      const isLive = mode === 'live';
+      const active = inSandbox && !!sessionStorage.getItem(storageKey);
+      if (server) server.parentElement.hidden = mode !== 'local' || !server.options.length;
+      for (const field of queries.values()) field.parentElement.hidden = !isLive;
+      token.parentElement.hidden = !isLive;
+      create.hidden = !inSandbox || active;
+      reset.hidden = !active;
+      execute.hidden = !isLive && !active;
+      execute.textContent = isLive ? 'Send live request' : 'Run in sandbox';
+      if (isLive) {
+        hint.textContent = 'Live request to ' + liveBase + '. Changes affect real data.';
+      } else if (inSandbox) {
+        const duration = ttl % 60 ? ttl + ' seconds' : ttl === 60 ? '1 minute' : ttl / 60 + ' minutes';
+        hint.textContent = (active ? 'Sandbox active in this tab. ' : 'Start with sample data. ') +
+          'Sessions last ' + duration + '. Reset restores the sample data.';
+      } else {
+        hint.textContent = 'Local preview only. No request is sent.';
+      }
+      update();
+    }
+
+    function setBusy(state) {
+      busy = state;
+      panel.setAttribute('aria-busy', String(state));
+      panel.querySelectorAll('input, select, textarea, button[data-action]').forEach(control => {
+        control.disabled = state;
+      });
+    }
+
+    // Only the operator-configured gateway receives requests. Neither the
+    // OpenAPI server selector nor the example URL can change this destination.
+    async function post(action, payload = {}) {
+      const url = new URL(playgroundUrl, location.href);
+      if (!['http:', 'https:'].includes(url.protocol) || !url.pathname.endsWith('/_api/try-it')) {
+        throw new Error(unavailable);
+      }
+      const headers = {'Content-Type': 'application/json'};
+      if (payload.mode === 'live') headers.Authorization = 'Bearer ' + token.value.trim();
+      const reply = await fetch(url, {
+        method: 'POST',
+        headers,
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(30000),
+        body: JSON.stringify({action, node_id: nodeId, operation_id: operationId, ...payload}),
+      });
+      if (reply.status === 410 && payload.session) {
+        if (sessionStorage.getItem(storageKey) === payload.session) sessionStorage.removeItem(storageKey);
+        throw new Error('Sandbox expired. Create a new sandbox to continue.');
+      }
+      const data = await reply.json().catch(() => null);
+      if (!reply.ok || !data || typeof data !== 'object') {
+        throw new Error(typeof data?.error === 'string' ? data.error : 'Invalid playground response (HTTP ' + reply.status + ').');
+      }
+      return data;
+    }
+
+    function request() {
+      const payload = {mode, path_params: values(paths), body: null};
+      for (const [key, field] of paths) {
+        if (!field.value.trim()) {
+          field.focus();
+          throw new Error('Enter a value for ' + key + '.');
+        }
+      }
+      if (body.value.trim()) {
+        try {
+          payload.body = JSON.parse(body.value);
+          if (!payload.body || typeof payload.body !== 'object' || Array.isArray(payload.body)) {
+            throw new Error();
+          }
+        } catch {
+          body.focus();
+          throw new Error('Enter a valid JSON object or leave the body blank.');
+        }
+      }
+      if (mode === 'live') {
+        if (!token.value.trim()) {
+          token.focus();
+          throw new Error('Enter your playground access token.');
+        }
+        payload.query = values(queries);
+        if (!['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+            !window.confirm('Send ' + method + ' ' + destination() + '?\nThis changes live data.')) {
+          return null;
+        }
+      } else {
+        payload.session = sessionStorage.getItem(storageKey);
+      }
+      return payload;
+    }
+
+    async function run(action) {
+      if (busy || mode === 'local') return;
+      clearResponse();
+      try {
+        const payload = action === 'execute' ? request() :
+          action === 'reset' ? {session: sessionStorage.getItem(storageKey)} : {};
+        if (!payload) {
+          notice('Cancelled. No request was sent.');
+          return;
+        }
+        setBusy(true);
+        notice(action === 'execute' ? 'Sending request…' : 'Preparing sandbox…');
+        const data = await post(action, payload);
+        if (!panel.isConnected) return;
+        if (action === 'execute') {
+          if (!Number.isInteger(data.status) || !Object.hasOwn(data, 'body')) {
+            throw new Error('The playground returned an incomplete response.');
+          }
+          responseStatus.textContent = 'Response · HTTP ' + data.status;
+          response.textContent = JSON.stringify(data.body, null, 2);
+          result.hidden = false;
+          notice('Response received · HTTP ' + data.status, data.status >= 400);
+        } else {
+          if (typeof data.session !== 'string' || !data.session) throw new Error('Sandbox unavailable.');
+          sessionStorage.setItem(storageKey, data.session);
+          ttl = data.ttl_seconds;
+          notice(action === 'create' ? 'Sandbox ready.' : 'Sandbox reset to sample data.');
+        }
+      } catch (error) {
+        notice(error instanceof TypeError || error.name === 'TimeoutError' ? unavailable : error.message, true);
+      } finally {
+        setBusy(false);
+        showMode();
+      }
+    }
+
+    modes.hidden = true;
+    local.checked = true;
+    token.value = '';
+    clearResponse();
+    setBusy(false);
+    showMode();
+    modes.addEventListener('change', event => {
+      mode = event.target.value;
+      token.value = '';
+      notice('');
+      clearResponse();
+      showMode();
+    });
+    panel.querySelectorAll('button[data-action]').forEach(button => {
+      button.addEventListener('click', () => run(button.dataset.action));
+    });
+    post('describe').then(data => {
+      if (!panel.isConnected) return;
+      ttl = data.ttl_seconds;
+      if (!body.parentElement.hidden && data.example && typeof data.example === 'object' && !body.value) {
+        body.value = JSON.stringify(data.example, null, 2);
+      }
+      try {
+        sessionStorage.getItem(storageKey);
+        sandbox.parentElement.hidden = !data.sandbox;
+      } catch {
+        sandbox.parentElement.hidden = true;
+      }
+      if (data.live && data.live_base_url) {
+        liveBase = data.live_base_url;
+        for (const key of data.query) addField(queries, key);
+        live.parentElement.hidden = false;
+      }
+      modes.hidden = sandbox.parentElement.hidden && live.parentElement.hidden;
+      if (modes.hidden) notice(unavailable);
+      update();
+    }).catch(() => notice(unavailable, true));
+  }
+
+  window.addEventListener('pagehide', () => {
+    document.querySelectorAll('.fura-request [data-token] input').forEach(input => { input.value = ''; });
+  });
+
+  register('request-preview', {
+    enhance: function (root) {
+      root.querySelectorAll('.fura-api-reference__summary > .fura-request[data-path]').forEach(requestPreview);
+    },
+  });
+
   register('code-copy', {
     enhance: function (root) {
       enhancePlainCode(root);

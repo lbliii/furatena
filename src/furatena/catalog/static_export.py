@@ -247,6 +247,9 @@ def _route_fingerprint(
     node = docs_app.catalog.get(url_path) or docs_app.catalog.get(url_path.rstrip("/") + "/")
     if node is None:
         return hashlib.sha256(f"route|{renderer_fp}|{url_path}".encode()).hexdigest()[:16]
+    if node.meta.get("api_operation"):
+        # Removing or changing the operator's endpoint must retire the old destination.
+        renderer_fp = json.dumps([renderer_fp, docs_app.render_context.playground_url])
     if docs_app.views.is_home_view(docs_app.views.resolve(node)):
         # Hash the bounded display model, including peer titles and order.
         # Comparing rendered bytes instead would treat a new CSP nonce as drift.
