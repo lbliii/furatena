@@ -110,6 +110,7 @@
     textarea.style.left = '0';
     textarea.style.opacity = '0';
     textarea.style.pointerEvents = 'none';
+    const previousFocus = document.activeElement;
     document.body.appendChild(textarea);
 
     try {
@@ -120,7 +121,11 @@
         throw new Error('execCommand copy failed');
       }
     } finally {
+      const restoreFocus = document.activeElement === textarea;
       document.body.removeChild(textarea);
+      if (restoreFocus && previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
     }
   }
 

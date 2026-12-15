@@ -64,12 +64,17 @@
       area.setAttribute('readonly', '');
       area.style.position = 'fixed';
       area.style.left = '-9999px';
+      const previousFocus = document.activeElement;
       document.body.appendChild(area);
       area.select();
       try {
         if (!document.execCommand('copy')) throw new Error('Clipboard unavailable');
       } finally {
+        const restoreFocus = document.activeElement === area;
         area.remove();
+        if (restoreFocus && previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+          previousFocus.focus({ preventScroll: true });
+        }
       }
     });
 
