@@ -88,11 +88,11 @@ def pair(tmp_path: Path) -> tuple[Path, Path]:
 )
 def test_upgrade_blocks_loss(pair, upgrade, filename, removed, reason) -> None:
     old, new = pair
-    upgrade.compare_exports(old, new)
+    upgrade.compare_exports(old, new, version="0.6.1")
     path = new / filename
     path.write_text(path.read_text().replace(removed, ""))
     with pytest.raises(AssertionError, match=reason):
-        upgrade.compare_exports(old, new)
+        upgrade.compare_exports(old, new, version="0.6.1")
 
 
 def test_allow_only_reviewed_api_changes(pair, upgrade) -> None:
@@ -104,7 +104,23 @@ def test_allow_only_reviewed_api_changes(pair, upgrade) -> None:
     )
     path = new / "api/demo.md"
     path.write_text("# demo\n\n## `demo.run`\n\ndef run(key, /, *, count: int)")
-    upgrade.compare_exports(old, new)
+    upgrade.compare_exports(old, new, version="0.6.1")
     path.write_text(path.read_text().replace("count: int", "other: str"))
     with pytest.raises(AssertionError, match=r"api/demo\.md"):
-        upgrade.compare_exports(old, new)
+        upgrade.compare_exports(old, new, version="0.6.1")
+
+
+def test_motion_release_preserves_modern_api_signatures(pair, upgrade) -> None:
+    old, new = pair
+    for root in pair:
+        (root / "api").mkdir()
+    header = "# demo\n\n"
+    signature = "## `demo.run`\n\ndef run(key, /, *, count: int)"
+    (old / "api/demo.md").write_text(header + "# `demo`\n\n" + signature)
+    path = new / "api/demo.md"
+    path.write_text(header + signature)
+    upgrade.compare_exports(old, new, version="0.6.2")
+    for change in ("key, /, ", "*, "):
+        path.write_text(header + signature.replace(change, ""))
+        with pytest.raises(AssertionError, match=r"api/demo\.md"):
+            upgrade.compare_exports(old, new, version="0.6.2")

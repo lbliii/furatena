@@ -609,10 +609,15 @@ routes fail the job. The archived fixture runs on the candidate only.
 
 The lane compares routes, canonical URLs, catalog and search membership,
 graph edges, HTML links and fragment targets across the full export. It checks
-Markdown and per-page text downloads, allowing the reviewed 0.6.1 changes to
-duplicate API titles, Python signatures and hidden special members. Old links
+Markdown and per-page text downloads. Both releases allow removal of the
+duplicate API title. Only 0.6.1 allows corrections to Python signatures and
+hidden special members. Old links
 to those members land at the public owner without exposing the hidden text.
 PDFs and the aggregate text corpus get path and nonempty checks only.
+
+Milo and Pounce use 0.6.2 with Chirp 0.15. The other active fixtures use 0.6.1.
+Both builds must run the Milo console and Pounce response trace on their homepages
+and keep Plume Motion assets out of the reader.
 
 For the Docs index, getting-started guide and available API index, the browser
 compares titles, fragments and backlinks in both system modes. Independent

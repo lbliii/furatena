@@ -17,7 +17,11 @@ RELEASES = {
     "915c087b9b9322eeb3a8fcf8f96ae67dd04b17dadfe729ac0cf5d3d87e8f520e": (
         "0.6.1",
         "0b608e2ccee194a3b940db0cdd46bb92e6ce941c6ec8907023a8c81b73b2b2c6",
-    )
+    ),
+    "69e6ecafbb76e04c4ab4b019d9f274f43712f830a0225ec2e851efe6d9925d3b": (
+        "0.6.2",
+        "5a6f98c0041a4bcf9138ad139886c3c223281cc3ab92bc6108862dfcceb435f7",
+    ),
 }
 
 
@@ -89,7 +93,7 @@ def _identity(root: Path, filename: str, field: str) -> set[tuple[str, str, str]
     return {(r["node_id"], r["url"].split("#")[0], r["title"]) for r in records}
 
 
-def _compare_markup(path: Path, before: str, after: str) -> None:
+def _compare_markup(path: Path, before: str, after: str, *, version: str) -> None:
     # Compare the generated HTML, including API members absent from the ToC.
     for label, pattern in (
         ("canonical", r'<link\b[^>]*\brel="canonical"[^>]*\bhref="([^"]+)"'),
@@ -97,7 +101,7 @@ def _compare_markup(path: Path, before: str, after: str) -> None:
         ("link", r'<a\b[^>]*\shref="([^"]+)"'),
     ):
         old, new = (set(map(unescape, re.findall(pattern, text))) for text in (before, after))
-        if label == "link" and path.parts[0] == "api":
+        if version == "0.6.1" and label == "link" and path.parts[0] == "api":
             # Formerly exposed special members no longer get navigation entries.
             # Their destination IDs are checked unconditionally above.
             old = {
@@ -110,11 +114,13 @@ def _compare_markup(path: Path, before: str, after: str) -> None:
             raise AssertionError(f"{path}: changed {label} {sorted(old ^ new)[:4]}")
 
 
-def _released_api(text: str) -> str:
-    # 0.6.1 emitted an extra code-formatted title and ignored include_special
-    # for module functions and class assignments. Keep every other section.
+def _released_api(text: str, version: str) -> str:
+    # Both released publishers emitted a second code-formatted module title.
     title = text.splitlines()[0].removeprefix("# ")
     text = text.replace("\n# `" + title + "`\n", "", 1)
+    if version != "0.6.1":
+        return text
+    # Only 0.6.1 ignored include_special for module functions and class assignments.
     return re.sub(
         r"^#{2,3} `[\w.]+\.(?:__getattr__|__dir__|__slots__|__test__)`(?:\n|\Z).*?(?=^#{1,3} |\Z)",
         "",
@@ -123,20 +129,21 @@ def _released_api(text: str) -> str:
     )
 
 
-def _compare_download(path: Path, before: str, after: str) -> None:
+def _compare_download(path: Path, before: str, after: str, *, version: str) -> None:
     if before == after:
         return
     if path.parts[0] == "api":
-        before = _released_api(before)
-        # The signature renderer now includes the keyword-only separator.
-        after = re.sub(r"^((?:async )?def \w+\().+?, /(?:, |(?=\)))", r"\1", after, flags=re.M)
-        after = re.sub(r"^((?:async )?def \w+\(.*?)\*, ", r"\1", after, flags=re.M)
+        before = _released_api(before, version)
+        if version == "0.6.1":
+            # 0.6.2 already includes positional-only arguments and keyword-only separators.
+            after = re.sub(r"^((?:async )?def \w+\().+?, /(?:, |(?=\)))", r"\1", after, flags=re.M)
+            after = re.sub(r"^((?:async )?def \w+\(.*?)\*, ", r"\1", after, flags=re.M)
         if before.strip() == after.strip():
             return
     raise AssertionError(f"{path}: changed downloadable content")
 
 
-def compare_exports(released: Path, candidate: Path) -> dict[str, int]:
+def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[str, int]:
     """No route, page, search member, authored download or deep link can disappear."""
     totals = {}
     for filename, field in (
@@ -170,7 +177,7 @@ def compare_exports(released: Path, candidate: Path) -> dict[str, int]:
                 continue
             before, after = ((root / path).read_text() for root in (released, candidate))
             if ext == "html":
-                _compare_markup(path, before, after)
+                _compare_markup(path, before, after, version=version)
             else:
-                _compare_download(path, before, after)
+                _compare_download(path, before, after, version=version)
     return totals

@@ -21,9 +21,9 @@ from scripts.reader_upgrade import Publishers, compare_exports, digest, install,
 PINS = {
     "chirp": "4b0537b38ecb90d9f64bdc1bfc10607cdc4066fe",
     "kida": "89a1fa2fdcca8c2d7769ca6a514e22e2b60084fa",
-    "milo-cli": "d3f4988e3f326563bb9707f6a1aaca440f2577a0",
+    "milo-cli": "7fa74c9651da0090c9cca8abb2e51994df68280c",
     "patitas": "28bfd000844d94c2adf7f719b92762064d6546cb",
-    "pounce": "36e0e9288465c2664aa1c124c47f7fb609a2b6d2",
+    "pounce": "384dd1fc474b075e2dd92f2574e5deaec13a8f07",
     "rosettes": "6ca57050c9175604b5bcecdc1560b291a9dd89e2",
     "zoomies": "dfa4986b93107bc27e12b53de91f230d5068ec4b",
 }
@@ -250,7 +250,9 @@ def test_upgrade(library: Library) -> None:
     assert library.released is not None
     result: dict[str, Any] = {**library.provenance, "passed": False}
     try:
-        result["compared"] = compare_exports(library.released, library.candidate)
+        result["compared"] = compare_exports(
+            library.released, library.candidate, version=library.provenance["released"]
+        )
         result["passed"] = True
     finally:
         (library.report / "exports.json").write_text(json.dumps(result, indent=2))
@@ -277,6 +279,27 @@ def test_migrated_reader(library: Library, engine: str) -> None:
             browser.close()
 
 
+def _check_homepage(page: Page, name: str) -> None:
+    """Exercise the Plume Motion controls shipped by the updated presentation packs."""
+    response = page.goto(f"https://reader.test/{name}/")
+    assert response and response.ok
+    if name == "milo-cli":
+        page.locator(".dial").press("ArrowRight")
+        expect(page.locator("#signal")).to_contain_text("HELLO, ADA!")
+        timeline = ".rack"
+    else:
+        page.locator("#elapsed").fill("500")
+        page.locator('[data-mode="buffer"]').click()
+        expect(page.locator("#first span")).to_have_text("waiting")
+        page.locator('[data-mode="stream"]').click()
+        expect(page.locator("#first span")).to_have_text("0.00 s")
+        timeline = "[data-plume-timeline]"
+    page.wait_for_function(
+        "selector => !!window.PlumeMotion?.getTimeline(document.querySelector(selector))",
+        arg=timeline,
+    )
+
+
 def _check_site(
     library: Library, public: Path, browser: Browser, report: dict[str, Any], *, baseline: bool
 ) -> None:
@@ -293,9 +316,16 @@ def _check_site(
     })""")
     _serve(page, public, name)
     try:
+        motion = name in {"milo-cli", "pounce"}
+        if motion:
+            _check_homepage(page, name)
         for slug in routes:
             response = page.goto(f"https://reader.test/{name}/{slug}")
             assert response and response.ok, slug
+            if motion:
+                expect(
+                    page.locator('script[src*="/plume-motion.js"], link[href*="/plume-motion.css"]')
+                ).to_have_count(0)
             if not baseline:
                 expect(page.locator('[data-fura-part="article-title"]')).to_be_visible()
             assert page.locator("#main h1:visible").count() == 1, slug
