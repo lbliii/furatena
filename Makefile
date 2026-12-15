@@ -7,7 +7,7 @@ PYTEST = $(UV_RUN) pytest -q --tb=short
 
 .PHONY: help install test lint format format-check hygiene changelog changelog-draft ty-audit ty-ratchet preflight graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop freeze export pages-build pdf-proof check clean \
 	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent release gh-release \
-	ci-fast ci-contract ci-coverage ci-export ci-browser ci-browser-smoke \
+	ci-fast ci-contract ci-coverage ci-export ci-layout ci-browser ci-browser-smoke \
 	ci-browser-authoring ci-browser-responsive ci-browser-full ci-browser-htmx4-preview \
 	ci-agent ci-pdf-proof ci-public-safety ci-release
 
@@ -64,7 +64,8 @@ help:
 	@echo "  make ci-fast      lint + ty ratchets + core unit tests (~30s)"
 	@echo "  make ci-contract  hypermedia/content contract tests (~60s)"
 	@echo "  make ci-coverage  core per-module coverage ratchets (~60s)"
-	@echo "  make ci-export    export tests + Pages artifact build (~3m)"
+	@echo "  make ci-export    export tests + Pages build and layout checks"
+	@echo "  make ci-layout    check rendered layouts in an existing Pages build"
 	@echo "  make ci-browser   Playwright author browser tests (~60s)"
 	@echo "  make ci-browser-smoke       critical search/navigation/reload browser paths"
 	@echo "  make ci-browser-authoring   author preview, save, and create browser paths"
@@ -425,7 +426,11 @@ ci-export:
 		FURA_BASE_PATH=/furatena \
 		FURA_WORKERS=8 \
 		$(MAKE) pages-build
+	$(MAKE) ci-layout
 	bash scripts/audit-showcase.sh $(UV_RUN) python -m furatena.catalog.artifact_audit app/public
+
+ci-layout:
+	$(UV_RUN) python scripts/ci_layout.py
 
 ci-browser:
 	$(MAKE) ci-browser-full

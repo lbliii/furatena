@@ -549,6 +549,73 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await browser.close()
 
 
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_layout_audit_distinguishes_broken_and_intentional_geometry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(REPO))
+    from scripts.ci_layout import check_page
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page()
+            await page.set_content("""
+                <style>
+                    body { margin: 0 }
+                    #page-root { overflow-x: clip }
+                    .wrap { max-width: 40rem; margin-inline: auto }
+                    .fura-shell-nav { display: flex }
+                </style>
+                <main id="main"><div id="page-root">
+                    <header class="gilded-header fura-shell-nav">
+                        <span id="brand">Brand</span><span id="tools">Menu</span>
+                    </header>
+                    <div id="page-content" class="gilded">
+                        <header class="story-hero">Heading</header>
+                        <section class="wrap">
+                            <p>Readable text</p>
+                            <h1 style="position:absolute; width:1px; height:1px; overflow:hidden">
+                                Screen reader title
+                            </h1>
+                            <div style="overflow:auto"><p style="width:2000px">Wide example</p></div>
+                        </section>
+                    </div>
+                    <footer class="valley-footer">Footer</footer>
+                </div></main>
+            """)
+            assert await check_page(page, "/new/") == []
+            await page.add_style_tag(
+                content="""
+                @media (min-width: 1500px) {
+                    .story-hero { width: 1344px }
+                    .wrap { transform: translateX(-20px) }
+                }
+                @media (max-width: 400px) {
+                    .wrap > p { width: 500px }
+                    #tools { transform: translateX(-15px) }
+                    .valley-footer { display: none }
+                }
+            """
+            )
+            problems = "\n".join(await check_page(page, "/new/"))
+            assert "/new/ at 1680px: header.story-hero left/right gaps 0.0/336.0px" in problems
+            assert "section.wrap left/right gaps" in problems
+            assert "/new/ at 390px: p outside viewport" in problems
+            assert "#brand overlaps #tools" in problems
+            assert ".valley-footer missing or collapsed" in problems
+            assert "document overflows" not in problems
+            assert "768px:" not in problems
+
+            await page.add_style_tag(content="body { width: 2000px }")
+            assert "document overflows" in "\n".join(await check_page(page, "/new/"))
+        finally:
+            await browser.close()
+
+
 async def _assert_full_width_hero(page: Page, selector: str) -> None:
     hero = page.locator(selector)
     await expect(hero).to_be_visible()
