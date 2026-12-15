@@ -529,13 +529,21 @@ browser coverage and the repository-wide free-threading requirement.
 
 ## Browser test tiers
 
+For changes to page layout, test the rendered dimensions in a browser. Chirp checks
+the hypermedia contract, Kida validates template blocks and inputs, and Plume
+checks generated views. A valid view can still leave a blank strip. The smoke
+test `test_marketing_heroes_fill_the_viewport` checks both viewport edges,
+horizontal overflow and the centered homepage report from phone to wide desktop.
+The frozen-site suite repeats the edge check for marketing headers. Keep these
+assertions scoped to full-width regions so reading columns can stay narrow.
+
 Every real-browser test carries the base `browser` marker, the `browser_full`
 regression marker, and at least one purpose marker. `tests/test_browser_tiers.py`
 enforces that contract so new browser tests cannot silently bypass tiered runs.
 
 | Tier | Marker | Command | Intended use |
 | --- | --- | --- | --- |
-| Smoke | `browser_smoke` | `make ci-browser-smoke` | PR gate for the smallest critical search, navigation, and author live-reload paths |
+| Smoke | `browser_smoke` | `make ci-browser-smoke` | PR checks for search, navigation, author reloads, full-width marketing headers and homepage report centering |
 | Authoring | `browser_authoring` | `make ci-browser-authoring` | Preview reload, studio save, and draft creation workflows |
 | Responsive | `browser_responsive` | `make ci-browser-responsive` | Mobile and responsive layout/interaction checks |
 | htmx 4 preview | `browser_htmx4` | `make ci-browser-htmx4-preview` | Browser checks for the exact beta5 and 4.0.2 pins |
