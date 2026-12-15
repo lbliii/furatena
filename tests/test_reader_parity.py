@@ -944,6 +944,64 @@ async def _check_reference_reader(reference_manual: Path) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+@pytest.mark.browser_responsive
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_cover_code_uses_reader_without_navigation(page: Page, mode: str) -> None:
+    from furatena.catalog.theme_audit import _code_blocks
+
+    _visit(page, "docs/guides/ink/")
+    # Reuse a published fence as a full-bleed pack would, next to a custom demo.
+    page.evaluate(
+        """mode => {
+            document.documentElement.dataset.theme = mode;
+            const root = document.querySelector('#page-root');
+            root.dataset.furaSurface = 'app';
+            const fence = root.querySelector('.rosettes');
+            root.innerHTML = '<div class="cover" data-fura-full-bleed><pre>Demo</pre>' +
+                '<section class="body"></section></div>';
+            root.querySelector('section').append(fence);
+        }""",
+        mode,
+    )
+    page.add_style_tag(
+        content="""
+        #page-root .cover { --bg: light-dark(white, #151515); --ink: light-dark(#151515, white);
+            --accent: var(--ink); }
+        #page-root .cover .body {width: 215px}
+        #page-root .cover pre {background: #182230; color: white}
+        #page-root .cover .body pre > code {background: none; color: inherit}
+        #page-root .cover .body .syntax-string {color: #fffaca}
+    """
+    )
+    page.wait_for_function(_COLORS_SETTLED)
+    expect(page.locator(".cover > pre")).to_have_css("background-color", "rgb(24, 34, 48)")
+    block = page.locator(".code-block-wrapper")
+    expect(block.get_by_role("button", name="Copy")).to_be_visible()
+    assert block.locator("pre").evaluate("el => el.scrollWidth > el.clientWidth")
+    _code_blocks(page)
+    page.locator(".cover .body").evaluate("""section => {
+        section.classList.add("docs-content");
+        section.insertAdjacentHTML("afterbegin", "<p><strong>Install</strong> <code>demo</code></p>");
+    }""")
+    page.wait_for_function(_COLORS_SETTLED)
+    _code_blocks(page)
+    toolbar = block.locator(".code-header-inline")
+    toolbar.evaluate("el => el.style.cssText = 'position:absolute; inset:0 0 auto'")
+    with pytest.raises(ValueError, match="covered"):
+        _code_blocks(page)
+    toolbar.evaluate("el => el.removeAttribute('style')")
+    block.locator("pre").evaluate("el => el.style.overflow = 'hidden'")
+    with pytest.raises(ValueError, match="clipped"):
+        _code_blocks(page)
+    block.locator("pre").evaluate("el => el.style.removeProperty('overflow')")
+    block.locator(".syntax-string").evaluate("el => el.style.color = 'var(--bg)'")
+    page.wait_for_function(_COLORS_SETTLED)
+    with pytest.raises(ValueError, match="contrast"):
+        _code_blocks(page)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 @pytest.mark.browser_smoke
 @pytest.mark.parametrize(("width", "mode"), [(375, "light"), (820, "dark")])
 def test_theme_edges_follow_swapped_app_root(page: Page, width: int, mode: str) -> None:
