@@ -44,7 +44,7 @@ title = "Search Modal"
         <span class="search-modal__hint"><kbd>Esc</kbd><span>Close</span></span>
         <span class="search-modal__hint"><kbd>↑</kbd><kbd>↓</kbd><span>Navigate</span></span>
       </div>
-      <a class="lagoon-all-results" href="/search" hx-boost="false">Full search</a>
+      <a class="lagoon-all-results" data-search-all href="/search" hx-boost="false">Full search</a>
     </footer>
   </div>
 </dialog>

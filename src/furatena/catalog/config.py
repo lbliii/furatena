@@ -1159,6 +1159,11 @@ def load_docs_config(path: Path) -> DocsConfig:
         ),
     )
 
+    # The implicit legacy skin only applies to sites without a presentation.
+    # Keep the delivery metadata in sync with resolve_presentation.
+    if not use and (presentation.layout or presentation.skin or presentation.overrides):
+        theme = replace(theme, use=presentation.skin)
+
     mounts_raw = raw.get("mounts")
     mounts_path = _resolve_path(root, str(mounts_raw)) if mounts_raw else root / "mounts.yaml"
 

@@ -140,6 +140,14 @@ themes = {{entry.name: entry.value for entry in importlib.metadata.entry_points(
 assert scripts.get("fura") == "furatena.cli.main:main"
 assert themes.get("lagoon") == "furatena.themes.lagoon:PACK"
 
+from furatena.catalog.directives.manifest import validate_directive_manifest
+from furatena.themes.furatena import ASSETS
+
+assert validate_directive_manifest() == ([], [])
+for name in ("docs-enhance.js", "catalog-explorer.js", "fura-static-search.js"):
+    assert (ASSETS / "js" / name).is_file(), name
+    assert not (package_file.parent / "themes/lagoon/js" / name).exists(), name
+
 pack_registry = {{
     pack.id: pack
     for pack in discover_presentation_packs(
@@ -263,6 +271,9 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         "public/llms-full.txt",
         "public/channels.json",
         "public/docs-assets/manifest.json",
+        "public/docs-theme/local/js/docs-enhance.js",
+        "public/docs-theme/local/js/fura-static-search.js",
+        "public/docs-theme/local/js/catalog-explorer.js",
         "public/docs-vendor/htmx.min.js",
     }
     missing = sorted(relative for relative in required if not (app_root / relative).is_file())

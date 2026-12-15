@@ -20,12 +20,13 @@
 <a class="vanilla-skip" href="#vanilla-content">Skip to content</a>
 <header class="vanilla-header">
   <a class="vanilla-brand" href="/">{{ site_name }}</a>
-  {% if not (landing | default(false)) and (error_show_search ?? true) %}
+  {% block header_search %}
+  {% if not (landing | default(false)) and (error_show_search ?? search_enabled ?? true) %}
   <form action="/search" method="get" role="search">
-    <label for="vanilla-search">Search documentation</label>
-    <input id="vanilla-search" name="q" type="search" value="{{ search_query | default('') }}">
+    <input id="vanilla-search" aria-label="Search documentation" placeholder="Search docs" name="q" type="search" value="{{ search_query | default('') }}">
     <button type="submit">Search</button>
   </form>
+  {% end %}
   {% end %}
 </header>
 <main id="main">

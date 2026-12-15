@@ -40,7 +40,7 @@ input = true
     </nav>
     <div class="tools">
       <button type="button" class="lens nav-search-trigger lagoon-search" aria-label="Search documentation" title="Search  ⌘ K">{{ gilt_icon("search") }}</button>
-      <div class="lagoon-modes"><button type="button" class="switch" role="switch" aria-label="Dark mode" aria-checked="false" data-lagoon-switch>{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button></div>
+      <div class="lagoon-modes"><button type="button" class="switch" role="switch" aria-label="Dark mode" aria-checked="false" data-lagoon-switch data-fura-theme-switch>{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button></div>
       <a class="btn mini" href="/start/"{{ route_link_attrs("/start/") | html_attrs }}>Get started {{ gilt_icon("arrow") }}</a>
       <button type="button" class="menu" aria-label="Open site menu" aria-controls="gilded-links" aria-expanded="false">{{ gilt_icon("menu") }}</button>
     </div>

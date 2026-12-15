@@ -454,3 +454,48 @@ def test_artwork_hints_are_bounded_and_closed(tmp_path: Path, bad: dict[str, obj
     path.write_text(json.dumps(data))
     with pytest.raises(PresentationPackError, match="artwork"):
         load_presentation_manifest(path, source="local")
+
+
+def test_docs_header_override_gets_shared_reader_without_a_skin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog import theme_pack
+    from furatena.themes.furatena import ASSETS
+
+    monkeypatch.setattr(theme_pack, "_theme_entry_points", lambda: ())
+    site = tmp_path / "site"
+    pack = site / "presentation" / "custom"
+    _manifest(
+        pack, identity="custom", kind="override", templates={"home": "templates/views/home.html"}
+    )
+    header = pack / "templates/partials/docs_shell_nav.html"
+    header.parent.mkdir()
+    header.write_text('<nav id="custom-nav"><button data-fura-theme-switch>Mode</button></nav>')
+    (site / "docs.yaml").write_text(
+        "mounts: mounts.yaml\npresentation: {layout: docs, overrides: [custom]}\n"
+    )
+    content = site / "content"
+    content.mkdir()
+    (content / "guide.md").write_text("---\ntitle: Guide\nlayout: doc\n---\n## Read this\n")
+    write_mounts_yaml(site / "mounts.yaml", content)
+    app = DocsApp.from_paths(site / "docs.yaml", repo_root=tmp_path, autodoc=False)
+    assert app.theme.presentation.skin is None
+    assert app.config.theme.use is None
+    for name in ("docs-enhance", "fura-theme", "fura-static-search", "catalog-explorer"):
+        url = f"/docs-theme/local/js/{name}.js"
+        assert app.asset_release.files[url] == ASSETS / "js" / f"{name}.js"
+
+    output = tmp_path / "export"
+    export_static_site(app, StaticExportOptions(output_dir=output, base_path="/manual"))
+    guide = (output / "guide/index.html").read_text()
+    assert "data-reader-guide" in guide
+    assert "data-reader-focus" in guide
+    assert 'id="reader-formats"' in guide
+    assert "data-reader-workspace" in (output / "portal/index.html").read_text()
+    for page in (guide, (output / "search/index.html").read_text()):
+        assert page.count('id="custom-nav"') == 1
+        assert "data-reader-bar" in page
+        assert 'src="/manual/docs-theme/local/js/docs-enhance.js' in page
+        assert "data-fura-theme-use=" not in page
+        assert "/skin/" not in page
+        assert "/lagoon.js" not in page

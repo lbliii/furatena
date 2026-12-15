@@ -112,6 +112,7 @@ where = ["src"]
   "views/*.html",
 ]
 "furatena.themes.furatena" = [
+  "assets/js/*.js",
   "assets/css/**/*.css",
   "assets/icons/**/*.svg",
   "assets/icons/**/*.md",
