@@ -8,6 +8,10 @@ reviewed files in `changelog.d/`.
 
 ## [0.6.7] — 2026-12-15
 
+### Changed
+
+- Migrated reader regression tests now follow each library’s latest two distinct deployed Furatena versions automatically. ([#812](https://github.com/lbliii/furatena/issues/812))
+
 ### Fixed
 
 - Product covers isolate broken motion recipes, respect reduced motion during replay and check the intended subject, state changes and frame timing before publication. ([#821](https://github.com/lbliii/furatena/issues/821))
