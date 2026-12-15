@@ -183,7 +183,7 @@
 }
 
 @layer components {
-  @import url('components/reader-directives.css');
+  @import url('../../../../catalog/browser_assets/css/reader-directives.css');
 }
 
 /* Media embed components */
@@ -270,7 +270,7 @@
    ============================================ */
 
 /* Keep application overrides in a later layer than the built-in reader. */
-@import url('components/docs-directives.css');
+@import url('../../../../catalog/browser_assets/css/docs-directives.css');
 @import url('chirp-theme.css');
 @import url('components/docs-reader.css');
 @import url('components/catalog-explorer.css');

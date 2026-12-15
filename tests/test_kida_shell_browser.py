@@ -1120,7 +1120,7 @@ async def test_docs_code_copy_without_skin(static: bool) -> None:
                 window.FuraDocsUtils = {copyToClipboard: async text => { window.copied = text; }};
             }""")
             await page.add_script_tag(
-                path=REPO / "src/furatena/themes/furatena/assets/js/docs-enhance.js"
+                path=REPO / "src/furatena/catalog/browser_assets/js/docs-enhance.js"
             )
             controls = page.locator("[data-fura-copy-code]")
             await expect(controls).to_have_count(2)
@@ -1611,5 +1611,62 @@ async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
             await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_have_count(1)
             await page.locator('#search-results-panel a[href="/docs/next/"]').first.click()
             await expect(page.locator("h1")).to_have_text("Next article")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_vanilla_guide_can_opt_into_reader_and_search(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    templates = tmp_path / "templates/views"
+    templates.mkdir(parents=True)
+    partials = templates.parent / "partials"
+    partials.mkdir()
+    (partials / "search_scopes.html").write_text(
+        '<div class="search-scopes" data-search-all-scope="Everything" '
+        'data-search-catalog-scope="Guides">'
+        '<button data-search-scope="Guides">Guides</button></div>'
+    )
+    (templates / "doc.html").write_text(
+        '{% extends "layouts/base.html" %}{% block content %}'
+        "<button data-fura-search>Find pages</button>"
+        '{% include "partials/search_modal.html" %}'
+        "<article data-reader-article>{{ node | doc_body }}</article>"
+        '{% include "partials/reader_tools.html" %}{% end %}'
+        '{% block body_after %}{% include "runtime/reader.html" %}{% end %}'
+    )
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/")
+            await expect(page.locator('script[src*="docs-enhance.js"]')).to_have_count(0)
+            await page.goto(ORIGIN + "/docs/first/")
+            await expect(page.locator("[data-reader-guide]")).to_have_attribute(
+                "data-ready", "true"
+            )
+            await page.locator("[data-reader-focus]").click()
+            await expect(page.locator("[data-reader-focus]")).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            await expect(page.locator("[data-reader-nav]")).to_be_hidden()
+            await page.locator("[data-reader-focus]").click()
+            await expect(page.locator("[data-reader-nav]")).to_be_visible()
+            await page.locator('[popovertarget="reader-links"]').first.click()
+            await expect(page.locator("[data-reader-outgoing] a")).to_have_text("Next article")
+            await page.keyboard.press("Escape")
+            await page.locator("[data-fura-search]").click()
+            await page.locator('[data-search-scope="Guides"]').click()
+            await page.locator("#search-modal-input").fill("Next")
+            await expect(page.locator("#search-modal-results-list a").first).to_be_visible()
+            await page.keyboard.press("Escape")
+            await expect(page.locator("[data-fura-search]")).to_be_focused()
+            assert not errors
         finally:
             await browser.close()

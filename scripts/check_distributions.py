@@ -141,12 +141,15 @@ assert scripts.get("fura") == "furatena.cli.main:main"
 assert themes.get("lagoon") == "furatena.themes.lagoon:PACK"
 
 from furatena.catalog.directives.manifest import validate_directive_manifest
-from furatena.themes.furatena import ASSETS
+from furatena.catalog.paths import BROWSER_ASSETS
 
 assert validate_directive_manifest() == ([], [])
 for name in ("docs-enhance.js", "catalog-explorer.js", "fura-static-search.js"):
-    assert (ASSETS / "js" / name).is_file(), name
+    assert (BROWSER_ASSETS / "js" / name).is_file(), name
     assert not (package_file.parent / "themes/lagoon/js" / name).exists(), name
+    assert not (package_file.parent / "themes/furatena/assets/js" / name).exists(), name
+for name in ("syntax.css", "docs-directives.css", "reader-directives.css", "reader-tools.css"):
+    assert (BROWSER_ASSETS / "css" / name).is_file(), name
 
 pack_registry = {{
     pack.id: pack

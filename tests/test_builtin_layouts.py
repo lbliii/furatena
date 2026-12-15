@@ -377,7 +377,7 @@ def test_reader_is_independent_of_installed_skins(
 ) -> None:
     from furatena.catalog import theme_pack
     from furatena.catalog.directives.manifest import validate_directive_manifest
-    from furatena.themes.furatena import ASSETS
+    from furatena.catalog.paths import BROWSER_ASSETS
 
     class UnavailableSkin:
         name = "lagoon"
@@ -403,8 +403,8 @@ def test_reader_is_independent_of_installed_skins(
     docs = _app(config, app_root)
     prefix = "/docs-theme/local/js/"
     files = {url: file for url, file in docs.asset_release.files.items() if url.startswith(prefix)}
-    assert files[prefix + "fura-static-search.js"] == ASSETS / "js/fura-static-search.js"
-    assert all(file.parent == ASSETS / "js" for file in files.values())
+    assert files[prefix + "fura-static-search.js"] == BROWSER_ASSETS / "js/fura-static-search.js"
+    assert all(file.parent == BROWSER_ASSETS / "js" for file in files.values())
     if layout == "docs":
         assert prefix + "catalog-explorer.js" in files
     else:
@@ -673,3 +673,86 @@ def test_static_missing_page_uses_site_shell_and_exported_routes(
     assert f'href="{prefix}/search"' not in html
     assert 'class="nav-search-trigger' not in html
     assert f'href="{prefix}/portal/"' not in html
+
+
+@pytest.mark.parametrize("layout", ["vanilla", "journal"])
+def test_mixed_site_can_use_core_features_without_docs_or_a_skin(
+    tmp_path: Path, layout: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A marketing home, post and guide share one shell, with different controls."""
+    from furatena.catalog import theme_pack
+    from tests.test_presentation_pack import _manifest
+
+    monkeypatch.setattr(theme_pack, "_theme_entry_points", lambda: ())
+    root, config = _write_site(tmp_path)
+    if layout == "journal":
+        templates = root / "presentation" / layout
+        _manifest(
+            templates,
+            identity=layout,
+            kind="layout",
+            templates={spec.kind: spec.default_template for spec in VIEW_KINDS},
+        )
+        (templates / "shell.html").write_text(
+            '{% extends "layouts/fura_shell.html" %}{% block scripts %}{% end %}'
+            '{% block head %}{% include "partials/head_meta.html" %}{% end %}'
+            '{% block shell %}<main id="main">{% block page_root %}{% end %}</main>{% end %}'
+        )
+        for view in (templates / "views").glob("*.html"):
+            view.write_text(
+                '{% extends "shell.html" %}{% block page_root %}<div id="page-root">'
+                "{% block page_root_inner %}{% block page_content %}"
+                "{% if node %}{{ node.title }}{% else %}Portal{% end %}{% end %}{% end %}</div>{% end %}"
+            )
+    else:
+        templates = root / "templates"
+        (templates / "views").mkdir(parents=True)
+
+    for view, controls, runtime in (
+        ("home", "", ""),
+        ("page", "search_modal", "search"),
+        ("doc", "reader_tools", "reader"),
+    ):
+        (templates / f"views/{view}.html").write_text(
+            '{% extends "shell.html" %}{% block page_root %}<div id="page-root">'
+            "{% block page_root_inner %}{% block page_content %}"
+            "<article data-reader-article>{{ node.title }}</article>"
+            + ('{% include "partials/' + controls + '.html" %}' if controls else "")
+            + "{% end %}{% end %}</div>{% end %}{% block body_after %}"
+            + ('{% include "runtime/' + runtime + '.html" %}' if runtime else "")
+            + "{% end %}"
+        )
+    app = _app(replace(config, presentation=PresentationConfig(layout=layout)), root)
+    assert app.theme.presentation.skin is None
+    assert DOCS_PACK not in app.theme.template_roots
+    assert check_theme_assets(app.config)[0] == []
+
+    def check(home: str, post: str, guide: str, prefix: str) -> None:
+        assert "data-reader-guide" not in home + post
+        assert "docs-enhance.js" not in home + post
+        assert 'id="search-modal"' in post and "function setupSearchModal()" in post
+        assert "data-reader-guide" in guide and 'id="reader-formats"' in guide
+        assert f'href="{prefix}/docs-assets/components/reader-tools.css' in guide
+        assert guide.count(f'src="{prefix}/docs-theme/local/js/docs-enhance.js?v=') == 1
+        assert "lagoon.js" not in home + post + guide
+
+    async def fetch():
+        async with TestClient(app.create_app()) as client:
+            pages = []
+            for path in ("/", "/page/", "/doc/"):
+                response = await client.get(path)
+                assert response.status == 200
+                pages.append(response.text)
+            check(*pages, "")
+            assert (await client.get("/docs-assets/components/reader-tools.css")).status == 200
+            for url in re.findall(r'<script src="(/docs-theme/local/js/[^"]+)"', pages[-1]):
+                assert (await client.get(url)).status == 200
+            fragment = await client.get("/doc/", headers={"HX-Request": "true"})
+            assert "data-reader-guide" in fragment.text and "<script src=" not in fragment.text
+
+    asyncio.run(fetch())
+    out = tmp_path / "mixed"
+    export_static_site(app, StaticExportOptions(output_dir=out, base_path="/site"))
+    check(*((out / name / "index.html").read_text() for name in ("", "page", "doc")), "/site")
+    assert (out / "docs-assets/components/reader-tools.css").is_file()
+    assert (out / "docs-theme/local/js/catalog-explorer.js").is_file()

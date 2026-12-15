@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from furatena.themes.furatena import ASSETS
+from furatena.catalog.paths import BROWSER_ASSETS
 
 DOCS_TEMPLATES = Path(__file__).resolve().parents[1] / "_templates"
-DIRECTIVES_CSS = ASSETS / "css/components/docs-directives.css"
+DIRECTIVES_CSS = BROWSER_ASSETS / "css/docs-directives.css"
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,7 +227,7 @@ def validate_directive_manifest() -> tuple[list[str], list[str]]:
                 )
         if entry.theme_hook and entry.theme_hook not in css_text:
             warnings.append(
-                f"manifest: theme hook {entry.theme_hook!r} not found in Docs core components/docs-directives.css ({entry.handler})"
+                f"manifest: theme hook {entry.theme_hook!r} not found in Furatena browser_assets/css/docs-directives.css ({entry.handler})"
             )
 
     return sorted(errors), sorted(warnings)

@@ -206,3 +206,8 @@ button:hover { background: var(--vanilla-muted); }
 @media (min-width: 58rem) {
   .recovery-results:has(.recovery-graph) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
+
+/* Keep a focused article centered when a site opts into the core reader. */
+.vanilla-page:has([data-reader-focus][aria-pressed="true"]) .vanilla-content {
+  grid-column: 1 / -1;
+}

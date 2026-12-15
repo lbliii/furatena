@@ -1,0 +1,27 @@
+  {% if empty_page | default(false) %}
+<template id="static-empty-page">
+<div class="fura-system-note">
+  {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}
+  {% if empty_page.headline %}<h2>{{ empty_page.headline }}</h2>{% end %}
+  {% if empty_page.body %}<p>{{ empty_page.body }}</p>{% end %}
+  {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
+</div>
+</template>
+{% end %}
+<div id="search-results-panel" aria-live="polite">
+    {% if search_incomplete | default(false) %}
+    <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>
+  {% end %}
+    {% if hits %}
+    <ol>{% for hit in hits %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% endfor %}</ol>
+    {% elif search_query %}{% if empty_page | default(false) %}
+<div class="fura-system-note">
+  {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}
+  {% if empty_page.headline %}<h2>{{ empty_page.headline }}</h2>{% end %}
+  {% if empty_page.body %}<p>{{ empty_page.body }}</p>{% end %}
+  {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
+</div>
+{% end %}
+    <p role="status">No results matched “{{ search_query }}”.</p>
+    {% else %}<p>Enter a term to search the catalog.</p>{% end %}
+  </div>

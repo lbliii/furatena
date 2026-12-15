@@ -9,6 +9,7 @@ from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.assets import bundle_css, load_assets_manifest
 from furatena.catalog.brand import PREFIX
 from furatena.catalog.config import DocsConfig, ThemeConfig
+from furatena.catalog.paths import BROWSER_ASSETS
 from furatena.catalog.presentation_pack import (
     PresentationPack,
     PresentationRecord,
@@ -18,7 +19,6 @@ from furatena.catalog.theme_assets import packaged_theme_assets_from_root
 from furatena.catalog.theme_pack import resolve_theme_paths
 from furatena.catalog.theme_preset import write_reader_css, write_theme_preset
 from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
-from furatena.themes.furatena import ASSETS
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,19 +156,6 @@ class DocsTheme:
                 )
                 stylesheet_hrefs.append("/docs-theme/generated/theme-preset.css")
 
-        # Publish the layout first. Later mounts override individual files in
-        # the release, so even a sparse skin inherits the rest of the runtime.
-        scripts = ASSETS / "js"
-        static_mounts.append(
-            ThemeAssets(
-                url_prefix="/docs-theme/local/js",
-                directory=scripts,
-                export_file=None if presentation.layout.id == "docs" else "fura-static-search.js",
-            )
-        )
-        if presentation.layout.id == "docs":
-            browser_reload_dirs.append(scripts)
-
         if skin.tokens is not None:
             static_mounts.append(
                 ThemeAssets(url_prefix="/docs-theme/tokens", directory=skin.tokens.parent)
@@ -224,6 +211,30 @@ class DocsTheme:
         if platform_theme != theme_dir:
             template_roots.append(platform_theme)
 
+        # The unmodified Vanilla shell needs only the static search client.
+        # Project, platform and override templates can use any core partial.
+        search_only = (
+            minimal_vanilla
+            and not skin.js_dir
+            and not skin.templates
+            and not presentation.overrides
+            and not docs.templates_dir.is_dir()
+            and not any(next(root.rglob("*.html"), None) for root in {theme_dir, platform_theme})
+        )
+        # Mount before skin and project overrides so sparse replacements still win.
+        static_mounts.append(
+            ThemeAssets(
+                url_prefix="/docs-theme/local/js",
+                directory=BROWSER_ASSETS / "js",
+                export_file="fura-static-search.js" if search_only else None,
+            )
+        )
+        browser_reload_dirs.append(BROWSER_ASSETS)
+        if not search_only:
+            static_mounts.append(
+                ThemeAssets(url_prefix="/docs-assets/components", directory=BROWSER_ASSETS / "css")
+            )
+
         if skin.js_dir is not None:
             static_mounts.append(
                 ThemeAssets(url_prefix="/docs-theme/local/js", directory=skin.js_dir)
@@ -232,12 +243,18 @@ class DocsTheme:
 
         vendor_root = Path(vendor_dir())
         if (
-            not minimal_vanilla
+            not search_only
             and vendor_root.is_dir()
             and all((vendor_root / name).is_file() for name in VENDOR_FILES)
             and not any(mount.url_prefix == "/docs-vendor" for mount in static_mounts)
         ):
-            static_mounts.append(ThemeAssets(url_prefix="/docs-vendor", directory=vendor_root))
+            static_mounts.append(
+                ThemeAssets(
+                    url_prefix="/docs-vendor",
+                    directory=vendor_root,
+                    export_file="mermaid.min.js" if minimal_vanilla else None,
+                )
+            )
 
         return cls(
             config=theme_cfg,

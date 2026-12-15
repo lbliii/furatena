@@ -240,7 +240,7 @@
         "src/furatena/catalog/directives/**", "src/furatena/catalog/roles/**",
         "src/furatena/catalog/sources/**", "src/furatena/catalog/autodoc/**",
         "src/furatena/catalog/autodoc_cache.py", "src/furatena/catalog/references/**",
-        "src/furatena/catalog/vendor/**",
+        "src/furatena/catalog/browser_assets/**", "src/furatena/catalog/vendor/**",
         "src/furatena/catalog/assets.py", "src/furatena/catalog/catalog_nav.py",
         "src/furatena/catalog/code_blocks.py", "src/furatena/catalog/context.py",
         "src/furatena/catalog/csp.py",

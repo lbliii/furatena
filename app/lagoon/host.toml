@@ -4,6 +4,10 @@
 "views/changelog" = "views/doc.html"
 
 [parents]
+"catalog/layouts/docs_app" = "shell.html"
+"catalog/search" = "layouts/docs_app.html"
+"catalog/views/develop" = "layouts/docs_app.html"
+"catalog/views/develop_export" = "layouts/docs_app.html"
 "project/partials/site_footer" = "templates/partials/site_footer.html"
 "project/partials/docs_shell_nav" = "templates/partials/docs_shell_nav.html"
 "project/views/home" = "layouts/docs_app.html"
@@ -28,6 +32,10 @@
 "error" = "layouts/docs_app.html"
 
 [slots]
+"reader_sections" = "partials/reader_sections.html"
+"reader_explore" = "partials/reader_explore.html"
+"search_form" = "partials/search_form.html"
+"search_page_results" = "partials/search_page_results.html"
 "site_footer" = "partials/site_footer.html"
 "search_scopes" = "partials/search_scopes.html"
 "search_shortcuts" = "partials/search_shortcuts.html"

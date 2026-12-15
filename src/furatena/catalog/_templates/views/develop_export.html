@@ -1,0 +1,8 @@
+{% extends "layouts/docs_app.html" %}
+
+{% block app_content %}
+<h1>{{ develop_export.label }}</h1>
+<p>{{ develop_export.description }}</p>
+<a href="{{ develop_export.raw_href }}" hx-boost="false">Download raw</a>
+<a href="/develop/">All exports</a>
+{% end %}

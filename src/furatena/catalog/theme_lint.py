@@ -7,6 +7,7 @@ from pathlib import Path
 
 from furatena.catalog.config import DocsConfig
 from furatena.catalog.docs_core import load_docs_core
+from furatena.catalog.paths import BROWSER_ASSETS
 from furatena.catalog.presentation_pack import PresentationPackError, resolve_presentation
 from furatena.catalog.theme_pack import resolve_theme_paths
 from furatena.catalog.theme_preset import (
@@ -15,7 +16,6 @@ from furatena.catalog.theme_preset import (
     write_theme_preset,
 )
 from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
-from furatena.themes.furatena import ASSETS
 
 _EFFECTS_CODE = frozenset({"flat", "subtle", "glow"})
 _EFFECTS_CARDS = frozenset({"flat", "elevated"})
@@ -90,10 +90,14 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
 
     errors.extend(check_safe_filter_reasons(docs))
 
-    required = _REQUIRED_JS if presentation.layout.id == "docs" else ("fura-static-search.js",)
-    for name in required:
-        if not (ASSETS / "js" / name).is_file():
-            errors.append(f"Docs runtime js/{name} missing. Reinstall Furatena.")
+    # Core files are install-time requirements even for sites that use only search.
+    for name in _REQUIRED_JS:
+        if not (BROWSER_ASSETS / "js" / name).is_file():
+            errors.append(f"Furatena runtime js/{name} missing. Reinstall Furatena.")
+
+    for name in ("docs-directives.css", "reader-directives.css", "reader-tools.css", "syntax.css"):
+        if not (BROWSER_ASSETS / "css" / name).is_file():
+            errors.append(f"Furatena runtime css/{name} missing. Reinstall Furatena.")
 
     if skin.fonts_dir is None and skin.pack is not None:
         warnings.append("theme fonts dir missing (typography may fall back to system fonts)")

@@ -9,6 +9,7 @@
 (function () {
   'use strict';
 
+  if (window.FuraDocs?.enhance) return;
   var modules = [];
   var copyDelegationBound = false;
   var pageActionsBound = false;
@@ -84,7 +85,7 @@
       var pageRoot = document.getElementById('page-root');
       var surface = (pageRoot && pageRoot.getAttribute('data-fura-surface')) || 'app';
       var body = document.body;
-      if (!body) return;
+      if (!body || !body.matches('.chirp-theme-shell, .fura-root')) return;
       // Older history responses may predate the server-rendered shell classes.
       body.classList.add('chirp-theme-shell', 'fura-root');
       BODY_SHELL_CLASSES.forEach(function (cls) {
@@ -102,7 +103,7 @@
       var copyToClipboardFn =
         (window.FuraDocsUtils && window.FuraDocsUtils.copyToClipboard) || copyToClipboard;
       var scopes = root.querySelectorAll(
-        '.chirp-theme-docs-layout__content, .chirp-theme-track-section__body, .chirp-theme-page__content, .chirp-theme-home__content, .docs-content'
+        '[data-reader-article], .chirp-theme-docs-layout__content, .chirp-theme-track-section__body, .chirp-theme-page__content, .chirp-theme-home__content, .docs-content'
       );
       if (!scopes.length) {
         return;
@@ -163,7 +164,7 @@
 
   // Both live and static articles can contain plain fences without the highlighter's toolbar.
   function enhancePlainCode(root) {
-    root.querySelectorAll('.docs-content pre > code:only-child').forEach(function (code) {
+    root.querySelectorAll(':is([data-reader-article], .docs-content) pre > code:only-child').forEach(function (code) {
       var pre = code.parentElement;
       if (pre.closest('.code-block-wrapper, .mermaid, [data-mermaid]')) return;
       var language = Array.from(code.classList).find(function (name) {
@@ -341,8 +342,9 @@
   // never expands a collapsed branch or mutates the user's navigation state.
   function sectionFinder(guide) {
     var sheet = guide.querySelector('#reader-sections');
+    if (!sheet) return;
     var sections = Array.from(sheet.querySelectorAll('a'));
-    var pages = Array.from(document.querySelectorAll('#docs-sidebar .chirp-theme-docs-nav a'));
+    var pages = Array.from(document.querySelectorAll('[data-reader-nav] a[href], #docs-sidebar .chirp-theme-docs-nav a'));
     var field = document.createElement('input');
     field.type = 'search';
     field.placeholder = 'Filter sections and pages here';
@@ -396,8 +398,10 @@
 
   function pageConnections(guide, article) {
     var outgoing = guide.querySelector('[data-reader-outgoing]');
+    if (!outgoing) return;
     var seen = new Set();
-    article.querySelectorAll('.chirp-theme-docs-layout__content a[href]').forEach(function (ref) {
+    var content = article.querySelector('.chirp-theme-docs-layout__content') || article;
+    content.querySelectorAll('a[href]').forEach(function (ref) {
       if (ref.origin !== location.origin || ref.pathname === location.pathname ||
           seen.has(ref.pathname) || !ref.textContent.trim()) return;
       var link = document.createElement('a');
@@ -424,6 +428,7 @@
 
   function previewMarkdown(guide) {
     var sheet = guide.querySelector('#reader-formats');
+    if (!sheet) return;
     var preview = sheet.querySelector('pre');
     var print = sheet.querySelector('[data-reader-print]');
     print.hidden = false;
@@ -491,9 +496,9 @@
 
   // Keep one source of heading targets when the desktop page map is hidden.
   function syncOutline() {
-    var metadata = document.querySelector('[data-reader-bar] ~ .chirp-theme-docs-layout .fura-hero__metadata');
+    var metadata = document.querySelector('[data-reader-metadata], [data-reader-bar] ~ .chirp-theme-docs-layout .fura-hero__metadata');
     if (!metadata) return;
-    var items = document.querySelectorAll('#toc-panel .toc-link[href^="#"]');
+    var items = document.querySelectorAll('[data-reader-toc] a[href^="#"], #toc-panel .toc-link[href^="#"]');
     var previous = metadata.querySelector('[data-reader-outline]');
     if (previous) previous.remove();
     if (!items.length) return;
@@ -528,13 +533,13 @@
   function enhanceReader() {
     restoreReaderLink();
     var guide = document.querySelector('[data-reader-guide]');
-    var article = document.querySelector('#page-content .chirp-theme-docs-layout__article-slot');
+    var article = document.querySelector('[data-reader-article], #page-content .chirp-theme-docs-layout__article-slot');
     if (!guide || !article || guide.dataset.ready) return;
     guide.dataset.ready = 'true';
     syncOutline();
     // Retain the original fragment target when Markdown repeats the masthead.
-    var title = document.querySelector('.chirp-theme-docs-layout__hero h1');
-    var first = document.querySelector('.docs-content > h1:first-child');
+    var title = document.querySelector('[data-reader-title], .chirp-theme-docs-layout__hero h1');
+    var first = document.querySelector(':is([data-reader-article], .docs-content) > h1:first-child');
     if (first && title) {
       first.toggleAttribute('data-reader-repeat', first.textContent.trim() === title.textContent.trim());
     }
@@ -543,15 +548,15 @@
     if (time) time.textContent = Math.ceil(words / 220) + ' min read';
     var focus = guide.querySelector('[data-reader-focus]');
     readerHints(guide);
-    focus.hidden = false;
-    focus.addEventListener('click', function () {
+    if (focus) focus.hidden = false;
+    focus?.addEventListener('click', function () {
       var active = focus.getAttribute('aria-pressed') !== 'true';
       focus.setAttribute('aria-pressed', String(active));
       focus.setAttribute('aria-label', active ? 'Show navigation' : 'Focus mode');
     });
     sectionFinder(guide);
     previewMarkdown(guide);
-    guide.querySelector('#reader-links').addEventListener('beforetoggle', function (event) {
+    guide.querySelector('#reader-links')?.addEventListener('beforetoggle', function (event) {
       if (event.newState === 'open') pageConnections(guide, article);
     }, { once: true });
   }

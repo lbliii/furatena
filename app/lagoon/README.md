@@ -30,7 +30,8 @@ The first run uses uv to fetch the Plume and Kida releases pinned in
   `slots`. The optional `host_preamble` positions imports after leading
   comments. The aliases are forwarding views.
 - The host owns the nonce-bearing scripts and pre-serialized JSON-LD in `host/`, the browser runtime
-  in `partials/docs_runtime_scripts.html`, and the shared directive and print runtimes.
+  in `catalog/_templates/runtime/`, and the shared directive and print runtimes.
+  The Docs include `partials/docs_runtime_scripts.html` composes these resources.
   Keep server behavior there. Routes, effects and data loading cannot be
   declared on hosted pages.
 

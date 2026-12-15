@@ -62,6 +62,8 @@ def selected(paths: list[str]) -> set[str]:
         ),
         ("src/furatena/catalog/chunks.py", MANDATORY | {"agent", "image", "release"}),
         ("src/furatena/themes/docs/views/doc.html", RENDER_LANES),
+        ("src/furatena/catalog/browser_assets/js/docs-enhance.js", RENDER_LANES),
+        ("src/furatena/catalog/browser_assets/css/reader-tools.css", RENDER_LANES),
         ("src/furatena/catalog/graph.py", ALL_LANES),
         ("scripts/check_distributions.py", MANDATORY | {"release"}),
         ("scripts/verify-unprivileged-image.sh", MANDATORY | {"image"}),

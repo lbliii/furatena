@@ -404,11 +404,11 @@ def test_projection_cache_is_coalesced_and_writes_deterministic_bytes(
 
 
 def test_packaged_docs_theme_preserves_fragment_version_switching() -> None:
-    runtime = (REPO / "src/furatena/themes/docs/partials/docs_runtime_scripts.html").read_text(
+    runtime = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
         encoding="utf-8"
     )
     version_selector = runtime.split("function setupVersionSelector()", 1)[1].split(
-        "function setupSearchPageSync()", 1
+        "function studioHasDraft(", 1
     )[0]
     layout = (REPO / "src/furatena/themes/docs/layouts/docs_catalog.html").read_text(
         encoding="utf-8"

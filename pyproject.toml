@@ -94,6 +94,8 @@ where = ["src"]
   "settings_assets/*",
   "_templates/**/*.html",
   "vendor/*.js",
+  "browser_assets/js/*.js",
+  "browser_assets/css/*.css",
 ]
 "furatena.themes.lagoon" = [
   "skin/*.svg",
@@ -112,7 +114,6 @@ where = ["src"]
   "views/*.html",
 ]
 "furatena.themes.furatena" = [
-  "assets/js/*.js",
   "assets/css/**/*.css",
   "assets/icons/**/*.svg",
   "assets/icons/**/*.md",

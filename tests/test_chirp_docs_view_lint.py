@@ -776,7 +776,7 @@ class TestAuthorStaleRoute:
         assert response.status == 409
         assert 'id="fura-author-feedback"' in response.text
         assert page.read_bytes() == source_before
-        scripts = (APP_ROOT / "theme/partials/docs_runtime_scripts.html").read_text(
+        scripts = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
             encoding="utf-8"
         )
         assert 'addEventListener("htmx:responseError"' in scripts
@@ -844,7 +844,7 @@ class TestAuthorStaleRoute:
         assert page.read_bytes() == source_before
 
     def test_author_runtime_keeps_external_sse_header_warning_unsuppressed(self) -> None:
-        scripts = (APP_ROOT / "theme/partials/docs_runtime_scripts.html").read_text(
+        scripts = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
             encoding="utf-8"
         )
         assert "SSEResponse.with_header" not in scripts

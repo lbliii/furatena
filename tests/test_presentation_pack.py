@@ -460,7 +460,7 @@ def test_docs_header_override_gets_shared_reader_without_a_skin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from furatena.catalog import theme_pack
-    from furatena.themes.furatena import ASSETS
+    from furatena.catalog.paths import BROWSER_ASSETS
 
     monkeypatch.setattr(theme_pack, "_theme_entry_points", lambda: ())
     site = tmp_path / "site"
@@ -483,7 +483,7 @@ def test_docs_header_override_gets_shared_reader_without_a_skin(
     assert app.config.theme.use is None
     for name in ("docs-enhance", "fura-theme", "fura-static-search", "catalog-explorer"):
         url = f"/docs-theme/local/js/{name}.js"
-        assert app.asset_release.files[url] == ASSETS / "js" / f"{name}.js"
+        assert app.asset_release.files[url] == BROWSER_ASSETS / "js" / f"{name}.js"
 
     output = tmp_path / "export"
     export_static_site(app, StaticExportOptions(output_dir=output, base_path="/manual"))

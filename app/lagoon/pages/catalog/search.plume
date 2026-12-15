@@ -1,0 +1,17 @@
+@plume 1
+title = "Default search"
+
+@data
+[site_name]
+type = "str"
+input = true
+
+@layout
+{% block title %}Search documentation · {{ site_name }}{% end %}
+{% block app_content %}
+<section aria-labelledby="search-title">
+  <h1 id="search-title">Search documentation</h1>
+  {% block host_search_form %}{% end %}
+  {% block search_results %}{% block host_search_page_results %}{% end %}{% end %}
+</section>
+{% end %}

@@ -10,6 +10,9 @@ def catalog_root() -> Path:
     return Path(__file__).resolve().parent
 
 
+BROWSER_ASSETS = catalog_root() / "browser_assets"
+
+
 def schemas_root() -> Path:
     """JSON Schema and protocol artifacts shipped with the runtime."""
     return catalog_root() / "schemas"
