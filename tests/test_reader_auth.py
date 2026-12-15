@@ -291,3 +291,188 @@ def test_invalid_snapshot_fails_closed(snapshot):
     marker.unlink()
     with pytest.raises(ReaderError):
         create_app(snapshot, **_CONFIG)
+
+
+def _directory(*accounts):
+    return json.dumps({"schema_version": 1, "accounts": list(accounts)})
+
+
+def _personal(app, key):
+    code, headers, _ = request(app, "/session", "POST", urlencode({"key": key}).encode())
+    assert code == 303
+    return headers["Set-Cookie"].split(";")[0]
+
+
+def _account_app(snapshot, **kwargs):
+    return create_app(snapshot, origin=_ORIGIN, agent_hash=_CONFIG["agent_hash"], **kwargs)
+
+
+def test_personal_login_and_identity_scope(snapshot):
+    legacy = create_app(snapshot, **_CONFIG)
+    assert request(legacy, "/me.json", cookie=login(legacy))[0] == 404
+    alice = {"id": "alice", "key_hash": _CONFIG["reader_hash"]}
+    app = _account_app(snapshot, accounts_json=_directory(alice))
+    cookie = login(app, "/docs/field/", "/docs/field/")
+    assert request(app, "/me.json")[0] == 401
+    assert request(app, "/me.json", cookie=cookie, bearer=_AGENT)[0] == 403
+    assert request(app, "/me.json", "POST", cookie=cookie)[0] == 405
+    assert request(app, "/me.json", "HEAD", cookie=cookie)[0] == 200
+    code, headers, body = request(app, "/me.json", cookie=cookie)
+    assert code == 200 and headers["Content-Type"] == "application/json"
+    assert json.loads(body) == {"id": "alice"}
+    assert request(app, "/docs/field.md", bearer=_KEY)[0] == 401
+    assert request(app, "/docs/field.md", bearer=_AGENT)[0] == 200
+    assert request(app, "/session", "POST", f"key={_AGENT}".encode())[0] == 401
+    assert request(app, "/me.json", cookie=cookie, HTTP_X_FORWARDED_USER="bob")[2] == body
+    assert request(app, "/logout", "POST", cookie=cookie)[0] == 303
+    assert request(app, "/me.json", cookie=cookie)[0] == 401
+
+
+def test_expiration_is_absolute_and_selective(snapshot, monkeypatch):
+    from datetime import datetime
+
+    deadline = "2030-01-01T00:00:00Z"
+    now = [datetime.fromisoformat(deadline).timestamp() - 1]
+    monkeypatch.setattr("furatena.reader_accounts.time.time", lambda: now[0])
+    other = secrets.token_urlsafe(32)
+    alice = {"id": "alice", "key_hash": _CONFIG["reader_hash"]}
+    bob = {
+        "id": "bob",
+        "key_hash": hashlib.sha256(other.encode()).hexdigest(),
+        "expires_at": deadline,
+    }
+    app = _account_app(snapshot, accounts_json=_directory(alice, bob))
+    a = login(app)
+    b = _personal(app, other)
+    assert json.loads(request(app, "/me.json", cookie=b)[2]) == {"id": "bob"}
+    now[0] += 1
+    for path in ("/me.json", "/docs/field/", "/docs/field.md", "/search.json"):
+        assert request(app, path, cookie=b)[0] == 401
+        assert request(app, path, cookie=a)[0] == 200
+    assert request(app, "/session", "POST", f"key={other}".encode())[0] == 401
+    assert request(app, "/search.json", bearer=_AGENT)[0] == 200
+
+
+def test_directory_validation_rejects_mixed_modes_and_ambiguous_credentials(snapshot):
+    alice = {"id": "alice", "key_hash": _CONFIG["reader_hash"]}
+    valid = _directory(alice)
+    for raw in (
+        "",
+        "{}",
+        "[]",
+        "null",
+        valid.replace('"schema_version": 1', '"schema_version":true'),
+        valid.replace('"id":', '"id":"other","id":'),
+        _directory(alice, {**alice, "id": "bob"}),
+        _directory(alice, {**alice, "key_hash": "2" * 64}),
+        _directory({**alice, "key_hash": _CONFIG["agent_hash"]}),
+        _directory({**alice, "key_hash": _KEY}),
+        _directory({**alice, "enabled": 1}),
+        _directory({**alice, "expires_at": "2029-02-29T00:00:00Z"}),
+        _directory({**alice, "expires_at": None}),
+        _directory({**alice, "id": "a/b"}),
+        _directory({**alice, "id": "A" * 65}),
+        _directory({**alice, "admin": True}),
+    ):
+        with pytest.raises(ReaderError) as failure:
+            _account_app(snapshot, accounts_json=raw)
+        assert _KEY not in str(failure.value) and alice["key_hash"] not in str(failure.value)
+    with pytest.raises(ReaderError):
+        _account_app(snapshot)
+    for mode in (
+        {"reader_hash": _CONFIG["reader_hash"]},
+        {"reader_hash": ""},
+        {"accounts_file": snapshot},
+    ):
+        with pytest.raises(ReaderError):
+            _account_app(snapshot, accounts_json=valid, **mode)
+    for raw in (_directory(), _directory({**alice, "enabled": False})):
+        app = _account_app(snapshot, accounts_json=raw)
+        assert request(app, "/session", "POST", f"key={_KEY}".encode())[0] == 401
+
+
+def test_file_lifecycle_uses_native_cli_without_affecting_other_readers(snapshot, capsys):
+    directory = snapshot.parent / "accounts.json"
+    files = [snapshot.parent / name for name in ("alice.key", "bob.key", "new.key")]
+    args = ["--accounts-file", str(directory)]
+    capsys.readouterr()
+    for name, path in zip(("alice", "bob"), files[:2], strict=True):
+        main(["reader-account", "add", name, *args, "--key-file", str(path)])
+        assert path.stat().st_mode & 0o777 == 0o600
+    assert directory.stat().st_mode & 0o777 == 0o600
+    app = _account_app(snapshot, accounts_file=directory)
+    a1, a2 = (_personal(app, files[0].read_text()) for _ in range(2))
+    b = _personal(app, files[1].read_text())
+    assert json.loads(request(app, "/me.json", cookie=a1)[2]) == {"id": "alice"}
+    assert json.loads(request(app, "/me.json", cookie=b)[2]) == {"id": "bob"}
+    main(["reader-account", "rotate", "alice", *args, "--key-file", str(files[2])])
+    for old in (a1, a2):
+        assert request(app, "/docs/field/", cookie=old)[0] == 401
+    assert request(app, "/session", "POST", b"key=" + files[0].read_bytes())[0] == 401
+    a3 = _personal(app, files[2].read_text())
+    assert request(app, "/docs/field/", cookie=a3)[0] == 200
+    assert request(app, "/me.json", cookie=b)[0] == 200
+    main(["reader-account", "revoke", "alice", *args])
+    assert request(app, "/docs/field/", cookie=a3)[0] == 401
+    assert request(app, "/session", "POST", b"key=" + files[2].read_bytes())[0] == 401
+    assert request(app, "/me.json", cookie=b)[0] == 200
+    assert request(app, "/llms.txt", bearer=_AGENT)[0] == 200
+    out, err = capsys.readouterr()
+    for path in files:
+        key = path.read_text()
+        assert len(key) >= 43 and key == key.strip()
+        assert key not in out + err + directory.read_text()
+        assert hashlib.sha256(key.encode()).hexdigest() not in out + err
+
+
+def test_provisioning_errors_preserve_existing_files(snapshot):
+    root = snapshot.parent
+    directory = root / "accounts.json"
+    key = root / "alice.key"
+    unused = root / "unused.key"
+    args = ["--accounts-file", str(directory)]
+    main(["reader-account", "add", "alice", *args, "--key-file", str(key)])
+    before = directory.read_bytes(), key.read_bytes()
+    for action, name, extras in (
+        ("add", "alice", ["--key-file", str(unused)]),
+        ("add", "bob", ["--key-file", str(key)]),
+        ("add", "bob", ["--key-file", str(directory)]),
+        ("rotate", "unknown", ["--key-file", str(unused)]),
+        ("rotate", "alice", ["--key-file", str(key)]),
+        ("rotate", "alice", ["--key-file", str(unused), "--expires-at", "2000-01-01T00:00:00Z"]),
+        ("revoke", "unknown", []),
+        ("revoke", "alice", ["--key-file", str(unused)]),
+        ("add", "bob", []),
+    ):
+        result = run_command(["reader-account", action, name, *args, *extras])
+        assert result and not result.ok
+        assert before == (directory.read_bytes(), key.read_bytes())
+        assert not unused.exists()
+
+
+def test_file_missing_corrupt_or_symlinked_invalidates_sessions(snapshot):
+    directory = snapshot.parent / "accounts.json"
+    valid = _directory({"id": "alice", "key_hash": _CONFIG["reader_hash"]})
+    backup = directory.with_suffix(".backup")
+    backup.write_text(valid)
+    for issue in ("missing", "malformed", "symlink", "agent-collision"):
+        directory.write_text(valid)
+        app = _account_app(snapshot, accounts_file=directory)
+        cookie = login(app)
+        directory.unlink()
+        if issue == "symlink":
+            directory.symlink_to(backup)
+        elif issue == "malformed":
+            directory.write_text("{")
+        elif issue == "agent-collision":
+            directory.write_text(_directory({"id": "alice", "key_hash": _CONFIG["agent_hash"]}))
+        with pytest.raises(ReaderError):
+            _account_app(snapshot, accounts_file=directory)
+        assert request(app, "/docs/field/", cookie=cookie)[0] == 503
+        assert request(app, "/llms.txt", bearer=_AGENT)[0] == 503
+        assert request(app, "/session", "POST", f"key={_KEY}".encode())[0] == 503
+        assert request(app, "/healthz")[0] == 200
+        directory.unlink(missing_ok=True)
+        directory.write_text(valid)
+        assert request(app, "/docs/field/", cookie=cookie)[0] == 401
+        login(app)
