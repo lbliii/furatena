@@ -39,12 +39,20 @@ def _run_reader(args: argparse.Namespace) -> None:
     except ValueError as exc:
         raise CatalogConfigError("Choose an available reader port between 1 and 65535.") from exc
     try:
+        team_snapshots = {}
+        for spec in args.team_snapshot:
+            names, sep, path = spec.partition("=")
+            key = tuple(names.split(","))
+            if not sep or not path or key in team_snapshots:
+                raise ReaderError("Supply each team snapshot once using team,team=PATH syntax.")
+            team_snapshots[key] = Path(path)
         app = create_app(
             args.snapshot_root,
             origin=os.getenv("GUIDE_ORIGIN", ""),
             reader_hash=os.getenv("READER_HASH"),
             accounts_json=os.getenv("READER_ACCOUNTS_JSON"),
             accounts_file=args.accounts_file,
+            team_snapshots=team_snapshots,
             agent_hash=os.getenv("AGENT_HASH", ""),
             trust_proxy=args.trust_proxy,
             session_seconds=args.session_seconds,
@@ -73,6 +81,13 @@ def configure(sub: Any) -> None:
         "--accounts-file",
         type=Path,
         help="Reload a private reader account directory at each request",
+    )
+    reader.add_argument(
+        "--team-snapshot",
+        action="append",
+        default=[],
+        metavar="TEAMS=PATH",
+        help="Exact comma-separated team set and protected root (repeatable)",
     )
     reader.add_argument("--host", default="127.0.0.1", help="Bind address for the local reader")
     reader.add_argument("--port", type=int, help="Listen port (default PORT or 8000)")

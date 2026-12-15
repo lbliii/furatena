@@ -1215,6 +1215,15 @@
         },
         {
           "choices": [],
+          "default": [],
+          "help": "Reader membership to include in this exact edition (repeatable)",
+          "label": "--team",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
           "default": null,
           "help": "Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public)",
           "label": "output",
@@ -2423,6 +2432,15 @@
         },
         {
           "choices": [],
+          "default": [],
+          "help": "Exact comma-separated team set and protected root (repeatable)",
+          "label": "--team-snapshot",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
           "default": "127.0.0.1",
           "help": "Bind address for the local reader",
           "label": "--host",
@@ -2486,7 +2504,8 @@
           "choices": [
             "add",
             "rotate",
-            "revoke"
+            "revoke",
+            "set-teams"
           ],
           "default": null,
           "help": "Account operation",
@@ -2530,6 +2549,24 @@
           "nargs": null,
           "required": false,
           "type": "str"
+        },
+        {
+          "choices": [],
+          "default": [],
+          "help": "Reader team for add or set-teams (repeatable)",
+          "label": "--team",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Remove all memberships with set-teams",
+          "label": "--clear-teams",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
         }
       ],
       "url": "/docs/reference/generated-cli-config/#fura-reader-account"

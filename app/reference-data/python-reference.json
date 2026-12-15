@@ -23842,12 +23842,13 @@
             "docs_yaml": "Path",
             "return": "int",
             "site_url": "str",
-            "state": "Path"
+            "state": "Path",
+            "teams": "tuple[str, ...]"
           },
           "description": "Atomically replace only a previously marked reader directory after a full audit.",
           "kind": "function",
           "qualified_name": "furatena.catalog.reader_export.export_reader",
-          "signature": "def export_reader(docs_yaml: Path, *, site_url: str, state: Path) -> int",
+          "signature": "def export_reader(docs_yaml: Path, *, site_url: str, state: Path, teams: tuple[str, ...] = ()) -> int",
           "url": "/api/furatena/catalog/reader_export/#furatenacatalogreader_exportexport_reader"
         }
       ],
@@ -23885,6 +23886,59 @@
         }
       ],
       "url": "/api/furatena/catalog/reader_review/"
+    },
+    {
+      "description": "Canonical audience identifiers shared by protected builds and hosts.",
+      "name": "furatena.catalog.reader_teams",
+      "source_path": "src/furatena/catalog/reader_teams.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "tuple[str, ...]",
+            "values": "tuple[str, ...] | list[str]"
+          },
+          "description": "Validate an explicit set of team IDs before using it as a path or policy key.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_teams.reader_teams",
+          "signature": "def reader_teams(values: tuple[str, ...] | list[str]) -> tuple[str, ...]",
+          "url": "/api/furatena/catalog/reader_teams/#furatenacatalogreader_teamsreader_teams"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "teams": "tuple[str, ...]"
+          },
+          "description": "Keep the original no-team edition separate from every team combination.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_teams.reader_output_name",
+          "signature": "def reader_output_name(teams: tuple[str, ...]) -> str",
+          "url": "/api/furatena/catalog/reader_teams/#furatenacatalogreader_teamsreader_output_name"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]",
+            "teams": "tuple[str, ...]"
+          },
+          "description": "Keep the no-team manifest compatible and make earlier readers reject team editions.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_teams.audience_fields",
+          "signature": "def audience_fields(teams: tuple[str, ...]) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/reader_teams/#furatenacatalogreader_teamsaudience_fields"
+        },
+        {
+          "annotations": {
+            "manifest": "object",
+            "return": "bool",
+            "teams": "tuple[str, ...]"
+          },
+          "description": "Never infer permission or the desired team set from a folder name.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_teams.matches_reader_audience",
+          "signature": "def matches_reader_audience(manifest: object, teams: tuple[str, ...]) -> bool",
+          "url": "/api/furatena/catalog/reader_teams/#furatenacatalogreader_teamsmatches_reader_audience"
+        }
+      ],
+      "url": "/api/furatena/catalog/reader_teams/"
     },
     {
       "description": "Typed JSON records crossing catalog, query, export, and MCP boundaries.",
@@ -32564,7 +32618,7 @@
       "url": "/api/furatena/cli/reports/"
     },
     {
-      "description": "Read-only WSGI host for one immutable, single-audience reader snapshot.",
+      "description": "Read-only WSGI host for immutable reader snapshots selected by account membership.",
       "name": "furatena.reader",
       "source_path": "src/furatena/reader.py",
       "symbols": [
@@ -32584,19 +32638,20 @@
             "return": "Callable[[dict[str, Any], Any], list[bytes]]",
             "session_seconds": "int",
             "snapshot_root": "str | Path",
+            "team_snapshots": "Mapping[tuple[str, ...], str | Path] | None",
             "trust_proxy": "bool"
           },
-          "description": "Load a trusted protected export and return a single-process WSGI application.",
+          "description": "Load a baseline and optional team editions into a single-process WSGI application.",
           "kind": "function",
           "qualified_name": "furatena.reader.create_app",
-          "signature": "def create_app(snapshot_root: str | Path, *, origin: str, agent_hash: str, reader_hash: str | None = None, accounts_json: str | None = None, accounts_file: str | Path | None = None, trust_proxy: bool = False, session_seconds: int = 28800) -> Callable[[dict[str, Any], Any], list[bytes]]",
+          "signature": "def create_app(snapshot_root: str | Path, *, origin: str, agent_hash: str, reader_hash: str | None = None, accounts_json: str | None = None, accounts_file: str | Path | None = None, team_snapshots: Mapping[tuple[str, ...], str | Path] | None = None, trust_proxy: bool = False, session_seconds: int = 28800) -> Callable[[dict[str, Any], Any], list[bytes]]",
           "url": "/api/furatena/reader/#furatenareadercreate_app"
         }
       ],
       "url": "/api/furatena/reader/"
     },
     {
-      "description": "Digest-only account directories and local provisioning for a single reader audience.",
+      "description": "Digest-only account directories and local provisioning for protected reader editions.",
       "name": "furatena.reader_accounts",
       "source_path": "src/furatena/reader_accounts.py",
       "symbols": [
@@ -32611,7 +32666,8 @@
             "enabled": "bool",
             "expires_at": "str | None",
             "id": "str",
-            "key_hash": "str"
+            "key_hash": "str",
+            "teams": "tuple[str, ...]"
           },
           "description": "A reader credential, with an optional absolute UTC expiration.",
           "kind": "class",
@@ -32650,14 +32706,16 @@
             "account_id": "str",
             "accounts_file": "Path",
             "action": "str",
+            "clear_teams": "bool",
             "expires_at": "str | None",
             "key_file": "Path | None",
-            "return": "None"
+            "return": "None",
+            "teams": "tuple[str, ...]"
           },
-          "description": "Atomically add, rotate or revoke a local account. Never return its key.",
+          "description": "Atomically provision or update a local reader account. Never return its key.",
           "kind": "function",
           "qualified_name": "furatena.reader_accounts.update_account",
-          "signature": "def update_account(action: str, account_id: str, *, accounts_file: Path, key_file: Path | None = None, expires_at: str | None = None) -> None",
+          "signature": "def update_account(action: str, account_id: str, *, accounts_file: Path, key_file: Path | None = None, expires_at: str | None = None, teams: tuple[str, ...] = (), clear_teams: bool = False) -> None",
           "url": "/api/furatena/reader_accounts/#furatenareader_accountsupdate_account"
         }
       ],
