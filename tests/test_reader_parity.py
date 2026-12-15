@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, sync_playwright
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
 from furatena.catalog.docs_app import DocsApp
@@ -51,7 +51,9 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
             + "Context. " * 100
             + "\n\n:::{tip} Zircon boundary\nKeep the existing pin.\n:::\n",
         ),
-        ("partial", "Zircon introduction", "## Zircon\n\nOther boundary text."),
+        ("partial", "Zircon introduction", "## Zircon\n\n[Install](/docs/get-started/)"),
+        ("module", "guide.api", "# `guide.api`\n\n## Usage"),
+        ("comment", "Guide", "<!-- markdownlint-disable MD025 -->\n\n# Guide"),
         ("different", "Reference", "# Read the API\n\n## Details"),
         ("later", "Notes", "Read this first.\n\n# Notes"),
         ("choices", "Choices", _cards("1-2-3")),
@@ -177,9 +179,69 @@ def test_agent_copy_has_one_leading_title(manual: Path, filename: str) -> None:
 def test_redundant_title_keeps_inbound_fragment_and_subheading(page: Page) -> None:
     _visit(page, "docs/get-started/#installation")
     assert page.locator("#installation").count() == 1
-    assert page.locator("#installation").is_visible()
+    assert page.locator(".fura-hero__title#installation").is_visible()
     assert page.locator("article h2").all_inner_texts() == ["Installation"]
     assert page.locator("#main h1:visible").all_inner_texts() == ["Installation"]
+
+
+@pytest.mark.parametrize(("slug", "anchor"), [("module", "guideapi"), ("comment", "guide")])
+def test_export_promotes_only_the_leading_rendered_title(
+    manual: Path, slug: str, anchor: str
+) -> None:
+    html = (manual / f"public/docs/{slug}/index.html").read_text()
+    assert html.count("<h1") == 1
+    assert f'<h1 class="fura-hero__title" id="{anchor}">' in html
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.parametrize(("width", "column", "heading"), [(1440, 690, 54), (390, 351, 35)])
+def test_docs_reader_geometry_and_palette(
+    page: Page, width: int, column: int, heading: int
+) -> None:
+    page.set_viewport_size({"width": width, "height": 740})
+    page.emulate_media(color_scheme="dark")
+    _visit(page, "docs/get-started/")
+    title = page.locator(".fura-hero__title")
+    content = page.locator(".docs-content")
+    for element in (title, content):
+        box = element.bounding_box()
+        assert box and round(box["width"]) == column
+    assert title.evaluate("e => getComputedStyle(e).fontSize") == f"{heading}px"
+    assert content.evaluate("e => getComputedStyle(e).fontSize") == "15px"
+    assert page.locator(".fura-hero__metadata").evaluate("""e =>
+        Math.abs(e.getBoundingClientRect().left -
+            document.querySelector('.docs-content').getBoundingClientRect().left) < 1""")
+    link = page.locator(".docs-footer a").first
+    menu = page.locator(".chirp-theme-page-actions__menu")
+    page.get_by_role("button", name="Open page actions").click()
+    assert menu.is_visible()
+    assert menu.evaluate("""e => {
+        const r = e.getBoundingClientRect();
+        return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+    }""")
+    for scheme, paper, ink, accent in (
+        ("dark", "rgb(22, 22, 22)", "rgb(245, 245, 245)", "rgb(255, 255, 255)"),
+        ("light", "rgb(255, 255, 255)", "rgb(24, 24, 24)", "rgb(0, 0, 0)"),
+    ):
+        page.emulate_media(color_scheme=scheme)
+        expect(menu).to_have_css("background-color", paper)
+        expect(menu.locator(".chirp-theme-page-actions__item").first).to_have_css("color", ink)
+        expect(link).to_have_css("color", accent)
+
+    # An adopter can independently change the palette and column dimensions.
+    page.evaluate("""() => {
+        const style = document.body.style;
+        style.setProperty('--accent', '#7e1742');
+        style.setProperty('--paper', '#fff9fa');
+        style.setProperty('--reader-width', '80%');
+    }""")
+    expect(menu).to_have_css("background-color", "rgb(255, 249, 250)")
+    expect(link).to_have_css("color", "rgb(126, 23, 66)")
+    assert page.locator(".chirp-theme-docs-layout").evaluate(
+        "e => Math.abs(e.getBoundingClientRect().width - 0.8 * innerWidth) < 1"
+    )
 
 
 @pytest.mark.browser

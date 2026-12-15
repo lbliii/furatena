@@ -29,7 +29,7 @@
       <div class="fura-hero__inner">
         <div class="fura-hero__eyebrow">{% block catalog_hero_eyebrow %}{% end %}</div>
         {% if page_title %}
-        <h1 class="fura-hero__title">{{ page_title }}</h1>
+        <h1 class="fura-hero__title"{% if catalog_title_anchor ?? false %} id="{{ catalog_title_anchor }}"{% end %}>{{ page_title }}</h1>
         {% end %}
         {% if page_subtitle %}
         <p class="fura-hero__subtitle">{{ page_subtitle }}</p>

@@ -33,6 +33,10 @@ input = true
 type = "list[Section]"
 input = true
 
+[catalog_body]
+type = "str?"
+input = true
+
 [node]
 type = "Node"
 input = true
@@ -55,7 +59,7 @@ input = true
 <article class="prose chirp-theme-docs-layout__article chirp-theme-track-layout__article">
   {% if node.description or node.body_md %}
   <div class="chirp-theme-track-intro chirp-theme-docs-layout__content">
-    {{ node | doc_body | boost_doc_links }}
+    {{ (catalog_body ?? (node | doc_body)) | boost_doc_links }}
   </div>
   {% end %}
 

@@ -14,6 +14,10 @@ meta = "dict[str, any]"
 type = "list[Link]"
 input = true
 
+[catalog_body]
+type = "str?"
+input = true
+
 [node]
 type = "Node"
 input = true
@@ -24,7 +28,7 @@ input = true
 
 <article class="prose chirp-theme-docs-layout__article">
   <div class="docs-content chirp-theme-docs-layout__content"{% if (node.meta.source ?? "") == "autodoc" %} data-autodoc="{{ node.meta.element_type ?? '' }}"{% end %}>
-    {{ node | doc_body | boost_doc_links }}
+    {{ (catalog_body ?? (node | doc_body)) | boost_doc_links }}
   </div>
 
   {% if backlinks %}
