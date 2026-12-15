@@ -284,6 +284,8 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             crumbs = page.locator(".fura-breadcrumbs__list").first
             await expect(crumbs).to_have_css("display", "flex")
             await expect(crumbs).to_have_css("list-style-type", "none")
+            crumb = crumbs.locator(".fura-breadcrumbs__link").first
+            await expect(crumb).to_have_css("overflow-wrap", "anywhere")
             await page.set_viewport_size({"width": 390, "height": 844})
             toggle = page.get_by_role("button", name="Toggle navigation sidebar")
             await expect(toggle).to_be_visible()
@@ -298,8 +300,8 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await expect(page.locator("#docs-sidebar")).to_be_hidden()
             await expect(toggle).to_be_focused()
             await page.set_viewport_size({"width": 1280, "height": 900})
-            factory = await notifications.get_attribute("x-data")
-            assert factory is None
+            assert await notifications.get_attribute("x-data") is None
+            await expect(notifications).to_have_css("position", "fixed")
             await notifications.evaluate("""stack => {
                 for (let i = 0; i < 6; i++) {
                     const note = document.createElement('div');
@@ -314,6 +316,9 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 }
             }""")
             await expect(notifications.locator(".fura-toast")).to_have_count(5)
+            await expect(notifications.locator(".fura-toast").first).to_have_css(
+                "border-top-width", "1px"
+            )
             await expect(notifications).not_to_contain_text("Update 0")
             await notifications.get_by_role("button", name="Dismiss").first.press("Enter")
             await expect(notifications.locator(".fura-toast")).to_have_count(4)
@@ -490,7 +495,11 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await expect(menu).to_be_visible()
             await expect(trigger).to_have_attribute("aria-haspopup", "true")
 
-            await expect(page.locator("[data-reader-workspace] > div > a").first).to_be_visible()
+            portal_grid = page.locator("[data-reader-workspace] > div")
+            await expect(portal_grid).to_have_css("display", "grid")
+            gap = await portal_grid.evaluate("node => parseFloat(getComputedStyle(node).gap)")
+            assert gap > 0
+            await expect(portal_grid.locator("a").first).to_be_visible()
             await page.goto(ORIGIN + "/docs/first/")
             card = page.locator(".fura-card").first
             await expect(card).to_be_visible()
