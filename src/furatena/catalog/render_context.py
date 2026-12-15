@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -42,7 +43,11 @@ def has_leading_title(node: Any) -> bool:
     if not headings or headings[0].level != 1 or headings[0].text != node.title:
         return False
     first = node.body_md.lstrip("\r\n").partition("\n")[0].rstrip()
-    return first == f"# {node.title}"
+    return first == f"# {node.title}" or (
+        getattr(node, "meta", {}).get("source") == "autodoc"
+        and node.meta.get("qualified_name") == node.title
+        and first == f"# `{node.title}`"
+    )
 
 
 def markdown_page_url(base: str, page_url: str) -> str:
@@ -50,6 +55,12 @@ def markdown_page_url(base: str, page_url: str) -> str:
     path = page_url.rstrip("/")
     alias = f"{path}.md" if path else "/index.md"
     return f"{base.rstrip('/')}/{alias.lstrip('/')}"
+
+
+def _playground_url() -> str:
+    from furatena.catalog.playground_policy import public_endpoint
+
+    return public_endpoint(os.environ.get("FURA_PLAYGROUND_URL", ""))
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +74,7 @@ class RenderContextService:
     theme: Any = None
     validation: Any = None
     signin_enabled: bool = False
+    playground_url: str = field(default_factory=_playground_url)
 
     card_theme: SocialTheme = field(init=False)
 
@@ -153,6 +165,24 @@ class RenderContextService:
             node,
             accessible_nodes(self.catalog, pages),
             self.views.home_members(node),
+        )
+
+    def api_operations(self, node: Any, pages: list[Any]) -> list[Any]:
+        """Restrict an OpenAPI index to readable operations in its own namespace."""
+        prefix = node.url.rstrip("/") + "/"
+        return sorted(
+            accessible_nodes(
+                self.catalog,
+                [
+                    page
+                    for page in pages
+                    if page.mount == node.mount
+                    and page.edition == node.edition
+                    and page.url.startswith(prefix)
+                    and page.meta.get("api_operation")
+                ],
+            ),
+            key=lambda page: (page.meta["api_operation"]["path"], page.title),
         )
 
     def page_context(
@@ -258,6 +288,10 @@ class RenderContextService:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))
         context.update(self.view_chrome_context(view_name, node, context))
+        if view_name == "views/api_reference.html":
+            context["playground_url"] = self.playground_url
+            if node.meta.get("source_provider") == "openapi" and not node.meta.get("api_operation"):
+                context["api_operations"] = self.api_operations(node, pages)
         # Keep the article H1 and its inbound fragment. Suppress only the
         # matching generated title, never a different view-specific title.
         if (

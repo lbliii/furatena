@@ -70,7 +70,12 @@ def allow_shell_styles(csp: str) -> str:
 class ShellStylesCSPMiddleware:
     """Permit only same-origin sheets and the server's nonced shell styles."""
 
-    __slots__ = ()
+    __slots__ = ("_gateway",)
+
+    def __init__(self, playground_url: str = "") -> None:
+        from furatena.catalog.playground_policy import ROUTE, public_endpoint
+
+        self._gateway = public_endpoint(playground_url).removesuffix(ROUTE)
 
     async def __call__(self, request: Request, next: Next) -> AnyResponse:
         response = await next(request)
@@ -80,6 +85,13 @@ class ShellStylesCSPMiddleware:
         if not current:
             return response
         updated = allow_shell_styles(current)
+        if self._gateway:
+            connect = re.search(r"(?:^|;)\s*connect-src\b([^;]*)", updated, re.I)
+            if connect is None:
+                updated += f"; connect-src 'self' {self._gateway}"
+            elif self._gateway not in connect[1].split() and "'none'" not in connect[1].split():
+                end = connect.end()
+                updated = updated[:end] + " " + self._gateway + updated[end:]
         return response if updated == current else _replace_csp_header(response, updated)
 
 

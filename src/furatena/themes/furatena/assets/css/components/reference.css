@@ -458,6 +458,7 @@
    horizontal overflow at 390px. `!important` is required because the global
    `pre { overflow-x: auto }` and Furatena's `.fura-code-block` live in
    separately-declared cascade layers; the override must win deterministically. */
+.docs-content[data-autodoc] .rosettes[data-language="python"] :is(pre, pre code),
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-member__signature,
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-member__body pre,
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-description pre,
@@ -687,3 +688,368 @@
     padding-inline: 0.85rem 0.85rem;
   }
 }
+
+/* The operation article and request editor use the reader's active skin. */
+@media screen {
+  .docs-content :is(.fura-request, .fura-contract, .fura-api-reference__try-it, .fura-jump, .fura-directory, .fura-endpoints) {
+    --ref-rule: var(--rule, var(--fura-border));
+    --ref-accent: var(--accent, var(--fura-accent));
+    --ref-fill: var(--card, var(--fura-surface));
+    --ref-muted: var(--quiet, var(--fura-text-muted));
+    color: var(--ink, var(--fura-text));
+    font: 14px/1.5 var(--interface, system-ui);
+    overflow-wrap: anywhere;
+  }
+  .docs-content :is(.fura-request, .fura-jump) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .85rem;
+    margin-block: 1rem 1.5rem;
+    padding: clamp(.85rem, 2vw, 1.25rem);
+    border: 1px solid var(--ref-rule);
+    border-radius: .9rem;
+    background: var(--ref-fill);
+  }
+  .docs-content .fura-request :is([hidden], :empty:is(small, [data-fields])),
+  .docs-content .fura-request :is(.fura-request__actions, [data-fields]):not(:has(> :not([hidden]))) {
+    display: none;
+  }
+  .docs-content .fura-request__modes {
+    display: flex;
+    flex-wrap: wrap;
+    padding: .2rem;
+    gap: .2rem;
+    border-radius: .65rem;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+  .docs-content .fura-request__modes label {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    padding: .65rem .3rem;
+    gap: .3rem;
+    font-size: .84rem;
+    cursor: pointer;
+    border-radius: .5rem;
+    font-weight: 600;
+  }
+  .docs-content .fura-request__modes label:has(:checked) {
+    color: var(--ref-accent);
+    background: var(--ref-fill);
+    box-shadow: 0 1px 3px color-mix(in srgb, currentColor 15%, transparent);
+  }
+  .docs-content .fura-request__modes label:has(:focus-visible) {
+    outline: 2px solid var(--ref-accent);
+    outline-offset: 1px;
+  }
+  .docs-content .fura-request input[type="radio"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  @media (forced-colors: active) {
+    .docs-content .fura-request__modes label:has(:checked) { border: 2px solid Highlight; }
+  }
+  .docs-content .fura-request__compose {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+  .docs-content .fura-request__compose > * { min-width: 0; }
+  .docs-content .fura-request__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .8rem;
+  }
+  .docs-content .fura-request :is([data-fields] label, [data-body], [data-server], [data-token]) {
+    font-weight: 600;
+  }
+  .docs-content .fura-jump input,
+  .docs-content .fura-request :is(input:not([type="radio"]), select, textarea) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    margin-top: .35rem;
+    padding: .6rem .75rem;
+    color: inherit;
+    background: var(--bg, var(--fura-bg-subtle));
+    border: 1px solid var(--ref-rule);
+    border-radius: .5rem;
+    font: 400 16px/1.45 var(--interface, system-ui);
+  }
+  .docs-content .fura-request [data-body] textarea {
+    resize: vertical;
+    font-family: var(--fura-mono-font-family, ui-monospace, monospace);
+  }
+  .docs-content .fura-request__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .55rem;
+  }
+  .docs-content .fura-request button[data-action] {
+    background: var(--ink, var(--fura-text));
+    color: var(--bg, var(--fura-bg));
+    border: 1px solid transparent;
+    font: 600 .9rem/1.4 var(--interface, system-ui);
+    padding: .7rem 1rem;
+    border-radius: .55rem;
+    cursor: pointer;
+  }
+  .docs-content .fura-request button[data-action="reset"] {
+    background: transparent;
+    border-color: var(--ref-rule);
+    color: inherit;
+  }
+  .docs-content .fura-request button[data-action]:enabled:hover { text-decoration: underline; }
+  .docs-content .fura-request [disabled] { opacity: .65; cursor: progress; }
+  /* The base code layer preserves long lines. Keep the complete request
+     visible even in the narrow column beside the JSON editor. */
+  .docs-content .fura-request .code-block-wrapper { margin-block: 0 !important; }
+  .docs-content .fura-request :is(pre, pre code) {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    min-width: 0;
+  }
+  .docs-content .fura-request pre { max-height: 22rem; overflow: auto; }
+  .docs-content .fura-request small { font: 400 .88rem/1.5 var(--interface, system-ui); color: var(--ref-muted); }
+  .docs-content .fura-request [data-status] { color: var(--ref-accent); font-weight: 600; }
+  .docs-content .fura-request [data-status].is-error { color: var(--issue, var(--fura-danger)); }
+  .docs-content .fura-request__result { border-top: 1px solid var(--ref-rule); padding-top: .85rem; }
+  .docs-content .fura-request [data-response-status] { display: block; margin-bottom: .6rem; }
+  .docs-content .fura-request [data-status]:has(+ .fura-request__result:not([hidden])) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  /* Keep the generated heading, description and fragments. The contract
+     below already lists metadata, and the hero contains the summary. */
+  .fura-api-reference__source > h1:first-child + p,
+  .fura-api-reference__source > h1:first-child + p + ul { display: none; }
+  .docs-content .fura-contract > div {
+    display: grid;
+    grid-template-columns: minmax(7rem, 30%) minmax(0,1fr);
+    align-items: baseline;
+    padding-block: .7rem;
+    border-bottom: 1px solid var(--ref-rule);
+    gap: .55rem;
+  }
+  .docs-content .fura-contract dt { font-weight: 600; }
+  .docs-content .fura-contract dd { margin: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+  .docs-content .fura-contract code { white-space: normal; overflow-wrap: anywhere; }
+  .docs-content .fura-response code { font-weight: 650; }
+  .docs-content .fura-response[data-status^="2"] code { color: var(--ref-accent); }
+  .docs-content .fura-response:is([data-status^="4"],[data-status^="5"]) code {
+    color: var(--issue, var(--fura-danger));
+  }
+  .docs-content .fura-api-reference__try-it { margin-block: 1.25rem; }
+  .docs-content .fura-api-reference__try-it summary { cursor: pointer; color: var(--ref-accent); font-weight: 600; }
+  .docs-content .fura-api-reference__try-it :is(table,code) { white-space: normal; overflow-wrap: anywhere; }
+}
+@media print {
+  .fura-request :is(label, button, .fura-request__result, [data-status], [data-hint]) { display: none; }
+}
+
+@media screen {
+  .docs-content .fura-jump {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .75rem;
+  }
+  .docs-content .fura-jump > span {
+    align-self: end;
+    padding-bottom: .65rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .docs-content .fura-jump label {
+    font-weight: 600;
+    color: var(--ref-accent);
+  }
+  .docs-content .fura-jump > div {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    max-height: 9.45rem;
+    overflow-y: auto;
+  }
+  .docs-content .fura-jump a {
+    display: block;
+    padding: .42rem .65rem;
+    color: var(--ref-accent);
+    background: color-mix(in srgb, var(--ref-accent) 8%, var(--ref-fill));
+    font: 500 .84rem/1.5 ui-monospace, monospace;
+    border-radius: .4rem;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .docs-content .fura-jump a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    background: color-mix(in srgb, var(--ref-accent) 16%, var(--ref-fill));
+    outline-offset: -2px;
+  }
+  .docs-content[data-autodoc] :is(h1,h2,h3,h4) code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .docs-content[data-autodoc] .fura-module-repeat { display: none; }
+  .docs-content[data-autodoc] .fura-namespace {
+    display: block;
+    font-size: .78rem;
+    margin-bottom: .3rem;
+    font-weight: 400;
+    color: var(--quiet, var(--fura-text-muted));
+  }
+  #page-content .docs-content[data-autodoc] :is(h2,h3,h4) code:has(.fura-namespace) {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0;
+    background: transparent;
+  }
+  .docs-content:has(.fura-options) { container-type: inline-size; }
+}
+/* Keep the flag and its purpose together when six columns cannot fit. */
+@media screen {
+  @container (max-width: 52rem) {
+    .docs-content table.fura-options {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+    }
+    .docs-content table.fura-options thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .docs-content table.fura-options tbody { display: block; }
+    .docs-content table.fura-options tbody tr {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .35rem .85rem;
+      padding: .9rem .25rem;
+      border-bottom: 1px solid var(--rule, var(--fura-border));
+    }
+    .docs-content table.fura-options tbody td {
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .docs-content table.fura-options tbody td code { white-space: normal; overflow-wrap: anywhere; }
+    .docs-content table.fura-options td:first-child { flex-basis: 100%; font-weight: 650; }
+    .docs-content table.fura-options td:last-child:not([data-field]) { order: 1; flex-basis: 100%; }
+    .docs-content table.fura-options td[data-field] { order: 2; }
+    .docs-content table.fura-options td[data-field]::before {
+      content: attr(data-field) " ";
+      color: var(--quiet, var(--fura-text-muted));
+      font-size: .8rem;
+    }
+    .docs-content table.fura-options td.fura-unset { display: none; }
+  }
+}
+
+/* Preserve the original list and its base-path-aware links without JavaScript. */
+@media screen {
+  #page-content .docs-content ul:is(.fura-directory, .fura-endpoints) {
+    display: grid;
+    padding: 0;
+    margin-block: .75rem 1.75rem;
+    list-style: none;
+    gap: 0;
+  }
+  .docs-content .fura-directory:not(.fura-endpoints) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    column-gap: 1.5rem;
+  }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li {
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--ref-rule);
+    list-style: none;
+    min-width: 0;
+  }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li::before { content: none; }
+  .docs-content .fura-directory > li[hidden] { display: none; }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li > a {
+    display: block;
+    padding: .8rem .35rem;
+    color: var(--ref-accent);
+    font: 500 .88rem/1.45 var(--mono, ui-monospace, monospace);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li > a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    background: color-mix(in srgb, var(--ref-accent) 6%, transparent);
+    outline-offset: -2px;
+  }
+  .docs-content ul.fura-endpoints > li > a {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: .2rem .7rem;
+    padding-block: 1rem;
+  }
+  #page-content .docs-content .fura-endpoints a code {
+    padding: 0;
+    background: transparent;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink, var(--fura-text));
+    white-space: normal;
+  }
+  .docs-content .fura-endpoints a code + span {
+    display: block;
+    font: 400 .94rem/1.55 var(--interface, system-ui);
+    color: var(--ref-muted);
+    margin-top: .2rem;
+  }
+  .docs-content .fura-endpoints a small {
+    grid-column: 2;
+    font-size: .78rem;
+    overflow-wrap: anywhere;
+  }
+  .docs-content .fura-verb {
+    display: inline-block;
+    font: 700 .8rem/1.6 var(--mono, ui-monospace, monospace);
+    padding: .2rem .4rem;
+    border-radius: .35rem;
+    text-align: center;
+    color: var(--accent, var(--fura-accent));
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  .docs-content .fura-verb[data-method="DELETE"] { color: var(--issue, var(--fura-danger)); }
+  #page-content .docs-content .fura-api-reference__source > h1:first-child {
+    margin-top: 0;
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: clamp(1.3rem, 3vw, 1.85rem);
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  .docs-content .fura-api-reference__source h1 .fura-verb { vertical-align: .16em; }
+  .docs-content .fura-jump > div:empty { display: none; }
+}
+@media print {
+  .fura-jump { display: none; }
+  .fura-directory > li[hidden] { display: list-item; }
+}
+
+/* Collapsed branches stay closed before JS loads, including on strict CSP sites. */
+.chirp-theme-docs-nav__section-links[hidden] { display: none !important; }
+.fura-api-reference__operation table code { white-space: normal; overflow-wrap: anywhere; }

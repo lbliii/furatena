@@ -1,0 +1,195 @@
+"""Exercise the installed reader against both real Pounce playground deployments."""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.request import urlopen
+
+import pytest
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import async_playwright, expect
+
+pytestmark = [pytest.mark.browser, pytest.mark.browser_smoke, pytest.mark.browser_full]
+HOST = "127.0.0.1"
+FURA = str(Path(sys.executable).with_name("fura"))
+OPERATION = "/api/rest/atlas-api/listwidgets/"
+ROUTE = "/_api/try-it"
+WIDGETS = [{"id": "widget-1", "name": "Example widget"}]
+
+
+def _port() -> int:
+    with socket.socket() as sock:
+        sock.bind((HOST, 0))
+        return sock.getsockname()[1]
+
+
+@contextmanager
+def _pounce(command: list[str], cwd: Path, env: dict[str, str], ready: str) -> Iterator[None]:
+    log = cwd / "server.log"
+    with log.open("wb") as output:
+        proc = subprocess.Popen(command, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + 30
+            while proc.poll() is None and time.monotonic() < deadline:
+                try:
+                    with urlopen(ready, timeout=1) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                pytest.fail(f"Server failed to start at {ready}\n{log.read_text(errors='replace')}")
+            yield
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+
+
+@contextmanager
+def _reader(root: Path, embedded: bool) -> Iterator[tuple[str, str]]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("FURA_")}
+    env.update(PYTHON_GIL="0", PYTHONUNBUFFERED="1")
+    subprocess.run(
+        [FURA, "init", ".", "--name", "Atlas", "--starter", "api-portal"],
+        cwd=root,
+        env=env,
+        check=True,
+    )
+    subprocess.run([FURA, "freeze", "--workers", "1"], cwd=root, env=env, check=True)
+    policy = root / "policy.json"
+    port = str(_port())
+    service = f"http://{HOST}:{port}"
+
+    def write_policy(origin: str) -> None:
+        policy.write_text(
+            json.dumps(
+                {
+                    "origins": [origin],
+                    "tenant": "default",
+                    "site": "default",
+                    "mount": "docs",
+                    "edition": "latest",
+                    "operations": {
+                        "listWidgets": {
+                            "method": "GET",
+                            "path": "/widgets",
+                            "collection": "widgets",
+                        }
+                    },
+                    "seed": {"widgets": WIDGETS},
+                    "ttl_seconds": 900,
+                    "max_sessions": 100,
+                }
+            )
+        )
+
+    if embedded:
+        write_policy(service)
+        env.update(FURA_SERVER_WORKERS="1", FURA_PLAYGROUND_CONFIG=str(policy))
+        command = [FURA, "serve", "--preview", "--host", HOST, "--port", port]
+        with _pounce(command, root, env, service + OPERATION):
+            yield service, service + ROUTE
+        return
+
+    # A project site on GitHub Pages is mounted below the account origin.
+    public = root / "public" / "project"
+    subprocess.run(
+        [FURA, "export", str(public), "--base-path", "/project"],
+        cwd=root,
+        env={**env, "FURA_PLAYGROUND_URL": service + ROUTE},
+        check=True,
+    )
+    handler = partial(SimpleHTTPRequestHandler, directory=str(public.parent))
+    with ThreadingHTTPServer((HOST, 0), handler) as server:
+        origin = f"http://{HOST}:{server.server_port}"
+        write_policy(origin)
+        env.update(PORT=port, FURA_PLAYGROUND_HOST=HOST)
+        command = [
+            sys.executable,
+            "-m",
+            "furatena.catalog.playground",
+            str(policy),
+            str(public / "catalog/api-operations.json"),
+        ]
+        with _pounce(command, root, env, service + "/healthz"):
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                yield origin, service + ROUTE
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("embedded", [False, True], ids=["static-cors", "embedded-preview"])
+@pytest.mark.asyncio
+async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> None:
+    async with async_playwright() as playwright:
+        try:
+            browser = await playwright.chromium.launch()
+        except PlaywrightError as exc:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"Chromium unavailable: {exc}")
+        try:
+            with _reader(tmp_path, embedded) as (origin, endpoint):
+                page = await browser.new_page(viewport={"width": 390, "height": 844})
+                page.set_default_timeout(10000)
+                panel = page.locator(".fura-request")
+                async with page.expect_response(endpoint) as described:
+                    await page.goto(
+                        origin + ("" if embedded else "/project") + OPERATION,
+                        wait_until="domcontentloaded",
+                    )
+                description = await described.value
+                assert description.ok
+                assert description.headers["access-control-allow-origin"] == origin
+                await expect(panel.locator("[data-preview]")).to_contain_text(
+                    "GET https://api.example.com/widgets"
+                )
+                await expect(panel.get_by_role("radio", name="Live")).to_be_hidden()
+                await panel.get_by_role("radio", name="Sandbox").check()
+                async with page.expect_response(endpoint) as created:
+                    await panel.get_by_role("button", name="Create sandbox").click()
+                first = (await (await created.value).json())["session"]
+                run = panel.get_by_role("button", name="Run in sandbox")
+                await run.click()
+                response = panel.locator("[data-response]")
+                await expect(response).to_contain_text("Example widget")
+                assert json.loads(await response.inner_text()) == WIDGETS
+
+                # Same tab resumes the session. Reset rotates its token and
+                # keeps that replacement out of the request preview and markup.
+                await page.reload(wait_until="domcontentloaded")
+                await panel.get_by_role("radio", name="Sandbox").check()
+                async with page.expect_response(endpoint) as reset:
+                    await panel.get_by_role("button", name="Reset sandbox").click()
+                replacement = (await (await reset.value).json())["session"]
+                assert replacement != first
+                async with page.expect_response(endpoint) as executed:
+                    await run.click()
+                payload = (await executed.value).request.post_data_json
+                assert payload and payload["session"] == replacement
+                await expect(response).to_contain_text("Example widget")
+                assert json.loads(await response.inner_text()) == WIDGETS
+                assert replacement not in await page.content()
+                assert await page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                )
+        finally:
+            await browser.close()

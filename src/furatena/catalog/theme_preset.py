@@ -45,12 +45,18 @@ def write_theme_preset(theme: ThemeConfig, *, cache_dir: Path) -> Path:
 
 
 def write_reader_css(path: Path, base: str) -> Path:
-    """Include the shared token rules in each layout's existing request, even without a skin."""
+    """Include shell and syntax rules in each layout's existing request, even without a skin."""
     from tempfile import NamedTemporaryFile
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    syntax = BROWSER_ASSETS / "css/syntax.css"
-    content = base + "\n" + syntax.read_text(encoding="utf-8")
+    css = BROWSER_ASSETS / "css"
+    content = "\n".join(
+        (
+            base,
+            (css / "syntax.css").read_text("utf-8"),
+            (css / "reader-shell.css").read_text("utf-8"),
+        )
+    )
     if not path.is_file() or path.read_text(encoding="utf-8") != content:
         # Concurrent readers must never see a partly written stylesheet.
         with NamedTemporaryFile(

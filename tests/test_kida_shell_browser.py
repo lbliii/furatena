@@ -1812,3 +1812,41 @@ async def test_vanilla_guide_can_opt_into_reader_and_search(tmp_path: Path) -> N
             assert not errors
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_htmx4
+async def test_http_reference_swap_respects_document_csp(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FURA_HTMX_PREVIEW", "4.0.2")
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc_config=REPO / "config/autodoc.yaml",
+        autodoc=True,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page()
+            await page.route("**/*", _serve_docs(docs))
+            response = await page.goto(ORIGIN + "/docs/reference/")
+            hub = page.get_by_role("navigation", name="Generated references")
+            for href in ("/api/", "/http/", "/docs/reference/generated-cli-config/"):
+                await expect(hub.locator(f'a[href="{href}"]')).to_be_visible()
+            assert response and "style-src" in response.headers["content-security-policy"]
+            await page.evaluate("""() => {
+                window.originalDocument = document;
+                window.violations = [];
+                document.addEventListener("securitypolicyviolation", event => {
+                    window.violations.push(event.effectiveDirective);
+                });
+            }""")
+            await hub.locator('a[href="/http/"]').click()
+            await page.locator('.fura-endpoints a[href="/http/furatena/searchdocuments/"]').click()
+            await expect(page.locator(".fura-request")).to_be_visible()
+            assert await page.evaluate("window.originalDocument === document")
+            assert await page.evaluate("window.violations") == []
+        finally:
+            await browser.close()

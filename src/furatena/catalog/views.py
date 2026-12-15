@@ -119,6 +119,13 @@ class ViewRegistry:
             return slug_override
 
         view_kind = node.layout or "doc"
+        # Frozen nodes retain source metadata even when their layout is absent.
+        if (
+            view_kind == "doc"
+            and meta.get("source") == "autodoc"
+            and meta.get("source_provider") == "openapi"
+        ):
+            view_kind = "api_reference"
         if view_kind == "doc" and catalog is not None and is_section_root(node):
             child_count = catalog.direct_child_count(node.slug, mount=node.mount)
             if child_count > 0:

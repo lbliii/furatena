@@ -127,6 +127,8 @@
 "components/marketing.html" = "marketing_container, marketing_page_hero, marketing_stack"
 
 [imports."specimen"]
+"partials/docs_nav_icons.html" = "docs_icon"
+"partials/doc_link.html" = "doc_link"
 "components/marketing.html" = "marketing_button, marketing_cluster"
 
 [imports."catalog/partials/author_chrome"]

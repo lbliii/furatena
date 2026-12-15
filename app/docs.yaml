@@ -26,6 +26,7 @@ views:
 
 # Frozen catalogs keep the slug but omit authoring layout metadata.
 overrides:
+  docs/reference: views/doc.html
   themes: views/themes.html
   agents: views/marketing_page.html
   migration: views/marketing_page.html
@@ -81,7 +82,7 @@ catalog:
       label: Integrate
       icon: code
       href: /docs/operations/consume-agent-outputs/
-      sections: [concepts, reference]
+      sections: [reference, http, api, concepts]
       pages:
         - operations/consume-agent-outputs
         - operations/agent-readiness-score
@@ -129,6 +130,10 @@ site:
         - href: /docs/get-started/
           label: Get started
           blurb: Run Furatena and prove the first workflow.
+          icon: book-open
+        - href: /docs/reference/
+          label: Reference
+          blurb: Try the HTTP API, look up CLI flags, and browse Python modules.
           icon: book-open
         - href: /docs/operations/consume-agent-outputs/
           label: Agent integration

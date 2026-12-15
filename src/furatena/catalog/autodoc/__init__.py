@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from furatena.catalog.autodoc.elements import DocElement
 from furatena.catalog.autodoc.extractors.python import PythonExtractor
 from furatena.catalog.content_ir import (
     content_ir_to_toc,
@@ -20,6 +21,7 @@ from furatena.catalog.content_ir import (
     with_rendered_headings,
 )
 from furatena.catalog.models import ContentIR, DocNode
+from furatena.catalog.patitas_bridge import search_text
 
 
 def load_autodoc_config(config_path: Path) -> dict[str, Any]:
@@ -166,7 +168,7 @@ def _python_docstring(text: str) -> str:
     return _escape_docstring_prose("\n".join(result))
 
 
-def _render_markdown(md: str) -> tuple[str, ContentIR]:
+def _render_markdown(md: str) -> tuple[str, ContentIR, str]:
     """Render API Markdown and derive navigation from the very same document."""
     from patitas import (
         HtmlRenderer,
@@ -180,6 +182,7 @@ def _render_markdown(md: str) -> tuple[str, ContentIR]:
     parser = Markdown(plugins=["all"], directive_registry=directives, role_registry=roles)
     document = parser.parse(md)
     content_ir = extract_content_ir(document)
+    text = search_text(document, md).strip()
     renderer = HtmlRenderer(
         source=md, highlight=True, directive_registry=directives, role_registry=roles
     )
@@ -187,8 +190,8 @@ def _render_markdown(md: str) -> tuple[str, ContentIR]:
         body = renderer.render(document)
     except Exception:
         # The escaped fallback contains no headings to navigate to.
-        return f"<pre>{html.escape(md)}</pre>", with_rendered_headings(content_ir, [])
-    return body, with_rendered_headings(content_ir, renderer.get_headings())
+        return f"<pre>{html.escape(md)}</pre>", with_rendered_headings(content_ir, []), text
+    return body, with_rendered_headings(content_ir, renderer.get_headings()), text
 
 
 def _element_to_markdown(element: Any, *, depth: int = 0) -> str:
@@ -229,7 +232,7 @@ def _module_doc_node(
     slug = f"{output_prefix}/{element.qualified_name.replace('.', '/')}".strip("/")
     url = f"/{slug}/"
     body_md = _element_to_markdown(element)
-    body_html, content_ir = _render_markdown(body_md)
+    body_html, content_ir, body_text = _render_markdown(body_md)
     description = (element.description or "").split("\n", 1)[0].strip()
     if _PROMPT.match(description) or _FENCE.fullmatch(description):
         description = ""
@@ -244,6 +247,7 @@ def _module_doc_node(
         tags=frozenset({"autodoc", "api", display_name.lower().replace(" ", "-")}),
         body_md=body_md,
         body_html=body_html,
+        body_text=body_text,
         toc=content_ir_to_toc(content_ir),
         source_path=element.source_file.as_posix() if element.source_file else "",
         meta={
@@ -385,16 +389,9 @@ def autodoc_source_files(config: dict[str, Any], *, repo_root: Path) -> Iterator
                 yield f"openapi/{index}", path
 
 
-def _python_nodes(
-    python_cfg: dict[str, Any],
-    *,
-    repo_root: Path,
-    config: dict[str, Any],
-    workers: int = 1,
-) -> list[DocNode]:
-    output_prefix = str(python_cfg.get("output_prefix") or "api").strip("/")
-    display_name = str(config.get("python", {}).get("display_name") or "API Reference")
-    elements: list[Any] = []
+def python_modules(python_cfg: dict[str, Any], *, repo_root: Path) -> tuple[str, list[DocElement]]:
+    """Return the source label and ordered public or configured Python module trees."""
+    elements: list[DocElement] = []
     source_label = ""
     for source in _python_sources(python_cfg, repo_root=repo_root):
         if not source_label:
@@ -404,7 +401,19 @@ def _python_nodes(
                 element.source_file = element.source_file.relative_to(source.base)
             elements.append(element)
 
-    modules = [element for element in elements if element.element_type == "module"]
+    return source_label, sorted(elements, key=lambda module: module.qualified_name)
+
+
+def _python_nodes(
+    python_cfg: dict[str, Any],
+    *,
+    repo_root: Path,
+    config: dict[str, Any],
+    workers: int = 1,
+) -> list[DocNode]:
+    output_prefix = str(python_cfg.get("output_prefix") or "api").strip("/")
+    display_name = str(config.get("python", {}).get("display_name") or "API Reference")
+    source_label, modules = python_modules(python_cfg, repo_root=repo_root)
     nodes: list[DocNode] = []
     index_slug = output_prefix
     index_url = f"/{index_slug}/"
@@ -418,11 +427,11 @@ def _python_nodes(
             "",
             *[
                 f"- [{m.qualified_name}](/{output_prefix}/{m.qualified_name.replace('.', '/')}/)"
-                for m in sorted(modules, key=lambda m: m.qualified_name)
+                for m in modules
             ],
         ]
     )
-    index_html, index_ir = _render_markdown(index_md)
+    index_html, index_ir, index_text = _render_markdown(index_md)
     nodes.append(
         DocNode(
             url=index_url,
@@ -435,6 +444,7 @@ def _python_nodes(
             tags=frozenset({"autodoc", "api"}),
             body_md=index_md,
             body_html=index_html,
+            body_text=index_text,
             toc=content_ir_to_toc(index_ir),
             source_path="autodoc:python:index",
             meta={
@@ -448,7 +458,6 @@ def _python_nodes(
     )
 
     if workers > 1 and len(modules) > 1:
-        sorted_modules = sorted(modules, key=lambda m: m.qualified_name)
 
         def module_node(args: tuple[int, Any]) -> DocNode:
             index, element = args
@@ -461,10 +470,10 @@ def _python_nodes(
             )
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            module_nodes = list(pool.map(module_node, enumerate(sorted_modules)))
+            module_nodes = list(pool.map(module_node, enumerate(modules)))
         nodes.extend(module_nodes)
     else:
-        for index, element in enumerate(sorted(modules, key=lambda m: m.qualified_name)):
+        for index, element in enumerate(modules):
             nodes.append(
                 _module_doc_node(
                     element,
@@ -504,11 +513,17 @@ def _openapi_nodes(
             or spec_path.stem.replace("-", " ").title()
         )
         spec_slug = _slugify(spec_title) or spec_path.stem
+        # Only the loader needs the machine-local path. Keep exported provenance
+        # portable even for absolute paths with parent segments or symlinks.
+        root, resolved = repo_root.resolve(), spec_path.resolve()
+        source = (
+            resolved.relative_to(root) if resolved.is_relative_to(root) else Path(spec_path.name)
+        )
         spec_prefix = f"{output_prefix}/{spec_slug}".strip("/")
         operation_nodes.extend(
             _openapi_operation_nodes(
                 spec,
-                spec_path=spec_path,
+                spec_path=source,
                 spec_prefix=spec_prefix,
                 display_name=display_name,
                 config=config,
@@ -535,7 +550,7 @@ def _openapi_nodes(
             ],
         ]
     )
-    index_html, index_ir = _render_markdown(index_md)
+    index_html, index_ir, _ = _render_markdown(index_md)
     nodes.append(
         DocNode(
             url=f"/{output_prefix}/",
@@ -639,7 +654,7 @@ def _openapi_operation_nodes(
                 "auth": auth,
                 "environments": servers,
                 "external_docs": external_docs,
-                "source_spec": str(spec_path),
+                "source_spec": spec_path.as_posix(),
             }
             api_try_it = _openapi_try_it_contract(
                 api_operation,
@@ -650,14 +665,14 @@ def _openapi_operation_nodes(
                 spec_path=spec_path,
                 config=config,
             )
-            body_md = _openapi_operation_markdown(api_operation, operation)
+            body_md = _openapi_operation_markdown(api_operation, operation, item)
             slug = f"{spec_prefix}/{_slugify(operation_id) or operation_id.lower()}".strip("/")
             meta = {
                 "source": "autodoc",
                 "source_provider": "openapi",
                 "source_repo": config.get("github_repo"),
                 "source_ref": config.get("github_branch"),
-                "generated_from": str(spec_path),
+                "generated_from": spec_path.as_posix(),
                 "element_type": "api_operation",
                 "operation_id": operation_id,
                 "api_operation": api_operation,
@@ -671,7 +686,7 @@ def _openapi_operation_nodes(
                 "api_environments": servers,
                 "implements": f"api:{operation_id}",
             }
-            body_html, content_ir = _render_markdown(body_md)
+            body_html, content_ir, _ = _render_markdown(body_md)
             nodes.append(
                 DocNode(
                     url=f"/{slug}/",
@@ -685,7 +700,7 @@ def _openapi_operation_nodes(
                     body_md=body_md,
                     body_html=body_html,
                     toc=content_ir_to_toc(content_ir),
-                    source_path=str(spec_path),
+                    source_path=spec_path.as_posix(),
                     meta=meta,
                     content_ir=content_ir,
                     content_format="openapi-operation",
@@ -867,7 +882,7 @@ def _openapi_try_it_contract(
             "tenant": _try_it_boundary_value(config, try_it_config, "tenant", "default"),
             "site": _try_it_boundary_value(config, try_it_config, "site", "docs"),
             "mount": _try_it_boundary_value(config, try_it_config, "mount", "catalog-mount"),
-            "source_spec": str(spec_path),
+            "source_spec": spec_path.as_posix(),
         },
         "base_urls": [
             {
@@ -896,7 +911,41 @@ def _openapi_external_docs(value: Any) -> list[dict[str, str]]:
     return [{"url": url, "description": description}]
 
 
-def _openapi_operation_markdown(api_operation: dict[str, Any], operation: dict[str, Any]) -> str:
+def _query_parameter_rows(path_item: dict[str, Any], operation: dict[str, Any]) -> list[str]:
+    """An operation may override a path-level parameter of the same name."""
+    params: dict[str, dict[str, Any]] = {}
+    for scope in (path_item, operation):
+        entries = scope.get("parameters")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict) or entry.get("in") != "query":
+                continue
+            name = entry.get("name")
+            if isinstance(name, str) and name.strip():
+                params[name] = entry
+
+    def cell(value: object) -> str:
+        # Keep table cells on one line and render user-supplied prose as text.
+        text = " ".join(str(value).split())
+        return re.sub(r"[&<>|\\`*\[\]~]", lambda m: f"&#{ord(m[0])};", text)
+
+    rows = []
+    for name, param in params.items():
+        schema = param.get("schema")
+        kind = schema.get("type") if isinstance(schema, dict) else None
+        required = " · required" if param.get("required") is True else ""
+        description = cell(param.get("description") or "")
+        example = param.get("example")
+        if isinstance(example, (str, bool, int, float)):
+            description += f" Example: {cell(example)}"
+        rows.append(f"| {cell(name)}{required} | {cell(kind or '—')} | {description.strip()} |")
+    return rows
+
+
+def _openapi_operation_markdown(
+    api_operation: dict[str, Any], operation: dict[str, Any], path_item: dict[str, Any]
+) -> str:
     lines = [
         f"# {api_operation['method']} {api_operation['path']}",
         "",
@@ -919,6 +968,17 @@ def _openapi_operation_markdown(api_operation: dict[str, Any], operation: dict[s
     description = str(operation.get("description") or "").strip()
     if description and description != api_operation["summary"]:
         lines.extend(("", "## Description", "", _markdown_safe_text(description)))
+    if rows := _query_parameter_rows(path_item, operation):
+        lines.extend(
+            (
+                "",
+                "## Query parameters",
+                "",
+                "| Name | Type | Description |",
+                "| --- | --- | --- |",
+                *rows,
+            )
+        )
     external_docs = api_operation.get("external_docs") or []
     if external_docs:
         lines.extend(("", "## External docs", ""))

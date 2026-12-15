@@ -587,7 +587,7 @@ autodoc:
         )
         assert search_entry["api_operation"]["operation_id"] == "createUser"
         assert search_entry["api_operation"]["examples"] == ["sample"]
-        assert search_entry["api_operation"]["source_spec"] == str(spec)
+        assert search_entry["api_operation"]["source_spec"] == "specs/openapi.yaml"
         llms_payload = llms_txt(_Catalog(), site_name="Acme Docs")
         assert llms_payload.startswith(
             "# Acme Docs Documentation\n\n> Documentation index for Acme Docs.\n"
@@ -702,7 +702,7 @@ autodoc:
         assert contract["boundaries"] == {
             "mount": "public-api",
             "site": "developer-docs",
-            "source_spec": str(spec),
+            "source_spec": "specs/openapi.yaml",
             "tenant": "acme",
         }
         assert contract["base_urls"] == [

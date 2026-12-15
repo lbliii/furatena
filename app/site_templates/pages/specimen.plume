@@ -10,9 +10,32 @@ type = "Node"
 input = true
 
 @layout
-{# Site-only specimens; use the normal docs article for every page. #}
-{% if node.slug == "docs/reference/components" %}
+{# Generated routes exist in the site, outside the portable Markdown tree. #}
 {% block host_preamble %}{% end %}
+{% if node.slug == "docs/reference" %}
+<nav class="prose chirp-theme-docs-layout__article" aria-label="Generated references">
+  <div class="docs-content chirp-theme-docs-layout__content mb-6">
+    <div class="fura-grid fura-grid--cols-3 fura-grid--gap-md chirp-theme-directive-cards" data-fura-cols="3" data-fura-gap="md">
+      {% for title, href, icon, summary in [
+        ("HTTP API", "/http/", "code", "Explore requests and responses. Choose Try API to send a read-only request."),
+        ("Command line", "/docs/reference/generated-cli-config/", "article", "Find a fura command, check its options, and look up configuration defaults."),
+        ("Python", "/api/", "book-open", "Browse modules, signatures, and docstrings extracted from the package.")
+      ] %}
+      <a href="{{ href }}" class="fura-card fura-card--link chirp-theme-directive-card"{{ route_link_attrs(href) | html_attrs }}>
+        <header class="fura-card__header">
+          <span class="fura-card__icon" aria-hidden="true">{{ docs_icon(icon, 18) }}</span>
+          <span class="fura-card__title">{{ title }}</span>
+        </header>
+        <div class="fura-card__body"><p>{{ summary }}</p></div>
+      </a>
+      {% end %}
+    </div>
+    <p>Open {{ doc_link("/http/furatena/searchdocuments/", "keyword search") }} and enter <code>installation</code> for <code>q</code>.
+      Choose <strong>Try API</strong> and send the request. Copy a result ID into {{ doc_link("/http/furatena/retrievedocument/", "document retrieval") }} to read the page.
+      Local preview builds the request without sending it.</p>
+  </div>
+</nav>
+{% elif node.slug == "docs/reference/components" %}
 <section class="prose chirp-theme-docs-layout__article" aria-labelledby="component-button-links">
   <div class="docs-content chirp-theme-docs-layout__content mb-6">
     <h2 id="component-button-links">Button links</h2>

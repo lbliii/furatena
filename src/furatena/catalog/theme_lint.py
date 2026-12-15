@@ -95,7 +95,13 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         if not (BROWSER_ASSETS / "js" / name).is_file():
             errors.append(f"Furatena runtime js/{name} missing. Reinstall Furatena.")
 
-    for name in ("docs-directives.css", "reader-directives.css", "reader-tools.css", "syntax.css"):
+    for name in (
+        "docs-directives.css",
+        "reader-directives.css",
+        "reader-shell.css",
+        "reader-tools.css",
+        "syntax.css",
+    ):
         if not (BROWSER_ASSETS / "css" / name).is_file():
             errors.append(f"Furatena runtime css/{name} missing. Reinstall Furatena.")
 

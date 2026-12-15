@@ -2,7 +2,7 @@
 title: Reference
 owner: platform-docs
 reviewed_at: "2026-07-07"
-description: CLI, configuration, UI components, and glossary
+description: HTTP API, command-line options, Python signatures, and configuration
 draft: false
 weight: 50
 lang: en
@@ -13,8 +13,6 @@ icon: code
 cascade:
   type: doc
 ---
-
-Look up commands, configuration fields, and components for your documentation site.
 
 ## Pages
 
@@ -33,6 +31,10 @@ Look up commands, configuration fields, and components for your documentation si
 
 | URL | Description |
 |-----|-------------|
+| [OpenAPI specification](/reference-data/openapi.json) | Inputs and response schemas for the [hosted HTTP API](https://lbliii.github.io/furatena/http/) |
+| [Operation index](/catalog/api-operations.json) | Operation IDs, source information, and page links |
+| [CLI reference](/reference-data/cli-reference.json) | Commands, flags, and defaults from the parser |
+| [Python reference](/reference-data/python-reference.json) | Modules and signatures from the [hosted Python reference](https://lbliii.github.io/furatena/api/) |
 | [`/catalog.json`](/catalog.json) | DCP v3 document graph |
 | [`/search.json`](/search.json) | Keyword search index |
 | [`/tools.json`](/tools.json) | Agent tool manifest |

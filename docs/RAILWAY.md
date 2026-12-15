@@ -24,6 +24,186 @@ Verify the deployment with the default [live monitor](LIVE_OPERATIONS.md).
 To roll back, restore the preceding successful Railway deployment as a unit.
 The team database remains on its own persistent volume.
 
+## API playground
+
+Use the embedded playground when Railway serves the docs. For a static site,
+run the same playground as a separate Pounce service. Both deployments start
+with live calls disabled. Local preview remains available without a service.
+
+### Connect a read-only public API
+
+Deploy the public API and the gateway as separate services when a static
+site needs live search or retrieval. The gateway accepts the same request
+from hosted docs and static exports. Use a dedicated HTTPS origin for each
+site. Origin checks limit browsers, so only expose data safe for anyone
+to read. Non-browser clients can supply an Origin header themselves.
+
+1. Build Furatena's own example with `python scripts/generate_furatena_openapi.py --write`
+   and `python scripts/generate_furatena_references.py`. Run `fura freeze --full`.
+   The example publishes the generated files from `app/reference-data/` at
+   `/reference-data/`. Keep only the public `openapi.json`, `cli-reference.json`
+   and `python-reference.json` files there. Copying a theme does not copy these
+   files. For another project use its own OpenAPI input and public operation export.
+2. Copy [the example policy](../config/playground-demo.json) outside the site.
+   Set `demo.base_url` to the public API's fixed HTTPS base and `origins` to
+   the exact reader origins. Include only the IDs, methods, paths and scope
+   in that deployment's `catalog/api-operations.json`.
+3. Run the standalone command below with the policy and that operation export.
+   Set `FURA_PLAYGROUND_URL` to the gateway URL ending in `/_api/try-it` when
+   serving or exporting the site. Permit its origin in any external
+   `connect-src` policy. Leave `FURA_PLAYGROUND_CONFIG` unset on the API.
+4. On the Furatena site open `/http/furatena/searchdocuments/`, choose
+   **Try API**, and send `installation`. Use a returned node ID in
+   `/http/furatena/retrievedocument/`. Static files alone cannot run
+   ranked queries. Keep bulk downloads outside the 256 KiB playground limit.
+
+Both `demo.enabled` and the operation's `demo` flag must be true. Only
+unauthenticated GET operations are eligible. Allow individual query names
+with `query`, mark mandatory ones in `required_query`, and set public,
+editable `query_defaults` as strings. Never include credentials. The gateway
+rejects bodies, unknown fields, sessions, and authorization headers in
+demo requests. The existing live transport's timeout, response limit,
+and per-process request budget apply. Keep writes in seeded sandboxes
+or use the separately authorized live mode below.
+
+### Prepare the sandbox
+
+Keep the JSON policy outside the public build. Use synthetic records only.
+Copy the tenant, site, mount and edition from the operation's `provenance` in
+`/catalog/api-operations.json`. Each service binds one such scope. Pin each
+allowed OpenAPI operation by its unique ID, method and path.
+
+This example uses the `api-portal` starter named Atlas. Replace the origin with
+the exact HTTPS origin serving the docs, without a path or trailing slash.
+Use a dedicated trusted origin. Different path prefixes on the same origin
+share browser storage and access to the playground.
+
+```json
+{
+  "origins": ["https://docs.example.org"],
+  "tenant": "default",
+  "site": "default",
+  "mount": "docs",
+  "edition": "latest",
+  "operations": {
+    "listWidgets": {"method": "GET", "path": "/widgets", "collection": "widgets"}
+  },
+  "seed": {"widgets": [{"id": "widget-1", "name": "Example widget"}]},
+  "ttl_seconds": 900,
+  "max_sessions": 100
+}
+```
+
+Seed each collection with an empty list or records with unique string IDs.
+For stateful examples, map published POST and GET operations to the same
+collection. POST assigns an ID. PUT, PATCH and DELETE address one item
+through a path parameter such as `/widgets/{id}`. Add an `example` JSON
+object to a write rule to prefill the request editor. Treat example values
+as public.
+
+### Choose a deployment
+
+**Embedded.** Freeze the docs, then set these variables on the documentation
+service. Use an absolute path to the private policy. Preview mode automatically
+adds `/_api/try-it` to the API reference. The `--workers` flag controls indexing.
+
+```sh
+export FURA_PLAYGROUND_CONFIG=/path/policy.json
+export FURA_SERVER_WORKERS=1
+fura serve --preview --host 0.0.0.0 --port "$PORT"
+```
+
+**Static.** Set the public endpoint during export. Supply that release's
+`catalog/api-operations.json` and the private policy to the separate service.
+Allow the service origin in the static host's `connect-src` policy.
+
+```sh
+FURA_PLAYGROUND_URL=https://service.example.org/_api/try-it fura export
+```
+
+Use this Railway start command. The service listens on `0.0.0.0`, reads
+`PORT` and exposes `/healthz` for health checks.
+
+```sh
+python -m furatena.catalog.playground /path/policy.json /path/catalog/api-operations.json
+```
+
+For local development, bind the separate service to loopback with
+`FURA_PLAYGROUND_HOST=127.0.0.1`. HTTP origins are accepted only for
+`localhost` and `127.0.0.1`. Include the port when it differs from the default.
+
+Use **one replica and one serving process** for either deployment. Restarting
+clears all sandbox records. The browser keeps the session token in the tab's
+`sessionStorage`, scoped by endpoint, mount and edition. Treat the token as
+private. Sessions expire 15 minutes after creation or reset by default.
+Reset restores the seed and replaces the token. Each session holds up to 32
+collections, 256 total records and 256 KiB of JSON.
+
+### Verify with an agent
+
+POST each JSON object separately to `/_api/try-it` with
+`Content-Type: application/json` and `Origin: https://docs.example.org`.
+Copy both IDs from the public manifest. Replace `SESSION` with the value of
+`session` from the first response.
+
+```json
+{
+  "action": "create",
+  "operation_id": "listWidgets",
+  "node_id": "docs:latest:api/rest/atlas-api/listwidgets"
+}
+```
+
+```json
+{
+  "action": "execute",
+  "operation_id": "listWidgets",
+  "node_id": "docs:latest:api/rest/atlas-api/listwidgets",
+  "mode": "sandbox",
+  "session": "SESSION"
+}
+```
+
+Expect `status` 200 and the seeded widget list in `body`. For `reset` or
+`close`, send the action, both IDs and the session. Start a new session on
+HTTP 410. Requests are limited to 32 KiB.
+
+Agents can first send `action` set to `describe` with both IDs to discover
+the enabled modes, allowed query keys, example body and session lifetime.
+Send path values in `path_params` as a JSON object with one string per
+placeholder. Provide a JSON object in `body` for writes. Omit it for GET and
+DELETE. Treat the outer HTTP code as the service result and the inner
+`status` as the API result.
+
+### Enable a live operation
+
+Live writes affect the upstream API. Use a public HTTPS demo API with
+disposable data. Never connect customer or private endpoints. Keep secrets
+out of the policy, OpenAPI specification, examples, exports and logs.
+
+1. Under `autodoc.openapi.try_it.live` in the autodoc configuration, set
+   `enabled: true` and `proxy_path: /_api/try-it`. Rebuild the public manifest.
+2. Add `"live": true` only to approved operation rules. List any allowed
+   query parameter names in the rule's `query` array.
+3. Add a top-level `live` object with `enabled` set to true, a fixed HTTPS
+   `base_url` and `access_token_env` naming a private Railway variable.
+   Use 32–512 random printable ASCII characters without spaces.
+   For authenticated upstream operations, set `credential_env` to the name of
+   a separate, narrowly scoped server credential. The default upstream header
+   is `Authorization` with a Bearer token. Set `header` to `X-API-Key` for
+   key authentication.
+4. Restart the service. A live client sends `mode` set to `live` and
+   `Authorization: Bearer <playground-access-token>`. Omit `session`. Keep
+   the upstream credential on the server. An origin check alone cannot
+   authenticate a client.
+
+The service permits eight concurrent live requests and 60 live calls per
+minute across its access token. Use `query` for allowed string values.
+Upstream responses must be uncompressed JSON of at most 256 KiB or an
+empty 204 or 205 response. The service rejects redirects and times out
+after ten seconds. Check the upstream state before retrying a timed-out
+write. Rotate both secrets by changing their values and restarting the service.
+
 ## Optional private-image template
 
 The following setup, conformance probes and independent rollback steps apply
