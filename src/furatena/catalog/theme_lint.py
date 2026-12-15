@@ -31,6 +31,8 @@ _REQUIRED_JS = (
     "fura-static-search.js",
     "docs-enhance.js",
     "plume-motion.js",
+    "reference-cli.js",
+    "reference-python.js",
 )
 
 _CSS_IMPORT_RE = re.compile(r"@import\s+url\(['\"]?(?P<path>[^'\")]+)")
@@ -100,6 +102,9 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         "docs-directives.css",
         "reader-directives.css",
         "reader-shell.css",
+        "reference-api.css",
+        "reference-cli.css",
+        "reference-python.css",
         "reader-tools.css",
         "syntax.css",
         "plume-motion.css",

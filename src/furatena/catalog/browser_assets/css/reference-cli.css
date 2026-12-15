@@ -1,0 +1,147 @@
+/* The complete parser tables remain in the article for printing and no-script readers. */
+@media print {
+  .fura-cli { display: none; }
+}
+
+@media screen {
+  #page-root #page-content:has(.fura-cli) .fura-hero__subtitle { display: none; }
+  #page-root #page-content:has(.fura-cli) .fura-hero__inner {
+    display: flex; flex-wrap: wrap; align-items: center; padding-block: 0 .5rem;
+  }
+  #page-root #page-content .docs-content:has(> .fura-cli) {
+    > h1:first-child {
+      position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+    container-type: inline-size;
+    > .fura-cli-source { display: none; }
+    > #cli-commands-and-options { margin: 0; height: 0; overflow: hidden; }
+    > #cli-commands-and-options .copy-link { display: none; }
+  }
+
+  #page-root #page-content .docs-content .fura-cli {
+    --cli-rule: var(--rule, var(--fura-border, #d6e0d9));
+    --cli-accent: var(--jade, var(--fura-accent, #006955));
+    --cli-soft: var(--quiet, var(--fura-text-muted, #496460));
+    --cli-panel: var(--panel, var(--fura-bg-subtle, #f5f7f1));
+    --cli-active: var(--selection, color-mix(in srgb, var(--cli-accent) 10%, transparent));
+    display: grid;
+    grid-template-columns: clamp(13rem, 24%, 16rem) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1.5rem, 4cqi, 4rem);
+    margin: 1rem 0 3rem;
+    overflow-wrap: anywhere;
+    font: 14px/1.5 var(--interface, system-ui);
+    a, button, summary { cursor: pointer; color: var(--cli-accent); text-decoration: none; }
+    a:hover, button:hover { text-decoration: underline; }
+    button {
+      font: 600 13px/1.4 var(--interface, system-ui); padding: .45rem 0;
+      background: none; border: 0; min-height: 2.2rem;
+    }
+    button:disabled { opacity: .6; cursor: default; }
+    input, select {
+      box-sizing: border-box; background: transparent; color: inherit;
+      padding: .6rem .7rem; width: 100%; min-width: 0;
+      border: 1px solid var(--cli-rule); border-radius: .45rem;
+      font: 14px/1.4 var(--mono, monospace);
+    }
+    input[type="checkbox"] {
+      margin: 0; width: 1.35rem; height: 1.35rem; flex: none;
+      cursor: pointer; accent-color: var(--cli-accent);
+    }
+    input[type="search"] { font: inherit; font-size: 13px; background: var(--cli-panel); }
+    :focus-visible { outline: 2px solid var(--cli-accent); outline-offset: 2px; }
+    .fura-cli-nav {
+      display: flex; flex-direction: column; position: sticky; top: 6rem;
+      max-height: calc(100dvh - 7rem);
+      border-right: 1px solid var(--cli-rule); padding-right: .9rem;
+    }
+    .fura-cli-label {
+      font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--gold, var(--cli-soft)); margin-bottom: 1rem;
+    }
+    .fura-cli-results {
+      overflow: auto; scrollbar-width: thin;
+      strong, span { display: block; font-size: 12px; margin: 1.35rem .4rem .3rem; }
+      span { margin-block: .6rem .1rem; color: var(--cli-soft); }
+      a {
+        display: block; font: 400 13px/1.4 var(--interface, system-ui);
+        padding: .55rem .5rem; border-radius: .4rem; color: var(--cli-soft);
+      }
+      a:is(:hover, :focus-visible, [aria-current]) {
+        background: var(--cli-active); color: var(--cli-accent); text-decoration: none;
+      }
+      a[aria-current] { font-weight: 650; }
+    }
+    .fura-cli-status:not(:empty) { margin-top: .5rem; font-size: 12px; }
+    .fura-cli-crumb { color: var(--cli-soft); font-size: 13px; font-weight: 600; }
+    .fura-cli-title {
+      margin: .9rem 0 .5rem; font: 700 clamp(1.8rem, 4.3cqi, 2.5rem)/1.2 var(--mono, monospace);
+      letter-spacing: -.055em; scroll-margin-top: 9rem;
+      a { color: inherit; font: inherit; }
+    }
+    .fura-cli-intro { font: 1.05rem/1.5 var(--interface, system-ui); color: var(--cli-soft); margin: 0 0 1.4rem; }
+    .fura-cli-presets {
+      display: flex; gap: .25rem; flex-wrap: wrap; margin-bottom: .7rem;
+      button { padding: .5rem .75rem; border-radius: .45rem; color: var(--cli-soft); }
+      button[aria-pressed="true"] { background: var(--cli-active); color: var(--cli-accent); }
+    }
+    .fura-cli-terminal {
+      border-radius: .75rem; overflow: hidden; background: #102e2a; color: #f5faf5;
+      font-size: 13px;
+    }
+    .fura-cli-bar, .fura-cli-heading {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem;
+    }
+    .fura-cli-bar {
+      padding: .5rem 1rem; border-bottom: 1px solid #ffffff25; color: #bdd8d1;
+      button { color: inherit; }
+      button:focus-visible { outline-color: currentColor; }
+      span:first-child { margin-right: auto; }
+    }
+    .fura-cli-line {
+      display: block; padding: 1.5rem; font: 1rem/1.7 var(--mono, monospace); white-space: pre-wrap;
+      span { color: #92e9cf; }
+      b { display: inline-block; max-width: 100%; color: #fcda91; font-weight: 400; }
+    }
+    .fura-cli-note { border-top: 1px solid #ffffff25; padding: .8rem 1rem; color: #d8e4de; }
+    .fura-cli-heading { margin: 1.35rem 0 .8rem; font-size: 1.3rem; letter-spacing: -.03em; }
+    .fura-cli-option {
+      padding: 1rem 0; border-top: 1px solid var(--cli-rule);
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      scroll-margin-top: 7rem;
+      &:target { box-shadow: -3px 0 var(--cli-accent); background: var(--cli-panel); padding-inline: .7rem; }
+      label { cursor: pointer; }
+      code { background: none; color: inherit; padding: 0; font: 600 14px/1.5 var(--mono, monospace); }
+      small { font-size: 12px; color: var(--cli-soft); margin-left: .75rem; }
+      a { padding: .45rem; }
+      input:not([type=checkbox]), select { flex: 0 0 38%; max-width: 38%; }
+    }
+    .fura-cli-help { display: block; margin-top: .25rem; color: var(--cli-soft); }
+    .fura-cli-details {
+      margin: 0; border: 0; border-top: 1px solid var(--cli-rule);
+      border-radius: 0; padding: .75rem 0; background: none;
+      summary { font-size: 14px; font-weight: 600; }
+    }
+    .fura-cli-help-command { color: var(--cli-soft); margin: 1rem 0; }
+    .fura-cli-editor > a { display: block; padding: .5rem 0; }
+  }
+
+  @container (max-width: 41rem) {
+    #page-root #page-content .docs-content .fura-cli {
+      grid-template-columns: minmax(0, 1fr); gap: 1.25rem;
+      .fura-cli-nav { position: static; max-height: none; border: none; padding: 0; }
+      .fura-cli-label { display: none; }
+      .fura-cli-results { max-height: 14rem; }
+      .fura-cli-nav:not(:focus-within) :is(.fura-cli-results, .fura-cli-status) { display: none; }
+      input[type=search], input:not([type=checkbox]), select { font-size: 16px; }
+      .fura-cli-presets button { font-size: 12px; padding-inline: .45rem; }
+      .fura-cli-line { font-size: 14px; padding: 1.1rem; }
+    }
+  }
+  @container (max-width: 29rem) {
+    #page-root #page-content .docs-content .fura-cli .fura-cli-option:not(:has(input[type=checkbox])) {
+      flex-direction: column; align-items: stretch; gap: .5rem;
+      input:not([type=checkbox]), select { flex: auto; max-width: none; }
+    }
+  }
+}
