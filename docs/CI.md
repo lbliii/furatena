@@ -593,12 +593,19 @@ rules. Network failures fail this check. Local export itself stays offline.
 ## Migrated readers
 
 Run `make ci-migrated-readers` with the development group and Playwright Chromium.
-The [matrix](../scripts/migrated_readers.py) reads a specific public commit of each of
-Chirp, Kida, Milo, Patitas, Pounce, Rosettes and Zoomies. It fetches Git
-objects into a temporary directory. For offline source access, set
-`FURA_LIBRARY_REPOS` to a directory containing local repositories named after the
-matrix keys, including `milo-cli`. The pinned Git objects must exist. Local edits
-and current branches are ignored.
+The [resolver](../scripts/reader_baselines.py) uses successful main-branch
+Pages pushes and manual deployments for Chirp, Kida, Milo, Patitas, Pounce,
+Rosettes and Zoomies. It reads each site's publisher files at the deployed
+commit. Current is the most recently deployed version for that library.
+Previous is the most recent deployment of a different version. A content
+redeploy updates the source revision without displacing the previous release.
+A new PyPI upload alone never advances a library.
+
+The [matrix](../scripts/migrated_readers.py) fetches these exact Git objects
+into a temporary directory. For offline source access, set `FURA_LIBRARY_REPOS`
+to a directory containing local repositories named after the matrix keys,
+including `milo-cli`. This uses the [reviewed pins](../config/reader-baselines.json)
+unless a manifest is supplied. Local edits and current branches are ignored.
 
 The [upgrade check](../scripts/reader_upgrade.py) verifies the consumer's
 `site/publisher.txt` digest and the PyPI wheel hash. It installs two isolated
@@ -609,18 +616,19 @@ routes fail the job. The archived fixture runs on the candidate only.
 
 The lane compares routes, canonical URLs, catalog and search membership,
 graph edges, HTML links and fragment targets across the full export. It checks
-Markdown and per-page text downloads. All versions allow removal of a
+Markdown and per-page text downloads. Only versions through 0.6.3 allow removal of a
 duplicate API title. Releases before 0.6.3 allow the new symbol browser and
-generated parameter, field and return details. For 0.6.3 those details
+generated parameter, field and return details. From 0.6.3 those details
 must survive the upgrade. Only 0.6.1 allows corrections to Python signatures
 and hidden special members. Old links to those members land at the public
 owner without exposing the hidden text.
 PDFs and the aggregate text corpus get path and nonempty checks only.
 
-The default snapshot uses the reviewed 0.6.3 site revisions. Run
-`FURA_READER_SNAPSHOT=previous make ci-migrated-readers` to compare the
-earlier sites, where Milo and Pounce use 0.6.2 with Chirp 0.15 and the
-other active fixtures use 0.6.1. Firefox CI checks both snapshots.
+Run `FURA_READER_SNAPSHOT=previous make ci-migrated-readers` for the prior
+version. Firefox CI checks both snapshots. To replay a run, download its
+`reader-baselines` artifact and set `FURA_READER_MANIFEST` to the extracted
+JSON file. This skips discovery. To replay the original historical comparisons
+use `FURA_READER_MANIFEST=config/reader-baselines-legacy.json` with either snapshot.
 Both builds must run the Milo console and Pounce response trace on their homepages
 and keep Plume Motion assets out of the reader.
 
@@ -633,8 +641,9 @@ old outline. All original heading targets remain required. Authored indexes
 keep the guide grid. Zoomies has no API index.
 
 The read-only [Firefox workflow](../.github/workflows/reader-upgrades.yml) runs
-on Linux for relevant pull requests including drafts, and for merge groups.
-It divides the pinned sites between jobs with `FURA_READER_SHARD`. Each artifact
+on Linux for relevant pull requests including drafts, merge groups, published
+releases, manual runs and daily to catch library rollouts. It resolves one
+manifest for the whole run and divides the pinned sites between jobs with `FURA_READER_SHARD`. Each artifact
 contains per-library JSON with source and publisher hashes plus paired Docs
 screenshots at 390px and 1440px. Inspect the changed measurements alongside the
 images. Screenshot differences alone do not determine pass or failure.
@@ -648,7 +657,16 @@ Chirp UI is deprecated, archived and excluded from releases. To reproduce
 its old configuration locally, run
 `FURA_INCLUDE_ARCHIVED_READERS=1 uv run python -m pytest scripts/migrated_readers.py -k chirp-ui`.
 
-Review the site presentation, publisher lock, source roots, feed flags and
-representative URLs together when refreshing a pin. Register new lock and
-released wheel hashes explicitly in `RELEASES`. Never refresh a baseline from
-the candidate. Add new migrated libraries to the pins and coverage test.
+### Maintaining the reviewed pins
+
+Online runs write only `build/reader-baselines.json`. Failed lookups, conflicting
+publisher files, changed reviewed wheel hashes and missing or yanked wheels
+fail the run. The only automatic lock change allowed is the Furatena version.
+For other dependency changes, review the new lock diff, publisher input, site
+and published wheel before recording the reviewed hashes in the seed. Add new
+migrated libraries to the resolver, manifests and coverage test.
+
+To compare the offline pins with live deployments, run
+`uv run python scripts/reader_baselines.py --check`. To refresh them explicitly,
+run `uv run python scripts/reader_baselines.py --write config/reader-baselines.json`
+and review the diff. Never derive the baseline from the candidate wheel.

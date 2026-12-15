@@ -16,30 +16,13 @@ from urllib.parse import unquote, urlsplit
 import pytest
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
+from scripts.reader_baselines import DEFAULT, Pin, load
 from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
 
-CURRENT = {
-    "chirp": "7ce22b9bf0160c2fff5d40ac962eaf943c02e7b6",
-    "kida": "573b5f2616b66166843edd49655c5282ae534796",
-    "milo-cli": "d1b6afb166e5c8931fe6ed0a374f9b7405c30b73",
-    "patitas": "4995a7d4a8da031f3aa1cabbf5ee87c906cf5f9d",
-    "pounce": "8062f8159ea037c331ac2eee3d8386ded228ace8",
-    "rosettes": "c231dda9ca3f336bb9c83167ffb13bd2cbe14fa7",
-    "zoomies": "5e06a917fc64f854889e2e7b3c3abeaf43aaea46",
-}
-
-PREVIOUS = {
-    "chirp": "4b0537b38ecb90d9f64bdc1bfc10607cdc4066fe",
-    "kida": "89a1fa2fdcca8c2d7769ca6a514e22e2b60084fa",
-    "milo-cli": "7fa74c9651da0090c9cca8abb2e51994df68280c",
-    "patitas": "28bfd000844d94c2adf7f719b92762064d6546cb",
-    "pounce": "384dd1fc474b075e2dd92f2574e5deaec13a8f07",
-    "rosettes": "6ca57050c9175604b5bcecdc1560b291a9dd89e2",
-    "zoomies": "dfa4986b93107bc27e12b53de91f230d5068ec4b",
-}
-
-SNAPSHOTS = {"current": CURRENT, "previous": PREVIOUS}
-PINS = SNAPSHOTS[os.environ.get("FURA_READER_SNAPSHOT", "current")]
+SNAPSHOTS = load(Path(os.environ.get("FURA_READER_MANIFEST", DEFAULT)))
+SNAPSHOT = os.environ.get("FURA_READER_SNAPSHOT", "current")
+SITES = SNAPSHOTS[SNAPSHOT]
+PINS = {name: pin.revision for name, pin in SITES.items()}
 
 # Archived consumers are available for explicit legacy checks only.
 ARCHIVED = {"chirp-ui": "4a619ed736ebe88580ab0ceb902ad57564ec56cc"}
@@ -48,7 +31,9 @@ if os.environ.get("FURA_INCLUDE_ARCHIVED_READERS") == "1":
 
 
 @pytest.fixture(scope="session")
-def installed(tmp_path_factory: pytest.TempPathFactory) -> Callable[[bytes | None], Publishers]:
+def installed(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Callable[[bytes | None, Pin | None], Publishers]:
     root = tmp_path_factory.mktemp("publisher")
     if source := os.environ.get("FURA_READER_WHEEL_DIR"):
         dist = Path(source).resolve()
@@ -56,12 +41,13 @@ def installed(tmp_path_factory: pytest.TempPathFactory) -> Callable[[bytes | Non
         dist = root
         subprocess.run(["uv", "build", "--wheel", "--no-sources", "--out-dir", root], check=True)
     (wheel,) = dist.glob("furatena-*.whl")
-    cache: dict[bytes | None, Publishers] = {}
+    cache: dict[tuple[bytes | None, str | None, str | None], Publishers] = {}
 
-    def environments(lock: bytes | None) -> Publishers:
-        if lock not in cache:
-            cache[lock] = install(root / str(len(cache)), lock, wheel)
-        return cache[lock]
+    def environments(lock: bytes | None, pin: Pin | None) -> Publishers:
+        key = (lock, pin.version if pin else None, pin.wheel_sha256 if pin else None)
+        if key not in cache:
+            cache[key] = install(root / str(len(cache)), lock, wheel, pin)
+        return cache[key]
 
     return environments
 
@@ -239,7 +225,7 @@ class Library:
 def library(
     request: pytest.FixtureRequest,
     tmp_path_factory: pytest.TempPathFactory,
-    installed: Callable[[bytes | None], Publishers],
+    installed: Callable[[bytes | None, Pin | None], Publishers],
 ) -> Library:
     name = str(request.param)
     root = tmp_path_factory.mktemp(name)
@@ -250,7 +236,9 @@ def library(
             stream = tar.extractfile("site/publisher.txt")
             assert stream is not None
             lock = stream.read()
-    publishers = installed(lock)
+        if digest(lock) != SITES[name].lock_sha256:
+            raise ValueError(f"{name}: site/publisher.txt does not match {PINS[name]}")
+    publishers = installed(lock, SITES.get(name))
     released = None
     if publishers.released:
         released = _export(name, root / "released", archive, publishers.released)
@@ -258,7 +246,11 @@ def library(
     report = Path(os.environ.get("FURA_READER_REPORT_DIR", root / "reports")) / name
     report.mkdir(parents=True, exist_ok=True)
     provenance = dict(
-        publishers.provenance, library=name, revision=PINS[name], source_sha256=digest(archive)
+        publishers.provenance,
+        snapshot=SNAPSHOT,
+        library=name,
+        revision=PINS[name],
+        source_sha256=digest(archive),
     )
     return Library(name, released, candidate, report, provenance)
 
