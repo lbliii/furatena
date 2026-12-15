@@ -31,6 +31,7 @@ _REQUIRED_JS = (
     "fura-static-search.js",
     "docs-enhance.js",
     "plume-motion.js",
+    "fura-scenes.js",
     "reference-cli.js",
     "reference-python.js",
 )

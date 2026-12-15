@@ -6,6 +6,13 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.5] — 2026-12-15
+
+### Added
+
+- Reader panels and search now share motion cues, and product covers can use interactive Plume timelines with offline visual checks. ([#821](https://github.com/lbliii/furatena/issues/821))
+
+
 ## [0.6.4] — 2026-12-15
 
 ### Added
