@@ -1,5 +1,7 @@
 # Furatena theming
 
+Start with the [Docs reader](#start-from-the-docs-reader), [select a variant](#select-a-color-variant) and [review your site](#review-a-site-before-upgrading). The [2027 design](THEME_CONTRACT_2027.md) also describes longer-term release goals.
+
 For visual controls, YAML kits, fonts and team locks, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
 
 Furatena separates **data** (catalog graph), **views** (how nodes render), and **theme** (look-and-feel). There is no build step for production — in dev, edits reload automatically (see below).
@@ -448,6 +450,127 @@ at `/docs-assets/release.json` under the site base path.
 - Reload tabs opened before this upgrade once to start checking. JavaScript-free
   layouts and custom shells without the shared runtime get versioned asset
   references on the next page load.
+
+## Start from the Docs reader
+
+The default reader uses the same article grid, title, breadcrumbs, actions,
+outline, navigation and back links as furatena.dev. The Vanilla skin supplies
+a grayscale palette. The official site adds its own colors, artwork, site
+navigation and marketing pages.
+
+```yaml
+presentation:
+  layout: docs
+  skin: vanilla
+```
+
+Use this combination for the full reader. The separate `layout: vanilla`
+is the minimal, script-free layout for sites that opt out of the Docs shell.
+
+### Select a color variant
+
+Keep geometry and fonts in the skin. A named variant only supplies colors.
+Save the following as `presentation/variants/orchard.json` relative to `docs.yaml`.
+
+```json
+{
+  "schema_version": 1,
+  "skin": "vanilla",
+  "colors": {
+    "light": { "canvas": "#ffffff", "ink": "#181818", "accent": "#385500" },
+    "dark": { "canvas": "#161616", "ink": "#f5f5f5", "accent": "#ccff38" }
+  }
+}
+```
+
+Select it in `docs.yaml`.
+
+```yaml
+presentation:
+  layout: docs
+  skin: vanilla
+  variant: orchard
+```
+
+The filename without the extension is the ID. Start with a lowercase letter and
+use lowercase letters, digits and single hyphens between words, up to 96 characters.
+A skin may provide `variants/<id>.json` under its own pack root. A duplicate
+between those locations fails validation. Match the selected skin exactly.
+The [closed schema](../src/furatena/catalog/schemas/reader-variant-v1.schema.json)
+accepts opaque six-digit sRGB hex pairs. Text and accent need 4.5 to 1 contrast
+against their background. The OLED variant uses dark ink and accent on black.
+The existing preset carries the colors without another browser request.
+
+The variant supplies the Docs palette after skin defaults. An approved Brand Kit
+with `inherit_theme: false` owns the final palette, including its dark background
+in OLED. A locked accent must agree with the variant. An inheriting kit keeps the
+variant. Local CSS can still override individual components. Verify the actual
+result with the site comparison below.
+
+### Review a site before upgrading
+
+Run these from a directory containing `docs.yaml`. Use `--app-root` before
+`theme` to select another root. A directory with `presentation-pack.json` keeps
+the existing pack-only behavior.
+
+```sh
+fura theme check
+fura theme inspect --json
+fura theme preview
+fura theme conformance
+fura theme conformance --check
+```
+
+The first two commands resolve the presentation without a browser. Inspection
+includes the [reader contract](../src/furatena/catalog/schemas/reader-contract.json)
+and the selected variant's effective colors and source. Install Playwright and
+its Chromium runtime in the publisher environment for site previews and conformance.
+
+Open `.fura-preview/index.html` for a side-by-side comparison. The conformance
+command writes the same review and `conformance.json` under `.fura-conformance`.
+Each report compares a synthetic guide in packaged Docs and the selected site
+on the same installed release. It captures the Actions menu at phone, tablet and
+desktop widths in system light, system dark and explicit OLED. It uses the site's
+templates, CSS and Brand Kit with site scripts and external requests disabled.
+Review screenshots for branded assets before sharing. The fixture omits the
+site's article corpus. Keep reports outside the pack directories.
+
+Unexpected geometry in Docs with Vanilla or no skin fails the review.
+An independent skin can change the grid and type scale. Both profiles check
+the title and its fragment, keyboard dismissal, horizontal overflow, menu
+bounds, surface and backlink colors. A missing browser or missing component
+is an error. Run `--check` with the same browser, platform and fonts to compare
+with an existing report without rewriting it. Every measurement and CSS digest must match.
+To account for antialiasing along rounded focus outlines, at most 64 pixels
+per screenshot can differ by up to 48 levels per channel. Modifying the saved
+evidence itself invalidates its digest.
+
+### Customize the reader structure
+
+Use the stable `data-fura-part` values `article-header`, `article-title`,
+`page-actions`, `page-actions-trigger`, `page-actions-menu` and `backlinks`.
+Target each hook directly. Wrapper depth and the order of siblings are internal.
+
+A custom skin can also set `--bg`, `--ink` and `--accent` on
+`body.fura-root[data-fura-presentation]`. Use `light-dark()` for each pair.
+The reader derives its borders, muted text and menu surface from that palette.
+Set `--paper` to change the Actions surface independently.
+
+For a different reading measure, set any of these CSS properties on the same
+element. A skin can change the grid without replacing the templates.
+
+| Property | Default |
+| --- | --- |
+| `--reader-width` | The smaller of 1160px and 86% of the page, or 90% at 1100px and below |
+| `--reader-gap` | 3vw bounded by 22px and 52px, or 18px below 64rem |
+| `--reader-sidebar` | 208px from 80rem, 230px from 64rem to 80rem, then a drawer |
+| `--reader-outline` | 176px from 80rem, then inline tools |
+
+The Docs catalog layout moves a matching leading Markdown heading into the
+article header and keeps its original fragment ID. When overriding the
+article body, use `{{ (catalog_body ?? (node | doc_body)) | boost_doc_links }}`
+to avoid repeating that heading. An override of the header itself can use
+`catalog_title_anchor` when present. Distinct headings stay in the body.
 
 ## Carry a brand into the reader
 

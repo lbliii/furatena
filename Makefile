@@ -25,6 +25,7 @@ CORE_COVERAGE_TESTS = \
 	tests/test_chirp_docs_link_and_inventory_contracts.py \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
+	tests/test_reader_review.py \
 	tests/test_api_execution_browser.py \
 	tests/test_author_sse_browser.py \
 	tests/test_installed_reader_browser.py \
@@ -367,6 +368,8 @@ ci-fast: format-check hygiene plume-check
 		tests/test_theme_lint.py \
 		tests/test_theme_pack.py \
 		tests/test_theme_preset.py \
+		tests/test_reader_contract.py \
+		tests/test_reader_upgrade.py \
 		tests/test_ty_diagnostic_ratchet.py \
 		tests/stewards
 
@@ -503,6 +506,10 @@ ci-pdf-proof:
 		--browser-matrix --site-root "$(PDF_PROOF_RESULTS)/site" \
 		--output "$(PDF_PROOF_RESULTS)/artifacts" \
 		--baseline config/pdf-proof-baseline.json
+
+.PHONY: ci-migrated-readers
+ci-migrated-readers:
+	$(UV_RUN) python -m pytest -v --tb=short scripts/migrated_readers.py
 
 ci-release:
 	$(FREE_THREADED) uv build --clear --no-sources

@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "profile": "docs",
+  "modes": [
+    "light",
+    "dark",
+    "oled"
+  ],
+  "hook": "data-fura-part",
+  "contrast": {
+    "ink/canvas": 4.5,
+    "accent/canvas": 4.5
+  },
+  "scope": "Docs reader",
+  "dimensions": "desktop",
+  "parts": {
+    "article-header": {
+      "status": "stable",
+      "children": [
+        "article-title"
+      ],
+      "roles": [
+        "ink",
+        "head"
+      ]
+    },
+    "page-actions": {
+      "status": "stable",
+      "children": [
+        "page-actions-trigger",
+        "page-actions-menu"
+      ],
+      "roles": [
+        "paper",
+        "ink",
+        "accent"
+      ],
+      "states": [
+        "closed",
+        "open"
+      ]
+    },
+    "backlinks": {
+      "status": "stable",
+      "children": [],
+      "roles": [
+        "accent"
+      ]
+    }
+  },
+  "roles": {
+    "--bg": {
+      "type": "color",
+      "field": "canvas",
+      "default": "light-dark(#ffffff, #161616)",
+      "owner": "variant",
+      "aliases": [
+        "--fura-bg"
+      ],
+      "status": "stable"
+    },
+    "--ink": {
+      "type": "color",
+      "field": "ink",
+      "default": "light-dark(#181818, #f5f5f5)",
+      "owner": "variant",
+      "aliases": [
+        "--fura-text"
+      ],
+      "status": "stable"
+    },
+    "--accent": {
+      "type": "color",
+      "field": "accent",
+      "default": "light-dark(#000000, #ffffff)",
+      "owner": "variant",
+      "aliases": [
+        "--fura-accent"
+      ],
+      "status": "stable"
+    },
+    "--paper": {
+      "type": "color",
+      "field": null,
+      "default": "var(--bg)",
+      "owner": "reader",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--card": {
+      "type": "color",
+      "field": null,
+      "default": "color-mix(in srgb, var(--bg), var(--ink) 3%)",
+      "owner": "reader",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--hair": {
+      "type": "color",
+      "field": null,
+      "default": "color-mix(in srgb, var(--bg), var(--ink) 22%)",
+      "owner": "reader",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--quiet": {
+      "type": "color",
+      "field": null,
+      "default": "color-mix(in srgb, var(--ink) 76%, var(--bg))",
+      "owner": "reader",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--selection": {
+      "type": "color",
+      "field": null,
+      "default": "color-mix(in srgb, var(--accent) 12%, var(--bg))",
+      "owner": "reader",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--interface": {
+      "type": "font",
+      "field": null,
+      "default": "var(--font-family-sans, system-ui, sans-serif)",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--book": {
+      "type": "font",
+      "field": null,
+      "default": "var(--interface)",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--head": {
+      "type": "font",
+      "field": null,
+      "default": "var(--interface)",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--mono": {
+      "type": "font",
+      "field": null,
+      "default": "ui-monospace, monospace",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--heading-weight": {
+      "type": "weight",
+      "field": null,
+      "default": "600",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--reader-width": {
+      "type": "length",
+      "field": null,
+      "default": "min(1160px,86%)",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--reader-gap": {
+      "type": "length",
+      "field": null,
+      "default": "clamp(22px,3vw,52px)",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--reader-sidebar": {
+      "type": "length",
+      "field": null,
+      "default": "208px",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    },
+    "--reader-outline": {
+      "type": "length",
+      "field": null,
+      "default": "176px",
+      "owner": "skin",
+      "aliases": [],
+      "status": "stable"
+    }
+  }
+}

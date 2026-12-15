@@ -276,9 +276,11 @@
     if (initializedReferences.has(content)) return;
     const commands = content.querySelector(':scope > h2#cli-commands-and-options');
     const python = content.hasAttribute('data-autodoc');
-    const module = python && content.querySelector(':scope > h1 code');
+    const layout = content.closest('.chirp-theme-docs-layout');
+    const title = layout?.querySelector('[data-fura-part="article-title"], .fura-hero__title');
     const endpoints = content.querySelector(':scope > ul.fura-endpoints');
-    const directory = endpoints || (python && !module && content.querySelector(':scope > #modules ~ ul'));
+    const directory = endpoints || (python && content.querySelector(':scope > #modules ~ ul'));
+    const module = python && !directory && (content.querySelector(':scope > h1 code') || title);
     if (!commands && !module && !directory) return;
     initializedReferences.add(content);
     // HTMX history restores serialized controls without their listeners.
@@ -300,10 +302,9 @@
 
     const entries = [];
     const prefix = module ? module.textContent + '.' : '';
-    const start = commands || module.parentElement;
+    const start = commands || (module === title ? null : module.parentElement);
+    const first = start ? start.nextElementSibling : content.firstElementChild;
     if (module) {
-      const layout = content.closest('.chirp-theme-docs-layout');
-      const title = layout?.querySelector('.fura-hero__title');
       if (title?.textContent.trim() === module.textContent) {
         // Break long module paths at dots without changing their copyable text.
         title.replaceChildren(...module.textContent.split('.').flatMap((part, index) =>
@@ -311,7 +312,7 @@
         ));
       }
       const summary = layout?.querySelector('.fura-hero__subtitle');
-      const intro = start.nextElementSibling;
+      const intro = first;
       if (summary && intro?.matches('p') && intro.textContent.trim() === summary.textContent.trim()) {
         intro.classList.add('fura-module-repeat');
       }
@@ -325,7 +326,7 @@
         }
       }
     }
-    for (let heading = start.nextElementSibling; heading; heading = heading.nextElementSibling) {
+    for (let heading = first; heading; heading = heading.nextElementSibling) {
       if (commands && heading.matches('h2')) break;
       if (!heading.matches(commands ? 'h3[id]' : 'h2[id],h3[id],h4[id]')) continue;
       const code = heading.querySelector(':scope > code');
@@ -379,11 +380,13 @@
         }
       }
     }
-    start.after(referenceFilter(
+    const filter = referenceFilter(
       commands ? 'Commands' : 'Python members',
       commands ? 'Find a command or flag' : 'Find a member',
       entries, false
-    ));
+    );
+    if (start) start.after(filter);
+    else content.prepend(filter);
   }
 
   register('reference', {
@@ -507,7 +510,8 @@
     const find = selector => panel.querySelector(selector);
     const {method, path, nodeId, operationId, playgroundUrl} = panel.dataset;
     const article = panel.closest('.fura-api-reference__operation');
-    const title = article?.querySelector('.fura-api-reference__source > h1');
+    const title = article?.querySelector('.fura-api-reference__source > h1') ||
+      article?.closest('.chirp-theme-docs-layout')?.querySelector('[data-fura-part="article-title"]');
     if (title?.querySelector('button')) {
       apiCopy(title.querySelector('button'), () => path);
     } else if (title && title.childElementCount === 0 && title.textContent === method + ' ' + path) {

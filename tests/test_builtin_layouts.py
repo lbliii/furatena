@@ -152,6 +152,13 @@ def test_site_without_templates_renders_every_layout_surface(tmp_path: Path) -> 
     assert '<form action="/search" method="get"' in vanilla_responses[1].text
     assert all("/docs-static/" not in response.text for response in vanilla_responses)
     assert all('data-chirp="htmx"' not in response.text for response in vanilla_responses)
+    for page in (docs_responses[1], docs_fragment):
+        assert page.text.count("<h1") == 1
+        assert (
+            '<h1 data-fura-part="article-title" class="fura-hero__title" id="document">Document</h1>'
+            in page.text
+        )
+        assert 'id="details"' in page.text
     for page in (vanilla_responses[1], vanilla_fragment):
         assert page.text.count("<h1") == 1
         assert '<h1 id="document">Document</h1>' in page.text
