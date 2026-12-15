@@ -119,13 +119,12 @@ class ViewRegistry:
             return slug_override
 
         view_kind = node.layout or "doc"
-        # Frozen nodes retain source metadata even when their layout is absent.
-        if (
-            view_kind == "doc"
-            and meta.get("source") == "autodoc"
-            and meta.get("source_provider") == "openapi"
-        ):
-            view_kind = "api_reference"
+        layout = self.reference_layout(node, catalog)
+        if view_kind in ("doc", "api_reference") and meta.get("reference_layout") == "article":
+            return self._views.get("doc") or "views/doc.html"
+        if view_kind in ("doc", "api_reference") and layout:
+            key = "api_reference" if layout == "api" else "doc"
+            return self._views.get(key) or self._views.get("default") or "views/doc.html"
         if view_kind == "doc" and catalog is not None and is_section_root(node):
             child_count = catalog.direct_child_count(node.slug, mount=node.mount)
             if child_count > 0:
@@ -134,6 +133,37 @@ class ViewRegistry:
                     return doc_list
 
         return self._views.get(view_kind) or self._views.get("default") or "views/doc.html"
+
+    @staticmethod
+    def reference_layout(node: DocNode, catalog: CatalogLike | None = None) -> str:
+        """Resolve page overrides, generated kinds, then the nearest section default."""
+        meta = node.meta
+        selected = meta.get("reference_layout")
+        if selected is None and meta.get("source") == "autodoc":
+            if meta.get("source_provider") == "openapi":
+                return "api"
+            if (
+                meta.get("element_type") in ("module", "index")
+                or node.source_path == "autodoc:python:index"
+                or node.source_path.endswith((".py", ".pyi"))
+            ):
+                return "python"
+        if selected is None and catalog is not None and node.layout == "doc":
+            slug = node.slug
+            while "/" in slug:
+                slug = slug.rsplit("/", 1)[0]
+                parent = catalog.get_by_slug(slug, mount=node.mount)
+                if not parent or parent.edition != node.edition or parent.lang != node.lang:
+                    continue
+                cascade = parent.meta.get("cascade")
+                if (
+                    is_section_root(parent)
+                    and isinstance(cascade, Mapping)
+                    and "reference_layout" in cascade
+                ):
+                    selected = cascade["reference_layout"]
+                    break
+        return selected if selected in ("api", "cli", "python") else ""
 
     def surface(self, view_template: str) -> Surface:
         """Return ``app`` or ``catalog`` surface for a resolved view template."""

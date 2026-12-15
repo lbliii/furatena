@@ -1,0 +1,247 @@
+/* The unenhanced Python article is also the print view. */
+@media screen {
+  #page-root [data-reference-layout="python"] {
+    --py-accent: var(--jade, var(--fura-accent, #006955));
+    --py-quiet: var(--quiet, var(--fura-text-muted, #496460));
+    --py-rule: var(--rule, var(--fura-border, #d6e0d9));
+    --py-fill: var(--selection, color-mix(in srgb, var(--py-accent) 9%, transparent));
+    --py-mono: var(--mono, ui-monospace, monospace);
+    overflow-wrap: anywhere;
+
+    .docs-content[data-autodoc] {
+      min-width: 0;
+      max-width: none;
+      container: python / inline-size;
+      &.fura-py-browser > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .fura-py-path {
+        grid-column: 1 / -1;
+        margin-top: .5rem;
+        font: 600 .78rem/1.5 var(--py-mono);
+      }
+      .fura-module-repeat { display: none; }
+      :is(code, td, th) { white-space: normal; overflow-wrap: anywhere; }
+      pre, pre code { white-space: pre-wrap; }
+      .fura-jump {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: .5rem;
+        padding: 0;
+        margin: 0 0 1rem;
+        border: 0;
+        background: transparent;
+        font: 400 .83rem/1.5 var(--interface, system-ui);
+        & > strong {
+          color: var(--gold, var(--py-accent));
+          font-size: .7rem;
+          letter-spacing: .1em;
+          text-transform: uppercase;
+        }
+        & > span {
+          grid-area: 1 / 2;
+          color: var(--py-quiet);
+          padding: 0;
+          font-size: .76rem;
+        }
+        input {
+          grid-column: 1 / -1;
+          padding: .68rem;
+          margin: 0;
+          background: var(--bg, var(--fura-bg-subtle));
+          border: 1px solid var(--py-rule);
+          border-radius: .45rem;
+          width: 100%;
+          min-width: 0;
+          color: inherit;
+          font-size: 1rem;
+        }
+        & > div {
+          display: block;
+          grid-column: 1 / -1;
+          max-height: min(28vh, 12rem);
+          overflow: auto;
+          scrollbar-width: thin;
+        }
+        a {
+          display: flex;
+          align-items: baseline;
+          gap: .55rem;
+          padding: .55rem .45rem;
+          font: 400 .8rem/1.5 var(--py-mono);
+          text-decoration: none;
+          color: var(--py-quiet);
+          background: transparent;
+          border-radius: .4rem;
+        }
+        a:is(:hover, :focus-visible, [aria-current]) {
+          color: var(--py-accent);
+          background: var(--py-fill);
+        }
+        a[aria-current] { font-weight: 650; }
+      }
+      a[data-kind]::before {
+        color: var(--py-accent);
+        font-weight: 650;
+        font-size: .73rem;
+        flex: none;
+        content: '·';
+      }
+      a[data-kind="function"]::before { content: 'ƒ'; }
+      a[data-kind="class"]::before { content: 'C'; }
+      a[data-kind="method"]::before { content: 'm'; }
+      .fura-directory {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+        column-gap: 1.5rem;
+        padding: 0;
+        list-style: none;
+        li[hidden] { display: none; }
+        a[data-kind]::before { margin-right: .55rem; }
+        a small {
+          display: block;
+          font-size: .76rem;
+          color: var(--py-quiet);
+        }
+      }
+    }
+
+    .fura-py-rail {
+      min-width: 0;
+      align-self: start;
+      margin-bottom: 1rem;
+      & > a { color: var(--py-accent); font-size: .83rem; }
+    }
+    .fura-py-member {
+      display: none;
+      scroll-margin-top: 7rem;
+      min-width: 0;
+      container: symbol / inline-size;
+      &.is-current { display: grid; align-items: start; gap: 1.5rem; }
+    }
+    .fura-py-body, .fura-py-usage { min-width: 0; }
+    .fura-py-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .6rem;
+      margin: 0 0 .6rem;
+      font: 600 .8rem/1.5 var(--interface, system-ui);
+      color: var(--py-accent);
+      span { padding: .22rem .5rem; background: var(--py-fill); border-radius: .35rem; }
+    }
+    #page-content .fura-py-body [data-python-member] {
+      margin: 0 0 .75rem;
+      padding: 0;
+      border: none;
+      font: 650 clamp(1.35rem, 5.6cqi, 1.9rem)/1.24 var(--py-mono);
+      letter-spacing: -.045em;
+      code { background: transparent; padding: 0; font: inherit; color: inherit; }
+      .fura-py-prefix { display: none; }
+    }
+    .fura-py-signature {
+      border-radius: .6rem;
+      margin-block: 1rem;
+      a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+    }
+    .fura-py-label, .fura-py-body p:has(.fura-py-return) strong {
+      display: block;
+      margin: 1.5rem 0 .8rem;
+      color: var(--ink, var(--fura-text));
+      font: 650 1.12rem/1.3 var(--interface, system-ui);
+      letter-spacing: -.025em;
+    }
+    #page-content .fura-py-usage {
+      .fura-py-label { margin-top: 0; }
+      .rosettes {
+        background: #102e2a;
+        color: #f5faf5;
+        border-radius: .75rem;
+        overflow: hidden;
+      }
+      .rosettes :is(.code-block-wrapper, .code-header-inline, pre, code, button) {
+        color: inherit;
+        background: transparent;
+        box-shadow: none;
+        border: none;
+      }
+      .rosettes .code-header-inline {
+        border-bottom: 1px solid #ffffff25;
+        color: #bdd8d1;
+      }
+      .code-header-inline::before { content: 'Python'; margin-right: auto; }
+      .rosettes pre code span { color: inherit; }
+      .rosettes pre code :is(.syntax-keyword, .syntax-control, .syntax-declaration, .syntax-import) { color: #92e9cf; }
+      .rosettes pre code .syntax-string { color: #fcda91; }
+    }
+    .fura-py-return a, table.fura-py-fields a { text-decoration: underline; text-underline-offset: .2em; }
+    .fura-py-return { font: .92rem/1.55 var(--py-mono); }
+    table.fura-py-fields {
+      display: block;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      border: none;
+      background: transparent;
+      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      tbody { display: block; }
+      tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .35rem .85rem;
+        padding: .82rem 0;
+        border-top: 1px solid var(--py-rule);
+        background: transparent;
+      }
+      td {
+        display: block;
+        border: none;
+        min-width: 0;
+        padding: 0;
+        color: var(--py-quiet);
+        font: .82rem/1.5 var(--py-mono);
+      }
+      code { font-size: .88rem; font-weight: 600; }
+      td[data-default] { margin-left: auto; }
+      td[data-default]:not([data-default="required"], [data-default="—"], [data-default="variadic"])::before {
+        content: '= ';
+      }
+    }
+  }
+
+  @container python (min-width: 43rem) {
+    #page-root [data-reference-layout="python"] .fura-py-rail {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      position: sticky;
+      top: 5.5rem;
+      padding-right: 1rem;
+      border-right: 1px solid var(--py-rule);
+      .fura-jump > div { max-height: max(6rem, calc(100dvh - 19rem)); }
+      .fura-jump input { font-size: .83rem; }
+    }
+  }
+
+  /* Grid tracks are based on the article's available width after site navigation. */
+  [data-reference-layout="python"] .chirp-theme-docs-layout__article {
+    container: library / inline-size;
+  }
+  @container library (min-width: 43rem) {
+    #page-root [data-reference-layout="python"] .fura-py-browser {
+      display: grid;
+      grid-template-columns: clamp(13rem, 23%, 16.5rem) minmax(0, 1fr);
+      column-gap: clamp(1.5rem, 3cqi, 2.5rem);
+      align-items: start;
+      & > :not(.fura-py-rail) { grid-column: 2; }
+    }
+  }
+  @container python (min-width: 61rem) {
+    #page-root [data-reference-layout="python"] .fura-py-member:has(.fura-py-usage) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, .98fr);
+    }
+  }
+}
+@media print {
+  .fura-py-rail, .fura-py-meta, [data-python-result] { display: none; }
+}

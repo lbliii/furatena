@@ -1454,7 +1454,7 @@ class DocCatalog:
         catalog.channels = infer_release_channels(catalog.content_root)
         catalog._frozen_pages_dir = pages_dir
         catalog._frozen_shard_dir = frozen_dir
-        catalog._frozen_docs_tree, explicit_docs, dates = read_document_scope(frozen_dir)
+        catalog._frozen_docs_tree, explicit_docs, dates, layouts = read_document_scope(frozen_dir)
         catalog._frozen_edges = cast(
             list[EdgeRecord], [edge for edge in raw.get("edges", []) if isinstance(edge, dict)]
         )
@@ -1580,6 +1580,11 @@ class DocCatalog:
                 value = page.get(key)
                 if isinstance(value, dict):
                     meta[key] = value
+            layout = layouts.get(str(page.get("node_id")), {})
+            if "page" in layout:
+                meta["reference_layout"] = layout["page"]
+            if "section" in layout:
+                meta["cascade"] = {"reference_layout": layout["section"]}
             if day := dates.get(str(page.get("node_id"))):
                 meta["date"] = day
             if page.get("node_id") in explicit_docs:

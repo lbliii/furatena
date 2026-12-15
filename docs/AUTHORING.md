@@ -8,6 +8,16 @@ and the remote-exposure policy are defined in
 Template and rendered-content trust boundaries are inventoried in
 [SAFE_HTML_BOUNDARIES.md](SAFE_HTML_BOUNDARIES.md).
 
+## Reference sections and request examples
+
+The docs presentation selects a reader for each generated reference. Use
+[`reference_layout` in section or page front matter](../content/furatena/docs/authoring/markdown.md#reference-layouts)
+to change the reading layout. The CLI builder composes a shell command locally.
+The Python reader links to generated symbol anchors. The OpenAPI reader and
+[guide snippets](../content/furatena/docs/authoring/directives.md#embed-an-api-request)
+use the same operation and playground policy. Markdown and text downloads keep
+the authored examples. Refresh frozen and static outputs after upgrading.
+
 ## Python API pages
 
 The Python autodoc settings in `config/autodoc.yaml` apply to every part of a

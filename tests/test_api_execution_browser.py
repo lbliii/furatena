@@ -193,3 +193,113 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                 )
         finally:
             await browser.close()
+
+
+@pytest.mark.asyncio
+async def test_edited_request_drops_previous_results_and_late_replies(tmp_path: Path) -> None:
+    import asyncio
+
+    from playwright.async_api import Route
+
+    async with async_playwright() as playwright:
+        try:
+            browser = await playwright.chromium.launch()
+        except PlaywrightError as exc:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"Chromium unavailable: {exc}")
+        try:
+            with _reader(tmp_path, embedded=True) as (origin, endpoint):
+                page = await browser.new_page(viewport={"width": 1440, "height": 900})
+                page.set_default_timeout(10000)
+                waiting, release = asyncio.Event(), asyncio.Event()
+                body = {
+                    "query": "installation",
+                    "count": 1,
+                    "results": [{"title": "Start", "node_id": "docs:start", "rank": 1}],
+                }
+
+                async def gateway(route: Route) -> None:
+                    request = route.request.post_data_json
+                    assert isinstance(request, dict)
+                    if request["action"] == "describe":
+                        await route.fulfill(
+                            json={
+                                "demo": True,
+                                "live": True,
+                                "live_base_url": "https://live.example.org",
+                                "demo_base_url": "https://demo.example.org",
+                                "query": ["q"],
+                                "required_query": ["q"],
+                                "query_defaults": {"q": "installation"},
+                            }
+                        )
+                        return
+                    assert request["mode"] == "demo"
+                    query = request["query"]["q"]
+                    if query.startswith("delayed"):
+                        waiting.set()
+                        await release.wait()
+                    if query.endswith("error"):
+                        await route.fulfill(status=400, json={"error": "Invalid search"})
+                    else:
+                        await route.fulfill(json={"status": 200, "body": body})
+
+                await page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+                await page.route(endpoint, gateway)
+                await page.goto(origin + OPERATION)
+                panel = page.locator("#api-runtime")
+                await panel.get_by_role("radio", name="Try API").check()
+                query = panel.locator("[data-query-field=q] input")
+                snippet = panel.locator("[data-snippet]")
+                await expect(snippet).to_contain_text("curl")
+                await expect(snippet).to_contain_text("/widgets?q=installation")
+                run = panel.get_by_role("button", name="Send request")
+                await run.click()
+                response = panel.locator("[data-response]")
+                await expect(response).to_contain_text("docs:start")
+                assert "rank" not in await response.inner_text()
+                await panel.get_by_role("button", name="Copy ID").click()
+                await expect(panel.locator("[data-api-copy=id]")).to_have_text("Copied")
+                assert await page.evaluate("navigator.clipboard.readText()") == "docs:start"
+                await panel.get_by_role("button", name="Full JSON").click()
+                assert json.loads(await response.inner_text()) == body
+                await panel.get_by_role("button", name="Python").click()
+                await expect(snippet).to_contain_text("import requests")
+                await expect(response).to_be_visible()
+                await query.fill("a & b")
+                await expect(snippet).to_contain_text("q=a+%26+b")
+                await expect(response).to_be_empty()
+                await expect(panel.locator("[data-response-status]")).to_be_empty()
+                await expect(panel.locator("[data-api-copy=id]")).to_be_hidden()
+
+                status = panel.locator("[data-status]")
+                await query.fill("error")
+                await run.click()
+                await expect(status).to_have_text("Invalid search")
+                for value in ("delayed success", "delayed error"):
+                    waiting.clear()
+                    release.clear()
+                    await query.fill(value)
+                    await expect(status).to_be_empty()
+                    await run.click()
+                    await asyncio.wait_for(waiting.wait(), timeout=5)
+                    await query.fill("new request")
+                    release.set()
+                    await expect(run).to_be_enabled()
+                    await expect(status).to_be_empty()
+                    await expect(response).to_be_empty()
+                await panel.get_by_role("button", name="JavaScript").click()
+                await expect(snippet).to_contain_text("await fetch")
+                await run.click()
+                await expect(response).to_be_visible()
+                await panel.get_by_role("radio", name="Live").check()
+                await expect(query).to_be_empty()
+                await expect(response).to_be_empty()
+                await panel.locator("[data-token] input").fill("sample-reader-token")
+                await expect(snippet).not_to_contain_text("sample-reader-token")
+                await panel.get_by_role("radio", name="Local preview").check()
+                await expect(response).to_be_empty()
+                await expect(snippet).not_to_contain_text("q=")
+        finally:
+            await browser.close()

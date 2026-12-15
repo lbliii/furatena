@@ -3,7 +3,26 @@
 
 <article class="prose chirp-theme-docs-layout__article">
   <div class="docs-content chirp-theme-docs-layout__content"{% if (node.meta.source ?? "") == "autodoc" %} data-autodoc="{{ node.meta.element_type ?? '' }}"{% end %}>
+    {% if playground_parts is defined and playground_parts %}
+    {% for part in playground_parts %}
+    {% if part.endpoint %}
+    {% let request_node = part.endpoint %}
+    {% let operation = request_node.meta.api_operation %}
+    {% let try_it = request_node.meta.api_try_it ?? none %}
+    {% let embed_id = part.panel_id %}
+    {% let embed_query = part.query %}
+    <details class="fura-api-embed">
+      <summary><span class="fura-verb" data-method="{{ operation.method }}">{{ operation.method }}</span><code>{{ operation.path }}</code><span>Try this request</span></summary>
+      {% include "partials/api_request.html" %}
+      {{ doc_link(request_node.url ~ "#api-runtime", "Open in the API explorer →") }}
+    </details>
+    {% else %}
+    {{ part.html | boost_doc_links }}
+    {% end %}
+    {% end %}
+    {% else %}
     {{ node | doc_body | boost_doc_links }}
+    {% end %}
   </div>
 
   {% if backlinks %}

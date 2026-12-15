@@ -55,6 +55,9 @@ def write_reader_css(path: Path, base: str) -> Path:
             base,
             (css / "syntax.css").read_text("utf-8"),
             (css / "reader-shell.css").read_text("utf-8"),
+            (css / "reference-api.css").read_text("utf-8"),
+            (css / "reference-cli.css").read_text("utf-8"),
+            (css / "reference-python.css").read_text("utf-8"),
         )
     )
     if not path.is_file() or path.read_text(encoding="utf-8") != content:

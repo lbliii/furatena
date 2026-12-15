@@ -34,13 +34,20 @@ def _portable_default(value: object) -> object:
 
 def _action_record(action: argparse.Action) -> dict[str, object]:
     label = ", ".join(action.option_strings) if action.option_strings else action.dest
+    value_type = getattr(action.type, "__name__", "")
+    if not value_type or value_type.startswith("_"):
+        value_type = "bool" if action.nargs == 0 else "str"
+    default = _portable_default(action.default)
+    # The parser reads AWS_REGION from the machine generating the reference.
+    if default == argparse.SUPPRESS or label == "--s3-region":
+        default = None
     return {
         "label": label,
         "required": bool(action.required),
-        "default": _portable_default(action.default),
+        "default": default,
         "choices": list(action.choices) if action.choices is not None else [],
         "nargs": action.nargs,
-        "type": getattr(action.type, "__name__", str(action.type or "")),
+        "type": value_type,
         "help": action.help or "",
     }
 
@@ -58,7 +65,9 @@ def cli_reference_records() -> tuple[dict[str, object], ...]:
         options = [
             _action_record(action)
             for action in current._actions
-            if not isinstance(action, argparse._SubParsersAction) and action.dest != "help"
+            if not isinstance(action, argparse._SubParsersAction)
+            and action.dest != "help"
+            and action.help != argparse.SUPPRESS
         ]
         records.append(
             {
@@ -182,6 +191,7 @@ def render_docs_reference() -> str:
         "lang: en",
         "type: doc",
         "category: reference",
+        "reference_layout: cli",
         "---",
         "",
         "# Generated CLI and configuration reference",
@@ -199,20 +209,23 @@ def render_docs_reference() -> str:
             [
                 f"### `{record['command']}`",
                 "",
-                str(record["description"] or "Command parser contract."),
+                str(record["description"] or record["help"]),
                 "",
                 "| Argument or option | Required | Default | Choices | Type | Purpose |",
                 "|---|---:|---|---|---|---|",
             ]
         )
         for option in record["options"]:
+            default = option["default"]
+            if option["label"] == "--s3-region":
+                default = "AWS_REGION or us-east-1"
             lines.append(
                 "| "
                 + " | ".join(
                     (
                         _display(option["label"]),
                         "yes" if option["required"] else "no",
-                        _display(option["default"]),
+                        _display(default),
                         _display(option["choices"]),
                         _display(option["type"]),
                         str(option["help"] or "—").replace("|", "\\|").replace("\n", " "),
