@@ -11,7 +11,7 @@ own runtime. Never install another router or intercept history for a transition.
 | --- | --- | --- |
 | Focus, pointer, selected result | Paint the selection immediately, ease the color in 100 ms | Reader CSS |
 | Search or reader sheet | Lift the new surface into place over 180 ms, release it on dismissal | Reader CSS |
-| Open a document or replace its article | Settle the new article over 200 ms, leave the surrounding navigation still | Reader CSS |
+| Open a document or replace its article | Fade in the new article in place over 200 ms, leave the surrounding navigation still | Reader CSS |
 | Change an example | Animate only the changed parts, in reading order | Plume Motion |
 | Pause, scrub or change direction | Start at the current position of the same clock | Scene |
 | Reduce motion, hide tab or leave page | Stop playback and show the requested state | Plume Motion |
@@ -97,14 +97,16 @@ publisher input and regenerate the matching lock. The original public 0.6.3
 wheel predates these additions.
 
 ```sh
-python -m furatena.catalog.theme_audit "$PAGES" --base-path /kida
-python -m furatena.catalog.theme_audit "$GALLERY" --base-path /plume --start docs/get-started/
+python -m furatena.catalog.theme_audit "$PAGES" --base-path /kida --expect-scene fura-fit
+python -m furatena.catalog.theme_audit "$GALLERY" --base-path /plume --start docs/get-started/ --expect-scene plume-review
 ```
 
 A literal `data-fura-cue` on the exported homepage opts the site into the
 scene checks. Mark the controls that change or replay the scene. A custom
 clock must expose those controls inside its timeline root and leave its
-initial state settled. Pages without the marker run the reader checks alone.
+initial state settled. Pass `--expect-scene NAME` on every deployment with a signature scene.
+This fails if the timeline or its cue markers disappear or a duplicate mounts.
+Without the option or marker the checker runs only the reader checks.
 Keep site-specific tests for domain behavior such as chunk arrival times and
 printed output.
 

@@ -798,6 +798,12 @@
 }
 
 /* The surrounding shell stays still while its article or top layer changes. */
+/* Translating a long article changes browser scroll targets while it settles.
+   Fade in place so focus and pointer destinations stay stable. */
+@keyframes fura-read {
+  from { opacity: .72; }
+  to { opacity: 1; }
+}
 @keyframes fura-arrive {
   from { opacity: .68; translate: 0 var(--fura-motion-lift, 5px); }
   to { opacity: 1; translate: none; }
@@ -811,7 +817,7 @@
   }
   .fura-root:not([data-plume-motion="none"]) {
     & [data-reader-article] > article.prose {
-      animation: fura-arrive var(--fura-motion-read) var(--fura-motion-settle);
+      animation: fura-read var(--fura-motion-read) var(--fura-motion-settle);
     }
     & [data-reader-tools] button, & #search-modal .search-modal__result-link,
     & [data-reader-article] :is(a, summary) {

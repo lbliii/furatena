@@ -1034,20 +1034,23 @@ def test_reader_motion_respects_preference_changes(page: Page) -> None:
     from furatena.catalog._scene_audit import _reader_motion
 
     page.add_init_script("""
-        window.articleMoved = false;
+        window.articleFaded = false;
         document.addEventListener("animationstart", event => {
-            if (event.animationName === "fura-arrive" &&
-                event.target.matches("[data-reader-article] > article")) window.articleMoved = true;
+            if (event.animationName === "fura-read" &&
+                event.target.matches("[data-reader-article] > article")) window.articleFaded = true;
         });
     """)
     page.emulate_media(reduced_motion="no-preference")
     _visit(page, "docs/get-started/")
-    page.wait_for_function("window.articleMoved", timeout=3000)
+    page.wait_for_function("window.articleFaded", timeout=3000)
+    assert page.locator("[data-reader-article] > article").evaluate(
+        "el => getComputedStyle(el).translate === 'none' && getComputedStyle(el).transform === 'none'"
+    )
     _reader_motion(page)
     page.reload()
-    assert not page.evaluate("window.articleMoved")
+    assert not page.evaluate("window.articleFaded")
     assert page.locator("[data-reader-article] > article").evaluate(
-        "el => getComputedStyle(el).animationName !== 'fura-arrive'"
+        "el => getComputedStyle(el).animationName !== 'fura-read'"
     )
 
 
@@ -1067,7 +1070,9 @@ def test_cover_motion_replacement_and_visual_sensitivity(page: Page) -> None:
     """)
     for script in ("plume-motion.js", "fura-scenes.js", "fura-scenes.js"):
         page.add_script_tag(path=BROWSER_ASSETS / "js" / script)
-    _scenes(page, 751)
+    with pytest.raises(ValueError, match="Expected one fura-press"):
+        _scenes(page, 751, expected="fura-press")
+    _scenes(page, 751, expected="fura-fold")
     page.emulate_media(reduced_motion="no-preference")
     page.evaluate("""() => {
         const el = document.querySelector("main");

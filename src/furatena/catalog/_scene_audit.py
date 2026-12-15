@@ -48,7 +48,8 @@ def _exercise(scene: Locator, seed: int) -> None:
         if before.size != after.size:
             raise ValueError(f"{name} changed layout during playback. Reserve its scene bounds.")
         difference = ImageChops.difference(before, after)
-        if max(channel[1] for channel in difference.getextrema()) < 12:
+        # Ignore isolated antialiasing noise such as a single changed pixel.
+        if max(sum(channel.histogram()[12:]) for channel in difference.split()) < 16:
             raise ValueError(f"No painted change on {name}. Check its track targets and frames.")
 
     # A clock can render every frame correctly even with a disconnected trigger.
@@ -155,8 +156,14 @@ def _reader_motion(page: Page) -> None:
     page.keyboard.press("Escape")
 
 
-def _scenes(page: Page, seed: int) -> None:
+def _scenes(page: Page, seed: int, *, expected: str | None = None) -> None:
     scenes = page.locator("[data-plume-timeline]:has([data-fura-cue])")
+    if expected:
+        names = scenes.evaluate_all("els => els.map(el => el.dataset.plumeTimeline)")
+        if names.count(expected) != 1:
+            raise ValueError(
+                f"Expected one {expected} scene on the cover, found {names}. Check the timeline and cue markers."
+            )
     if not scenes.count():
         raise ValueError("No interactive timeline mounted. Check the cover and its runtime.")
     for scene in scenes.all():

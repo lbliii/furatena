@@ -205,7 +205,7 @@ def _search(page: Page, root: Path, prefix: str) -> None:
     expect(dialog).to_be_hidden()
 
 
-def audit(root: Path, prefix: str, start: str = "") -> None:
+def audit(root: Path, prefix: str, start: str = "", *, expect_scene: str | None = None) -> None:
     """Exercise the staged site at its deployment prefix, starting at a relative route."""
     from playwright.sync_api import sync_playwright
 
@@ -255,10 +255,10 @@ def audit(root: Path, prefix: str, start: str = "") -> None:
                 if not start:
                     page.goto(base + "docs/get-started/")
                 _reader(page)
-                if interactive:
+                if interactive or expect_scene:
                     _reader_motion(page)
                     page.goto(base)
-                    _scenes(page, width * 2 + int(theme == "dark"))
+                    _scenes(page, width * 2 + int(theme == "dark"), expected=expect_scene)
                 if errors:
                     raise ExceptionGroup(
                         "Browser scripts failed while exercising the exported theme controls.",
@@ -274,5 +274,6 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--base-path", required=True)
     parser.add_argument("--start", default="")
+    parser.add_argument("--expect-scene", help="Require this interactive timeline on the cover.")
     args = parser.parse_args()
-    audit(args.root, args.base_path, args.start)
+    audit(args.root, args.base_path, args.start, expect_scene=args.expect_scene)
