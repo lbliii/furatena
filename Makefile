@@ -268,6 +268,7 @@ ci-fast: format-check hygiene plume-check
 		src/furatena/catalog/sources/git.py \
 		src/furatena/catalog/sources/types.py \
 		src/furatena/catalog/author_store.py \
+		src/furatena/catalog/authoring.py \
 		src/furatena/catalog/lifecycle.py \
 		src/furatena/catalog/models.py \
 		src/furatena/cli/authoring.py \

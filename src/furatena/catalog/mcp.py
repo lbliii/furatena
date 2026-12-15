@@ -26,6 +26,15 @@ from furatena.catalog.access import (
     evaluate_author_access,
 )
 from furatena.catalog.audit_store import AuditStore, InMemoryAuditStore
+from furatena.catalog.authoring import (
+    AuthorOperationResult,
+    author_apply_edit,
+    author_new,
+    author_read_source,
+    author_status,
+    author_transition,
+    author_validate,
+)
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.check import check_catalog
 from furatena.catalog.content_ir_diff import (
@@ -69,15 +78,6 @@ from furatena.catalog.semantic import _search_response, hybrid_search, retrieve_
 from furatena.catalog.standards import INDEX as STANDARDS_INDEX
 from furatena.catalog.standards import bounded_guidance, mcp_guidance
 from furatena.catalog.structure_index import build_structure_index
-from furatena.cli.authoring import (
-    AuthorOperationResult,
-    author_apply_edit,
-    author_new,
-    author_read_source,
-    author_status,
-    author_transition,
-    author_validate,
-)
 
 MCP_PROTOCOL_VERSION = "2025-06-18"
 SERVER_NAME = "furatena-catalog"

@@ -41,6 +41,12 @@ from furatena.catalog.author_review import (
     stale_preview_document,
     unconfigured_review_receipt,
 )
+from furatena.catalog.authoring import (
+    author_new,
+    author_read_source,
+    author_save_source,
+    author_transition,
+)
 from furatena.catalog.build_identity import deployed_build_identity
 from furatena.catalog.catalog_shards import catalog_shard_path, is_safe_mount_id
 from furatena.catalog.channel_manifest import channel_manifest
@@ -116,12 +122,6 @@ from furatena.catalog.sitemap import sitemap_xml
 from furatena.catalog.structure_index import build_structure_index
 from furatena.catalog.vendor_paths import HTMX4_STABLE_VERSION
 from furatena.catalog.version_artifacts import versions_for_mount, versions_manifest
-from furatena.cli.authoring import (
-    author_new,
-    author_read_source,
-    author_save_source,
-    author_transition,
-)
 
 _CATALOG_QUERY_FILTERS = frozenset(
     {

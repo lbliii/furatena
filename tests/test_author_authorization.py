@@ -12,17 +12,17 @@ import pytest
 from chirp.testing import TestClient
 
 from furatena.catalog.access import AccessRole, AccessSubject
-from furatena.catalog.docs_app import DocsApp
-from furatena.catalog.mcp import FuraMCPServer, MCPAccessPolicy
-from furatena.catalog.registry import load_mounts
-from furatena.catalog.runtime import ServeConfig, ServeMode
-from furatena.cli.authoring import (
+from furatena.catalog.authoring import (
     author_apply_edit,
     author_new,
     author_read_source,
     author_save_source,
     author_transition,
 )
+from furatena.catalog.docs_app import DocsApp
+from furatena.catalog.mcp import FuraMCPServer, MCPAccessPolicy
+from furatena.catalog.registry import load_mounts
+from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.cli.main import main
 
 _EXPECTED = {

@@ -144,6 +144,7 @@ def test_makefile_keeps_ty_audit_ratchet_and_first_wave_in_fast_ci() -> None:
     assert "tests/test_ty_diagnostic_ratchet.py" in makefile
     for path in (
         "src/furatena/catalog/author_store.py",
+        "src/furatena/catalog/authoring.py",
         "src/furatena/catalog/lifecycle.py",
         "src/furatena/catalog/models.py",
         "src/furatena/cli/authoring.py",
