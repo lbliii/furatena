@@ -133,8 +133,29 @@
     });
   });
 
+  // Native radios and CSS select the visible answer, including without scripts.
+  // Replay just the verdict and evidence. The question and focus stay put.
   function enhance() {
     bindGilded();
+    if (docs.retrievalMotion || !window.PlumeMotion?.choreograph ||
+        !document.querySelector('[data-plume-timeline="retrieval"]')) return;
+    window.PlumeMotion.choreograph('retrieval', {
+      duration: 240,
+      tracks: [
+        {target: 'verdict', end: .72, easing: 'ease-out',
+          frames: [{opacity: .55, transform: 'translateY(3px)'}, {opacity: 1, transform: 'none'}]},
+        {target: 'answer', at: .2, frames: [{opacity: .55}, {opacity: 1}]}
+      ],
+      setup({root, clock, signal}) {
+        clock.seek(1);
+        root.addEventListener('change', event => {
+          if (!event.target.matches('input[name="run"], input[name="question"]')) return;
+          clock.seek(0);
+          clock.play();
+        }, {signal});
+      }
+    });
+    docs.retrievalMotion = true;
   }
 
   docs.enhance.register('showcase', { enhance });
