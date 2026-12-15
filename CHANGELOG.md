@@ -6,6 +6,17 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.3] — 2026-12-15
+
+### Added
+
+- Use `fura export --audience reader` to build a separate snapshot for authenticated hosting with consistent access checks across HTML, Markdown, search, catalog and agent files. Conflicting visibility declarations now use the most restrictive role on all surfaces. ([#151](https://github.com/lbliii/furatena/issues/151))
+
+### Fixed
+
+- Covers can fill the viewport without exposing the shell background. Quick search follows the site palette, reports empty results once, and keeps keyboard focus visible. Site publishers can check screenshots, contrast, search and reader controls before deployment. ([#816](https://github.com/lbliii/furatena/issues/816))
+
+
 ## [0.6.2] — 2026-12-15
 
 ### Added
