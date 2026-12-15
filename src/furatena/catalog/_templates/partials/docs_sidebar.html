@@ -13,13 +13,13 @@
 {% end %}
 {% end %}
 
-{% def docs_nav_node(item, depth=0) %}
+{% def docs_nav_node(item, depth=0, label=none) %}
 {% let children = item.children ?? () %}
 {% let has_children = children | length > 0 %}
 {% let is_active = item.active ?? false %}
 {% let is_open = item.open ?? false %}
 {% let is_branch_active = is_active or is_open %}
-{% let item_title = item.title ?? 'Untitled' %}
+{% let item_title = label ?? item.title ?? 'Untitled' %}
 {% let item_href = item.href ?? '' %}
 {% let item_kind = nav_item_kind(item_title, item_href) %}
 
@@ -101,7 +101,10 @@
 {% end %}
 
 {% call sidebar(cls='chirp-theme-docs-nav', aria_label='Documentation sections') %}
+  {% let sections = catalog_rail_items ?? () %}
+  {% let current = (sections | selectattr("active") | first) if fura_reader() and sections | length > 3 else none %}
   {% for item in nav_items ?? () %}
-  {{ docs_nav_node(item, 0) }}
+  {% let overview = current and item.children and item.href and current.href == item.href %}
+  {{ docs_nav_node(item, 0, "Overview" if overview else none) }}
   {% endfor %}
 {% end %}

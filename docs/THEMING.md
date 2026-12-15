@@ -280,9 +280,12 @@ Code fences and code-tabs panels are wrapped server-side via `directives/code_bl
 
 The Furatena site uses a centered reading column, a section tree and a page outline.
 On smaller screens, **Browse** opens the tree and **On this page** opens the outline.
-On desktop the current tree stays expanded above the other section names.
-The Sections button also lists the major sections. Type there to find a page in the current
-tree, including collapsed branches. Use catalog search to find pages across spaces.
+When the catalog has multiple sections, select the sidebar card or **Sections** to
+open **All sections**. The card names the current section above its tree. **Overview**
+returns to the section landing page. On standalone pages the card shows the site name.
+Type to filter sections and pages in the current tree, including collapsed branches.
+Use the arrow keys to move between matches, Enter to follow a link and Escape to
+close the panel. Use catalog search to find pages across spaces.
 
 **Focus mode** hides navigation until you choose **Show navigation**. **Page formats**
 loads Markdown on demand and offers browser printing. **Backlinks** uses the

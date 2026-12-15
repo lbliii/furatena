@@ -60,10 +60,31 @@
       {% if search_enabled ?? true %}
       <button type="button" class="nav-search-trigger">{{ docs_icon("magnifying-glass", 16) }} Search <kbd>⌘ K</kbd></button>
       {% end %}
+      {% let sections = catalog_rail_items ?? () %}
+      {# The catalog rail also contains Home and Search. #}
+      {% if sections | length > 3 %}
+      {% let current = sections | selectattr("active") | first %}
+      <div class="docs-section-card">
+        <button type="button" popovertarget="reader-sections"
+                aria-label="Switch section, {{ current?.title ?? 'Documentation' }}">
+          {% let branch = (nav_items ?? ()) | first %}
+          {% if current and not branch?.children %}
+          {# A standalone page has no section tree. Keep the site identity. #}
+          {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
+          <strong>{{ site_name }}</strong>
+          {% else %}
+          <span>{{ site_name }}{% if current %} · Documentation{% end %}</span>
+          <strong>{{ current?.title ?? 'Documentation' }}</strong>
+          {% end %}
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4-4 4 4m-8 4 4 4 4-4"/></svg>
+        </button>
+      </div>
+      {% else %}
       <div>
         {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
         <strong>{{ site_name }}</strong>
       </div>
+      {% end %}
     </div>
     {% end %}
     {% include "partials/locale_switcher.html" %}

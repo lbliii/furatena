@@ -1100,6 +1100,73 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+@pytest.mark.browser_responsive
+async def test_section_card_and_mobile_journey_labels() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/")
+            for width in (400, 320):
+                await page.set_viewport_size({"width": width, "height": 871})
+                await page.evaluate("document.fonts.ready")
+                labels = (
+                    page.get_by_role("table")
+                    .filter(has_text="Journey")
+                    .locator("tr > :first-child")
+                )
+                await expect(labels).to_have_count(6)
+                assert await labels.evaluate_all("""cells => cells.every(cell => {
+                    const range = document.createRange();
+                    range.selectNodeContents(cell.querySelector("a") || cell);
+                    return range.getClientRects().length === 1;
+                })""")
+                assert await page.evaluate("document.documentElement.scrollWidth") <= width
+
+            card = page.locator(".docs-section-card button")
+            sheet = page.locator("#reader-sections")
+            drawer = page.get_by_role("button", name="Toggle navigation sidebar")
+            for width in (1024, 400):
+                await page.set_viewport_size({"width": width, "height": 871})
+                await page.goto(ORIGIN + "/docs/get-started/")
+                if width == 400:
+                    await drawer.click()
+                await expect(card).to_have_accessible_name("Switch section, Adopt")
+                await expect(
+                    page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary")
+                ).to_be_hidden()
+                await expect(
+                    page.locator("#docs-sidebar .fura-sidebar__section-title").first
+                ).to_have_text("Overview")
+                await card.press("Enter")
+                await expect(sheet.locator("a[aria-current]")).to_have_text("Adopt")
+                await page.keyboard.press("Escape")
+                await expect(card).to_be_focused()
+                await card.click()
+                await sheet.get_by_role("searchbox").fill("Author")
+                await page.keyboard.press("ArrowDown")
+                await expect(sheet.get_by_role("link", name="Author", exact=True)).to_be_focused()
+                await page.keyboard.press("Enter")
+                await expect(page).to_have_url(ORIGIN + "/docs/authoring/")
+                await expect(sheet).to_be_hidden()
+                if width == 400:
+                    await expect(card).to_be_hidden()
+                    await drawer.click()
+                await expect(card).to_have_accessible_name("Switch section, Author")
+                await expect(card.locator("strong")).to_have_text("Author")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 async def test_docs_tablet_navigation_leaves_room_for_the_article() -> None:
     docs = DocsApp.from_paths(
         REPO / "app" / "docs.yaml",

@@ -1346,6 +1346,15 @@
       if (!matches) results.textContent = 'No matches here. Search the catalog for other pages.';
     }
     field.addEventListener('input', filter);
+    sheet.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      var links = Array.from(sheet.querySelectorAll('a:not([hidden])'));
+      if (!links.length) return;
+      event.preventDefault();
+      var index = links.indexOf(event.target);
+      if (event.key === 'ArrowUp' && index < 0) index = 0;
+      links[(index + (event.key === 'ArrowUp' ? -1 : 1) + links.length) % links.length].focus();
+    });
     field.autofocus = true;
     sheet.addEventListener('beforetoggle', function (event) {
       if (event.newState === 'open') {

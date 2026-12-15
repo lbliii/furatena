@@ -136,7 +136,7 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
     #page-content .docs-content { max-width: none; }
   }
   #page-root [data-reference-layout]:has(.fura-api-links) #docs-sidebar {
-    .docs-field-guide { display: none; }
+    .docs-field-guide:not(:has(.docs-section-card)), .docs-field-guide .nav-search-trigger { display: none; }
     .fura-api-links { border-top: 0; padding-top: 0; }
   }
 }

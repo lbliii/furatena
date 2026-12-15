@@ -832,10 +832,6 @@
     height: 1px;
     overflow: hidden;
   }
-  /* Keep the generated heading, description and fragments. The contract
-     below already lists metadata, and the hero contains the summary. */
-  .fura-api-reference__source > h1:first-child + p,
-  .fura-api-reference__source > h1:first-child + p + ul { display: none; }
   .docs-content .fura-contract > div {
     display: grid;
     grid-template-columns: minmax(7rem, 30%) minmax(0,1fr);
