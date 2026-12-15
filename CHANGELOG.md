@@ -6,6 +6,25 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.4] — 2026-12-15
+
+### Added
+
+- Operators can issue, rotate, expire and revoke individual reader keys while preserving access for other readers of the same protected snapshot. ([#151](https://github.com/lbliii/furatena/issues/151))
+
+### Changed
+
+- Docs sites can select validated color variants, inspect the reader contract and compare the shared guide against their presentation before upgrading. Upgrade checks compare migrated sites with their pinned publisher in Firefox. Older API links to hidden special members now lead to the public module or class. ([#812](https://github.com/lbliii/furatena/issues/812))
+
+### Fixed
+
+- Docs now shares the article layout, headings, navigation and page actions used on furatena.dev, with neutral Vanilla colors and consistent links and menus in light and dark modes. ([#804](https://github.com/lbliii/furatena/issues/804))
+
+### Security
+
+- Operators can serve a protected export with native reader sign-in, expiring and revocable browser sessions, and a separate read-only agent key. ([#151](https://github.com/lbliii/furatena/issues/151))
+
+
 ## [0.6.3] — 2026-12-15
 
 ### Added
