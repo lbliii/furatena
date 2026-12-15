@@ -102,8 +102,8 @@ def _rules(css: str) -> tuple[tuple[str, ...], ...]:
                     result.append(("font", family.casefold(), weight, *_urls(face.get("src", []))))
             elif rule.type == "qualified-rule":
                 selector = tinycss2.serialize(rule.prelude).strip().replace("'", '"')
-                # Lagoon's reader and showcase share a screen palette scoped to the shell.
-                reader = selector == ".fura-root:has(.gilded, .lagoon-bar)"
+                # The site's reader and showcase share a screen palette scoped to the shell.
+                reader = selector == ".fura-root:has(.gilded, .docs-bar)"
                 if not reader and not any(
                     re.fullmatch(r'(?:html|:root)?(?:\[data-theme="?light"?\])?|body', s.strip())
                     for s in selector.split(",")

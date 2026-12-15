@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Furatena · Ridge">
+<path fill="#f8d57a" d="M1 45 11 22 14 27 21 7 29 22 26 27 21 17 15 36 11.6 31 6.8 43 25.5 51 32 59Z"/>
+<path fill="#fff2b4" d="M21 7 29 22 26 27 21 17Z"/>
+<path fill="#d9a657" d="M1 45 6.8 43 25.5 51 32 59Z"/>
+<path d="M22 45 13 41 15 37 17 39 21.8 26 24.5 31" fill="none" stroke="#f8d57a" stroke-width="2.15" stroke-linejoin="miter"/>
+<g transform="translate(64 0) scale(-1 1)">
+<path fill="#f8d57a" d="M1 45 11 22 14 27 21 7 29 22 26 27 21 17 15 36 11.6 31 6.8 43 25.5 51 32 59Z"/>
+<path fill="#fff2b4" d="M21 7 29 22 26 27 21 17Z"/>
+<path fill="#d9a657" d="M1 45 6.8 43 25.5 51 32 59Z"/>
+<path d="M22 45 13 41 15 37 17 39 21.8 26 24.5 31" fill="none" stroke="#f8d57a" stroke-width="2.15" stroke-linejoin="miter"/>
+</g>
+<path fill="#5ce8b6" d="M32 24 43 38 32 52 21 38Z"/>
+<path fill="#bcffe1" d="M32 24V38H21Z"/>
+<path fill="#0fb08a" d="M43 38 32 52V38Z"/>
+<path fill="#60e9ba" d="M32 24 43 38H32Z"/>
+<circle cx="32" cy="12" r="3.45" fill="#fff1b3"/>
+</svg>

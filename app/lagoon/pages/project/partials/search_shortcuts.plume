@@ -2,7 +2,7 @@
 title = "Official Search Shortcuts"
 
 @layout
-        <div class="lagoon-shortcuts" data-search-shortcuts>
+        <div class="docs-shortcuts" data-search-shortcuts>
           <a href="/docs/get-started/installation/"><small>Docs</small><strong>Installation</strong><span>Set up Furatena in a local checkout.</span></a>
           <a href="/docs/get-started/quickstart/"><small>Docs</small><strong>Quickstart</strong><span>Run a site and preview your first edit.</span></a>
           <a href="/docs/operations/check-and-lint/"><small>Docs</small><strong>Check and lint</strong><span>Catch broken links and missing assets.</span></a>
