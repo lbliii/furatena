@@ -36,14 +36,20 @@
   }
   #page-root:has([data-reader-bar]) .code-header-inline .code-language {font:600 10.5px/1.3 var(--mono);letter-spacing:.08em}
   #page-root:has([data-reader-bar]) .code-header-inline .code-copy-button {
-    margin-left:auto; opacity:1; display:inline-flex; align-items:center; gap:6px; width:auto; min-height:28px;
-    font:inherit;
+    margin-inline-start:auto; display:inline-flex; align-items:center; justify-content:center;
+    gap:6px; min-height:32px; width:5.75rem; padding:0 6px; pointer-events:auto;
+    color:var(--quiet); font:550 12px/1.3 var(--interface); border-radius:5px;
+    opacity:1; backdrop-filter:none; transform:none;
+    transition:color 120ms ease, background-color 120ms ease;
+    & svg {width:15px;height:15px;flex:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+    & span {display:inline;color:inherit;font:inherit}
+    &:is(:hover,:focus-visible,.copied) {background:var(--selection);color:var(--accent)}
+    &:active {background:color-mix(in srgb,var(--accent) 20%,var(--bg))}
+    &:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+    &.copy-failed {color:var(--ink);background:var(--selection)}
+    @media (pointer:coarse) {min-height:44px}
+    @media (prefers-reduced-motion:reduce) {transition:none}
   }
-  #page-root:has([data-reader-bar]) .code-copy-button svg {width:14px;height:14px}
-  #page-root:has([data-reader-bar]) .code-copy-button span {display:inline;color:inherit;font:inherit}
-  #page-root:has([data-reader-bar]) .code-copy-button::after {content:none}
-
-  #page-root:has([data-reader-bar]) .code-copy-button:hover {color:var(--jade)}
   #page-root:has([data-reader-bar]) :is(.code-block-wrapper pre,pre.chirp-theme-develop__sample) {
     margin:0; padding:13px 15px; border:none; display:block; overflow:auto; width:100%; max-width:100%;
     border-radius:0; background:none; box-shadow:none; font:13px/1.62 var(--mono);
@@ -618,24 +624,6 @@
       }
       .docs-tools [popovertarget="reader-sections"] { justify-content: flex-start; padding-inline-start: 0; }
       .docs-explore { border-inline-start: 1px solid var(--hair); padding-inline-start: 6px; }
-    }
-    :is(.docs-tools,.docs-explore) [data-reader-hint] {
-      &:not([aria-pressed="true"]) { position: relative; }
-      &::after {
-        content: attr(aria-label);
-        position: absolute;
-        z-index: 2;
-        inset-block-start: 100%;
-        padding: 4px 8px;
-        border-radius: 4px;
-        background: var(--ink);
-        color: var(--bg);
-        white-space: nowrap;
-        font: 13px/1.5 var(--interface);
-      }
-      &:is(:first-child, strong + button)::after { inset-inline-start: 0; }
-      &:last-child::after { inset-inline-end: 0; }
-      &[aria-pressed="true"]::after { inset-block: auto 100%; inset-inline-end: 0; }
     }
   }
 }

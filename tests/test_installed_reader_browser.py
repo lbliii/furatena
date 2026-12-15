@@ -269,3 +269,67 @@ def test_docs_reader_survives_skin_changes(page: Page) -> None:
             el.parentElement.querySelector('.chirp-theme-doc-catalog__secondary').getBoundingClientRect().bottom - 1""")
         assert not sections.locator(".fura-filter-rail__mark").first.is_visible()
         assert sections.locator(".fura-filter-rail__label:visible").count() > 0
+
+
+@pytest.mark.parametrize("page", ["default", "custom"], indirect=True)
+def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
+    hint = page.locator("[data-reader-tooltip]")
+    guide = page.locator("[data-reader-guide]")
+    tools = guide.locator("[data-reader-tools] :is(a,button):visible")
+    for width, height in ((1440, 900), (1280, 430), (1024, 780), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        assert tools.count() == 6
+        for tool in tools.all():
+            tool.scroll_into_view_if_needed()
+            metrics = "g => [g.clientWidth,g.scrollWidth,g.clientHeight,g.scrollHeight]"
+            before = guide.evaluate(metrics)
+            tool.hover()
+            assert hint.inner_text() == tool.get_attribute("aria-label")
+            assert hint.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                return !el.closest('[data-reader-guide]') && r.left >= 0 && r.top >= 0 &&
+                    r.right <= document.documentElement.clientWidth && r.bottom <= innerHeight;
+            }""")
+            assert guide.evaluate(metrics) == before
+            page.keyboard.press("Escape")
+            assert not hint.count()
+            page.mouse.move(0, 0)
+    focus = guide.locator("[data-reader-focus]")
+    focus.click()
+    page.mouse.move(0, 0)
+    focus.hover()
+    assert hint.inner_text() == "Show navigation"
+    focus.click()
+    assert not hint.count()
+
+
+def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) -> None:
+    block = page.locator(".docs-content .code-block-wrapper:visible").first
+    button = block.locator("[data-fura-copy-code]")
+    button.scroll_into_view_if_needed()
+    page.evaluate("""() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable:true, value:{writeText: async () => { throw Error('denied') }}
+        });
+        document.execCommand = () => false;
+    }""")
+    geometry = """el => [el.querySelector('button'),el.querySelector('pre')].map(node => {
+        const r = node.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+    })"""
+    initial = block.evaluate(geometry)
+    button.click()
+    page.wait_for_selector(".code-copy-button.copy-failed")
+    assert button.inner_text() == "Retry"
+    assert "Copy failed" in block.get_by_role("status").inner_text()
+    assert block.evaluate(geometry) == initial
+    page.evaluate("navigator.clipboard.writeText = async text => { window.copied = text }")
+    button.click()
+    page.wait_for_selector(".code-copy-button.copied")
+    assert button.inner_text() == "Copied"
+    assert block.get_by_role("status").inner_text() == "Code copied"
+    assert block.evaluate(geometry) == initial
+    assert page.evaluate("window.copied") == block.locator("pre code").text_content()
+    page.wait_for_function("() => !document.querySelector('.code-copy-button.copied')")
+    assert button.inner_text() == "Copy"
+    assert block.evaluate(geometry) == initial

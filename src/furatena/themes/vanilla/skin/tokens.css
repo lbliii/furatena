@@ -4,6 +4,9 @@
     --bg: light-dark(#fafbfc, #14181d);
     --ink: light-dark(#17212d, #edf2f7);
     --accent: light-dark(#075f68, #74ddd6);
+    --fura-bg: var(--bg);
+    --fura-text: var(--ink);
+    --fura-accent: var(--accent);
     --interface: system-ui, sans-serif;
     --book: var(--interface);
     --head: var(--interface);

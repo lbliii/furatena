@@ -66,8 +66,11 @@
       area.style.left = '-9999px';
       document.body.appendChild(area);
       area.select();
-      document.execCommand('copy');
-      document.body.removeChild(area);
+      try {
+        if (!document.execCommand('copy')) throw new Error('Clipboard unavailable');
+      } finally {
+        area.remove();
+      }
     });
 
   var COPY_ICON =
@@ -78,7 +81,7 @@
 
   var COPIED_ICON =
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
-    '<polyline points="20 6 9 17 4 12"></polyline></svg><span>Copied!</span>';
+    '<polyline points="20 6 9 17 4 12"></polyline></svg><span>Copied</span>';
 
   register('body-surface', {
     enhance: function () {
@@ -193,6 +196,32 @@
     });
   }
 
+  // Keep feedback local to each block, including rapid repeat copies.
+  var resetCopy = new WeakMap();
+  function copyFeedback(button, success) {
+    var header = button.parentElement;
+    var status = header.querySelector('[role="status"]');
+    if (!status) {
+      status = document.createElement('span');
+      status.setAttribute('role', 'status');
+      status.className = 'fura-copy-status';
+      header.append(status);
+    }
+    button.classList.toggle('copied', success);
+    button.classList.toggle('copy-failed', !success);
+    button.innerHTML = success ? COPIED_ICON : COPY_ICON;
+    if (!success) button.querySelector('span').textContent = 'Retry';
+    button.setAttribute('aria-label', success ? 'Code copied!' : 'Retry copying code');
+    status.textContent = success ? 'Code copied' : 'Copy failed. Retry or select the code manually.';
+    resetCopy.set(button, window.setTimeout(function () {
+      button.classList.remove('copied', 'copy-failed');
+      button.setAttribute('aria-label', 'Copy');
+      button.innerHTML = COPY_ICON;
+      status.textContent = '';
+      resetCopy.delete(button);
+    }, 2000));
+  }
+
   register('code-copy', {
     enhance: function (root) {
       enhancePlainCode(root);
@@ -204,20 +233,19 @@
         event.preventDefault();
         var wrapper = button.closest('.code-block-wrapper');
         var code = wrapper && wrapper.querySelector('pre code');
-        if (!code) return;
+        if (!code || button.hasAttribute('aria-busy')) return;
+        window.clearTimeout(resetCopy.get(button));
+        button.setAttribute('aria-busy', 'true');
+        var success = false;
         try {
           await copyToClipboard(code.textContent || '');
-          button.classList.add('copied');
-          button.setAttribute('aria-label', 'Code copied!');
-          button.innerHTML = COPIED_ICON;
+          success = true;
         } catch (_err) {
-          button.setAttribute('aria-label', 'Failed to copy');
+          // Clipboard access can be denied even on secure origins.
+        } finally {
+          button.removeAttribute('aria-busy');
         }
-        window.setTimeout(function () {
-          button.classList.remove('copied');
-          button.setAttribute('aria-label', 'Copy');
-          button.innerHTML = COPY_ICON;
-        }, 2000);
+        if (button.isConnected) copyFeedback(button, success);
       });
     },
   });
@@ -468,28 +496,48 @@
 
   // Keep native titles until enhancement. Use the live accessible name for
   // the visual hint too, including the focus mode toggle's changing action.
+  // Place the visual label outside the scrollable outline. The button already
+  // carries the same accessible name, so the label is silent to screen readers.
+  var readerHint;
   function hideReaderHint() {
-    var current = document.querySelector('[data-reader-hint]');
-    if (current) current.removeAttribute('data-reader-hint');
+    if (!readerHint) return;
+    readerHint.remove();
+    readerHint = null;
   }
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') hideReaderHint();
   });
+  document.addEventListener('scroll', hideReaderHint, true);
+  window.addEventListener('resize', hideReaderHint);
 
   function readerHints(guide) {
     guide.querySelectorAll('[data-reader-tools] [title]').forEach(function (tool) {
+      if (!tool.hasAttribute('aria-label')) return;
       tool.removeAttribute('title');
       function show(event) {
         if (event.pointerType === 'touch' || (event.type === 'focus' && !tool.matches(':focus-visible'))) return;
         hideReaderHint();
-        tool.setAttribute('data-reader-hint', '');
+        var hint = document.createElement('span');
+        hint.setAttribute('data-reader-tooltip', '');
+        hint.setAttribute('aria-hidden', 'true');
+        hint.textContent = tool.getAttribute('aria-label');
+        document.body.append(hint);
+        readerHint = hint;
+        var rect = tool.getBoundingClientRect();
+        var size = hint.getBoundingClientRect();
+        var edge = 8;
+        var right = document.documentElement.clientWidth - size.width - edge;
+        var left = rect.left + (rect.width - size.width) / 2;
+        var above = rect.top - size.height - edge;
+        var below = rect.bottom + edge;
+        var preferAbove = tool.closest('[data-reader-explore]') || below + size.height + edge > innerHeight;
+        hint.style.left = Math.round(Math.max(edge, Math.min(left, right))) + 'px';
+        hint.style.top = Math.round(preferAbove && above >= edge ? above : below) + 'px';
       }
       tool.addEventListener('pointerenter', show);
       tool.addEventListener('focus', show);
-      ['pointerleave', 'blur', 'click'].forEach(function (type) {
-        tool.addEventListener(type, function () {
-          tool.removeAttribute('data-reader-hint');
-        });
+      ['pointerleave', 'blur', 'click', 'pointercancel'].forEach(function (type) {
+        tool.addEventListener(type, hideReaderHint);
       });
     });
   }
@@ -561,7 +609,7 @@
     }, { once: true });
   }
 
-  register('reader', { enhance: enhanceReader });
+  register('reader', { enhance: enhanceReader, cleanup: hideReaderHint });
 
   register('toc', {
     enhance: function (root) {

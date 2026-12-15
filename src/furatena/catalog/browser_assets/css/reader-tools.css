@@ -41,3 +41,22 @@
   display: none;
 }
 @media print { .fura-guide { display: none; } }
+
+/* One fixed label for both toolbars, outside the outline's scroll area. */
+[data-reader-tooltip] {
+  position:fixed;
+  inset:0 auto auto 0;
+  z-index:2147483647;
+  pointer-events:none;
+  box-sizing:border-box;
+  max-width:calc(100vw - 16px);
+  overflow-wrap:anywhere;
+  background:var(--ink, CanvasText);
+  color:var(--bg, Canvas);
+  border:1px solid transparent;
+  border-radius:5px;
+  padding:5px 9px;
+  font:500 12px/1.4 var(--interface, system-ui, sans-serif);
+  box-shadow:0 2px 8px rgb(0 0 0 / 12%);
+}
+@media print { [data-reader-tooltip] {display:none} }

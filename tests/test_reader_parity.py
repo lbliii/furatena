@@ -378,20 +378,20 @@ def test_reader_palette_and_sibling_navigation(page: Page, scheme: str) -> None:
     sections = page.get_by_role("button", name="All sections", exact=True)
     assert sections.locator("span").is_hidden()
     assert sections.get_attribute("title") is None
-    hint = "el => getComputedStyle(el, '::after').content"
-    assert sections.evaluate(hint) == "none"
+    hint = page.locator("[data-reader-tooltip]")
+    assert not hint.count()
     sections.hover()
-    assert sections.evaluate(hint) == '"All sections"'
+    assert hint.inner_text() == "All sections"
     page.keyboard.press("Escape")
-    assert sections.evaluate(hint) == "none"
+    assert not hint.count()
     page.mouse.move(0, 0)
     sections.focus()
     page.keyboard.press("Tab")
     page.keyboard.press("Shift+Tab")
-    assert sections.evaluate(hint) == '"All sections"'
+    assert hint.inner_text() == "All sections"
     page.keyboard.press("Enter")
     assert page.locator("#reader-sections").is_visible()
-    assert sections.evaluate(hint) == "none"
+    assert not hint.count()
     page.keyboard.press("Escape")
     page.locator(sibling).click()
     page.wait_for_function("location.pathname === '/manual/docs/stack/'", timeout=5000)

@@ -285,6 +285,9 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         "public/llms-full.txt",
         "public/channels.json",
         "public/docs-assets/manifest.json",
+        "public/docs-theme/tokens/tokens.css",
+        "public/docs-theme/local/styles.css",
+        "public/docs-theme/local/directives.css",
         "public/docs-theme/local/js/docs-enhance.js",
         "public/docs-theme/local/js/fura-static-search.js",
         "public/docs-theme/local/js/catalog-explorer.js",
@@ -295,8 +298,13 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         raise RuntimeError(f"packaged workflow did not generate required outputs: {missing}")
     if not list((app_root / "public" / "docs-assets").glob("theme.*.css")):
         raise RuntimeError("packaged workflow did not generate the hashed theme stylesheet")
-    if not list((app_root / "public" / "docs-theme" / "fonts").glob("*.woff2")):
-        raise RuntimeError("packaged workflow did not copy theme fonts")
+    assets = app_root / "public/docs-theme"
+    if any(assets.rglob("*.woff2")) or (assets / "local/skin").exists():
+        raise RuntimeError("Vanilla exported unexpected site artwork or fonts")
+    guide = (app_root / "public/docs/get-started/index.html").read_text()
+    for marker in ('data-fura-theme-use="vanilla"', "data-reader-guide", "data-reader-tools"):
+        if marker not in guide:
+            raise RuntimeError(f"Missing {marker} on the exported starter guide")
 
     vendor = repo_root / "src" / "furatena" / "catalog" / "vendor"
     for name in _smoke_vendor_files():

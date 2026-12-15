@@ -285,9 +285,7 @@ def _themed_site(root: Path) -> DocsApp:
     return DocsApp(
         replace(
             config,
-            presentation=replace(
-                config.presentation, skin="vanilla", trusted_capabilities=frozenset({"scripts"})
-            ),
+            presentation=replace(config.presentation, skin="vanilla"),
             theme=theme,
         ),
         repo_root=root,
@@ -299,11 +297,33 @@ def _themed_site(root: Path) -> DocsApp:
 def test_selected_skin_and_customer_assets_drive_live_and_incremental_cards(tmp_path: Path) -> None:
     docs = _themed_site(tmp_path)
     style = docs.render_context.card_theme
-    assert style.background == (251, 250, 243)
-    assert style.accent == (0, 98, 79)
+    assert style.background == (250, 251, 252)
+    assert style.text == (23, 33, 45)
+    assert style.accent == (7, 95, 104)
     assert not style.logo
+    assert style.display == style.sans
+
+    # Fonts are opt-in site assets. Exercise their resolution independently of Vanilla.
+    import shutil
+
     from fontTools.ttLib import TTFont
 
+    assets = Path(__file__).parents[1] / "app/theme/site"
+    root = docs.config.theme_dir
+    (root / "skin").mkdir(parents=True)
+    (root / "styles.css").write_text('@import url("skin/fonts.css");')
+    shutil.copyfile(assets / "skin/fonts.css", root / "skin/fonts.css")
+    shutil.copytree(assets / "assets/fonts", root / "assets/fonts")
+    overrides = replace(
+        docs.config.theme.overrides, styles="theme/styles.css", fonts="theme/assets/fonts"
+    )
+    docs = DocsApp(
+        replace(docs.config, theme=replace(docs.config.theme, overrides=overrides)),
+        repo_root=tmp_path,
+        serve=docs.serve,
+        autodoc=False,
+    )
+    style = docs.render_context.card_theme
     for data, family in ((style.display, "Outfit"), (style.sans, "Inter")):
         with TTFont(io.BytesIO(data)) as face:
             assert family in (face["name"].getDebugName(1) or "")
