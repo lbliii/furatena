@@ -451,7 +451,10 @@ When a cover paints its own header, background and footer, add
 <a class="skip-link" href="#page-content">Skip to main content</a>
 <div data-fura-full-bleed>
   <header>Example</header>
-  <div id="page-content">{{ node.title }}</div>
+  <div id="page-content">
+    <h1>{{ node.title }}</h1>
+    <section class="docs-content">{{ node | doc_body | boost_doc_links }}</section>
+  </div>
 </div>
 {% end %}
 ```
@@ -464,6 +467,13 @@ Search opens outside the page root. Put the pack’s paired surface and text
 colors on the body so the dialog can inherit them. Set `--bg`, `--card`,
 `--ink`, `--quiet`, `--accent`, `--selection` and `--hair` together.
 Check keyboard focus, selected results and links on both light and dark surfaces.
+
+Use `.docs-content` around the rendered Markdown on product pages and covers.
+Keep custom demos outside it. Docs supplies the language label, copy button,
+horizontal scrolling and syntax colors even when the cover owns its navigation.
+Use `--reader-code-bg` and `--reader-code-text` for a custom code palette.
+Keep both in sync with the selected appearance. Put decorative borders on the
+outer example and scope demo-specific `pre` and button rules to the demo.
 
 ### Check an exported theme
 
@@ -483,6 +493,8 @@ reader can keep space below the article.
 The checker serves the staged files offline at the supplied prefix, compares
 screenshots before and after removing shell padding, and checks search, keyboard
 selection, solid color pairs, focus mode and reader panels on mobile, tablet and
-desktop. Review photography and gradients separately.
+desktop. On the starting page and getting-started guide, it checks visible
+code for clipped lines, toolbar overlap and low contrast. Review photography
+and gradients separately.
 
 See [Motion on reader and product pages](MOTION.md) for timing, scene recipes and verification.
