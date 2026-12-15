@@ -224,9 +224,9 @@ def _plain_text_from_markdown(body_md: str) -> str:
 def _legacy_fragments(module: DocElement, body: str) -> str:
     """Route 0.6.1 special-member links to the public owner without exposing hidden prose."""
     owners = {
-        item.qualified_name: item.metadata["legacy_fragments"]
+        item.qualified_name: fragments
         for item in (module, *module.children)
-        if "legacy_fragments" in item.metadata
+        if (fragments := getattr(item, "metadata", {}).get("legacy_fragments"))
     }
     if not owners:
         return body
