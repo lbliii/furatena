@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import argparse
-from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
-from PIL import Image, ImageChops
+from PIL import ImageChops
+
+from furatena.catalog._scene_audit import _pixels, _reader_motion, _scenes
 
 if TYPE_CHECKING:
     from playwright.sync_api import FloatRect, Page, Route
@@ -23,10 +24,6 @@ def _asset(root: Path, prefix: str, url: str) -> Path | None:
         target /= "index.html"
     target = target.resolve()
     return target if target.is_relative_to(root) and target.is_file() else None
-
-
-def _pixels(data: bytes) -> Image.Image:
-    return Image.open(BytesIO(data)).convert("RGB")
 
 
 def _edges(page: Page) -> None:
@@ -215,6 +212,8 @@ def audit(root: Path, prefix: str, start: str = "") -> None:
     root = root.resolve()
     prefix = "/" + prefix.strip("/") + "/" if prefix.strip("/") else "/"
     base = "https://layout.test" + prefix
+    cover = root / "index.html"
+    interactive = cover.is_file() and "data-fura-cue" in cover.read_text(encoding="utf-8")
 
     def serve(route: Route) -> None:
         url = route.request.url
@@ -256,6 +255,10 @@ def audit(root: Path, prefix: str, start: str = "") -> None:
                 if not start:
                     page.goto(base + "docs/get-started/")
                 _reader(page)
+                if interactive:
+                    _reader_motion(page)
+                    page.goto(base)
+                    _scenes(page, width * 2 + int(theme == "dark"))
                 if errors:
                     raise ExceptionGroup(
                         "Browser scripts failed while exercising the exported theme controls.",

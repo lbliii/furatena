@@ -481,3 +481,5 @@ The checker serves the staged files offline at the supplied prefix, compares
 screenshots before and after removing shell padding, and checks search, keyboard
 selection, solid color pairs, focus mode and reader panels on mobile, tablet and
 desktop. Review photography and gradients separately.
+
+See [Motion on reader and product pages](MOTION.md) for timing, scene recipes and verification.

@@ -1,0 +1,163 @@
+"""Exercise declarative product demonstrations in the exported page's own browser."""
+
+from __future__ import annotations
+
+import random
+from io import BytesIO
+from typing import TYPE_CHECKING
+
+from PIL import Image, ImageChops
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Locator, Page
+
+
+def _pixels(data: bytes) -> Image.Image:
+    return Image.open(BytesIO(data)).convert("RGB")
+
+
+def _exercise(scene: Locator, seed: int) -> None:
+    name = scene.get_attribute("data-plume-timeline")
+    page = scene.page
+    cues = scene.locator("[data-fura-cue]")
+    rng = random.Random(seed)
+    count = cues.count()
+    if not count or not scene.evaluate("el => !!window.PlumeMotion?.getTimeline(el)"):
+        raise ValueError(f"Missing controls or clock for {name}. Check the scene registration.")
+    index = 1 if count > 1 else 0
+    control = cues.nth(index)
+    scene.scroll_into_view_if_needed()
+    page.evaluate("document.fonts.ready")
+    # Exercise a keyboard activation with reduced motion first.
+    control.press("Space")
+    if not scene.evaluate("""el => {
+        const c = PlumeMotion.getTimeline(el);
+        return !c.playing && c.progress === c.destination && el.contains(document.activeElement);
+    }"""):
+        raise ValueError(f"Check reduced motion and keyboard focus on {name}.")
+
+    def frame(at: float) -> Image.Image:
+        scene.evaluate("(el,p) => PlumeMotion.getTimeline(el).seek(p)", at)
+        return _pixels(scene.screenshot())
+
+    # Seek without disabling animations. Playwright's fast-forward would
+    # otherwise finish the very WAAPI animations whose paint we want to test.
+    page.emulate_media(reduced_motion="no-preference")
+    first, middle, last = frame(0), frame(0.5), frame(1)
+    for before, after in ((first, middle), (middle, last)):
+        if before.size != after.size:
+            raise ValueError(f"{name} changed layout during playback. Reserve its scene bounds.")
+        difference = ImageChops.difference(before, after)
+        if max(channel[1] for channel in difference.getextrema()) < 12:
+            raise ValueError(f"No painted change on {name}. Check its track targets and frames.")
+
+    # A clock can render every frame correctly even with a disconnected trigger.
+    # Activate a different option and verify playback begins in the same task.
+    started = scene.evaluate("""el => {
+        const clock = PlumeMotion.getTimeline(el);
+        const cue = el.querySelector('[data-fura-cue]');
+        cue.click();
+        return clock.playing;
+    }""")
+    if not started:
+        raise ValueError(f"The control did not start {name}. Check the cue listener.")
+
+    # Sample performance separately from screenshot latency. Give the renderer
+    # a warm frame and use a generous stall bound for shared CI machines.
+    report = scene.evaluate("""async el => {
+        const clock = PlumeMotion.getTimeline(el);
+        const tick = () => new Promise(resolve => requestAnimationFrame(resolve));
+        let previous = await tick();
+        const gaps = [];
+        clock.seek(0);
+        clock.play();
+        while (clock.playing && gaps.length < 600) {
+            const now = await tick();
+            gaps.push(now - previous);
+            previous = now;
+        }
+        gaps.sort((a,b) => a-b);
+        return {frames:gaps.length, p95:Math.round(gaps[Math.floor(.95*gaps.length)] || 0),
+            max:Math.round(gaps.at(-1) || 0), finished:!clock.playing && clock.progress===1};
+    }""")
+    print(f"Scene {name} seed={seed} {report}", flush=True)
+    if not report["finished"] or report["frames"] < 2 or report["max"] > 500:
+        raise ValueError(f"Playback stalled on {name}. Recheck seed {seed} and frame timing.")
+
+    # Interrupt via the real controls and change the preference mid-flight.
+    actions = [[rng.randrange(count), rng.randrange(1, 4)] for _ in range(8)]
+    scene.evaluate(
+        """async (el, actions) => {
+        const cues = el.querySelectorAll('[data-fura-cue]');
+        for (const [i,frames] of actions) {
+            cues[i].click();
+            for (let n=0; n<frames; n++) await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+    }""",
+        actions,
+    )
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_function(
+        """el => {
+        const c = PlumeMotion.getTimeline(el);
+        return !c.playing && !c.paused && c.progress===c.destination;
+    }""",
+        arg=scene.element_handle(),
+    )
+    # Even the global reduced-motion reset needs a paint to settle color transitions.
+    page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    if not scene.evaluate(
+        """(el,i) => {
+        const controls = el.querySelectorAll('[data-fura-cue]');
+        const target = controls[i];
+        if (target.type==='radio' && !target.checked) return false;
+        if (target.hasAttribute('aria-pressed') && target.getAttribute('aria-pressed')!=='true') return false;
+        if (target.type==='checkbox' && Number(target.checked)!==PlumeMotion.getTimeline(el).progress) return false;
+        return document.documentElement.scrollWidth <= innerWidth+1 &&
+          !el.getAnimations({subtree:true}).some(a => a.playState==='running' && a.effect.getTiming().iterations!==Infinity);
+    }""",
+        actions[-1][0],
+    ):
+        raise ValueError(
+            f"Check final selection, motion cleanup and overflow on {name}, seed {seed}."
+        )
+
+
+def _reader_motion(page: Page) -> None:
+    """Check real reader surfaces without depending on a specific refresh rate."""
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("""() => {
+        window.readerArrivals = [];
+        document.addEventListener('animationstart', e => {
+            if (e.animationName === 'fura-arrive') window.readerArrivals.push(e.target);
+        });
+    }""")
+    for opener, target in (
+        ("Control+k", "#search-modal .search-modal__container"),
+        ("Enter", "#reader-sections"),
+    ):
+        if opener == "Enter":
+            page.locator(
+                '[data-reader-guide] button[popovertarget="reader-sections"]:not([popovertargetaction])'
+            ).focus()
+        page.keyboard.press(opener)
+        page.wait_for_function(
+            "selector => readerArrivals.includes(document.querySelector(selector))", arg=target
+        )
+        page.keyboard.press("Escape")
+        page.locator(target).wait_for(state="hidden")
+    page.emulate_media(reduced_motion="reduce")
+    page.keyboard.press("Control+k")
+    if page.locator("#search-modal .search-modal__container").evaluate(
+        "el => getComputedStyle(el).animationName === 'fura-arrive'"
+    ):
+        raise ValueError("Search moved in reduced motion. Check the media query.")
+    page.keyboard.press("Escape")
+
+
+def _scenes(page: Page, seed: int) -> None:
+    scenes = page.locator("[data-plume-timeline]:has([data-fura-cue])")
+    if not scenes.count():
+        raise ValueError("No interactive timeline mounted. Check the cover and its runtime.")
+    for scene in scenes.all():
+        _exercise(scene, seed)

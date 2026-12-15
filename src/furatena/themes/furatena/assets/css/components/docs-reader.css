@@ -718,3 +718,93 @@
     }
   }
 }
+
+/* The surrounding shell stays still while its article or top layer changes. */
+@keyframes fura-arrive {
+  from { opacity: .68; translate: 0 var(--fura-motion-lift, 5px); }
+  to { opacity: 1; translate: none; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .fura-root {
+    --fura-motion-respond: var(--duration-100, 100ms);
+    --fura-motion-surface: 180ms;
+    --fura-motion-read: var(--duration-200, 200ms);
+    --fura-motion-settle: cubic-bezier(.2,.72,.22,1);
+  }
+  .fura-root:not([data-plume-motion="none"]) {
+    & [data-reader-article] > article.prose {
+      animation: fura-arrive var(--fura-motion-read) var(--fura-motion-settle);
+    }
+    & [data-reader-tools] button, & #search-modal .search-modal__result-link,
+    & [data-reader-article] :is(a, summary) {
+      transition: color var(--fura-motion-respond), background-color var(--fura-motion-respond),
+        text-decoration-color var(--fura-motion-respond);
+    }
+    & #search-modal[open] .search-modal__container,
+    & [data-reader-sheet]:popover-open,
+    & #docs-sidebar[data-open] {
+      --fura-motion-lift: 9px;
+      animation: fura-arrive var(--fura-motion-surface) var(--fura-motion-settle);
+    }
+    & #search-modal .search-modal__result:nth-child(-n+4) {
+      --fura-motion-lift: 3px;
+      animation: fura-arrive var(--fura-motion-respond) var(--fura-motion-settle) backwards;
+      &:nth-child(2) { animation-delay: 18ms; }
+      &:nth-child(3) { animation-delay: 36ms; }
+      &:nth-child(4) { animation-delay: 54ms; }
+    }
+    & :is(#search-modal, [data-reader-sheet]) {
+      transition: opacity var(--fura-motion-respond), display var(--fura-motion-respond) allow-discrete,
+        overlay var(--fura-motion-respond) allow-discrete;
+    }
+    & #search-modal:not([open]), & [data-reader-sheet]:not(:popover-open) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fura-root #search-modal :is(.search-modal__container,.search-modal__result,.search-modal__backdrop),
+  .fura-root #search-modal .search-modal__container::before {
+    animation: none;
+    transition: none;
+  }
+}
+
+.fura-root [data-plume-timeline="fura-relay"] {
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-primary, currentColor) 4%, transparent);
+  & [hidden] { display: none; }
+  & [data-fura-steps]:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 12px 0;
+  }
+  & button[data-fura-stop] {
+    text-align: center;
+    background: transparent;
+    padding: 8px 2px;
+    min-height: 40px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: inherit;
+    font: 600 clamp(13px, 2vw, 16px)/1.2 system-ui, sans-serif;
+    cursor: pointer;
+    &:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+    &[aria-pressed="true"] { border-color: currentColor; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+  }
+  & figcaption {
+    color: inherit;
+    font: 400 1rem/1.5 system-ui, sans-serif;
+    text-wrap: balance;
+    display: grid;
+    /* Reserve the tallest explanation without exposing inactive content. */
+    & [data-fura-note] { grid-area: 1/1; transition: none; }
+    & [data-fura-note][hidden] { display: block; visibility: hidden; }
+  }
+  &:has([data-fura-steps][hidden]) figcaption { display: block; }
+}
