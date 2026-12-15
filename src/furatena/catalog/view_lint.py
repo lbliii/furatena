@@ -43,6 +43,24 @@ def _registered_view_templates(
     return templates
 
 
+class _ViewContext:
+    """Include inherited blocks when Kida checks a route's context contract."""
+
+    def __init__(self, template: Template) -> None:
+        self.template = template
+        self.name = template.name
+
+    def depends_on(self) -> frozenset[str]:
+        metadata = self.template.template_metadata(follow_extends=True)
+        return metadata.all_dependencies() if metadata is not None else self.template.depends_on()
+
+    def list_defs(self) -> list[str]:
+        return self.template.list_defs()
+
+    def list_blocks(self) -> list[str]:
+        return self.template.list_blocks()
+
+
 def _imported_component_names(template: Template, env: Environment) -> set[str]:
     """Resolve top-level component imports visible to a view and its inherited blocks."""
     names: set[str] = set()
@@ -93,7 +111,8 @@ def check_view_templates(
             errors.append(f"{template_name}: failed to load ({exc})")
             continue
 
-        blocks = set(template.block_metadata())
+        # Required blocks can be inherited from a parent layout.
+        blocks = set(template.list_blocks())
         required_blocks = kind_spec.required_blocks if kind_spec else frozenset({"page_root"})
         missing_blocks = required_blocks - blocks
         if missing_blocks:
@@ -105,7 +124,7 @@ def check_view_templates(
             continue
 
         issues = check_context_contract(
-            template,
+            _ViewContext(template),
             kind_spec.required_context,
             optional=kind_spec.optional_context,
             globals=template_globals,
