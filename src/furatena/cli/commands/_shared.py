@@ -107,6 +107,17 @@ def _reader_audit_options(parser: argparse.ArgumentParser) -> None:
         "--audit-file", type=Path, help="Append reader decisions to a private JSON Lines file"
     )
     audit.add_argument(
+        "--audit-db", type=Path, help="Retain reader events in a private SQLite database"
+    )
+    parser.add_argument(
+        "--audit-retention-days",
+        type=int,
+        help="Database retention window in days (new default 90)",
+    )
+    parser.add_argument(
+        "--audit-max-events", type=int, help="Most recent events to retain (new default 100000)"
+    )
+    parser.add_argument(
         "--audit-stdout", action="store_true", help="Write reader audit JSON Lines to stdout"
     )
 
@@ -114,14 +125,30 @@ def _reader_audit_options(parser: argparse.ArgumentParser) -> None:
 def _reader_audit_sink(args: argparse.Namespace, *private: Path | None) -> Any:
     from furatena.catalog.audit_store import JsonLinesAuditStore
     from furatena.reader_audit import JsonLinesAuditStream, check_audit_file
+    from furatena.reader_retention import RetentionError, SQLiteReaderAuditStore
 
-    if args.audit_stdout:
-        return JsonLinesAuditStream(sys.stdout)
-    if args.audit_file is None:
-        return None
+    if not args.audit_db and (
+        args.audit_retention_days is not None or args.audit_max_events is not None
+    ):
+        raise CatalogConfigError("Set audit retention limits only with a private audit database.")
+    if args.audit_stdout and args.audit_file:
+        raise CatalogConfigError("Use the stdout mirror with a database or by itself.")
+    stream = JsonLinesAuditStream(sys.stdout) if args.audit_stdout else None
     try:
+        if args.audit_db is not None:
+            check_audit_file(args.audit_db, *private)
+            return SQLiteReaderAuditStore(
+                args.audit_db,
+                retention_days=args.audit_retention_days,
+                max_events=args.audit_max_events,
+                mirror=stream,
+            )
+        if args.audit_file is None:
+            return stream
         check_audit_file(args.audit_file, *private)
         return JsonLinesAuditStore(args.audit_file)
+    except RetentionError as exc:
+        raise CatalogConfigError(str(exc)) from exc
     except OSError, ValueError:
         raise CatalogConfigError(
             "Use a separate private audit file outside snapshots and credentials."

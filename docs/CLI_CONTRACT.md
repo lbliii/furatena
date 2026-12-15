@@ -51,7 +51,8 @@ memberships supply `--clear-teams` with set-teams. Register each
 ## Reader audit records
 
 `fura reader` and `fura reader-account` accept the mutually exclusive
-`--audit-file PATH` and `--audit-stdout` options. Both are off by default.
+`--audit-file PATH` and `--audit-db PATH` options. Use `--audit-stdout`
+by itself or as a secondary mirror with `--audit-db`. All are off by default.
 With the stream option, reader audit events use JSON Lines on stdout and
 diagnostics go to stderr. See the [reader audit guide](RBAC.md#audit-protected-reader-access)
 for privacy boundaries, decision fields and failure handling.
@@ -59,6 +60,23 @@ for privacy boundaries, decision fields and failure handling.
 `fura reader-audit-ref ROOT REFERENCE [--json]` resolves an approved
 document against a local protected manifest. JSON output contains
 `data.url` and `data.document_ref`. Keep this operator output private.
+
+## Retained reader decisions
+
+Configure SQLite retention on creation with `--audit-retention-days`
+and `--audit-max-events`. The defaults are 90 days and 100000 records.
+Existing databases keep their policy on reopen. See the
+[operator retention guide](RBAC.md#retain-reader-decisions-across-restarts)
+for worker maintenance, backup boundaries and private file requirements.
+
+`fura reader-audit status|query|purge|export --audit-db PATH --json`
+requires an existing database. Status reports `count`, `retention_days`,
+`max_events`, `oldest_timestamp`, `newest_timestamp` and `newest_event_id`.
+Query supports `--actor`, `--outcome`, `--event-id` and `--limit` and returns
+`data.events`. Purge reports `data.removed`. Export requires a new
+`--output PATH` and reports `data.exported`. The lightweight
+`python -m furatena.reader_retention` operator command uses the same data
+fields with a minimal JSON envelope.
 
 ## Authoring conventions
 

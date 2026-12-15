@@ -2504,6 +2504,33 @@
         },
         {
           "choices": [],
+          "default": null,
+          "help": "Retain reader events in a private SQLite database",
+          "label": "--audit-db",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Database retention window in days (new default 90)",
+          "label": "--audit-retention-days",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Most recent events to retain (new default 100000)",
+          "label": "--audit-max-events",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
           "default": false,
           "help": "Write reader audit JSON Lines to stdout",
           "label": "--audit-stdout",
@@ -2597,6 +2624,33 @@
         },
         {
           "choices": [],
+          "default": null,
+          "help": "Retain reader events in a private SQLite database",
+          "label": "--audit-db",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Database retention window in days (new default 90)",
+          "label": "--audit-retention-days",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Most recent events to retain (new default 100000)",
+          "label": "--audit-max-events",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
           "default": false,
           "help": "Write reader audit JSON Lines to stdout",
           "label": "--audit-stdout",
@@ -2606,6 +2660,94 @@
         }
       ],
       "url": "/docs/reference/generated-cli-config/#fura-reader-account"
+    },
+    {
+      "command": "fura reader-audit",
+      "description": "Review or expire private reader audit records locally",
+      "options": [
+        {
+          "choices": [
+            "status",
+            "query",
+            "purge",
+            "export"
+          ],
+          "default": null,
+          "help": "Local audit operation",
+          "label": "operation",
+          "nargs": null,
+          "required": true,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Existing private SQLite reader audit database",
+          "label": "--audit-db",
+          "nargs": null,
+          "required": true,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Match one event ID for query",
+          "label": "--event-id",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Match a trusted audit actor for query",
+          "label": "--actor",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [
+            "allow",
+            "deny",
+            "error"
+          ],
+          "default": null,
+          "help": "Match a decision outcome for query",
+          "label": "--outcome",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Maximum query rows (default 20, maximum 1000)",
+          "label": "--limit",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "New JSON Lines file for export",
+          "label": "--output",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Print the structured operator result",
+          "label": "--json",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "url": "/docs/reference/generated-cli-config/#fura-reader-audit"
     },
     {
       "command": "fura reader-audit-ref",
