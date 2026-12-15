@@ -7636,6 +7636,57 @@
           "qualified_name": "furatena.catalog.directives.embeds.FigureHandler.render",
           "signature": "def render(self, node: Directive[Any], rendered_children: str, sb: StringBuilder) -> None",
           "url": "/api/furatena/catalog/directives/embeds/#furatenacatalogdirectivesembedsfigurehandlerrender"
+        },
+        {
+          "annotations": {
+            "query": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.directives.embeds.PlaygroundOptions",
+          "url": "/api/furatena/catalog/directives/embeds/#furatenacatalogdirectivesembedsplaygroundoptions"
+        },
+        {
+          "annotations": {
+            "contract": "ClassVar[None]",
+            "names": "ClassVar[tuple[str, ...]]",
+            "options_class": "ClassVar[type[PlaygroundOptions]]",
+            "preserves_raw_content": "ClassVar[bool]",
+            "token_type": "ClassVar[str]"
+          },
+          "description": "Keep the source portable. Only the reader can resolve an operation.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.directives.embeds.PlaygroundHandler",
+          "url": "/api/furatena/catalog/directives/embeds/#furatenacatalogdirectivesembedsplaygroundhandler"
+        },
+        {
+          "annotations": {
+            "children": "Sequence[Block]",
+            "content": "str",
+            "location": "SourceLocation",
+            "name": "str",
+            "options": "PlaygroundOptions",
+            "return": "Directive[Any]",
+            "title": "str | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.directives.embeds.PlaygroundHandler.parse",
+          "signature": "def parse(self, name: str, title: str | None, options: PlaygroundOptions, content: str, children: Sequence[Block], location: SourceLocation) -> Directive[Any]",
+          "url": "/api/furatena/catalog/directives/embeds/#furatenacatalogdirectivesembedsplaygroundhandlerparse"
+        },
+        {
+          "annotations": {
+            "node": "Directive[Any]",
+            "rendered_children": "str",
+            "return": "None",
+            "sb": "StringBuilder"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.directives.embeds.PlaygroundHandler.render",
+          "signature": "def render(self, node: Directive[Any], rendered_children: str, sb: StringBuilder) -> None",
+          "url": "/api/furatena/catalog/directives/embeds/#furatenacatalogdirectivesembedsplaygroundhandlerrender"
         }
       ],
       "url": "/api/furatena/catalog/directives/embeds/"
@@ -10976,7 +11027,7 @@
             "options": "FreezeCatalogOptions",
             "return": "FreezeCatalogResult"
           },
-          "description": "Write frozen catalog files for a docs app.",
+          "description": "Write frozen catalog files for a docs app.\n\nRun from the repository root to write the frozen catalog to `build/frozen`.\n\nExample:\n    from pathlib import Path\n    from furatena.catalog.freeze import (\n        FreezeCatalogOptions,\n        freeze_catalog,\n    )\n\n    root = Path.cwd()\n    app = root / \"app\"\n    options = FreezeCatalogOptions(\n        docs_config=app / \"docs.yaml\",\n        app_root=app,\n        repo_root=root,\n        output_dir=root / \"build/frozen\",\n    )\n    result = freeze_catalog(options)\n    print(result.page_count)",
           "kind": "function",
           "qualified_name": "furatena.catalog.freeze.freeze_catalog",
           "signature": "def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult",
@@ -11017,12 +11068,12 @@
         {
           "annotations": {
             "directory": "Path",
-            "return": "tuple[bool | None, frozenset[str], dict[str, str]]"
+            "return": "tuple[bool | None, frozenset[str], dict[str, str], dict[str, dict[str, str]]]"
           },
           "description": "Older artifacts retain their existing directory-based selection until rebuilt.",
           "kind": "function",
           "qualified_name": "furatena.catalog.freeze_documents.read_document_scope",
-          "signature": "def read_document_scope(directory: Path) -> tuple[bool | None, frozenset[str], dict[str, str]]",
+          "signature": "def read_document_scope(directory: Path) -> tuple[bool | None, frozenset[str], dict[str, str], dict[str, dict[str, str]]]",
           "url": "/api/furatena/catalog/freeze_documents/#furatenacatalogfreeze_documentsread_document_scope"
         }
       ],
@@ -25544,6 +25595,18 @@
         },
         {
           "annotations": {
+            "node": "Any",
+            "pages": "list[Any]",
+            "return": "list[dict[str, Any]]"
+          },
+          "description": "Resolve only public generated operations in the guide's own catalog namespace.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.render_context.RenderContextService.playground_parts",
+          "signature": "def playground_parts(self, node: Any, pages: list[Any]) -> list[dict[str, Any]]",
+          "url": "/api/furatena/catalog/render_context/#furatenacatalogrender_contextrendercontextserviceplayground_parts"
+        },
+        {
+          "annotations": {
             "author_chrome": "dict[str, Any] | None",
             "locale_match": "LocalizedNodeMatch | None",
             "node": "Any",
@@ -31182,6 +31245,18 @@
           "qualified_name": "furatena.catalog.views.ViewRegistry.resolve",
           "signature": "def resolve(self, node: DocNode, catalog: CatalogLike | None = None) -> str",
           "url": "/api/furatena/catalog/views/#furatenacatalogviewsviewregistryresolve"
+        },
+        {
+          "annotations": {
+            "catalog": "CatalogLike | None",
+            "node": "DocNode",
+            "return": "str"
+          },
+          "description": "Resolve page overrides, generated kinds, then the nearest section default.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.views.ViewRegistry.reference_layout",
+          "signature": "def reference_layout(node: DocNode, catalog: CatalogLike | None = None) -> str",
+          "url": "/api/furatena/catalog/views/#furatenacatalogviewsviewregistryreference_layout"
         },
         {
           "annotations": {

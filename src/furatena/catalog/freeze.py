@@ -402,7 +402,28 @@ def _write_catalog_shard_route_alias(out_dir: Path, mount_id: str) -> None:
 
 
 def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
-    """Write frozen catalog files for a docs app."""
+    """Write frozen catalog files for a docs app.
+
+    Run from the repository root to write the frozen catalog to `build/frozen`.
+
+    Example:
+        from pathlib import Path
+        from furatena.catalog.freeze import (
+            FreezeCatalogOptions,
+            freeze_catalog,
+        )
+
+        root = Path.cwd()
+        app = root / "app"
+        options = FreezeCatalogOptions(
+            docs_config=app / "docs.yaml",
+            app_root=app,
+            repo_root=root,
+            output_dir=root / "build/frozen",
+        )
+        result = freeze_catalog(options)
+        print(result.page_count)
+    """
     state_root = options.state_root or options.app_root / ".docs-cache"
     with OperationLease(
         state_root / "operation-leases",

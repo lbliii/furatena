@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from furatena.catalog.docs_reference import (
     cli_reference_records,
     config_reference_records,
@@ -55,3 +57,19 @@ def test_docs_reference_command_writes_and_detects_drift(tmp_path: Path) -> None
     assert written is not None and written.ok is True
     current = run_command(["docs-reference", "--output", str(output), "--check"])
     assert current is not None and current.ok is True
+
+
+def test_command_builder_exposes_parser_help_and_value_types(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AWS_REGION", "private-region-sentinel")
+    commands = render_docs_reference().partition("## Configuration fields")[0]
+    assert "reference_layout: cli" in commands
+    assert "Command parser contract." not in commands
+    assert "private-region-sentinel" not in commands
+    assert "AWS_REGION or us-east-1" in commands
+    assert "==SUPPRESS==" not in commands
+    assert "Create a draft page" in commands
+    assert "| `--base-path` | no | — | — | `str` |" in commands
+    assert "| `--fresh` | no | false | — | `bool` |" in commands
+    assert "| `--port` | no |" in commands

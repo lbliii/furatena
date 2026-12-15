@@ -248,17 +248,38 @@ def _route_fingerprint(
     node = docs_app.catalog.get(url_path) or docs_app.catalog.get(url_path.rstrip("/") + "/")
     if node is None:
         return hashlib.sha256(f"route|{renderer_fp}|{url_path}".encode()).hexdigest()[:16]
-    if node.meta.get("api_operation"):
-        # Removing or changing the operator's endpoint must retire the old destination.
-        renderer_fp = json.dumps([renderer_fp, docs_app.render_context.playground_url])
-    elif node.meta.get("source_provider") == "openapi":
-        pages = docs_app.catalog.doc_nodes(lang=docs_app.render_context.request_language(node=node))
-        ops = docs_app.render_context.api_operations(node, pages)
+    layout = docs_app.views.reference_layout(node, docs_app.catalog)
+    if layout:
+        renderer_fp = json.dumps([renderer_fp, layout])
+    has_examples = "api-playground" in node.body_md
+    if node.meta.get("source_provider") == "openapi" or has_examples:
+        service = docs_app.render_context
+        pages = docs_app.catalog.doc_nodes(lang=service.request_language(node=node))
+        if has_examples:
+            parts = service.playground_parts(node, pages)
+            ops = [part["endpoint"] for part in parts if part["endpoint"]]
+        else:
+            ops = service.api_operations(node, pages)
+        # Navigation depends on peers. An embedded panel also depends on the target's
+        # server list and must retire a removed operator destination on the next build.
         renderer_fp = hashlib.sha256(
             repr(
                 (
                     renderer_fp,
-                    [(op.url, op.title, op.description, op.meta["api_operation"]) for op in ops],
+                    service.playground_url,
+                    [
+                        (
+                            op.node_id,
+                            op.url,
+                            op.title,
+                            op.description,
+                            op.meta["api_operation"],
+                            op.meta.get("api_try_it")
+                            if has_examples or op.node_id == node.node_id
+                            else None,
+                        )
+                        for op in ops
+                    ],
                 )
             ).encode()
         ).hexdigest()
