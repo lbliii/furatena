@@ -87,6 +87,26 @@
   #page-root [data-reader-guide] .chirp-theme-docs-layout__toc {min-width:0;}
   #page-root [data-reader-guide] .chirp-theme-doc-toc__nav {padding:0;max-width:100%}
 
+  /* Sparse skins can inherit the entire palette or override individual tokens. */
+  :where(html:has(.docs-bar, .docs-workspace)) {
+    --bg: light-dark(#fafbfc, #14181d);
+    --ink: light-dark(#17212d, #edf2f7);
+    --accent: var(--pack-accent, light-dark(#075f68, #74ddd6));
+    --interface: var(--font-family-sans, system-ui, sans-serif);
+    --book: var(--interface);
+    --head: var(--interface);
+    --mono: ui-monospace, monospace;
+  }
+  :where(.fura-root:has(.docs-bar, .docs-workspace)) {
+    --card: color-mix(in srgb, var(--bg), var(--ink) 3%);
+    --hair: color-mix(in srgb, var(--bg), var(--ink) 22%);
+    --quiet: color-mix(in srgb, var(--ink) 76%, var(--bg));
+    --paper: var(--bg);
+    --muted: var(--quiet);
+    --jade: var(--accent);
+    --selection: color-mix(in srgb, var(--accent) 12%, var(--bg));
+    --reader-code-bg: var(--bg);
+  }
   .fura-root:has(.docs-bar, .docs-workspace) {
     --fura-text: var(--ink, CanvasText);
     --fura-text-muted: var(--quiet, GrayText);
@@ -113,9 +133,38 @@
     background: var(--bg, Canvas);
     color: var(--ink, CanvasText);
   }
-  .docs-bar {background: var(--bg); color: var(--ink)}
+  #main:has(.docs-bar) {padding-top:0}
+  #page-root:has(.docs-bar) {
+    --bar-height:68px;
+    .docs-field-guide {
+      display:grid;gap:16px;padding:0 6px 18px;
+      button {
+        display:flex;align-items:center;gap:8px;padding:8px 10px;
+        color:var(--quiet);background:var(--card);border:1px solid var(--hair);
+        border-radius:6px;font:14px var(--interface);cursor:pointer;
+      }
+      button:hover {color:var(--ink);border-color:var(--accent)}
+      kbd {margin-inline-start:auto;font:12px var(--mono)}
+      div {display:grid;gap:4px;padding:12px;background:var(--selection);border-radius:6px;overflow-wrap:anywhere}
+      span {font:13px/1.4 var(--interface);color:var(--quiet)}
+      strong {font:650 20px/1.25 var(--head);color:var(--ink)}
+    }
+    .header-appshell {
+      background:var(--bg);color:var(--ink);border-color:var(--hair);
+      .brand-mark {color:var(--accent)}
+      :is(.nav-search-trigger,.theme-dropdown__button,.chirp-theme-shell__mobile-toggle,.fura-navbar-dropdown__trigger) {
+        color:var(--ink);background:transparent;box-shadow:none;border:0;
+        border-radius:6px;min-height:36px;font:500 14px/1.4 var(--interface);
+        &:hover, &:focus-visible {background:var(--selection)}
+      }
+      :is(.theme-dropdown__icon,.theme-dropdown__chevron,.nav-search-trigger svg) {color:var(--ink)}
+    }
+  }
+  .docs-bar {
+    min-height:var(--bar-height); background:var(--bg); color:var(--ink);
+    .header-appshell {display:block}
+  }
   #page-root:has(.docs-guide) {
-    --bar-height: 68px;
     .chirp-theme-docs-layout__hero {
       padding: var(--inset);
       background: none;
@@ -139,6 +188,13 @@
     .docs-content {color: var(--ink)}
     .docs-content :is(h1,h2,h3,h4) {font-family: var(--head); color: var(--ink)}
     .docs-content > :first-child {margin-top: 0}
+    .docs-content > h1:first-child {font:var(--heading-weight,700) clamp(32px,4vw,48px)/1.1 var(--head);letter-spacing:-.035em}
+    .docs-content :not(pre) > code {background:var(--selection);color:var(--jade)}
+    .docs-content .fura-callout {background-color:var(--card);color:var(--ink);border-color:var(--hair);border-inline-start-color:var(--accent)}
+    .chirp-theme-docs-layout__hero {padding-bottom:0}
+    .fura-hero__inner {border-bottom:1px solid var(--hair);padding-bottom:18px}
+    .fura-hero__subtitle {font:17px/1.5 var(--book)}
+    .chirp-theme-docs-nav__link {color:var(--ink)}
     .docs-content .heading-anchor .copy-link {
       display: inline-flex; vertical-align: middle; align-items: center; padding-inline: .35em;
       color: var(--muted); opacity: 0;
@@ -151,15 +207,22 @@
     }
     .fura-hero__title {font: var(--heading-weight, 700) clamp(28px, 4vw, 44px)/1.1 var(--head)}
     .fura-hero__subtitle {color: var(--quiet)}
-    .chirp-theme-doc-catalog__primary .fura-filter-rail__body {display: none}
     .chirp-theme-doc-catalog__primary {overflow-x: clip}
   }
   @media (width < 64rem) {
     #page-root:has(.docs-bar) {
-      --bar-height: 94px;
-      .docs-bar {padding-left: 42px}
+      --bar-height: 60px;
+      .docs-bar {padding-left: 46px}
+      .header-appshell .theme-dropdown__button {padding:4px 8px;min-width:36px}
+      .header-appshell .fura-navbar__brand {min-width:0;overflow:hidden}
+      .header-appshell .brand-word {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .docs-sidebar-toggle[aria-expanded="true"] {
+        position:fixed;
+        .browse-open {display:none}
+        .browse-close {display:block}
+      }
       .docs-sidebar-toggle {
-        position: absolute; z-index: 39; inset: 15px auto auto 10px; transform: none;
+        position: absolute; z-index: 39; inset: calc((var(--bar-height) - 40px)/2) auto auto 8px; margin:0; min-height:0; transform: none;
         display: grid; place-items: center; width: 38px; height: 38px;
         padding: 0; color: var(--ink); background: var(--bg); border: 1px solid var(--rule);
       }
@@ -235,8 +298,16 @@
         width:100%; min-width:0; height:auto; min-height:0; overflow:visible;
         grid-template-rows:auto; grid-template-columns:minmax(0,1fr);
       }
-      .chirp-theme-doc-catalog-rail__group {grid-template-columns:minmax(0,1fr)}
+      .chirp-theme-doc-catalog-rail__group {grid-template-columns:minmax(0,1fr);width:100%;gap:4px}
+      .fura-filter-rail__item {
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+        width:100%;height:auto;min-height:54px;padding:5px 1px;border-radius:7px;
+      }
+      .fura-filter-rail__mark {height:23px;min-height:0;display:grid;place-items:center}
       :is(.fura-filter-rail__label,.fura-filter-rail__body) {
+        display:block;position:static;opacity:1;visibility:visible;transform:none;clip-path:none;
+        min-height:0;border:0;padding:0;margin:0;width:auto;height:auto;font:500 12px/1.35 var(--interface);
+        background:none;box-shadow:none;white-space:normal;overflow-wrap:anywhere;color:inherit;
         min-inline-size:0; max-inline-size:100%; text-align:center;
       }
     }
@@ -247,7 +318,7 @@
    columns. At smaller widths its tools move above the article. */
 @media screen {
   #page-root:has([data-reader-guide]) {
-    padding: 16px min(2.5vw, 42px) 40px;
+    padding: 0 min(2.5vw, 42px) 40px;
     max-width: 1660px;
     margin-inline: auto;
     .chirp-theme-docs-layout {
@@ -358,7 +429,7 @@
     #docs-sidebar .chirp-theme-docs-nav__section--depth-0 > .chirp-theme-docs-nav__summary-link {font-size:15px;font-weight:650}
     #docs-sidebar .chirp-theme-docs-nav a[aria-current="page"] {box-shadow:inset 2px 0 var(--filament);border-radius:5px}
     @media (min-width:64rem) {
-      .chirp-theme-docs-layout {grid-template-columns:clamp(278px,23vw,350px) minmax(0,1fr)}
+      .chirp-theme-docs-layout {grid-template-columns:230px minmax(0,1fr)}
       #page-content {grid-column:2}
       [data-reader-guide] {grid-column:2}
       #docs-sidebar {
@@ -366,15 +437,71 @@
         max-height:calc(100dvh - var(--bar-height) - 18px); width:100%; margin:0;
         padding:0; background:none;overflow:visible;
       }
+      /* The catalog already owns the localized section links. Keep the current
+         tree and the other sections in one scroll area, including short screens. */
       #docs-sidebar .chirp-theme-doc-catalog {
-        display:grid;grid-template-columns:56px minmax(0,1fr);align-items:start;gap:var(--gutter);
-        width:100%;height:auto;max-height:inherit; background:none;overflow:visible;
+        display: flex;
+        width: 100%;
+        height: auto;
+        max-height: inherit;
+        background: none;
+        scrollbar-width: thin;
+        flex-direction: column;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        gap: 0;
+        > div { width: 100%; min-width: 0; height: auto; flex: none; overflow: visible; max-height: none; }
+        .chirp-theme-doc-catalog__secondary { display: block; order: -1; }
+        .chirp-theme-doc-catalog__primary:not(:has(.chirp-theme-doc-catalog-rail__group--sections a:not(.is-active))) {
+          display: none;
+        }
+        .chirp-theme-doc-catalog__primary {
+          display: block;
+          padding: 0 10px;
+          background: none;
+          border: 0;
+        }
+        .chirp-theme-doc-catalog-rail__group:not(.chirp-theme-doc-catalog-rail__group--sections),
+        .fura-filter-rail__mark, .fura-filter-rail__item.is-active { display: none; }
+        .chirp-theme-doc-catalog-rail__group--sections {
+          display: grid;
+          gap: 2px;
+          width: 100%;
+          border-top: 1px solid var(--hair);
+          padding-top: 10px;
+        }
+        .fura-filter-rail__item:not(.is-active) {
+          display: flex;
+          width: 100%;
+          height: auto;
+          padding: 7px 6px;
+          color: var(--ink);
+          text-decoration: none;
+          justify-content: start;
+          &:is(:hover,:focus-visible) { background: var(--selection); }
+        }
+        :is(.fura-filter-rail__body,.fura-filter-rail__label) {
+          display: block;
+          position: static;
+          opacity: 1;
+          visibility: visible;
+          transform: none;
+          clip: auto;
+          clip-path: none;
+          min-inline-size: 0;
+          min-block-size: 0;
+          background: none;
+          border: 0;
+          padding: 0;
+          box-shadow: none;
+          height: auto;
+          width: auto;
+          white-space: normal;
+          overflow-wrap: anywhere;
+          color: inherit;
+          font: 500 14px/1.4 var(--interface);
+        }
       }
-      #docs-sidebar .chirp-theme-doc-catalog > div {
-        max-height:calc(100dvh - var(--bar-height) - 18px); min-width:0;
-        width:100%;height:auto;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
-      }
-      #docs-sidebar .chirp-theme-doc-catalog__primary {padding:6px;background:transparent}
       #docs-sidebar .theme-dropdown__button {background:none;border:0;box-shadow:none}
       #docs-sidebar .fura-filter-rail {height:auto;min-height:0;width:100%;padding:0;background:none;gap:8px;border:0}
       #docs-sidebar .chirp-theme-doc-catalog__secondary {padding:6px 4px}
@@ -391,7 +518,7 @@
       #docs-sidebar :is(.chirp-theme-docs-nav__link,.chirp-theme-docs-nav__summary-link) {font-size:13.5px;padding:6px 10px}
     }
     @media (min-width:80rem) {
-      .chirp-theme-docs-layout {grid-template-columns:clamp(278px,23vw,350px) minmax(0,1fr) clamp(210px,15.5vw,245px)}
+      .chirp-theme-docs-layout {grid-template-columns:208px minmax(0,1fr) 176px}
       #page-content {grid-area:1 / 2}
       #docs-sidebar {grid-area:1 / 1}
       [data-reader-guide] {
@@ -407,7 +534,7 @@
       [data-reader-outline] nav {width:min(370px,100vw - 76px);background:var(--sheet)}
     }
     @media (width < 64rem) {
-      padding:8px;--inset:clamp(18px,4vw,34px);
+      padding:0 8px 8px;--inset:clamp(18px,4vw,34px);
       #page-content {row-gap:16px}
     }
     @media (max-width:48rem) {

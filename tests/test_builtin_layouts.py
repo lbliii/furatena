@@ -413,6 +413,13 @@ def test_reader_is_independent_of_installed_skins(
     async def fetch_scripts():
         async with TestClient(docs.create_app()) as client:
             page = await client.get("/doc/")
+            if layout == "docs":
+                assert page.text.count("data-reader-bar") == 1
+                assert "data-reader-focus" in page.text
+                assert 'class="docs-field-guide"' in page.text
+                fragment = await client.get("/doc/", headers={"HX-Request": "true"})
+                assert "data-reader-guide" in fragment.text
+                assert "data-reader-bar" in (await client.get("/search")).text
             urls = re.findall(r'<script src="(/docs-theme/local/js/[^"]+)"', page.text)
             if layout == "docs":
                 assert len(set(urls)) >= 6

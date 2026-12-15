@@ -73,7 +73,7 @@ make build EXTRA_ARGUMENTS=keep-this-entire-command-readable-on-mobile
 
 
 @pytest.fixture(scope="module")
-def public(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     work = tmp_path_factory.mktemp("installed-reader")
     repo = Path(__file__).resolve().parents[1]
     env = {
@@ -104,11 +104,43 @@ def public(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "---\ntitle: Reader\n---\n" + _BODY + "\nMore details.\n" * 90
     )
     run(*cli, "--app-root", "manual", "export", "--fresh")
-    return manual / "public"
+    custom = work / "custom"
+    run(*cli, "init", "custom", "--name", "Independent manual")
+    for kind in ("skin", "override"):
+        run(
+            *cli,
+            "--app-root",
+            "custom",
+            "theme",
+            "init",
+            f"presentation/site-{kind}",
+            "--type",
+            kind,
+        )
+    settings = custom / "docs.yaml"
+    default = settings.read_text()
+    independent = default.replace("skin: lagoon", "skin: site-skin\n  overrides: [site-override]")
+    guide = custom / "public/docs/get-started/index.html"
+    for index, config in enumerate((independent, default, independent)):
+        settings.write_text(config)
+        run(*cli, "--app-root", "custom", "export", *(["--fresh"] if index == 0 else []))
+        html = guide.read_text()
+        assert "data-reader-guide" in html
+        if config == independent:
+            assert 'class="docs-guide"' in html
+            assert "/docs-presentation/site-override/" in html
+            assert "stories.css" not in html and "/lagoon.js" not in html
+        else:
+            assert 'class="lagoon-guide"' in html
+            assert "/docs-presentation/site-override/" not in html
+    return manual / "public", custom / "public"
 
 
 @pytest.fixture
-def page(public: Path) -> Iterator[Page]:
+def page(starter: tuple[Path, Path], request: pytest.FixtureRequest) -> Iterator[Page]:
+    custom = getattr(request, "param", "default") == "custom"
+    public = starter[1] if custom else starter[0]
+
     def serve(route: Route) -> None:
         url = urlsplit(route.request.url)
         path = (public / unquote(url.path).lstrip("/")).resolve()
@@ -132,7 +164,11 @@ def page(public: Path) -> Iterator[Page]:
         tab = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
         tab.route("**/*", serve)
         try:
-            tab.goto("https://manual.test/docs/reader/")
+            tab.goto(
+                "https://manual.test/docs/get-started/"
+                if custom
+                else "https://manual.test/docs/reader/"
+            )
             tab.evaluate("document.fonts.ready")
             yield tab
         finally:
@@ -209,3 +245,22 @@ def test_nested_code_controls_leave_first_line_clear(page: Page) -> None:
         assert page.evaluate("window.copied.trim()") == block.locator("pre").inner_text().strip()
         page.evaluate("delete window.copied")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize("page", ["default", "custom"], indirect=True)
+def test_docs_reader_survives_skin_changes(page: Page) -> None:
+    assert page.locator("[data-reader-focus]").is_visible()
+    page.locator(".docs-sidebar-toggle").click()
+    assert page.locator("#docs-sidebar").evaluate("""el => el.getBoundingClientRect().top >=
+        document.querySelector('[data-reader-bar]').getBoundingClientRect().bottom - 1""")
+    assert page.locator("#docs-sidebar .fura-filter-rail__label").first.is_visible()
+    page.keyboard.press("Escape")
+    for width in (1024, 1280):
+        page.set_viewport_size({"width": width, "height": 780})
+        sections = page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary")
+        tree = page.locator("#docs-sidebar .chirp-theme-doc-catalog__secondary")
+        assert sections.is_visible() and tree.is_visible()
+        assert sections.evaluate("""el => el.getBoundingClientRect().top >=
+            el.parentElement.querySelector('.chirp-theme-doc-catalog__secondary').getBoundingClientRect().bottom - 1""")
+        assert not sections.locator(".fura-filter-rail__mark").first.is_visible()
+        assert sections.locator(".fura-filter-rail__label:visible").count() > 0

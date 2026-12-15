@@ -632,19 +632,11 @@ class DocsApp:
         )
         presentation = self.theme.presentation
         app.template_global("fura_presentation")(presentation.to_dict)
-        # Resolve once per app. A Docs override that supplies the site header
-        # opts into the reader toolbar on catalog and search pages.
+        # The layout owns the reader. Keep the skin's existing class prefix,
+        # independent of which pack supplies the header.
         reader = ""
         if presentation.layout.id == "docs":
-            if presentation.skin and presentation.skin.id == "lagoon":
-                reader = "lagoon"
-            elif any(
-                (root / "partials/docs_shell_nav.html").is_file()
-                for pack in presentation.overrides
-                if pack.templates
-                for root in pack.template_roots()
-            ):
-                reader = "docs"
+            reader = "lagoon" if presentation.skin and presentation.skin.id == "lagoon" else "docs"
         app.template_global("fura_reader")(lambda: reader)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
         app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)

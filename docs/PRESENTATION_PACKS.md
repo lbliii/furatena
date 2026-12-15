@@ -110,8 +110,16 @@ Every scaffold includes a valid v1 manifest, a repository-local README, and only
 pack type owns. Existing files are preserved unless `--force` is supplied. Layout scaffolds own
 all eight view kinds plus the supporting error, search, author, develop, and marketing templates
 needed by live and static routes. Skin scaffolds retain the legacy `tokens.css`, `styles.css`,
-`directives.css`, `effects.css`, and `skin/*` seams while adding a manifest. Override scaffolds
-start with one sparse `views/doc.html` shadow and a stylesheet.
+`directives.css`, `effects.css`, and `skin/*` seams while adding a manifest. Override scaffolds start with a stylesheet and inherit the active layout's views.
+Add the override to the existing `presentation.overrides` list. Keep the site's
+layout, skin and trusted capabilities. To take ownership of a view, first use
+`fura theme inspect views/doc.html` to find the template for that layout.
+
+If an older generated override reports that `layouts/base.html` is missing, check
+whether you edited its `templates/views/doc.html`. For an untouched starter,
+remove the `doc` mapping from the manifest and move that template outside
+`templates/`. Keep any custom work and port it to the active layout's blocks.
+Re-run `fura export --fresh` and open a guide to verify the change.
 
 Run the developer loop from the app root:
 
@@ -268,6 +276,21 @@ and `/docs-assets/components/docs-directives.css`. The default bundle includes b
 Skins can replace individual scripts at `/docs-theme/local/js/`. The live server
 and static exporter use the same selection. Site overrides keep precedence.
 Keep palette and typography changes in the skin.
+
+### Keep the Docs reader when changing skins
+
+The `docs` layout provides the section tree, search, focus mode, page formats
+and outline. On desktop the current section and the other sections share a
+single scrolling sidebar. Small screens use a drawer with labeled sections.
+These controls work with Lagoon, with a local skin, and with no skin selected.
+
+A new site uses Lagoon. To try your own palette, run
+`fura theme init presentation/product-brand --id product-brand`, then change
+only `presentation.skin` to `product-brand` in the generated site. The generated
+skin declares scripts, so keep the existing script trust only after reviewing
+the pack. Edit `--pack-accent` in `tokens.css`. Use `fura theme inspect` to
+verify which skin is active and `fura export` to preview the result. Set
+`presentation.skin` back to `lagoon` to restore its appearance.
 
 ### Use a custom site header with Docs
 

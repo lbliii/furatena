@@ -1019,66 +1019,6 @@ html:has(.gilded) {
     .chirp-theme-docs-layout:has(.lagoon-guide) {
       grid-template-columns: 230px minmax(0, 1fr);
     }
-    /* The catalog already owns the localized section links. Keep the current
-       tree and the other sections in one scroll area, including short screens. */
-    .chirp-theme-docs-layout:has(.lagoon-guide) #docs-sidebar .chirp-theme-doc-catalog {
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      gap: 0;
-      > div { flex: none; overflow: visible; max-height: none; }
-      .chirp-theme-doc-catalog__secondary { order: -1; }
-      .chirp-theme-doc-catalog__primary:not(:has(.chirp-theme-doc-catalog-rail__group--sections a:not(.is-active))) {
-        display: none;
-      }
-      .chirp-theme-doc-catalog__primary {
-        display: block;
-        padding: 0 10px;
-        background: none;
-        border: 0;
-      }
-      .chirp-theme-doc-catalog-rail__group:not(.chirp-theme-doc-catalog-rail__group--sections),
-      .fura-filter-rail__mark, .fura-filter-rail__item.is-active { display: none; }
-      .chirp-theme-doc-catalog-rail__group--sections {
-        display: grid;
-        gap: 2px;
-        width: 100%;
-        border-top: 1px solid var(--hair);
-        padding-top: 10px;
-      }
-      .fura-filter-rail__item:not(.is-active) {
-        display: flex;
-        width: 100%;
-        height: auto;
-        padding: 7px 6px;
-        color: var(--ink);
-        text-decoration: none;
-        justify-content: start;
-        &:is(:hover,:focus-visible) { background: var(--selection); }
-      }
-      :is(.fura-filter-rail__body,.fura-filter-rail__label) {
-        display: block;
-        position: static;
-        opacity: 1;
-        visibility: visible;
-        transform: none;
-        clip: auto;
-        clip-path: none;
-        min-inline-size: 0;
-        min-block-size: 0;
-        background: none;
-        border: 0;
-        padding: 0;
-        box-shadow: none;
-        height: auto;
-        width: auto;
-        white-space: normal;
-        overflow-wrap: anywhere;
-        color: inherit;
-        font: 500 14px/1.4 var(--interface);
-      }
-    }
   }
   @media (min-width: 80rem) {
     .chirp-theme-docs-layout:has(.lagoon-guide) {
