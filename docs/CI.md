@@ -18,7 +18,12 @@ for scheduling, not as enforced performance thresholds.
 
 Short aliases are available for `make fast`, `make contract`, `make coverage`, `make browser`,
 `make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make release`. The existing `make export` command remains a
-direct product export; use `make ci-export` for the complete export CI lane.
+direct product export. Use `make ci-export` for the complete export CI lane.
+
+The Furatena Pages build in `make ci-export` sets `FURA_PLAYGROUND_URL` only
+for the export and checks that the search operation points to the read-only
+Railway gateway. The build makes no playground requests. Other sites keep
+local request previews until their operators configure a gateway.
 
 For retrieval changes, `ci-fast` includes the dataset, scoring and conformance
 tests. `ci-public-safety` repeats the cross-surface conformance checks.

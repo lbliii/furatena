@@ -415,6 +415,8 @@ ci-coverage:
 	$(PYTHON) scripts/check_core_coverage.py .coverage-core.json
 	$(COVERAGE) report -m
 
+PAGES_PLAYGROUND_URL := https://furatena-reference-gateway-production.up.railway.app/_api/try-it
+
 ci-export:
 	env -u FURA_BASE_URL -u FURA_BASE_PATH -u FURA_WORKERS $(PYTEST) \
 		tests/test_chirp_docs_static_export.py \
@@ -430,7 +432,10 @@ ci-export:
 	FURA_BASE_URL=https://lbliii.github.io/furatena \
 		FURA_BASE_PATH=/furatena \
 		FURA_WORKERS=8 \
+		FURA_PLAYGROUND_URL=$(PAGES_PLAYGROUND_URL) \
 		$(MAKE) pages-build
+	grep -Fq 'data-playground-url="$(PAGES_PLAYGROUND_URL)"' app/public/http/furatena/searchdocuments/index.html || \
+		{ echo "Pages export missing the search playground. Check FURA_PLAYGROUND_URL and rebuild." >&2; exit 1; }
 	$(MAKE) ci-layout
 	bash scripts/audit-showcase.sh $(UV_RUN) python -m furatena.catalog.artifact_audit app/public
 

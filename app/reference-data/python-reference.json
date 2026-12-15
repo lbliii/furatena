@@ -30575,7 +30575,7 @@
             "path": "Path",
             "return": "Path"
           },
-          "description": "Include the shared token rules in each layout's existing request, even without a skin.",
+          "description": "Include shell and syntax rules in each layout's existing request, even without a skin.",
           "kind": "function",
           "qualified_name": "furatena.catalog.theme_preset.write_reader_css",
           "signature": "def write_reader_css(path: Path, base: str) -> Path",

@@ -1,12 +1,3 @@
-<style nonce="{{ csp_nonce() }}">
-  fura-doc-tabs { display: block; }
-  fura-doc-tabs [data-tab-controls][hidden], fura-doc-tabs .fura-tab-panel[hidden],
-  fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
-  @media print {
-    fura-doc-tabs [data-tab-controls] { display: none !important; }
-    fura-doc-tabs .fura-tab-panel[hidden], fura-doc-tabs .fura-tab-panel__label[hidden] { display: block !important; }
-  }
-</style>
 <script nonce="{{ csp_nonce() }}">
 (() => {
   if (!window.customElements || customElements.get("fura-doc-tabs")) return;

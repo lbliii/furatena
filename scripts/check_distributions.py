@@ -161,7 +161,7 @@ for name in ("docs-enhance.js", "catalog-explorer.js", "fura-static-search.js"):
     assert (BROWSER_ASSETS / "js" / name).is_file(), name
     assert not (package_file.parent / "themes/vanilla/skin/js" / name).exists(), name
     assert not (package_file.parent / "themes/furatena/assets/js" / name).exists(), name
-for name in ("syntax.css", "docs-directives.css", "reader-directives.css", "reader-tools.css"):
+for name in ("syntax.css", "docs-directives.css", "reader-directives.css", "reader-shell.css", "reader-tools.css"):
     assert (BROWSER_ASSETS / "css" / name).is_file(), name
 
 pack_registry = {{
