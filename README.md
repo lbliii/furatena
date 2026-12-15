@@ -36,7 +36,8 @@ both `--base-path /manual` and `--base-url https://example.org/manual`.
 Keep the previous export for rollback.
 
 For private guides, build a [protected reader snapshot](docs/RBAC.md#build-a-protected-reader-snapshot)
-and serve it through an authenticated gateway. Keep these files off public hosts.
+and [serve it with native authentication](docs/RBAC.md#serve-a-protected-reader-snapshot).
+Keep these files off public hosts.
 
 ## Match custom fonts in previews and PDFs
 

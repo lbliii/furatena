@@ -21,8 +21,17 @@ audience, use [the protected reader snapshot](RBAC.md#build-a-protected-reader-s
 `page_count`, `audience` and `requires_authentication`. This export always
 rebuilds from local sources at the application root. Omit positional output,
 frozen and incremental options, feed and lifecycle overrides, and output
-redirection. The only destination is `APP_ROOT/protected`. Configure a
-separate authenticated host before making those files available.
+redirection. The only destination is `APP_ROOT/protected`. Keep that
+directory off public hosts.
+
+## Reader host
+
+`fura reader protected` starts a long-running server. Set `GUIDE_ORIGIN`,
+`READER_HASH` and `AGENT_HASH`. Choose direct TLS with `--certfile` and
+`--keyfile` or an isolated trusted ingress with `--trust-proxy`. The CLI
+uses `--host`, `--port` (overrides `PORT`) and `--session-seconds`.
+See [the authenticated host guide](RBAC.md#serve-a-protected-reader-snapshot)
+for key generation requirements, the WSGI deployment contract and revocation.
 
 ## Authoring conventions
 
