@@ -1,5 +1,7 @@
 # Furatena theming
 
+The [2027 theme contract proposal](THEME_CONTRACT_2027.md) describes the planned reader baseline, color variants and upgrade checks. The current configuration is documented below.
+
 For visual controls, YAML kits, fonts and team locks, see [Brand kit and documentation standards](BRAND_AND_STANDARDS.md).
 
 Furatena separates **data** (catalog graph), **views** (how nodes render), and **theme** (look-and-feel). There is no build step for production — in dev, edits reload automatically (see below).
