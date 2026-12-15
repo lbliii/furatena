@@ -46,14 +46,14 @@ def _edges(page: Page) -> None:
             shell.evaluate("(el,s) => el.setAttribute('style',s)", previous)
     diff = ImageChops.difference(actual, flush).convert("L")
     if sum(diff.histogram()[10:]) > actual.width:
-        raise ValueError("Painted top edge differs from the flush shell")
+        raise ValueError("Painted top edge differs from the flush shell. Check the cover marker.")
     if not shell.evaluate("""el => {
         const root = el.querySelector(':scope > #page-root');
         const box = root.getBoundingClientRect();
         return box.top === el.getBoundingClientRect().top &&
             box.width === el.clientWidth && parseFloat(getComputedStyle(el).paddingBottom) === 0;
     }"""):
-        raise ValueError("Unexpected space above, below or beside the page")
+        raise ValueError("Unexpected space above, below or beside the page. Check shell padding.")
 
 
 def _contrast(page: Page, selector: str) -> None:
@@ -96,7 +96,9 @@ def _contrast(page: Page, selector: str) -> None:
         selector,
     )
     if issues:
-        raise ValueError(f"Insufficient contrast: {issues[:5]}")
+        raise ValueError(
+            f"These controls have insufficient foreground contrast against their backgrounds. Check {issues[:5]}."
+        )
 
 
 def _reader(page: Page) -> None:
@@ -119,7 +121,7 @@ def _reader(page: Page) -> None:
             return b.x>=0 && b.y>=0 && b.right<=innerWidth+1 && b.bottom<=innerHeight+1 &&
                 el.scrollWidth<=el.clientWidth+1;
         }"""):
-            raise ValueError(f"Clipped reader panel: {name}")
+            raise ValueError(f"The {name} reader panel extends beyond the visible viewport.")
         _contrast(page, f"#reader-{name} :is(a,button,input)")
         page.keyboard.press("Escape")
         expect(sheet).to_be_hidden()
@@ -171,17 +173,21 @@ def _search(page: Page, root: Path, prefix: str) -> None:
     expect(options.nth(1)).to_have_attribute("aria-selected", "true")
     after = _pixels(options.first.screenshot(animations="disabled"))
     if before.size == after.size and not ImageChops.difference(before, after).getbbox():
-        raise ValueError("Keyboard selection did not change the painted result")
+        raise ValueError(
+            "Keyboard selection did not change the painted result. Check the active style."
+        )
     for link in [options.nth(1), dialog.locator("[data-search-all]")]:
         if not _asset(root, prefix, link.evaluate("el => el.href")):
-            raise ValueError(f"Missing search target {link.get_attribute('href')}")
+            raise ValueError(
+                f"The selected search destination is missing from the export. Check {link.get_attribute('href')}."
+            )
     footer = dialog.locator("[data-search-all]")
     if not footer.evaluate("""el => {
         const b=el.getBoundingClientRect();
         return b.right<=innerWidth && b.left>=0 && b.bottom<=innerHeight &&
           el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
     }"""):
-        raise ValueError("Full search link is clipped or covered")
+        raise ValueError("The full search link is clipped or covered. Check the dialog footer.")
     field.fill("zzzznosuchtopic9821")
     expect(dialog.locator('[role="status"]')).to_contain_text("No matches")
     expect(options).to_have_count(0)
@@ -234,7 +240,9 @@ def audit(root: Path, prefix: str, start: str = "") -> None:
                 page.goto(base + start)
                 page.evaluate("document.fonts.ready")
                 if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
-                    raise ValueError("Horizontal overflow")
+                    raise ValueError(
+                        "The page extends beyond the viewport. Check the widest component."
+                    )
                 _edges(page)
                 _controls(page, theme)
                 _search(page, root, prefix)
@@ -242,7 +250,10 @@ def audit(root: Path, prefix: str, start: str = "") -> None:
                     page.goto(base + "docs/get-started/")
                 _reader(page)
                 if errors:
-                    raise ExceptionGroup("Page errors", errors)
+                    raise ExceptionGroup(
+                        "Browser scripts failed while exercising the exported theme controls.",
+                        errors,
+                    )
                 page.close()
         finally:
             browser.close()
