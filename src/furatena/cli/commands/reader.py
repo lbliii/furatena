@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandModule, _reader_audit_options, _reader_audit_sink
 
 
 def _run_reader(args: argparse.Namespace) -> None:
@@ -56,6 +56,14 @@ def _run_reader(args: argparse.Namespace) -> None:
             agent_hash=os.getenv("AGENT_HASH", ""),
             trust_proxy=args.trust_proxy,
             session_seconds=args.session_seconds,
+            audit_store=_reader_audit_sink(
+                args,
+                args.snapshot_root,
+                args.accounts_file,
+                args.certfile,
+                args.keyfile,
+                *team_snapshots.values(),
+            ),
         )
     except ReaderError as exc:
         raise CatalogConfigError(str(exc)) from exc
@@ -105,6 +113,7 @@ def configure(sub: Any) -> None:
         help="Require a trusted TLS terminator that overwrites X-Forwarded-Proto",
     )
     reader.add_argument("--keyfile", type=Path, help="Private TLS key for direct HTTPS")
+    _reader_audit_options(reader)
     reader.set_defaults(handler=_run_reader)
 
 

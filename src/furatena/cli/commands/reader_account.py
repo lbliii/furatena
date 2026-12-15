@@ -6,11 +6,11 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandModule, _reader_audit_options, _reader_audit_sink
 from furatena.cli.contracts import CommandResult
 
 
-def _run(args: argparse.Namespace) -> CommandResult:
+def _run(args: argparse.Namespace) -> CommandResult | None:
     from furatena.catalog.exceptions import CatalogConfigError
     from furatena.reader_accounts import AccountError, update_account
 
@@ -23,9 +23,12 @@ def _run(args: argparse.Namespace) -> CommandResult:
             expires_at=args.expires_at,
             teams=tuple(args.team),
             clear_teams=args.clear_teams,
+            audit_store=_reader_audit_sink(args, args.accounts_file, args.key_file),
         )
     except AccountError as exc:
         raise CatalogConfigError(str(exc)) from exc
+    if args.audit_stdout:
+        return None
     return CommandResult(
         command="reader-account", ok=True, summary="Updated the reader account directory."
     )
@@ -48,6 +51,7 @@ def configure(sub: Any) -> None:
     parser.add_argument(
         "--clear-teams", action="store_true", help="Remove all memberships with set-teams"
     )
+    _reader_audit_options(parser)
     parser.set_defaults(handler=_run)
 
 

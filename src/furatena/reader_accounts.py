@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -15,10 +16,15 @@ from tempfile import NamedTemporaryFile
 from typing import Any
 
 from furatena.catalog.reader_teams import reader_teams
+from furatena.reader_audit import AuditUnavailable, ReaderAuditSink, record_decision, validate_sink
 
 
 class AccountError(ValueError):
     """Invalid reader configuration. Messages never include credentials or input data."""
+
+
+class _AccountIOError(AccountError):
+    """A local account file operation failed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +167,62 @@ def update_account(
     expires_at: str | None = None,
     teams: tuple[str, ...] = (),
     clear_teams: bool = False,
+    audit_store: ReaderAuditSink | None = None,
+) -> None:
+    """Provision an account and optionally record the operator's decision before writing."""
+    try:
+        validate_sink(audit_store, accounts_file, key_file)
+    except ValueError as exc:
+        raise AccountError(str(exc)) from exc
+    action_name = action if action in {"add", "rotate", "revoke", "set-teams"} else "other"
+
+    def record(status: int, reason: str) -> None:
+        if audit_store is None:
+            return
+        record_decision(
+            audit_store,
+            actor="operator",
+            action=f"reader.account.{action_name}",
+            target="account",
+            status=status,
+            reason=reason,
+            account_id=account_id if status == 200 else None,
+        )
+
+    try:
+        try:
+            _update_account(
+                action,
+                account_id,
+                accounts_file=accounts_file,
+                key_file=key_file,
+                expires_at=expires_at,
+                teams=teams,
+                clear_teams=clear_teams,
+                authorize=lambda: record(200, "authorized"),
+            )
+        except AccountError as exc:
+            if isinstance(exc, _AccountIOError):
+                record(503, "write_error")
+            else:
+                record(400, "invalid_operation")
+            raise
+    except AuditUnavailable as exc:
+        raise AccountError(
+            "The account operation could not be recorded by the audit sink."
+        ) from exc
+
+
+def _update_account(
+    action: str,
+    account_id: str,
+    *,
+    accounts_file: Path,
+    key_file: Path | None = None,
+    expires_at: str | None = None,
+    teams: tuple[str, ...] = (),
+    clear_teams: bool = False,
+    authorize: Callable[[], None],
 ) -> None:
     """Atomically provision or update a local reader account. Never return its key."""
     import fcntl
@@ -217,6 +279,10 @@ def update_account(
             validated = _parse(encoded)
             if key_file is not None and not validated[account_id].active(time.time()):
                 raise AccountError("Choose a future UTC expiration for the new reader key.")
+            if key_file is not None and (key_file.exists() or key_file.is_symlink()):
+                raise AccountError("Choose an unused private file for the new key.")
+            # No credentials or policy changes are published before the audit write.
+            authorize()
             with NamedTemporaryFile(dir=accounts_file.parent, delete_on_close=False) as tmp:
                 tmp.write(encoded.encode("utf-8"))
                 tmp.close()
@@ -228,6 +294,6 @@ def update_account(
         finally:
             os.close(fd)
     except OSError:
-        raise AccountError(
+        raise _AccountIOError(
             "Check the account directory and use an unused private key path."
         ) from None
