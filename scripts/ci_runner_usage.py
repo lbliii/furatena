@@ -161,6 +161,7 @@ def measure_side(groups: dict, lookup, used: set[int]) -> tuple[dict, dict]:
         ):
             raise ValueError("Give every named workload cohort at least one revision sample.")
         revisions = []
+        job_seconds = []
         event_types = set()
         for ids in samples:
             if (
@@ -190,10 +191,16 @@ def measure_side(groups: dict, lookup, used: set[int]) -> tuple[dict, dict]:
                 raise ValueError("The selected workflow runs must belong to the same event family.")
             event_types.add(primary_event)
             revisions.append(sum(r["runner_seconds"] for r in rows))
+            for row in rows:
+                job_seconds.extend(row["durations"])
         if len(event_types) != 1:
             raise ValueError("Each workload cohort must share one primary GitHub event type.")
         events[cohort] = event_types.pop()
-        result[cohort] = {"revision_occupancy": distribution(revisions), "run_groups": samples}
+        result[cohort] = {
+            "revision_occupancy": distribution(revisions),
+            "job_occupancy": distribution(job_seconds),
+            "run_groups": samples,
+        }
     return result, events
 
 

@@ -111,6 +111,7 @@ def test_comparison_weights_cost_by_the_baseline_workload_mix():
             "event": "pull_request_target" if i == 2 else "pull_request",
             "head_sha": str(1 if i == 2 else i),
             "runner_seconds": times[i - 1],
+            "durations": [20, 80] if i == 1 else [times[i - 1]],
         }
 
     result = usage.compare(cohorts, lookup)
@@ -119,6 +120,12 @@ def test_comparison_weights_cost_by_the_baseline_workload_mix():
     assert result["reduction_percent_at_baseline_mix"] == 60
     assert result["meets_60_percent_target"] is True
     assert result["candidate"]["code"]["revision_occupancy"]["p95_seconds"] == 140
+    assert result["baseline"]["docs"]["job_occupancy"] == {
+        "count": 4,
+        "total_seconds": 200,
+        "p50_seconds": 20,
+        "p95_seconds": 90,
+    }
 
 
 @pytest.mark.parametrize(("second_candidate", "meets_target"), [(40_008, False), (40_000, True)])
@@ -132,6 +139,7 @@ def test_exact_target_applies_before_percentage_rounding(second_candidate, meets
             "workflow": "docs",
             "head_sha": str(run_id),
             "runner_seconds": seconds[run_id],
+            "durations": [seconds[run_id]],
         }
 
     spec = {
@@ -162,6 +170,7 @@ def test_incomparable_groups_rejected(candidate, overrides, message):
             "event": "pull_request",
             "head_sha": "candidate" if i > 1 else "baseline",
             "runner_seconds": 10,
+            "durations": [10],
         } | overrides.get(i, {})
 
     with pytest.raises(ValueError, match=message):
