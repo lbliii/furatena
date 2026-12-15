@@ -1831,7 +1831,10 @@ async def test_http_reference_swap_respects_document_csp(monkeypatch: pytest.Mon
         try:
             page = await browser.new_page()
             await page.route("**/*", _serve_docs(docs))
-            response = await page.goto(ORIGIN + "/http/")
+            response = await page.goto(ORIGIN + "/docs/reference/")
+            hub = page.get_by_role("navigation", name="Generated references")
+            for href in ("/api/", "/http/", "/docs/reference/generated-cli-config/"):
+                await expect(hub.locator(f'a[href="{href}"]')).to_be_visible()
             assert response and "style-src" in response.headers["content-security-policy"]
             await page.evaluate("""() => {
                 window.originalDocument = document;
@@ -1840,6 +1843,7 @@ async def test_http_reference_swap_respects_document_csp(monkeypatch: pytest.Mon
                     window.violations.push(event.effectiveDirective);
                 });
             }""")
+            await hub.locator('a[href="/http/"]').click()
             await page.locator('.fura-endpoints a[href="/http/furatena/searchdocuments/"]').click()
             await expect(page.locator(".fura-request")).to_be_visible()
             assert await page.evaluate("window.originalDocument === document")

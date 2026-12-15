@@ -14,32 +14,6 @@ cascade:
   type: doc
 ---
 
-:::{cards}
-:columns: 3
-:gap: medium
-
-:::{card} HTTP API
-:icon: code
-:link: /http/
-Search the catalog and retrieve a document. Choose Try API on enabled operations to send a real request.
-:::{/card}
-
-:::{card} Command line
-:icon: terminal
-:link: /docs/reference/generated-cli-config/
-Find a fura command, check its options, and look up configuration defaults.
-:::{/card}
-
-:::{card} Python
-:icon: book-open
-:link: /api/
-Browse modules, signatures, and docstrings extracted from the package.
-:::{/card}
-
-:::{/cards}
-
-Start with [keyword search](/http/furatena/searchdocuments/). On a live server, enter `installation` for `q`. Copy a result ID into [document retrieval](/http/furatena/retrievedocument/) to read the page. Local preview builds a request without sending it.
-
 ## Pages
 
 | Page | Covers |
@@ -57,10 +31,10 @@ Start with [keyword search](/http/furatena/searchdocuments/). On a live server, 
 
 | URL | Description |
 |-----|-------------|
-| [OpenAPI specification](/reference-data/openapi.json) | Public GET operations, inputs, and response schemas |
+| [OpenAPI specification](/reference-data/openapi.json) | Inputs and response schemas for the [hosted HTTP API](https://lbliii.github.io/furatena/http/) |
 | [Operation index](/catalog/api-operations.json) | Operation IDs, source information, and page links |
 | [CLI reference](/reference-data/cli-reference.json) | Commands, flags, and defaults from the parser |
-| [Python reference](/reference-data/python-reference.json) | Modules, symbols, and signatures from the source |
+| [Python reference](/reference-data/python-reference.json) | Modules and signatures from the [hosted Python reference](https://lbliii.github.io/furatena/api/) |
 | [`/catalog.json`](/catalog.json) | DCP v3 document graph |
 | [`/search.json`](/search.json) | Keyword search index |
 | [`/tools.json`](/tools.json) | Agent tool manifest |
