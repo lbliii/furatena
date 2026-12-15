@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -1073,6 +1074,18 @@ def _parse_site_config(raw: object, *, app_root: Path) -> SiteConfig:
     )
 
 
+def current_skin(name: str | None, setting: str) -> str | None:
+    """Resolve retired input before discovery, without changing the site's files."""
+    if name == "lagoon":
+        warnings.warn(
+            f"{setting} selects a retired theme. Using Vanilla. Set {setting} to vanilla.",
+            UserWarning,
+            stacklevel=2,
+        )
+        return "vanilla"
+    return name
+
+
 def load_docs_config(path: Path) -> DocsConfig:
     """Parse a ``docs.yaml`` file."""
     root = path.parent.resolve()
@@ -1103,14 +1116,14 @@ def load_docs_config(path: Path) -> DocsConfig:
         theme_raw.get("overrides") if isinstance(theme_raw.get("overrides"), dict) else {}
     )
     use_raw = theme_raw.get("use")
-    use = str(use_raw).strip() if use_raw else None
+    use = current_skin(str(use_raw).strip() if use_raw else None, "theme.use")
     has_local_skin = any(key in theme_raw for key in ("tokens", "styles")) or bool(overrides_raw)
     code = str(effects_raw.get("code") or "flat")
     cards = str(effects_raw.get("cards") or "flat")
     hero = str(effects_raw.get("hero") or "wash")
     theme = ThemeConfig(
         id=str(theme_raw.get("id") or "furatena"),
-        use=use or (None if has_local_skin else "lagoon"),
+        use=use or (None if has_local_skin else "vanilla"),
         tokens=str(theme_raw.get("tokens") or "theme/tokens.css"),
         styles=str(theme_raw.get("styles") or "theme/styles.css"),
         templates=str(theme_raw.get("templates") or "theme/templates"),
@@ -1150,7 +1163,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         presentation_trust_raw = ()
     presentation = PresentationConfig(
         layout=_optional_str(presentation_raw.get("layout")),
-        skin=_optional_str(presentation_raw.get("skin")),
+        skin=current_skin(_optional_str(presentation_raw.get("skin")), "presentation.skin"),
         overrides=tuple(
             value for item in presentation_overrides_raw if (value := str(item).strip())
         ),
@@ -1161,7 +1174,7 @@ def load_docs_config(path: Path) -> DocsConfig:
 
     # The implicit legacy skin only applies to sites without a presentation.
     # Keep the delivery metadata in sync with resolve_presentation.
-    if not use and (presentation.layout or presentation.skin or presentation.overrides):
+    if presentation.layout or presentation.skin or presentation.overrides:
         theme = replace(theme, use=presentation.skin)
 
     mounts_raw = raw.get("mounts")

@@ -632,11 +632,8 @@ class DocsApp:
         )
         presentation = self.theme.presentation
         app.template_global("fura_presentation")(presentation.to_dict)
-        # The layout owns the reader. Keep the skin's existing class prefix,
-        # independent of which pack supplies the header.
-        reader = ""
-        if presentation.layout.id == "docs":
-            reader = "lagoon" if presentation.skin and presentation.skin.id == "lagoon" else "docs"
+        # Reader features belong to the layout, independent of brand and skin.
+        reader = "docs" if presentation.layout.id == "docs" else ""
         app.template_global("fura_reader")(lambda: reader)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
         app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)

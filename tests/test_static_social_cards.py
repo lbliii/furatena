@@ -286,7 +286,7 @@ def _themed_site(root: Path) -> DocsApp:
         replace(
             config,
             presentation=replace(
-                config.presentation, skin="lagoon", trusted_capabilities=frozenset({"scripts"})
+                config.presentation, skin="vanilla", trusted_capabilities=frozenset({"scripts"})
             ),
             theme=theme,
         ),
@@ -447,7 +447,7 @@ def test_published_kit_controls_card_and_frozen_identity(tmp_path: Path, layout:
     kit["social_pattern"] = "grid"
     kit["fonts"] = {"headings": "Custom", "body": "Reading"}
     kit["font_files"] = {"Custom": "assets/outfit-700.woff2", "Reading": "assets/inter-400.woff2"}
-    pack = Path(__file__).parents[1] / "src/furatena/themes/lagoon/assets/fonts"
+    pack = Path(__file__).parents[1] / "app/theme/site/assets/fonts"
     for rel in kit["font_files"].values():
         (config.brand_path.parent / rel).write_bytes((pack / Path(rel).name).read_bytes())
     config.brand_path.write_text(yaml.safe_dump(kit))
@@ -514,7 +514,7 @@ def test_system_pages_kit_inherits_site_identity(tmp_path: Path) -> None:
     Image.new("RGB", (180, 180), "green").save(branding / "apple-touch-icon.png")
     settings = root / "docs.yaml"
     raw = yaml.safe_load(settings.read_text())
-    raw["presentation"].update(skin="lagoon", trusted_capabilities=["scripts"])
+    raw["presentation"].update(skin="vanilla", trusted_capabilities=["scripts"])
     settings.write_text(yaml.safe_dump(raw))
 
     def build() -> DocsApp:

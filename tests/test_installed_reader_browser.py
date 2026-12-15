@@ -119,19 +119,23 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
         )
     settings = custom / "docs.yaml"
     default = settings.read_text()
-    independent = default.replace("skin: lagoon", "skin: site-skin\n  overrides: [site-override]")
+    independent = default.replace(
+        "skin: vanilla",
+        "skin: site-skin\n  overrides: [site-override]\n  trusted_capabilities: [scripts]",
+    )
     guide = custom / "public/docs/get-started/index.html"
     for index, config in enumerate((independent, default, independent)):
         settings.write_text(config)
         run(*cli, "--app-root", "custom", "export", *(["--fresh"] if index == 0 else []))
         html = guide.read_text()
         assert "data-reader-guide" in html
+        assert "stories.css" not in html and "/lagoon.js" not in html
         if config == independent:
             assert 'class="docs-guide"' in html
             assert "/docs-presentation/site-override/" in html
-            assert "stories.css" not in html and "/lagoon.js" not in html
+            assert "/docs-presentation/site-skin/" in html
         else:
-            assert 'class="lagoon-guide"' in html
+            assert 'class="docs-guide"' in html
             assert "/docs-presentation/site-override/" not in html
     return manual / "public", custom / "public"
 

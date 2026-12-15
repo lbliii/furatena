@@ -258,7 +258,7 @@ def test_strict_scripts_require_explicit_trust(tmp_path: Path) -> None:
     )
     docs = DocsConfig(
         root=site,
-        theme=ThemeConfig(use="lagoon"),
+        theme=ThemeConfig(use="vanilla"),
         presentation=PresentationConfig(layout="site-layout", skin="site-skin"),
     )
 
@@ -301,7 +301,7 @@ def test_ordered_sparse_overrides_precede_complete_layout(tmp_path: Path) -> Non
     ).parent
     docs = DocsConfig(
         root=site,
-        theme=ThemeConfig(use="lagoon"),
+        theme=ThemeConfig(use="vanilla"),
         presentation=PresentationConfig(
             layout="site-layout",
             overrides=("first-override", "second-override"),
@@ -335,7 +335,7 @@ def test_managed_discovery_rejects_symlinked_local_pack(tmp_path: Path) -> None:
 
 def test_legacy_theme_selection_uses_packaged_docs_with_path_free_record(tmp_path: Path) -> None:
     site = tmp_path / "site"
-    docs = DocsConfig(root=site, theme=ThemeConfig(id="furatena", use="lagoon"))
+    docs = DocsConfig(root=site, theme=ThemeConfig(id="furatena", use="vanilla"))
 
     record = resolve_presentation(docs, roots=_roots(site, tmp_path)).record.to_dict()
 
@@ -376,7 +376,7 @@ def test_freeze_manifest_and_renderer_fingerprint_bind_path_free_presentation(
 def test_differing_per_mount_presentation_has_migration_diagnostic(tmp_path: Path) -> None:
     docs = DocsConfig(
         root=tmp_path,
-        theme=ThemeConfig(id="furatena", use="lagoon"),
+        theme=ThemeConfig(id="furatena", use="vanilla"),
         delivery=DeliveryConfig(
             mounts={
                 "api": DeliveryMountConfig(theme=DeliveryThemeConfig(id="chirp", use="other-skin"))

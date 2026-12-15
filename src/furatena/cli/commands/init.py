@@ -15,7 +15,13 @@ from furatena.cli.commands._shared import CommandModule
 from furatena.cli.contracts import CommandResult, command_name
 
 STARTERS = ("minimal", "api-portal", "multi-mount", "governed-preview")
-SKINS = ("none", "lagoon")
+SKINS = ("none", "vanilla")
+
+
+def _skin_argument(value: str) -> str:
+    from furatena.catalog.config import current_skin
+
+    return current_skin(value, "--skin") or value
 
 
 def _publisher_dependency() -> str:
@@ -59,26 +65,16 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
         "multi-mount": "content/product/docs/get-started.md, content/sdk/docs/sdk-quickstart.md, or content/operations/docs/runbook.md",
         "governed-preview": "content/docs/get-started.md and the preview policy in README.md",
     }
-    lagoon_note = (
-        ""
-        if skin == "lagoon"
-        else dedent(
-            """\
+    theme_note = """
 
-            ## Packaged docs layout + Lagoon
+## Choose your design
 
-            This scaffold uses the restrained `vanilla` layout. For the full docs
-            chrome and Lagoon skin, re-init with `--skin lagoon` or set in `docs.yaml`:
-
-            ```yaml
-            presentation:
-              layout: docs
-              skin: lagoon
-              trusted_capabilities: [scripts]
-            ```
-            """
-        )
-    )
+The Docs layout supplies navigation, search and reading tools. Vanilla supplies a
+neutral palette. Customize the site brand or add a local override for your own
+colors, fonts and components. To start a separate layout, run
+`fura theme init presentation/my-layout --type layout` and select
+`layout: my-layout` without a skin. See the generated pack README.
+"""
     files = {
         "pyproject.toml": dedent(
             f"""\
@@ -188,7 +184,7 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             the portable catalog and agent sidecars.
             """
         )
-        + lagoon_note,
+        + theme_note,
     }
     if starter == "governed-preview":
         files.update(_governed_preview_repository_files())
@@ -387,13 +383,12 @@ def _governed_preview_repository_files() -> dict[str, str]:
 
 
 def _presentation_block(*, skin: str) -> str:
-    if skin == "lagoon":
+    if skin == "vanilla":
         return dedent(
             """\
             presentation:
               layout: docs
-              skin: lagoon
-              trusted_capabilities: [scripts]
+              skin: vanilla
             """
         )
     # Skinless minimal path: packaged vanilla layout (self-contained CSS).
@@ -958,8 +953,9 @@ def configure(sub: Any) -> None:
     init.add_argument(
         "--skin",
         choices=SKINS,
-        default="lagoon",
-        help="Presentation skin (default: lagoon on the docs layout; none selects vanilla)",
+        default="vanilla",
+        type=_skin_argument,
+        help="Presentation skin (default: vanilla on Docs; none selects the standalone vanilla layout)",
     )
     init.add_argument(
         "--updates",

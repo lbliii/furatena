@@ -423,7 +423,7 @@ class TestThemeHtmlContract:
         assert "Furatena" in html
         assert 'brand-word">Chirp' not in html
         assert 'id="gilded-links"' in html
-        assert "data-lagoon-switch" in html
+        assert "data-fura-theme-switch" in html
         assert 'href="/themes/"' in html
         assert 'id="gilded-appearance"' not in html
         assert 'id="gilded-kit"' not in html
@@ -481,7 +481,7 @@ class TestThemeHtmlContract:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert "lagoon-home" in html
+        assert "docs-home" in html
         assert "<h1>What do agents learn <br><em>from your docs?</em></h1>" in html
         assert 'href="#report"' in html
         assert 'id="report"' in html

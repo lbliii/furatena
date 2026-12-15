@@ -164,8 +164,8 @@ def test_public_content_starter_uses_packaged_presentation_and_owned_branding() 
     config = load_docs_config(app_root / "docs.yaml")
 
     assert config.presentation.layout == "docs"
-    assert config.presentation.skin == "lagoon"
-    assert config.presentation.trusted_capabilities == frozenset({"scripts"})
+    assert config.presentation.skin == "vanilla"
+    assert not config.presentation.trusted_capabilities
     assert config.identity.to_meta() == {
         "tenant": "acme",
         "workspace": "developer-platform",
@@ -180,7 +180,7 @@ def test_public_content_starter_uses_packaged_presentation_and_owned_branding() 
     }
 
     config_source = (app_root / "docs.yaml").read_text(encoding="utf-8")
-    for obsolete in ("shell:", "views:", "templates: theme", "use: lagoon"):
+    for obsolete in ("shell:", "views:", "templates: theme", "use: vanilla"):
         assert obsolete not in config_source
 
     forbidden_suffixes = {".css", ".html", ".js", ".py", ".woff", ".woff2"}
@@ -286,7 +286,7 @@ def test_public_content_starter_checks_freezes_serves_exports_and_keeps_agent_ou
 
     manifest = json.loads((frozen_site / "freeze.manifest.json").read_text(encoding="utf-8"))
     assert manifest["presentation"]["layout"]["id"] == "docs"
-    assert manifest["presentation"]["skin"]["id"] == "lagoon"
+    assert manifest["presentation"]["skin"]["id"] == "vanilla"
     assert {name for name, _template in docs.theme.view_templates} == {
         spec.kind for spec in VIEW_KINDS
     }
@@ -322,7 +322,7 @@ def test_public_content_starter_composes_under_managed_roots(
     assert docs.roots.state == state_root
     assert docs.roots.output == output_root
     assert docs.theme.presentation.layout.id == "docs"
-    assert docs.theme.presentation.skin.id == "lagoon"
+    assert docs.theme.presentation.skin.id == "vanilla"
 
     async def managed_output():
         return await TestClient(docs.create_app()).get("/docs/quickstart/")

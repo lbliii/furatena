@@ -1,6 +1,3 @@
 {# Compatibility entry point for existing shell overrides. #}
 {% include "runtime/reader.html" %}
-{% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
-<script src="/docs-theme/local/js/lagoon.js" defer></script>
-{% end %}
 {% include "runtime/shell.html" %}

@@ -520,12 +520,12 @@ _FENCES = {
 @pytest.mark.parametrize(
     ("layout", "skin", "palette"),
     [
-        ("docs", "lagoon", "default"),
+        ("docs", "vanilla", "default"),
         ("docs", "", "default"),
         ("vanilla", "", "default"),
         ("docs", "", "monochrome"),
         ("docs", "", "brand"),
-        ("docs", "lagoon", "brand"),
+        ("docs", "vanilla", "brand"),
         ("vanilla", "", "brand"),
     ],
 )

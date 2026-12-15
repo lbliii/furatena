@@ -1,7 +1,7 @@
-"""Packaged complete minimal semantic layout."""
+"""Vanilla's neutral Docs palette and standalone semantic layout."""
 
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+from furatena.catalog.theme_pack import ThemePack
 
-__all__ = ["ROOT"]
+PACK = ThemePack(name="vanilla", root=Path(__file__).parent / "skin")

@@ -28,7 +28,7 @@ def docs_client():
 
 
 class TestLandingSurface:
-    def test_home_includes_lagoon_stylesheet_stack(self, docs_client) -> None:
+    def test_home_includes_docs_stylesheet_stack(self, docs_client) -> None:
         import asyncio
 
         async def _fetch() -> str:
@@ -37,7 +37,7 @@ class TestLandingSurface:
 
         html = asyncio.run(_fetch())
         assert "/docs-theme/local/styles.css" in html
-        assert 'class="lagoon-home"' in html
+        assert 'class="docs-home"' in html
         assert 'class="gilded-hero valley-intro"' in html
         assert 'href="#report"' in html
         assert 'id="report"' in html

@@ -297,6 +297,10 @@ def _discover_packs(
     # fingerprint unrelated skins. Full discovery still checks every identity.
     known = {pack.id for pack in candidates}
     for entry in sorted(_theme_entry_points(), key=lambda item: (item.name, item.value)):
+        # The packaged Vanilla layout already owns the name in this registry.
+        # Its optional palette is resolved in the skin slot, never as a layout.
+        if entry.name == "vanilla" and entry.value == "furatena.themes.vanilla:PACK":
+            continue
         if all_skins or entry.name == docs.presentation.skin or entry.name in known:
             candidates.append(_entry_point_pack(entry.name, entry.load()))
 
@@ -341,10 +345,12 @@ def resolve_presentation(
             layout = _compatibility_layout(docs, roots)
             explicit_layout = False
 
-    if config.skin:
+    if config.skin == "vanilla":
+        skin = _vanilla_skin()
+    elif config.skin:
         skin = _selected_pack(registry, config.skin, expected="skin")
     elif not (config.layout or config.overrides) and docs.theme.use:
-        skin = _legacy_skin(docs.theme.use)
+        skin = _vanilla_skin() if docs.theme.use == "vanilla" else _legacy_skin(docs.theme.use)
     else:
         skin = None
 
@@ -554,6 +560,30 @@ def _compatibility_layout(docs: DocsConfig, roots: ApplicationRoots) -> Presenta
         content_digest=digest,
         deprecated=True,
         migration="Set presentation.layout to a v1 complete-layout pack.",
+    )
+
+
+def _vanilla_skin() -> PresentationPack:
+    """Pure CSS for the complete Docs layout, independent of the minimal layout."""
+    from furatena.themes.vanilla import PACK
+
+    return PresentationPack(
+        id=PACK.name,
+        version="1.0.0",
+        kind="skin",
+        render_context_api_version=PRESENTATION_RENDER_CONTEXT_API_VERSION,
+        runtime="*",
+        root=PACK.root.resolve(),
+        source="packaged",
+        templates=(),
+        assets=(
+            PresentationAsset("tokens", PACK.tokens),
+            PresentationAsset("styles", PACK.styles),
+            PresentationAsset("directives", PACK.directives),
+        ),
+        capabilities=frozenset({"styles"}),
+        requires_trust=frozenset(),
+        content_digest=_tree_digest(PACK.root),
     )
 
 

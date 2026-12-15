@@ -170,7 +170,7 @@ def test_site_without_templates_renders_every_layout_surface(tmp_path: Path) -> 
     assert docs_app.theme.presentation.layout.id == "docs"
 
 
-@pytest.mark.parametrize("skin", ["", "lagoon"])
+@pytest.mark.parametrize("skin", ["", "vanilla"])
 def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
     tmp_path: Path, skin: str
 ) -> None:
@@ -188,8 +188,7 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
         "mounts: mounts.yaml\n"
         "views: {home: views/home.html, marketing_page: views/marketing_page.html}\n"
         "site:\n  home:\n    cta_primary: {label: Start the tour, href: /platform/}\n"
-        "presentation:\n  layout: docs\n"
-        + ("  skin: lagoon\n  trusted_capabilities: [scripts]\n" if skin else ""),
+        "presentation:\n  layout: docs\n" + ("  skin: vanilla\n" if skin else ""),
         encoding="utf-8",
     )
     write_mounts_yaml(app_root / "mounts.yaml", content)
@@ -380,7 +379,7 @@ def test_reader_is_independent_of_installed_skins(
     from furatena.catalog.paths import BROWSER_ASSETS
 
     class UnavailableSkin:
-        name = "lagoon"
+        name = "unrelated"
         value = "unavailable:PACK"
 
         def load(self):
@@ -519,12 +518,12 @@ def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) ->
 
 
 @pytest.mark.parametrize("tagline", ["", "Tools & craft"])
-def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagline: str) -> None:
+def test_docs_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagline: str) -> None:
     app_root, _ = _write_site(tmp_path)
     with (app_root / "docs.yaml").open("a", encoding="utf-8") as stream:
         stream.write(
             f"site: {{name: Field Notes, tagline: '{tagline}'}}\n"
-            "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+            "presentation: {layout: docs, skin: vanilla}\n"
         )
     config = load_docs_config(app_root / "docs.yaml")
     assert config.site.mark == "F"
@@ -532,8 +531,8 @@ def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tag
 
     def check_reader(html: str) -> None:
         for marker in (
-            'class="lagoon-bar"',
-            'class="lagoon-guide"',
+            'class="docs-bar"',
+            'class="docs-guide"',
             "data-reader-focus",
             'id="reader-formats"',
             'id="reader-links"',
@@ -566,7 +565,7 @@ def test_lagoon_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tag
         fragment = await client.get("/doc/", headers={"HX-Request": "true"})
         check_reader(fragment.text)
         search = await client.get("/search?q=document")
-        assert 'class="lagoon-bar"' in search.text
+        assert 'class="docs-bar"' in search.text
         assert "↗" not in search.text
         assert "Set up Furatena" not in search.text
 
@@ -641,8 +640,9 @@ def test_official_theme_showcase_links_the_sites_and_recipes() -> None:
     asyncio.run(exercise())
 
 
-def test_lagoon_does_not_decorate_links_with_generated_arrows() -> None:
-    skin = DOCS_PACK.parent / "lagoon"
+def test_docs_does_not_decorate_links_with_generated_arrows() -> None:
+    skin = Path(__file__).parents[1] / "app/theme/site"
+    assert (skin / "styles.css").exists()
     for sheet in skin.rglob("*.css"):
         assert not re.search(r"""content:\s*["']\s*[→↗]\s*["']""", sheet.read_text()), sheet
 

@@ -23,13 +23,14 @@ def docs_config():
 
 
 class TestThemePackRegistry:
-    def test_lagoon_entry_point(self) -> None:
-        assert "lagoon" in list_theme_packs()
-        pack = load_theme_pack("lagoon")
-        assert pack.name == "lagoon"
+    def test_docs_entry_point(self) -> None:
+        assert "vanilla" in list_theme_packs()
+        pack = load_theme_pack("vanilla")
+        assert pack.name == "vanilla"
         assert (pack.root / "tokens.css").is_file()
-        assert (pack.root / "skin" / "hero.css").is_file()
-        assert (pack.root / "js" / "lagoon.js").is_file()
+        assert (pack.root / "styles.css").is_file()
+        assert (pack.root / "directives.css").is_file()
+        assert not (pack.root / "js").exists()
         assert not (pack.root / "js" / "fura-utils.js").exists()
 
     def test_unknown_pack_raises(self) -> None:
@@ -38,13 +39,31 @@ class TestThemePackRegistry:
 
 
 class TestThemePackResolution:
-    def test_app_uses_lagoon_pack(self, docs_config) -> None:
-        assert docs_config.theme.use == "lagoon"
-        skin = resolve_theme_paths(docs_config)
-        assert skin.pack is not None
-        assert skin.pack.name == "lagoon"
-        assert skin.tokens.name == "tokens.css"
-        assert "themes/lagoon" in str(skin.styles)
+    def test_app_uses_its_own_artwork(self, docs_config) -> None:
+        from furatena.catalog.presentation_pack import resolve_presentation
+
+        assert docs_config.theme.use is None
+        presentation = resolve_presentation(docs_config)
+        assert presentation.skin is None
+        skin = resolve_theme_paths(docs_config, presentation=presentation)
+        assert skin.pack is None
+        assert skin.tokens == APP_ROOT / "theme/site/tokens.css"
+        assert skin.styles == APP_ROOT / "theme/site/styles.css"
+
+    @pytest.mark.parametrize("section,key", [("theme", "use"), ("presentation", "skin")])
+    def test_retired_settings_warn_and_preserve_site_files(self, tmp_path, section, key):
+        from furatena.catalog.presentation_pack import resolve_presentation
+
+        path = tmp_path / "docs.yaml"
+        source = f"{section}:\n  {key}: lagoon\n"
+        path.write_text(source)
+        with pytest.warns(UserWarning, match=f"{section}.{key} selects a retired theme"):
+            config = load_docs_config(path)
+        presentation = resolve_presentation(config)
+        assert presentation.layout.id == "docs"
+        assert presentation.skin.id == "vanilla"
+        assert not presentation.skin.requires_trust
+        assert path.read_text() == source
 
     def test_stylesheet_stack_includes_pack_assets(self, docs_config) -> None:
         theme = DocsTheme.from_docs_config(docs_config)
@@ -52,16 +71,16 @@ class TestThemePackResolution:
         assert any("theme-preset.css" in href for href in theme.stylesheet_hrefs)
         assert any("/docs-theme/local/styles.css" in href for href in theme.stylesheet_hrefs)
 
-    def test_minimal_docs_yaml_defaults_to_lagoon_pack(self, tmp_path: Path) -> None:
+    def test_minimal_docs_yaml_defaults_to_docs_pack(self, tmp_path: Path) -> None:
         docs_yaml = tmp_path / "docs.yaml"
         docs_yaml.write_text("mounts: mounts.yaml\n", encoding="utf-8")
         (tmp_path / "mounts.yaml").write_text("mounts: []\n", encoding="utf-8")
 
         config = load_docs_config(docs_yaml)
-        assert config.theme.use == "lagoon"
+        assert config.theme.use == "vanilla"
         skin = resolve_theme_paths(config)
         assert skin.pack is not None
-        assert skin.pack.name == "lagoon"
+        assert skin.pack.name == "vanilla"
 
 
 def test_asset_release_tracks_nested_dependencies_without_rekeying_siblings(

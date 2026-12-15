@@ -64,7 +64,7 @@ dev = [
 fura = "furatena.cli.main:main"
 
 [project.entry-points."furatena.themes"]
-lagoon = "furatena.themes.lagoon:PACK"
+vanilla = "furatena.themes.vanilla:PACK"
 
 [project.urls]
 Homepage = "https://github.com/lbliii/furatena"
@@ -119,6 +119,7 @@ where = ["src"]
   "assets/icons/**/*.md",
 ]
 "furatena.themes.vanilla" = [
+  "skin/*.css",
   "presentation-pack.json",
   "README.md",
   "*.html",

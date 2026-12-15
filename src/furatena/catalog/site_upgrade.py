@@ -131,8 +131,8 @@ class Site:
         if (
             presentation.get("overrides")
             or presentation.get("layout", "docs") not in ("docs", "vanilla")
-            or presentation.get("skin") not in (None, "", "lagoon")
-            or config.get("theme", {}).get("use") not in (None, "lagoon")
+            or presentation.get("skin") not in (None, "", "vanilla", "lagoon")
+            or config.get("theme", {}).get("use") not in (None, "vanilla", "lagoon")
             or config.get("theme", {}).get("templates")
             or config.get("shell")
             or config.get("views")

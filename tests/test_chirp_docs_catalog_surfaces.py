@@ -217,7 +217,7 @@ views:
   doc: views/doc.html
   default: views/doc.html
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: theme/templates
 mounts: mounts.yaml
@@ -225,13 +225,13 @@ delivery:
   head: live-shell
   theme:
     id: furatena
-    use: lagoon
+    use: vanilla
   mounts:
     shared:
       head: embedded-fragment
       theme:
         id: furatena
-        use: lagoon
+        use: vanilla
 """.strip()
             + "\n",
             encoding="utf-8",
@@ -271,7 +271,7 @@ mounts:
         assert 'data-fura-theme-id="furatena"' in live_html
         live_mounts = {item["mount"]: item for item in live_surface["delivery"]["mounts"]}
         assert live_mounts["shared"]["head"] == "embedded-fragment"
-        assert live_mounts["shared"]["theme"] == {"id": "furatena", "use": "lagoon"}
+        assert live_mounts["shared"]["theme"] == {"id": "furatena", "use": "vanilla"}
 
         async def _fetch_catalog_surfaces() -> tuple[
             dict[str, object], dict[str, object], dict[str, object]

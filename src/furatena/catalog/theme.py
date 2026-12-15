@@ -168,11 +168,6 @@ class DocsTheme:
                 ThemeAssets(url_prefix="/docs-theme/local", directory=skin.styles.parent)
             )
             stylesheet_hrefs.append(f"/docs-theme/local/{skin.styles.name}")
-            if presentation.skin and presentation.skin.id == "lagoon":
-                from furatena.themes import lagoon
-
-                if skin.styles == lagoon.PACK.file(lagoon.PACK.styles):
-                    stylesheet_hrefs.extend(lagoon.stylesheet_hrefs()[1:])
             if skin.directives is not None:
                 stylesheet_hrefs.append(f"/docs-theme/local/{skin.directives.name}")
             browser_reload_dirs.append(skin.styles.parent)

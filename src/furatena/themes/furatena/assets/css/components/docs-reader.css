@@ -190,7 +190,7 @@
     .docs-content > :first-child {margin-top: 0}
     .docs-content > h1:first-child {font:var(--heading-weight,700) clamp(32px,4vw,48px)/1.1 var(--head);letter-spacing:-.035em}
     .docs-content :not(pre) > code {background:var(--selection);color:var(--jade)}
-    .docs-content .fura-callout {background-color:var(--card);color:var(--ink);border-color:var(--hair);border-inline-start-color:var(--accent)}
+    .docs-content .fura-callout {background-color:var(--card);color:var(--ink);border-block-color:var(--hair);border-inline-end-color:var(--hair)}
     .chirp-theme-docs-layout__hero {padding-bottom:0}
     .fura-hero__inner {border-bottom:1px solid var(--hair);padding-bottom:18px}
     .fura-hero__subtitle {font:17px/1.5 var(--book)}
