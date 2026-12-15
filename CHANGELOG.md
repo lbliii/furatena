@@ -6,6 +6,34 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.0] — 2026-12-15
+
+### Breaking changes
+
+Vanilla is the only bundled skin. Existing settings that select the retired
+skin warn and fall back to Vanilla. Use the Docs layout for built-in navigation,
+search and reading controls. Keep your own design in a local pack.
+
+Packs that declare a runtime below 0.6 will refuse to load on 0.6.0. Test a
+copy with an upper bound of `<0.7.0` before upgrading your site. See the
+[pack upgrade guide](https://github.com/lbliii/furatena/blob/v0.6.0/docs/PRESENTATION_PACKS.md#upgrading-to-furatena-06).
+Keep your previous package pin and site configuration together for rollback.
+
+Furatena now requires Patitas 0.6.0 or later. The experimental `fura pmd`
+command works with the published dependency in a standard installation.
+
+### Changed
+
+- CI workload comparisons now report individual job durations at the 50th and 95th percentiles alongside the total time per revision. ([#590](https://github.com/lbliii/furatena/issues/590))
+- Studio and MCP now load the shared catalog authoring operations without initializing the CLI command registry. The existing CLI authoring imports remain available. ([#630](https://github.com/lbliii/furatena/issues/630))
+- Layouts can use Furatena’s search and reading tools independently on different pages without installing the Docs layout or a skin. ([#803](https://github.com/lbliii/furatena/issues/803))
+
+### Fixed
+
+- Documentation portals now lay out collection links in a responsive grid. Long breadcrumbs wrap, and dismissible notifications stay visible without moving the page. ([#673](https://github.com/lbliii/furatena/issues/673))
+- New sites use the Docs layout with Vanilla, the only bundled skin. Retired skin settings warn and resolve to Vanilla. The reader keeps its sidebar, search and controls across skin changes, and generated override packs inherit the active document view. Reader tooltips stay clear of the scrolling outline. Code copy buttons report success or failure without moving the code and keep keyboard focus for retry. Full-page navigation keeps Studio responsive when switching content profiles. Theme checks and previews work on a standard installation without developer test packages. Rechecking a theme ignores its generated preview and conformance reports while still detecting source edits. ([#804](https://github.com/lbliii/furatena/issues/804))
+
+
 ## [0.5.1] — 2026-12-14
 
 ### Added

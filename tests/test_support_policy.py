@@ -22,6 +22,7 @@ def test_python_support_metadata_matches_free_threaded_release_runtime() -> None
     python_policy = policy["python"]
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
 
+    assert policy["release_line"] == project["version"].rsplit(".", 1)[0]
     assert project["requires-python"] == python_policy["requires_python"]
     assert sys.implementation.name == python_policy["implementation"].lower()
     assert f"{sys.version_info.major}.{sys.version_info.minor}" == python_policy["version"]
