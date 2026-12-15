@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "release_line": "0.1",
+  "release_line": "0.6",
   "versioning": {
     "scheme": "SemVer 2.0.0",
     "pre_1_0_breaking_boundary": "minor",

@@ -31,7 +31,7 @@ The PyPI project name `furatena` was unclaimed as of 2026-08-05.
 
    ```bash
    export PYTHON_GIL=0
-   uv sync --group dev
+   uv sync --python 3.14t --group dev
    make ci-release
    uv build --clear --no-sources
    uvx twine check dist/*
@@ -63,15 +63,14 @@ The PyPI project name `furatena` was unclaimed as of 2026-08-05.
 5. Smoke the published package in a clean environment:
 
    ```bash
-   uvx --from furatena==<version> fura --help
+   PYTHON_GIL=0 uvx --python 3.14t --from furatena==<version> fura --help
    ```
 
 ## Install after publish
 
 ```bash
-pip install furatena
-# or
-uv tool install furatena
+export PYTHON_GIL=0
+uv tool install --python 3.14t furatena
 fura --help
 fura init ./my-docs --name "My Docs"
 fura --app-root ./my-docs serve
