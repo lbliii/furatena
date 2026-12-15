@@ -1025,3 +1025,64 @@ def test_only_reader_can_reserve_bottom_space(page: Page) -> None:
     page.locator("#page-root").evaluate("el => el.dataset.furaSurface = 'app'")
     with pytest.raises(ValueError, match="Unexpected space"):
         _edges(page)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+def test_reader_motion_respects_preference_changes(page: Page) -> None:
+    from furatena.catalog._scene_audit import _reader_motion
+
+    page.add_init_script("""
+        window.articleFaded = false;
+        document.addEventListener("animationstart", event => {
+            if (event.animationName === "fura-read" &&
+                event.target.matches("[data-reader-article] > article")) window.articleFaded = true;
+        });
+    """)
+    page.emulate_media(reduced_motion="no-preference")
+    _visit(page, "docs/get-started/")
+    page.wait_for_function("window.articleFaded", timeout=3000)
+    assert page.locator("[data-reader-article] > article").evaluate(
+        "el => getComputedStyle(el).translate === 'none' && getComputedStyle(el).transform === 'none'"
+    )
+    _reader_motion(page)
+    page.reload()
+    assert not page.evaluate("window.articleFaded")
+    assert page.locator("[data-reader-article] > article").evaluate(
+        "el => getComputedStyle(el).animationName !== 'fura-read'"
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_cover_motion_replacement_and_visual_sensitivity(page: Page) -> None:
+    from furatena.catalog._scene_audit import _scenes
+    from furatena.catalog.paths import BROWSER_ASSETS
+
+    page.set_content("""
+        <main data-plume-timeline="fura-fold">
+            <button data-fura-cue>Turn</button>
+            <div data-plume-track="leaf" style="background:navy;height:100px"></div>
+            <div data-plume-track="imprint">Edition A</div>
+        </main>
+    """)
+    for script in ("plume-motion.js", "fura-scenes.js", "fura-scenes.js"):
+        page.add_script_tag(path=BROWSER_ASSETS / "js" / script)
+    with pytest.raises(ValueError, match="Expected one fura-press"):
+        _scenes(page, 751, expected="fura-press")
+    _scenes(page, 751, expected="fura-fold")
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("""() => {
+        const el = document.querySelector("main");
+        window.oldClock = PlumeMotion.getTimeline(el);
+        el.querySelector("button").click();
+        el.replaceWith(el.cloneNode(true));
+    }""")
+    page.wait_for_function("""() => !oldClock.playing &&
+        PlumeMotion.getTimeline(document.querySelector("main")) !== undefined""")
+    page.emulate_media(reduced_motion="reduce")
+    page.add_style_tag(content="[data-plume-track] { visibility: hidden }")
+    with pytest.raises(ValueError, match="No painted change"):
+        _scenes(page, 751)

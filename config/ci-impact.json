@@ -257,6 +257,7 @@
         "src/furatena/catalog/route_*.py", "src/furatena/catalog/safe_html.py",
         "src/furatena/catalog/search*.py", "src/furatena/catalog/seo*.py",
         "src/furatena/catalog/template_env.py", "src/furatena/catalog/theme*.py",
+        "src/furatena/catalog/_scene_audit.py",
         "src/furatena/catalog/reader_contract.py", "src/furatena/catalog/reader_review.py",
         "scripts/migrated_readers.py", "scripts/reader_upgrade.py", "tests/test_reader_review.py",
         "src/furatena/catalog/toc.py", "src/furatena/catalog/vendor_paths.py",

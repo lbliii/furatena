@@ -783,7 +783,12 @@ def test_motion_is_opt_in_and_portable(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     docs = _app(config, tmp_path)
-    urls = ("/docs-theme/local/js/plume-motion.js", "/docs-assets/components/plume-motion.css")
+    recipes = "/docs-theme/local/js/fura-scenes.js"
+    urls = (
+        "/docs-theme/local/js/plume-motion.js",
+        "/docs-assets/components/plume-motion.css",
+        recipes,
+    )
 
     async def live() -> None:
         async with TestClient(docs.create_app()) as client:
@@ -792,7 +797,8 @@ def test_motion_is_opt_in_and_portable(tmp_path: Path) -> None:
             for url in urls:
                 assert home.count(url) == 1
                 asset = await client.get(url)
-                assert asset.status == 200 and "Plume Motion 0.3.0" in asset.text
+                assert asset.status == 200
+                assert ("fura-fit" if url == recipes else "Plume Motion 0.3.0") in asset.text
 
     asyncio.run(live())
     out = tmp_path / "motion"
@@ -801,4 +807,5 @@ def test_motion_is_opt_in_and_portable(tmp_path: Path) -> None:
     for url in urls:
         assert home.count(f"/book{url}?v=") == 1
         assert (out / url[1:]).is_file()
-    assert "plume-motion." not in (out / "doc/index.html").read_text()
+    article = (out / "doc/index.html").read_text()
+    assert "plume-motion." not in article and recipes not in article

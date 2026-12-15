@@ -30565,6 +30565,7 @@
       "symbols": [
         {
           "annotations": {
+            "expect_scene": "str | None",
             "prefix": "str",
             "return": "None",
             "root": "Path",
@@ -30573,7 +30574,7 @@
           "description": "Exercise the staged site at its deployment prefix, starting at a relative route.",
           "kind": "function",
           "qualified_name": "furatena.catalog.theme_audit.audit",
-          "signature": "def audit(root: Path, prefix: str, start: str = '') -> None",
+          "signature": "def audit(root: Path, prefix: str, start: str = '', *, expect_scene: str | None = None) -> None",
           "url": "/api/furatena/catalog/theme_audit/#furatenacatalogtheme_auditaudit"
         }
       ],
