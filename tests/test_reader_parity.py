@@ -940,3 +940,21 @@ def test_theme_edges_detect_matching_background_before_padding_transitions(page:
     with pytest.raises(ValueError, match="Unexpected space"):
         _edges(page)
     assert page.locator("#main").get_attribute("style") is None
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_only_reader_can_reserve_bottom_space(page: Page) -> None:
+    from furatena.catalog.theme_audit import _edges
+
+    page.set_viewport_size({"width": 375, "height": 865})
+    page.set_content("""
+        <main id="main" style="padding-bottom:40px">
+          <div id="page-root" data-fura-surface="catalog">Article</div>
+        </main>
+    """)
+    _edges(page)
+    page.locator("#page-root").evaluate("el => el.dataset.furaSurface = 'app'")
+    with pytest.raises(ValueError, match="Unexpected space"):
+        _edges(page)

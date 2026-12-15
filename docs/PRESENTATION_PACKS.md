@@ -473,8 +473,11 @@ python -m furatena.catalog.theme_audit site/pages --base-path /example
 ```
 
 For a separately hosted cover, add `--start docs/get-started/`. The check expects
-a flush entry page, a reader guide at that path, and a searchable index with
-multiple matches for `get`. It serves the staged files offline at the supplied
-prefix, compares screenshots before and after removing shell padding, and
-checks search, keyboard selection, solid color pairs, focus mode and reader
-panels on mobile, tablet and desktop. Review photography and gradients separately.
+a flush top edge, a reader guide at that path, and a searchable index with
+multiple matches for `get`. App covers also fill the bottom edge. The catalog
+reader can keep space below the article.
+
+The checker serves the staged files offline at the supplied prefix, compares
+screenshots before and after removing shell padding, and checks search, keyboard
+selection, solid color pairs, focus mode and reader panels on mobile, tablet and
+desktop. Review photography and gradients separately.

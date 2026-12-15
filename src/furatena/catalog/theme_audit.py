@@ -40,8 +40,10 @@ def _edges(page: Page) -> None:
     flush_layout = shell.evaluate("""el => {
         const root = el.querySelector(':scope > #page-root');
         const box = root.getBoundingClientRect();
-        return box.top === el.getBoundingClientRect().top &&
-            box.width === el.clientWidth && parseFloat(getComputedStyle(el).paddingBottom) === 0;
+        // Catalog readers reserve space below the article on small screens.
+        const reader = root.dataset.furaSurface === 'catalog';
+        return box.top === el.getBoundingClientRect().top && box.width === el.clientWidth &&
+            (reader || parseFloat(getComputedStyle(el).paddingBottom) === 0);
     }""")
     previous = shell.get_attribute("style")
     try:
