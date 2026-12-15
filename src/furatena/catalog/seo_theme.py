@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import warnings
 from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib.resources import files
@@ -214,13 +215,15 @@ def _logo(config: DocsConfig, theme: DocsTheme) -> bytes:
 
 
 @lru_cache(maxsize=8)
-def _web_font(data: bytes) -> bytes:
+def _web_font(data: bytes) -> bytes | None:
     """Pin the weight before rasterization. A 700 face can still default to 400."""
-    from fontTools.ttLib import TTFont
+    from fontTools.ttLib import TTFont, woff2
     from fontTools.varLib.instancer import instantiateVariableFont
 
+    if data.startswith(b"wOF2") and not woff2.haveBrotli:
+        # The browser still consumes the original asset. Only the card needs a substitute.
+        return None
     try:
-        # Decode WOFF2 without depending on the host FreeType Brotli build.
         with TTFont(io.BytesIO(data), recalcTimestamp=False) as font:
             if "fvar" in font:
                 axes = {
@@ -256,7 +259,15 @@ def _kit_theme(kit: Brand, fallback: bytes) -> SocialTheme:
             if family in ("Arial", "Helvetica"):
                 return files("reportlab").joinpath("fonts", "_ab_____.pfb").read_bytes()
             return fallback
-        return _web_font(assets[faces[family].rsplit("/", 1)[-1]])
+        decoded = _web_font(assets[faces[family].rsplit("/", 1)[-1]])
+        if decoded is None:
+            warnings.warn(
+                f"Social previews use a built-in font for {family}. "
+                "Install 'furatena[woff2]' to use the selected web font.",
+                stacklevel=2,
+            )
+            return fallback
+        return decoded
 
     logo = b""
     if kit.logo:
@@ -321,7 +332,10 @@ def social_theme(config: DocsConfig, theme: DocsTheme) -> SocialTheme:
                 data = path.read_bytes()
                 try:
                     if data.startswith((b"wOF2", b"wOFF")):
-                        data = _web_font(data)
+                        decoded = _web_font(data)
+                        if decoded is None:
+                            continue
+                        data = decoded
                     ImageFont.truetype(io.BytesIO(data), 34, layout_engine=ImageFont.Layout.BASIC)
                 except CatalogConfigError, OSError:
                     # A CSS font stack can provide another face for an unsupported source.

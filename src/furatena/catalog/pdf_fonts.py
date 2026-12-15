@@ -53,11 +53,17 @@ def _quadratic_outlines(font: Any) -> None:
 
 def _face(family: str, data: bytes, weight: int) -> TTFont:
     from fontTools.ttLib import TTFont as WebFont
+    from fontTools.ttLib import woff2
     from fontTools.varLib.instancer import instantiateVariableFont
 
     from furatena.catalog.brand import validate_asset
 
     validate_asset("face.woff2", data, font=True)
+    if not woff2.haveBrotli:
+        raise ValueError(
+            f"PDF export cannot embed {family}. Install 'furatena[woff2]' "
+            "or select a built-in font in the Brand Kit."
+        )
     try:
         with WebFont(BytesIO(data), recalcTimestamp=False) as font:
             if getattr(font["OS/2"], "fsType", 2) & 0x0302:

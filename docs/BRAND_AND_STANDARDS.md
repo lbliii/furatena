@@ -250,8 +250,24 @@ a site or changes page access.
 Live and static layouts use the selected assets and a generated stylesheet.
 Freezing saves the resolved public kit for that site. PDF exports use the
 site title and author, with the light accent and a PNG or WebP cover logo
-in color mode. Color and grayscale PDFs embed subsets of the selected
-heading and body WOFF2 files, including fonts imported from Google Fonts.
+in color mode.
+
+### Custom fonts in social previews and PDFs
+
+Browsers decode WOFF2 fonts directly. To use them in generated images and PDF
+files too, install `uv pip install 'furatena[woff2]'` in the publisher environment.
+For a project pin such as `furatena==0.6.1`, change it to
+`furatena[woff2]==0.6.1` and refresh the lock. Apply the same choice in CI.
+The extra uses Brotli to decompress the fonts.
+
+Without the extra, social previews try the next usable CSS font or a built-in
+face. A selected Brand Kit web font produces a warning when previews substitute
+a built-in face. PDFs with built-in fonts work as usual. If a PDF explicitly
+requires a Brand Kit font file, export stops with installation instructions
+so the publisher can preserve the selected typeface.
+
+With the extra, color and grayscale PDFs embed subsets of the selected heading
+and body WOFF2 files, including fonts imported from Google Fonts.
 Exports run offline and frozen builds use the saved kit. A variable font uses
 a weight of 400 for body text and 700 for headings and bold text, limited to
 its available range. A static file supplies one face. Code stays monospaced.
