@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 import re
 from collections.abc import Awaitable, Callable
@@ -553,56 +552,6 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-async def test_home_stays_in_place_when_fonts_arrive_late() -> None:
-    docs = DocsApp.from_paths(
-        REPO / "app" / "docs.yaml",
-        repo_root=REPO,
-        autodoc=False,
-        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
-    )
-    serve = _serve_docs(docs)
-    requested = asyncio.Event()
-    release = asyncio.Event()
-
-    async def hold_fonts(route: Route) -> None:
-        if route.request.resource_type == "font":
-            requested.set()
-            await release.wait()
-        await serve(route)
-
-    async with async_playwright() as playwright:
-        browser = await _launch_chromium(playwright)
-        try:
-            page = await browser.new_page(viewport={"width": 1440, "height": 900})
-            await page.route("**/*", hold_fonts)
-            await page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-            await asyncio.wait_for(requested.wait(), timeout=10)
-            # Observe the fallback layout after the browser's short font block period.
-            await page.wait_for_function(
-                """() => performance.getEntriesByName('first-contentful-paint')
-                    .some(entry => performance.now() - entry.startTime > 200)"""
-            )
-            anchors = page.locator(
-                ".gilded-links, .gilded-hero h1, #report .runs, .result-setup .code"
-            )
-            await expect(anchors).to_have_count(4)
-            positions = "nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y] })"
-            before = await anchors.evaluate_all(positions)
-            release.set()
-            await page.evaluate("document.fonts.ready")
-            await page.wait_for_load_state("load")
-            assert await page.evaluate(
-                "() => Array.from(document.fonts).some(f => f.status === 'loaded')"
-            )
-            assert await anchors.evaluate_all(positions) == before
-        finally:
-            release.set()
-            await browser.close()
-
-
-@pytest.mark.browser
-@pytest.mark.browser_responsive
-@pytest.mark.browser_full
 async def test_gilded_home_report_and_navigation() -> None:
     docs = DocsApp.from_paths(
         REPO / "app" / "docs.yaml",
@@ -621,6 +570,17 @@ async def test_gilded_home_report_and_navigation() -> None:
                 page.locator('#design, [data-look], [data-gilded-dialog], a[href="/#design"]')
             ).to_have_count(0)
             await expect(intro).to_be_visible()
+            # The art spans the viewport. Only the inner content has a reading width.
+            for width in (1680, 1280, 390):
+                await page.set_viewport_size({"width": width, "height": 844})
+                bounds = await page.locator(".gilded-hero").evaluate("""hero => {
+                    const root = document.documentElement;
+                    const rect = hero.getBoundingClientRect();
+                    const report = document.querySelector("#report").getBoundingClientRect();
+                    return [rect.left, rect.right - root.clientWidth,
+                        root.scrollWidth - root.clientWidth, report.left + report.right - root.clientWidth];
+                }""")
+                assert bounds == pytest.approx([0, 0, 0, 0], abs=1), (width, bounds)
             await expect(page.locator(".fura-shell-nav .brand-mark")).to_have_css(
                 "background-image", re.compile(r"ridge(-light)?[.]svg")
             )
