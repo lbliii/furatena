@@ -15,6 +15,12 @@
     --_added: light-dark(#17673c, #91e5ab);
     --_removed: light-dark(#a22437, #ffabb6);
     --_variable: light-dark(#116260, #88dfdc);
+  }
+
+  /* Early presentation packs set fixed colors on code and these three token
+     groups. Use the same roles on their covers as in their guides. */
+  #page-root[data-fura-surface="app"] .rosettes .code-block-wrapper pre code,
+  .rosettes pre code {
     color: var(--_ink);
   }
 
@@ -33,6 +39,7 @@
     }
   }
 
+  #page-root[data-fura-surface="app"] .rosettes pre code :is(.syntax-control, .syntax-declaration, .syntax-import, .syntax-tag),
   .rosettes pre code :is(.syntax-control, .syntax-declaration, .syntax-import, .syntax-tag) {
     color: var(--_accent);
     font-weight: 600;
@@ -41,6 +48,7 @@
     color: var(--reader-attribute, var(--_key));
     font-weight: 600;
   }
+  #page-root[data-fura-surface="app"] .rosettes pre code :is(.syntax-string, .syntax-docstring, .syntax-regex),
   .rosettes pre code :is(.syntax-string, .syntax-docstring, .syntax-regex) {
     color: var(--reader-string, var(--reader-literal, var(--_value)));
   }
@@ -57,6 +65,7 @@
   .rosettes pre code .syntax-variable { color: var(--reader-variable, var(--_variable)); }
   .rosettes pre code .syntax-operator { color: var(--reader-operator, var(--_number)); }
   .rosettes pre code .syntax-punctuation { color: var(--reader-punctuation, var(--_ink)); }
+  #page-root[data-fura-surface="app"] .rosettes pre code :is(.syntax-comment, .syntax-muted),
   .rosettes pre code :is(.syntax-comment, .syntax-muted) {
     color: var(--reader-comment, color-mix(in srgb, var(--_ink) 75%, var(--_accent)));
     font-style: italic;

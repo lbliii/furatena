@@ -100,8 +100,36 @@ def _contrast(page: Page, selector: str) -> None:
     )
     if issues:
         raise ValueError(
-            f"These controls have insufficient foreground contrast against their backgrounds. Check {issues[:5]}."
+            f"Insufficient foreground contrast against the background. Check {issues[:5]}."
         )
+
+
+def _code_blocks(page: Page) -> None:
+    """Check visible examples, including product pages without a reader bar."""
+    issues = page.locator(".code-block-wrapper:visible").evaluate_all(
+        """blocks => blocks.flatMap(block => {
+            const pre = block.querySelector('pre');
+            const toolbar = block.querySelector('.code-header-inline');
+            if (!pre || !toolbar) return [];
+            const range = document.createRange();
+            range.selectNodeContents(pre.querySelector('code') || pre);
+            const first = [...range.getClientRects()].find(rect => rect.width > 0);
+            const controls = [...toolbar.children].map(el => el.getBoundingClientRect());
+            const hidden = pre.scrollWidth > pre.clientWidth + 1 &&
+                !['auto', 'scroll'].includes(getComputedStyle(pre).overflowX);
+            const overlap = first && controls.some(rect =>
+                rect.height && rect.bottom > first.top && rect.top < first.bottom);
+            return overlap || hidden ? [pre.innerText.slice(0, 45)] : [];
+        })"""
+    )
+    if issues:
+        raise ValueError(f"Code is clipped or covered by the toolbar. Check {issues[:3]}.")
+    _contrast(
+        page,
+        ".code-block-wrapper :is(pre code, pre code span[class^=syntax-], "
+        ".code-language, .code-copy-button), "
+        '#page-root[data-fura-surface="app"] .docs-content :is(strong, :not(pre) > code)',
+    )
 
 
 def _reader(page: Page) -> None:
@@ -250,10 +278,12 @@ def audit(root: Path, prefix: str, start: str = "", *, expect_scene: str | None 
                         "The page extends beyond the viewport. Check the widest component."
                     )
                 _edges(page)
+                _code_blocks(page)
                 _controls(page, theme)
                 _search(page, root, prefix)
                 if not start:
                     page.goto(base + "docs/get-started/")
+                    _code_blocks(page)
                 _reader(page)
                 if interactive or expect_scene:
                     _reader_motion(page)
