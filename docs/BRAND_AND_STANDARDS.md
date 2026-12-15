@@ -115,10 +115,10 @@ fonts: {headings: Georgia, body: Arial}
 font_files: {}
 governance:
   rules:
-    accent: {value: Forest, allow: [Forest, Cobalt, Lagoon]}
+    accent: {value: Forest, allow: [Forest, Cobalt, Teal]}
     headings: {value: Georgia}
   teams:
-    field: {defaults: {accent: Lagoon}, allow: {accent: [Lagoon, Cobalt]}}
+    field: {defaults: {accent: Teal}, allow: {accent: [Teal, Cobalt]}}
     operations: {lock: [accent]}
   sites:
     manual: {team: field, overrides: {accent: Cobalt}}
@@ -145,7 +145,7 @@ limits and a maximum of 4096 pixels per side for still raster images.
 
 | Asset | When to supply it | If absent |
 | --- | --- | --- |
-| Logo | A square mark in SVG or a crisp PNG or WebP, for example 128 × 128 | The stock Lagoon bar shows the site name |
+| Logo | A square mark in SVG or a crisp PNG or WebP, for example 128 × 128 | The Docs header shows the site name |
 | Dark logo | The primary mark disappears on dark backgrounds | Reuse the primary logo |
 | Favicon | A simple square icon that reads at tab size, for example 32 × 32 or larger | Reuse the logo if present |
 | Hero art, diagrams or sample images | A particular pack references them | Follow that pack's requirements and test with images disabled |
@@ -227,7 +227,7 @@ and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-con
 
 Omit `governance` for an administrator-only kit. With governance, the
 organization sets the heading font and light/dark accent pair. Available
-pairs are Forest, Lagoon, Cobalt, Iris, Berry, Ember and Graphite. A single
+pairs are Forest, Teal, Cobalt, Iris, Berry, Ember and Graphite. A single
 allowed value locks the field. Teams can only narrow choices. Sites inherit
 team defaults unless an unlocked override is allowed. Remove incompatible
 overrides before tightening a rule. Identity, body font and base colors

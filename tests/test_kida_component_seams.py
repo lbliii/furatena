@@ -296,7 +296,7 @@ def test_custom_site_retains_configurable_marketing_layout(tmp_path: Path) -> No
         node={"title": "Example docs", "description": "Our guides"},
         develop_exports=[],
     )
-    assert 'class="lagoon-home"' not in html
+    assert 'class="docs-home"' not in html
     assert "chirp-theme-home__hero-title" in html
     assert "chirp-theme-home__hero-panel" in html
     assert "fura-marketing-container" in html

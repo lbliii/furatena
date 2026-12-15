@@ -115,8 +115,8 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert not (app_root / "theme" / "shell.html").exists()
     docs_yaml = (app_root / "docs.yaml").read_text(encoding="utf-8")
     assert "layout: docs" in docs_yaml
-    assert "skin: lagoon" in docs_yaml
-    assert "trusted_capabilities: [scripts]" in docs_yaml
+    assert "skin: vanilla" in docs_yaml
+    assert "trusted_capabilities" not in docs_yaml
     assert "cta_primary:" in docs_yaml
     assert "/docs/get-started/" in docs_yaml
     assert "/docs/guides/" in docs_yaml
@@ -126,7 +126,17 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert "```bash\nfura serve\n```" not in get_started
     readme = (app_root / "README.md").read_text(encoding="utf-8")
     assert "## Edit and preview" in readme
-    assert "Packaged docs layout + Lagoon" not in readme
+    assert "## Choose your design" in readme
+
+
+def test_init_retired_skin_warns_and_writes_current_config(tmp_path: Path) -> None:
+    site = tmp_path / "migrated"
+    with pytest.warns(UserWarning, match="--skin selects a retired theme"):
+        result = _run_result(["init", str(site), "--skin", "lagoon", "--json"])
+    assert result.ok and result.data["skin"] == "vanilla"
+    yaml = (site / "docs.yaml").read_text()
+    assert "skin: vanilla" in yaml
+    assert "trusted_capabilities" not in yaml
 
 
 def test_init_skin_none_selects_vanilla_layout(tmp_path: Path) -> None:
@@ -138,8 +148,8 @@ def test_init_skin_none_selects_vanilla_layout(tmp_path: Path) -> None:
     assert result.data["skin"] == "none"
     docs_yaml = (app_root / "docs.yaml").read_text(encoding="utf-8")
     assert "layout: vanilla" in docs_yaml
-    assert "skin: lagoon" not in docs_yaml
-    assert "Packaged docs layout + Lagoon" in (app_root / "README.md").read_text(encoding="utf-8")
+    assert "skin: vanilla" not in docs_yaml
+    assert "## Choose your design" in (app_root / "README.md").read_text(encoding="utf-8")
 
 
 def test_init_home_uses_packaged_docs_layout(tmp_path: Path) -> None:
@@ -981,7 +991,7 @@ def test_agent_evals_json_reports_golden_path_categories(tmp_path: Path, capsys)
     )
     assert payload["data"]["known_answer_dataset"] == {
         "id": "furatena-known-answers",
-        "version": "1.1.23",
+        "version": "1.1.24",
         "case_count": 8,
         "corpora": ["furatena-dogfood", "access-boundary-fixture"],
         "query_classes": [

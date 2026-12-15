@@ -82,7 +82,7 @@ views:
   home: views/home.html
   default: views/doc.html
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: theme/templates
 mounts: mounts.yaml

@@ -10,8 +10,7 @@ identity:
 
 presentation:
   layout: docs
-  skin: lagoon
-  trusted_capabilities: [scripts]
+  skin: vanilla
 
 theme:
   effects:

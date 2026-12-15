@@ -175,6 +175,8 @@ async def test_stable_docs_shell_keyboard_and_navigation(
     monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
     if source == "packaged":
         docs_yaml = _packaged_site(tmp_path)
+        with docs_yaml.open("a") as settings:
+            settings.write("site: {navigation: {documentation: {menu_label: Reference}}}\n")
         first, next_url, title = "/docs/first/", "/docs/next/", "Next article"
         assert not (tmp_path / "templates").exists() and not (tmp_path / "theme").exists()
     else:
@@ -210,7 +212,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 await expect(page.locator("html")).to_have_attribute("data-theme", "light")
                 rail = page.locator("#docs-sidebar .fura-filter-rail").first
                 assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
-                await page.locator(".lagoon-search").click()
+                await page.locator(".docs-search").click()
                 await expect(page.locator("#search-modal")).to_be_visible()
                 # Move focus before the browser delivers its queued dialog close event.
                 await page.evaluate("""() => {
@@ -219,7 +221,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                         {once: true});
                     window.addEventListener('keydown', event => {
                         if (event.key === 'Escape') {
-                            document.querySelector('.lagoon-modes button').focus();
+                            document.querySelector('.docs-modes button').focus();
                         }
                     }, {once: true});
                 }""")
@@ -227,7 +229,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 await page.wait_for_function("() => window.searchClosed", timeout=5000)
                 await expect(quick).to_be_focused()
             else:
-                await expect(page.locator(".lagoon-bar")).to_have_count(0)
+                await expect(page.locator("[data-reader-bar]")).to_have_count(1)
             await page.evaluate("window.initialShell = document.getElementById('main')")
             link = page.locator(f'#page-content a[href="{next_url}"]').first
             # A replacement sidebar is already interactive before its deferred
@@ -442,6 +444,8 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(tmp_path: Path)
 async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None:
     """Navbar, hero, card, page fill, and list stay painted with chirpui.css absent."""
     config = _packaged_site(tmp_path)
+    with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as article:
+        article.write("\n:::{cards}\n:::{card} Read more\nBody\n:::{/card}\n:::{/cards}\n")
     docs = DocsApp.from_paths(
         config,
         repo_root=tmp_path,
@@ -455,12 +459,17 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
-            await expect(page.locator(".fura-navbar")).to_have_css("display", "flex")
+            await expect(page.locator(".docs-site")).to_have_css("display", "flex")
             await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
             await expect(page.get_by_role("searchbox", name="Search documentation")).to_be_visible()
             await expect(page.locator(".fura-navbar-dropdown__trigger")).to_have_count(0)
 
-            # A bare homepage has minimal navigation. The portal uses the full shell.
+            # Exercise the full shell with a site that supplies menu definitions.
+            with config.open("a") as settings:
+                settings.write("site: {navigation: {documentation: {menu_label: Reference}}}\n")
+            configured = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+            await page.unroute("**/*")
+            await page.route("**/*", _serve_docs(configured))
             await page.goto(ORIGIN + "/portal/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
             html = await page.content()
@@ -481,6 +490,8 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await expect(menu).to_be_visible()
             await expect(trigger).to_have_attribute("aria-haspopup", "true")
 
+            await expect(page.locator("[data-reader-workspace] > div > a").first).to_be_visible()
+            await page.goto(ORIGIN + "/docs/first/")
             card = page.locator(".fura-card").first
             await expect(card).to_be_visible()
             await expect(card).to_have_css("border-top-width", "1px")
@@ -494,6 +505,7 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
                 return value;
             }""")
             await expect(card).to_have_css("background-color", surface)
+            await page.goto(ORIGIN + "/portal/")
 
             toggle = page.locator(".chirp-theme-shell__mobile-toggle")
             await expect(toggle).to_be_hidden()
@@ -557,11 +569,11 @@ async def test_gilded_home_report_and_navigation() -> None:
                 await expect(intro).to_have_css(
                     "background-image", re.compile(rf"gilded-{scene}\.svg.*valley-{scene}\.svg")
                 )
-                await intro.evaluate("el => el.dataset.lagoonFinish = 'engraved'")
+                await intro.evaluate("el => el.dataset.docsFinish = 'engraved'")
                 await expect(intro).to_have_css(
                     "background-image", re.compile(rf"engraved-{scene}\.svg")
                 )
-                await intro.evaluate("el => delete el.dataset.lagoonFinish")
+                await intro.evaluate("el => delete el.dataset.docsFinish")
             await page.locator('a[href="#report"]').click()
             await page.locator('label[for="history"]').click()
             await expect(page.locator(".result-history .before").first).to_be_visible()
@@ -615,7 +627,7 @@ async def test_gilded_home_report_and_navigation() -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-async def test_lagoon_breadcrumbs_and_search_entry() -> None:
+async def test_docs_breadcrumbs_and_search_entry() -> None:
     docs = DocsApp.from_paths(
         REPO / "app/docs.yaml",
         repo_root=REPO,
@@ -638,7 +650,7 @@ async def test_lagoon_breadcrumbs_and_search_entry() -> None:
                         getComputedStyle(el).textShadow === 'none')""")
                 # Read layout on the opening frame. Waiting for the dialog to settle
                 # would miss an animation that translates the panel to the left.
-                centers = await page.locator(".lagoon-search").evaluate("""async trigger => {
+                centers = await page.locator(".docs-search").evaluate("""async trigger => {
                     trigger.click();
                     const panel = document.querySelector('#search-modal .search-modal__container');
                     const center = () => {
@@ -704,7 +716,7 @@ async def test_gilded_mobile_partial_styles() -> None:
             await expect(chevron).to_have_css("height", "18px")
             await page.goto(ORIGIN + "/#design")
             await expect(page.locator("#design")).to_have_count(0)
-            await expect(page.locator(".lagoon-home")).to_be_visible()
+            await expect(page.locator(".docs-home")).to_be_visible()
         finally:
             await browser.close()
 
@@ -758,7 +770,7 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
             # Click the incoming header before deferred enhancements can update its ARIA state.
             await page.evaluate("""() => {
                 document.addEventListener('htmx:afterSwap', () => {
-                    document.querySelector('[data-lagoon-switch]').click();
+                    document.querySelector('[data-fura-theme-switch]').click();
                 }, {once: true, capture: true});
             }""")
             await page.locator('#page-content a[href="/platform/"]').first.tap()
@@ -797,7 +809,7 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
+async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
 
     frozen = tmp_path / "frozen"
@@ -822,13 +834,13 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
         try:
             page = await browser.new_page(reduced_motion="reduce")
             await page.route("**/*", _serve_docs(docs))
-            for asset in ("styles.css", "skin/lagoon.css", "js/fura-theme.js"):
+            for asset in ("styles.css", "skin/site.css", "js/fura-theme.js"):
                 response = await page.goto(ORIGIN + "/docs-theme/local/" + asset)
                 assert response and response.ok
                 assert response.headers["cache-control"] == "public, no-cache"
                 assert response.headers["etag"]
             for path, selector in (
-                ("/", ".lagoon-home"),
+                ("/", ".docs-home"),
                 ("/agents/", ".story-hero"),
                 ("/platform/", ".story-hero"),
                 ("/proof/", ".story-hero"),
@@ -853,7 +865,7 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                 response = await page.goto(ORIGIN + path)
                 assert response and response.ok, path
                 await expect(page.locator(selector).first).to_be_visible()
-                await expect(page.locator(".lagoon-modes")).to_have_count(1)
+                await expect(page.locator(".docs-modes")).to_have_count(1)
                 await expect(page.locator("#gilded-links")).to_have_count(1)
                 await expect(page.locator(".valley-footer")).to_have_count(1)
                 for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
@@ -863,7 +875,7 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                         await quick.click()
                     await expect(page.locator("html")).to_have_attribute("data-theme", theme)
                     if path == "/docs/operations/check-and-lint/":
-                        hero = page.locator(".gilded-field-guide > div")
+                        hero = page.locator(".docs-field-guide > div")
                         layers = await hero.evaluate("el => getComputedStyle(el).backgroundImage")
                         scene = "night" if theme == "dark" else "day"
                         assert f"engraved-{scene}.svg" in layers
@@ -881,11 +893,11 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                             });
                     }"""), (path, width, theme)
             await page.set_viewport_size({"width": 390, "height": 844})
-            await page.locator(".lagoon-search").click()
+            await page.locator(".docs-search").click()
             dialog = page.locator("#search-modal")
             search = dialog.get_by_role("combobox")
             await expect(search).to_be_focused()
-            await expect(dialog.locator(".lagoon-shortcuts")).to_be_visible()
+            await expect(dialog.locator(".docs-shortcuts")).to_be_visible()
             await dialog.get_by_role("button", name="Product", exact=True).click()
             await search.fill("Publishing")
             await expect(dialog.get_by_role("option")).to_contain_text("Publishing")
@@ -898,9 +910,9 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
             await expect(search).to_have_attribute("aria-activedescendant", "search-option-1")
             await search.fill("")
             await expect(active).to_have_count(0)
-            await expect(dialog.locator(".lagoon-shortcuts")).to_be_visible()
+            await expect(dialog.locator(".docs-shortcuts")).to_be_visible()
             await search.press("Escape")
-            await expect(page.locator(".lagoon-search")).to_be_focused()
+            await expect(page.locator(".docs-search")).to_be_focused()
 
             for width in (320, 390, 768, 1080):
                 await page.set_viewport_size({"width": width, "height": 844})
@@ -915,20 +927,20 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
                         .map(a => a.getBoundingClientRect());
                     return aligned(crumbs)
                         && Math.abs(crumbs[0].left - box('.fura-hero__title').left) < 1
-                        && aligned([box('.lagoon-search'), box('.lagoon-brand'),
-                            box('.docs-sidebar-toggle'), box('.lagoon-modes')])
-                        && aligned([box('.lagoon-outline summary'), box('.chirp-theme-page-actions__trigger')]);
+                        && aligned([box('.docs-search'), box('.docs-brand'),
+                            box('.docs-sidebar-toggle'), box('.docs-modes')])
+                        && aligned([box('[data-reader-outline] summary'), box('.chirp-theme-page-actions__trigger')]);
                 }"""), width
             await page.set_viewport_size({"width": 390, "height": 844})
-            await page.locator(".lagoon-outline summary").click()
-            assert await page.locator(".lagoon-outline nav").evaluate("""nav => {
+            await page.locator("[data-reader-outline] summary").click()
+            assert await page.locator("[data-reader-outline] nav").evaluate("""nav => {
                 const rect = nav.getBoundingClientRect();
                 for (let y = rect.top + 10; y < rect.bottom - 10; y += 10) {
                     if (!nav.contains(document.elementFromPoint(rect.left + 20, y))) return false;
                 }
                 return true;
             }""")
-            await page.locator('.lagoon-outline a[href="#content-lint"]').click()
+            await page.locator('[data-reader-outline] a[href="#content-lint"]').click()
             await expect(page).to_have_url(ORIGIN + "/docs/operations/check-and-lint/#content-lint")
             await page.get_by_role("button", name="Toggle navigation sidebar").click()
             link = page.locator(
@@ -938,7 +950,7 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
             await link.click()
             await expect(page).to_have_url(ORIGIN + "/docs/operations/serve-and-author/")
             await expect(page.locator("#docs-sidebar")).to_be_hidden()
-            await expect(page.locator(".lagoon-modes")).to_have_count(1)
+            await expect(page.locator(".docs-modes")).to_have_count(1)
             await expect(page.locator("html")).to_have_attribute("data-theme", "light")
         finally:
             await browser.close()
@@ -946,7 +958,7 @@ async def test_lagoon_route_layouts_and_mobile_navigation(tmp_path: Path) -> Non
 
 @pytest.mark.browser
 @pytest.mark.browser_full
-async def test_lagoon_tablet_navigation_leaves_room_for_the_article() -> None:
+async def test_docs_tablet_navigation_leaves_room_for_the_article() -> None:
     docs = DocsApp.from_paths(
         REPO / "app" / "docs.yaml",
         repo_root=REPO,
@@ -974,7 +986,7 @@ async def test_lagoon_tablet_navigation_leaves_room_for_the_article() -> None:
                     await page.wait_for_function(
                         """() => {
                             const main = document.querySelector('#page-content').getBoundingClientRect();
-                            const bar = document.querySelector('.lagoon-bar').getBoundingClientRect();
+                            const bar = document.querySelector('.docs-bar').getBoundingClientRect();
                             return main.top >= bar.bottom - 1 && main.top < bar.bottom + 96
                                 && main.width > innerWidth / 2
                                 && document.documentElement.scrollWidth <= innerWidth;
@@ -983,7 +995,7 @@ async def test_lagoon_tablet_navigation_leaves_room_for_the_article() -> None:
                     )
                     if path.startswith("/docs/") and width < 1280:
                         await expect(page.locator("#toc-panel")).to_be_hidden()
-                        await expect(page.locator(".lagoon-outline")).to_be_visible()
+                        await expect(page.locator("[data-reader-outline]")).to_be_visible()
                     if width == 865:
                         await toggle.click()
                         await expect(tree).to_be_visible()
@@ -996,7 +1008,7 @@ async def test_lagoon_tablet_navigation_leaves_room_for_the_article() -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_full
-async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() -> None:
+async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> None:
     docs = DocsApp.from_paths(
         REPO / "app" / "docs.yaml",
         repo_root=REPO,
@@ -1010,15 +1022,15 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
             await page.route("**/*", _serve_docs(docs))
             for path in ("/docs/operations/", "/docs/reference/glossary/"):
                 await page.goto(ORIGIN + path)
-                await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
+                await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
                 for width, height in ((1280, 720), (3440, 1440), (3840, 2160), (5120, 1440)):
                     await page.set_viewport_size({"width": width, "height": height})
                     await page.wait_for_function(
                         """() => {
                         const box = s => document.querySelector(s).getBoundingClientRect();
-                        const bar = box('.lagoon-bar .bar');
+                        const bar = box('.docs-bar .bar');
                         const left = box('#docs-sidebar');
-                        const right = box('.lagoon-guide');
+                        const right = box('.docs-guide');
                         const hero = box('.chirp-theme-docs-layout__hero');
                         const body = box('article .docs-content');
                         const root = document.documentElement;
@@ -1060,12 +1072,17 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
                 await expect(tool.locator("svg")).to_be_visible()
                 await expect(tool.locator("span")).to_be_hidden()
                 await expect(tool).to_have_css("color", muted)
+                panel = page.locator("[data-reader-guide]")
+                metrics = "el => [el.clientHeight, el.scrollHeight, el.scrollTop]"
+                before = await panel.evaluate(metrics)
                 await tool.hover()
-                assert await tool.evaluate("el => getComputedStyle(el, '::after').content") == (
-                    f'"{name}"'
-                )
+                hint = page.locator("[data-reader-tooltip]")
+                await expect(hint).to_have_text(name)
+                await expect(hint).to_be_in_viewport(ratio=1)
+                assert await panel.evaluate(metrics) == before
                 await expect(tool).to_have_css("color", accent)
                 await tool.click()
+                await expect(hint).to_have_count(0)
                 await page.mouse.move(0, 0)
                 await expect(tool).to_have_css("color", accent)
                 await page.keyboard.press("Escape")
@@ -1090,7 +1107,7 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
             )
             # The incoming page must paint and accept input after a full navigation.
             await page.get_by_role("link", name="Continue reading").click(timeout=5000)
-            await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
         finally:
             await browser.close()
 
@@ -1177,7 +1194,7 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
             search = page.locator("#search-modal-input")
             await search.fill("First")
             await expect(page.locator("#search-modal .is-active")).to_contain_text("First article")
-            await expect(page.locator(".lagoon-all-results")).to_have_attribute(
+            await expect(page.locator(".docs-all-results")).to_have_attribute(
                 "href", "/docs-site/search/?q=First"
             )
             await page.goto(ORIGIN + "/docs-site/search?q=First")
@@ -1201,7 +1218,7 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
 
 @pytest.mark.browser
 @pytest.mark.browser_full
-async def test_lagoon_catalog_explorer_follows_published_records() -> None:
+async def test_docs_catalog_explorer_follows_published_records() -> None:
     docs = DocsApp.from_paths(
         REPO / "app" / "docs.yaml",
         repo_root=REPO,
@@ -1216,7 +1233,7 @@ async def test_lagoon_catalog_explorer_follows_published_records() -> None:
             requests: list[str] = []
             page.on("request", lambda req: requests.append(urlsplit(req.url).path))
             await page.goto(ORIGIN + "/docs/get-started/quickstart/")
-            await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
             assert "/catalog.json" not in requests
             backlinks = page.get_by_role("button", name="Backlinks", exact=True)
             await backlinks.click()
@@ -1257,7 +1274,7 @@ async def test_lagoon_catalog_explorer_follows_published_records() -> None:
             await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
             # Read page loads a new document. Until the guide is ready, the
             # native fallback link goes straight to catalog.json.
-            await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
             await page.route("**/catalog.json", lambda route: route.fulfill(status=503))
             await page.get_by_role("button", name="Agent view", exact=True).click()
             await page.locator("#reader-agent [data-catalog-explorer]").click()
@@ -1279,7 +1296,7 @@ async def test_lagoon_catalog_explorer_follows_published_records() -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-@pytest.mark.parametrize("skin", ["", "linen", "lagoon"])
+@pytest.mark.parametrize("skin", ["", "linen", "vanilla"])
 async def test_docs_code_controls_clear_first_line_in_tabs_and_steps(
     tmp_path: Path, skin: str
 ) -> None:
@@ -1313,9 +1330,7 @@ async def test_docs_code_controls_clear_first_line_in_tabs_and_steps(
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/docs/first/")
             await page.wait_for_function("window.FuraDocs?.enhance && window.FuraDocsTheme")
-            await expect(page.locator('script[src*="/js/lagoon.js"]')).to_have_count(
-                1 if skin == "lagoon" else 0
-            )
+            await expect(page.locator('script[src*="/js/lagoon.js"]')).to_have_count(0)
             blocks = page.locator(".docs-content .code-block-wrapper")
             await expect(blocks).to_have_count(2)
             for block in await blocks.all():
@@ -1425,15 +1440,14 @@ async def test_protected_preview_banner_wraps_without_overflow(tmp_path, monkeyp
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_responsive
-async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_path: Path) -> None:
+async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path: Path) -> None:
     import asyncio
 
     from furatena.catalog.static_export import StaticExportOptions, export_static_site
 
     config = _packaged_site(tmp_path / "app")
     config.write_text(
-        "mounts: mounts.yaml\nsite: {name: Elm}\n"
-        "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+        "mounts: mounts.yaml\nsite: {name: Elm}\npresentation: {layout: docs, skin: vanilla}\n"
     )
     with (config.parent / "content/docs/first.md").open("a") as stream:
         stream.write("\n## Special settings\n\nChoose an option.\n")
@@ -1511,13 +1525,13 @@ async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_pa
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
 @pytest.mark.parametrize("custom_navigation", [True, False])
-async def test_lagoon_outline_uses_the_available_width(
+async def test_docs_outline_uses_the_available_width(
     tmp_path: Path, custom_navigation: bool
 ) -> None:
     config = _packaged_site(tmp_path)
     config.write_text(
         "mounts: mounts.yaml\n"
-        "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+        "presentation: {layout: docs, skin: vanilla}\n"
         "site:\n  name: Field guide\n"
         + (
             "  navigation:\n    documentation:\n      menu_label: Reference\n"
@@ -1534,13 +1548,13 @@ async def test_lagoon_outline_uses_the_available_width(
             page = await browser.new_page(viewport={"width": 1360, "height": 850})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/docs/first/")
-            await expect(page.locator(".lagoon-bar .lagoon-modes")).to_have_count(
+            await expect(page.locator(".docs-bar .docs-modes")).to_have_count(
                 0 if custom_navigation else 1
             )
             if custom_navigation:
                 await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
                 await expect(page.locator("#theme-menu-rail")).to_have_count(1)
-                await page.locator('.lagoon-bar [popovertarget="theme-menu-desktop"]').click()
+                await page.locator('.docs-bar [popovertarget="theme-menu-desktop"]').click()
                 await expect(page.locator("#theme-menu-desktop")).to_be_visible()
                 await page.keyboard.press("Escape")
             for selector in (".chirp-theme-doc-toc__eyebrow", ".chirp-theme-doc-toc__label"):

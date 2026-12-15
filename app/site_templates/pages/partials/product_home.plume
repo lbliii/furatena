@@ -1,0 +1,38 @@
+@plume 1
+title = "Gilded homepage"
+
+@data
+[types.Home]
+aria_label = "str"
+
+[home]
+type = "Home"
+input = true
+
+@layout
+<article class="gilded" aria-label="{{ home.aria_label }}">
+<div class="docs-home">
+<header class="gilded-hero valley-intro"><div class="art valley" aria-hidden="true"><div class="veil"></div></div><div class="wrap">
+<div class="label">{{ gilt_icon("spark") }} Developer documentation</div>
+<h1>What do agents learn <br><em>from your docs?</em></h1>
+<p class="lead">Publish docs for people and AI agents. Test real questions before each release and see the sources an agent finds.</p>
+<div class="actions valley-links"><a class="btn" href="#report" hx-boost="false">Explore a sample report {{ gilt_icon("arrow") }}</a><a class="textlink" href="/platform/">See the platform {{ gilt_icon("arrow") }}</a></div>
+</div></header>
+{% block host_retrieval_example %}{% end %}
+<section class="wrap index valley-uses"><div class="label">The platform</div><h2>From the first draft to the <em>first answer.</em></h2>
+<div class="tiles">
+<a href="/platform/"{{ route_link_attrs("/platform/") | html_attrs }}>{{ gilt_icon("publishing") }}<h3>Publishing {{ gilt_icon("arrow") }}</h3><p>Write a guide in your repository. Give developers a website, agents clean text, and your own tools a structured catalog.</p></a>
+<a href="/agents/"{{ route_link_attrs("/agents/") | html_attrs }}>{{ gilt_icon("agents") }}<h3>Agent readiness {{ gilt_icon("arrow") }}</h3><p>Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.</p></a>
+<a href="/product/editions/"{{ route_link_attrs("/product/editions/") | html_attrs }}>{{ gilt_icon("editions") }}<h3>Editions {{ gilt_icon("arrow") }}</h3><p>A developer on a released version needs the instructions for that version. Give every release a stable link and make the moving branch explicit.</p></a>
+<a href="/product/studio/"{{ route_link_attrs("/product/studio/") | html_attrs }}>{{ gilt_icon("studio") }}<h3>Studio {{ gilt_icon("arrow") }}</h3><p>Make a correction in the browser, save it and share a revision for review. Keep the author’s draft separate from public documentation.</p></a>
+</div></section>
+<section class="band"><div class="wrap usegrid"><div><div class="label">Use cases</div><h2>Start with a <em>real task.</em></h2></div>
+<div class="list routes">
+<a href="/use-cases/developer-onboarding/"{{ route_link_attrs("/use-cases/developer-onboarding/") | html_attrs }}>{{ gilt_icon("onboarding") }}<span>Developer onboarding</span>{{ gilt_icon("arrow") }}</a>
+<a href="/use-cases/api-changes/"{{ route_link_attrs("/use-cases/api-changes/") | html_attrs }}>{{ gilt_icon("api") }}<span>API changes</span>{{ gilt_icon("arrow") }}</a>
+<a href="/use-cases/technical-support/"{{ route_link_attrs("/use-cases/technical-support/") | html_attrs }}>{{ gilt_icon("support") }}<span>Technical support</span>{{ gilt_icon("arrow") }}</a>
+<a href="/migration/"{{ route_link_attrs("/migration/") | html_attrs }}>{{ gilt_icon("migration") }}<span>Migration</span>{{ gilt_icon("arrow") }}</a>
+</div></div></section>
+<section class="wrap last"><div class="plate" aria-hidden="true"></div><div class="label">{{ gilt_icon("spark") }} Enterprise</div><h2>One guide. Two teams.<br><em>Different releases.</em></h2><p>Explore why one team needs to keep an older version of a guide even after another team upgrades.</p><a class="btn" href="/enterprise/">Explore the enterprise pilot {{ gilt_icon("arrow") }}</a></section>
+</div>
+</article>

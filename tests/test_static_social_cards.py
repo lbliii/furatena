@@ -285,9 +285,7 @@ def _themed_site(root: Path) -> DocsApp:
     return DocsApp(
         replace(
             config,
-            presentation=replace(
-                config.presentation, skin="lagoon", trusted_capabilities=frozenset({"scripts"})
-            ),
+            presentation=replace(config.presentation, skin="vanilla"),
             theme=theme,
         ),
         repo_root=root,
@@ -299,11 +297,33 @@ def _themed_site(root: Path) -> DocsApp:
 def test_selected_skin_and_customer_assets_drive_live_and_incremental_cards(tmp_path: Path) -> None:
     docs = _themed_site(tmp_path)
     style = docs.render_context.card_theme
-    assert style.background == (251, 250, 243)
-    assert style.accent == (0, 98, 79)
+    assert style.background == (250, 251, 252)
+    assert style.text == (23, 33, 45)
+    assert style.accent == (7, 95, 104)
     assert not style.logo
+    assert style.display == style.sans
+
+    # Fonts are opt-in site assets. Exercise their resolution independently of Vanilla.
+    import shutil
+
     from fontTools.ttLib import TTFont
 
+    assets = Path(__file__).parents[1] / "app/theme/site"
+    root = docs.config.theme_dir
+    (root / "skin").mkdir(parents=True)
+    (root / "styles.css").write_text('@import url("skin/fonts.css");')
+    shutil.copyfile(assets / "skin/fonts.css", root / "skin/fonts.css")
+    shutil.copytree(assets / "assets/fonts", root / "assets/fonts")
+    overrides = replace(
+        docs.config.theme.overrides, styles="theme/styles.css", fonts="theme/assets/fonts"
+    )
+    docs = DocsApp(
+        replace(docs.config, theme=replace(docs.config.theme, overrides=overrides)),
+        repo_root=tmp_path,
+        serve=docs.serve,
+        autodoc=False,
+    )
+    style = docs.render_context.card_theme
     for data, family in ((style.display, "Outfit"), (style.sans, "Inter")):
         with TTFont(io.BytesIO(data)) as face:
             assert family in (face["name"].getDebugName(1) or "")
@@ -447,7 +467,7 @@ def test_published_kit_controls_card_and_frozen_identity(tmp_path: Path, layout:
     kit["social_pattern"] = "grid"
     kit["fonts"] = {"headings": "Custom", "body": "Reading"}
     kit["font_files"] = {"Custom": "assets/outfit-700.woff2", "Reading": "assets/inter-400.woff2"}
-    pack = Path(__file__).parents[1] / "src/furatena/themes/lagoon/assets/fonts"
+    pack = Path(__file__).parents[1] / "app/theme/site/assets/fonts"
     for rel in kit["font_files"].values():
         (config.brand_path.parent / rel).write_bytes((pack / Path(rel).name).read_bytes())
     config.brand_path.write_text(yaml.safe_dump(kit))
@@ -514,7 +534,7 @@ def test_system_pages_kit_inherits_site_identity(tmp_path: Path) -> None:
     Image.new("RGB", (180, 180), "green").save(branding / "apple-touch-icon.png")
     settings = root / "docs.yaml"
     raw = yaml.safe_load(settings.read_text())
-    raw["presentation"].update(skin="lagoon", trusted_capabilities=["scripts"])
+    raw["presentation"].update(skin="vanilla", trusted_capabilities=["scripts"])
     settings.write_text(yaml.safe_dump(raw))
 
     def build() -> DocsApp:

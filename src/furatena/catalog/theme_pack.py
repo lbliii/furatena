@@ -78,6 +78,9 @@ def resolve_theme_paths(
         pack = presentation.skin
     else:
         pack = load_theme_pack(theme.use) if theme.use else None
+    vanilla = (
+        pack is not None and (pack.name if isinstance(pack, ThemePack) else pack.id) == "vanilla"
+    )
     overrides = theme.overrides
     allow_no_skin = (
         presentation is not None
@@ -104,7 +107,8 @@ def resolve_theme_paths(
             tokens = tokens or pack.file(pack.tokens)
             styles = styles or pack.file(pack.styles)
             directives = directives or pack.file(pack.directives)
-            js_dir = js_dir or pack.file(pack.js_dir)
+            if not vanilla:
+                js_dir = js_dir or pack.file(pack.js_dir)
             fonts_dir = fonts_dir or (
                 pack.file(pack.fonts_dir) if pack.file(pack.fonts_dir).is_dir() else None
             )
@@ -121,7 +125,7 @@ def resolve_theme_paths(
         templates = _resolve_dir(docs.root, theme.templates)
 
     if not allow_no_skin and (
-        tokens is None or styles is None or directives is None or js_dir is None
+        tokens is None or styles is None or directives is None or (js_dir is None and not vanilla)
     ):
         raise FileNotFoundError(
             "theme skin paths could not be resolved (check theme.use and overrides)"

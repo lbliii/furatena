@@ -21,8 +21,8 @@ _SKIN_FILES: dict[str, str] = {
     "tokens.css": """/* Brand tokens — pack-owned design tokens. */
 @layer docs.tokens {
   :root {
-    --pack-accent: #0e7490;
-    --pack-accent-contrast: #ffffff;
+    --pack-accent: light-dark(#075f68, #74ddd6);
+    --pack-accent-contrast: light-dark(#ffffff, #14181d);
   }
 }
 """,
@@ -142,7 +142,6 @@ _SUPPORTING_LAYOUT_VIEWS = (
 )
 
 _OVERRIDE_FILES: dict[str, str] = {
-    "templates/views/doc.html": _LAYOUT_VIEW,
     "styles.css": """@layer docs.overrides {
   /* Sparse, project-owned presentation changes. */
 }
@@ -202,9 +201,9 @@ def _manifest(identity: str, kind: ScaffoldKind) -> str:
         capabilities.extend(("styles", "scripts"))
         requires_trust.append("scripts")
     else:
-        templates["doc"] = "templates/views/doc.html"
+        # Inherit the active layout's document view and reader controls.
         assets.append({"role": "styles", "path": "styles.css"})
-        capabilities.extend(("templates", "styles"))
+        capabilities.append("styles")
     return json.dumps(payload, indent=2, sort_keys=True) + "\n"
 
 
@@ -220,7 +219,8 @@ def _readme(identity: str, kind: ScaffoldKind) -> str:
     }[kind]
     return f"""# {identity}
 
-Repository-local Furatena `{kind}` presentation pack. Select it in `docs.yaml`:
+Repository-local Furatena `{kind}` presentation pack. Merge these keys into the existing
+`presentation` section of `docs.yaml`. Keep your other settings.
 
 ```yaml
 {selection}
@@ -251,6 +251,17 @@ Choose a preset with `site.home.layout` in the site's `docs.yaml`.
 Run `fura theme list` to see the choices. Keep the shared
 `partials/landing.html` include in `views/home.html` to follow the site's
 selection. Use `fura theme inspect views/home.html` to locate an override.
+"""
+    if kind == "override":
+        files["README.md"] += """
+## Customizing the reader
+
+Start in `styles.css`. The pack inherits the site's layout and reader.
+For a custom document template, use `fura theme inspect views/doc.html` to
+find the active view. Copy it to `templates/views/doc.html` in this pack,
+map `doc` to that path in the manifest's `templates` object and add
+`templates` to `capabilities`. Keep the layout's blocks for navigation
+and reading tools.
 """
     return dict(sorted(files.items()))
 

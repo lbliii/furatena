@@ -55,9 +55,11 @@
   </div>
 
   <div class="chirp-theme-doc-catalog__secondary" data-chirp-theme-doc-nav="sections">
-    {% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
-    <div class="gilded-field-guide">
+    {% if fura_reader() %}
+    <div class="docs-field-guide">
+      {% if search_enabled ?? true %}
       <button type="button" class="nav-search-trigger">{{ docs_icon("magnifying-glass", 16) }} Search <kbd>⌘ K</kbd></button>
+      {% end %}
       <div>
         {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
         <strong>{{ site_name }}</strong>

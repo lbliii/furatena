@@ -152,7 +152,7 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
         with (tmp_path / "docs.yaml").open("a") as stream:
             stream.write(
                 "\nsite: {name: Old name}\nbrand: brand/brand.yaml\n"
-                "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+                "presentation: {layout: docs, skin: vanilla}\n"
             )
         (tmp_path / "content/_index.md").write_text("---\ntitle: Home\nlayout: home\n---\n")
         kit = initial_brand("Canopy")
@@ -1940,7 +1940,7 @@ async def test_reviewed_settings_and_article_starter(
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 @pytest.mark.parametrize("author_server", ["branded"], indirect=True)
-async def test_approved_kit_reaches_lagoon_and_landing_controls(
+async def test_approved_kit_reaches_docs_and_landing_controls(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:
     url, _ = author_server
@@ -1957,7 +1957,7 @@ async def test_approved_kit_reaches_lagoon_and_landing_controls(
             await page.emulate_media(color_scheme=mode)
             await page.goto(url + "/docs/page/")
             await page.evaluate("m => document.documentElement.dataset.theme = m", mode)
-            bar = page.locator(".lagoon-site")
+            bar = page.locator(".docs-site")
             await expect(bar).to_contain_text("Canopy")
             await expect(bar.locator(".brand-mark")).to_have_css(
                 "background-image", re.compile("/docs-theme/kit/")

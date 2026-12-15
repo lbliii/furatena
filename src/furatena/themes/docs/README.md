@@ -17,5 +17,5 @@ packs without modifying this package.
 Docs uses the Furatena framework templates `runtime/reader.html` and
 `runtime/shell.html`. Any layout can use them. Furatena ships the scripts and
 component styles in `catalog/browser_assets/`. The Docs compatibility include
-keeps existing script URLs and loads Lagoon’s script only for the Lagoon skin.
+keeps existing script URLs across skin changes. Vanilla adds only CSS.
 Register additional behavior with `FuraDocs.enhance.register`.

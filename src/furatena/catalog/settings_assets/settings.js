@@ -755,7 +755,7 @@ function governance(editor) {
     button(area, "Set up governance", () => {
       draft.governance = {
         rules: {
-          accent: { value: "Forest", allow: ["Forest", "Cobalt", "Lagoon"] },
+          accent: { value: "Forest", allow: ["Forest", "Cobalt", "Teal"] },
           headings: { value: "Georgia", allow: ["Georgia", "Arial"] },
         },
         teams: { [state.team]: { defaults: {}, lock: [] } },

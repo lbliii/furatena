@@ -242,7 +242,7 @@ def test_bengal_search_plan_is_portable_and_opt_in(tmp_path: Path) -> None:
             f"---\ntitle: {name.title()} introduction\n---\n\nLearn about {name} here."
         )
     (tmp_path / "mounts.yaml").write_text(yaml.safe_dump(config))
-    (tmp_path / "docs.yaml").write_text("mounts: mounts.yaml\ntheme:\n  use: lagoon\n")
+    (tmp_path / "docs.yaml").write_text("mounts: mounts.yaml\ntheme:\n  use: vanilla\n")
     (tmp_path / "search-scopes.json").write_bytes((pilot / "search-scopes.json").read_bytes())
     docs = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path, autodoc=False)
     server = FuraMCPServer(docs)

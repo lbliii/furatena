@@ -242,7 +242,7 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
     if layout == "docs":
         path = config.root / "docs.yaml"
         raw = yaml.safe_load(path.read_text())
-        raw["presentation"].update(skin="lagoon", trusted_capabilities=["scripts"])
+        raw["presentation"].update(skin="vanilla", trusted_capabilities=["scripts"])
         path.write_text(yaml.safe_dump(raw))
         config = load_docs_config(path)
     docs = app(config)
@@ -282,7 +282,7 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
     )
     if layout == "docs":
         guide = (output / "tenants/org/workspaces/field/sites/atlas/doc/index.html").read_text()
-        assert 'class="lagoon-site"' in guide
+        assert 'class="docs-site"' in guide
         assert 'class="brand-mark" aria-hidden="true"></span>Canopy' in guide
     assert (output / "docs-theme/kit/brand.css").is_file()
     pdf = export_pdfs(reader.catalog, config=config, options=PDFExportOptions(output_dir=output))
@@ -391,7 +391,7 @@ def test_selected_woff2_faces_are_embedded_in_frozen_pdf(tmp_path):
 
     config = make_site(tmp_path)
     root = config.root
-    assets = Path(__file__).parents[1] / "src/furatena/themes/lagoon/assets/fonts"
+    assets = Path(__file__).parents[1] / "app/theme/site/assets/fonts"
     kit = initial_brand("Canopy")
     kit["fonts"] = {"headings": "Display", "body": "Reading"}
     kit["font_files"] = {"Display": "assets/outfit-700.woff2", "Reading": "assets/inter-400.woff2"}
@@ -441,7 +441,7 @@ def test_pdf_rejects_restricted_or_corrupt_font_before_writing(tmp_path):
 
     config = make_site(tmp_path)
     docs = app(config)
-    src = Path(__file__).parents[1] / "src/furatena/themes/lagoon/assets/fonts/inter-400.woff2"
+    src = Path(__file__).parents[1] / "app/theme/site/assets/fonts/inter-400.woff2"
     output = tmp_path / "pdf"
     with TTFont(src) as face:
         face["OS/2"].fsType = 2

@@ -26,6 +26,8 @@ PREFIX = "/docs-theme/kit"
 SOCIAL_PATTERNS = ("minimal", "contours", "grid", "dots", "gradient")
 PAIRS = {
     "Forest": ("#14634B", "#87DCB4"),
+    "Teal": ("#087280", "#83E6EA"),
+    # Older governance files can reference this swatch by name.
     "Lagoon": ("#087280", "#83E6EA"),
     "Cobalt": ("#325FD4", "#9AB8FF"),
     "Iris": ("#7843C7", "#CCAAFF"),
@@ -405,12 +407,12 @@ background:var(--kit-logo) center/contain no-repeat;mask:none;color:transparent;
 body{{background-color:var(--fura-bg);color:var(--fura-text);font-family:var(--font-family-sans)}}
 h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
 #page-root .fura-marketing-button--primary,
-#page-root:has(.lagoon-modes) .chirp-theme-home__hero-copy .fura-marketing-button--primary {{
+#page-root:has(.docs-modes) .chirp-theme-home__hero-copy .fura-marketing-button--primary {{
  background:var(--kit-button);color:var(--kit-label);box-shadow:inset 0 0 0 1px var(--kit-edge);
 }}
 {logo}
 @media screen {{
- body.fura-root[data-fura-theme-use="lagoon"] {{
+ body.fura-root[data-fura-presentation] {{
   /* The reader derives --fura-* from the skin. Inherit the approved root values first. */
   --fura-bg:inherit; --fura-text:inherit; --fura-accent:inherit; --fura-accent-hover:inherit;
   --accent:var(--fura-accent); --jade:var(--accent); --glow:var(--accent);
@@ -422,7 +424,7 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
   --selection:color-mix(in srgb,var(--accent) 10%,var(--bg));
   --head:var(--font-display); --sans:var(--font-family-sans); --interface:var(--sans);
  }}
- body.fura-root[data-fura-theme-use="lagoon"] #page-root {{
+ body.fura-root[data-fura-presentation] #page-root {{
   --interface:var(--font-family-sans);
  }}
  .fura-root .fura-landing {{ --accent:var(--fura-accent); }}
@@ -430,9 +432,9 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
   background:var(--kit-button); color:var(--kit-label);box-shadow:inset 0 0 0 1px var(--kit-edge);
  }}
  /* Do not brighten a validated pair on hover. */
- body.fura-root[data-fura-theme-use="lagoon"] #page-root .gilded .btn,
- body.fura-root[data-fura-theme-use="lagoon"] #page-root #page-content .chirp-theme-home__hero .chirp-theme-button--primary,
- body.fura-root[data-fura-theme-use="lagoon"] #page-root .valley-study > p:last-child a:last-child {{
+ body.fura-root[data-fura-presentation] #page-root .gilded .btn,
+ body.fura-root[data-fura-presentation] #page-root #page-content .chirp-theme-home__hero .chirp-theme-button--primary,
+ body.fura-root[data-fura-presentation] #page-root .valley-study > p:last-child a:last-child {{
   filter:none; background:var(--kit-button); color:var(--kit-label);
   box-shadow:inset 0 0 0 1px var(--kit-edge);
  }}
@@ -442,7 +444,7 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
  #page-root .fura-marketing-button--primary:focus-visible {{
    outline:2px solid var(--fura-text);outline-offset:3px;
  }}
- body.fura-root[data-fura-theme-use="lagoon"] #page-content :is(h1,h2,h3,h4,h5,h6) {{
+ body.fura-root[data-fura-presentation] #page-content :is(h1,h2,h3,h4,h5,h6) {{
   font-family:var(--font-display);
  }}
 }}

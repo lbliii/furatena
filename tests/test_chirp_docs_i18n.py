@@ -53,7 +53,7 @@ views:
   doc: views/doc.html
   default: views/doc.html
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: theme/templates
 i18n:

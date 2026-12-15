@@ -34,7 +34,7 @@ Furatena ships two immutable complete layouts in the installed package:
 
 - `docs` is the default. It is the full documentation experience used by the Furatena catalog,
   including rich navigation, search, API-reference, collection, portal, error, and empty states.
-  Existing sites that only configure `theme.use: lagoon` keep Lagoon as the compatibility skin.
+  New projects select the Vanilla palette. Older retired settings emit a warning and resolve to Vanilla without rewriting the project.
 - `vanilla` is a restrained, neutral layout with the same eight semantic view kinds. It uses
   native links and GET search forms, one layout stylesheet, responsive system typography, visible
   focus states, reduced-motion handling, and print rules. Select it with
@@ -42,8 +42,8 @@ Furatena ships two immutable complete layouts in the installed package:
 
 Both layouts render live, frozen, static, fragment, and PDF inputs without a project `theme/` or
 `templates/` fixture. Their presentation choice does not change Content IR, visibility filtering,
-search documents, catalog JSON, or agent text. Lagoon remains a supported skin and can be selected
-explicitly with `presentation.skin` when a complete layout should use it.
+search documents, catalog JSON, or agent text. Vanilla is the only bundled skin. Its CSS
+requires no scripts, fonts or extra trust. An independent layout can omit the skin.
 
 To customize a built-in, shadow only the files you own in project `templates/` or publish a sparse
 override pack. Installed layout files are never copied into or rewritten inside the project, so a
@@ -110,8 +110,16 @@ Every scaffold includes a valid v1 manifest, a repository-local README, and only
 pack type owns. Existing files are preserved unless `--force` is supplied. Layout scaffolds own
 all eight view kinds plus the supporting error, search, author, develop, and marketing templates
 needed by live and static routes. Skin scaffolds retain the legacy `tokens.css`, `styles.css`,
-`directives.css`, `effects.css`, and `skin/*` seams while adding a manifest. Override scaffolds
-start with one sparse `views/doc.html` shadow and a stylesheet.
+`directives.css`, `effects.css`, and `skin/*` seams while adding a manifest. Override scaffolds start with a stylesheet and inherit the active layout's views.
+Add the override to the existing `presentation.overrides` list. Keep the site's
+layout, skin and trusted capabilities. To take ownership of a view, first use
+`fura theme inspect views/doc.html` to find the template for that layout.
+
+If an older generated override reports that `layouts/base.html` is missing, check
+whether you edited its `templates/views/doc.html`. For an untouched starter,
+remove the `doc` mapping from the manifest and move that template outside
+`templates/`. Keep any custom work and port it to the active layout's blocks.
+Re-run `fura export --fresh` and open a guide to verify the change.
 
 Run the developer loop from the app root:
 
@@ -268,6 +276,20 @@ and `/docs-assets/components/docs-directives.css`. The default bundle includes b
 Skins can replace individual scripts at `/docs-theme/local/js/`. The live server
 and static exporter use the same selection. Site overrides keep precedence.
 Keep palette and typography changes in the skin.
+
+### Keep the Docs reader when changing skins
+
+The `docs` layout provides the section tree, search, focus mode, page formats
+and outline. On desktop the current section and the other sections share a
+single scrolling sidebar. Small screens use a drawer with labeled sections.
+These controls work with Vanilla, with a local skin, and with no skin selected.
+
+To try your own palette, run `fura theme init presentation/product-brand --type skin`
+from your site root. Set `presentation.skin` to `product-brand` and review the
+generated scripts before adding `presentation.trusted_capabilities: [scripts]`.
+Edit `--pack-accent` in `tokens.css`. Use `fura theme inspect` to see the selection
+and `fura export` to preview it. To revert, select `skin: vanilla` and remove
+unused trust grants. Keep scripts required by other reviewed packs.
 
 ### Use a custom site header with Docs
 

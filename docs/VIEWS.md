@@ -170,13 +170,13 @@ delivery:
   head: live-shell
   theme:
     id: furatena
-    use: lagoon
+    use: vanilla
   mounts:
     shared:
       head: embedded-fragment
       theme:
         id: furatena
-        use: lagoon
+        use: vanilla
 ```
 
 Live routes and static exports use the same resolver. Page HTML exposes the

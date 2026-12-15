@@ -131,7 +131,7 @@ entry URL. These fields only reorganize discovery—page URLs remain unchanged.
 
 ```yaml
 theme:
-  use: lagoon              # skin pack (furatena.themes entry point)
+  use: vanilla              # skin pack (furatena.themes entry point)
   id: furatena             # docs-core CSS bundle
   templates: theme/templates
   effects:

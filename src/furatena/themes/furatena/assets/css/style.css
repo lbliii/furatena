@@ -184,6 +184,7 @@
 
 @layer components {
   @import url('../../../../catalog/browser_assets/css/reader-directives.css');
+  @import url('../../../../catalog/browser_assets/css/reader-tools.css');
 }
 
 /* Media embed components */

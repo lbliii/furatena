@@ -95,7 +95,7 @@ def test_platform_layouts_follow_site_theme_roots(tmp_path: Path) -> None:
     state = tmp_path / "state"
     (site / "theme").mkdir(parents=True)
     (platform / "theme").mkdir(parents=True)
-    docs = DocsConfig(root=site, theme=ThemeConfig(use="lagoon"))
+    docs = DocsConfig(root=site, theme=ThemeConfig(use="vanilla"))
 
     theme = DocsTheme.from_docs_config(
         docs,

@@ -141,12 +141,16 @@ site:
 
 presentation:
   layout: docs
-  skin: lagoon
   overrides: [showcase]
   trusted_capabilities: [scripts]
 
 theme:
-  use: lagoon
+  overrides:
+    tokens: theme/site/tokens.css
+    styles: theme/site/styles.css
+    directives: theme/site/directives.css
+    fonts: theme/site/assets/fonts
+    js: theme/site/js
   id: furatena
   templates: theme/templates
   effects:

@@ -73,7 +73,7 @@ make build EXTRA_ARGUMENTS=keep-this-entire-command-readable-on-mobile
 
 
 @pytest.fixture(scope="module")
-def public(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     work = tmp_path_factory.mktemp("installed-reader")
     repo = Path(__file__).resolve().parents[1]
     env = {
@@ -85,7 +85,8 @@ def public(tmp_path_factory: pytest.TempPathFactory) -> Path:
     def run(*cmd: str) -> None:
         subprocess.run(cmd, check=True, cwd=work, env=env)
 
-    run("uv", "build", str(repo), "--wheel", "--out-dir", str(work))
+    # Match the release build, including rebuilding the wheel from the sdist.
+    run("uv", "build", str(repo), "--out-dir", str(work))
     (wheel,) = work.glob("furatena-*.whl")
     cli = (
         "uv",
@@ -104,11 +105,48 @@ def public(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "---\ntitle: Reader\n---\n" + _BODY + "\nMore details.\n" * 90
     )
     run(*cli, "--app-root", "manual", "export", "--fresh")
-    return manual / "public"
+    custom = work / "custom"
+    run(*cli, "init", "custom", "--name", "Independent manual")
+    for kind in ("skin", "override"):
+        run(
+            *cli,
+            "--app-root",
+            "custom",
+            "theme",
+            "init",
+            f"presentation/site-{kind}",
+            "--type",
+            kind,
+        )
+    run(*cli, "--app-root", "custom", "theme", "check", "presentation/site-override")
+    settings = custom / "docs.yaml"
+    default = settings.read_text()
+    independent = default.replace(
+        "skin: vanilla",
+        "skin: site-skin\n  overrides: [site-override]\n  trusted_capabilities: [scripts]",
+    )
+    guide = custom / "public/docs/get-started/index.html"
+    for index, config in enumerate((independent, default, independent)):
+        settings.write_text(config)
+        run(*cli, "--app-root", "custom", "export", *(["--fresh"] if index == 0 else []))
+        html = guide.read_text()
+        assert "data-reader-guide" in html
+        assert "stories.css" not in html and "/lagoon.js" not in html
+        if config == independent:
+            assert 'class="docs-guide"' in html
+            assert "/docs-presentation/site-override/" in html
+            assert 'data-fura-theme-use="site-skin"' in html
+        else:
+            assert 'class="docs-guide"' in html
+            assert "/docs-presentation/site-override/" not in html
+    return manual / "public", custom / "public"
 
 
 @pytest.fixture
-def page(public: Path) -> Iterator[Page]:
+def page(starter: tuple[Path, Path], request: pytest.FixtureRequest) -> Iterator[Page]:
+    custom = getattr(request, "param", "default") == "custom"
+    public = starter[1] if custom else starter[0]
+
     def serve(route: Route) -> None:
         url = urlsplit(route.request.url)
         path = (public / unquote(url.path).lstrip("/")).resolve()
@@ -132,7 +170,11 @@ def page(public: Path) -> Iterator[Page]:
         tab = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
         tab.route("**/*", serve)
         try:
-            tab.goto("https://manual.test/docs/reader/")
+            tab.goto(
+                "https://manual.test/docs/get-started/"
+                if custom
+                else "https://manual.test/docs/reader/"
+            )
             tab.evaluate("document.fonts.ready")
             yield tab
         finally:
@@ -209,3 +251,86 @@ def test_nested_code_controls_leave_first_line_clear(page: Page) -> None:
         assert page.evaluate("window.copied.trim()") == block.locator("pre").inner_text().strip()
         page.evaluate("delete window.copied")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize("page", ["default", "custom"], indirect=True)
+def test_docs_reader_survives_skin_changes(page: Page) -> None:
+    assert page.locator("[data-reader-focus]").is_visible()
+    page.locator(".docs-sidebar-toggle").click()
+    assert page.locator("#docs-sidebar").evaluate("""el => el.getBoundingClientRect().top >=
+        document.querySelector('[data-reader-bar]').getBoundingClientRect().bottom - 1""")
+    assert page.locator("#docs-sidebar .fura-filter-rail__label").first.is_visible()
+    page.keyboard.press("Escape")
+    for width in (1024, 1280):
+        page.set_viewport_size({"width": width, "height": 780})
+        sections = page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary")
+        tree = page.locator("#docs-sidebar .chirp-theme-doc-catalog__secondary")
+        assert sections.is_visible() and tree.is_visible()
+        assert sections.evaluate("""el => el.getBoundingClientRect().top >=
+            el.parentElement.querySelector('.chirp-theme-doc-catalog__secondary').getBoundingClientRect().bottom - 1""")
+        assert not sections.locator(".fura-filter-rail__mark").first.is_visible()
+        assert sections.locator(".fura-filter-rail__label:visible").count() > 0
+
+
+@pytest.mark.parametrize("page", ["default", "custom"], indirect=True)
+def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
+    hint = page.locator("[data-reader-tooltip]")
+    guide = page.locator("[data-reader-guide]")
+    tools = guide.locator("[data-reader-tools] :is(a,button):visible")
+    for width, height in ((1440, 900), (1280, 430), (1024, 780), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        assert tools.count() == 6
+        for tool in tools.all():
+            tool.scroll_into_view_if_needed()
+            metrics = "g => [g.clientWidth,g.scrollWidth,g.clientHeight,g.scrollHeight]"
+            before = guide.evaluate(metrics)
+            tool.hover()
+            assert hint.inner_text() == tool.get_attribute("aria-label")
+            assert hint.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                return !el.closest('[data-reader-guide]') && r.left >= 0 && r.top >= 0 &&
+                    r.right <= document.documentElement.clientWidth && r.bottom <= innerHeight;
+            }""")
+            assert guide.evaluate(metrics) == before
+            page.keyboard.press("Escape")
+            assert not hint.count()
+            page.mouse.move(0, 0)
+    focus = guide.locator("[data-reader-focus]")
+    focus.click()
+    page.mouse.move(0, 0)
+    focus.hover()
+    assert hint.inner_text() == "Show navigation"
+    focus.click()
+    assert not hint.count()
+
+
+def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) -> None:
+    block = page.locator(".docs-content .code-block-wrapper:visible").first
+    button = block.locator("[data-fura-copy-code]")
+    button.scroll_into_view_if_needed()
+    page.evaluate("""() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable:true, value:{writeText: async () => { throw Error('denied') }}
+        });
+        document.execCommand = () => false;
+    }""")
+    geometry = """el => [el.querySelector('button'),el.querySelector('pre')].map(node => {
+        const r = node.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+    })"""
+    initial = block.evaluate(geometry)
+    button.click()
+    page.wait_for_selector(".code-copy-button.copy-failed")
+    assert button.inner_text() == "Retry"
+    assert "Copy failed" in block.get_by_role("status").inner_text()
+    assert block.evaluate(geometry) == initial
+    page.evaluate("navigator.clipboard.writeText = async text => { window.copied = text }")
+    button.click()
+    page.wait_for_selector(".code-copy-button.copied")
+    assert button.inner_text() == "Copied"
+    assert block.get_by_role("status").inner_text() == "Code copied"
+    assert block.evaluate(geometry) == initial
+    assert page.evaluate("window.copied") == block.locator("pre code").text_content()
+    page.wait_for_function("() => !document.querySelector('.code-copy-button.copied')")
+    assert button.inner_text() == "Copy"
+    assert block.evaluate(geometry) == initial

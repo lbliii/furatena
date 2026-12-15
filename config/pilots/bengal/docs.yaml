@@ -16,7 +16,7 @@ views:
   default: views/doc.html
 
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: ../../../app/theme
 

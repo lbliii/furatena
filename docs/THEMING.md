@@ -5,7 +5,7 @@ For visual controls, YAML kits, fonts and team locks, see [Brand kit and documen
 Furatena separates **data** (catalog graph), **views** (how nodes render), and **theme** (look-and-feel). There is no build step for production — in dev, edits reload automatically (see below).
 
 For the built-in docs layout and the product site, edit the
-[Plume sources](../app/lagoon/README.md) and run `sh app/lagoon/render.sh`.
+[Plume sources](../app/site_templates/README.md) and run `sh app/site_templates/render.sh`.
 Commit the regenerated templates alongside their sources. Run `make plume-check`
 to check the project and packaged copies. Existing project overrides remain Kida
 templates and need no compiler.
@@ -32,7 +32,7 @@ these interactions.
 
 When you run `./app/run` or `fura serve`, the app watches your work and refreshes without a static export loop:
 
-- **CSS** (lagoon skin + docs-core bundle) — browser hot-swap via Chirp dev reload (no full page flash).
+- **CSS** (vanilla skin + docs-core bundle) — browser hot-swap via Chirp dev reload (no full page flash).
 - **HTML / Kida templates** — full browser refresh (template env is rebuilt on reload).
 - **Markdown** — handled by the docs author pipeline (htmx partial swaps on the open page, not a full reload). See [Quick start](../README.md#quick-start).
 
@@ -42,8 +42,8 @@ Edit CSS or templates and save — you should see changes within a second or two
 
 | Tier | What you change | Where | Effort |
 |------|-----------------|-------|--------|
-| **1. Tokens** | CSS variables (`--fura-accent`, fonts) | lagoon pack `tokens.css` (or override) | ~5 min |
-| **2. Skin** | Layout spacing, hero, TOC, search chrome | lagoon pack `styles.css` + `skin/*` | ~1 hour |
+| **1. Tokens** | CSS variables (`--fura-accent`, fonts) | vanilla pack `tokens.css` (or override) | ~5 min |
+| **2. Skin** | Layout spacing, hero, TOC, search chrome | Site overrides in `styles.css` | ~1 hour |
 | **3. Templates** | Markup for views, partials, directives | See loader stack below | ~1 day |
 | **4. Theme package** | Ship a reusable theme others can `use:` | `furatena.themes` entry point + optional overrides | days |
 
@@ -70,14 +70,14 @@ Configure paths in `docs.yaml`:
 
 ```yaml
 theme:
-  use: lagoon
-  id: chirp
+  use: vanilla
+  id: furatena
   templates: theme/templates   # optional shadow dir
   overrides:                   # optional per-path wins over pack
     tokens: theme/tokens.css
 ```
 
-Registered packs: `fura theme list` — **docs-core** via `theme.id` (built-in: `chirp`), **skin** via `theme.use` (built-in: `lagoon`).
+Registered packs: `fura theme list` — **docs-core** via `theme.id` (built-in: `furatena`), **skin** via `theme.use` (built-in: `vanilla`).
 
 ### Scaffold and verify presentation packs
 
@@ -118,7 +118,7 @@ Machine-readable exports (`/catalog.json`, `/llms.txt`, …) stay canonical for 
 | `templates/` | Project overrides | `partials/head_meta.html`, `views/doc.html` |
 | `theme/templates/` | Theme overrides of framework | `directives/child_cards.html`, `partials/docs_sidebar.html` |
 | `theme/` | App shell, views, branding | `shell.html`, `views/doc.html`, `assets/branding/` |
-| `src/furatena/themes/lagoon/` | Lagoon skin | `tokens.css`, `skin/*`, `js/lagoon.js`, fonts |
+| `src/furatena/themes/vanilla/skin/` | Vanilla palette | `tokens.css`, `styles.css`, `directives.css` |
 | `src/furatena/catalog/browser_assets/` | Shared Furatena runtime | `js/`, `css/` |
 | `src/furatena/themes/furatena/` | Base presentation | `assets/css/style.css`, icons |
 | `theme/views/` | Registered view templates | `doc.html`, `home.html`, `collection.html` |
@@ -187,7 +187,7 @@ Linked stylesheets (in order):
 
 1. `/docs-assets/theme.{hash}.css` — bundled docs-core (`theme.id: chirp`)
 2. `/docs-theme/generated/theme-preset.css` — measure + font stacks from `docs.yaml`
-3. `/docs-theme/tokens/tokens.css` — skin pack brand variables (lagoon)
+3. `/docs-theme/tokens/tokens.css` — skin pack brand variables (vanilla)
 4. `/docs-theme/local/styles.css` — skin overrides (`@layer docs.overrides`)
 5. `/docs-theme/local/directives.css` — directive skin for Furatena markup (`@layer docs.directives`)
 
@@ -200,8 +200,8 @@ via `docs.yaml` — not stripped by default overrides anymore.
 
 ```yaml
 theme:
-  use: lagoon              # furatena.themes entry point (built-in lagoon skin)
-  id: chirp                 # packaged docs-core bundle selector
+  use: vanilla              # furatena.themes entry point (built-in vanilla skin)
+  id: furatena                 # packaged docs-core bundle selector
   templates: theme/templates
   overrides:                # optional — paths relative to app root
     tokens: theme/tokens.css
@@ -228,7 +228,7 @@ for reading width + font stacks. Brand colors stay in `theme/tokens.css`.
 | `code: subtle` | `--elevation-card` on code wrappers |
 | `code: glow` | Bengal `code-border-glow` animation on `pre` |
 | `cards: elevated` | Card/tab/dropdown elevation + hover lift |
-| `hero: wash` | Lagoon gradient + accent rail (default) |
+| `hero: wash` | Hero gradient + accent rail (default) |
 | `hero: minimal` | No wash or rail — metadata pill only |
 
 To try glow locally, set `theme.effects.code: glow` in `app/docs.yaml` and hard-refresh.
@@ -258,8 +258,7 @@ when local search is enabled on an export. Its live pages use ordinary links and
 Skin scripts and `theme.overrides.js` can replace individual files at
 `/docs-theme/local/js/`. A directory containing just `fura-nav.js` replaces navigation
 and inherits the other files. Prefer the enhancement registry for additional behavior
-so future fixes to the built-in module still apply. Only Lagoon loads `lagoon.js`,
-which binds its compact outline and Gilded navigation.
+so future fixes to the built-in module still apply. Docs provides the compact outline. The official site owns its navigation script.
 
 ```
 Patitas handler → Furatena Kida template → Furatena component styles → skin overrides
@@ -275,7 +274,7 @@ Patitas handler → Furatena Kida template → Furatena component styles → ski
 
 Code fences and code-tabs panels are wrapped server-side via `directives/code_block.html` (copy button markup is in HTML; JS only handles clicks).
 
-## Lagoon reader
+## Docs reader
 
 The Furatena site uses a centered reading column, a section tree and a page outline.
 On smaller screens, **Browse** opens the tree and **On this page** opens the outline.
@@ -294,7 +293,7 @@ documentation page from this site, **Continue reading** returns to its path.
 The reader stores no browsing history. The moon and sun switch changes the
 color mode. Furatena follows the system preference until a reader chooses
 light or dark. The site uses Gilded artwork. Site authors can choose
-[Engraved artwork for a page](../app/lagoon/README.md#gilded-and-engraved)
+[Engraved artwork for a page](../app/site_templates/README.md#gilded-and-engraved)
 or preview their own colors and fonts in [Brand Kit](BRAND_AND_STANDARDS.md).
 
 Open **Catalog explorer** from **Your spaces** to follow links between sections.
@@ -453,7 +452,7 @@ at `/docs-assets/release.json` under the site base path.
 ## Carry a brand into the reader
 
 The [theme showcase](https://lbliii.github.io/furatena/themes/) links to four working
-examples. The Docs layout with Lagoon displays reading tools on articles and API
+examples. The Docs layout displays reading tools on articles and API
 pages automatically. [Add the same controls to an individual view](../content/furatena/docs/theming/views-overrides.md#add-reading-tools-to-guides)
 in Vanilla or a custom layout. The site name and favicon do not select the reader.
 
@@ -472,7 +471,7 @@ and place type and color tokens in the pack stylesheet. The shared reader uses
 search result, a narrow screen and a subpath export before publishing.
 
 Set palette values on `body.fura-root[data-fura-presentation]` so the search
-dialog, which sits outside the page root, receives the same colors. Lagoon
+dialog, which sits outside the page root, receives the same colors. The reader
 uses `--card` for overlays, `--selection` for inline code and row hover,
 and `--gold` for active indicators. Brand Kit supplies those roles from
 the approved colors.

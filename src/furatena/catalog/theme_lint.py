@@ -99,7 +99,7 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         if not (BROWSER_ASSETS / "css" / name).is_file():
             errors.append(f"Furatena runtime css/{name} missing. Reinstall Furatena.")
 
-    if skin.fonts_dir is None and skin.pack is not None:
+    if skin.fonts_dir is None and presentation.skin and "fonts" in presentation.skin.capabilities:
         warnings.append("theme fonts dir missing (typography may fall back to system fonts)")
 
     branding_dir = skin.app_assets_root / "branding"
