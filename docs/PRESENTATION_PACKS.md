@@ -435,3 +435,49 @@ Use empty alt text for decorative uploads. Templates own placement, crops
 and fallback rendering. Approval binds the slot descriptions and uploaded
 bytes. Changes require a fresh review. The frozen kit copies the approved
 images and replaces local filenames with content-addressed names.
+
+## Edge-to-edge covers and reader controls
+
+When a cover paints its own header, background and footer, add
+`data-fura-full-bleed` to its wrapper directly inside the app layout’s
+`#page-root`. The wrapper can follow a skip link or a navigation header.
+
+```html
+{% extends "layouts/docs_app.html" %}
+{% block page_root_inner %}
+<a class="skip-link" href="#page-content">Skip to main content</a>
+<div data-fura-full-bleed>
+  <header>Example</header>
+  <div id="page-content">{{ node.title }}</div>
+</div>
+{% end %}
+```
+
+The default application header already opts in. Swapping the page root removes
+the inset override when the next view uses normal spacing. Keep interior spacing
+on the cover. A marker inside an article has no effect on the shell.
+
+Search opens outside the page root. Put the pack’s paired surface and text
+colors on the body so the dialog can inherit them. Set `--bg`, `--card`,
+`--ink`, `--quiet`, `--accent`, `--selection` and `--hair` together.
+Check keyboard focus, selected results and links on both light and dark surfaces.
+
+### Check an exported theme
+
+Install Playwright and Chromium in the site verification environment. After
+staging the export, run the following from that environment.
+
+```sh
+python -m playwright install chromium
+python -m furatena.catalog.theme_audit site/pages --base-path /example
+```
+
+For a separately hosted cover, add `--start docs/get-started/`. The check expects
+a flush top edge, a reader guide at that path, and a searchable index with
+multiple matches for `get`. App covers also fill the bottom edge. The catalog
+reader can keep space below the article.
+
+The checker serves the staged files offline at the supplied prefix, compares
+screenshots before and after removing shell padding, and checks search, keyboard
+selection, solid color pairs, focus mode and reader panels on mobile, tablet and
+desktop. Review photography and gradients separately.

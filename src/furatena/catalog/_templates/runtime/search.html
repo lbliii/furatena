@@ -258,7 +258,10 @@
             if (!searchModalResultLinks(els.results).length) els.results.replaceChildren();
             if (scope === allScope) els.results.append(stories);
           }
-          if (status) status.textContent = searchModalResultLinks(els.results).length ? "" : "No matches. Try a different keyword.";
+          // A listbox contains options only. Announce an empty response once.
+          var hasMatches = searchModalResultLinks(els.results).length > 0;
+          if (!hasMatches) els.results.replaceChildren();
+          if (status) status.textContent = hasMatches ? "" : "No matches. Try a different keyword.";
           setSearchModalActiveIndex(0);
         } catch (error) {
           if (request === searchRequest && status) {

@@ -351,7 +351,7 @@ wheels = [
 
 [[package]]
 name = "furatena"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "." }
 dependencies = [
     { name = "bengal-chirp", extra = ["forms", "sessions"] },

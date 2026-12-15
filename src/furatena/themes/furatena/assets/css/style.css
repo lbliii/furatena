@@ -236,7 +236,11 @@
   main {
     flex: 1 0 auto;
     padding-block: var(--space-6) var(--space-10);
-    /* Reduced top from --space-10 (40px) to --space-6 (24px) for tighter spacing beneath navbar */
+  }
+
+  /* A swapped page can own its edges without changing the persistent shell. */
+  .fura-main:has(> #page-root[data-fura-surface="app"] > :is([data-fura-full-bleed], .header-appshell)) {
+    padding-block: 0;
   }
 }
 
