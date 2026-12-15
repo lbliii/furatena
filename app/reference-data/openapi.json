@@ -658,7 +658,12 @@
             "in": "query",
             "description": "Words or a question to search for.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "examples": [
+                "installation",
+                "navigation",
+                "playground"
+              ]
             },
             "required": false,
             "example": "installation"
@@ -810,7 +815,12 @@
             "in": "query",
             "description": "Words or a question to search for.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "examples": [
+                "installation",
+                "navigation",
+                "playground"
+              ]
             },
             "required": false,
             "example": "installation"
@@ -1070,10 +1080,12 @@
             "type": "integer"
           },
           "query": {
-            "type": "string"
+            "type": "string",
+            "example": "installation"
           },
           "count": {
-            "type": "integer"
+            "type": "integer",
+            "example": 1
           },
           "results": {
             "type": "array",
@@ -1090,19 +1102,24 @@
               ],
               "properties": {
                 "node_id": {
-                  "type": "string"
+                  "type": "string",
+                  "example": "furatena:latest:docs/get-started/installation"
                 },
                 "title": {
-                  "type": "string"
+                  "type": "string",
+                  "example": "Installation"
                 },
                 "url": {
-                  "type": "string"
+                  "type": "string",
+                  "example": "/docs/get-started/installation/"
                 },
                 "mount": {
-                  "type": "string"
+                  "type": "string",
+                  "example": "furatena"
                 },
                 "edition": {
-                  "type": "string"
+                  "type": "string",
+                  "example": "latest"
                 },
                 "snippet": {
                   "type": "string"

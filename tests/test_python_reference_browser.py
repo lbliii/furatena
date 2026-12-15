@@ -53,6 +53,7 @@ async def test_find_python_symbol_and_follow_its_types(tmp_path: Path) -> None:
             await expect(active.locator(".fura-py-usage pre")).to_contain_text(
                 "result = freeze_catalog(options)"
             )
+            await expect(active.locator(".fura-py-inspect")).to_contain_text("output_dir")
             source = await active.get_by_text("View source", exact=False).get_attribute("href")
             assert source and source.startswith(
                 "https://github.com/org/project/blob/trunk/src/furatena/catalog/freeze.py#L"

@@ -12,8 +12,18 @@ Template and rendered-content trust boundaries are inventoried in
 
 The docs presentation selects a reader for each generated reference. Use
 [`reference_layout` in section or page front matter](../content/furatena/docs/authoring/markdown.md#reference-layouts)
-to change the reading layout. The CLI builder composes a shell command locally.
-The Python reader links to generated symbol anchors. The OpenAPI reader and
+to change the reading layout. The CLI builder composes a shell command locally
+and keeps serving modes mutually exclusive. The Python reader links to generated
+symbol anchors and previews fields of linked classes in the same module.
+
+The API explorer illustrates the first documented JSON success response.
+It expands one level of object properties and array items, resolves local
+schema references and skips write-only fields. The example uses placeholders
+for missing values. Document short, public query values with OpenAPI
+`example`, named `examples` or JSON Schema `examples` to offer presets.
+Selecting a preset edits the request without sending it.
+
+The OpenAPI reader and
 [guide snippets](../content/furatena/docs/authoring/directives.md#embed-an-api-request)
 use the same operation and playground policy. Markdown and text downloads keep
 the authored examples. Refresh frozen and static outputs after upgrading.
