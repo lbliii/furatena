@@ -63,8 +63,10 @@ def _default(node: ast.expr | None) -> str | None:
 def _build_signature(func: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     args = func.args
     parts: list[str] = []
-    defaults_offset = len(args.args) - len(args.defaults)
-    for index, arg in enumerate(args.args):
+    # Defaults are aligned to the end of the combined positional parameters.
+    positional = args.posonlyargs + args.args
+    defaults_offset = len(positional) - len(args.defaults)
+    for index, arg in enumerate(positional):
         chunk = arg.arg
         ann = _annotation(arg.annotation)
         if ann:
@@ -75,9 +77,13 @@ def _build_signature(func: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
             if default is not None:
                 chunk += f" = {default}"
         parts.append(chunk)
+        if index + 1 == len(args.posonlyargs):
+            parts.append("/")
     if args.vararg:
         ann = _annotation(args.vararg.annotation)
         parts.append(f"*{args.vararg.arg}" + (f": {ann}" if ann else ""))
+    elif args.kwonlyargs:
+        parts.append("*")
     if args.kwonlyargs:
         for index, arg in enumerate(args.kwonlyargs):
             chunk = arg.arg
@@ -98,18 +104,6 @@ def _build_signature(func: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     return f"{prefix} {func.name}({', '.join(parts)}){ret_suffix}"
 
 
-def _is_private(name: str, *, include_private: bool) -> bool:
-    if include_private:
-        return False
-    return name.startswith("_") and not name.startswith("__")
-
-
-def _is_special(name: str, *, include_special: bool) -> bool:
-    if include_special:
-        return False
-    return name.startswith("__") and name.endswith("__")
-
-
 class PythonExtractor:
     """Extract Python modules/classes/functions via AST parsing."""
 
@@ -124,8 +118,8 @@ class PythonExtractor:
         self.include_private = bool(cfg.get("include_private", False))
         self.include_special = bool(cfg.get("include_special", False))
 
-    def _module_visible(self, name: str) -> bool:
-        # __init__.py names its package, so test the logical module components.
+    def _visible(self, name: str) -> bool:
+        # Apply the same boundary to all module components and qualified members.
         for part in name.split("."):
             if part.startswith("__") and part.endswith("__"):
                 if not self.include_special:
@@ -143,7 +137,7 @@ class PythonExtractor:
         for path in paths:
             if not path.is_file() or _should_skip(path, self.exclude_patterns, root):
                 continue
-            if self._module_visible(_module_name(path, source_root)):
+            if self._visible(_module_name(path, source_root)):
                 yield path
 
     def extract(self, source: Path, *, exclude_root: Path | None = None) -> list[DocElement]:
@@ -174,15 +168,11 @@ class PythonExtractor:
             line_number=1,
         )
         for node in tree.body:
-            if isinstance(node, ast.ClassDef):
-                if _is_private(node.name, include_private=self.include_private):
-                    continue
-                if _is_special(node.name, include_special=self.include_special):
-                    continue
+            if isinstance(node, ast.ClassDef) and self._visible(node.name):
                 module.children.append(self._extract_class(node, module_name, path))
-            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if _is_private(node.name, include_private=self.include_private):
-                    continue
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and self._visible(
+                node.name
+            ):
                 module.children.append(self._extract_function(node, module_name, path))
         return module
 
@@ -198,15 +188,18 @@ class PythonExtractor:
         )
         for child in node.body:
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if _is_private(child.name, include_private=self.include_private):
-                    continue
-                if _is_special(child.name, include_special=self.include_special):
+                if not self._visible(child.name):
                     continue
                 element.children.append(self._extract_function(child, qname, path, method=True))
+            elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                if self._visible(child.target.id):
+                    element.metadata.setdefault("annotations", {})[child.target.id] = _annotation(
+                        child.annotation
+                    )
             elif isinstance(child, ast.Assign):
                 for target in child.targets:
                     if isinstance(target, ast.Name):
-                        if _is_private(target.id, include_private=self.include_private):
+                        if not self._visible(target.id):
                             continue
                         element.children.append(
                             DocElement(
@@ -229,6 +222,14 @@ class PythonExtractor:
         method: bool = False,
     ) -> DocElement:
         qname = f"{parent_name}.{node.name}"
+        args = node.args
+        annotations = {
+            arg.arg: _annotation(arg.annotation)
+            for arg in (*args.posonlyargs, *args.args, args.vararg, *args.kwonlyargs, args.kwarg)
+            if arg is not None and arg.annotation is not None
+        }
+        if node.returns is not None:
+            annotations["return"] = _annotation(node.returns)
         return DocElement(
             name=node.name,
             qualified_name=qname,
@@ -236,5 +237,5 @@ class PythonExtractor:
             element_type="method" if method else "function",
             source_file=path,
             line_number=node.lineno,
-            metadata={"signature": _build_signature(node)},
+            metadata={"signature": _build_signature(node), "annotations": annotations},
         )

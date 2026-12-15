@@ -458,6 +458,7 @@
    horizontal overflow at 390px. `!important` is required because the global
    `pre { overflow-x: auto }` and Furatena's `.fura-code-block` live in
    separately-declared cascade layers; the override must win deterministically. */
+.docs-content[data-autodoc] .rosettes[data-language="python"] :is(pre, pre code),
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-member__signature,
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-member__body pre,
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-description pre,
@@ -690,7 +691,7 @@
 
 /* The operation article and request editor use the reader's active skin. */
 @media screen {
-  .docs-content :is(.fura-request, .fura-contract, .fura-api-reference__try-it) {
+  .docs-content :is(.fura-request, .fura-contract, .fura-api-reference__try-it, .fura-jump, .fura-directory, .fura-endpoints) {
     --ref-rule: var(--rule, var(--fura-border));
     --ref-accent: var(--accent, var(--fura-accent));
     --ref-fill: var(--card, var(--fura-surface));
@@ -699,7 +700,7 @@
     font: 14px/1.5 var(--interface, system-ui);
     overflow-wrap: anywhere;
   }
-  .docs-content .fura-request {
+  .docs-content :is(.fura-request, .fura-jump) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: .85rem;
@@ -715,6 +716,7 @@
   }
   .docs-content .fura-request__modes {
     display: flex;
+    flex-wrap: wrap;
     padding: .2rem;
     gap: .2rem;
     border-radius: .65rem;
@@ -769,6 +771,7 @@
   .docs-content .fura-request :is([data-fields] label, [data-body], [data-server], [data-token]) {
     font-weight: 600;
   }
+  .docs-content .fura-jump input,
   .docs-content .fura-request :is(input:not([type="radio"]), select, textarea) {
     display: block;
     box-sizing: border-box;
@@ -856,3 +859,197 @@
 @media print {
   .fura-request :is(label, button, .fura-request__result, [data-status], [data-hint]) { display: none; }
 }
+
+@media screen {
+  .docs-content .fura-jump {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .75rem;
+  }
+  .docs-content .fura-jump > span {
+    align-self: end;
+    padding-bottom: .65rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .docs-content .fura-jump label {
+    font-weight: 600;
+    color: var(--ref-accent);
+  }
+  .docs-content .fura-jump > div {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    max-height: 9.45rem;
+    overflow-y: auto;
+  }
+  .docs-content .fura-jump a {
+    display: block;
+    padding: .42rem .65rem;
+    color: var(--ref-accent);
+    background: color-mix(in srgb, var(--ref-accent) 8%, var(--ref-fill));
+    font: 500 .84rem/1.5 ui-monospace, monospace;
+    border-radius: .4rem;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .docs-content .fura-jump a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    background: color-mix(in srgb, var(--ref-accent) 16%, var(--ref-fill));
+    outline-offset: -2px;
+  }
+  .docs-content[data-autodoc] :is(h1,h2,h3,h4) code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .docs-content[data-autodoc] .fura-module-repeat { display: none; }
+  .docs-content[data-autodoc] .fura-namespace {
+    display: block;
+    font-size: .78rem;
+    margin-bottom: .3rem;
+    font-weight: 400;
+    color: var(--quiet, var(--fura-text-muted));
+  }
+  #page-content .docs-content[data-autodoc] :is(h2,h3,h4) code:has(.fura-namespace) {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0;
+    background: transparent;
+  }
+  .docs-content:has(.fura-options) { container-type: inline-size; }
+}
+/* Keep the flag and its purpose together when six columns cannot fit. */
+@media screen {
+  @container (max-width: 52rem) {
+    .docs-content table.fura-options {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+    }
+    .docs-content table.fura-options thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .docs-content table.fura-options tbody { display: block; }
+    .docs-content table.fura-options tbody tr {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .35rem .85rem;
+      padding: .9rem .25rem;
+      border-bottom: 1px solid var(--rule, var(--fura-border));
+    }
+    .docs-content table.fura-options tbody td {
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .docs-content table.fura-options tbody td code { white-space: normal; overflow-wrap: anywhere; }
+    .docs-content table.fura-options td:first-child { flex-basis: 100%; font-weight: 650; }
+    .docs-content table.fura-options td:last-child:not([data-field]) { order: 1; flex-basis: 100%; }
+    .docs-content table.fura-options td[data-field] { order: 2; }
+    .docs-content table.fura-options td[data-field]::before {
+      content: attr(data-field) " ";
+      color: var(--quiet, var(--fura-text-muted));
+      font-size: .8rem;
+    }
+    .docs-content table.fura-options td.fura-unset { display: none; }
+  }
+}
+
+/* Preserve the original list and its base-path-aware links without JavaScript. */
+@media screen {
+  #page-content .docs-content ul:is(.fura-directory, .fura-endpoints) {
+    display: grid;
+    padding: 0;
+    margin-block: .75rem 1.75rem;
+    list-style: none;
+    gap: 0;
+  }
+  .docs-content .fura-directory:not(.fura-endpoints) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    column-gap: 1.5rem;
+  }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li {
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--ref-rule);
+    list-style: none;
+    min-width: 0;
+  }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li::before { content: none; }
+  .docs-content .fura-directory > li[hidden] { display: none; }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li > a {
+    display: block;
+    padding: .8rem .35rem;
+    color: var(--ref-accent);
+    font: 500 .88rem/1.45 var(--mono, ui-monospace, monospace);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .docs-content :is(.fura-directory, .fura-endpoints) > li > a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    background: color-mix(in srgb, var(--ref-accent) 6%, transparent);
+    outline-offset: -2px;
+  }
+  .docs-content ul.fura-endpoints > li > a {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: .2rem .7rem;
+    padding-block: 1rem;
+  }
+  #page-content .docs-content .fura-endpoints a code {
+    padding: 0;
+    background: transparent;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink, var(--fura-text));
+    white-space: normal;
+  }
+  .docs-content .fura-endpoints a code + span {
+    display: block;
+    font: 400 .94rem/1.55 var(--interface, system-ui);
+    color: var(--ref-muted);
+    margin-top: .2rem;
+  }
+  .docs-content .fura-endpoints a small {
+    grid-column: 2;
+    font-size: .78rem;
+    overflow-wrap: anywhere;
+  }
+  .docs-content .fura-verb {
+    display: inline-block;
+    font: 700 .8rem/1.6 var(--mono, ui-monospace, monospace);
+    padding: .2rem .4rem;
+    border-radius: .35rem;
+    text-align: center;
+    color: var(--accent, var(--fura-accent));
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  .docs-content .fura-verb[data-method="DELETE"] { color: var(--issue, var(--fura-danger)); }
+  #page-content .docs-content .fura-api-reference__source > h1:first-child {
+    margin-top: 0;
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: clamp(1.3rem, 3vw, 1.85rem);
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  .docs-content .fura-api-reference__source h1 .fura-verb { vertical-align: .16em; }
+  .docs-content .fura-jump > div:empty { display: none; }
+}
+@media print {
+  .fura-jump { display: none; }
+  .fura-directory > li[hidden] { display: list-item; }
+}
+
+/* Collapsed branches stay closed before JS loads, including on strict CSP sites. */
+.chirp-theme-docs-nav__section-links[hidden] { display: none !important; }
+.fura-api-reference__operation table code { white-space: normal; overflow-wrap: anywhere; }

@@ -321,6 +321,13 @@ def _walk_json(
     references: list[ArtifactReference] = []
     if isinstance(value, dict):
         object_planned = planned or str(value.get("status", "")).lower() == "planned"
+        # The keys of a Python annotation map are parameter names, including
+        # names like "url" and "paths". The surrounding symbol owns the link.
+        annotations = (
+            parent_key == "annotations"
+            and source.as_posix() == "reference-data/python-reference.json"
+            and re.fullmatch(r"\$\.modules\[\d+\]\.symbols\[\d+\]\.annotations", trail)
+        )
         for key, item in value.items():
             # Content links belong to the page, even in a nested mount catalog.
             owner = referrer
@@ -332,7 +339,7 @@ def _walk_json(
                     source=source,
                     referrer=owner,
                     trail=f"{trail}.{key}",
-                    parent_key=str(key),
+                    parent_key="annotation" if annotations and isinstance(item, str) else str(key),
                     planned=object_planned,
                 )
             )

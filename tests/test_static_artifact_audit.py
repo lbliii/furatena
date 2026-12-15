@@ -311,3 +311,51 @@ def test_search_coverage_compares_public_nodes_without_failing_the_audit(
     log = capsys.readouterr().out
     assert "releases (2)" in log and "type: doc" in log
     assert "docs (" not in log and "releases/one" not in log
+
+
+def test_reference_urls_follow_mount_and_annotations_are_not_links(tmp_path: Path) -> None:
+    from furatena.catalog.static_export import _published_asset
+
+    _write_valid_artifact(tmp_path)
+    directory = tmp_path / "reference-data"
+    directory.mkdir()
+    types = {"url": "str | None", "paths": "list[Path]", "redirect_url": "str"}
+    symbol = {"url": "/docs/guide/", "annotations": types}
+    payloads = {
+        "python-reference.json": {
+            "url": "/",
+            "modules": [{"url": "/docs/guide/", "symbols": [symbol]}],
+        },
+        "cli-reference.json": {
+            "url": "/",
+            "guide_url": "/docs/guide/",
+            "commands": [{"url": "/docs/guide/"}],
+        },
+        "openapi.json": {
+            "servers": [{"url": "/"}, {"url": "https://api.example.com"}],
+            "paths": {"/docs/guide/": {}},
+        },
+    }
+    for name, payload in payloads.items():
+        source = directory / name
+        source.write_text(json.dumps(payload))
+        url = "/reference-data/" + name
+        assert _published_asset(url, source, None, "") is None
+        text = _published_asset(url, source, None, BASE_PATH)
+        assert text
+        source.write_text(text)
+    spec = json.loads((directory / "openapi.json").read_text())
+    assert spec["servers"] == [{"url": "/furatena/"}, {"url": "https://api.example.com"}]
+    assert spec["paths"] == {"/docs/guide/": {}}
+    assert audit_static_artifacts(tmp_path, base_path=BASE_PATH, site_url=SITE_URL).ok
+    path = directory / "python-reference.json"
+    data = json.loads(path.read_text())
+    record = data["modules"][0]["symbols"][0]
+    assert record["annotations"] == types
+    assert record["url"] == "/furatena/docs/guide/"
+    record["url"] = "/docs/guide/"
+    path.write_text(json.dumps(data))
+    report = audit_static_artifacts(tmp_path, base_path=BASE_PATH, site_url=SITE_URL)
+    assert any(
+        f.code == "escaped-base-path" and f.target == "/docs/guide/" for f in report.findings
+    )

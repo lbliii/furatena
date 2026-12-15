@@ -172,6 +172,18 @@ class DocsTheme:
                 stylesheet_hrefs.append(f"/docs-theme/local/{skin.directives.name}")
             browser_reload_dirs.append(skin.styles.parent)
 
+        # This optional asset directory contains only public, generated references.
+        reference = docs.root / "reference-data"
+        if reference.is_dir() and not reference.is_symlink():
+            allowed = {"openapi.json", "cli-reference.json", "python-reference.json"}
+            if any(
+                p.name not in allowed or p.is_symlink() or not p.is_file()
+                for p in reference.iterdir()
+            ):
+                raise ValueError("Keep only public reference JSON files in reference-data.")
+            static_mounts.append(ThemeAssets(url_prefix="/reference-data", directory=reference))
+            browser_reload_dirs.append(reference)
+
         if skin.fonts_dir is not None:
             static_mounts.append(
                 ThemeAssets(url_prefix="/docs-theme/fonts", directory=skin.fonts_dir)

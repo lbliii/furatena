@@ -1565,9 +1565,11 @@ def register_catalog_routes(docs: Any, app: App) -> None:
     def catalog_retrieve(request: Request):
         self._ensure_catalog()
         node_id = (request.query.get("id") or request.query.get("node_id") or "").strip()
-        if not node_id:
+        parts = node_id.split(":", 2)
+        if len(parts) != 3 or not all(part.strip() for part in parts):
+            message = "expected mount:edition:slug" if node_id else "missing node id"
             return Response(
-                json.dumps({"error": "missing node id"}),
+                json.dumps({"error": message}),
                 status=400,
                 content_type="application/json; charset=utf-8",
             )

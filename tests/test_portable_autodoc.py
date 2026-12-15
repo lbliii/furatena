@@ -92,6 +92,25 @@ def test_typed_doctests_and_signatures_stay_literal(tmp_path: Path) -> None:
     assert "&gt;&gt;&gt;" not in module.body_md
 
 
+def test_parameter_boundaries_reach_reader_and_agent_signatures(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    signatures = [
+        "def get(key: str, fallback = None, /, count = 1, *, strict: bool = True)",
+        "async def save(value, /, *items, target, **options) -> None",
+        "def send(*, address: str)",
+    ]
+    (tmp_path / "src/sample/cache.py").write_text(
+        "".join(f"{signature}: ...\n" for signature in signatures)
+    )
+    run_command(["--app-root", str(site), "export", "--fresh"])
+    module = site / "public/api/sample/cache"
+    code = "".join(_Article((module / "index.html").read_text()).code)
+    markdown = (module / "index.md").read_text()
+    for signature in signatures:
+        assert signature in code
+        assert signature in markdown
+
+
 def test_public_and_frozen_autodoc_are_portable(tmp_path: Path) -> None:
     snapshots = []
     first = tmp_path / "first"
@@ -260,3 +279,38 @@ An unmatched ` leaves <script>inert()</script> as prose.
     for raw in ("<b>prose</b>", "<script>inert()</script>"):
         assert raw not in md and raw not in html
     assert "<sup>1</sup>" not in html
+
+
+def test_openapi_external_spec_never_publishes_local_path(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    private = tmp_path / "machine-private"
+    private.mkdir()
+    spec = private / "external.json"
+    spec.write_text(
+        json.dumps(
+            {
+                "openapi": "3.1.0",
+                "info": {"title": "Example"},
+                "paths": {"/items": {"get": {"operationId": "listItems", "responses": {}}}},
+            }
+        )
+    )
+    config = repo / "autodoc.yaml"
+    external = repo / ".." / "machine-private" / spec.name
+    config.write_text(
+        json.dumps(
+            {
+                "autodoc": {
+                    "python": {"enabled": False},
+                    "openapi": {"enabled": True, "specs": [str(external)]},
+                }
+            }
+        )
+    )
+    nodes = generate_autodoc_nodes(config, repo_root=repo)
+    operation = next(n for n in nodes if n.meta.get("api_operation"))
+    assert operation.source_path == spec.name
+    assert operation.meta["api_operation"]["source_spec"] == spec.name
+    assert operation.meta["api_try_it"]["boundaries"]["source_spec"] == spec.name
+    assert "machine-private" not in json.dumps(operation.meta)

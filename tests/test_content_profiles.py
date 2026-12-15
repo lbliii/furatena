@@ -235,6 +235,8 @@ def test_role_survives_freeze_export_and_config_only_change(site: Path) -> None:
     )
     out = site.parent / "public"
     export_static_site(docs, StaticExportOptions(output_dir=out, frozen_dir=frozen))
+    # Copying a reader theme must not republish its original site's references.
+    assert not (out / "reference-data").exists()
     for payload in [
         json.loads(data),
         search_json(docs.catalog),

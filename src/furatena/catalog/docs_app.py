@@ -678,7 +678,7 @@ class DocsApp:
                     cache_control="public, no-cache",
                 )
             )
-        app.add_middleware(ShellStylesCSPMiddleware())
+        app.add_middleware(ShellStylesCSPMiddleware(self.render_context.playground_url))
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
         app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)

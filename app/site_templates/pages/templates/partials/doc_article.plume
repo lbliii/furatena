@@ -8,6 +8,7 @@ href = "str"
 
 [types.Node]
 title = "str"
+meta = "dict[str, any]"
 
 [backlinks]
 type = "list[Link]"
@@ -22,7 +23,7 @@ input = true
 {% block host_preamble %}{% end %}
 
 <article class="prose chirp-theme-docs-layout__article">
-  <div class="docs-content chirp-theme-docs-layout__content">
+  <div class="docs-content chirp-theme-docs-layout__content"{% if (node.meta.source ?? "") == "autodoc" %} data-autodoc="{{ node.meta.element_type ?? '' }}"{% end %}>
     {{ node | doc_body | boost_doc_links }}
   </div>
 

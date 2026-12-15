@@ -1,6 +1,6 @@
 # Autodoc Configuration
 # ======================
-# Generates API documentation from Furatena's Python source
+# Generates API documentation from the public HTTP contract and Python source
 
 autodoc:
   # GitHub repository for source links (owner/repo format)
@@ -20,7 +20,7 @@ autodoc:
     output_prefix: "api"
 
     # Display name for sidebar and page headings
-    display_name: "Furatena API Reference"
+    display_name: "Python API"
 
     # Exclude test, cache, build artifacts
     exclude:
@@ -44,10 +44,10 @@ autodoc:
     include_private: false  # Skip _private methods
     include_special: false  # Skip __special__ methods
 
-  # CLI Documentation (Furatena CLI is documented in prose, not autodoc)
-  cli:
-    enabled: false
-
-  # OpenAPI Documentation (not applicable)
+  # The argparse CLI uses fura docs-reference and generate_furatena_references.py.
   openapi:
-    enabled: false
+    enabled: true
+    output_prefix: http
+    display_name: HTTP API
+    specs:
+      - app/reference-data/openapi.json

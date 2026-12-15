@@ -48,13 +48,8 @@
     var panel = panelFor(toggle);
     toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     if (!panel) return;
-    if (expanded) {
-      panel.hidden = false;
-      panel.style.removeProperty('display');
-    } else {
-      panel.hidden = true;
-      panel.style.display = 'none';
-    }
+    // HTMX serializes inline styles into history, where CSP blocks them.
+    panel.hidden = !expanded;
   }
 
   function initToggles(root) {

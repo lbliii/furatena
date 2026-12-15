@@ -227,6 +227,170 @@
     }, 2000));
   }
 
+  // Leave the full article in place for browser find, deep links and print.
+  // On directory pages filter existing links, preserving their route attributes.
+  const initializedReferences = new WeakSet();
+  function referenceFilter(title, placeholder, entries, directory) {
+    const nav = document.createElement(directory ? 'div' : 'nav');
+    nav.className = 'fura-jump';
+    nav.setAttribute('aria-label', title);
+    if (directory) nav.setAttribute('role', 'search');
+    const label = document.createElement('label');
+    label.textContent = title;
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = placeholder;
+    search.spellcheck = false;
+    search.autocomplete = 'off';
+    const count = document.createElement('span');
+    count.setAttribute('role', 'status');
+    const links = document.createElement('div');
+    let first;
+    function filter() {
+      const words = search.value.trim().toLowerCase().split(/\s+/);
+      const matches = entries.filter(entry => {
+        const match = words.every(word => entry.text.includes(word));
+        if (directory) entry.link.parentElement.hidden = !match;
+        return match;
+      });
+      first = matches[0]?.link;
+      count.textContent = first ? matches.length + ' of ' + entries.length : 'No matches';
+      if (!directory) links.replaceChildren(...matches.map(entry => entry.link));
+    }
+    search.addEventListener('input', filter);
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing && first) {
+        event.preventDefault();
+        first.click();
+      }
+    });
+    label.append(search);
+    nav.append(label, count);
+    if (!directory) nav.append(links);
+    filter();
+    return nav;
+  }
+
+  function referenceIndex(content) {
+    if (initializedReferences.has(content)) return;
+    const commands = content.querySelector(':scope > h2#cli-commands-and-options');
+    const python = content.hasAttribute('data-autodoc');
+    const module = python && content.querySelector(':scope > h1 code');
+    const endpoints = content.querySelector(':scope > ul.fura-endpoints');
+    const directory = endpoints || (python && !module && content.querySelector(':scope > #modules ~ ul'));
+    if (!commands && !module && !directory) return;
+    initializedReferences.add(content);
+    // HTMX history restores serialized controls without their listeners.
+    content.querySelector(':scope > .fura-jump')?.remove();
+    if (directory) {
+      const entries = Array.from(directory.querySelectorAll(':scope > li > a'), link => ({
+        link, text: link.textContent.toLowerCase(),
+      }));
+      if (entries.length) {
+        directory.classList.add('fura-directory');
+        directory.before(referenceFilter(
+          endpoints ? 'Filter operations' : 'Filter modules',
+          endpoints ? 'Method, path or name' : 'Find a module',
+          entries, true
+        ));
+      }
+      return;
+    }
+
+    const entries = [];
+    const prefix = module ? module.textContent + '.' : '';
+    const start = commands || module.parentElement;
+    if (module) {
+      const layout = content.closest('.chirp-theme-docs-layout');
+      const title = layout?.querySelector('.fura-hero__title');
+      if (title?.textContent.trim() === module.textContent) {
+        // Break long module paths at dots without changing their copyable text.
+        title.replaceChildren(...module.textContent.split('.').flatMap((part, index) =>
+          index ? ['.', document.createElement('wbr'), part] : [part]
+        ));
+      }
+      const summary = layout?.querySelector('.fura-hero__subtitle');
+      const intro = start.nextElementSibling;
+      if (summary && intro?.matches('p') && intro.textContent.trim() === summary.textContent.trim()) {
+        intro.classList.add('fura-module-repeat');
+      }
+      // Avoid repeating the same module path for every entry in the narrow outline.
+      for (const link of layout?.querySelectorAll('.toc-link') || []) {
+        const text = link.querySelector('.chirp-theme-doc-toc__label') || link;
+        const name = text.textContent.trim();
+        if (name.startsWith(prefix)) {
+          link.title = name;
+          text.textContent = name.slice(prefix.length);
+        }
+      }
+    }
+    for (let heading = start.nextElementSibling; heading; heading = heading.nextElementSibling) {
+      if (commands && heading.matches('h2')) break;
+      if (!heading.matches(commands ? 'h3[id]' : 'h2[id],h3[id],h4[id]')) continue;
+      const code = heading.querySelector(':scope > code');
+      const name = code?.textContent;
+      if (!name || !name.startsWith(prefix)) continue;
+      const label = name.slice(prefix.length);
+      if (module) {
+        const namespace = document.createElement('span');
+        namespace.className = 'fura-namespace';
+        namespace.textContent = prefix;
+        code.replaceChildren(namespace, label);
+      }
+      const terms = [name];
+      if (commands) {
+        const next = heading.nextElementSibling;
+        const table = next?.matches('p') ? next.nextElementSibling : next;
+        if (table?.matches('table')) {
+          for (const row of table.querySelectorAll('tbody tr')) {
+            terms.push(row.cells[0]?.textContent || '');
+          }
+        }
+      }
+      const link = document.createElement('a');
+      link.href = '#' + heading.id;
+      link.textContent = label;
+      entries.push({link, text: terms.join(' ').toLowerCase()});
+    }
+    if (!entries.length) return;
+    if (commands) {
+      const note = commands.previousElementSibling;
+      if (note?.matches('p') && note.querySelector('code')?.textContent.includes('fura docs-reference')) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'How this reference is generated';
+        note.replaceWith(details);
+        details.append(summary, note);
+      }
+      for (const table of content.querySelectorAll(':scope > table')) {
+        const headers = table.tHead?.rows[0]?.cells;
+        if (!headers || !['Argument or option', 'Field', 'Variable'].includes(headers[0]?.textContent.trim())) continue;
+        table.classList.add('fura-options');
+        for (const row of table.querySelectorAll('tbody tr')) {
+          for (let i = 1; i < row.cells.length && i < headers.length; i++) {
+            const cell = row.cells[i];
+            if (cell.textContent === '—' || cell.textContent === '==SUPPRESS==') {
+              cell.classList.add('fura-unset');
+            } else if (headers[i].textContent !== 'Purpose') {
+              cell.dataset.field = headers[i].textContent;
+            }
+          }
+        }
+      }
+    }
+    start.after(referenceFilter(
+      commands ? 'Commands' : 'Python members',
+      commands ? 'Find a command or flag' : 'Find a member',
+      entries, false
+    ));
+  }
+
+  register('reference', {
+    enhance: function (root) {
+      root.querySelectorAll('.docs-content').forEach(referenceIndex);
+    },
+  });
+
   // Serialized history restores the DOM without its listeners. Rebuild fields
   // on a restored panel, but never rebind a panel that survived a partial swap.
   const requestPanels = new WeakSet();
@@ -238,6 +402,22 @@
     if (window.htmx?.version?.startsWith('2.')) panel.setAttribute('hx-history', 'false');
     const find = selector => panel.querySelector(selector);
     const {method, path, nodeId, operationId, playgroundUrl} = panel.dataset;
+    const title = panel.closest('article')?.querySelector('.fura-api-reference__source > h1');
+    if (title && title.childElementCount === 0 && title.textContent === method + ' ' + path) {
+      const verb = document.createElement('span');
+      verb.className = 'fura-verb';
+      verb.dataset.method = method;
+      verb.textContent = method;
+      title.replaceChildren(verb, ' ' + path);
+    }
+    // Keep the request editor above long parameter tables without hiding
+    // them from Markdown readers or moving their fragment targets.
+    const source = panel.closest('article')?.querySelector('.fura-api-reference__source');
+    const parameters = source?.querySelector(':scope > h2#query-parameters');
+    const summary = panel.closest('.fura-api-reference__summary');
+    if (parameters && summary && parameters.nextElementSibling?.matches('table')) {
+      summary.after(parameters, parameters.nextElementSibling);
+    }
     const preview = find('[data-preview]');
     const hint = find('[data-hint]');
     const status = find('[data-status]');
@@ -248,6 +428,8 @@
     const queries = new Map();
     let mode = 'local';
     let liveBase = '';
+    let demoBase = '';
+    let queryDefaults = {};
     let busy = false;
 
     function notice(message, error = false) {
@@ -255,7 +437,7 @@
       status.classList.toggle('is-error', error);
     }
 
-    function addField(fields, key) {
+    function addField(fields, key, required = false) {
       if (fields.has(key)) return;
       const label = document.createElement('label');
       const input = document.createElement('input');
@@ -264,10 +446,18 @@
       label.textContent = key;
       if (fields === paths) {
         label.dataset.pathField = key;
+        input.required = true;
         input.placeholder = '{' + key + '}';
       } else {
         label.dataset.queryField = key;
-        input.placeholder = 'Optional query parameter';
+        input.required = required;
+        input.placeholder = required ? 'Required query parameter' : 'Optional query parameter';
+        if (required) {
+          const marker = document.createElement('small');
+          marker.setAttribute('aria-hidden', 'true');
+          marker.textContent = ' · Required';
+          label.append(marker);
+        }
         label.hidden = true;
       }
       label.append(input);
@@ -280,12 +470,13 @@
     }
 
     function destination() {
-      const base = mode === 'live' ? liveBase : mode === 'local' && server ? server.value : '';
+      const base = mode === 'demo' ? demoBase : mode === 'live' ? liveBase :
+        mode === 'local' && server ? server.value : '';
       const target = path.replace(/\{([^{}]+)\}/g, (token, key) => {
         const value = paths.get(key).value;
         return value ? encodeURIComponent(value.toWellFormed()) : token;
       });
-      const query = mode === 'live' ? new URLSearchParams(values(queries)).toString() : '';
+      const query = mode === 'live' || mode === 'demo' ? new URLSearchParams(values(queries)).toString() : '';
       return base.replace(/\/+$/, '') + target + (query ? '?' + query : '');
     }
 
@@ -303,6 +494,7 @@
     const modes = find('[role="radiogroup"]');
     if (!playgroundUrl || !modes) return;
     const local = modes.querySelector('[value="local"]');
+    const demo = modes.querySelector('[value="demo"]');
     const sandbox = modes.querySelector('[value="sandbox"]');
     const live = modes.querySelector('[value="live"]');
     const token = find('[data-token] input');
@@ -326,15 +518,18 @@
     function showMode() {
       const inSandbox = mode === 'sandbox';
       const isLive = mode === 'live';
+      const isDemo = mode === 'demo';
       const active = inSandbox && !!sessionStorage.getItem(storageKey);
       if (server) server.parentElement.hidden = mode !== 'local' || !server.options.length;
-      for (const field of queries.values()) field.parentElement.hidden = !isLive;
+      for (const field of queries.values()) field.parentElement.hidden = !isLive && !isDemo;
       token.parentElement.hidden = !isLive;
       create.hidden = !inSandbox || active;
       reset.hidden = !active;
-      execute.hidden = !isLive && !active;
-      execute.textContent = isLive ? 'Send live request' : 'Run in sandbox';
-      if (isLive) {
+      execute.hidden = !isDemo && !isLive && !active;
+      execute.textContent = isDemo ? 'Send request' : isLive ? 'Send live request' : 'Run in sandbox';
+      if (isDemo) {
+        hint.textContent = 'Read-only GET request to ' + demoBase + '. No token required.';
+      } else if (isLive) {
         hint.textContent = 'Live request to ' + liveBase + '. Changes affect real data.';
       } else if (inSandbox) {
         const duration = ttl % 60 ? ttl + ' seconds' : ttl === 60 ? '1 minute' : ttl / 60 + ' minutes';
@@ -386,7 +581,8 @@
 
     function request() {
       const payload = {mode, path_params: values(paths), body: null};
-      for (const [key, field] of paths) {
+      for (const [key, field] of [...paths, ...queries]) {
+        if (field.parentElement.hidden || !field.required) continue;
         if (!field.value.trim()) {
           field.focus();
           throw new Error('Enter a value for ' + key + '.');
@@ -402,6 +598,9 @@
           body.focus();
           throw new Error('Enter a valid JSON object or leave the body blank.');
         }
+      }
+      if (mode === 'demo') {
+        return {mode, path_params: payload.path_params, query: values(queries), body: null};
       }
       if (mode === 'live') {
         if (!token.value.trim()) {
@@ -463,6 +662,10 @@
     showMode();
     modes.addEventListener('change', event => {
       mode = event.target.value;
+      // A demo query must never become an input to a live operation.
+      for (const [key, field] of queries) {
+        field.value = mode === 'demo' && Object.hasOwn(queryDefaults, key) ? queryDefaults[key] : '';
+      }
       token.value = '';
       notice('');
       clearResponse();
@@ -483,12 +686,18 @@
       } catch {
         sandbox.parentElement.hidden = true;
       }
+      if (demo && method === 'GET' && data.demo && data.demo_base_url) {
+        demoBase = data.demo_base_url;
+        queryDefaults = data.query_defaults || {};
+        demo.parentElement.hidden = false;
+      }
       if (data.live && data.live_base_url) {
         liveBase = data.live_base_url;
-        for (const key of data.query) addField(queries, key);
         live.parentElement.hidden = false;
       }
-      modes.hidden = sandbox.parentElement.hidden && live.parentElement.hidden;
+      const required = new Set(data.required_query || []);
+      for (const key of data.query || []) addField(queries, key, required.has(key));
+      modes.hidden = !demoBase && !liveBase && sandbox.parentElement.hidden;
       if (modes.hidden) notice(unavailable);
       update();
     }).catch(() => notice(unavailable, true));

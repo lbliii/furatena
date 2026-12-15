@@ -250,6 +250,17 @@ def _route_fingerprint(
     if node.meta.get("api_operation"):
         # Removing or changing the operator's endpoint must retire the old destination.
         renderer_fp = json.dumps([renderer_fp, docs_app.render_context.playground_url])
+    elif node.meta.get("source_provider") == "openapi":
+        pages = docs_app.catalog.doc_nodes(lang=docs_app.render_context.request_language(node=node))
+        ops = docs_app.render_context.api_operations(node, pages)
+        renderer_fp = hashlib.sha256(
+            repr(
+                (
+                    renderer_fp,
+                    [(op.url, op.title, op.description, op.meta["api_operation"]) for op in ops],
+                )
+            ).encode()
+        ).hexdigest()
     if docs_app.views.is_home_view(docs_app.views.resolve(node)):
         # Hash the bounded display model, including peer titles and order.
         # Comparing rendered bytes instead would treat a new CSP nonce as drift.
@@ -493,7 +504,7 @@ def _copy_theme_assets(
         target = output_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         written_paths.add(relative)
-        prepared = release.transformed.get(url)
+        prepared = _published_asset(url, source, release.transformed.get(url), base_path)
         if source.suffix.lower() == ".webmanifest":
             text = prepared if prepared is not None else source.read_text(encoding="utf-8")
             target.write_text(prefix_manifest_urls(text, base_path), encoding="utf-8")
@@ -1354,3 +1365,31 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
             return replace(staged_result, output_dir=target)
         finally:
             transaction.cleanup()
+
+
+def _published_asset(url: str, source: Path, prepared: str | None, base_path: str) -> str | None:
+    """Scope the generated reader links, preserving API paths and annotation names."""
+    if not base_path or not url.startswith("/reference-data/"):
+        return prepared
+    data = json.loads(source.read_bytes())
+
+    def scope(record: dict, key: str = "url") -> None:
+        link = record.get(key)
+        if isinstance(link, str) and link.startswith("/") and not link.startswith("//"):
+            record[key] = base_path.rstrip("/") + link
+
+    if source.name == "openapi.json":
+        for server in data.get("servers", []):
+            scope(server)
+    elif source.name == "cli-reference.json":
+        scope(data)
+        scope(data, "guide_url")
+        for command in data["commands"]:
+            scope(command)
+    elif source.name == "python-reference.json":
+        scope(data)
+        for module in data["modules"]:
+            scope(module)
+            for symbol in module["symbols"]:
+                scope(symbol)
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"

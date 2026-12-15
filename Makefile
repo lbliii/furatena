@@ -369,6 +369,9 @@ ci-fast: format-check hygiene plume-check
 		tests/stewards
 
 ci-contract:
+	$(PYTHON) scripts/generate_furatena_openapi.py --check
+	$(PYTHON) scripts/generate_furatena_references.py --check
+	$(PYTEST) tests/test_furatena_openapi.py tests/test_furatena_references.py
 	$(PYTEST) tests/test_playground*.py
 	$(PYTEST) -m "not browser" tests/test_reader_parity.py
 	$(UV_RUN) fura check

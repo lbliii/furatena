@@ -74,4 +74,10 @@ Run local authoring, CI quality gates, telemetry, and recovery.
 Use agent artifacts, retrieval, MCP, catalog contracts, and platform reference.
 :::{/card}
 
+:::{card} Reference
+:icon: book-open
+:link: /docs/reference/
+Explore HTTP requests, CLI commands, and Python signatures.
+:::{/card}
+
 :::{/cards}

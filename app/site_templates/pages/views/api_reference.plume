@@ -11,9 +11,19 @@ label = "str"
 href = "str?"
 
 [types.Node]
+title = "str"
 node_id = "str"
 toc = "list[any]"
 meta = "dict[str, any]"
+
+[types.Endpoint]
+url = "str"
+description = "str?"
+meta = "dict[str, any]"
+
+[api_operations]
+type = "list[Endpoint]?"
+input = true
 
 [backlinks]
 type = "list[Link]"
@@ -71,6 +81,7 @@ input = true
         {% if playground_url ?? '' %}
         <div class="fura-request__modes" role="radiogroup" aria-label="Request mode" hidden>
           <label><input type="radio" name="api-mode" value="local" checked autocomplete="off">Local preview</label>
+          <label hidden><input type="radio" name="api-mode" value="demo" autocomplete="off">Try API</label>
           <label hidden><input type="radio" name="api-mode" value="sandbox" autocomplete="off">Sandbox</label>
           <label hidden><input type="radio" name="api-mode" value="live" autocomplete="off">Live</label>
         </div>
@@ -206,7 +217,27 @@ input = true
   </div>
   {% else %}
   <div class="docs-content chirp-theme-docs-layout__content fura-api-reference__index">
+    {% if (api_operations ?? []) and node.toc | length > 1 %}
+    <h1 id="{{ node.toc[0].anchor }}">{{ node.title }}</h1>
+    <h2 id="{{ node.toc[1].anchor }}">{{ node.toc[1].text }}</h2>
+    <ul class="fura-endpoints" aria-label="Catalog-native API operation reference">
+      {% for endpoint in api_operations %}
+      {% let api = endpoint.meta.api_operation %}
+      <li>
+        <a href="{{ endpoint.url }}"{{ route_link_attrs(endpoint.url) | html_attrs }}>
+          <span class="fura-verb" data-method="{{ api.method }}">{{ api.method }}</span>
+          <span>
+            <code>{{ api.path }}</code>
+            {% if endpoint.description %}<span>{{ endpoint.description }}</span>{% end %}
+          </span>
+          <small>{{ api.operation_id }}</small>
+        </a>
+      </li>
+      {% end %}
+    </ul>
+    {% else %}
     {{ node | doc_body | boost_doc_links }}
+    {% end %}
   </div>
   {% end %}
 

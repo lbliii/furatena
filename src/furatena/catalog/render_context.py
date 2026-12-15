@@ -43,7 +43,11 @@ def has_leading_title(node: Any) -> bool:
     if not headings or headings[0].level != 1 or headings[0].text != node.title:
         return False
     first = node.body_md.lstrip("\r\n").partition("\n")[0].rstrip()
-    return first == f"# {node.title}"
+    return first == f"# {node.title}" or (
+        getattr(node, "meta", {}).get("source") == "autodoc"
+        and node.meta.get("qualified_name") == node.title
+        and first == f"# `{node.title}`"
+    )
 
 
 def markdown_page_url(base: str, page_url: str) -> str:
@@ -163,6 +167,24 @@ class RenderContextService:
             self.views.home_members(node),
         )
 
+    def api_operations(self, node: Any, pages: list[Any]) -> list[Any]:
+        """Restrict an OpenAPI index to readable operations in its own namespace."""
+        prefix = node.url.rstrip("/") + "/"
+        return sorted(
+            accessible_nodes(
+                self.catalog,
+                [
+                    page
+                    for page in pages
+                    if page.mount == node.mount
+                    and page.edition == node.edition
+                    and page.url.startswith(prefix)
+                    and page.meta.get("api_operation")
+                ],
+            ),
+            key=lambda page: (page.meta["api_operation"]["path"], page.title),
+        )
+
     def page_context(
         self,
         node: Any,
@@ -268,6 +290,8 @@ class RenderContextService:
         context.update(self.view_chrome_context(view_name, node, context))
         if view_name == "views/api_reference.html":
             context["playground_url"] = self.playground_url
+            if node.meta.get("source_provider") == "openapi" and not node.meta.get("api_operation"):
+                context["api_operations"] = self.api_operations(node, pages)
         # Keep the article H1 and its inbound fragment. Suppress only the
         # matching generated title, never a different view-specific title.
         if (

@@ -1,0 +1,1696 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Furatena",
+    "version": "0.6.0",
+    "description": "Public documentation search, retrieval, discovery and catalog reads. Use a live Furatena server for ranked search, retrieval, graph filters and edition comparisons."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Live Furatena server"
+    }
+  ],
+  "paths": {
+    "/catalog.json": {
+      "get": {
+        "operationId": "getCatalog",
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Download the complete public catalog",
+        "description": "Read pages, graph edges and edition namespaces in one response. Use /catalog/query.json on a live server for smaller, filtered results.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Download the complete public catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/api-operations.json": {
+      "get": {
+        "operationId": "listApiOperations",
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "List published API operations",
+        "description": "Find operations by ID, method and path. Groups collect related operations by tag. An installation without published OpenAPI operations returns an empty inventory.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List published API operations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiOperations"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/diff": {
+      "get": {
+        "operationId": "compareEditions",
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Compare two editions of a mount or page",
+        "description": "Choose editions from /versions.json. Try GET /catalog/diff?from=latest&to=latest for an unchanged comparison. Add slug to compare a single page's sections, headings, directives and links. Pass next_offset as offset to fetch another batch.",
+        "parameters": [
+          {
+            "name": "mount",
+            "in": "query",
+            "description": "Mount ID from /versions.json.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "include_eol",
+            "in": "query",
+            "description": "Include end-of-life editions.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "description": "Page slug within the selected mount. Omit for a mount-wide comparison.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Starting edition.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "latest"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Ending edition.",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "example": "latest"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum items to return in this batch.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "example": 1
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Zero-based starting position.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compare two editions of a mount or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionDiff"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing editions, unknown edition, invalid filters or pagination.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An end-of-life edition requires include_eol=true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The mount or page is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Edition identity, lifecycle metadata or normalized content is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/query.json": {
+      "get": {
+        "operationId": "queryCatalog",
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Filter and paginate the catalog graph",
+        "description": "Try GET /catalog/query.json?limit=1 to read a small page of results. Filter source pages first, then use an edge kind and a source or target to follow links. Stop when next_offset is null.",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Alias for locale.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "description": "Edition name from /versions.json.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "mount",
+            "in": "query",
+            "description": "Mount ID from /versions.json.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Require this document tag.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "include_preview",
+            "in": "query",
+            "description": "Include preview editions when status is omitted.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "include_eol",
+            "in": "query",
+            "description": "Include end-of-life editions.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Select one lifecycle status instead of the default set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current",
+                "deprecated",
+                "eol",
+                "legacy",
+                "preview"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Alias for source.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Alias for target.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum items to return in this batch.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "example": 1
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Zero-based starting position.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "description": "Filter by owner or team.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "description": "Alias for owner.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Content format of the page.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Language code for the source page.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "edge_kind",
+            "in": "query",
+            "description": "Only return relationships of this kind.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "api_auth",
+                "api_environment",
+                "api_example",
+                "api_request_body",
+                "api_response",
+                "api_schema",
+                "api_tag",
+                "available_in",
+                "breaks",
+                "explains",
+                "generated_from",
+                "implements",
+                "link",
+                "nav_next",
+                "nav_prev",
+                "owned_by",
+                "parent",
+                "requires",
+                "supersedes",
+                "tag",
+                "translation",
+                "validates"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "edge",
+            "in": "query",
+            "description": "Alias for edge_kind.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "api_auth",
+                "api_environment",
+                "api_example",
+                "api_request_body",
+                "api_response",
+                "api_schema",
+                "api_tag",
+                "available_in",
+                "breaks",
+                "explains",
+                "generated_from",
+                "implements",
+                "link",
+                "nav_next",
+                "nav_prev",
+                "owned_by",
+                "parent",
+                "requires",
+                "supersedes",
+                "tag",
+                "translation",
+                "validates"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Alias for edge_kind.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "api_auth",
+                "api_environment",
+                "api_example",
+                "api_request_body",
+                "api_response",
+                "api_schema",
+                "api_tag",
+                "available_in",
+                "breaks",
+                "explains",
+                "generated_from",
+                "implements",
+                "link",
+                "nav_next",
+                "nav_prev",
+                "owned_by",
+                "parent",
+                "requires",
+                "supersedes",
+                "tag",
+                "translation",
+                "validates"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "link_edge",
+            "in": "query",
+            "description": "Alias for edge_kind.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "api_auth",
+                "api_environment",
+                "api_example",
+                "api_request_body",
+                "api_response",
+                "api_schema",
+                "api_tag",
+                "available_in",
+                "breaks",
+                "explains",
+                "generated_from",
+                "implements",
+                "link",
+                "nav_next",
+                "nav_prev",
+                "owned_by",
+                "parent",
+                "requires",
+                "supersedes",
+                "tag",
+                "translation",
+                "validates"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Source page ID, slug or URL.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "linked_from",
+            "in": "query",
+            "description": "Alias for source.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "description": "Target node ID, slug or URL.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "linked_to",
+            "in": "query",
+            "description": "Alias for target.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filter and paginate the catalog graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters, unknown edition or pagination outside the allowed range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/retrieve": {
+      "get": {
+        "operationId": "retrieveDocument",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Retrieve a document by its catalog ID",
+        "description": "Try GET /catalog/retrieve?id=furatena:latest:docs/get-started/installation. Supply either id or node_id. Use the chunks for section text and links, and backlinks to find referring pages.",
+        "parameters": [
+          {
+            "name": "include_eol",
+            "in": "query",
+            "description": "Include end-of-life editions.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Node ID from a search result, in mount:edition:slug form. Takes precedence over node_id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[^:]+:[^:]+:.+$"
+            },
+            "required": false,
+            "example": "furatena:latest:docs/get-started/installation"
+          },
+          {
+            "name": "node_id",
+            "in": "query",
+            "description": "Alternative to id. Supply one of the two parameters.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[^:]+:[^:]+:.+$"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve a document by its catalog ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Supply a node ID in mount:edition:slug form.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The node is missing or unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels.json": {
+      "get": {
+        "operationId": "getChannels",
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Inspect publishing channels",
+        "description": "Read the active channel, delivery mode and published artifacts for this deployment.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Inspect publishing channels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channels"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search.json": {
+      "get": {
+        "operationId": "searchDocuments",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Search documentation by keyword",
+        "description": "Try GET /search.json?q=installation and pass a result's node_id to /catalog/retrieve. Without a query or scope, this returns the complete search index. On static hosting the file always contains the index. Ranked requests require a live server.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words or a question to search for.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "example": "installation"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "A named search scope configured on this server.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "description": "Restrict results to a documentation section. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Language code for the requested documents. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "Alias for edition when edition is omitted. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "description": "Edition name from /versions.json. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "mount",
+            "in": "query",
+            "description": "Mount ID from /versions.json. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Require this document tag. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "url_prefix",
+            "in": "query",
+            "description": "Only include document URLs starting with this path. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "include_preview",
+            "in": "query",
+            "description": "Include preview editions when status is omitted.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "include_eol",
+            "in": "query",
+            "description": "Include end-of-life editions.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Select one lifecycle status instead of the default set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current",
+                "deprecated",
+                "eol",
+                "legacy",
+                "preview"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search documentation by keyword",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown or invalid search scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search/semantic": {
+      "get": {
+        "operationId": "searchSemantic",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Combine keyword and semantic matches",
+        "description": "Try GET /search/semantic?q=installation. Each result includes separate keyword and semantic scores. An empty query returns no matches. This endpoint requires a live server.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words or a question to search for.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "example": "installation"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "A named search scope configured on this server.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "description": "Restrict results to a documentation section. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Language code for the requested documents. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "Alias for edition when edition is omitted. Only applies with a named scope.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "description": "Edition name from /versions.json.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "mount",
+            "in": "query",
+            "description": "Mount ID from /versions.json.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Require this document tag.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "url_prefix",
+            "in": "query",
+            "description": "Only include document URLs starting with this path.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "include_preview",
+            "in": "query",
+            "description": "Include preview editions when status is omitted.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "include_eol",
+            "in": "query",
+            "description": "Include end-of-life editions.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Select one lifecycle status instead of the default set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current",
+                "deprecated",
+                "eol",
+                "legacy",
+                "preview"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Combine keyword and semantic matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid search scope or unknown edition for the selected mount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/structure.json": {
+      "get": {
+        "operationId": "getStructure",
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Find headings and directives",
+        "description": "Use the structure index to locate sections and count directive usage across documents.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Find headings and directives",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Structure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tools.json": {
+      "get": {
+        "operationId": "getTools",
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Discover documentation tools",
+        "description": "Find the catalog and search URLs, public tool definitions and available API operations.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Discover documentation tools",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tools"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/versions.json": {
+      "get": {
+        "operationId": "getVersions",
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "List versions by mount",
+        "description": "Choose a mount and edition before searching a particular release or comparing editions.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List versions by mount",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Versions"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Page": {
+        "type": "object",
+        "required": [
+          "node_id",
+          "title",
+          "url",
+          "mount",
+          "edition"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "mount": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RankedResults"
+          },
+          {
+            "$ref": "#/components/schemas/SearchIndex"
+          }
+        ]
+      },
+      "RankedResults": {
+        "type": "object",
+        "required": [
+          "version",
+          "query",
+          "count",
+          "results"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "node_id",
+                "title",
+                "url",
+                "mount",
+                "edition",
+                "snippet",
+                "score"
+              ],
+              "properties": {
+                "node_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "mount": {
+                  "type": "string"
+                },
+                "edition": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SearchIndex": {
+        "type": "object",
+        "required": [
+          "version",
+          "channel",
+          "page_count",
+          "facets",
+          "entries"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "page_count": {
+            "type": "integer"
+          },
+          "facets": {
+            "type": "object"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Page"
+            }
+          }
+        }
+      },
+      "SemanticResults": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "query",
+          "count",
+          "results"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "node_id",
+                "title",
+                "url",
+                "mount",
+                "edition",
+                "snippet",
+                "score",
+                "keyword_score",
+                "semantic_score",
+                "chunk_id"
+              ],
+              "properties": {
+                "node_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "mount": {
+                  "type": "string"
+                },
+                "edition": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": "number"
+                },
+                "keyword_score": {
+                  "type": "number"
+                },
+                "semantic_score": {
+                  "type": "number"
+                },
+                "chunk_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "Document": {
+        "type": "object",
+        "required": [
+          "node_id",
+          "title",
+          "url",
+          "mount",
+          "edition",
+          "description",
+          "tags",
+          "backlinks",
+          "similar",
+          "chunks"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "mount": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "backlinks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "similar": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "chunk_id",
+                "heading",
+                "text",
+                "url"
+              ],
+              "properties": {
+                "chunk_id": {
+                  "type": "string"
+                },
+                "heading": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ApiOperation": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "method",
+          "path",
+          "node_id",
+          "url",
+          "tags"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiOperations": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "channel",
+          "operation_count",
+          "groups",
+          "operations"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "operation_count": {
+            "type": "integer"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiOperation"
+            }
+          }
+        }
+      },
+      "EditionDiff": {
+        "type": "object",
+        "required": [
+          "limit",
+          "offset",
+          "total",
+          "next_offset",
+          "schema_version",
+          "ok",
+          "mount",
+          "kind",
+          "summary",
+          "changes",
+          "pages",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "schema_version": {
+            "type": "integer"
+          },
+          "ok": {
+            "const": true
+          },
+          "mount": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mount",
+              "page"
+            ]
+          },
+          "summary": {
+            "type": "object"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "from": {
+            "type": "object"
+          },
+          "to": {
+            "type": "object"
+          }
+        }
+      },
+      "Catalog": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "page_count",
+          "pages",
+          "edges",
+          "channel",
+          "namespaces"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "page_count": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Page"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "channel": {
+            "type": "string"
+          },
+          "namespaces": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "GraphResults": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "page_count",
+          "pages",
+          "edges",
+          "limit",
+          "offset",
+          "total",
+          "next_offset",
+          "query",
+          "edge_count"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "page_count": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Page"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "query": {
+            "type": "object"
+          },
+          "edge_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "Structure": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "heading_count",
+          "directive_count",
+          "headings",
+          "directives"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "heading_count": {
+            "type": "integer"
+          },
+          "directive_count": {
+            "type": "integer"
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "directives": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Channels": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "active_channel",
+          "mode",
+          "artifacts",
+          "channels"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "active_channel": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Versions": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "mounts"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "mounts": {
+            "type": "object"
+          }
+        }
+      },
+      "Tools": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "catalog_url",
+          "search_url",
+          "tools",
+          "api_operations"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "catalog_url": {
+            "type": "string"
+          },
+          "search_url": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "api_operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiOperation"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "DiffError": {
+        "type": "object",
+        "required": [
+          "ok",
+          "error"
+        ],
+        "properties": {
+          "ok": {
+            "const": false
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "recovery"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "recovery": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

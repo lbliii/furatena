@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -12,6 +14,9 @@ import pytest
 from playwright.sync_api import Browser, Page, Route, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
+from furatena.catalog.docs_app import DocsApp
+from furatena.catalog.mcp import FuraMCPServer
+from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.cli.main import run_command
 
 _WELCOME = "Welcome to the release guide."
@@ -533,7 +538,6 @@ def test_syntax_palette(
     browser: Browser, tmp_path: Path, layout: str, skin: str, palette: str
 ) -> None:
     import json
-    from concurrent.futures import ThreadPoolExecutor
 
     import rosettes
 
@@ -671,3 +675,186 @@ _SYNTAX_COLORS = """() => {
  const code=document.querySelector('.rosettes pre code');
  return [result,rgb(getComputedStyle(code).backgroundColor)];
 }"""
+
+
+@pytest.fixture(scope="module")
+def reference_manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.mktemp("reference") / "manual"
+    run_command(["init", str(root), "--name", "Reference manual"])
+    (root / "config").mkdir(exist_ok=True)
+    (root / "config/autodoc.yaml").write_text(
+        "autodoc:\n  python:\n    source_dirs: [sample]\n"
+        "  openapi:\n    enabled: true\n    output_prefix: rest\n    specs: [spec.yaml]\n"
+    )
+    (root / "spec.yaml").write_text(
+        """openapi: 3.1.0
+info: {title: Teams, version: 1.0.0}
+servers:
+  - {url: 'https://example.org/v1/', description: Production}
+  - {url: 'https://sandbox.example.org', description: Sandbox}
+paths:
+  /teams:
+    post:
+      operationId: createTeam
+      summary: Create a team
+      responses:
+        '201': {description: Created}
+  /teams/{id}:
+    parameters:
+      - {in: query, name: lookup, description: Superseded}
+    get:
+      operationId: getTeam
+      summary: Get a team
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string}}
+        - {in: query, name: lookup, required: true, description: 'Name | <img>', schema: {type: string}}
+      responses:
+        '200': {description: Success}
+"""
+    )
+    (root / "sample").mkdir()
+    (root / "sample/__init__.py").write_text('"""Team API."""')
+    (root / "sample/teams.py").write_text(
+        "def get(team, /, *, name): ...\ndef update(team, name): ...\n"
+    )
+    (root / "content/docs/commands.md").write_text(
+        "---\ntitle: Commands\n---\n\n## CLI commands and options\n\n"
+        "### `team list`\n\nList teams.\n\n### `team get`\n\nGet a team.\n\n"
+        "| Argument or option | Required | Default | Choices | Type | Purpose |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"
+        "| `--name` | yes | — | — | str | Team name |\n\n"
+        "## Other\n\n### `unrelated`\n"
+    )
+    # Playwright can already own the event loop on the module fixture thread.
+    args = ["--app-root", str(root), "export", "--fresh", "--base-path", "/manual"]
+    with pytest.MonkeyPatch.context() as env, ThreadPoolExecutor(max_workers=1) as worker:
+        env.delenv("FURA_PLAYGROUND_URL", raising=False)
+        result = worker.submit(run_command, args).result()
+        assert result is None or result.ok, result
+    return root / "public"
+
+
+def test_static_reference_keeps_operation_layout_and_agent_text(reference_manual: Path) -> None:
+    operation = reference_manual / "rest/teams/getteam"
+    html = (operation / "index.html").read_text()
+    assert 'data-chirp-theme-surface="api-reference"' in html
+    assert 'data-path="/teams/{id}"' in html
+    assert "GET /teams/{id}" in (operation / "index.md").read_text()
+    assert "lookup · required" in html and "Superseded" not in html
+    assert "Query parameters" in (operation / "index.md").read_text()
+    index = (reference_manual / "rest/index.html").read_text()
+    assert 'data-chirp-theme-surface="api-reference"' in index
+    assert 'href="/manual/rest/teams/getteam/"' in index
+    assert "<code>/teams/{id}</code>" in index
+    assert 'id="operations"' in index
+
+
+def test_frozen_reference_is_retrievable_without_the_reader(reference_manual: Path) -> None:
+    root = reference_manual.parent
+    frozen = root / "frozen"
+    docs = DocsApp.from_paths(
+        root / "docs.yaml",
+        repo_root=root,
+        frozen_dir=frozen,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+        workers=2,
+    )
+    server = FuraMCPServer(docs)
+    for slug, evidence in (
+        ("rest/teams/getteam", "getTeam"),
+        ("api/sample/teams", "def get(team, /, *, name)"),
+        ("docs/commands", "--name"),
+    ):
+        node = docs.catalog.get_by_slug(slug)
+        assert node is not None
+        result = server.call_tool("retrieve_node", {"node_id": node.node_id})
+        assert not result["isError"]
+        payload = result["structuredContent"]
+        assert any(evidence in chunk["text"] for chunk in payload["chunks"])
+        if slug == "rest/teams/getteam":
+            assert payload["api_operation"]["operation_id"] == evidence
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+def test_reference_shortcuts_and_local_request(reference_manual: Path) -> None:
+    # The module-scoped synchronous browser owns the main thread's event loop.
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        worker.submit(asyncio.run, _check_reference_reader(reference_manual)).result()
+
+
+async def _check_reference_reader(reference_manual: Path) -> None:
+    from playwright.async_api import Route as AsyncRoute
+    from playwright.async_api import async_playwright
+
+    outside = []
+
+    async def serve(route: AsyncRoute) -> None:
+        url = urlsplit(route.request.url)
+        path = (reference_manual / unquote(url.path).removeprefix("/manual/")).resolve()
+        if url.netloc != "manual.test" or not path.is_relative_to(reference_manual):
+            outside.append(url.netloc)
+            await route.abort()
+        elif path.is_dir():
+            await route.fulfill(path=path / "index.html")
+        elif path.is_file():
+            await route.fulfill(path=path)
+        else:
+            await route.fulfill(status=404, body="")
+
+    async with async_playwright() as pw:
+        try:
+            browser = await pw.chromium.launch()
+        except PlaywrightError as exc:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"Chromium unavailable: {exc}")
+        try:
+            page = await browser.new_page(
+                viewport={"width": 390, "height": 844}, reduced_motion="reduce"
+            )
+            page.set_default_timeout(10000)
+            await page.route("**/*", serve)
+            await page.goto(_ORIGIN + "/manual/rest/")
+            search = page.locator(".fura-jump input")
+            await search.fill("GET /teams")
+            assert await page.locator(".fura-endpoints li:visible small").all_inner_texts() == [
+                "getTeam"
+            ]
+            await search.press("Enter")
+            await page.wait_for_url("**/manual/rest/teams/getteam/")
+            panel = page.locator(".fura-request")
+            await panel.get_by_label("Server").select_option(label="Sandbox")
+            await panel.get_by_label("id", exact=True).fill("design / QA")
+            assert await panel.locator("[data-preview]").inner_text() == (
+                "GET https://sandbox.example.org/teams/design%20%2F%20QA"
+            )
+            assert "example.org" not in outside and "sandbox.example.org" not in outside
+            assert await panel.locator("[data-action]").count() == 0
+            assert await page.evaluate("document.body.scrollWidth") <= 390
+            await page.goto(_ORIGIN + "/manual/docs/commands/")
+            await search.fill("nonexistent flag")
+            assert await page.locator(".fura-jump [role=status]").inner_text() == "No matches"
+            assert await page.locator("article h3").count() == 3
+            await search.fill("--name")
+            assert await page.locator(".fura-jump a").all_inner_texts() == ["team get"]
+            await search.press("Enter")
+            await page.wait_for_url("**/#team-get")
+            assert await page.locator("table.fura-options").evaluate(
+                "t=>t.scrollWidth <= t.clientWidth"
+            )
+            await page.goto(_ORIGIN + "/manual/api/")
+            await search.fill("teams")
+            assert await page.locator(".fura-directory li:visible a").all_inner_texts() == [
+                "sample.teams"
+            ]
+            await search.press("Enter")
+            await page.wait_for_url("**/manual/api/sample/teams/")
+            await search.fill("update")
+            await page.locator(".fura-jump a").click()
+            assert page.url.endswith("#sampleteamsupdate")
+            assert await page.locator("article h2 code").first.text_content() == "sample.teams.get"
+            assert await page.evaluate("document.body.scrollWidth") <= 390
+        finally:
+            await browser.close()

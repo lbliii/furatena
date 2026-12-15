@@ -114,7 +114,11 @@ class Playground:
                 "live": op.live,
                 "live_base_url": live.base_url if live and op.live else None,
                 "ttl_seconds": self.ttl,
-                "query": op.query if op.live else (),
+                "demo": bool(op.demo_base_url),
+                "demo_base_url": op.demo_base_url,
+                "query": op.query if op.live or op.demo_base_url else (),
+                "query_defaults": op.query_defaults if op.live or op.demo_base_url else {},
+                "required_query": op.required_query if op.live or op.demo_base_url else (),
                 "example": op.example,
             }
         session = data.get("session", "")
@@ -147,9 +151,19 @@ class Playground:
                 item_id=item_id,
                 body=body,
             )
-        elif mode == "live" and live and op.live:
-            if not hmac.compare_digest(auth.encode(), ("Bearer " + live.token).encode()):
-                raise SandboxError(401, "Enter a valid playground access token.")
+        else:
+            credential = None
+            header = "Authorization"
+            if mode == "live" and live and op.live:
+                if not hmac.compare_digest(auth.encode(), ("Bearer " + live.token).encode()):
+                    raise SandboxError(401, "Enter a valid playground access token.")
+                base_url, credential, header = live.base_url, live.credential, live.header
+            elif mode == "demo" and op.demo_base_url and not auth:
+                base_url = op.demo_base_url
+            else:
+                raise SandboxError(403, "Choose an enabled execution mode.")
+            if any(not data.get("query", {}).get(name, "").strip() for name in op.required_query):
+                raise SandboxError(400, "Fill in the required query parameters.")
             with self._lock:
                 now = time.monotonic()
                 if now - self._window >= 60:
@@ -160,17 +174,15 @@ class Playground:
                 self._remaining -= 1
             try:
                 status, result = await execute_live(
-                    base_url=live.base_url,
+                    base_url=base_url,
                     method=op.method,
                     target=target,
                     body=body,
-                    credential=live.credential,
-                    header=live.header,
+                    credential=credential,
+                    header=header,
                 )
             finally:
                 self._slots.release()
-        else:
-            raise SandboxError(403, "Choose an enabled execution mode.")
         return {"status": status, "body": result}
 
     async def handle(self, request: Request) -> Response:

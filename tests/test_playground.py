@@ -248,3 +248,117 @@ async def test_approved_live_service_still_requires_per_operation_opt_in(monkeyp
     response = await client.post(ROUTE, headers=headers, json={**_EXEC, "mode": "live"})
     assert response.status == 403
     upstream.assert_not_awaited()
+
+
+def test_public_get_demo_is_opt_in_and_credential_free(monkeypatch):
+    upstream = AsyncMock(return_value=(200, {"name": "Widget"}))
+    monkeypatch.setattr(playground, "execute_live", upstream)
+    manifest = _export()
+    config = _settings()
+    config["demo"] = {"enabled": True, "base_url": "https://public.example.org"}
+    rule = {
+        **_ROUTE,
+        "demo": True,
+        "query": ["q"],
+        "query_defaults": {"q": "blue"},
+        "required_query": ["q"],
+    }
+    config["operations"]["getWidget"] = rule
+    with pytest.raises(ValueError, match="public GET"):
+        playground.Playground(config, manifest, _ENV)
+    manifest["operations"][0]["auth"] = []
+    for change in (
+        {"credential_env": "UPSTREAM"},
+        {"live": True},
+        {"query_defaults": {"other": "red"}},
+    ):
+        with pytest.raises(ValueError):
+            playground.Playground(
+                {**config, "operations": {"getWidget": {**rule, **change}}}, manifest, _ENV
+            )
+    for method in ("POST", "PUT", "PATCH", "DELETE"):
+        with pytest.raises(ValueError, match="public GET"):
+            playground.Playground(
+                {**config, "operations": {"getWidget": {**rule, "method": method}}},
+                {
+                    "schema_version": 1,
+                    "operations": [{**manifest["operations"][0], "method": method}],
+                },
+                _ENV,
+            )
+
+    async def prove():
+        request = {**_EXEC, "mode": "demo", "query": {"q": "blue & green"}}
+        for enabled in (False, True):
+            config["demo"]["enabled"] = enabled
+            client = TestClient(
+                playground.standalone(playground.Playground(config, manifest, _ENV))
+            )
+            info = (
+                await client.post(ROUTE, headers=_HEADERS, json={**_NODE, "action": "describe"})
+            ).json
+            assert info["demo"] is enabled and not info["live"]
+            if not enabled:
+                assert (await client.post(ROUTE, headers=_HEADERS, json=request)).status == 403
+                continue
+            assert info["query_defaults"] == {"q": "blue"}
+            for change in (
+                {"body": {}},
+                {"session": "unexpected"},
+                {"query": {}},
+                {"query": {"q": " "}},
+                {"query": {"key": "x"}},
+                {"url": "https://example.org"},
+            ):
+                assert (
+                    await client.post(ROUTE, headers=_HEADERS, json={**request, **change})
+                ).status == 400
+            assert (
+                await client.post(
+                    ROUTE, headers={**_HEADERS, "Authorization": "Bearer reader"}, json=request
+                )
+            ).status == 403
+            upstream.assert_not_called()
+            assert (await client.post(ROUTE, headers=_HEADERS, json=request)).json["status"] == 200
+            upstream.assert_awaited_once_with(
+                base_url=info["demo_base_url"],
+                method="GET",
+                target="/widgets/abc?q=blue+%26+green",
+                body=None,
+                credential=None,
+                header="Authorization",
+            )
+
+    asyncio.run(prove())
+
+
+@pytest.mark.parametrize(
+    ("policy", "expected"),
+    [
+        ("default-src 'self'", "default-src 'self'; connect-src 'self' https://demo.example.org"),
+        (
+            "connect-src 'self'; img-src data:",
+            "connect-src 'self' https://demo.example.org; img-src data:",
+        ),
+        ("connect-src 'none'", "connect-src 'none'"),
+    ],
+)
+def test_external_gateway_csp_is_scoped_and_idempotent(policy, expected):
+    from chirp.http.response import Response
+
+    from furatena.catalog.csp import ShellStylesCSPMiddleware
+
+    async def prove():
+        response = Response("").with_header("Content-Security-Policy", policy)
+
+        async def endpoint(_request):
+            return response
+
+        for url in ("", ROUTE):
+            assert await ShellStylesCSPMiddleware(url)(None, endpoint) is response
+        middleware = ShellStylesCSPMiddleware("https://demo.example.org" + ROUTE)
+        for _ in range(2):
+            response = await middleware(None, endpoint)
+            assert dict(response.headers)["Content-Security-Policy"] == expected
+
+    asyncio.run(prove())

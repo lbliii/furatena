@@ -224,6 +224,7 @@ VIEW_KINDS: tuple[ViewKindSpec, ...] = (
             {
                 "node.node_id",
                 "playground_url",
+                "api_operations",
                 "node.meta.api_operation",
                 "node.meta.api_operation.operation_id",
                 "node.meta.api_operation.method",

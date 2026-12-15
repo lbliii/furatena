@@ -54,7 +54,7 @@ def cli_reference_records() -> tuple[dict[str, object], ...]:
     parser = _build_parser()
     records: list[dict[str, object]] = []
 
-    def record(current: argparse.ArgumentParser, command: str) -> None:
+    def record(current: argparse.ArgumentParser, command: str, summary: str = "") -> None:
         options = [
             _action_record(action)
             for action in current._actions
@@ -64,18 +64,20 @@ def cli_reference_records() -> tuple[dict[str, object], ...]:
             {
                 "command": command,
                 "description": current.description or "",
+                "help": summary,
                 "options": options,
             }
         )
         for action in current._actions:
             if not isinstance(action, argparse._SubParsersAction):
                 continue
+            summaries = {choice.dest: choice.help for choice in action._choices_actions}
             seen: set[int] = set()
             for name, child in sorted(action.choices.items()):
                 if id(child) in seen:
                     continue
                 seen.add(id(child))
-                record(child, f"{command} {name}")
+                record(child, f"{command} {name}", summaries.get(name) or "")
 
     record(parser, "fura")
     return tuple(records)

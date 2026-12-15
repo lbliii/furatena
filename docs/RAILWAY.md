@@ -30,6 +30,42 @@ Use the embedded playground when Railway serves the docs. For a static site,
 run the same playground as a separate Pounce service. Both deployments start
 with live calls disabled. Local preview remains available without a service.
 
+### Connect a read-only public API
+
+Deploy the public API and the gateway as separate services when a static
+site needs live search or retrieval. The gateway accepts the same request
+from hosted docs and static exports. Use a dedicated HTTPS origin for each
+site. Origin checks limit browsers, so only expose data safe for anyone
+to read. Non-browser clients can supply an Origin header themselves.
+
+1. Build Furatena's own example with `python scripts/generate_furatena_openapi.py --write`
+   and `python scripts/generate_furatena_references.py`. Run `fura freeze --full`.
+   The example publishes the generated files from `app/reference-data/` at
+   `/reference-data/`. Keep only the public `openapi.json`, `cli-reference.json`
+   and `python-reference.json` files there. Copying a theme does not copy these
+   files. For another project use its own OpenAPI input and public operation export.
+2. Copy [the example policy](../config/playground-demo.json) outside the site.
+   Set `demo.base_url` to the public API's fixed HTTPS base and `origins` to
+   the exact reader origins. Include only the IDs, methods, paths and scope
+   in that deployment's `catalog/api-operations.json`.
+3. Run the standalone command below with the policy and that operation export.
+   Set `FURA_PLAYGROUND_URL` to the gateway URL ending in `/_api/try-it` when
+   serving or exporting the site. Permit its origin in any external
+   `connect-src` policy. Leave `FURA_PLAYGROUND_CONFIG` unset on the API.
+4. On the Furatena site open `/http/furatena/searchdocuments/`, choose
+   **Try API**, and send `installation`. Use a returned node ID in
+   `/http/furatena/retrievedocument/`. Static files alone cannot run
+   ranked queries. Keep bulk downloads outside the 256 KiB playground limit.
+
+Both `demo.enabled` and the operation's `demo` flag must be true. Only
+unauthenticated GET operations are eligible. Allow individual query names
+with `query`, mark mandatory ones in `required_query`, and set public,
+editable `query_defaults` as strings. Never include credentials. The gateway
+rejects bodies, unknown fields, sessions, and authorization headers in
+demo requests. The existing live transport's timeout, response limit,
+and per-process request budget apply. Keep writes in seeded sandboxes
+or use the separately authorized live mode below.
+
 ### Prepare the sandbox
 
 Keep the JSON policy outside the public build. Use synthetic records only.

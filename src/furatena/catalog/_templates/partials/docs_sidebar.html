@@ -56,7 +56,7 @@
       </span>
       {% end %}
     </div>
-    <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links" id="{{ section_id }}"{% if not is_branch_active %} hidden style="display:none"{% end %}>
+    <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links" id="{{ section_id }}"{% if not is_branch_active %} hidden{% end %}>
       {% for child in children %}
       {{ docs_nav_node(child, depth + 1) }}
       {% end %}

@@ -17,6 +17,7 @@
     ".github/workflows/**", ".github/schemas/**", ".github/release.yml", ".stewards/**",
     ".python-version", ".dockerignore", "Dockerfile", "LICENSE", "Makefile", "SECURITY.md",
     "pyproject.toml", "uv.lock", "railway.toml", "docs/*.json", "config/ci-impact.json",
+    "scripts/generate_furatena*.py", "config/playground-demo.json",
     "config/python.env", "scripts/classify_ci_paths.py",
     "scripts/ci_*.py", "tests/test_ci_*.py", "scripts/prepare_release.py",
     "src/furatena/catalog/brand.py", "src/furatena/catalog/_brand_colors.py",

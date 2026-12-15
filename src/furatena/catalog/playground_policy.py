@@ -62,6 +62,9 @@ class Operation:
     live: bool
     query: tuple[str, ...]
     example: dict[str, object] | None
+    demo_base_url: str | None
+    query_defaults: dict[str, str]
+    required_query: tuple[str, ...]
 
 
 def _live(config: dict[str, Any], env: Mapping[str, str]) -> Live | None:
@@ -82,7 +85,9 @@ def _live(config: dict[str, Any], env: Mapping[str, str]) -> Live | None:
     return Live(validate_base_url(config["base_url"]), header, token, credential)
 
 
-def _operation(row: dict[str, Any], rule: dict[str, Any], live: Live | None) -> Operation:
+def _operation(
+    row: dict[str, Any], rule: dict[str, Any], live: Live | None, demo_url: str | None
+) -> Operation:
     method, path = row["method"], row["path"]
     if (
         not row["node_id"]
@@ -112,6 +117,25 @@ def _operation(row: dict[str, Any], rule: dict[str, Any], live: Live | None) -> 
         raise ValueError("Allow individual query parameter names.")
     if example is not None and not isinstance(example, dict):
         raise ValueError("Use a JSON object for the example request.")
+    demo = demo_url if rule.get("demo") is True else None
+    defaults = rule.get("query_defaults", {})
+    required = rule.get("required_query", [])
+    if demo and (
+        method != "GET"
+        or row.get("auth")
+        or rule.get("live")
+        or rule.keys()
+        - {"method", "path", "demo", "collection", "query", "query_defaults", "required_query"}
+    ):
+        raise ValueError("Choose only public GET operations without authentication for a demo.")
+    if (
+        not isinstance(defaults, dict)
+        or not defaults.keys() <= set(query)
+        or not all(isinstance(v, str) and v.strip() and len(v) <= 512 for v in defaults.values())
+        or not isinstance(required, list)
+        or not all(key in query for key in required)
+    ):
+        raise ValueError("Use allowed query names and short, nonempty string defaults.")
     enabled = live is not None and rule.get("live") is True
     if enabled and live is not None:
         modes = row.get("try_it", {}).get("modes", [])
@@ -125,7 +149,17 @@ def _operation(row: dict[str, Any], rule: dict[str, Any], live: Live | None) -> 
         if row.get("auth") and not live.credential:
             raise ValueError("Set credential_env for authenticated upstream operations.")
     return Operation(
-        row["node_id"], method, path, tuple(params), collection, enabled, tuple(query), example
+        row["node_id"],
+        method,
+        path,
+        tuple(params),
+        collection,
+        enabled,
+        tuple(query),
+        example,
+        demo,
+        defaults,
+        tuple(required),
     )
 
 
@@ -145,6 +179,12 @@ class Policy:
         if not origins or not rules or manifest["schema_version"] != 1:
             raise ValueError("Provide allowed origins, operation rules and a v1 API export.")
         live = _live(config.get("live", {}), env)
+        demo = config.get("demo", {})
+        if not isinstance(demo, dict) or demo.keys() - {"enabled", "base_url"}:
+            raise ValueError("Configure only enabled and base_url for the public demo.")
+        demo_url = (
+            validate_base_url(demo.get("base_url", "")) if demo.get("enabled") is True else None
+        )
         scope = {k: config[k] for k in ("tenant", "site", "mount", "edition")}
         operations: dict[str, Operation] = {}
         for row in manifest["operations"]:
@@ -158,7 +198,7 @@ class Policy:
                 continue
             if key in operations:
                 raise ValueError("Operation IDs must be unique in the selected scope.")
-            op = _operation(row, rules[key], live)
+            op = _operation(row, rules[key], live, demo_url)
             if op.collection is not None and op.collection not in config.get("seed", {}):
                 raise ValueError("Provide seed data or an empty list for every sandbox collection.")
             operations[key] = op

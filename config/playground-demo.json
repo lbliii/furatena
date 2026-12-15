@@ -1,0 +1,26 @@
+{
+  "origins": ["https://docs.example.org"],
+  "tenant": "default",
+  "site": "default",
+  "mount": "furatena",
+  "edition": "latest",
+  "demo": {"enabled": true, "base_url": "https://api.example.org"},
+  "operations": {
+    "searchDocuments": {
+      "method": "GET", "path": "/search.json", "demo": true,
+      "query": ["q"], "required_query": ["q"], "query_defaults": {"q": "installation"}
+    },
+    "searchSemantic": {
+      "method": "GET", "path": "/search/semantic", "demo": true,
+      "query": ["q"], "required_query": ["q"], "query_defaults": {"q": "installation"}
+    },
+    "retrieveDocument": {
+      "method": "GET", "path": "/catalog/retrieve", "demo": true,
+      "query": ["id"], "required_query": ["id"],
+      "query_defaults": {"id": "furatena:latest:docs/get-started/installation"}
+    },
+    "listApiOperations": {"method": "GET", "path": "/catalog/api-operations.json", "demo": true},
+    "getChannels": {"method": "GET", "path": "/channels.json", "demo": true},
+    "getTools": {"method": "GET", "path": "/tools.json", "demo": true}
+  }
+}
