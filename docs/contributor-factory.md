@@ -4,17 +4,19 @@ Pick a journey someone can repeat, such as following a search result into a docu
 
 ## Start a change
 
-Keep the primary checkout on `main`. For each new task, fetch from GitHub and create a short-lived worktree from the fetched `origin/main`. A worktree keeps its own revision when another checkout advances. Check `git worktree list` and `git status --short --branch` before reusing one. Preserve any edits and unpublished commits before switching branches.
-
-From a clean primary checkout, replace `topic` with the task name and choose an unused path.
+Keep the primary checkout on `main`. Start each new change in a fresh linked worktree. From any checkout, choose a unique lowercase task name and run the following commands.
 
 ```sh
-git fetch origin main &&
-git merge --ff-only origin/main &&
-git worktree add --no-track -b codex/topic "$HOME/.codex/worktrees/topic/furatena" origin/main
+checkout=$(sh .stewards/start-worktree.sh fix-search-links) &&
+cd "$checkout" &&
+git status --short --branch
 ```
 
-Push the task branch to its own name and target `main` in the PR. After the merge, fast-forward the primary checkout with `git pull --ff-only` and verify the change there. Retire a finished worktree once it is clean and its work is accounted for. If a fast-forward fails, compare the local commits with GitHub before proceeding.
+The helper fetches GitHub’s `main`, pins the fetched commit and creates a `codex/` branch under `$CODEX_HOME/worktrees` (default `~/.codex/worktrees`). If fetching fails or a name is taken, resolve the error before editing. The helper leaves the calling checkout and its edits alone. In Codex, attach the returned path to the chat and run subsequent commands there.
+
+If the client already created a new worktree for this task, confirm it with `git worktree list`. Run `git fetch origin main` and verify that `git status --porcelain` is empty and `git rev-parse HEAD origin/main` prints two identical revisions. Otherwise use the helper. Continue a task in its assigned checkout, including after a review.
+
+Push the task branch to its own name and target `main`. After merging, fetch again and fast-forward the primary checkout only when it is clean and on `main`. Leave other branches and unfinished edits intact. Retire a finished worktree once its work is accounted for and it is clean.
 
 > Read the root map and the nearest map for my change. Record the revision, user action and expected outcome. For backlog work, inspect the live issue, native parent and blockers, and overlapping open PRs. Honor contributor reservations. Name the owning files, two cases that should behave differently, and the smallest check that distinguishes them. Identify any decision the maintainer must make.
 

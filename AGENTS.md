@@ -7,6 +7,8 @@ Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task
 
 ## Commands
 
+- Before editing for a new task, run `sh .stewards/start-worktree.sh UNIQUE-TOPIC` with a new lowercase name. Work only in the returned checkout. Stop if fetching fails. Keep the primary checkout on `main`, with no task edits, commits or branch switches.
+- A worktree created for this task by the client qualifies only after `git fetch origin main` succeeds and you verify it is linked, clean and at `origin/main`. Continue an existing task in its own worktree. Preserve other agents' checkouts.
 - `make preflight` checks format, ruff, import boundaries, the internal-import ratchet, and `make ty-ratchet`. It does not run tests.
 - `make ci-fast` is the fast lane. Later lanes include `make ci-contract`, `make ci-export`, and `make ci-release`. `make test` is the full suite.
 - `uv run python .stewards/project.py --check` and `uv run python .stewards/verify.py --coverage`.

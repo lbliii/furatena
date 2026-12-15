@@ -14,6 +14,10 @@
 
 
 @media screen {
+  /* The hero spans the page. Its inner wrap already limits the content width. */
+  .gilded > .docs-home {
+    width: 100%;
+  }
   :where(.gilded) #design:not(:target),
   :where(.gilded) .docs-home:has(+ #design:target) {
     display: none;

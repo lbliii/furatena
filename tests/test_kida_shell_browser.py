@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from chirp.testing import TestClient
-from playwright.async_api import Browser, Playwright, Route, async_playwright, expect
+from playwright.async_api import Browser, Page, Playwright, Route, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
 from furatena.catalog.docs_app import DocsApp
@@ -549,6 +549,54 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await browser.close()
 
 
+async def _assert_full_width_hero(page: Page, selector: str) -> None:
+    hero = page.locator(selector)
+    await expect(hero).to_be_visible()
+    edges = await hero.evaluate("""hero => {
+        const root = document.documentElement;
+        const rect = hero.getBoundingClientRect();
+        return {leftGap: rect.left, rightGap: root.clientWidth - rect.right,
+                overflow: root.scrollWidth - root.clientWidth};
+    }""")
+    assert edges == pytest.approx({"leftGap": 0, "rightGap": 0, "overflow": 0}, abs=1), (
+        page.url,
+        page.viewport_size,
+        edges,
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_marketing_heroes_fill_the_viewport() -> None:
+    """A narrow hero can leave a blank strip even when nothing overflows."""
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            for path, selector in (("/", ".gilded-hero"), ("/platform/", ".story-hero")):
+                await page.goto(ORIGIN + path)
+                for width in (390, 768, 1280, 1680):
+                    await page.set_viewport_size({"width": width, "height": 844})
+                    await _assert_full_width_hero(page, selector)
+                    if path == "/":
+                        offset = await page.locator("#report").evaluate("""report => {
+                            const rect = report.getBoundingClientRect();
+                            return (rect.left + rect.right - document.documentElement.clientWidth) / 2;
+                        }""")
+                        assert abs(offset) <= 1, (width, offset)
+        finally:
+            await browser.close()
+
+
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
@@ -883,6 +931,10 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                     if await quick.is_checked() != (theme == "dark"):
                         await quick.click()
                     await expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                    if path == "/":
+                        await _assert_full_width_hero(page, ".gilded-hero")
+                    elif await page.locator(".story-hero").count():
+                        await _assert_full_width_hero(page, ".story-hero")
                     if path == "/docs/operations/check-and-lint/":
                         hero = page.locator(".docs-field-guide > div")
                         layers = await hero.evaluate("el => getComputedStyle(el).backgroundImage")
