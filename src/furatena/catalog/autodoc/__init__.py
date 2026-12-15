@@ -221,6 +221,29 @@ def _plain_text_from_markdown(body_md: str) -> str:
     return re.sub(r"[#`*_>\[\]()]|https?://\S+", " ", body_md).strip()
 
 
+def _legacy_fragments(module: DocElement, body: str) -> str:
+    """Route 0.6.1 special-member links to the public owner without exposing hidden prose."""
+    owners = {
+        item.qualified_name: item.metadata["legacy_fragments"]
+        for item in (module, *module.children)
+        if "legacy_fragments" in item.metadata
+    }
+    if not owners:
+        return body
+    existing = set(re.findall(r' id="([^"]+)"', body))
+
+    def aliases(heading: re.Match[str]) -> str:
+        result = heading[0]
+        for suffix in owners.get(html.unescape(heading[2]), ()):
+            fragment = heading[1] + suffix
+            if fragment not in existing:
+                result += f'<span id="{fragment}" aria-hidden="true"></span>'
+                existing.add(fragment)
+        return result
+
+    return re.sub(r'<h[12] id="([^"]+)"><code>([^<]+)</code></h[12]>', aliases, body)
+
+
 def _module_doc_node(
     element: Any,
     *,
@@ -233,6 +256,7 @@ def _module_doc_node(
     url = f"/{slug}/"
     body_md = _element_to_markdown(element)
     body_html, content_ir, body_text = _render_markdown(body_md)
+    body_html = _legacy_fragments(element, body_html)
     description = (element.description or "").split("\n", 1)[0].strip()
     if _PROMPT.match(description) or _FENCE.fullmatch(description):
         description = ""

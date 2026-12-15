@@ -170,10 +170,11 @@ class PythonExtractor:
         for node in tree.body:
             if isinstance(node, ast.ClassDef) and self._visible(node.name):
                 module.children.append(self._extract_class(node, module_name, path))
-            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and self._visible(
-                node.name
-            ):
-                module.children.append(self._extract_function(node, module_name, path))
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if self._visible(node.name):
+                    module.children.append(self._extract_function(node, module_name, path))
+                elif node.name in {"__getattr__", "__dir__"}:
+                    module.metadata.setdefault("legacy_fragments", []).append(node.name)
         return module
 
     def _extract_class(self, node: ast.ClassDef, module_name: str, path: Path) -> DocElement:
@@ -200,6 +201,10 @@ class PythonExtractor:
                 for target in child.targets:
                     if isinstance(target, ast.Name):
                         if not self._visible(target.id):
+                            if target.id in {"__slots__", "__test__"}:
+                                element.metadata.setdefault("legacy_fragments", []).append(
+                                    target.id
+                                )
                             continue
                         element.children.append(
                             DocElement(

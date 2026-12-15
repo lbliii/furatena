@@ -600,18 +600,42 @@ objects into a temporary directory. For offline source access, set
 matrix keys, including `milo-cli`. The pinned Git objects must exist. Local edits
 and current branches are ignored.
 
-The release lane and package build use `FURA_READER_WHEEL_DIR=dist` to exercise
-the distribution they upload. Omit it to build a fresh wheel locally. The lane
-exports each site's content and available API reference under its deployment
-prefix. It loads local HTML and assets in a browser and checks the header, column
-width, overflow, backlinks, open menu and keyboard focus in both system modes.
-Zoomies has no generated API index. Chirp UI is deprecated and archived. It is excluded from releases. To reproduce
-its old configuration locally, set `FURA_INCLUDE_ARCHIVED_READERS=1` and run
-`uv run pytest scripts/migrated_readers.py -k chirp-ui`.
-Missing repositories, routes, hooks or browser runtimes fail the lane.
-The package build sets FURA_READER_BROWSERS=chromium,webkit,firefox to exercise
-all three engines against each export before uploading distributions.
+The [upgrade check](../scripts/reader_upgrade.py) verifies the consumer's
+`site/publisher.txt` digest and the PyPI wheel hash. It installs two isolated
+environments with the same locked dependencies. Each publisher exports a
+separate copy of the same Git archive, including autodoc sources, under the
+real deployment prefix. Missing sources, wheels, browser runtimes or required
+routes fail the job. The archived fixture runs on the candidate only.
 
-Refresh a pin by reviewing the site's presentation, publisher lock, source roots,
-feed flags and representative URLs together. Keep the failing case when fixing
-a regression. A new migrated library needs a pin and the same checks.
+The lane compares routes, canonical URLs, catalog and search membership,
+graph edges, HTML links and fragment targets across the full export. It checks
+Markdown and per-page text downloads, allowing the reviewed 0.6.1 changes to
+duplicate API titles, Python signatures and hidden special members. Old links
+to those members land at the public owner without exposing the hidden text.
+PDFs and the aggregate text corpus get path and nonempty checks only.
+
+For the Docs index, getting-started guide and available API index, the browser
+compares titles, fragments and backlinks in both system modes. Independent
+checks enforce the candidate column and title sizes, alignment, overflow,
+link colors, open menu surface and keyboard focus. Zoomies has no API index.
+
+The read-only [Firefox workflow](../.github/workflows/reader-upgrades.yml) runs
+on Linux for relevant pull requests including drafts, and for merge groups.
+It divides the pinned sites between jobs with `FURA_READER_SHARD`. Each artifact
+contains per-library JSON with source and publisher hashes plus paired Docs
+screenshots at 390px and 1440px. Inspect the changed measurements alongside the
+images. Screenshot differences alone do not determine pass or failure.
+To reproduce locally, install Playwright Firefox and run
+`FURA_READER_BROWSERS=firefox FURA_READER_REPORT_DIR=build/readers make ci-migrated-readers`.
+
+The release lane and package build set `FURA_READER_WHEEL_DIR=dist` to test
+the wheel they upload. Omit it to build a fresh wheel locally. The package
+build sets `FURA_READER_BROWSERS=chromium,webkit,firefox` before upload.
+Chirp UI is deprecated, archived and excluded from releases. To reproduce
+its old configuration locally, run
+`FURA_INCLUDE_ARCHIVED_READERS=1 uv run python -m pytest scripts/migrated_readers.py -k chirp-ui`.
+
+Review the site presentation, publisher lock, source roots, feed flags and
+representative URLs together when refreshing a pin. Register new lock and
+released wheel hashes explicitly in `RELEASES`. Never refresh a baseline from
+the candidate. Add new migrated libraries to the pins and coverage test.

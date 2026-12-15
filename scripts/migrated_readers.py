@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import subprocess
-import sys
 import tarfile
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 import pytest
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
 
 PINS = {
     "chirp": "4b0537b38ecb90d9f64bdc1bfc10607cdc4066fe",
@@ -30,7 +35,7 @@ if os.environ.get("FURA_INCLUDE_ARCHIVED_READERS") == "1":
 
 
 @pytest.fixture(scope="session")
-def installed(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def installed(tmp_path_factory: pytest.TempPathFactory) -> Callable[[bytes | None], Publishers]:
     root = tmp_path_factory.mktemp("publisher")
     if source := os.environ.get("FURA_READER_WHEEL_DIR"):
         dist = Path(source).resolve()
@@ -38,13 +43,17 @@ def installed(tmp_path_factory: pytest.TempPathFactory) -> Path:
         dist = root
         subprocess.run(["uv", "build", "--wheel", "--no-sources", "--out-dir", root], check=True)
     (wheel,) = dist.glob("furatena-*.whl")
-    target = root / "installed"
-    subprocess.run(["uv", "pip", "install", "--no-deps", "--target", target, wheel], check=True)
-    assert (target / "furatena/catalog/schemas/reader-contract.json").is_file()
-    return target
+    cache: dict[bytes | None, Publishers] = {}
+
+    def environments(lock: bytes | None) -> Publishers:
+        if lock not in cache:
+            cache[lock] = install(root / str(len(cache)), lock, wheel)
+        return cache[lock]
+
+    return environments
 
 
-def _export(name: str, root: Path, installed: Path) -> Path:
+def _source(name: str, root: Path) -> bytes:
     if local := os.environ.get("FURA_LIBRARY_REPOS"):
         repo = Path(local).resolve() / name
         assert (repo / ".git").exists(), f"Missing pinned checkout for {name}"
@@ -63,21 +72,22 @@ def _export(name: str, root: Path, installed: Path) -> Path:
             cwd=repo,
             check=True,
         )
-    archive = subprocess.check_output(
+    return subprocess.check_output(
         ["git", "archive", PINS[name], "site", "src", "pyproject.toml"], cwd=repo
     )
+
+
+def _export(name: str, root: Path, archive: bytes, python: Path) -> Path:
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(root, filter="data")
     site = root / "site"
-    if name not in ARCHIVED:
-        assert (site / "publisher.txt").is_file()
     public = root / "output/public"
     command = [
-        sys.executable,
-        "-P",
+        python,
+        "-I",
         "-c",
-        "import furatena,os,pathlib; from furatena.cli.main import main; "
-        "assert pathlib.Path(furatena.__file__).is_relative_to(os.environ['PYTHONPATH']); "
+        "import furatena,sys,pathlib; from furatena.cli.main import main; "
+        "assert pathlib.Path(furatena.__file__).resolve().is_relative_to(sys.prefix); "
         "raise SystemExit(main())",
         "--app-root",
         str(site),
@@ -94,7 +104,7 @@ def _export(name: str, root: Path, installed: Path) -> Path:
         command,
         check=True,
         cwd=root,
-        env={**os.environ, "PYTHONPATH": str(installed), "FURA_OUTPUT_ROOT": str(public.parent)},
+        env={**os.environ, "FURA_OUTPUT_ROOT": str(public.parent)},
     )
     return public
 
@@ -117,18 +127,32 @@ def _serve(page: Page, public: Path, name: str) -> None:
     page.route("**/*", handle)
 
 
-def _measure(page: Page, width: int, *, require_backlinks: bool) -> None:
+def _measure(
+    page: Page,
+    width: int,
+    *,
+    require_backlinks: bool,
+    baseline: bool,
+    view: dict[str, Any],
+    image: Path | None,
+) -> None:
     trigger = page.locator('[data-fura-part="page-actions-trigger"]')
     menu = page.locator('[data-fura-part="page-actions-menu"]')
+    if baseline:
+        trigger = page.locator(".chirp-theme-page-actions__trigger")
+        menu = page.locator(".chirp-theme-page-actions__menu")
     trigger.press("Enter")
     expect(menu).to_be_visible()
-    values = page.evaluate("""() => {
+    values = page.evaluate(
+        """baseline => {
         const part = id => document.querySelector('[data-fura-part="'+id+'"]');
         const rect = el => el.getBoundingClientRect();
         const article = rect(document.querySelector('.docs-content'));
-        const title = part('article-title'), heading = rect(title);
-        const menu = part('page-actions-menu'), bounds = rect(menu);
-        const links = [...document.querySelectorAll('[data-fura-part="backlinks"] a')];
+        const title = baseline ? document.querySelector('#main h1') : part('article-title');
+        const heading = rect(title);
+        const menu = baseline ? document.querySelector('.chirp-theme-page-actions__menu') : part('page-actions-menu');
+        const bounds = rect(menu);
+        const links = [...document.querySelectorAll(baseline ? '.docs-footer a' : '[data-fura-part="backlinks"] a')];
         const ref = document.body.appendChild(document.createElement('div'));
         ref.style.cssText = 'color:var(--accent);background:var(--paper)';
         const accent = getComputedStyle(ref).color, paper = getComputedStyle(ref).backgroundColor;
@@ -136,10 +160,11 @@ def _measure(page: Page, width: int, *, require_backlinks: bool) -> None:
         const ink = getComputedStyle(ref).color;
         ref.remove();
         return {
+            title: title.textContent.trim(), fragment: title.id,
             width: Math.round(article.width),
             titleSize: Math.round(parseFloat(getComputedStyle(title).fontSize)),
             aligned: Math.abs(article.left-heading.left)<1 && Math.abs(article.width-heading.width)<1 &&
-                Math.abs(article.left-rect(part('article-header').querySelector('.fura-hero__metadata')).left)<1,
+                (baseline || Math.abs(article.left-rect(part('article-header').querySelector('.fura-hero__metadata')).left)<1),
             overflow: document.documentElement.scrollWidth-innerWidth,
             menu: getComputedStyle(menu).backgroundColor, paper,
             label: getComputedStyle(menu.querySelector('button')).color, ink,
@@ -147,7 +172,23 @@ def _measure(page: Page, width: int, *, require_backlinks: bool) -> None:
                 bounds.bottom<=innerHeight+.1 && bounds.height>0,
             links: links.map(a => getComputedStyle(a).color), accent,
         };
-    }""")
+    }""",
+        baseline,
+    )
+    phase = "released" if baseline else "candidate"
+    view[phase] = values
+    if image:
+        page.screenshot(path=image, animations="disabled")
+    if baseline:
+        page.keyboard.press("Escape")
+        expect(menu).to_be_hidden()
+        return
+    if "released" in view:
+        old = view["released"]
+        view["changed"] = [key for key in values if old[key] != values[key]]
+        assert values["title"] == old["title"]
+        assert values["fragment"] == old["fragment"]
+        assert len(values["links"]) == len(old["links"])
     assert values["width"] == pytest.approx(
         {1440: 690, 1024: 661, 390: 351, 320: 288}[width], abs=1
     )
@@ -164,30 +205,86 @@ def _measure(page: Page, width: int, *, require_backlinks: bool) -> None:
     expect(trigger).to_be_focused()
 
 
-@pytest.fixture(scope="module", params=tuple(PINS))
+@dataclass
+class Library:
+    name: str
+    released: Path | None
+    candidate: Path
+    report: Path
+    provenance: dict[str, str]
+
+
+@pytest.fixture(
+    scope="module", params=shard(tuple(PINS), os.environ.get("FURA_READER_SHARD", "1/1"))
+)
 def library(
-    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory, installed: Path
-) -> tuple[str, Path]:
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    installed: Callable[[bytes | None], Publishers],
+) -> Library:
     name = str(request.param)
-    return name, _export(name, tmp_path_factory.mktemp(name), installed)
+    root = tmp_path_factory.mktemp(name)
+    archive = _source(name, root)
+    lock = None
+    if name not in ARCHIVED:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            stream = tar.extractfile("site/publisher.txt")
+            assert stream is not None
+            lock = stream.read()
+    publishers = installed(lock)
+    released = None
+    if publishers.released:
+        released = _export(name, root / "released", archive, publishers.released)
+    candidate = _export(name, root / "candidate", archive, publishers.candidate)
+    report = Path(os.environ.get("FURA_READER_REPORT_DIR", root / "reports")) / name
+    report.mkdir(parents=True, exist_ok=True)
+    provenance = dict(
+        publishers.provenance, library=name, revision=PINS[name], source_sha256=digest(archive)
+    )
+    return Library(name, released, candidate, report, provenance)
+
+
+def test_upgrade(library: Library) -> None:
+    if library.name in ARCHIVED:
+        return
+    assert library.released is not None
+    result: dict[str, Any] = {**library.provenance, "passed": False}
+    try:
+        result["compared"] = compare_exports(library.released, library.candidate)
+        result["passed"] = True
+    finally:
+        (library.report / "exports.json").write_text(json.dumps(result, indent=2))
 
 
 @pytest.mark.parametrize("engine", os.environ.get("FURA_READER_BROWSERS", "chromium").split(","))
-def test_migrated_reader(library: tuple[str, Path], engine: str) -> None:
-    name, public = library
+def test_migrated_reader(library: Library, engine: str) -> None:
     with sync_playwright() as playwright:
         browser = getattr(playwright, engine).launch(timeout=20000)
+        report: dict[str, Any] = {
+            **library.provenance,
+            "engine": engine,
+            "version": browser.version,
+            "views": {},
+            "passed": False,
+        }
         try:
-            _check_site(name, public, browser)
+            if library.released:
+                _check_site(library, library.released, browser, report, baseline=True)
+            _check_site(library, library.candidate, browser, report, baseline=False)
+            report["passed"] = True
         finally:
+            (library.report / f"{engine}.json").write_text(json.dumps(report, indent=2))
             browser.close()
 
 
-def _check_site(name: str, public: Path, browser: Browser) -> None:
+def _check_site(
+    library: Library, public: Path, browser: Browser, report: dict[str, Any], *, baseline: bool
+) -> None:
+    name = library.name
     routes = ["docs/", "docs/get-started/"]
     if name != "zoomies":
         routes.append("api/")
-    page = browser.new_page(reduced_motion="reduce")
+    page = browser.new_page(reduced_motion="reduce", service_workers="block")
     page.set_default_timeout(8000)
     page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
@@ -199,7 +296,8 @@ def _check_site(name: str, public: Path, browser: Browser) -> None:
         for slug in routes:
             response = page.goto(f"https://reader.test/{name}/{slug}")
             assert response and response.ok, slug
-            expect(page.locator('[data-fura-part="article-title"]')).to_be_visible()
+            if not baseline:
+                expect(page.locator('[data-fura-part="article-title"]')).to_be_visible()
             assert page.locator("#main h1:visible").count() == 1, slug
             for width in [1440, 1024, 390, 320] if slug == "docs/" else [1440, 390]:
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 740})
@@ -210,7 +308,22 @@ def _check_site(name: str, public: Path, browser: Browser) -> None:
                         "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))"
                     )
                     try:
-                        _measure(page, width, require_backlinks=slug == "docs/")
+                        key = f"{slug} {width} {scheme}"
+                        view = report["views"].setdefault(key, {})
+                        image = None
+                        if slug == "docs/" and width in (390, 1440):
+                            phase = "released" if baseline else "candidate"
+                            image = (
+                                library.report / f"{report['engine']}-{width}-{scheme}-{phase}.png"
+                            )
+                        _measure(
+                            page,
+                            width,
+                            require_backlinks=slug == "docs/",
+                            baseline=baseline,
+                            view=view,
+                            image=image,
+                        )
                     except AssertionError as exc:
                         raise AssertionError(
                             f"{name}/{slug} at {width}px in system {scheme}: {exc}"

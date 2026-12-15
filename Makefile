@@ -367,6 +367,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_theme_pack.py \
 		tests/test_theme_preset.py \
 		tests/test_reader_contract.py \
+		tests/test_reader_upgrade.py \
 		tests/test_ty_diagnostic_ratchet.py \
 		tests/stewards
 
@@ -506,7 +507,7 @@ ci-pdf-proof:
 
 .PHONY: ci-migrated-readers
 ci-migrated-readers:
-	$(PYTEST) scripts/migrated_readers.py
+	$(UV_RUN) python -m pytest -v --tb=short scripts/migrated_readers.py
 
 ci-release:
 	$(FREE_THREADED) uv build --clear --no-sources

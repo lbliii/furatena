@@ -1,0 +1,110 @@
+"""Offline mutations of the historical reader comparison."""
+
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def upgrade(monkeypatch: pytest.MonkeyPatch) -> Any:
+    monkeypatch.syspath_prepend(str(ROOT))
+    from scripts import reader_upgrade
+
+    return reader_upgrade
+
+
+def test_firefox_covers_every_library_once(monkeypatch, upgrade) -> None:
+    monkeypatch.delenv("FURA_INCLUDE_ARCHIVED_READERS", raising=False)
+    from scripts.migrated_readers import PINS
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/reader-upgrades.yml").read_text())
+    assert "pull_request" in (workflow.get("on") or workflow[True])
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["firefox"]
+    assert "if" not in job and "continue-on-error" not in job
+    assert job["env"]["FURA_READER_BROWSERS"] == "firefox"
+    assert "matrix.shard" in job["env"]["FURA_READER_SHARD"]
+    assert any(step.get("run") == "make ci-migrated-readers" for step in job["steps"])
+    matrix = job["strategy"]["matrix"]["shard"]
+    actual = [name for index in matrix for name in upgrade.shard(tuple(PINS), index)]
+    assert (
+        sorted(actual)
+        == sorted(PINS)
+        == ["chirp", "kida", "milo-cli", "patitas", "pounce", "rosettes", "zoomies"]
+    )
+    with pytest.raises(ValueError):
+        upgrade.shard(tuple(PINS), "0/3")
+
+
+def test_changed_lock_requires_review(tmp_path, upgrade) -> None:
+    wheel = tmp_path / "furatena-0.6.1-py3-none-any.whl"
+    wheel.write_bytes(b"not installed")
+    with pytest.raises(ValueError, match=r"publisher\.txt"):
+        upgrade.install(tmp_path / "envs", b"furatena==9.0.0\n", wheel)
+
+
+@pytest.fixture
+def pair(tmp_path: Path) -> tuple[Path, Path]:
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    page = {"node_id": "guide", "url": "/example/docs/", "title": "Guide"}
+    for name, data in (
+        ("catalog", {"pages": [page], "edges": [{"to": "target"}]}),
+        ("routes", {"routes": ["/example/docs/"]}),
+        ("search", {"entries": [page]}),
+        ("semantic", {"chunks": [page]}),
+    ):
+        (old / f"{name}.json").write_text(json.dumps(data))
+    (old / "index.html").write_text(
+        '<link rel="canonical" href="/example/docs/"><h1 id="intro">Guide</h1>'
+        '<a href="/example/docs/#intro">Read</a>'
+    )
+    (old / "index.md").write_text("# Guide")
+    (old / "index.txt").write_text("Guide")
+    shutil.copytree(old, new)
+    return old, new
+
+
+@pytest.mark.parametrize(
+    ("filename", "removed", "reason"),
+    [
+        ("index.html", ' id="intro"', "fragment"),
+        ("index.html", ' href="/example/docs/"', "canonical"),
+        ("index.html", ' href="/example/docs/#intro"', "link"),
+        ("index.md", "Guide", "downloadable"),
+        ("index.txt", "Guide", "downloadable"),
+        ("routes.json", "/example/docs/", "routes"),
+        ("catalog.json", "example", "membership"),
+        ("catalog.json", "target", "graph edges"),
+        ("search.json", "Guide", "membership"),
+        ("semantic.json", "Guide", "membership"),
+    ],
+)
+def test_upgrade_blocks_loss(pair, upgrade, filename, removed, reason) -> None:
+    old, new = pair
+    upgrade.compare_exports(old, new)
+    path = new / filename
+    path.write_text(path.read_text().replace(removed, ""))
+    with pytest.raises(AssertionError, match=reason):
+        upgrade.compare_exports(old, new)
+
+
+def test_allow_only_reviewed_api_changes(pair, upgrade) -> None:
+    old, new = pair
+    for root in pair:
+        (root / "api").mkdir()
+    (old / "api/demo.md").write_text(
+        "# demo\n\n# `demo`\n\n## `demo.__dir__`\n\nHidden\n\n## `demo.run`\n\ndef run(count: int)"
+    )
+    path = new / "api/demo.md"
+    path.write_text("# demo\n\n## `demo.run`\n\ndef run(key, /, *, count: int)")
+    upgrade.compare_exports(old, new)
+    path.write_text(path.read_text().replace("count: int", "other: str"))
+    with pytest.raises(AssertionError, match=r"api/demo\.md"):
+        upgrade.compare_exports(old, new)

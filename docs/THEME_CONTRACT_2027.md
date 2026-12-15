@@ -2,7 +2,7 @@
 
 **2027 design and acceptance criteria**
 
-The [current implementation](THEMING.md#start-from-the-docs-reader) includes the shared Docs reader, v1 variant files, the first component hooks, a same-release site review and the [pinned consumer checks](CI.md#migrated-readers). Cross-release comparison and multi-release compatibility rehearsals remain design goals. Use the linked implementation guide for supported configuration.
+The [current implementation](THEMING.md#start-from-the-docs-reader) includes the shared Docs reader, v1 variant files, the first component hooks, a same-release site review and the [pinned consumer checks](CI.md#migrated-readers). The Linux Firefox lane compares each active library with its pinned release. Multi-release compatibility and rollback rehearsals remain design goals. Use the linked implementation guide for supported configuration.
 
 A team can recolor the reader in five minutes, publish an original design without forking Docs, and see exactly what an upgrade will change before shipping it. The same installed package must make all three possible.
 
