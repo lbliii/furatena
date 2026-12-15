@@ -31,6 +31,7 @@ command works with the published dependency in a standard installation.
 
 ### Fixed
 
+- Generated setup commands and workflows select free-threaded Python 3.14 explicitly, including when both Python builds are installed.
 - Documentation portals now lay out collection links in a responsive grid. Long breadcrumbs wrap, and dismissible notifications stay visible without moving the page. ([#673](https://github.com/lbliii/furatena/issues/673))
 - New sites use the Docs layout with Vanilla, the only bundled skin. Retired skin settings warn and resolve to Vanilla. The reader keeps its sidebar, search and controls across skin changes, and generated override packs inherit the active document view. Reader tooltips stay clear of the scrolling outline. Code copy buttons report success or failure without moving the code and keep keyboard focus for retry. Full-page navigation keeps Studio responsive when switching content profiles. Theme checks and previews work on a standard installation without developer test packages. Rechecking a theme ignores its generated preview and conformance reports while still detecting source edits. ([#804](https://github.com/lbliii/furatena/issues/804))
 - The Furatena homepage artwork now reaches both edges of the viewport, with the sample report centered below it. ([#807](https://github.com/lbliii/furatena/issues/807))

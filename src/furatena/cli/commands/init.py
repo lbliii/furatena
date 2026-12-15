@@ -116,7 +116,7 @@ colors, fonts and components. To start a separate layout, run
                   - uses: actions/checkout@v4
                   - uses: astral-sh/setup-uv@v8.2.0
                   - run: uv python install 3.14t
-                  - run: uv sync
+                  - run: uv sync --python 3.14t
                   - name: Prove free-threading
                     run: uv run python -c 'import sys; assert not sys._is_gil_enabled()'
                   - run: uv run fura check --content-only --warnings-as-errors
@@ -151,7 +151,7 @@ colors, fonts and components. To start a separate layout, run
 
             ```bash
             uv python install 3.14t
-            uv sync
+            uv sync --python 3.14t
             PYTHON_GIL=0 uv run fura serve
             ```
 
@@ -324,7 +324,7 @@ def _governed_preview_repository_files() -> dict[str, str]:
                     with:
                       python-version: "3.14t"
                       enable-cache: true
-                  - run: uv sync --no-dev
+                  - run: uv sync --no-dev --python 3.14t
                   - run: >-
                       uv run python scripts/preview_report.py
                       --publish

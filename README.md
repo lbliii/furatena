@@ -16,7 +16,9 @@ dependency ranges can evolve independently.
 
 ```sh
 export PYTHON_GIL=0
-python -m pip install --upgrade furatena
+uv venv --python 3.14t
+source .venv/bin/activate
+uv pip install furatena
 fura init manual --name "Release guide"
 cd manual
 printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
@@ -46,7 +48,7 @@ covers one-time upgrades, scheduled pull requests with previews and managed roll
 ## Develop from a checkout
 
 ```sh
-uv sync --locked --group dev
+uv sync --python 3.14t --locked --group dev
 uv run fura serve
 ```
 
