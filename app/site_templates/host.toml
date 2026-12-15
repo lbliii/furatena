@@ -67,6 +67,7 @@
 "head_meta" = "partials/head_meta.html"
 "search_workspace_panel" = "partials/search_workspace_panel.html"
 "search_results" = "partials/search_results.html"
+"docs_stylesheets" = "partials/docs_stylesheets.html"
 "docs_head_assets" = "partials/docs_head_assets.html"
 "search_modal" = "partials/search_modal.html"
 "fura_shell_runtime" = "partials/fura_shell_runtime.html"

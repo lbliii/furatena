@@ -133,7 +133,7 @@ exit codes in both terminal and JSON modes.
 maintained standalone repository profile. Every profile includes an exact
 dependency on the generating Furatena release, CPython `3.14` compatibility, a
 `3.14t`/`PYTHON_GIL=0` GitHub workflow, friendly starter content under the
-packaged `docs` presentation layout with the Lagoon skin by default,
+packaged `docs` presentation layout with the Vanilla skin by default,
 starter-specific `site.home` and `site.navigation`, branding assets, documented
 audience and first edit, and serve-first plus check/freeze/export commands.
 `--skin none` selects the restrained `vanilla` layout instead. The API portal

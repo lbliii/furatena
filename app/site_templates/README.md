@@ -1,4 +1,4 @@
-# Furatena’s Lagoon frontend
+# Furatena’s site templates
 
 Edit the first-party docs layout and product site in `pages/**/*.plume`.
 Shared navigation, search fragments, page actions and the document shell in
@@ -11,8 +11,8 @@ showcase compiles to a Kida partial in
 `specimens/gilded_design.html` for reference. Keep these examples outside
 the application and packaged template roots.
 
-Run `sh app/lagoon/render.sh` after edits. Commit the generated templates with
-the source. Use `sh app/lagoon/render.sh --check` for a read-only comparison or
+Run `sh app/site_templates/render.sh` after edits. Commit the generated templates with
+the source. Use `sh app/site_templates/render.sh --check` for a read-only comparison or
 `make plume-check` to also exercise clean generation and errors in a scratch tree.
 The first run uses uv to fetch the Plume and Kida releases pinned in
 `build.py` for a separate free-threaded Python 3.14 environment.
@@ -36,7 +36,7 @@ The first run uses uv to fetch the Plume and Kida releases pinned in
   declared on hosted pages.
 
 The application, frozen catalog and static exporter use the checked-in
-templates. Lagoon pins the published Plume 0.2.0rc2 compiler in its isolated
+templates. The site pins the published Plume 0.2.0rc2 compiler in its isolated
 build environment. The compiler and the host both use Kida 0.15. Installing
 or serving Furatena does not require the Plume package.
 Custom themes and the separate vanilla layout retain their existing contract.
@@ -65,8 +65,8 @@ Gilded is the default finish for the Furatena homepage and reader. The gold
 overlay and each Valley landscape share a 900 × 300 viewBox. Keep their crop
 and position identical so the rings stay centered on the sun and moon.
 
-For a special release, add `data-lagoon-finish="engraved"` to the relevant
+For a special release, add `data-docs-finish="engraved"` to the relevant
 hero or its page wrapper in the Plume source. This selects the standalone
 contour art for that page in both themes. Leave the shell unchanged so the
 choice ends when the reader navigates away. The skin ships all six SVGs
-and the decorative ribbon under `src/furatena/themes/lagoon/skin`.
+and the decorative ribbon under `app/theme/site/skin`.

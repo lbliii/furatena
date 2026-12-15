@@ -31,8 +31,8 @@ def verify_toolbar(source: Path) -> None:
     render(source)
     render(source, "--check")
     specimens = source / "specimens"
-    header = (specimens / "lagoon_header.html").read_text(encoding="utf-8")
-    modes = (specimens / "lagoon_modes.html").read_text(encoding="utf-8")
+    header = (specimens / "docs_header.html").read_text(encoding="utf-8")
+    modes = (specimens / "docs_modes.html").read_text(encoding="utf-8")
     if "outside-probe" not in header or "inside-probe" not in header:
         raise RuntimeError("Toolbar edits did not reach the full header")
     if "outside-probe" in modes or "inside-probe" not in modes:
@@ -70,7 +70,7 @@ state = "details"
 
 
 def verify(root: Path) -> None:
-    source = root / "app/lagoon"
+    source = root / "app/site_templates"
     shutil.copytree(SOURCE, source, ignore=shutil.ignore_patterns("__pycache__"))
     render(source)
     render(source, "--check")

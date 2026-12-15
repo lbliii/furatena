@@ -37,7 +37,7 @@ uv run fura --help
 uv run fura theme list
 ```
 
-You should see **docs-core** id `furatena` and skin pack `lagoon`.
+You should see **docs-core** id `furatena` and skin pack `vanilla`.
 
 ## Optional bare command
 

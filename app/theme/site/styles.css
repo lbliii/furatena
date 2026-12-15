@@ -12,8 +12,7 @@
 @import url("skin/site.css");
 @import url("skin/explorer.css");
 
-@import url("skin/product.css");
-@import url("skin/stories.css");
+
 @media screen {
   :where(.gilded) #design:not(:target),
   :where(.gilded) .docs-home:has(+ #design:target) {

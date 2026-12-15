@@ -175,6 +175,8 @@ async def test_stable_docs_shell_keyboard_and_navigation(
     monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
     if source == "packaged":
         docs_yaml = _packaged_site(tmp_path)
+        with docs_yaml.open("a") as settings:
+            settings.write("site: {navigation: {documentation: {menu_label: Reference}}}\n")
         first, next_url, title = "/docs/first/", "/docs/next/", "Next article"
         assert not (tmp_path / "templates").exists() and not (tmp_path / "theme").exists()
     else:
@@ -227,7 +229,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 await page.wait_for_function("() => window.searchClosed", timeout=5000)
                 await expect(quick).to_be_focused()
             else:
-                await expect(page.locator(".docs-bar")).to_have_count(0)
+                await expect(page.locator("[data-reader-bar]")).to_have_count(1)
             await page.evaluate("window.initialShell = document.getElementById('main')")
             link = page.locator(f'#page-content a[href="{next_url}"]').first
             # A replacement sidebar is already interactive before its deferred
@@ -442,6 +444,8 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(tmp_path: Path)
 async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None:
     """Navbar, hero, card, page fill, and list stay painted with chirpui.css absent."""
     config = _packaged_site(tmp_path)
+    with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as article:
+        article.write("\n:::{cards}\n:::{card} Read more\nBody\n:::{/card}\n:::{/cards}\n")
     docs = DocsApp.from_paths(
         config,
         repo_root=tmp_path,
@@ -455,12 +459,17 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
-            await expect(page.locator(".fura-navbar")).to_have_css("display", "flex")
+            await expect(page.locator(".docs-site")).to_have_css("display", "flex")
             await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
             await expect(page.get_by_role("searchbox", name="Search documentation")).to_be_visible()
             await expect(page.locator(".fura-navbar-dropdown__trigger")).to_have_count(0)
 
-            # A bare homepage has minimal navigation. The portal uses the full shell.
+            # Exercise the full shell with a site that supplies menu definitions.
+            with config.open("a") as settings:
+                settings.write("site: {navigation: {documentation: {menu_label: Reference}}}\n")
+            configured = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+            await page.unroute("**/*")
+            await page.route("**/*", _serve_docs(configured))
             await page.goto(ORIGIN + "/portal/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
             html = await page.content()
@@ -481,6 +490,8 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await expect(menu).to_be_visible()
             await expect(trigger).to_have_attribute("aria-haspopup", "true")
 
+            await expect(page.locator("[data-reader-workspace] > div > a").first).to_be_visible()
+            await page.goto(ORIGIN + "/docs/first/")
             card = page.locator(".fura-card").first
             await expect(card).to_be_visible()
             await expect(card).to_have_css("border-top-width", "1px")
@@ -494,6 +505,7 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
                 return value;
             }""")
             await expect(card).to_have_css("background-color", surface)
+            await page.goto(ORIGIN + "/portal/")
 
             toggle = page.locator(".chirp-theme-shell__mobile-toggle")
             await expect(toggle).to_be_hidden()
@@ -863,7 +875,7 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                         await quick.click()
                     await expect(page.locator("html")).to_have_attribute("data-theme", theme)
                     if path == "/docs/operations/check-and-lint/":
-                        hero = page.locator(".gilded-field-guide > div")
+                        hero = page.locator(".docs-field-guide > div")
                         layers = await hero.evaluate("el => getComputedStyle(el).backgroundImage")
                         scene = "night" if theme == "dark" else "day"
                         assert f"engraved-{scene}.svg" in layers

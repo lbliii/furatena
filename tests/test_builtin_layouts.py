@@ -577,7 +577,7 @@ def test_docs_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagli
         check_reader(html)
         assert "Field guide" not in html
         identity = (
-            html.split('class="gilded-field-guide"', 1)[1]
+            html.split('class="docs-field-guide"', 1)[1]
             .split("</button>", 1)[1]
             .split("</div>", 1)[0]
         )

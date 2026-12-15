@@ -4,15 +4,15 @@ title = "Furatena"
 @data
 
 @layout
-<header class="lagoon-bar">
-  <a href="/" class="lagoon-brand"><span class="brand-mark" aria-hidden="true"></span>Furatena</a>
-  <button class="nav-search-trigger lagoon-search" type="button" aria-label="Search the catalog">
+<header class="docs-bar">
+  <a href="/" class="docs-brand"><span class="brand-mark" aria-hidden="true"></span>Furatena</a>
+  <button class="nav-search-trigger docs-search" type="button" aria-label="Search the catalog">
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <span>Search</span><kbd class="nav-search-shortcut">⌘K</kbd>
   </button>
 {% block modes %}
-  <div class="lagoon-modes">
-    <button type="button" role="switch" aria-label="Dark mode" aria-checked="false" data-lagoon-switch>
+  <div class="docs-modes">
+    <button type="button" role="switch" aria-label="Dark mode" aria-checked="false" data-fura-theme-switch>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75">
         <path class="night" d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM17 3v5m-2.5-2.5h5"/>
         <path class="day" d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>

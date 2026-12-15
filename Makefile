@@ -216,8 +216,8 @@ release: ci-release
 
 .PHONY: plume-check
 plume-check:
-	sh app/lagoon/render.sh --check
-	$(PYTHON) app/lagoon/verify.py
+	sh app/site_templates/render.sh --check
+	$(PYTHON) app/site_templates/verify.py
 
 ci-fast: format-check hygiene plume-check
 	$(UV_RUN) ruff check src tests app

@@ -68,7 +68,7 @@ The default mount serves `/` and `/docs/…`. Additional mounts get a URL prefix
 | Tier | Config | What it controls |
 |------|--------|------------------|
 | docs-core | `theme.id: furatena` | Bundled `.chirp-theme-*` CSS + icons |
-| skin pack | `theme.use: lagoon` | Tokens, skin overrides, JS |
+| skin pack | `presentation.skin: vanilla` | Tokens, skin and directive styles |
 | app branding | `site:` + `theme/assets/branding/` | Name, favicon, web manifest |
 
 See `docs/THEMING.md` in the repository for theme customization.

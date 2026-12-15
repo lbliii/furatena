@@ -34,3 +34,15 @@ def test_wheel_requires_runtime_json_but_not_generated_caches(
     (corpus / "required.json").write_text("{}", encoding="utf-8")
     with pytest.raises(RuntimeError, match=r"corpus/required\.json"):
         _assert_archive_complete(wheel, _runtime_paths(tmp_path))
+
+
+def test_wheel_rejects_stale_theme_assets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from scripts.check_distributions import _assert_archive_complete
+
+    wheel = tmp_path / "furatena-0.1-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("furatena/__init__.py", "")
+        archive.writestr("furatena/themes/removed/skin.css", "body {}")
+    with pytest.raises(RuntimeError, match="stale runtime files"):
+        _assert_archive_complete(wheel, {"furatena/__init__.py"})

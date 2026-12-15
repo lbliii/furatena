@@ -129,6 +129,16 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert "## Choose your design" in readme
 
 
+def test_init_retired_skin_warns_and_writes_current_config(tmp_path: Path) -> None:
+    site = tmp_path / "migrated"
+    with pytest.warns(UserWarning, match="--skin selects a retired theme"):
+        result = _run_result(["init", str(site), "--skin", "lagoon", "--json"])
+    assert result.ok and result.data["skin"] == "vanilla"
+    yaml = (site / "docs.yaml").read_text()
+    assert "skin: vanilla" in yaml
+    assert "trusted_capabilities" not in yaml
+
+
 def test_init_skin_none_selects_vanilla_layout(tmp_path: Path) -> None:
     app_root = tmp_path / "docs-site"
 
@@ -981,7 +991,7 @@ def test_agent_evals_json_reports_golden_path_categories(tmp_path: Path, capsys)
     )
     assert payload["data"]["known_answer_dataset"] == {
         "id": "furatena-known-answers",
-        "version": "1.1.23",
+        "version": "1.1.24",
         "case_count": 8,
         "corpora": ["furatena-dogfood", "access-boundary-fixture"],
         "query_classes": [

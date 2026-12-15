@@ -56,6 +56,16 @@ def _sdist_paths(path: Path) -> set[str]:
 
 def _assert_archive_complete(path: Path, expected: set[str]) -> None:
     actual = _wheel_paths(path) if path.suffix == ".whl" else _sdist_paths(path)
+    stale = sorted(
+        name
+        for name in actual - expected
+        if Path(name).suffix in RUNTIME_SUFFIXES or Path(name).name == "py.typed"
+    )
+    if stale:
+        formatted = "\n  ".join(stale)
+        raise RuntimeError(
+            f"{path.name} contains stale runtime files. Rebuild from a clean sdist:\n  {formatted}"
+        )
     missing = sorted(expected - actual)
     if missing:
         formatted = "\n  ".join(missing)
@@ -138,7 +148,8 @@ assert not missing, f"installed distribution is missing package data: {{missing}
 scripts = {{entry.name: entry.value for entry in importlib.metadata.entry_points(group="console_scripts")}}
 themes = {{entry.name: entry.value for entry in importlib.metadata.entry_points(group="furatena.themes")}}
 assert scripts.get("fura") == "furatena.cli.main:main"
-assert themes.get("lagoon") == "furatena.themes.lagoon:PACK"
+assert themes == {{"vanilla": "furatena.themes.vanilla:PACK"}}
+assert not (package_file.parent / "themes/lagoon").exists()
 
 from furatena.catalog.directives.manifest import validate_directive_manifest
 from furatena.catalog.paths import BROWSER_ASSETS
@@ -146,7 +157,7 @@ from furatena.catalog.paths import BROWSER_ASSETS
 assert validate_directive_manifest() == ([], [])
 for name in ("docs-enhance.js", "catalog-explorer.js", "fura-static-search.js"):
     assert (BROWSER_ASSETS / "js" / name).is_file(), name
-    assert not (package_file.parent / "themes/lagoon/js" / name).exists(), name
+    assert not (package_file.parent / "themes/vanilla/skin/js" / name).exists(), name
     assert not (package_file.parent / "themes/furatena/assets/js" / name).exists(), name
 for name in ("syntax.css", "docs-directives.css", "reader-directives.css", "reader-tools.css"):
     assert (BROWSER_ASSETS / "css" / name).is_file(), name

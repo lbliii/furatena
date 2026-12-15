@@ -25,8 +25,8 @@ ROOT = SOURCE.parents[1]
 THEMES = (ROOT / "app/theme", ROOT / "src/furatena/themes/docs")
 SPECIAL = {
     # Standalone Plume examples are rendered for review outside the runtime loader.
-    "lagoon_header": SOURCE / "specimens/lagoon_header.html",
-    "lagoon_modes": SOURCE / "specimens/lagoon_modes.html",
+    "docs_header": SOURCE / "specimens/docs_header.html",
+    "docs_modes": SOURCE / "specimens/docs_modes.html",
     "quickstart_outputs": SOURCE / "specimens/quickstart_outputs.html",
     # Retain the old design showcase for review outside the active theme.
     "partials/gilded_design": SOURCE / "specimens/gilded_design.html",
@@ -144,8 +144,8 @@ def compile_pages() -> dict[Path, str]:
         layouts[alias] = '{% extends "' + target + '" %}\n'
 
     toolbar = Page.load(SOURCE / "toolbar.plume")
-    layouts["lagoon_header"] = toolbar.render().rstrip("\n") + "\n"
-    layouts["lagoon_modes"] = toolbar.render_block("modes").rstrip("\n") + "\n"
+    layouts["docs_header"] = toolbar.render().rstrip("\n") + "\n"
+    layouts["docs_modes"] = toolbar.render_block("modes").rstrip("\n") + "\n"
     layouts["quickstart_outputs"] = Page.load(SOURCE / "example.plume").render().rstrip("\n") + "\n"
     # A removed source must not leave its former generated template in service.
     for theme in THEMES:
@@ -224,7 +224,7 @@ def main() -> int:
             continue
         if args.check:
             print(
-                f"{path.relative_to(ROOT)} differs from Plume source. Run sh app/lagoon/render.sh"
+                f"{path.relative_to(ROOT)} differs from Plume source. Run sh app/site_templates/render.sh"
             )
             drift = True
         else:

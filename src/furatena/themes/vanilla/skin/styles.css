@@ -2,3 +2,11 @@
   .fura-root { color-scheme: light dark; }
   .fura-root :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 }
+
+#page-root .fura-error__status { color: var(--accent); }
+#page-root .fura-error__recovery a:first-child {
+  background: var(--kit-button, var(--ink));
+  color: var(--kit-label, var(--bg));
+  padding: .75rem 1.25rem;
+}
+#page-root .fura-error__recovery a:hover { filter: none; text-decoration: underline; }

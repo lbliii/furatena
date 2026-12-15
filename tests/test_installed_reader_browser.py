@@ -85,7 +85,8 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     def run(*cmd: str) -> None:
         subprocess.run(cmd, check=True, cwd=work, env=env)
 
-    run("uv", "build", str(repo), "--wheel", "--out-dir", str(work))
+    # Match the release build, including rebuilding the wheel from the sdist.
+    run("uv", "build", str(repo), "--out-dir", str(work))
     (wheel,) = work.glob("furatena-*.whl")
     cli = (
         "uv",
@@ -133,7 +134,7 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
         if config == independent:
             assert 'class="docs-guide"' in html
             assert "/docs-presentation/site-override/" in html
-            assert "/docs-presentation/site-skin/" in html
+            assert 'data-fura-theme-use="site-skin"' in html
         else:
             assert 'class="docs-guide"' in html
             assert "/docs-presentation/site-override/" not in html

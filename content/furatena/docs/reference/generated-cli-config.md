@@ -373,7 +373,7 @@ Command parser contract.
 | `directory` | no | `.` | — | — | Target app directory (default current directory) |
 | `--name` | no | `Documentation` | — | — | Site name |
 | `--starter` | no | `minimal` | `minimal`, `api-portal`, `multi-mount`, `governed-preview` | — | Maintained repository profile (default: minimal) |
-| `--skin` | no | `lagoon` | `none`, `lagoon` | — | Presentation skin (default: lagoon on the docs layout; none selects vanilla) |
+| `--skin` | no | `vanilla` | `none`, `vanilla` | `_skin_argument` | Presentation skin (default: vanilla on Docs; none selects the standalone vanilla layout) |
 | `--updates` | no | `pinned` | `automatic`, `review`, `pinned` | — | Opt into scheduled GitHub update PRs (default: pinned) |
 | `--force` | no | false | — | — | Overwrite scaffold files |
 | `--json` | no | false | — | — | Emit the standard command result JSON |
@@ -989,7 +989,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42`, `furatena/cli/commands/upgrade.py:29` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2260`, `furatena/cli/commands/serve.py:47` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2257`, `furatena/cli/commands/serve.py:47` |
 | `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:2000`, `furatena/catalog/route_registrars.py:2019`, `furatena/catalog/static_export.py:159`, `furatena/catalog/static_export.py:350`, `furatena/catalog/static_export.py:358` |
 | `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:163`, `furatena/catalog/static_export.py:349`, `furatena/catalog/static_export.py:356`, `furatena/catalog/static_export.py:864`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
@@ -1033,7 +1033,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:326` |
 | `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:299` |
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:343`, `furatena/catalog/signin_provider.py:154` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:735`, `furatena/catalog/static_export.py:353`, `furatena/catalog/static_export.py:362` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:732`, `furatena/catalog/static_export.py:353`, `furatena/catalog/static_export.py:362` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:581` |
 | `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:588` |

@@ -341,7 +341,8 @@ def test_legacy_theme_selection_uses_packaged_docs_with_path_free_record(tmp_pat
 
     assert record["layout"]["id"] == "docs"
     assert record["layout"]["source"] == "packaged"
-    assert record["skin"]["source"] == "compatibility"
+    assert record["skin"]["source"] == "packaged"
+    assert record["skin"]["id"] == "vanilla"
     assert "root" not in json.dumps(record)
     assert record["content_digest"]
 
