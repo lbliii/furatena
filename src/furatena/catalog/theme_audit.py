@@ -203,6 +203,7 @@ def _search(page: Page, root: Path, prefix: str) -> None:
 
 
 def audit(root: Path, prefix: str, start: str = "") -> None:
+    """Exercise the staged site at its deployment prefix, starting at a relative route."""
     from playwright.sync_api import sync_playwright
 
     root = root.resolve()
