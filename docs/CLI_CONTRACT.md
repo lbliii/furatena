@@ -48,6 +48,18 @@ memberships supply `--clear-teams` with set-teams. Register each
 [team edition](RBAC.md#serve-team-editions) with the reader host using
 `--team-snapshot a,b=PATH`. Repeat once per distinct team combination.
 
+## Reader audit records
+
+`fura reader` and `fura reader-account` accept the mutually exclusive
+`--audit-file PATH` and `--audit-stdout` options. Both are off by default.
+With the stream option, reader audit events use JSON Lines on stdout and
+diagnostics go to stderr. See the [reader audit guide](RBAC.md#audit-protected-reader-access)
+for privacy boundaries, decision fields and failure handling.
+
+`fura reader-audit-ref ROOT REFERENCE [--json]` resolves an approved
+document against a local protected manifest. JSON output contains
+`data.url` and `data.document_ref`. Keep this operator output private.
+
 ## Authoring conventions
 
 `fura author profiles --json` is a local source inventory. Its `data`

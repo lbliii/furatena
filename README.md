@@ -40,6 +40,7 @@ and [serve it with native authentication](docs/RBAC.md#serve-a-protected-reader-
 [Individual reader accounts](docs/RBAC.md#manage-individual-reader-accounts) let you
 withdraw one person’s access without interrupting others. Use
 [team editions](docs/RBAC.md#serve-team-editions) to restrict pages by membership.
+[Audit access decisions](docs/RBAC.md#audit-protected-reader-access) with an optional private log.
 Keep private files off public hosts.
 
 ## Match custom fonts in previews and PDFs

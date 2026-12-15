@@ -2492,6 +2492,24 @@
           "nargs": null,
           "required": false,
           "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Append reader decisions to a private JSON Lines file",
+          "label": "--audit-file",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Write reader audit JSON Lines to stdout",
+          "label": "--audit-stdout",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
         }
       ],
       "url": "/docs/reference/generated-cli-config/#fura-reader"
@@ -2567,9 +2585,61 @@
           "nargs": 0,
           "required": false,
           "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Append reader decisions to a private JSON Lines file",
+          "label": "--audit-file",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Write reader audit JSON Lines to stdout",
+          "label": "--audit-stdout",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
         }
       ],
       "url": "/docs/reference/generated-cli-config/#fura-reader-account"
+    },
+    {
+      "command": "fura reader-audit-ref",
+      "description": "Resolve a document reference against a trusted reader manifest",
+      "options": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "Protected edition containing reader-manifest.json",
+          "label": "snapshot_root",
+          "nargs": null,
+          "required": true,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Opaque document reference from a reader audit event",
+          "label": "reference",
+          "nargs": null,
+          "required": true,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Print the structured result",
+          "label": "--json",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "url": "/docs/reference/generated-cli-config/#fura-reader-audit-ref"
     },
     {
       "command": "fura recipes",

@@ -475,3 +475,118 @@ public login assets always use the no-team root. In particular, a bearer
 request carrying a browser cookie never inherits that browser's teams.
 All configured snapshots stay in memory. Rebuild and restart the host
 when source policies or available editions change.
+
+## Audit protected reader access
+
+Auditing is opt-in. Use a private JSON Lines file for a local reader, or
+send structured decisions to a trusted logging service through stdout.
+Do not enable generic HTTP access logging alongside it. Check reverse
+proxies and application servers separately for path, query, body or header
+logging.
+
+```sh
+fura reader protected --accounts-file private/readers.json \
+  --certfile localhost.pem --keyfile localhost-key.pem --port 8443 \
+  --audit-file private/reader-events.jsonl
+```
+
+For the WSGI host, supply an append-only sink. This example assumes direct
+TLS. If using a trusted ingress apply the isolation rules above.
+
+```python
+import os
+import sys
+from furatena.reader import create_app
+from furatena.reader_audit import JsonLinesAuditStream
+
+app = create_app(
+    "protected",
+    origin=os.environ["GUIDE_ORIGIN"],
+    accounts_json=os.environ["READER_ACCOUNTS_JSON"],
+    agent_hash=os.environ["AGENT_HASH"],
+    audit_store=JsonLinesAuditStream(sys.stdout),
+)
+```
+
+Alternatively pass `furatena.catalog.audit_store.JsonLinesAuditStore` with
+a private file path, or `InMemoryAuditStore` for tests. The stream sink
+flushes every line. It cannot confirm storage or retention by a downstream
+collector. The file store appends with mode 0600 and calls fsync. Use
+a dedicated directory under operator control, separate from served files,
+credentials and backups of published content. Restrict access and retention
+as you would for an identified activity history. The file store defaults
+to 90 days when queried or purged. Appending alone does not purge records.
+Schedule offline purge or rotation separately with writers stopped.
+Configure retention and access policies independently for hosted logs.
+
+### Match a decision to a request
+
+Filter JSON records on `event_type == "furatena.reader.audit"`. Each
+audited response carries `X-Furatena-Audit-Id` matching a server-generated
+`event_id`. Successful public health and sign-in asset requests are omitted.
+The ID grants no access. No HTTP endpoint exposes logs or resolves IDs.
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version`, `timestamp` | Schema 1 and Unix seconds at decision time |
+| `event_id`, `correlation_id` | Same generated ID for this decision |
+| `tenant`, `site` | Null in this reader |
+| `actor` | `anonymous`, `shared`, `reader:ID`, `agent` or local `operator` |
+| `action` | `reader.login`, `reader.logout`, `reader.read`, `reader.request` or `reader.account.<operation>` |
+| `target` | Resource class such as `html`, `markdown`, `search`, `session` or `account` |
+| `outcome`, `status`, `reason` | Allow, deny or error, numeric status and a fixed decision code |
+| `method` | HTTP GET, HEAD, POST or OTHER, omitted for account operations |
+| `session_effects` | Optional list of affected actors and causes such as `membership_changed`, `session_expired`, `key_rotated` or `revoked` |
+| `document_ref` | Optional opaque reference for an approved article read |
+| `account_id` | Validated subject of an authorized operator change |
+
+The actor comes from validated credentials. An unknown or invalid identity
+is anonymous. File-backed changes appear as session effects when a request
+observes them, potentially on a different reader's request. Restarting the
+process clears sessions without emitting individual revocation events.
+
+A successful article response identifies an authorized GET or HEAD decision.
+It does not prove the response arrived or the reader viewed the content.
+No article reference is emitted for a denial, unknown route, search or
+catalog request. Aliases share the same reference within a single edition.
+To resolve one, run the following on a trusted operator machine with the
+matching protected edition.
+
+```sh
+fura reader-audit-ref protected-design "$DOCUMENT_REF" --json
+```
+
+The lookup returns the canonical route. Keep its output private. References
+are deterministic namespace UUIDs based on the route and sorted team list.
+They are stable across restarts and content revisions and repeat across
+sites using the same routes and memberships. Someone who can guess those
+inputs can reproduce the reference. Retain the appropriate manifest and
+deployment history to interpret older records. Use non-sensitive account
+IDs. Audit records include those IDs but omit raw URLs, bodies, query text,
+forwarded identities, user agents, IP addresses, keys, digests and cookies.
+
+### Audit account changes and handle failures
+
+Enable auditing separately on every local administration command. For example,
+record the authorization to revoke an account in a dedicated private file.
+
+```sh
+fura reader-account revoke alex --accounts-file private/readers.json \
+  --audit-file private/operator-events.jsonl
+```
+
+Successful validation records `authorized` before publishing a key or
+directory change. Rejected inputs record `invalid_operation` without the
+submitted ID. Filesystem failures can emit a subsequent `write_error`.
+Check the command exit status to confirm the update. Argument parsing and
+invalid sink configuration can fail before an audit sink is available.
+Administrative status values use 200 for authorization, 400 for rejection
+and 503 for a storage error. The local actor label `operator` does not
+identify an OS user. Direct edits to the account file bypass this CLI.
+
+If the configured sink raises an error, protected requests return an
+empty 503 without issuing a cookie, redirect, content or audit ID.
+The host discards any newly issued session. Existing revocations stay in
+effect. Account operations stop if the pre-write decision cannot be
+recorded. Monitor sink failures outside the reader. The health endpoint
+continues to report process liveness during an audit outage.

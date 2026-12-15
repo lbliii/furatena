@@ -22,6 +22,15 @@ from furatena.catalog.access import AccessPolicy, AccessSubject, can_access
 from furatena.catalog.rate_limit import InMemoryRateLimitStore, RateLimitRequest, RateLimitRule
 from furatena.catalog.reader_teams import matches_reader_audience, reader_teams
 from furatena.reader_accounts import AccountDirectory, AccountError, ReaderAccount
+from furatena.reader_audit import (
+    AuditUnavailable,
+    ReaderAuditSink,
+    document_reference,
+    reader_actor,
+    record_decision,
+    resource_type,
+    validate_sink,
+)
 
 _COOKIE = "__Host-guide"
 _LOGIN_ASSETS = frozenset(
@@ -81,7 +90,9 @@ def _check_policy(raw: dict[str, Any], reader: AccessSubject) -> None:
         raise ReaderError("This publication requires a different audience than the reader role.")
 
 
-def _snapshot(root: Path, teams: tuple[str, ...]) -> tuple[dict[str, bytes], set[str]]:
+def _snapshot(
+    root: Path, teams: tuple[str, ...]
+) -> tuple[dict[str, bytes], set[str], dict[str, str]]:
     marker = root / "reader-manifest.json"
     if root.is_symlink() or marker.is_symlink() or not marker.is_file():
         raise ReaderError("Supply a protected export with a regular reader manifest.")
@@ -101,6 +112,7 @@ def _snapshot(root: Path, teams: tuple[str, ...]) -> tuple[dict[str, bytes], set
     directory = root / "www" if themed else root
     if directory.is_symlink():
         raise ReaderError("Reader content must reside in a regular snapshot directory.")
+    references = {}
     routes = set()
     html = set()
     for page in manifest["pages"]:
@@ -123,13 +135,15 @@ def _snapshot(root: Path, teams: tuple[str, ...]) -> tuple[dict[str, bytes], set
         html.add(url + "index.html")
         if not themed:
             html.add(page["fragment"])
-        agent.update(
-            {
-                url + "index.md",
-                url + "index.txt",
-                url.rstrip("/") + ".md" if url != "/" else "/index.md",
-            }
-        )
+        downloads = {
+            url + "index.md",
+            url + "index.txt",
+            url.rstrip("/") + ".md" if url != "/" else "/index.md",
+        }
+        agent.update(downloads)
+        ref = document_reference(url, teams)
+        for alias in downloads | {url, url + "index.html", page["fragment"]}:
+            references[alias] = ref
 
     required = html | agent
     optional = _LOGIN_ASSETS | _THEME_FILES | {"/index.html"} if themed else set()
@@ -173,7 +187,11 @@ def _snapshot(root: Path, teams: tuple[str, ...]) -> tuple[dict[str, bytes], set
             files[url + "index.html"] += _LOGOUT
     for url in routes | {"/"}:
         files[url] = files[url + "index.html"]
-    return files, agent
+    if "/" not in routes and themed:
+        home = [url for url in routes if files[url] == files["/"]]
+        if len(home) == 1:
+            references["/"] = references["/index.html"] = references[home[0]]
+    return files, agent, references
 
 
 class _Sessions:
@@ -188,44 +206,78 @@ class _Sessions:
         self.sessions: dict[str, tuple[float, ReaderAccount]] = {}
         self.lock = Lock()
 
-    def _refresh(self) -> dict[str, ReaderAccount]:
+    def _discard(
+        self, digest: str, reason: str, effects: list[dict[str, str]]
+    ) -> ReaderAccount | None:
+        session = self.sessions.pop(digest, None)
+        if session is None:
+            return None
+        account = session[1]
+        effects.append({"actor": reader_actor(account.id), "reason": reason})
+        return account
+
+    def _refresh(self, effects: list[dict[str, str]]) -> dict[str, ReaderAccount]:
         # Under the session lock, discard revoked or changed credentials across
         # all sessions, even if this request belongs to an unaffected reader.
         try:
             active = self.directory.active()
         except AccountError:
-            self.sessions.clear()
+            for digest in tuple(self.sessions):
+                self._discard(digest, "directory_unavailable", effects)
             raise
         now = time.monotonic()
         for digest, (until, account) in tuple(self.sessions.items()):
-            if until <= now or active.get(account.id) != account:
-                del self.sessions[digest]
+            current = active.get(account.id)
+            if until <= now:
+                reason = "session_expired"
+            elif current == account:
+                continue
+            elif current is None:
+                reason = "revoked" if account.active(time.time()) else "account_expired"
+            elif current.teams != account.teams:
+                reason = "membership_changed"
+            elif current.key_hash != account.key_hash:
+                reason = "key_rotated"
+            else:
+                reason = "account_changed"
+            self._discard(digest, reason, effects)
         return active
 
-    def current(self, digest: str) -> ReaderAccount | None:
+    def current(self, digest: str, effects: list[dict[str, str]]) -> ReaderAccount | None:
         with self.lock:
-            self._refresh()
+            self._refresh(effects)
             session = self.sessions.get(digest)
             return session[1] if session is not None else None
 
-    def login(self, previous: str, supplied: str) -> tuple[str, ReaderAccount] | None:
+    def login(
+        self, previous: str, supplied: str, effects: list[dict[str, str]]
+    ) -> tuple[str, ReaderAccount] | None:
         with self.lock:
             account = next(
-                (a for a in self._refresh().values() if hmac.compare_digest(supplied, a.key_hash)),
+                (
+                    a
+                    for a in self._refresh(effects).values()
+                    if hmac.compare_digest(supplied, a.key_hash)
+                ),
                 None,
             )
             if account is None or account.teams not in self.available:
                 return None
-            self.sessions.pop(previous, None)
+            self._discard(previous, "reauthenticated", effects)
             if len(self.sessions) >= 64:
-                del self.sessions[next(iter(self.sessions))]
+                self._discard(next(iter(self.sessions)), "capacity", effects)
             token = secrets.token_urlsafe(32)
             self.sessions[_digest(token)] = (time.monotonic() + self.seconds, account)
             return token, account
 
-    def logout(self, previous: str) -> None:
+    def logout(self, previous: str, effects: list[dict[str, str]]) -> ReaderAccount | None:
         with self.lock:
-            self.sessions.pop(previous, None)
+            try:
+                self._refresh(effects)
+            except AccountError:
+                # Refresh has already revoked every session.
+                return None
+            return self._discard(previous, "logout", effects)
 
 
 def _cookie_digest(env: dict[str, Any]) -> str:
@@ -280,6 +332,7 @@ def create_app(
     team_snapshots: Mapping[tuple[str, ...], str | Path] | None = None,
     trust_proxy: bool = False,
     session_seconds: int = 28800,
+    audit_store: ReaderAuditSink | None = None,
 ) -> Callable[[dict[str, Any], Any], list[bytes]]:
     """Load a baseline and optional team editions into a single-process WSGI application."""
     if not re.fullmatch(r"https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?", origin):
@@ -300,14 +353,16 @@ def create_app(
     ):
         raise ReaderError("Use a boolean proxy setting and a session lifetime up to one day.")
     try:
-        baseline, agent_routes = _snapshot(Path(snapshot_root), ())
+        validate_sink(audit_store, snapshot_root, accounts_file, *(team_snapshots or {}).values())
+        baseline, agent_routes, baseline_refs = _snapshot(Path(snapshot_root), ())
+        references: dict[tuple[str, ...], dict[str, str]] = {(): baseline_refs}
         editions: dict[tuple[str, ...], dict[str, bytes]] = {(): baseline}
         if team_snapshots is not None:
             for names, source in team_snapshots.items():
                 teams = reader_teams(names)
                 if teams in editions:
                     raise ReaderError("Configure each nonempty set of reader teams exactly once.")
-                editions[teams], _ = _snapshot(Path(source), teams)
+                editions[teams], _, references[teams] = _snapshot(Path(source), teams)
     except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
         raise ReaderError("Rebuild the malformed or unreadable protected reader snapshot.") from exc
     sessions = _Sessions(session_seconds, directory, frozenset(editions))
@@ -323,10 +378,46 @@ def create_app(
         method = env.get("REQUEST_METHOD")
         headers = list(_HEADERS)
         files = baseline
+        actor = "anonymous"
+        effects: list[dict[str, str]] = []
+        issued = ""
+        edition: tuple[str, ...] = ()
+        action = "reader.read"
+        if method == "POST":
+            action = {"/session": "reader.login", "/logout": "reader.logout"}.get(
+                path, "reader.request"
+            )
+        elif method not in {"GET", "HEAD"}:
+            action = "reader.request"
 
         def reply(
-            status: int, body: bytes = b"", mime: str = "text/plain; charset=utf-8"
+            status: int,
+            body: bytes = b"",
+            mime: str = "text/plain; charset=utf-8",
+            *,
+            reason: str = "allowed",
         ) -> list[bytes]:
+            public = status == 200 and (path == "/healthz" or path in _LOGIN_ASSETS)
+            if audit_store is not None and not public:
+                try:
+                    event_id = record_decision(
+                        audit_store,
+                        actor=actor,
+                        action=action,
+                        target=resource_type(path),
+                        method=method,
+                        status=status,
+                        reason=reason,
+                        document_ref=references[edition].get(path),
+                        session_effects=effects,
+                    )
+                except AuditUnavailable:
+                    if issued:
+                        sessions.logout(issued, [])
+                    headers[:] = _HEADERS
+                    status, body, mime = 503, b"", "text/plain; charset=utf-8"
+                else:
+                    headers.append(("X-Furatena-Audit-Id", event_id))
             headers.extend([("Content-Type", mime), ("Content-Length", str(len(body)))])
             start_response(f"{status} {HTTPStatus(status).phrase}", headers)
             return [] if method == "HEAD" else [body]
@@ -335,7 +426,7 @@ def create_app(
             return reply(200, b"ok")
         scheme = env.get("HTTP_X_FORWARDED_PROTO") if trust_proxy else env.get("wsgi.url_scheme")
         if env.get("HTTP_HOST") != origin[8:] or scheme != "https":
-            return reply(403)
+            return reply(403, reason="transport")
         authorization = env.get("HTTP_AUTHORIZATION", "")
         if (method == "POST" and path == "/session") or (
             method in {"GET", "HEAD"} and authorization
@@ -344,24 +435,26 @@ def create_app(
             decision = limits.consume(RateLimitRequest("reader", "shared", rule.name), [rule])
             if not decision.allowed:
                 headers.append(("Retry-After", "60"))
-                return reply(429)
+                return reply(429, reason="rate_limited")
         if method == "POST" and path in {"/session", "/logout"}:
             if authorization or env.get("HTTP_ORIGIN") != origin:
-                return reply(403)
+                return reply(403, reason="origin_or_channel")
             signing_in = path == "/session"
             destination = "/"
             if signing_in:
                 submitted = _form(env)
                 if submitted is None:
-                    return reply(400)
+                    return reply(400, reason="bad_form")
                 supplied, requested = submitted
                 try:
-                    signed_in = sessions.login(_cookie_digest(env), supplied)
+                    signed_in = sessions.login(_cookie_digest(env), supplied, effects)
                 except AccountError:
-                    return reply(503)
+                    return reply(503, reason="directory_unavailable")
                 if signed_in is None:
-                    return reply(401, _login_page(retry, requested), _HTML)
+                    return reply(401, _login_page(retry, requested), _HTML, reason="invalid_login")
                 token, reader = signed_in
+                issued = _digest(token)
+                actor = reader_actor(reader.id)
                 if (
                     requested in editions[reader.teams]
                     and requested.endswith(("/", "/index.html"))
@@ -369,7 +462,9 @@ def create_app(
                 ):
                     destination = requested
             else:
-                sessions.logout(_cookie_digest(env))
+                previous = sessions.logout(_cookie_digest(env), effects)
+                if previous is not None:
+                    actor = reader_actor(previous.id)
                 token = ""
             age = session_seconds if signing_in else 0
             headers.extend(
@@ -383,38 +478,44 @@ def create_app(
             )
             return reply(303)
         if method not in {"GET", "HEAD"}:
-            return reply(405)
+            return reply(405, reason="method")
         if path not in _LOGIN_ASSETS:
             try:
-                account = sessions.current(_cookie_digest(env))
+                account = sessions.current(_cookie_digest(env), effects)
             except AccountError:
-                return reply(503)
+                return reply(503, reason="directory_unavailable")
             if authorization:
                 if not authorization.startswith("Bearer ") or not hmac.compare_digest(
                     _digest(authorization[7:]), agent_hash
                 ):
-                    return reply(401)
+                    return reply(401, reason="invalid_agent")
+                actor = "agent"
                 if path == "/me.json":
-                    return reply(403)
+                    return reply(403, reason="agent_scope")
                 if path not in agent_routes:
                     return reply(
-                        403 if path in files or not path.endswith((".md", ".txt", ".json")) else 404
+                        403
+                        if path in files or not path.endswith((".md", ".txt", ".json"))
+                        else 404,
+                        reason="agent_scope",
                     )
             elif account is None:
                 return (
-                    reply(401, _login_page(login, path), _HTML)
+                    reply(401, _login_page(login, path), _HTML, reason="sign_in_required")
                     if path.endswith(("/", "/index.html"))
-                    else reply(401)
+                    else reply(401, reason="sign_in_required")
                 )
             else:
-                files = editions[account.teams]
+                actor = reader_actor(account.id)
+                edition = account.teams
+                files = editions[edition]
                 if path == "/me.json" and account.id:
                     identity: dict[str, Any] = {"id": account.id}
                     if account.teams:
                         identity["teams"] = account.teams
                     return reply(200, json.dumps(identity).encode(), "application/json")
         if path not in files:
-            return reply(404)
+            return reply(404, reason="not_found")
         mime = (
             _HTML
             if path.endswith(("/", ".html"))
