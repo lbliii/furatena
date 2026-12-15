@@ -530,7 +530,8 @@
         var left = rect.left + (rect.width - size.width) / 2;
         var above = rect.top - size.height - edge;
         var below = rect.bottom + edge;
-        var preferAbove = tool.closest('[data-reader-explore]') || below + size.height + edge > innerHeight;
+        // Prefer the space below the lower row so the last outline link stays legible.
+        var preferAbove = below + size.height + edge > innerHeight;
         hint.style.left = Math.round(Math.max(edge, Math.min(left, right))) + 'px';
         hint.style.top = Math.round(preferAbove && above >= edge ? above : below) + 'px';
       }

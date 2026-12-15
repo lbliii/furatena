@@ -17,7 +17,7 @@
  * - Keeps chrome stable for spatial continuity
  * - Simpler = fewer edge cases and jarring effects
  *
- * AVAILABLE STYLES (set in bengal.toml):
+ * AVAILABLE STYLES (when a site opts in):
  * - crossfade (default): 180ms pure opacity fade
  * - fade-slide: 150ms opacity + 10px vertical slide
  * - slide: 200ms horizontal slide
@@ -129,11 +129,12 @@ main[role="main"],
 
 /* ==============================================
    CROSS-DOCUMENT VIEW TRANSITIONS
-   Enable view transitions for same-origin navigation
+   Let the next document paint immediately. A browser-managed transition
+   can stall the first frame when Studio reloads a form.
    ============================================== */
 
 @view-transition {
-  navigation: auto;
+  navigation: none;
 }
 
 /* ==============================================
@@ -152,14 +153,13 @@ main[role="main"],
 
   /* Instant transitions instead of animated */
   @view-transition {
-    navigation: auto;
+    navigation: none;
   }
 }
 
 /* ==============================================
    TRANSITION STYLE VARIANTS
    Applied via data-transition-style attribute on <html>
-   Set in bengal.toml: document_application.navigation.transition_style
    ============================================== */
 
 /* Fade-slide variant - vertical slide with fade (more dynamic) */

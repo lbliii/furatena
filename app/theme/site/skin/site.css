@@ -1,10 +1,6 @@
 /* Showcase reading surface. Keep the host layout's mobile drawers, article
    semantics and print flow. Reader tools belong to every site using this skin. */
 @media screen {
-  /* Full navigations between the reader and workspace can stall before
-     the first frame during a cross-document transition. Keep swaps local. */
-  @view-transition { navigation: none; }
-
   .fura-root:has(.docs-modes, .docs-bar) {
     --gold: light-dark(#85500e, #f5d38c);
     --filament: light-dark(#99621d, #d5b36c);
@@ -634,10 +630,6 @@
 
 /* The dialog is a sibling of the article shell, including during partial navigation. */
 @media screen {
-  /* Full navigations between the reader and workspace can stall before
-     the first frame during a cross-document transition. Keep swaps local. */
-  @view-transition { navigation: none; }
-
   .fura-root:has(.docs-modes, .docs-bar) {
     --surface:var(--card, var(--paper));
     --reader-backdrop:color-mix(in srgb, var(--bg, var(--paper)) 50%, transparent);
