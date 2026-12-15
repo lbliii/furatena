@@ -988,6 +988,28 @@ def test_cover_code_uses_reader_without_navigation(page: Page, mode: str) -> Non
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_smoke
+def test_edge_reference_waits_only_for_intersecting_images(page: Page) -> None:
+    from furatena.catalog.theme_audit import _edges
+
+    page.set_content("""
+        <style>body {margin:0} img {display:block;width:100%;height:64px}</style>
+        <main id="main"><div id="page-root"><img><img></div></main>
+    """)
+    page.evaluate("""async () => {
+        window.decoded = [];
+        await Promise.all([...document.images].map(async (img, i) => {
+            img.src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>";
+            await img.decode();
+            img.decode = async () => { window.decoded.push(i); };
+        }));
+    }""")
+    _edges(page)
+    assert page.evaluate("window.decoded") == [0]
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
 @pytest.mark.parametrize(("width", "mode"), [(375, "light"), (820, "dark")])
 def test_theme_edges_follow_swapped_app_root(page: Page, width: int, mode: str) -> None:
     """A product cover can replace inset prose without leaking into the next page."""

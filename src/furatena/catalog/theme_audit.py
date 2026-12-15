@@ -31,6 +31,20 @@ def _edges(page: Page) -> None:
     # Compare only the painted top edge, then independently check both insets.
     shell = page.locator("#main")
     region: FloatRect = {"x": 0, "y": 0, "width": page.evaluate("innerWidth"), "height": 32}
+    # WebKit can finish navigation before the hero image is decoded. A late
+    # first paint between the two shots looks exactly like a spurious inset.
+    page.evaluate(
+        """async height => {
+        const images = [...document.images].filter(img => {
+            const box = img.getBoundingClientRect();
+            return box.top < height && box.bottom > 0 && box.width > 0 && img.currentSrc;
+        });
+        if (!images.length) return;
+        await Promise.all(images.map(img => img.decode()));
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }""",
+        region["height"],
+    )
     actual = _pixels(page.screenshot(clip=region, animations="disabled"))
     # Restoring the inline style can start a transition from the reference layout.
     # Measure the real geometry before making any changes, even in reduced motion.
