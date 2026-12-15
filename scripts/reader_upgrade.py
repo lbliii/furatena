@@ -11,27 +11,7 @@ from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
 
-# Reviewed publisher.txt digest -> published version and PyPI wheel digest.
-# Never substitute a checkout (or a newer PyPI version) for a missing release.
-RELEASES = {
-    "915c087b9b9322eeb3a8fcf8f96ae67dd04b17dadfe729ac0cf5d3d87e8f520e": (
-        "0.6.1",
-        "0b608e2ccee194a3b940db0cdd46bb92e6ce941c6ec8907023a8c81b73b2b2c6",
-    ),
-    "69e6ecafbb76e04c4ab4b019d9f274f43712f830a0225ec2e851efe6d9925d3b": (
-        "0.6.2",
-        "5a6f98c0041a4bcf9138ad139886c3c223281cc3ab92bc6108862dfcceb435f7",
-    ),
-    # The Motion sites use Chirp 0.15, the remaining sites use 0.14.1.
-    "7b96cfadd9ddef7e77a79a5ded5840ee83ae7de5ddbcb477516ad9619d9bc19c": (
-        "0.6.3",
-        "f46cdfb64b211f5fb24849141517f38d382c2bdeb0e394dc5e768666f5eed391",
-    ),
-    "bc9fe801119402185bfd3d3114b103003ae816a57aac3c57b2f8eb8eec684251": (
-        "0.6.3",
-        "f46cdfb64b211f5fb24849141517f38d382c2bdeb0e394dc5e768666f5eed391",
-    ),
-}
+from scripts.reader_baselines import Pin
 
 
 def digest(data: bytes) -> str:
@@ -45,7 +25,7 @@ class Publishers:
     provenance: dict[str, str]
 
 
-def install(root: Path, lock: bytes | None, wheel: Path) -> Publishers:
+def install(root: Path, lock: bytes | None, wheel: Path, baseline: Pin | None = None) -> Publishers:
     """Install two independent venvs, swapping only Furatena in the reviewed lock."""
     info = {"candidate": wheel.name, "candidate_sha256": digest(wheel.read_bytes())}
     root.mkdir()
@@ -53,17 +33,19 @@ def install(root: Path, lock: bytes | None, wheel: Path) -> Publishers:
     released = None
     if lock is not None:
         fingerprint = digest(lock)
-        if fingerprint not in RELEASES:
+        if baseline is None or fingerprint != baseline.lock_sha256:
             raise ValueError(f"Unreviewed site/publisher.txt SHA-256 {fingerprint}")
-        version, sha = RELEASES[fingerprint]
+        version, sha = baseline.version, baseline.wheel_sha256
         pin = f"furatena=={version}"
         lines = lock.decode().splitlines()
         lines.remove(pin)
         dependencies.write_text("\n".join(lines) + "\n")
-        baseline = root / "released.txt"
-        baseline.write_text(f"{pin} --hash=sha256:{sha}\n")
+        requirements = root / "released.txt"
+        requirements.write_text(f"{pin} --hash=sha256:{sha}\n")
         info.update(released=version, released_sha256=sha, lock_sha256=fingerprint)
-        released = _venv(root / "released", dependencies, ["--require-hashes", "-r", str(baseline)])
+        released = _venv(
+            root / "released", dependencies, ["--require-hashes", "-r", str(requirements)]
+        )
         subprocess.run(
             [
                 released,
@@ -132,6 +114,8 @@ def _compare_markup(path: Path, before: str, after: str, *, version: str) -> Non
 
 
 def _released_api(text: str, version: str) -> str:
+    if version not in {"0.6.1", "0.6.2", "0.6.3"}:
+        return text
     # Earlier publishers emitted a second code-formatted module title.
     title = text.splitlines()[0].removeprefix("# ")
     text = text.replace("\n# `" + title + "`\n", "", 1)
