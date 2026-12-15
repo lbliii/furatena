@@ -32134,6 +32134,25 @@
       "url": "/api/furatena/cli/commands/reader/"
     },
     {
+      "description": "Local administration of the protected reader account directory.",
+      "name": "furatena.cli.commands.reader_account",
+      "source_path": "src/furatena/cli/commands/reader_account.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "None",
+            "sub": "Any"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.commands.reader_account.configure",
+          "signature": "def configure(sub: Any) -> None",
+          "url": "/api/furatena/cli/commands/reader_account/#furatenaclicommandsreader_accountconfigure"
+        }
+      ],
+      "url": "/api/furatena/cli/commands/reader_account/"
+    },
+    {
       "description": "recipes command parser and execution.",
       "name": "furatena.cli.commands.recipes",
       "source_path": "src/furatena/cli/commands/recipes.py",
@@ -32557,9 +32576,11 @@
         },
         {
           "annotations": {
+            "accounts_file": "str | Path | None",
+            "accounts_json": "str | None",
             "agent_hash": "str",
             "origin": "str",
-            "reader_hash": "str",
+            "reader_hash": "str | None",
             "return": "Callable[[dict[str, Any], Any], list[bytes]]",
             "session_seconds": "int",
             "snapshot_root": "str | Path",
@@ -32568,11 +32589,79 @@
           "description": "Load a trusted protected export and return a single-process WSGI application.",
           "kind": "function",
           "qualified_name": "furatena.reader.create_app",
-          "signature": "def create_app(snapshot_root: str | Path, *, origin: str, reader_hash: str, agent_hash: str, trust_proxy: bool = False, session_seconds: int = 28800) -> Callable[[dict[str, Any], Any], list[bytes]]",
+          "signature": "def create_app(snapshot_root: str | Path, *, origin: str, agent_hash: str, reader_hash: str | None = None, accounts_json: str | None = None, accounts_file: str | Path | None = None, trust_proxy: bool = False, session_seconds: int = 28800) -> Callable[[dict[str, Any], Any], list[bytes]]",
           "url": "/api/furatena/reader/#furatenareadercreate_app"
         }
       ],
       "url": "/api/furatena/reader/"
+    },
+    {
+      "description": "Digest-only account directories and local provisioning for a single reader audience.",
+      "name": "furatena.reader_accounts",
+      "source_path": "src/furatena/reader_accounts.py",
+      "symbols": [
+        {
+          "description": "Invalid reader configuration. Messages never include credentials or input data.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_accounts.AccountError",
+          "url": "/api/furatena/reader_accounts/#furatenareader_accountsaccounterror"
+        },
+        {
+          "annotations": {
+            "enabled": "bool",
+            "expires_at": "str | None",
+            "id": "str",
+            "key_hash": "str"
+          },
+          "description": "A reader credential, with an optional absolute UTC expiration.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_accounts.ReaderAccount",
+          "url": "/api/furatena/reader_accounts/#furatenareader_accountsreaderaccount"
+        },
+        {
+          "annotations": {
+            "now": "float",
+            "return": "bool"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.reader_accounts.ReaderAccount.active",
+          "signature": "def active(self, now: float) -> bool",
+          "url": "/api/furatena/reader_accounts/#furatenareader_accountsreaderaccountactive"
+        },
+        {
+          "description": "Resolve a single credential source, reloading file-backed policies on each request.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_accounts.AccountDirectory",
+          "url": "/api/furatena/reader_accounts/#furatenareader_accountsaccountdirectory"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, ReaderAccount]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.reader_accounts.AccountDirectory.active",
+          "signature": "def active(self) -> dict[str, ReaderAccount]",
+          "url": "/api/furatena/reader_accounts/#furatenareader_accountsaccountdirectoryactive"
+        },
+        {
+          "annotations": {
+            "account_id": "str",
+            "accounts_file": "Path",
+            "action": "str",
+            "expires_at": "str | None",
+            "key_file": "Path | None",
+            "return": "None"
+          },
+          "description": "Atomically add, rotate or revoke a local account. Never return its key.",
+          "kind": "function",
+          "qualified_name": "furatena.reader_accounts.update_account",
+          "signature": "def update_account(action: str, account_id: str, *, accounts_file: Path, key_file: Path | None = None, expires_at: str | None = None) -> None",
+          "url": "/api/furatena/reader_accounts/#furatenareader_accountsupdate_account"
+        }
+      ],
+      "url": "/api/furatena/reader_accounts/"
     },
     {
       "description": "Installable Furatena theme packs (``furatena.themes`` entry points).",
