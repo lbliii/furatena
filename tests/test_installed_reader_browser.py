@@ -318,15 +318,18 @@ def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) ->
         const r = node.getBoundingClientRect();
         return [r.x, r.y, r.width, r.height];
     })"""
+    button.focus()
     initial = block.evaluate(geometry)
-    button.click()
+    page.keyboard.press("Enter")
     page.wait_for_selector(".code-copy-button.copy-failed")
+    assert button.evaluate("el => el === document.activeElement")
     assert button.inner_text() == "Retry"
     assert "Copy failed" in block.get_by_role("status").inner_text()
     assert block.evaluate(geometry) == initial
     page.evaluate("navigator.clipboard.writeText = async text => { window.copied = text }")
-    button.click()
+    page.keyboard.press("Enter")
     page.wait_for_selector(".code-copy-button.copied")
+    assert button.evaluate("el => el === document.activeElement")
     assert button.inner_text() == "Copied"
     assert block.get_by_role("status").inner_text() == "Code copied"
     assert block.evaluate(geometry) == initial
