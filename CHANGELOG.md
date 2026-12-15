@@ -12,8 +12,13 @@ reviewed files in `changelog.d/`.
 
 - Use `fura export --audience reader` to build a separate snapshot for authenticated hosting with consistent access checks across HTML, Markdown, search, catalog and agent files. Conflicting visibility declarations now use the most restrictive role on all surfaces. ([#151](https://github.com/lbliii/furatena/issues/151))
 
+### Changed
+
+- Reference sections now have dedicated API, CLI and Python layouts, and guides can embed a request editor for a public OpenAPI operation. ([#43](https://github.com/lbliii/furatena/issues/43))
+
 ### Fixed
 
+- Editing a request clears the previous result and prevents a late response from replacing the current preview. ([#49](https://github.com/lbliii/furatena/issues/49))
 - Covers can fill the viewport without exposing the shell background. Quick search follows the site palette, reports empty results once, and keeps keyboard focus visible. Site publishers can check screenshots, contrast, search and reader controls before deployment. ([#816](https://github.com/lbliii/furatena/issues/816))
 
 
