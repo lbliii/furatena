@@ -57,6 +57,12 @@ DIRECTIVE_MANIFEST: tuple[DirectiveEntry, ...] = (
         parent=("cards",),
     ),
     DirectiveEntry(
+        names=("api-playground",),
+        template=None,
+        theme_hook="language-api-playground",
+        handler="PlaygroundHandler",
+    ),
+    DirectiveEntry(
         names=("child-cards",),
         template="child_cards",
         theme_hook="chirp-theme-directive-cards--children",

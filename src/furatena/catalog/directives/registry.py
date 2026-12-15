@@ -10,7 +10,12 @@ from furatena.catalog.directives.cards import CardHandler, CardsHandler
 from furatena.catalog.directives.child_cards import ChildCardsHandler
 from furatena.catalog.directives.code_tabs import CodeTabsHandler
 from furatena.catalog.directives.dropdown import DropdownHandler
-from furatena.catalog.directives.embeds import FigureHandler, GistHandler, YouTubeHandler
+from furatena.catalog.directives.embeds import (
+    FigureHandler,
+    GistHandler,
+    PlaygroundHandler,
+    YouTubeHandler,
+)
 from furatena.catalog.directives.glossary import GlossaryHandler
 from furatena.catalog.directives.include import IncludeHandler
 from furatena.catalog.directives.list_table import ListTableHandler
@@ -30,6 +35,7 @@ def create_directive_registry() -> DirectiveRegistry:
     builder.register(GlossaryHandler())
     builder.register(YouTubeHandler())
     builder.register(GistHandler())
+    builder.register(PlaygroundHandler())
     builder.register(FigureHandler())
     builder.register(DropdownHandler())
     builder.register(TabSetHandler())

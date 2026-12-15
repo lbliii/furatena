@@ -132,6 +132,43 @@ A card linking to `./install` on a section index counts once, even when
 that page also links to the guide in prose. If no links point to the page,
 the checker warns and the reader omits the empty list.
 
+## Embed an API request
+
+Use a generated OpenAPI operation ID to add a collapsible request editor to a
+guide. A reader can preview a request, try it if the publisher permits it, or
+open the full API explorer. For example, this snippet pre-fills a public search
+example when the reader chooses **Try API**.
+
+```markdown
+:::{api-playground} searchDocuments
+:query: q=installation
+:::{/api-playground}
+```
+
+For portable Markdown, use a fenced block. The operation and query stay readable
+when a viewer displays the block as code.
+
+````markdown
+```api-playground
+searchDocuments?q=installation
+```
+````
+
+Choose one public operation in the same mount, edition and language. Omit the
+query for a blank example. Use URL-encoded values and only documented query
+names. Keep credentials out of both forms. The publisher controls the gateway
+and permitted operations. Opening an example never executes a request.
+
+### Try a ranked search
+
+Search for `installation` and copy a result’s `node_id`. Use that ID with
+`GET /catalog/retrieve` to fetch one document. Local preview sends nothing.
+When **Try API** is available, choose it and send the request to see real results.
+
+```api-playground
+searchDocuments?q=installation
+```
+
 ## Validation
 
 `fura check` validates directive nesting contracts (tabs inside tabs, step ordering, etc.)

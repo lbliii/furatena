@@ -19,7 +19,7 @@
 {% include "partials/version_fallback_notice.html" %}
 {% include "partials/edition_lifecycle_banner.html" %}
 {% include "partials/docs_mobile_nav.html" %}
-<div class="chirp-theme-docs-layout{{ ' chirp-theme-docs-layout--with-toc' if catalog_with_toc else '' }}{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('doc') }}">
+<div class="chirp-theme-docs-layout{{ ' chirp-theme-docs-layout--with-toc' if catalog_with_toc else '' }}{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('doc') }}"{% if reference_layout is defined and reference_layout %} data-reference-layout="{{ reference_layout }}"{% end %}>
   <div class="chirp-theme-docs-layout__main" id="page-content">
     <div class="chirp-theme-docs-layout__article-slot" data-reader-article>
       {% block catalog_article %}{% end %}
@@ -49,7 +49,9 @@
   {% let reader_prefix = fura_reader() %}
   {% include "partials/reader_sections.html" %}
 {% end %}
+{% if not (reference_layout is defined and reference_layout) %}
 {% block catalog_toc_aside %}{% end %}
+{% end %}
 {% if node is defined and node and fura_reader() %}
   {% let reader_prefix = fura_reader() %}
   {% include "partials/reader_explore.html" %}

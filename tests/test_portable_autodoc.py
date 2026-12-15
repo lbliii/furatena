@@ -314,3 +314,39 @@ def test_openapi_external_spec_never_publishes_local_path(tmp_path: Path) -> Non
     assert operation.meta["api_operation"]["source_spec"] == spec.name
     assert operation.meta["api_try_it"]["boundaries"]["source_spec"] == spec.name
     assert "machine-private" not in json.dumps(operation.meta)
+
+
+def test_public_fields_defaults_and_types_survive_without_browser_code(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    (tmp_path / "src/sample/cache.py").write_text(
+        """raise RuntimeError("autodoc must not import this file")
+
+@dataclass(frozen=True)
+class Options:
+    path: str
+    mode: str | None = None
+    text: str = "<img>|[not a link](wrong)"
+    _private: str = "not-for-readers"
+
+def load(options: Options, *, strict: bool = True) -> list[Options]: ...
+"""
+    )
+    nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site)
+    module = next(n for n in nodes if n.slug == "api/sample/cache")
+    assert "<th>Field</th>" in module.body_html
+    assert "<th>Parameter</th>" in module.body_html
+    assert "<td>str | None</td>" in module.body_html
+    assert "<td>True</td>" in module.body_html
+    assert "<td>required</td>" in module.body_html
+    assert "<strong>Returns</strong> list[Options]" in module.body_html
+    assert "&lt;img&gt;|[not a link](wrong)" in module.body_html
+    assert "<img>" not in module.body_html
+    assert not _Article(module.body_html).links
+    for node in nodes:
+        assert "not-for-readers" not in node.body_md + node.body_html + node.body_text
+        assert "_private" not in node.body_html
+    directory = nodes[0]
+    assert module.toc[-1].anchor in directory.body_html
+    assert "src/sample/cache.py" in module.body_html
+    assert "org/sample/blob/trunk/" in module.body_html
+    assert str(tmp_path) not in module.body_html

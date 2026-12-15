@@ -7,6 +7,7 @@ weight: 35
 lang: en
 type: doc
 category: reference
+reference_layout: cli
 ---
 
 # Generated CLI and configuration reference
@@ -24,672 +25,672 @@ Fura — CLI for Furatena (hypermedia docs catalog)
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--version` | no | `==SUPPRESS==` | — | — | show program's version number and exit |
-| `--app-root` | no | — | — | — | Furatena app root containing docs.yaml (default: cwd, ./app, or packaged dogfood app) |
-| `--config` | no | — | — | — | Path to docs.yaml (default: APP_ROOT/docs.yaml) |
-| `--autodoc-config` | no | — | — | — | Path to autodoc.yaml (default: REPO/config/autodoc.yaml when present) |
+| `--version` | no | — | — | `bool` | show program's version number and exit |
+| `--app-root` | no | — | — | `str` | Furatena app root containing docs.yaml (default: cwd, ./app, or packaged dogfood app) |
+| `--config` | no | — | — | `str` | Path to docs.yaml (default: APP_ROOT/docs.yaml) |
+| `--autodoc-config` | no | — | — | `str` | Path to autodoc.yaml (default: REPO/config/autodoc.yaml when present) |
 
 ### `fura activation`
 
-Command parser contract.
+Measure opt-in new-site and imported-site activation journeys
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
 ### `fura activation mark`
 
-Command parser contract.
+Record an activation milestone
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--session` | yes | — | — | — | Local session JSON path |
-| `--event` | yes | — | `clean-migration`, `first-edit`, `first-publish` | — | — |
+| `--session` | yes | — | — | `str` | Local session JSON path |
+| `--event` | yes | — | `clean-migration`, `first-edit`, `first-publish` | `str` | — |
 | `--automated-seconds` | no | `0.0` | — | `float` | — |
 | `--manual-seconds` | no | `0.0` | — | `float` | — |
-| `--replace` | no | false | — | — | Replace an existing milestone |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--replace` | no | false | — | `bool` | Replace an existing milestone |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura activation report`
 
-Command parser contract.
+Aggregate sanitized activation durations
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--session` | yes | — | — | — | Session JSON path |
-| `--output` | no | — | — | — | Write the sanitized report JSON |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--session` | yes | — | — | `str` | Session JSON path |
+| `--output` | no | — | — | `str` | Write the sanitized report JSON |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura activation start`
 
-Command parser contract.
+Start a local opted-in measurement session
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--journey` | yes | — | `imported-site`, `new-site` | — | — |
-| `--session` | yes | — | — | — | Local session JSON path |
-| `--consent` | no | false | — | — | Explicitly consent to local duration-only measurement |
-| `--replace` | no | false | — | — | Replace an existing session file |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--journey` | yes | — | `imported-site`, `new-site` | `str` | — |
+| `--session` | yes | — | — | `str` | Local session JSON path |
+| `--consent` | no | false | — | `bool` | Explicitly consent to local duration-only measurement |
+| `--replace` | no | false | — | `bool` | Replace an existing session file |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura agent-diff`
 
-Command parser contract.
+Compare versioned agent-output fixtures for semantic compatibility
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `old` | yes | — | — | — | Previous agent contract JSON fixture |
-| `new` | yes | — | — | — | Candidate agent contract JSON fixture |
-| `--decision` | no | — | — | — | Explicit compatibility decision required when breaking changes are present |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `old` | yes | — | — | `str` | Previous agent contract JSON fixture |
+| `new` | yes | — | — | `str` | Candidate agent contract JSON fixture |
+| `--decision` | no | — | — | `str` | Explicit compatibility decision required when breaking changes are present |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura api-diff`
 
-Command parser contract.
+Compare two OpenAPI specs for operation changes
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `old` | yes | — | — | — | Old OpenAPI YAML/JSON spec |
-| `new` | yes | — | — | — | New OpenAPI YAML/JSON spec |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `old` | yes | — | — | `str` | Old OpenAPI YAML/JSON spec |
+| `new` | yes | — | — | `str` | New OpenAPI YAML/JSON spec |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author`
 
-Command parser contract.
+Local author lifecycle operations
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
 ### `fura author archive`
 
-Command parser contract.
+Archive a page
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--source-revision` | no | — | — | — | SHA-256 revision returned by author status/read |
-| `--dry-run` | no | false | — | — | Preview without writing |
-| `--yes` | no | false | — | — | Confirm source mutation |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
+| `--dry-run` | no | false | — | `bool` | Preview without writing |
+| `--yes` | no | false | — | `bool` | Confirm source mutation |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author draft`
 
-Command parser contract.
+Mark a page as draft/private preview
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--source-revision` | no | — | — | — | SHA-256 revision returned by author status/read |
-| `--dry-run` | no | false | — | — | Preview without writing |
-| `--yes` | no | false | — | — | Confirm source mutation |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
+| `--dry-run` | no | false | — | `bool` | Preview without writing |
+| `--yes` | no | false | — | `bool` | Confirm source mutation |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author edit`
 
-Command parser contract.
+Apply an exact-text edit to a source page
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--old-text` | yes | — | — | — | Exact source span to replace |
-| `--new-text` | yes | — | — | — | Replacement source text |
-| `--source-revision` | no | — | — | — | SHA-256 revision returned by author status/read |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--dry-run` | no | false | — | — | Preview without writing |
-| `--yes` | no | false | — | — | Confirm source mutation |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--old-text` | yes | — | — | `str` | Exact source span to replace |
+| `--new-text` | yes | — | — | `str` | Replacement source text |
+| `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--dry-run` | no | false | — | `bool` | Preview without writing |
+| `--yes` | no | false | — | `bool` | Confirm source mutation |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author inspect-public`
 
-Command parser contract.
+Simulate every anonymous public output for an exact source transition
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--operation` | no | `publish` | `publish`, `unpublish`, `archive` | — | Lifecycle transition to project without applying it |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--no-autodoc` | no | false | — | — | Skip Python autodoc while projecting |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--operation` | no | `publish` | `publish`, `unpublish`, `archive` | `str` | Lifecycle transition to project without applying it |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--no-autodoc` | no | false | — | `bool` | Skip Python autodoc while projecting |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author new`
 
-Command parser contract.
+Create a draft page
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `slug` | yes | — | — | — | Page slug under the selected mount, e.g. docs/new-page |
-| `--profile` | no | — | — | — | Generate headings from a content profile |
-| `--title` | no | — | — | — | Page title (default from slug) |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--dry-run` | no | false | — | — | Preview without writing |
-| `--yes` | no | false | — | — | Confirm source mutation |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `slug` | yes | — | — | `str` | Page slug under the selected mount, e.g. docs/new-page |
+| `--profile` | no | — | — | `str` | Generate headings from a content profile |
+| `--title` | no | — | — | `str` | Page title (default from slug) |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--dry-run` | no | false | — | `bool` | Preview without writing |
+| `--yes` | no | false | — | `bool` | Confirm source mutation |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author profiles`
 
-Command parser contract.
+List section conventions and report local coverage
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--json` | no | false | — | — | Emit profiles, headings and findings |
+| `--json` | no | false | — | `bool` | Emit profiles, headings and findings |
 
 ### `fura author publish`
 
-Command parser contract.
+Mark a page as public
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--source-revision` | no | — | — | — | SHA-256 revision returned by author status/read |
-| `--dry-run` | no | false | — | — | Preview without writing |
-| `--yes` | no | false | — | — | Confirm source mutation |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
+| `--dry-run` | no | false | — | `bool` | Preview without writing |
+| `--yes` | no | false | — | `bool` | Confirm source mutation |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author status`
 
-Command parser contract.
+Inspect lifecycle status for a page
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author unpublish`
 
-Command parser contract.
+Move a public page back to draft
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--source-revision` | no | — | — | — | SHA-256 revision returned by author status/read |
-| `--dry-run` | no | false | — | — | Preview without writing |
-| `--yes` | no | false | — | — | Confirm source mutation |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
+| `--dry-run` | no | false | — | `bool` | Preview without writing |
+| `--yes` | no | false | — | `bool` | Confirm source mutation |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author validate`
 
-Command parser contract.
+Validate a source page
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `target` | yes | — | — | — | Source path or page slug |
-| `--mount` | no | — | — | — | Mount id from mounts.yaml |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `target` | yes | — | — | `str` | Source path or page slug |
+| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura check`
 
-Command parser contract.
+Run Chirp contract + content checks
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `app` | no | — | — | — | Optional app import string |
-| `--content-only` | no | false | — | — | — |
-| `--agent` | no | false | — | — | Include agent MCP/resource contract lint |
-| `--agent-only` | no | false | — | — | Run only agent MCP/resource contract lint |
-| `--warnings-as-errors` | no | false | — | — | — |
-| `--deploy` | no | false | — | — | — |
-| `--strict-edition-links` | no | false | — | — | — |
-| `--dcp-file` | no | — | — | — | Validate an exported DCP catalog JSON file; may be repeated |
-| `--dcp-fixtures` | no | false | — | — | Validate bundled DCP compatibility fixture exports |
-| `--report-format` | no | — | `github`, `junit`, `checkstyle`, `markdown` | — | Emit a CI report format instead of human-readable output |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `app` | no | — | — | `str` | Optional app import string |
+| `--content-only` | no | false | — | `bool` | — |
+| `--agent` | no | false | — | `bool` | Include agent MCP/resource contract lint |
+| `--agent-only` | no | false | — | `bool` | Run only agent MCP/resource contract lint |
+| `--warnings-as-errors` | no | false | — | `bool` | — |
+| `--deploy` | no | false | — | `bool` | — |
+| `--strict-edition-links` | no | false | — | `bool` | — |
+| `--dcp-file` | no | — | — | `str` | Validate an exported DCP catalog JSON file; may be repeated |
+| `--dcp-fixtures` | no | false | — | `bool` | Validate bundled DCP compatibility fixture exports |
+| `--report-format` | no | — | `github`, `junit`, `checkstyle`, `markdown` | `str` | Emit a CI report format instead of human-readable output |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura content`
 
-Command parser contract.
+Manage durable adopter content generations
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
 ### `fura content reconcile`
 
-Command parser contract.
+Repair state and optionally refresh on startup
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
 ### `fura content refresh`
 
-Command parser contract.
+Fetch one exact commit and promote content
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--expected-active-commit` | yes | — | — | — | Current 40-character active commit, or 'none' before first activation |
-| `--requested-commit` | yes | — | — | — | Exact reachable Git commit |
-| `--idempotency-key` | yes | — | — | — | — |
+| `--expected-active-commit` | yes | — | — | `str` | Current 40-character active commit, or 'none' before first activation |
+| `--requested-commit` | yes | — | — | `str` | Exact reachable Git commit |
+| `--idempotency-key` | yes | — | — | `str` | — |
 
 ### `fura content rollback`
 
-Command parser contract.
+Select the last-known-good generation
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--reason` | yes | — | — | — | — |
+| `--reason` | yes | — | — | `str` | — |
 
 ### `fura content status`
 
-Command parser contract.
+Report active and last-known-good generations
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
 ### `fura docs-inventory`
 
-Command parser contract.
+Inventory public surfaces and documentation coverage
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--docs-root` | no | — | — | — | Documentation root |
-| `--baseline` | no | — | — | — | Prior JSON inventory for stale detection |
-| `--output` | no | — | — | — | Write the plain inventory JSON to this path |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--docs-root` | no | — | — | `str` | Documentation root |
+| `--baseline` | no | — | — | `str` | Prior JSON inventory for stale detection |
+| `--output` | no | — | — | `str` | Write the plain inventory JSON to this path |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura docs-quality`
 
-Command parser contract.
+Gate orphan, navigation, link, and public-feature coverage
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--docs-root` | no | — | — | — | Documentation root |
-| `--exemptions` | no | — | — | — | Reasoned exemption JSON path |
-| `--inventory-baseline` | no | — | — | — | Prior inventory used to detect stale public-feature coverage |
+| `--docs-root` | no | — | — | `str` | Documentation root |
+| `--exemptions` | no | — | — | `str` | Reasoned exemption JSON path |
+| `--inventory-baseline` | no | — | — | `str` | Prior inventory used to detect stale public-feature coverage |
 | `--freshness-days` | no | `180` | — | `int` | Maximum age of reviewed_at metadata for operations/reference pages |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura docs-reference`
 
-Command parser contract.
+Generate or verify CLI/config reference
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--output` | yes | — | — | — | Generated markdown path |
-| `--check` | no | false | — | — | Fail if the output differs |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--output` | yes | — | — | `str` | Generated markdown path |
+| `--check` | no | false | — | `bool` | Fail if the output differs |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura evals`
 
-Command parser contract.
+Run deterministic agent retrieval and tool-selection evals
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--category` | no | — | — | — | Run one eval category or case id; may be repeated |
-| `--include-private` | no | false | — | — | Exercise include-private author MCP evals |
-| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
+| `--category` | no | — | — | `str` | Run one eval category or case id; may be repeated |
+| `--include-private` | no | false | — | `bool` | Exercise include-private author MCP evals |
+| `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
 | `--workers` | no | — | — | `int` | Parallel index workers |
-| `--retrieval-thresholds` | no | — | — | — | Path to a retrieval threshold policy JSON file |
-| `--approve-retrieval-regression` | no | — | — | — | Explicitly approve threshold regressions with a recorded reason |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--retrieval-thresholds` | no | — | — | `str` | Path to a retrieval threshold policy JSON file |
+| `--approve-retrieval-regression` | no | — | — | `str` | Explicitly approve threshold regressions with a recorded reason |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura export`
 
-Command parser contract.
+Link frozen catalog into static HTML
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--audience` | no | `public` | `public`, `reader` | — | Build public HTML or a protected reader snapshot requiring authenticated hosting |
-| `output` | no | — | — | — | Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public) |
-| `--frozen` | no | — | — | — | Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen) |
-| `--base-path` | no | — | — | — | Public path prefix (defaults to the base URL path) |
-| `--base-url` | no | — | — | — | Public site URL or origin (defaults to FURA_BASE_URL or local preview) |
-| `--release-feed` | no | false | — | — | Publish rss.xml for dated public release notes |
-| `--no-index-txt` | no | false | — | — | — |
-| `--incremental` | no | false | — | — | — |
-| `--fresh` | no | false | — | — | Run freeze before export |
-| `--allow-lifecycle-errors` | no | false | — | — | Export even when lifecycle safety checks find draft/private leaks |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--audience` | no | `public` | `public`, `reader` | `str` | Build public HTML or a protected reader snapshot requiring authenticated hosting |
+| `output` | no | — | — | `str` | Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public) |
+| `--frozen` | no | — | — | `str` | Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen) |
+| `--base-path` | no | — | — | `str` | Public path prefix (defaults to the base URL path) |
+| `--base-url` | no | — | — | `str` | Public site URL or origin (defaults to FURA_BASE_URL or local preview) |
+| `--release-feed` | no | false | — | `bool` | Publish rss.xml for dated public release notes |
+| `--no-index-txt` | no | false | — | `bool` | — |
+| `--incremental` | no | false | — | `bool` | — |
+| `--fresh` | no | false | — | `bool` | Run freeze before export |
+| `--allow-lifecycle-errors` | no | false | — | `bool` | Export even when lifecycle safety checks find draft/private leaks |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura freeze`
 
-Command parser contract.
+Export catalog JSON + HTML fragments
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--full` | no | false | — | — | Force full rebuild |
+| `--full` | no | false | — | `bool` | Force full rebuild |
 | `--workers` | no | — | — | `int` | Parallel workers |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
-| `output` | no | — | — | — | Output directory (default FURA_OUTPUT_ROOT/frozen or APP_ROOT/frozen) |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
+| `output` | no | — | — | `str` | Output directory (default FURA_OUTPUT_ROOT/frozen or APP_ROOT/frozen) |
 
 ### `fura impact`
 
-Command parser contract.
+Report stale content impact for agents and CI
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--slug` | no | — | — | — | Optional slug used to scope stale-impact entries |
-| `--frozen` | no | — | — | — | Frozen catalog directory (default app/frozen) |
-| `--include-private` | no | false | — | — | Include private graph context |
-| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--slug` | no | — | — | `str` | Optional slug used to scope stale-impact entries |
+| `--frozen` | no | — | — | `str` | Frozen catalog directory (default app/frozen) |
+| `--include-private` | no | false | — | `bool` | Include private graph context |
+| `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura init`
 
-Command parser contract.
+Scaffold a standalone Furatena app
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `.` | — | — | Target app directory (default current directory) |
-| `--name` | no | `Documentation` | — | — | Site name |
-| `--starter` | no | `minimal` | `minimal`, `api-portal`, `multi-mount`, `governed-preview` | — | Maintained repository profile (default: minimal) |
-| `--skin` | no | `vanilla` | `none`, `vanilla` | `_skin_argument` | Presentation skin (default: vanilla on Docs; none selects the standalone vanilla layout) |
-| `--updates` | no | `pinned` | `automatic`, `review`, `pinned` | — | Opt into scheduled GitHub update PRs (default: pinned) |
-| `--force` | no | false | — | — | Overwrite scaffold files |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `directory` | no | `.` | — | `str` | Target app directory (default current directory) |
+| `--name` | no | `Documentation` | — | `str` | Site name |
+| `--starter` | no | `minimal` | `minimal`, `api-portal`, `multi-mount`, `governed-preview` | `str` | Maintained repository profile (default: minimal) |
+| `--skin` | no | `vanilla` | `none`, `vanilla` | `str` | Presentation skin (default: vanilla on Docs; none selects the standalone vanilla layout) |
+| `--updates` | no | `pinned` | `automatic`, `review`, `pinned` | `str` | Opt into scheduled GitHub update PRs (default: pinned) |
+| `--force` | no | false | — | `bool` | Overwrite scaffold files |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura mcp`
 
-Command parser contract.
+Run a local MCP server over stdio
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--author` | no | false | — | — | Serve live source catalog data |
-| `--preview` | no | false | — | — | Serve frozen catalog data |
-| `--hybrid` | no | false | — | — | Serve frozen baseline with live overlay |
-| `--frozen-dir` | no | — | — | — | Frozen catalog directory (default app/frozen) |
-| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
-| `--base-url` | no | — | — | — | Public origin for absolute search URLs |
+| `--author` | no | false | — | `bool` | Serve live source catalog data |
+| `--preview` | no | false | — | `bool` | Serve frozen catalog data |
+| `--hybrid` | no | false | — | `bool` | Serve frozen baseline with live overlay |
+| `--frozen-dir` | no | — | — | `str` | Frozen catalog directory (default app/frozen) |
+| `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
+| `--base-url` | no | — | — | `str` | Public origin for absolute search URLs |
 | `--workers` | no | — | — | `int` | Parallel index workers |
-| `--include-private` | no | false | — | — | In author mode, expose draft/private nodes through MCP resources and tools |
-| `--standards` | no | false | — | — | Expose approved local guidance or a credentialed remote read tool without granting private catalog access |
-| `--remote` | no | false | — | — | Apply remote MCP auth, audit, and safety policy |
-| `--actor` | no | — | — | — | Actor id recorded in MCP audit events |
-| `--role` | no | — | `anonymous`, `reader`, `contributor`, `publisher`, `admin` | — | Trusted MCP session role; may be repeated (remote defaults to anonymous) |
-| `--team` | no | — | — | — | Trusted MCP session team; may be repeated |
-| `--tenant` | no | — | — | — | Tenant id recorded in MCP audit events |
-| `--workspace` | no | — | — | — | Trusted workspace for remote standards access |
-| `--site` | no | — | — | — | Site id recorded in MCP audit events |
-| `--audit-store` | no | — | — | — | Persist sanitized MCP audit events to this JSONL path |
+| `--include-private` | no | false | — | `bool` | In author mode, expose draft/private nodes through MCP resources and tools |
+| `--standards` | no | false | — | `bool` | Expose approved local guidance or a credentialed remote read tool without granting private catalog access |
+| `--remote` | no | false | — | `bool` | Apply remote MCP auth, audit, and safety policy |
+| `--actor` | no | — | — | `str` | Actor id recorded in MCP audit events |
+| `--role` | no | — | `anonymous`, `reader`, `contributor`, `publisher`, `admin` | `str` | Trusted MCP session role; may be repeated (remote defaults to anonymous) |
+| `--team` | no | — | — | `str` | Trusted MCP session team; may be repeated |
+| `--tenant` | no | — | — | `str` | Tenant id recorded in MCP audit events |
+| `--workspace` | no | — | — | `str` | Trusted workspace for remote standards access |
+| `--site` | no | — | — | `str` | Site id recorded in MCP audit events |
+| `--audit-store` | no | — | — | `str` | Persist sanitized MCP audit events to this JSONL path |
 | `--audit-retention-days` | no | `90` | — | `int` | Retain MCP audit events for this many days (default 90) |
-| `--privileged-token` | no | — | — | — | Token required by remote MCP clients before sensitive authoring tools can run |
+| `--privileged-token` | no | — | — | `str` | Token required by remote MCP clients before sensitive authoring tools can run |
 | `--rate-limit` | no | `120` | — | `int` | Maximum MCP tool calls per actor per minute |
 | `--tenant-rate-limit` | no | `600` | — | `int` | Maximum MCP tool calls per tenant per minute across actors |
 | `--rate-limit-burst` | no | `20` | — | `int` | Maximum MCP tool calls per actor in a one-second burst |
 | `--sensitive-rate-limit` | no | `30` | — | `int` | Maximum sensitive MCP tool calls per actor per minute |
-| `--rate-limit-store` | no | — | — | — | Share restart-safe MCP rate limits through this SQLite path |
-| `--rate-limit-fallback` | no | `deny` | `deny`, `memory` | — | Behavior when a configured shared rate-limit store is unavailable |
+| `--rate-limit-store` | no | — | — | `str` | Share restart-safe MCP rate limits through this SQLite path |
+| `--rate-limit-fallback` | no | `deny` | `deny`, `memory` | `str` | Behavior when a configured shared rate-limit store is unavailable |
 | `--timeout` | no | `15.0` | — | `float` | Declared MCP tool timeout in seconds for audit and client policy metadata |
 | `--max-output-chars` | no | `200000` | — | `int` | Maximum serialized characters returned by one MCP tool before truncation |
-| `--describe` | no | false | — | — | Describe MCP resources/tools and exit |
-| `--json` | no | false | — | — | With --describe, emit the standard command result JSON |
+| `--describe` | no | false | — | `bool` | Describe MCP resources/tools and exit |
+| `--json` | no | false | — | `bool` | With --describe, emit the standard command result JSON |
 
 ### `fura migrate`
 
-Command parser contract.
+Lower MDX JSX to Patitas directives
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `paths` | no | — | — | — | Optional .mdx files |
-| `--report` | no | false | — | — | Report migration readiness risks without writing files |
-| `--apply-safe` | no | false | — | — | Create reversible canonical siblings only for conflict-free MDX conversions |
-| `--dry-run` | no | false | — | — | — |
-| `--keep-mdx` | no | false | — | — | — |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `paths` | no | — | — | `str` | Optional .mdx files |
+| `--report` | no | false | — | `bool` | Report migration readiness risks without writing files |
+| `--apply-safe` | no | false | — | `bool` | Create reversible canonical siblings only for conflict-free MDX conversions |
+| `--dry-run` | no | false | — | `bool` | — |
+| `--keep-mdx` | no | false | — | `bool` | — |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura pdf`
 
-Command parser contract.
+Export catalog pages to PDF artifacts
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--page` | no | — | — | — | Page URL or slug to export |
-| `--collection` | no | — | — | — | Collection, section, or mount to export |
-| `output` | no | — | — | — | Output directory (default app/public/pdf) |
-| `--base-url` | no | — | — | — | Public origin for channel manifest URLs |
-| `--paper` | no | `letter` | `letter`, `a4` | — | Physical PDF page size (default letter) |
-| `--grayscale` | no | false | — | — | Render a grayscale publication profile |
-| `--frozen` | no | — | — | — | Frozen catalog directory to use for deterministic PDF generation |
-| `--live` | no | false | — | — | Build PDFs directly from current source content |
-| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
-| `--no-channels` | no | false | — | — | Do not refresh channels.json with generated PDF artifacts |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--page` | no | — | — | `str` | Page URL or slug to export |
+| `--collection` | no | — | — | `str` | Collection, section, or mount to export |
+| `output` | no | — | — | `str` | Output directory (default app/public/pdf) |
+| `--base-url` | no | — | — | `str` | Public origin for channel manifest URLs |
+| `--paper` | no | `letter` | `letter`, `a4` | `str` | Physical PDF page size (default letter) |
+| `--grayscale` | no | false | — | `bool` | Render a grayscale publication profile |
+| `--frozen` | no | — | — | `str` | Frozen catalog directory to use for deterministic PDF generation |
+| `--live` | no | false | — | `bool` | Build PDFs directly from current source content |
+| `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
+| `--no-channels` | no | false | — | `bool` | Do not refresh channels.json with generated PDF artifacts |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura pmd`
 
-Command parser contract.
+Export public pages as Portable Markdown (experimental)
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--page` | no | — | — | — | Public page URL or slug |
-| `--collection` | no | — | — | — | Public collection, section or mount |
+| `--page` | no | — | — | `str` | Public page URL or slug |
+| `--collection` | no | — | — | `str` | Public collection, section or mount |
 | `output` | no | — | — | `Path` | New directory (default app/public/pmd) |
-| `--base-url` | no | — | — | — | Public site URL for resolving links |
+| `--base-url` | no | — | — | `str` | Public site URL for resolving links |
 | `--font` | no | — | — | `Path` | Embed a TrueType font for PMD viewers |
-| `--strict` | no | false | — | — | Write nothing on conversion warnings |
+| `--strict` | no | false | — | `bool` | Write nothing on conversion warnings |
 | `--frozen` | no | — | — | `Path` | Use a frozen catalog instead of current sources |
-| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura promotion`
 
-Command parser contract.
+Read current artifact, immutable history, and promotion operation status
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
 ### `fura promotion current`
 
-Command parser contract.
+Read one environment's current artifact
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--environment` | yes | — | `preview`, `staging`, `production` | — | — |
-| `--state-root` | yes | — | — | — | Private durable publication-promotion state directory |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--environment` | yes | — | `preview`, `staging`, `production` | `str` | — |
+| `--state-root` | yes | — | — | `str` | Private durable publication-promotion state directory |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura promotion history`
 
-Command parser contract.
+Read immutable promotion history
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--environment` | yes | — | `preview`, `staging`, `production` | — | — |
-| `--state-root` | yes | — | — | — | Private durable publication-promotion state directory |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--environment` | yes | — | `preview`, `staging`, `production` | `str` | — |
+| `--state-root` | yes | — | — | `str` | Private durable publication-promotion state directory |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura promotion status`
 
-Command parser contract.
+Read one promotion operation receipt
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--operation-id` | yes | — | — | — | — |
-| `--state-root` | yes | — | — | — | Private durable publication-promotion state directory |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--operation-id` | yes | — | — | `str` | — |
+| `--state-root` | yes | — | — | `str` | Private durable publication-promotion state directory |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura publish-shard`
 
-Command parser contract.
+Freeze and publish one public federation shard
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--mount` | yes | — | — | — | Public mount id |
-| `--edition` | yes | — | — | — | Frozen release edition id |
-| `--public-base-url` | yes | — | — | — | Public HTTPS prefix immediately above the sha256 object-set directory |
-| `--repository-url` | no | — | — | — | Optional assertion against the repository URL recorded by the freeze |
-| `--verification` | yes | — | — | — | JSON containing signature and attestation references for the shard fingerprint |
-| `--s3-endpoint` | yes | — | — | — | S3-compatible HTTPS endpoint |
-| `--s3-bucket` | yes | — | — | — | S3 bucket |
-| `--s3-prefix` | no | `shards` | — | — | Object key prefix |
-| `--s3-region` | no | `us-east-1` | — | — | SigV4 region |
-| `--frozen-dir` | no | — | — | — | Freeze output directory |
-| `--full` | no | false | — | — | Force a full freeze |
+| `--mount` | yes | — | — | `str` | Public mount id |
+| `--edition` | yes | — | — | `str` | Frozen release edition id |
+| `--public-base-url` | yes | — | — | `str` | Public HTTPS prefix immediately above the sha256 object-set directory |
+| `--repository-url` | no | — | — | `str` | Optional assertion against the repository URL recorded by the freeze |
+| `--verification` | yes | — | — | `str` | JSON containing signature and attestation references for the shard fingerprint |
+| `--s3-endpoint` | yes | — | — | `str` | S3-compatible HTTPS endpoint |
+| `--s3-bucket` | yes | — | — | `str` | S3 bucket |
+| `--s3-prefix` | no | `shards` | — | `str` | Object key prefix |
+| `--s3-region` | no | `AWS_REGION or us-east-1` | — | `str` | SigV4 region |
+| `--frozen-dir` | no | — | — | `str` | Freeze output directory |
+| `--full` | no | false | — | `bool` | Force a full freeze |
 | `--workers` | no | — | — | `int` | Parallel freeze workers |
-| `--lifecycle-status` | no | `legacy` | `legacy`, `deprecated`, `preview`, `eol` | — | Immutable release lifecycle status |
-| `--release-date` | no | — | — | — | ISO release date |
-| `--end-of-life` | no | — | — | — | ISO end-of-life date |
+| `--lifecycle-status` | no | `legacy` | `legacy`, `deprecated`, `preview`, `eol` | `str` | Immutable release lifecycle status |
+| `--release-date` | no | — | — | `str` | ISO release date |
+| `--end-of-life` | no | — | — | `str` | ISO end-of-life date |
 | `--retention-days` | no | `365` | — | `int` | Minimum retention |
-| `--pinned-by` | no | `hub:public-docs` | — | — | Retention pin |
-| `--hub-entry-output` | no | — | — | — | Write exact hub shards[key] JSON |
-| `--json` | no | false | — | — | Emit standard command result JSON |
+| `--pinned-by` | no | `hub:public-docs` | — | `str` | Retention pin |
+| `--hub-entry-output` | no | — | — | `str` | Write exact hub shards[key] JSON |
+| `--json` | no | false | — | `bool` | Emit standard command result JSON |
 
 ### `fura query`
 
-Command parser contract.
+Query catalog content IR
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--directive` | no | — | — | — | — |
-| `--heading` | no | — | — | — | — |
-| `--mount` | no | — | — | — | — |
-| `--edition` | no | — | — | — | — |
-| `--tag` | no | — | — | — | — |
-| `--url-prefix` | no | — | — | — | — |
-| `--json` | no | false | — | — | — |
-| `--no-autodoc` | no | false | — | — | — |
+| `--directive` | no | — | — | `str` | — |
+| `--heading` | no | — | — | `str` | — |
+| `--mount` | no | — | — | `str` | — |
+| `--edition` | no | — | — | `str` | — |
+| `--tag` | no | — | — | `str` | — |
+| `--url-prefix` | no | — | — | `str` | — |
+| `--json` | no | false | — | `bool` | — |
+| `--no-autodoc` | no | false | — | `bool` | — |
 
 ### `fura recipes`
 
-Command parser contract.
+Show stable agent workflow recipes
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `recipe` | no | — | — | — | Optional recipe id, e.g. init, inspect, validate, query, publish, repair, source-sync |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `recipe` | no | — | — | `str` | Optional recipe id, e.g. init, inspect, validate, query, publish, repair, source-sync |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura scorecard`
 
-Command parser contract.
+Evaluate the versioned beta adoption-readiness gates
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--input` | yes | — | — | — | Versioned evidence manifest JSON |
-| `--output` | no | — | — | — | Write the scorecard report JSON |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--input` | yes | — | — | `str` | Versioned evidence manifest JSON |
+| `--output` | no | — | — | `str` | Write the scorecard report JSON |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura serve`
 
-Command parser contract.
+Run the Furatena app
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--host` | no | — | — | — | Bind host (default 127.0.0.1) |
+| `--host` | no | — | — | `str` | Bind host (default 127.0.0.1) |
 | `--port` | no | — | — | `int` | Bind port (default 8001) |
-| `--author` | no | false | — | — | Live index from source |
-| `--preview` | no | false | — | — | Frozen catalog only |
-| `--hybrid` | no | false | — | — | Frozen baseline + live overlay |
-| `--frozen` | no | false | — | — | Alias for --preview |
-| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
-| `--channel` | no | — | — | — | Version channel (FURA_CHANNEL) |
-| `--base-url` | no | — | — | — | Public origin (FURA_BASE_URL) |
+| `--author` | no | false | — | `bool` | Live index from source |
+| `--preview` | no | false | — | `bool` | Frozen catalog only |
+| `--hybrid` | no | false | — | `bool` | Frozen baseline + live overlay |
+| `--frozen` | no | false | — | `bool` | Alias for --preview |
+| `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
+| `--channel` | no | — | — | `str` | Version channel (FURA_CHANNEL) |
+| `--base-url` | no | — | — | `str` | Public origin (FURA_BASE_URL) |
 | `--workers` | no | — | — | `int` | Parallel index workers |
-| `--json` | no | false | — | — | Emit preflight as standard command result JSON |
+| `--json` | no | false | — | `bool` | Emit preflight as standard command result JSON |
 
 ### `fura stop`
 
-Command parser contract.
+Stop a stray Furatena dev server for this workspace
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--host` | no | — | — | — | Bind host (default 127.0.0.1) |
+| `--host` | no | — | — | `str` | Bind host (default 127.0.0.1) |
 | `--port` | no | — | — | `int` | Bind port (default 8001) |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme`
 
-Command parser contract.
+List installable theme packs
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
 ### `fura theme check`
 
-Command parser contract.
+Validate a presentation pack and its owned surfaces
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `.` | — | — | Pack directory relative to the app root |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `directory` | no | `.` | — | `str` | Pack directory relative to the app root |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme conformance`
 
-Command parser contract.
+Exercise cross-surface presentation contracts
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `.` | — | — | Pack directory relative to the app root |
-| `--output` | no | `.fura-conformance` | — | — | Generated report directory (default: PACK/.fura-conformance) |
-| `--check` | no | false | — | — | Fail without writing if the report drifted |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `directory` | no | `.` | — | `str` | Pack directory relative to the app root |
+| `--output` | no | `.fura-conformance` | — | `str` | Generated report directory (default: PACK/.fura-conformance) |
+| `--check` | no | false | — | `bool` | Fail without writing if the report drifted |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme diff`
 
-Command parser contract.
+Diff a local override against upstream
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `path` | yes | — | — | — | Logical path, e.g. views/doc.html |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `path` | yes | — | — | `str` | Logical path, e.g. views/doc.html |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme eject`
 
-Command parser contract.
+Copy a resolved theme file into local overrides
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `path` | no | — | — | — | Logical path, e.g. views/doc.html |
-| `--all` | no | false | — | — | Eject every inspectable template/asset |
-| `--force` | no | false | — | — | Overwrite existing local files |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `path` | no | — | — | `str` | Logical path, e.g. views/doc.html |
+| `--all` | no | false | — | `bool` | Eject every inspectable template/asset |
+| `--force` | no | false | — | `bool` | Overwrite existing local files |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme init`
 
-Command parser contract.
+Scaffold a project skin pack directory
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `theme-skin` | — | — | Output directory relative to the app root (default: theme-skin) |
-| `--force` | no | false | — | — | Overwrite existing scaffold files |
-| `--type` | no | `skin` | `layout`, `skin`, `override` | — | Presentation pack type (default: skin) |
-| `--id` | no | — | — | — | Manifest identity (default: normalized directory name) |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `directory` | no | `theme-skin` | — | `str` | Output directory relative to the app root (default: theme-skin) |
+| `--force` | no | false | — | `bool` | Overwrite existing scaffold files |
+| `--type` | no | `skin` | `layout`, `skin`, `override` | `str` | Presentation pack type (default: skin) |
+| `--id` | no | — | — | `str` | Manifest identity (default: normalized directory name) |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme inspect`
 
-Command parser contract.
+Show resolved theme templates/assets
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `path` | no | — | — | — | Logical path, e.g. views/doc.html |
-| `--verbose` | no | false | — | — | Show full resolution chain |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `path` | no | — | — | `str` | Logical path, e.g. views/doc.html |
+| `--verbose` | no | false | — | `bool` | Show full resolution chain |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme list`
 
-Command parser contract.
+Show furatena.themes entry points
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme preview`
 
-Command parser contract.
+Render deterministic presentation reference fixtures
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `.` | — | — | Pack directory relative to the app root |
-| `--output` | no | `.fura-preview` | — | — | Generated output directory (default: PACK/.fura-preview) |
-| `--check` | no | false | — | — | Fail without writing if generated output drifted |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `directory` | no | `.` | — | `str` | Pack directory relative to the app root |
+| `--output` | no | `.fura-preview` | — | `str` | Generated output directory (default: PACK/.fura-preview) |
+| `--check` | no | false | — | `bool` | Fail without writing if generated output drifted |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura upgrade`
 
-Command parser contract.
+Check for Furatena releases, opt in to updates or rebuild a site
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--enable` | no | — | `automatic`, `review`, `pinned` | — | Set an update policy and install the GitHub workflow unless pinned or local |
-| `--disable` | no | — | — | — | Pause scheduled updates at the current version |
-| `--apply` | no | false | — | — | Validate, update the project pin and lock, and rebuild |
-| `--scheduled` | no | false | — | — | Apply only automatic local patches, respecting site policy |
-| `--prepare-pr` | no | false | — | — | Build a candidate in a disposable GitHub checkout under the site's policy |
-| `--local` | no | false | — | — | Save preferences for a local scheduler without installing a GitHub workflow |
-| `--to` | no | — | — | — | Select an exact newer release, required for custom themes or possible breaking changes |
+| `--enable` | no | — | `automatic`, `review`, `pinned` | `str` | Set an update policy and install the GitHub workflow unless pinned or local |
+| `--disable` | no | — | — | `bool` | Pause scheduled updates at the current version |
+| `--apply` | no | false | — | `bool` | Validate, update the project pin and lock, and rebuild |
+| `--scheduled` | no | false | — | `bool` | Apply only automatic local patches, respecting site policy |
+| `--prepare-pr` | no | false | — | `bool` | Build a candidate in a disposable GitHub checkout under the site's policy |
+| `--local` | no | false | — | `bool` | Save preferences for a local scheduler without installing a GitHub workflow |
+| `--to` | no | — | — | `str` | Select an exact newer release, required for custom themes or possible breaking changes |
 | `--rollout` | no | — | — | `Path` | Run a managed deploy, health and rollback adapter |
-| `--json` | no | false | — | — | Emit the standard command result JSON |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ## Configuration fields
 
@@ -991,8 +992,8 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42`, `furatena/cli/commands/upgrade.py:29` |
 | `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2236`, `furatena/cli/commands/serve.py:47` |
-| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:2002`, `furatena/catalog/route_registrars.py:2021`, `furatena/catalog/static_export.py:160`, `furatena/catalog/static_export.py:365`, `furatena/catalog/static_export.py:373` |
-| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:164`, `furatena/catalog/static_export.py:364`, `furatena/catalog/static_export.py:371`, `furatena/catalog/static_export.py:879`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
+| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:2002`, `furatena/catalog/route_registrars.py:2021`, `furatena/catalog/static_export.py:160`, `furatena/catalog/static_export.py:386`, `furatena/catalog/static_export.py:394` |
+| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:164`, `furatena/catalog/static_export.py:385`, `furatena/catalog/static_export.py:392`, `furatena/catalog/static_export.py:900`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
 | `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:49` |
 | `FURA_CONTENT_REPOSITORY` | read | '', None | `furatena/catalog/build_identity.py:45`, `furatena/catalog/operational_status.py:150`, `furatena/catalog/site_upgrade.py:385`, `furatena/cli/commands/serve.py:80` |
@@ -1025,7 +1026,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
 | `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:137` |
 | `FURA_PLAYGROUND_HOST` | read | '0.0.0.0' | `furatena/catalog/playground.py:245` |
-| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:63` |
+| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:83` |
 | `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:152`, `furatena/cli/commands/serve.py:151`, `furatena/cli/commands/serve.py:53`, `furatena/cli/commands/stop.py:17` |
 | `FURA_PREVIEW_AUTH_TOKEN` | read | '' | `furatena/catalog/preview_security.py:197` |
 | `FURA_PREVIEW_ORIGIN` | read | '' | `furatena/catalog/preview_security.py:143` |
@@ -1037,7 +1038,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:327` |
 | `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:300` |
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:343`, `furatena/catalog/signin_provider.py:154` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:733`, `furatena/catalog/static_export.py:368`, `furatena/catalog/static_export.py:377` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:733`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:581` |
 | `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:588` |

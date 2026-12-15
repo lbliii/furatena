@@ -76,6 +76,23 @@ cascade:
 
 Child pages inherit unset keys from the nearest ancestor `_index.md`.
 
+## Reference layouts
+
+Generated OpenAPI pages, Python modules and the generated CLI reference select
+their own layouts. To use a reference layout for a whole section, put this in
+its `_index.md` front matter.
+
+```yaml
+cascade:
+  reference_layout: cli
+```
+
+Choose `api`, `cli` or `python`. The nearest section default applies to ordinary
+documents. Set `reference_layout: article` on a guide to keep its reading layout,
+including its table of contents. A page can also select a different reference
+layout directly. Interactive controls use the corresponding generator’s data.
+A layout by itself cannot turn prose into commands, symbols or API operations.
+
 ## Links
 
 **Wikilinks** — resolve against the federated catalog:

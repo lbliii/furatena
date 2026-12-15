@@ -1,5 +1,8 @@
 /* Docs defaults for Furatena’s server-rendered components. */
 @layer chirp-theme {
+  .language-api-playground {
+    overflow-wrap: anywhere;
+  }
   /*
    * Tabs (tab-set, code-tabs)
    * Maps the native Furatena tab controls onto the packaged theme's .tabs / .code-tabs look.
