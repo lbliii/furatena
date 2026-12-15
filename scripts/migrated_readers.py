@@ -132,6 +132,7 @@ def _measure(
     width: int,
     *,
     require_backlinks: bool,
+    python_index: bool,
     baseline: bool,
     view: dict[str, Any],
     image: Path | None,
@@ -163,8 +164,9 @@ def _measure(
             title: title.textContent.trim(), fragment: title.id,
             width: Math.round(article.width),
             titleSize: Math.round(parseFloat(getComputedStyle(title).fontSize)),
-            aligned: Math.abs(article.left-heading.left)<1 && Math.abs(article.width-heading.width)<1 &&
-                (baseline || Math.abs(article.left-rect(part('article-header').querySelector('.fura-hero__metadata')).left)<1),
+            aligned: Math.abs(article.left-heading.left)<1 && Math.abs(article.width-heading.width)<1,
+            metadataAligned: !baseline &&
+                Math.abs(article.left-rect(part('article-header').querySelector('.fura-hero__metadata')).left)<1,
             overflow: document.documentElement.scrollWidth-innerWidth,
             menu: getComputedStyle(menu).backgroundColor, paper,
             label: getComputedStyle(menu.querySelector('button')).color, ink,
@@ -189,9 +191,13 @@ def _measure(
         assert values["title"] == old["title"]
         assert values["fragment"] == old["fragment"]
         assert len(values["links"]) == len(old["links"])
-    assert values["width"] == pytest.approx(
-        {1440: 690, 1024: 661, 390: 351, 320: 288}[width], abs=1
-    )
+    # Generated directories use the wider symbol browser, without a byline.
+    if python_index:
+        expected_width = {1440: 1138, 390: 374}[width]
+    else:
+        expected_width = {1440: 690, 1024: 661, 390: 351, 320: 288}[width]
+        assert values["metadataAligned"], values
+    assert values["width"] == pytest.approx(expected_width, abs=1)
     assert values["titleSize"] == {1440: 54, 1024: 43, 390: 35, 320: 35}[width]
     assert values["aligned"] and values["overflow"] == 0, values
     assert values["bounded"] and values["menu"] == values["paper"], values
@@ -305,8 +311,14 @@ def _check_site(
 ) -> None:
     name = library.name
     routes = ["docs/", "docs/get-started/"]
+    generated_index = False
     if name != "zoomies":
         routes.append("api/")
+        catalog = json.loads(((library.released or public) / "catalog.json").read_bytes())
+        generated_index = any(
+            entry["slug"] == "api" and entry["source_path"] == "autodoc:python:index"
+            for entry in catalog["pages"]
+        )
     page = browser.new_page(reduced_motion="reduce", service_workers="block")
     page.set_default_timeout(8000)
     page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
@@ -326,8 +338,13 @@ def _check_site(
                 expect(
                     page.locator('script[src*="/plume-motion.js"], link[href*="/plume-motion.css"]')
                 ).to_have_count(0)
+            python_index = slug == "api/" and generated_index
             if not baseline:
                 expect(page.locator('[data-fura-part="article-title"]')).to_be_visible()
+                if python_index:
+                    expect(
+                        page.locator('[data-reference-layout="python"] .fura-jump input')
+                    ).to_be_visible()
             assert page.locator("#main h1:visible").count() == 1, slug
             for width in [1440, 1024, 390, 320] if slug == "docs/" else [1440, 390]:
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 740})
@@ -350,6 +367,7 @@ def _check_site(
                             page,
                             width,
                             require_backlinks=slug == "docs/",
+                            python_index=python_index,
                             baseline=baseline,
                             view=view,
                             image=image,

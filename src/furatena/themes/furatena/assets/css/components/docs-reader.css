@@ -489,6 +489,10 @@
       background:var(--selection);color:var(--jade)
     }
     [data-reader-guide] :is(button,a,input):focus-visible {outline:2px solid var(--jade);outline-offset:1px}
+    [data-reader-sheet] input::placeholder {color:var(--quiet);opacity:1}
+    [data-reader-guide] :is(button:disabled, [aria-disabled="true"]) {
+      color:var(--quiet); background:none; cursor:not-allowed; opacity:.7;
+    }
     [data-reader-guide] [hidden], [data-reader-guide] [data-reader-sheet] [hidden] {display:none}
     [data-reader-guide] #toc-panel {overflow:visible}
     [data-reader-sheet] {
@@ -686,7 +690,94 @@
     animation: none;
     box-shadow: none;
   }
-  body.fura-root:has([data-reader-bar]) .search-modal__container {background:var(--card)}
+  /* Search lives outside #page-root, so resolve the pack palette here too. */
+  .fura-root #search-modal {
+    --color-primary: var(--accent, var(--fura-accent, LinkText));
+    --color-text-primary: var(--ink, CanvasText);
+    --color-text-secondary: var(--quiet, var(--color-text-primary));
+    --color-text-tertiary: var(--color-text-secondary);
+    --color-bg-primary: var(--bg, Canvas);
+    --color-border: var(--hair, color-mix(in srgb, currentColor 22%, transparent));
+    --option-fill: var(--selection, color-mix(in srgb, var(--color-primary) 12%, var(--color-bg-primary)));
+    color: var(--color-text-primary);
+    font-family: var(--interface, system-ui);
+
+    [hidden], .search-modal__status:empty { display: none; }
+    .search-modal__container {
+      background: var(--card, var(--color-bg-primary));
+      border-color: var(--color-border);
+      max-height: min(80dvh, calc(var(--visible-height, 100dvh) - 12dvh));
+    }
+    .search-modal__header, .search-modal__footer {
+      background: var(--color-bg-primary);
+      border-color: var(--color-border);
+      flex: none;
+    }
+    .search-modal__input-wrapper { min-width: 0; }
+    .search-modal__input { min-width: 0; font-family: inherit; }
+    .search-modal__input::placeholder { opacity: 1; }
+    .search-modal__input-wrapper:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 2px var(--option-fill);
+    }
+    .search-modal__close, kbd, .search-modal__result-badge {
+      color: var(--color-text-secondary);
+      background: transparent;
+      border: 1px solid var(--color-border);
+      box-shadow: none;
+    }
+    .search-modal__close { display:grid; place-items:center; width:40px; height:40px; padding:0; flex:none; }
+    .search-modal__results { min-height: 0; overscroll-behavior: contain; }
+    .search-modal__status { margin: 0; padding: 20px 12px; text-align: center; overflow-wrap: anywhere; }
+    .fura-search-suggest { list-style: none; margin: 0; padding: 0; }
+    .search-modal__result { padding: 0; background: none; }
+    .search-modal__result-content { min-width: 0; }
+    .search-modal__result-title { overflow-wrap: anywhere; }
+    .search-modal__view-all-wrap { display: none; }
+    .search-modal__result-link { padding: 12px; border-radius: 6px; overflow-wrap: anywhere; }
+    .search-modal__result-link:is(.is-active, [aria-selected=true]) {
+      box-shadow: inset 3px 0 var(--color-primary);
+    }
+    :is(.search-modal__close, .search-modal__result-link):is(:hover, :focus-visible, .is-active) {
+      background: var(--option-fill);
+      color: var(--color-text-primary);
+    }
+    .docs-all-results {
+      color: var(--color-primary);
+      font: 600 14px/1.4 var(--interface, system-ui);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .docs-all-results:hover { text-decoration-thickness: 2px; }
+    :is(a,button):focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+    @media (max-width: 640px), (max-height: 520px) {
+      .search-modal__container {
+        top: 0; left: 0; transform: none; width: 100%; max-width: none;
+        height: var(--visible-height, 100dvh); max-height: 100dvh;
+        border-radius: 0; animation: none;
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      .search-modal__hints { display: none; }
+      .search-modal__footer { justify-content: flex-end; }
+    }
+  }
+
+  /* Default application navigation also uses a button for each disclosure. */
+  .fura-root .header-appshell .fura-navbar-dropdown__trigger {
+    background: transparent;
+    border: none;
+    color: inherit;
+  }
+  .fura-root .header-appshell .fura-navbar-dropdown__trigger:is(:hover, :focus-visible, [aria-expanded=true]) {
+    color: var(--color-text-primary);
+    background: var(--color-bg-hover);
+  }
+  #page-root:has([data-reader-bar]) .docs-content :is(p,li,td) a:not([class]) {
+    text-decoration: underline;
+    text-underline-offset: .18em;
+    &:hover { text-decoration-thickness: 2px; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  }
   @media (width < 40rem) {
     #page-root:has([data-reader-bar]) .fura-breadcrumbs__current {display:none}
   }

@@ -1582,7 +1582,7 @@
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     background: var(--color-primary);
-    color: var(--color-bg);
+    color: var(--kit-label, var(--color-bg, var(--color-text-inverse)));
     font-family: var(--font-family-sans);
     font-size: var(--text-sm);
     font-weight: 700;
@@ -1594,7 +1594,7 @@
   .fura-marketing-button:hover,
   .fura-marketing-button:focus-visible {
     background: color-mix(in srgb, var(--color-primary) 84%, var(--color-text-primary));
-    color: var(--color-bg);
+    color: var(--kit-label, var(--color-bg, var(--color-text-inverse)));
   }
 
   .fura-marketing-button:focus-visible {

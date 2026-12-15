@@ -124,3 +124,30 @@ def test_motion_release_preserves_modern_api_signatures(pair, upgrade) -> None:
         path.write_text(header + signature.replace(change, ""))
         with pytest.raises(AssertionError, match=r"api/demo\.md"):
             upgrade.compare_exports(old, new, version="0.6.2")
+
+
+def test_symbol_browser_keeps_heading_targets_and_original_api_content(pair, upgrade) -> None:
+    old, new = pair
+    for root in pair:
+        (root / "api").mkdir()
+    heading = '<h2 id="run">run</h2>'
+    (old / "api/index.html").write_text(
+        heading + '<aside id="toc-panel"><a href="#run">run</a></aside>'
+    )
+    html = new / "api/index.html"
+    html.write_text('<div data-reference-layout="python" data-python="{}">' + heading + "</div>")
+    signature = "# demo\n\ndef run(count: int)\n\n"
+    (old / "api/index.md").write_text(signature)
+    md = new / "api/index.md"
+    md.write_text(
+        signature
+        + "| Parameter | Type | Default |\n| --- | --- | --- |\n| `count` | int | required |\n\n**Returns** str"
+    )
+    upgrade.compare_exports(old, new, version="0.6.2")
+    html.write_text(html.read_text().replace('id="run"', 'id="broken"'))
+    with pytest.raises(AssertionError, match="fragment"):
+        upgrade.compare_exports(old, new, version="0.6.2")
+    html.write_text(html.read_text().replace('id="broken"', 'id="run"'))
+    md.write_text(md.read_text().replace("count: int", "value: int"))
+    with pytest.raises(AssertionError, match="downloadable"):
+        upgrade.compare_exports(old, new, version="0.6.2")

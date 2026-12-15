@@ -28,6 +28,8 @@ title: Guide
 reference_layout: article
 ---
 
+# Guide
+
 ## Before.
 
 :::{api-playground} listBooks
@@ -80,6 +82,8 @@ paths:
     )
     guide = public / "docs/tools/guide/index.html"
     html = guide.read_text()
+    assert html.count('id="guide"') == 1
+    assert html.count("<h1 ") == 1
     assert "data-reference-layout=" not in html
     assert 'data-toc-item="#get-books"' not in html
     assert 'data-toc-item="#before"' in html and 'data-toc-item="#after"' in html

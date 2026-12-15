@@ -94,6 +94,10 @@ def _identity(root: Path, filename: str, field: str) -> set[tuple[str, str, str]
 
 
 def _compare_markup(path: Path, before: str, after: str, *, version: str) -> None:
+    if 'data-reference-layout="python"' in after and "data-python=" in after:
+        # The symbol browser replaces the old outline. Still require all its
+        # heading targets, and every link outside the retired navigation.
+        before = re.sub(r'<aside id="toc-panel"[^>]*>.*?</aside>', "", before, flags=re.S)
     # Compare the generated HTML, including API members absent from the ToC.
     for label, pattern in (
         ("canonical", r'<link\b[^>]*\brel="canonical"[^>]*\bhref="([^"]+)"'),
@@ -129,11 +133,25 @@ def _released_api(text: str, version: str) -> str:
     )
 
 
+def _without_generated_fields(text: str) -> str:
+    # Generated Python references now append field/parameter tables and a
+    # return annotation. Keep prose, signatures and arbitrary tables intact.
+    return re.sub(
+        r"^(?:\| (?:Field|Parameter) \| Type \| Default \|\n"
+        r"\| --- \| --- \| --- \|\n(?:\| `[^`\n]+` \| [^\n|]* \| [^\n|]* \|(?:\n|\Z))+\n?"
+        r"|\*\*Returns\*\* [^\n]+(?:\n\n|\n?\Z))",
+        "",
+        text,
+        flags=re.M,
+    )
+
+
 def _compare_download(path: Path, before: str, after: str, *, version: str) -> None:
     if before == after:
         return
     if path.parts[0] == "api":
         before = _released_api(before, version)
+        after = _without_generated_fields(after)
         if version == "0.6.1":
             # 0.6.2 already includes positional-only arguments and keyword-only separators.
             after = re.sub(r"^((?:async )?def \w+\().+?, /(?:, |(?=\)))", r"\1", after, flags=re.M)

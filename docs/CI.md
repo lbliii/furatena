@@ -610,7 +610,7 @@ routes fail the job. The archived fixture runs on the candidate only.
 The lane compares routes, canonical URLs, catalog and search membership,
 graph edges, HTML links and fragment targets across the full export. It checks
 Markdown and per-page text downloads. Both releases allow removal of the
-duplicate API title. Only 0.6.1 allows corrections to Python signatures and
+duplicate API title and the addition of generated parameter, field and return details. Only 0.6.1 allows corrections to Python signatures and
 hidden special members. Old links
 to those members land at the public owner without exposing the hidden text.
 PDFs and the aggregate text corpus get path and nonempty checks only.
@@ -622,7 +622,7 @@ and keep Plume Motion assets out of the reader.
 For the Docs index, getting-started guide and available API index, the browser
 compares titles, fragments and backlinks in both system modes. Independent
 checks enforce the candidate column and title sizes, alignment, overflow,
-link colors, open menu surface and keyboard focus. Zoomies has no API index.
+link colors, open menu surface and keyboard focus. Generated Python directories use the wider reference grid and symbol search in place of the old outline. All original heading targets remain required. Authored indexes keep the guide grid. Zoomies has no API index.
 
 The read-only [Firefox workflow](../.github/workflows/reader-upgrades.yml) runs
 on Linux for relevant pull requests including drafts, and for merge groups.
