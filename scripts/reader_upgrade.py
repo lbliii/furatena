@@ -22,6 +22,15 @@ RELEASES = {
         "0.6.2",
         "5a6f98c0041a4bcf9138ad139886c3c223281cc3ab92bc6108862dfcceb435f7",
     ),
+    # The Motion sites use Chirp 0.15, the remaining sites use 0.14.1.
+    "7b96cfadd9ddef7e77a79a5ded5840ee83ae7de5ddbcb477516ad9619d9bc19c": (
+        "0.6.3",
+        "f46cdfb64b211f5fb24849141517f38d382c2bdeb0e394dc5e768666f5eed391",
+    ),
+    "bc9fe801119402185bfd3d3114b103003ae816a57aac3c57b2f8eb8eec684251": (
+        "0.6.3",
+        "f46cdfb64b211f5fb24849141517f38d382c2bdeb0e394dc5e768666f5eed391",
+    ),
 }
 
 
@@ -94,7 +103,11 @@ def _identity(root: Path, filename: str, field: str) -> set[tuple[str, str, str]
 
 
 def _compare_markup(path: Path, before: str, after: str, *, version: str) -> None:
-    if 'data-reference-layout="python"' in after and "data-python=" in after:
+    if (
+        version in {"0.6.1", "0.6.2"}
+        and 'data-reference-layout="python"' in after
+        and "data-python=" in after
+    ):
         # The symbol browser replaces the old outline. Still require all its
         # heading targets, and every link outside the retired navigation.
         before = re.sub(r'<aside id="toc-panel"[^>]*>.*?</aside>', "", before, flags=re.S)
@@ -119,7 +132,7 @@ def _compare_markup(path: Path, before: str, after: str, *, version: str) -> Non
 
 
 def _released_api(text: str, version: str) -> str:
-    # Both released publishers emitted a second code-formatted module title.
+    # Earlier publishers emitted a second code-formatted module title.
     title = text.splitlines()[0].removeprefix("# ")
     text = text.replace("\n# `" + title + "`\n", "", 1)
     if version != "0.6.1":
@@ -151,7 +164,8 @@ def _compare_download(path: Path, before: str, after: str, *, version: str) -> N
         return
     if path.parts[0] == "api":
         before = _released_api(before, version)
-        after = _without_generated_fields(after)
+        if version in {"0.6.1", "0.6.2"}:
+            after = _without_generated_fields(after)
         if version == "0.6.1":
             # 0.6.2 already includes positional-only arguments and keyword-only separators.
             after = re.sub(r"^((?:async )?def \w+\().+?, /(?:, |(?=\)))", r"\1", after, flags=re.M)

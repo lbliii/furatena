@@ -19,9 +19,9 @@ def upgrade(monkeypatch: pytest.MonkeyPatch) -> Any:
     return reader_upgrade
 
 
-def test_firefox_covers_every_library_once(monkeypatch, upgrade) -> None:
+def test_firefox_covers_every_library_once_per_snapshot(monkeypatch, upgrade) -> None:
     monkeypatch.delenv("FURA_INCLUDE_ARCHIVED_READERS", raising=False)
-    from scripts.migrated_readers import PINS
+    from scripts.migrated_readers import PINS, SNAPSHOTS
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/reader-upgrades.yml").read_text())
     assert "pull_request" in (workflow.get("on") or workflow[True])
@@ -31,6 +31,14 @@ def test_firefox_covers_every_library_once(monkeypatch, upgrade) -> None:
     assert job["env"]["FURA_READER_BROWSERS"] == "firefox"
     assert "matrix.shard" in job["env"]["FURA_READER_SHARD"]
     assert any(step.get("run") == "make ci-migrated-readers" for step in job["steps"])
+    assert "matrix.snapshot" in job["env"]["FURA_READER_SNAPSHOT"]
+    assert (
+        sorted(job["strategy"]["matrix"]["snapshot"])
+        == sorted(SNAPSHOTS)
+        == ["current", "previous"]
+    )
+    assert all(pins.keys() == PINS.keys() for pins in SNAPSHOTS.values())
+    assert all(SNAPSHOTS["current"][name] != SNAPSHOTS["previous"][name] for name in PINS)
     matrix = job["strategy"]["matrix"]["shard"]
     actual = [name for index in matrix for name in upgrade.shard(tuple(PINS), index)]
     assert (
@@ -151,3 +159,17 @@ def test_symbol_browser_keeps_heading_targets_and_original_api_content(pair, upg
     md.write_text(md.read_text().replace("count: int", "value: int"))
     with pytest.raises(AssertionError, match="downloadable"):
         upgrade.compare_exports(old, new, version="0.6.2")
+
+
+def test_reference_release_preserves_generated_parameters(pair, upgrade) -> None:
+    old, new = pair
+    for root in pair:
+        (root / "api").mkdir()
+    table = "| Parameter | Type | Default |\n| --- | --- | --- |\n| `count` | int | required |"
+    (old / "api/demo.md").write_text("# demo\n\n# `demo`\n\n" + table)
+    path = new / "api/demo.md"
+    path.write_text("# demo\n\n" + table)
+    upgrade.compare_exports(old, new, version="0.6.3")
+    path.write_text("# demo")
+    with pytest.raises(AssertionError, match="downloadable"):
+        upgrade.compare_exports(old, new, version="0.6.3")

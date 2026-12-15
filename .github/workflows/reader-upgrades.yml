@@ -28,11 +28,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        snapshot: [current, previous]
         shard: ["1/3", "2/3", "3/3"]
     env:
       PYTHON_GIL: "0"
       FURA_WORKERS: "3"
       FURA_READER_BROWSERS: firefox
+      FURA_READER_SNAPSHOT: ${{ matrix.snapshot }}
       FURA_READER_SHARD: ${{ matrix.shard }}
       FURA_READER_REPORT_DIR: reader-reports
     steps:
@@ -50,7 +52,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: firefox-readers-${{ strategy.job-index }}
+          name: firefox-readers-${{ matrix.snapshot }}-${{ strategy.job-index }}
           path: reader-reports/
           if-no-files-found: error
           retention-days: 14

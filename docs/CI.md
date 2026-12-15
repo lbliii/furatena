@@ -609,20 +609,28 @@ routes fail the job. The archived fixture runs on the candidate only.
 
 The lane compares routes, canonical URLs, catalog and search membership,
 graph edges, HTML links and fragment targets across the full export. It checks
-Markdown and per-page text downloads. Both releases allow removal of the
-duplicate API title and the addition of generated parameter, field and return details. Only 0.6.1 allows corrections to Python signatures and
-hidden special members. Old links
-to those members land at the public owner without exposing the hidden text.
+Markdown and per-page text downloads. All versions allow removal of a
+duplicate API title. Releases before 0.6.3 allow the new symbol browser and
+generated parameter, field and return details. For 0.6.3 those details
+must survive the upgrade. Only 0.6.1 allows corrections to Python signatures
+and hidden special members. Old links to those members land at the public
+owner without exposing the hidden text.
 PDFs and the aggregate text corpus get path and nonempty checks only.
 
-Milo and Pounce use 0.6.2 with Chirp 0.15. The other active fixtures use 0.6.1.
+The default snapshot uses the reviewed 0.6.3 site revisions. Run
+`FURA_READER_SNAPSHOT=previous make ci-migrated-readers` to compare the
+earlier sites, where Milo and Pounce use 0.6.2 with Chirp 0.15 and the
+other active fixtures use 0.6.1. Firefox CI checks both snapshots.
 Both builds must run the Milo console and Pounce response trace on their homepages
 and keep Plume Motion assets out of the reader.
 
 For the Docs index, getting-started guide and available API index, the browser
 compares titles, fragments and backlinks in both system modes. Independent
 checks enforce the candidate column and title sizes, alignment, overflow,
-link colors, open menu surface and keyboard focus. Generated Python directories use the wider reference grid and symbol search in place of the old outline. All original heading targets remain required. Authored indexes keep the guide grid. Zoomies has no API index.
+link colors, open menu surface and keyboard focus. Generated Python
+directories use the wider reference grid and symbol search in place of the
+old outline. All original heading targets remain required. Authored indexes
+keep the guide grid. Zoomies has no API index.
 
 The read-only [Firefox workflow](../.github/workflows/reader-upgrades.yml) runs
 on Linux for relevant pull requests including drafts, and for merge groups.

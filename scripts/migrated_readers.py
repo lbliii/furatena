@@ -18,7 +18,17 @@ from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
 
-PINS = {
+CURRENT = {
+    "chirp": "7ce22b9bf0160c2fff5d40ac962eaf943c02e7b6",
+    "kida": "573b5f2616b66166843edd49655c5282ae534796",
+    "milo-cli": "d1b6afb166e5c8931fe6ed0a374f9b7405c30b73",
+    "patitas": "4995a7d4a8da031f3aa1cabbf5ee87c906cf5f9d",
+    "pounce": "796b6b92b56a0c50f20de3c0e0f811fd0ebff20c",
+    "rosettes": "c231dda9ca3f336bb9c83167ffb13bd2cbe14fa7",
+    "zoomies": "5e06a917fc64f854889e2e7b3c3abeaf43aaea46",
+}
+
+PREVIOUS = {
     "chirp": "4b0537b38ecb90d9f64bdc1bfc10607cdc4066fe",
     "kida": "89a1fa2fdcca8c2d7769ca6a514e22e2b60084fa",
     "milo-cli": "7fa74c9651da0090c9cca8abb2e51994df68280c",
@@ -27,6 +37,9 @@ PINS = {
     "rosettes": "6ca57050c9175604b5bcecdc1560b291a9dd89e2",
     "zoomies": "dfa4986b93107bc27e12b53de91f230d5068ec4b",
 }
+
+SNAPSHOTS = {"current": CURRENT, "previous": PREVIOUS}
+PINS = SNAPSHOTS[os.environ.get("FURA_READER_SNAPSHOT", "current")]
 
 # Archived consumers are available for explicit legacy checks only.
 ARCHIVED = {"chirp-ui": "4a619ed736ebe88580ab0ceb902ad57564ec56cc"}
