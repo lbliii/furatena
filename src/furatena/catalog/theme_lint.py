@@ -30,6 +30,7 @@ _REQUIRED_JS = (
     "fura-mermaid.js",
     "fura-static-search.js",
     "docs-enhance.js",
+    "plume-motion.js",
 )
 
 _CSS_IMPORT_RE = re.compile(r"@import\s+url\(['\"]?(?P<path>[^'\")]+)")
@@ -101,6 +102,7 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         "reader-shell.css",
         "reader-tools.css",
         "syntax.css",
+        "plume-motion.css",
     ):
         if not (BROWSER_ASSETS / "css" / name).is_file():
             errors.append(f"Furatena runtime css/{name} missing. Reinstall Furatena.")

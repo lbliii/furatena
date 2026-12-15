@@ -44,7 +44,7 @@ Browsers display WOFF2 fonts with the standard install. If your site uses custom
 WOFF2 files and you want the same typefaces in social preview images or embedded
 in PDFs, install `uv pip install 'furatena[woff2]'` in your publishing environment.
 For a pinned project, keep the version and add the extra, for example
-`furatena[woff2]==0.6.1`. See [Brand Kit](docs/BRAND_AND_STANDARDS.md) for details.
+`furatena[woff2]==0.6.2`. See [Brand Kit](docs/BRAND_AND_STANDARDS.md) for details.
 
 ## Keep an existing site up to date
 
