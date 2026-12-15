@@ -106,6 +106,18 @@ def visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]:
             if page.edition != "latest":
                 key = (page.mount, page.slug, page.source_path)
                 histories.setdefault(key, []).append(page.url)
+    allowed = {
+        (record.mount, record.source_path) for record in records if is_public_meta(record.meta)
+    }
+    return projection_canaries(records, allowed, histories)
+
+
+def projection_canaries(
+    records: list[Any],
+    allowed: set[tuple[str, str]],
+    histories: dict[tuple[str, str, str], list[str]],
+) -> tuple[VisibilityCanary, ...]:
+    """Find excluded tokens that do not also appear in the intended audience."""
     public_text = "\n".join(
         "\n".join(
             (
@@ -117,11 +129,11 @@ def visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]:
             )
         )
         for record in records
-        if is_public_meta(record.meta)
+        if (record.mount, record.source_path) in allowed
     )
     canaries: list[VisibilityCanary] = []
     for record in records:
-        if is_public_meta(record.meta):
+        if (record.mount, record.source_path) in allowed:
             continue
         candidates = _candidate_tokens(record)
         tokens = tuple(dict.fromkeys(token for token in candidates if token not in public_text))

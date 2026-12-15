@@ -42,6 +42,7 @@
 "landing" = "partials/landing.html"
 "gilded_nav" = "partials/gilded_nav.html"
 "gilded_footer" = "partials/gilded_footer.html"
+"motion" = "runtime/motion.html"
 "retrieval_example" = "partials/retrieval_example.html"
 "docs_catalog_sidebar_inner" = "partials/docs_catalog_sidebar_inner.html"
 "locale_switcher" = "partials/locale_switcher.html"

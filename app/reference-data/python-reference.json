@@ -9945,7 +9945,7 @@
         },
         {
           "annotations": {
-            "catalog": "CatalogExport | DocCatalog",
+            "catalog": "CatalogExport | DocCatalog | CatalogRegistry",
             "include_private": "bool",
             "return": "CatalogGraphRecord",
             "schema_version": "int",
@@ -9954,7 +9954,7 @@
           "description": "JSON-serializable view of the documentation graph.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.catalog_graph",
-          "signature": "def catalog_graph(catalog: CatalogExport | DocCatalog, *, schema_version: int = 3, include_private: bool = False, subject: AccessSubject | None = None) -> CatalogGraphRecord",
+          "signature": "def catalog_graph(catalog: CatalogExport | DocCatalog | CatalogRegistry, *, schema_version: int = 3, include_private: bool = False, subject: AccessSubject | None = None) -> CatalogGraphRecord",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportcatalog_graph"
         },
         {
@@ -9998,7 +9998,19 @@
         },
         {
           "annotations": {
-            "catalog": "DocCatalog",
+            "catalog": "Any",
+            "node": "Any",
+            "return": "str"
+          },
+          "description": "Portable page download shared by browser and protected snapshots.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.export.page_markdown",
+          "signature": "def page_markdown(node: Any, catalog: Any) -> str",
+          "url": "/api/furatena/catalog/export/#furatenacatalogexportpage_markdown"
+        },
+        {
+          "annotations": {
+            "catalog": "DocCatalog | CatalogRegistry",
             "include_private": "bool",
             "mount": "str | None",
             "return": "str",
@@ -10009,7 +10021,7 @@
           "description": "Compact llmstxt.org page index with grouped API operation hints.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.llms_txt",
-          "signature": "def llms_txt(catalog: DocCatalog, *, site_name: str = 'Furatena', site_description: str = '', include_private: bool = False, subject: AccessSubject | None = None, mount: str | None = None) -> str",
+          "signature": "def llms_txt(catalog: DocCatalog | CatalogRegistry, *, site_name: str = 'Furatena', site_description: str = '', include_private: bool = False, subject: AccessSubject | None = None, mount: str | None = None) -> str",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportllms_txt"
         },
         {
@@ -10026,7 +10038,7 @@
         },
         {
           "annotations": {
-            "catalog": "DocCatalog",
+            "catalog": "DocCatalog | CatalogRegistry",
             "include_private": "bool",
             "return": "str",
             "site_name": "str",
@@ -10035,7 +10047,7 @@
           "description": "Full LLM-safe corpus for agents (Patitas ``render_llm`` when AST is available).",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.llms_full_txt",
-          "signature": "def llms_full_txt(catalog: DocCatalog, *, site_name: str = 'Furatena', include_private: bool = False, subject: AccessSubject | None = None) -> str",
+          "signature": "def llms_full_txt(catalog: DocCatalog | CatalogRegistry, *, site_name: str = 'Furatena', include_private: bool = False, subject: AccessSubject | None = None) -> str",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportllms_full_txt"
         },
         {
@@ -12767,6 +12779,18 @@
           "qualified_name": "furatena.catalog.lifecycle.lint_lifecycle_record",
           "signature": "def lint_lifecycle_record(record: SourceLifecycleRecord) -> tuple[list[str], list[str]]",
           "url": "/api/furatena/catalog/lifecycle/#furatenacataloglifecyclelint_lifecycle_record"
+        },
+        {
+          "annotations": {
+            "reader_sources": "set[tuple[str, str]] | None",
+            "records": "list[SourceLifecycleRecord]",
+            "return": "list[str]"
+          },
+          "description": "Check direct source links against the target audience, including reader downloads.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.lifecycle.check_projection_links",
+          "signature": "def check_projection_links(records: list[SourceLifecycleRecord], *, reader_sources: set[tuple[str, str]] | None = None) -> list[str]",
+          "url": "/api/furatena/catalog/lifecycle/#furatenacataloglifecyclecheck_projection_links"
         }
       ],
       "url": "/api/furatena/catalog/lifecycle/"
@@ -14478,6 +14502,18 @@
       "name": "furatena.catalog.packaging",
       "source_path": "src/furatena/catalog/packaging.py",
       "symbols": [
+        {
+          "annotations": {
+            "descendants": "bool",
+            "return": "None",
+            "root": "Path"
+          },
+          "description": "Reject protected snapshots before treating them as public inputs or outputs.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.packaging.require_public_tree",
+          "signature": "def require_public_tree(root: Path, *, descendants: bool = False) -> None",
+          "url": "/api/furatena/catalog/packaging/#furatenacatalogpackagingrequire_public_tree"
+        },
         {
           "description": "Raised when a publication target would violate lifecycle safety.",
           "kind": "class",
@@ -23746,6 +23782,27 @@
       "url": "/api/furatena/catalog/reader_contract/"
     },
     {
+      "description": "A fresh, single-reader snapshot for an authenticated host.",
+      "name": "furatena.catalog.reader_export",
+      "source_path": "src/furatena/catalog/reader_export.py",
+      "symbols": [
+        {
+          "annotations": {
+            "docs_yaml": "Path",
+            "return": "int",
+            "site_url": "str",
+            "state": "Path"
+          },
+          "description": "Atomically replace only a previously marked reader directory after a full audit.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_export.export_reader",
+          "signature": "def export_reader(docs_yaml: Path, *, site_url: str, state: Path) -> int",
+          "url": "/api/furatena/catalog/reader_export/#furatenacatalogreader_exportexport_reader"
+        }
+      ],
+      "url": "/api/furatena/catalog/reader_export/"
+    },
+    {
       "description": "Compare an installed Docs fixture to the same guide rendered by a selected site.",
       "name": "furatena.catalog.reader_review",
       "source_path": "src/furatena/catalog/reader_review.py",
@@ -31436,6 +31493,19 @@
           "qualified_name": "furatena.catalog.visibility_audit.visibility_canaries",
           "signature": "def visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]",
           "url": "/api/furatena/catalog/visibility_audit/#furatenacatalogvisibility_auditvisibility_canaries"
+        },
+        {
+          "annotations": {
+            "allowed": "set[tuple[str, str]]",
+            "histories": "dict[tuple[str, str, str], list[str]]",
+            "records": "list[Any]",
+            "return": "tuple[VisibilityCanary, ...]"
+          },
+          "description": "Find excluded tokens that do not also appear in the intended audience.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.visibility_audit.projection_canaries",
+          "signature": "def projection_canaries(records: list[Any], allowed: set[tuple[str, str]], histories: dict[tuple[str, str, str], list[str]]) -> tuple[VisibilityCanary, ...]",
+          "url": "/api/furatena/catalog/visibility_audit/#furatenacatalogvisibility_auditprojection_canaries"
         },
         {
           "annotations": {

@@ -61,7 +61,7 @@ def _edition_status(catalog: Any, node: Any) -> str:
 
 
 def catalog_graph(
-    catalog: CatalogExport | DocCatalog,
+    catalog: CatalogExport | DocCatalog | CatalogRegistry,
     *,
     schema_version: int = 3,
     include_private: bool = False,
@@ -132,7 +132,7 @@ def catalog_graph(
         payload["inventories"] = inventories
     from furatena.catalog.structure_index import build_structure_index
 
-    structure = build_structure_index(catalog, include_private=include_private)
+    structure = build_structure_index(catalog, include_private=include_private, subject=subject)
     payload["structure_index"] = {
         "schema_version": structure["schema_version"],
         "directive_count": structure["directive_count"],
@@ -143,7 +143,7 @@ def catalog_graph(
 
 
 def _page_record(
-    catalog: CatalogExport | DocCatalog,
+    catalog: CatalogExport | DocCatalog | CatalogRegistry,
     node,
     *,
     schema_version: int = 3,
@@ -521,8 +521,36 @@ def api_operations_json(
     }
 
 
+def page_markdown(node: Any, catalog: Any) -> str:
+    """Portable page download shared by browser and protected snapshots."""
+    from furatena.catalog.directives.child_cards import portable_child_cards
+    from furatena.catalog.render_context import has_leading_title
+
+    body = portable_child_cards(node, catalog).strip()
+    if has_leading_title(node):
+        body = body.partition("\n")[2].lstrip("\r\n")
+
+    return "\n".join(
+        part
+        for part in (
+            f"# {node.title}",
+            "",
+            node.description,
+            "",
+            (
+                "> For AI agents: the complete documentation index is available at "
+                "[llms.txt](/llms.txt). Markdown versions are available at each "
+                "page's `.md` URL."
+            ),
+            "",
+            body,
+        )
+        if part is not None
+    )
+
+
 def llms_txt(
-    catalog: DocCatalog,
+    catalog: DocCatalog | CatalogRegistry,
     *,
     site_name: str = "Furatena",
     site_description: str = "",
@@ -621,7 +649,7 @@ def surface_json(config: Any | None = None, catalog: Any | None = None) -> dict[
 
 
 def llms_full_txt(
-    catalog: DocCatalog,
+    catalog: DocCatalog | CatalogRegistry,
     *,
     site_name: str = "Furatena",
     include_private: bool = False,

@@ -26,7 +26,7 @@ wheels = [
 
 [[package]]
 name = "bengal-chirp"
-version = "0.14.1"
+version = "0.15.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -34,9 +34,9 @@ dependencies = [
     { name = "kida-templates" },
     { name = "milo-cli" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/62/82/a9f2204ebf4b9f0d691a2e33503c97c7d63c110188163c0a95b6e76f33e2/bengal_chirp-0.14.1.tar.gz", hash = "sha256:f8b97d0ab3bdbf336374ae88fe614541ff181a6dcbb526de0f47dc6fca8aea68", size = 1527254, upload-time = "2026-12-13T14:36:20.804Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c7/a7/c174251cfa65ad572f150b22a8ca98533f3d0de811176aa03f7aa75313b5/bengal_chirp-0.15.0.tar.gz", hash = "sha256:91ebd6e327c94d06344cbdde9196ef08d84227048218e66c385627d6ae30b7c7", size = 1518542, upload-time = "2026-12-15T19:04:17.307Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/df/6e/1dc009011e1a5084ace5d8c3b61d57b61667ab2f1a4c7e3710b8ddcd45fd/bengal_chirp-0.14.1-py3-none-any.whl", hash = "sha256:8d47385d36256f19e47b1c3f0b176a5b01cd4e889becca205328033b78dc3e8c", size = 1245477, upload-time = "2026-12-13T14:36:19.083Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/0c/951282ff017be4231a63cb044af6f68f558e22ebec79594991249a3bf6b2/bengal_chirp-0.15.0-py3-none-any.whl", hash = "sha256:743f85b8291173ee81e9f1a46fdecf2e130ef541c88c3de7e452a9dfd53a292d", size = 1233085, upload-time = "2026-12-15T19:04:15.729Z" },
 ]
 
 [package.optional-dependencies]
@@ -351,7 +351,7 @@ wheels = [
 
 [[package]]
 name = "furatena"
-version = "0.6.1"
+version = "0.6.2"
 source = { editable = "." }
 dependencies = [
     { name = "bengal-chirp", extra = ["forms", "sessions"] },
@@ -405,7 +405,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bengal-chirp", extras = ["forms", "sessions"], specifier = ">=0.14.1,<0.15" },
+    { name = "bengal-chirp", extras = ["forms", "sessions"], specifier = ">=0.14.1,<0.16" },
     { name = "bengal-pounce", specifier = ">=0.11.0,<0.12" },
     { name = "brotlicffi", marker = "extra == 'dev'", specifier = ">=1.2.1.0" },
     { name = "brotlicffi", marker = "extra == 'woff2'", specifier = ">=1.2.1.0" },

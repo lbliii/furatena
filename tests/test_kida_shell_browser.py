@@ -699,11 +699,25 @@ async def test_gilded_home_report_and_navigation() -> None:
                 )
                 await intro.evaluate("el => delete el.dataset.docsFinish")
             await page.locator('a[href="#report"]').click()
-            await page.locator('label[for="history"]').click()
+            report = page.locator('[data-plume-timeline="retrieval"]')
+            await page.emulate_media(reduced_motion="no-preference")
+            # Inspect the same task as the click, before a slow runner can finish the clip.
+            assert await report.evaluate("""root => {
+                const clock = PlumeMotion.getTimeline(root);
+                root.querySelector('label[for="history"]').click();
+                return clock.playing && clock.progress === 0;
+            }""")
             await expect(page.locator(".result-history .before").first).to_be_visible()
+            await page.emulate_media(reduced_motion="reduce")
             await page.get_by_role("radio", name="Baseline").press("ArrowRight")
             await expect(page.locator(".result-history .after").first).to_be_visible()
             await expect(page.locator(".result-history .before").first).to_be_hidden()
+            await expect(page.get_by_role("radio", name="Recheck")).to_be_focused()
+            assert await report.evaluate("""root => {
+                const clock = PlumeMotion.getTimeline(root);
+                return !clock.playing && clock.progress === 1;
+            }""")
+            await page.emulate_media(reduced_motion="no-preference")
             await page.locator('label[for="unsupported"]').click()
             await expect(page.locator(".result-unsupported .after").first).to_be_visible()
             await page.get_by_role("link", name="See the platform").click()

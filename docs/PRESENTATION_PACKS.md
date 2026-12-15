@@ -286,6 +286,48 @@ Skins can replace individual scripts at `/docs-theme/local/js/`. The live server
 and static exporter use the same selection. Site overrides keep precedence.
 Keep palette and typography changes in the skin.
 
+### Animate a product demonstration
+
+Include `runtime/motion.html` once in the view that owns the scene, before its
+deferred setup script. Docs serves the packaged Plume 0.3 CSS and JavaScript
+locally, including layouts and timelines. Static exports rewrite the base path
+and fingerprint both files. The reader does not request the scene bundle by
+default. Successful copies get a brief checkmark animation through reader CSS.
+
+```html
+<div data-plume-timeline="sample">
+  <span data-plume-track="result">Ready</span>
+  <button type="button" hidden>Replay</button>
+</div>
+{% include "runtime/motion.html" %}
+<script src="/docs-presentation/demo/scripts/sample.js" defer nonce="{{ csp_nonce() }}"></script>
+```
+
+In the trusted override pack's `scripts/sample.js`, register once per document.
+The timeline owns its roots, including new ones after fragment replacement.
+Use the supplied signal to retire event listeners when a root leaves.
+
+```js
+if (window.PlumeMotion?.choreograph && !window.demoRegistered) {
+  PlumeMotion.choreograph("sample", {
+    duration: 240,
+    tracks: [{target: "result", frames: [{opacity: .4}, {opacity: 1}]}],
+    setup({root, signal, clock}) {
+      const button = root.querySelector("button");
+      clock.seek(1);
+      button.addEventListener("click", () => { clock.seek(0); clock.play(); }, {signal});
+      button.hidden = false;
+    }
+  });
+  window.demoRegistered = true;
+}
+```
+
+Keep controls disabled or hidden until setup and render a useful still frame in
+HTML. Reduced motion skips playback. Direct seeking still works. Leave route
+transitions to the host. See [Plume Motion](https://lbliii.github.io/plume/motion.html)
+for more examples.
+
 ### Keep the Docs reader when changing skins
 
 The `docs` layout provides the section tree, search, focus mode, page formats

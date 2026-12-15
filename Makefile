@@ -282,6 +282,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_catalog_nav.py \
 		tests/test_docs_journeys.py \
 		tests/test_access_isolation.py \
+		tests/test_reader_export.py \
 		tests/test_support_policy.py \
 		tests/test_release_publishing.py \
 		tests/test_check_distributions.py \

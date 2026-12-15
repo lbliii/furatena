@@ -1202,6 +1202,18 @@
       "description": "Link frozen catalog into static HTML",
       "options": [
         {
+          "choices": [
+            "public",
+            "reader"
+          ],
+          "default": "public",
+          "help": "Build public HTML or a protected reader snapshot requiring authenticated hosting",
+          "label": "--audience",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
           "choices": [],
           "default": null,
           "help": "Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public)",

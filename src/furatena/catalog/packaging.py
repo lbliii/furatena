@@ -30,6 +30,20 @@ _JSON_URL_RE = re.compile(
 )
 
 
+READER_MANIFEST = "reader-manifest.json"
+
+
+def require_public_tree(root: Path, *, descendants: bool = False) -> None:
+    """Reject protected snapshots before treating them as public inputs or outputs."""
+    root = root.resolve()
+    if any((parent / READER_MANIFEST).exists() for parent in (root, *root.parents)) or (
+        descendants and root.is_dir() and next(root.rglob(READER_MANIFEST), None) is not None
+    ):
+        raise ExportError(
+            "A protected reader snapshot cannot be used for public delivery.", path=root
+        )
+
+
 class PackagingLifecycleError(ExportError):
     """Raised when a publication target would violate lifecycle safety."""
 

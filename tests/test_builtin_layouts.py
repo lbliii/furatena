@@ -770,3 +770,35 @@ def test_mixed_site_can_use_core_features_without_docs_or_a_skin(
     check(*((out / name / "index.html").read_text() for name in ("", "page", "doc")), "/site")
     assert (out / "docs-assets/components/reader-tools.css").is_file()
     assert (out / "docs-theme/local/js/catalog-explorer.js").is_file()
+
+
+def test_motion_is_opt_in_and_portable(tmp_path: Path) -> None:
+    app_root, config = _write_site(tmp_path)
+    override = app_root / "templates/views/home.html"
+    override.parent.mkdir(parents=True)
+    override.write_text(
+        '{% extends "layouts/docs_app.html" %}\n'
+        '{% block page_root_inner %}<main data-plume-timeline="demo">Welcome</main>'
+        '{% include "runtime/motion.html" %}{% end %}\n',
+        encoding="utf-8",
+    )
+    docs = _app(config, tmp_path)
+    urls = ("/docs-theme/local/js/plume-motion.js", "/docs-assets/components/plume-motion.css")
+
+    async def live() -> None:
+        async with TestClient(docs.create_app()) as client:
+            home = (await client.get("/")).text
+            assert "plume-motion." not in (await client.get("/doc/")).text
+            for url in urls:
+                assert home.count(url) == 1
+                asset = await client.get(url)
+                assert asset.status == 200 and "Plume Motion 0.3.0" in asset.text
+
+    asyncio.run(live())
+    out = tmp_path / "motion"
+    export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/book"))
+    home = (out / "index.html").read_text()
+    for url in urls:
+        assert home.count(f"/book{url}?v=") == 1
+        assert (out / url[1:]).is_file()
+    assert "plume-motion." not in (out / "doc/index.html").read_text()
