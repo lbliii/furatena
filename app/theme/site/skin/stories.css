@@ -474,7 +474,7 @@ body:has(.gilded dialog[open]) {
   overflow: hidden;
 }
 #page-root .valley-story .story-directory {
-  margin: 0 var(--gutter);
+  margin-block: 0;
   padding-block: 40px;
   max-width: none;
 }

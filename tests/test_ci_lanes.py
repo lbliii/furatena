@@ -34,7 +34,9 @@ def test_ci_lanes_use_shared_project_commands() -> None:
     assert "$(COVERAGE) run --branch" in makefile
     assert 'FURA_TEST_FROZEN_DIR="$$(mktemp -d)/frozen"' in makefile
     assert "scripts/check_core_coverage.py" in makefile
-    assert "$(MAKE) pages-build" in makefile
+    export = makefile.split("\nci-export:\n", 1)[1].split("\n\n", 1)[0]
+    assert export.index("$(MAKE) pages-build") < export.index("$(MAKE) ci-layout")
+    assert "$(UV_RUN) python scripts/ci_layout.py" in makefile
     assert "--junitxml=$(BROWSER_RESULTS)/smoke.xml" in makefile
     assert '-m "browser and browser_smoke" $(BROWSER_TESTS)' in makefile
     assert "--junitxml=$(BROWSER_RESULTS)/authoring.xml" in makefile
@@ -152,6 +154,11 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
         step for step in jobs["export"]["steps"] if step.get("name") == "Export lane"
     )
     assert "env" not in export_lane
+    export_steps = jobs["export"]["steps"]
+    assert any(
+        step.get("run") == "uv run playwright install --with-deps chromium"
+        for step in export_steps[: export_steps.index(export_lane)]
+    )
 
     export_uses = {step.get("uses") for step in jobs["export"]["steps"]}
     release_uses = {step.get("uses") for step in jobs["release"]["steps"]}

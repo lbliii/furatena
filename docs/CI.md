@@ -11,7 +11,7 @@ for scheduling, not as enforced performance thresholds.
 | Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template reachability, card and callout search, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
 | Public safety | `make ci-public-safety` | Visibility canaries, public-projection privacy, access isolation, RBAC, retrieval private/archived parity, preview HTML exclusion, export/freeze public-filter proofs, and the proof-map ratchet | None beyond `make install` | ≤2 runner-minutes (target) |
 | Coverage | `make ci-coverage` | Branch coverage and per-module ratchets for graph, access, export, and loader foundations | None beyond `make install` | ~60 seconds |
-| Export | `make ci-export` | Static-export and DCP worker tests, a production-shaped Pages build, and an artifact URL crawl | None beyond `make install` | ~3 minutes |
+| Export | `make ci-export` | Static-export and DCP worker tests, a Pages build, rendered layout checks and an artifact URL crawl | `uv run playwright install chromium` | ~5 minutes |
 | Browser | `make ci-browser` | Complete real-browser search, navigation, authoring, and responsive regression tier | `uv run playwright install chromium` | ~90 seconds |
 | Agent | `make ci-agent` | MCP/resource lint, adapter parity, agent safety, and deterministic eval tests | None beyond `make install` | ~30 seconds |
 | Release | `make ci-release` | Clean wheel/sdist build, archive audit, and isolated install smoke | None beyond `make install` | ~3 minutes |
@@ -536,6 +536,32 @@ test `test_marketing_heroes_fill_the_viewport` checks both viewport edges,
 horizontal overflow and the centered homepage report from phone to wide desktop.
 The frozen-site suite repeats the edge check for marketing headers. Keep these
 assertions scoped to full-width regions so reading columns can stay narrow.
+
+### Automatic layout checks
+
+`make ci-export` runs `make ci-layout` against the finished Pages build before
+upload. A failed check fails the export job and the required Furatena CI result.
+To repeat just the browser check after a change, run `make pages-build` followed
+by `make ci-layout`. The check uses local files under the deployment prefix and
+blocks external requests.
+
+[The layout check](../scripts/ci_layout.py) discovers every HTML file in
+`app/public`, including generated API references and recovery pages. Chromium
+measures each page at 320, 390, 768, 1280 and 1680 CSS pixels after fonts load.
+Failures identify the page, viewport and affected element. The same rules
+apply to new pages automatically.
+
+- The page frame, header and footer must be visible. Full-width sections must
+  reach both edges. Centered wrappers can be narrow if their margins match.
+- Content must fit the viewport. Headings, paragraphs and controls must fit
+  their boxes. Intentional scrolling regions and screen-reader text are allowed.
+- Navigation items, page regions and reader columns must not overlap their peers.
+
+Use a shared template selector for each new layout role. Keep focused tests
+for interactions and visual intent that geometry cannot establish, such as a
+menu opened by keyboard or the presence of a specific illustration.
+
+### Browser markers
 
 Every real-browser test carries the base `browser` marker, the `browser_full`
 regression marker, and at least one purpose marker. `tests/test_browser_tiers.py`
