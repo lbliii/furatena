@@ -6,6 +6,23 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.6] — 2026-12-15
+
+### Added
+
+- Operators can audit protected reader sign-ins, access decisions, session invalidation and account changes without logging credentials, raw document paths or request content. ([#191](https://github.com/lbliii/furatena/issues/191))
+
+### Changed
+
+- Protected hosts can select an exact team edition for each signed-in reader, revoke changed memberships on reload and keep agent downloads on the no-team edition. ([#151](https://github.com/lbliii/furatena/issues/151))
+- API references show example responses and nested fields alongside the request editor. CLI pages keep the command preview in reach, Python pages expand linked options beside usage examples, and embedded searches show the first match with a copyable ID. ([#815](https://github.com/lbliii/furatena/issues/815))
+
+### Fixed
+
+- Docs keeps copy controls clear of code on custom homepages and product pages, and the theme audit now flags clipped or low-contrast examples. ([#728](https://github.com/lbliii/furatena/issues/728))
+- The CLI builder keeps serving modes mutually exclusive, and opening a guide example in the API explorer preserves the edited search query and focuses the request without sending it. ([#815](https://github.com/lbliii/furatena/issues/815))
+
+
 ## [0.6.5] — 2026-12-15
 
 ### Added

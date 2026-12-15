@@ -16,29 +16,46 @@
   #page-root:has([data-reader-bar]) .docs-content th {text-transform:none;font-weight:600;color:var(--ink);letter-spacing:normal}
   #page-root:has([data-reader-bar]) .docs-content td {color:var(--ink)}
   #page-root:has([data-reader-bar]) .docs-content td code {white-space:normal;overflow-wrap:anywhere}
-  #page-root:has([data-reader-bar]) :is(.code-block-wrapper,.chirp-theme-develop__sample) {
+
+  /* The base typography uses these aliases for emphasis and inline code. */
+  #page-root[data-fura-surface="app"] :where(.docs-content, [data-fura-full-bleed]) {
+    --color-text-primary: var(--ink, var(--fura-text, CanvasText));
+    --color-bg-code: var(--reader-code-bg, var(--bg, Canvas));
+  }
+  #page-root {
+    .docs-content .heading-anchor .copy-link {
+      display: inline-flex; vertical-align: middle; align-items: center; padding-inline: .35em;
+      color: var(--muted); opacity: 0;
+    }
+    .docs-content .heading-anchor:is(:hover,:focus-within) .copy-link {opacity: 1}
+  }
+
+  /* A product page can render doc_body without the reader navigation.
+     Keep the toolbar in flow and let only the source scroll. */
+  .fura-root #page-root :is(.code-block-wrapper,.chirp-theme-develop__sample) {
+    --_code-rule: var(--rule, var(--hair, color-mix(in srgb, currentColor 22%, transparent)));
     display:flex; flex-direction:column; min-width:0; max-width:100%; overflow:hidden;
-    padding:0; border:1px solid var(--rule); border-radius:8px; box-shadow:none;
-    background:var(--reader-code-bg); color:var(--reader-code-text);
+    padding:0; border:1px solid var(--_code-rule); border-radius:8px; box-shadow:none;
+    background:var(--reader-code-bg, var(--bg, Canvas)); color:var(--reader-code-text, var(--ink, CanvasText));
   }
   #page-root:has([data-reader-bar]) :is(.code-block-wrapper,.docs-content > pre:has(> code)) {
     border-inline-start:2px solid var(--filament);
   }
-  #page-root:has([data-reader-bar]) .code-block-wrapper::before {content:none}
-  #page-root:has([data-reader-bar]) .code-block-wrapper .code-header-inline {
-    order:-1; display:flex; align-items:center; justify-content:space-between;
+  .fura-root #page-root .code-block-wrapper::before {content:none}
+  .fura-root #page-root .code-block-wrapper .code-header-inline {
+    order:-1; display:flex; flex-wrap:wrap; overflow-wrap:anywhere; align-items:center; justify-content:space-between;
     position:static; transform:none; width:auto; padding:2px 10px 2px 13px; min-height:32px;
-    background:var(--reader-code-bg); border-bottom:1px solid var(--rule); opacity:1;
-    color:var(--muted); font:11px/1.4 var(--interface);
+    background:inherit; border-bottom:1px solid var(--_code-rule); opacity:1;
+    color:var(--muted, var(--ink, CanvasText)); font:11px/1.4 var(--interface, system-ui);
   }
-  #page-root:has([data-reader-bar]) .code-header-inline :is(.code-language,.code-copy-button) {
+  .fura-root #page-root .code-header-inline :is(.code-language,.code-copy-button) {
     position:static; border:none; background:none; padding:0; color:inherit; box-shadow:none;
   }
-  #page-root:has([data-reader-bar]) .code-header-inline .code-language {font:600 10.5px/1.3 var(--mono);letter-spacing:.08em}
-  #page-root:has([data-reader-bar]) .code-header-inline .code-copy-button {
+  .fura-root #page-root .code-header-inline .code-language {font:600 10.5px/1.3 var(--mono, monospace);letter-spacing:.08em}
+  .fura-root #page-root .code-header-inline .code-copy-button {
     margin-inline-start:auto; display:inline-flex; align-items:center; justify-content:center;
     gap:6px; min-height:32px; width:5.75rem; padding:0 6px; pointer-events:auto;
-    color:var(--quiet); font:550 12px/1.3 var(--interface); border-radius:5px;
+    color:var(--quiet, var(--ink, CanvasText)); font:550 12px/1.3 var(--interface, system-ui); border-radius:5px;
     opacity:1; backdrop-filter:none; transform:none;
     transition:color 120ms ease, background-color 120ms ease;
     & svg {width:15px;height:15px;flex:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
@@ -50,12 +67,15 @@
     @media (pointer:coarse) {min-height:44px}
     @media (prefers-reduced-motion:reduce) {transition:none}
   }
-  #page-root:has([data-reader-bar]) :is(.code-block-wrapper pre,pre.chirp-theme-develop__sample) {
+  /* Older covers set a fixed dark background on every pre. Keep those
+     rules on custom demos, but use the reader palette for fenced code. */
+  #page-root[data-fura-surface="app"] .rosettes .code-block-wrapper > pre,
+  .fura-root #page-root :is(.code-block-wrapper pre,pre.chirp-theme-develop__sample) {
     margin:0; padding:13px 15px; border:none; display:block; overflow:auto; width:100%; max-width:100%;
-    border-radius:0; background:none; box-shadow:none; font:13px/1.62 var(--mono);
+    border-radius:0; background:none; box-shadow:none; font:13px/1.62 var(--mono, monospace);
   }
-  #page-root:has([data-reader-bar]) .code-block-wrapper pre code {font:inherit;padding:0;margin:0;white-space:pre}
-  #page-root:has([data-reader-bar]) .code-block-wrapper {
+  .fura-root #page-root .code-block-wrapper pre code {font:inherit;padding:0;margin:0;white-space:pre}
+  .fura-root #page-root .code-block-wrapper {
     container:reader-code / inline-size;
     & pre:has(code) {box-sizing:border-box;max-width:100%;padding:16px;line-height:1.6}
     @container reader-code (width < 42rem) {
@@ -63,6 +83,7 @@
       & pre:has(code) {padding:8px 14px 14px}
     }
   }
+
   #page-root:has([data-reader-bar]) .chirp-theme-page-actions__trigger {
     font:500 12px/1.4 var(--interface); background:none; border:1px solid var(--rule);
     color:var(--ink); border-radius:6px; box-shadow:none; padding:5px 10px;
@@ -263,11 +284,6 @@
     .docs-content :is(p,li,td) > a:not([class]), .docs-footer a {text-decoration:underline}
     .docs-content .fura-callout {background-color:var(--card);color:var(--ink);border-block-color:var(--hair);border-inline-end-color:var(--hair)}
     .chirp-theme-docs-nav__link {color:var(--ink)}
-    .docs-content .heading-anchor .copy-link {
-      display: inline-flex; vertical-align: middle; align-items: center; padding-inline: .35em;
-      color: var(--muted); opacity: 0;
-    }
-    .docs-content .heading-anchor:is(:hover,:focus-within) .copy-link {opacity: 1}
     .chirp-theme-doc-catalog__primary {overflow-x: clip}
   }
   @media (width < 64rem) {
