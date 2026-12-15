@@ -2,6 +2,7 @@
 {% from "partials/gilded_icons.html" import gilt_icon %}
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 {% from "partials/shell_nav_mega.html" import shell_mega_overview, shell_mega_item, shell_nav_dropdown %}
+{% block site_navigation %}
 
 {% if default_navigation | default(false) and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
 <nav class="lagoon-site" data-fura-primary-nav aria-label="Primary">
@@ -131,4 +132,5 @@
     </section>
   </div>
 </div>
+{% end %}
 {% end %}

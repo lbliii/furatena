@@ -391,6 +391,10 @@ ci-contract:
 		tests/test_chirp_docs_response_conformance.py \
 		tests/test_route_manifest.py \
 		tests/test_kida_component_seams.py \
+		tests/test_builtin_layouts.py \
+		tests/test_chirp_contract_inventory.py \
+		tests/test_native_compact.py \
+		tests/test_callout_search.py \
 		tests/test_chirp_docs_template_stack.py \
 		tests/test_chirp_docs_view_lint.py \
 		tests/test_csp.py \

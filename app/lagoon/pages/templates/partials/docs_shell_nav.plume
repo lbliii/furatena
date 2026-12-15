@@ -55,6 +55,7 @@ input = true
 @layout
 {# Site top bar — shared by app and reader surfaces. #}
 {% block host_preamble %}{% end %}
+{% block site_navigation %}
 
 {% if default_navigation | default(false) and fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
 <nav class="lagoon-site" data-fura-primary-nav aria-label="Primary">
@@ -184,4 +185,5 @@ input = true
     </section>
   </div>
 </div>
+{% end %}
 {% end %}

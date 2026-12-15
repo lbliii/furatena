@@ -2,4 +2,6 @@
 title = "Official Docs Shell Nav"
 
 @layout
+{% block site_navigation %}
 {% block host_gilded_nav %}{% end %}
+{% end %}

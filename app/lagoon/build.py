@@ -28,6 +28,8 @@ SPECIAL = {
     "lagoon_header": SOURCE / "specimens/lagoon_header.html",
     "lagoon_modes": SOURCE / "specimens/lagoon_modes.html",
     "quickstart_outputs": SOURCE / "specimens/quickstart_outputs.html",
+    # Retain the old design showcase for review outside the active theme.
+    "partials/gilded_design": SOURCE / "specimens/gilded_design.html",
     "error": ROOT / "src/furatena/catalog/_templates/error.html",
     "specimen": ROOT / "app/templates/partials/doc_article.html",
 }

@@ -4,6 +4,8 @@
 "views/changelog" = "views/doc.html"
 
 [parents]
+"project/partials/site_footer" = "templates/partials/site_footer.html"
+"project/partials/docs_shell_nav" = "templates/partials/docs_shell_nav.html"
 "project/views/home" = "layouts/docs_app.html"
 "project/views/marketing_page" = "layouts/docs_app.html"
 "project/views/themes" = "layouts/docs_app.html"

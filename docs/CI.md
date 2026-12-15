@@ -8,7 +8,7 @@ for scheduling, not as enforced performance thresholds.
 | Lane | Local command | Scope | Extra dependency | Expected runtime |
 | --- | --- | --- | --- | --- |
 | Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, Plume template parity and failure checks, and core catalog/config/theme unit tests | First run of `make plume-check` fetches pinned Plume and Kida via uv | ~30 seconds |
-| Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
+| Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template reachability, card and callout search, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
 | Public safety | `make ci-public-safety` | Visibility canaries, public-projection privacy, access isolation, RBAC, retrieval private/archived parity, preview HTML exclusion, export/freeze public-filter proofs, and the proof-map ratchet | None beyond `make install` | ≤2 runner-minutes (target) |
 | Coverage | `make ci-coverage` | Branch coverage and per-module ratchets for graph, access, export, and loader foundations | None beyond `make install` | ~60 seconds |
 | Export | `make ci-export` | Static-export and DCP worker tests, a production-shaped Pages build, and an artifact URL crawl | None beyond `make install` | ~3 minutes |
