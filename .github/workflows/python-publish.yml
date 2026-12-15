@@ -81,11 +81,19 @@ jobs:
         run: uvx twine check dist/*
       - name: Install reader test runtime
         run: uv run --locked playwright install --with-deps chromium webkit firefox
-      - name: Test the distribution against pinned library sites
+      - name: Test the distribution against deployed library sites
         env:
           FURA_READER_WHEEL_DIR: dist
           FURA_READER_BROWSERS: chromium,webkit,firefox
         run: make ci-migrated-readers
+      - name: Save deployed reader baselines
+        if: ${{ !cancelled() && hashFiles('build/reader-baselines.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-baselines
+          path: build/reader-baselines.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload distributions
         uses: actions/upload-artifact@v4
