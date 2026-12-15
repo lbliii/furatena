@@ -1086,3 +1086,114 @@ def test_cover_motion_replacement_and_visual_sensitivity(page: Page) -> None:
     page.add_style_tag(content="[data-plume-track] { visibility: hidden }")
     with pytest.raises(ValueError, match="No painted change"):
         _scenes(page, 751)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+def test_motion_recipe_isolation_and_atomic_replay(page: Page) -> None:
+    from furatena.catalog.paths import BROWSER_ASSETS
+
+    page.set_content("""
+        <div data-plume-timeline="fura-fit"></div>
+        <main data-plume-timeline="fura-fold">
+            <button data-fura-cue><span>Turn</span></button>
+            <div data-plume-track="leaf">Page</div>
+            <div data-plume-track="imprint">Foot</div>
+        </main>
+    """)
+    errors: list[str] = []
+    page.on(
+        "console", lambda message: errors.append(message.text) if message.type == "error" else None
+    )
+    for script in ("plume-motion.js", "fura-scenes.js", "fura-scenes.js"):
+        page.add_script_tag(path=BROWSER_ASSETS / "js" / script)
+    assert any("fura-fit" in error for error in errors)
+    assert page.evaluate("""() => {
+        const clock = PlumeMotion.getTimeline(document.querySelector("main"));
+        const seen = [];
+        clock.subscribe(p => seen.push(p));
+        const button = document.querySelector("button");
+        button.replaceWith(button.cloneNode(true));
+        seen.length = 0;
+        document.querySelector("span").click();
+        return seen;
+    }""") == [1]
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+def test_motion_subject_cannot_hide_behind_changing_siblings(page: Page) -> None:
+    from furatena.catalog._scene_audit import _pixels
+    from furatena.catalog._scene_contracts import SCENES, check_paint
+
+    for name, (subject, _) in SCENES.items():
+        page.set_content(f"""
+            <main data-plume-timeline="{name}">
+              <div data-plume-track="{subject}" style="height:24px;background:teal"></div>
+              <div data-plume-track="other" style="height:48px;background:navy"></div>
+            </main>
+        """)
+        scene = page.locator("main")
+        check_paint(scene, name, _pixels(scene.screenshot()))
+        scene.locator("div").first.evaluate("el => el.style.visibility = 'hidden'")
+        scene.locator("div").last.evaluate("el => el.style.background = 'orange'")
+        with pytest.raises(ValueError, match=f"{name}/{subject}"):
+            check_paint(scene, name, _pixels(scene.screenshot()))
+
+
+@pytest.mark.parametrize(
+    ("metric", "value"),
+    [("finished", 0), ("frames", 1), ("p95", 81), ("max", 351), ("slow", 10), ("duration", 2000)],
+)
+def test_motion_budget_rejects_regressions(metric: str, value: float) -> None:
+    from furatena.catalog._scene_contracts import SCENES, check_budget
+
+    for name, (_, duration) in SCENES.items():
+        report: dict[str, float] = {
+            "finished": 1,
+            "frames": 50,
+            "p95": 17,
+            "max": 19,
+            "slow": 0,
+            "duration": duration,
+        }
+        check_budget(name, report)
+        with pytest.raises(ValueError, match=name):
+            check_budget(name, {**report, metric: value})
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+def test_motion_packet_must_follow_its_caption(page: Page) -> None:
+    from furatena.catalog._scene_contracts import check_trajectory
+    from furatena.catalog.paths import BROWSER_ASSETS
+
+    page.set_content("""
+        <main data-plume-timeline="fura-relay">
+          <svg viewBox="0 0 560 88" width="320">
+            <circle data-plume-track="hop" cx="60" cy="44" r="8"/>
+            <circle data-plume-track="hop" cx="280" cy="44" r="8"/>
+            <circle data-plume-track="hop" cx="500" cy="44" r="8"/>
+            <rect data-plume-track="packet" x="46" y="34" width="28" height="20"/>
+          </svg>
+          <div data-fura-steps hidden>
+            <button data-fura-stop="0">Receive</button>
+            <button data-fura-stop="0.5">Advance</button>
+            <button data-fura-stop="1">Send</button>
+          </div>
+          <p data-fura-note="0">Receive</p>
+          <p data-fura-note="0.5">Advance</p>
+          <p data-fura-note="1">Send</p>
+          <button data-fura-cue data-fura-replay hidden>Trace</button>
+        </main>
+    """)
+    for script in ("plume-motion.js", "fura-scenes.js"):
+        page.add_script_tag(path=BROWSER_ASSETS / "js" / script)
+    scene = page.locator("main")
+    check_trajectory(scene, "fura-relay", 0.35)
+    page.add_style_tag(content="[data-plume-track=packet] { transform:none!important }")
+    with pytest.raises(ValueError, match="packet off path"):
+        check_trajectory(scene, "fura-relay", 0.35)
+    assert scene.evaluate("el => PlumeMotion.getTimeline(el).progress") == 1

@@ -6,7 +6,14 @@ import random
 from io import BytesIO
 from typing import TYPE_CHECKING
 
-from PIL import Image, ImageChops
+from PIL import Image
+
+from furatena.catalog._scene_contracts import (
+    changed_pixels,
+    check_budget,
+    check_paint,
+    check_trajectory,
+)
 
 if TYPE_CHECKING:
     from playwright.sync_api import Locator, Page
@@ -16,8 +23,10 @@ def _pixels(data: bytes) -> Image.Image:
     return Image.open(BytesIO(data)).convert("RGB")
 
 
-def _exercise(scene: Locator, seed: int) -> None:
-    name = scene.get_attribute("data-plume-timeline")
+def _exercise(scene: Locator, seed: int, *, expected: str | None) -> None:
+    name = scene.get_attribute("data-plume-timeline") or ""
+    # A third-party cover may use a recipe with its own controls and content.
+    product = name == expected
     page = scene.page
     cues = scene.locator("[data-fura-cue]")
     rng = random.Random(seed)
@@ -29,7 +38,11 @@ def _exercise(scene: Locator, seed: int) -> None:
     scene.scroll_into_view_if_needed()
     page.evaluate("document.fonts.ready")
     # Exercise a keyboard activation with reduced motion first.
+    headline = scene.locator('[data-plume-track="line"]')
+    before_title = headline.all_text_contents() if product and name == "fura-edition" else []
     control.press("Space")
+    if before_title and headline.all_text_contents() == before_title:
+        raise ValueError("The edition control replayed without changing its headline.")
     if not scene.evaluate("""el => {
         const c = PlumeMotion.getTimeline(el);
         return !c.playing && c.progress === c.destination && el.contains(document.activeElement);
@@ -62,10 +75,12 @@ def _exercise(scene: Locator, seed: int) -> None:
     for before, after in ((first, middle), (middle, last)):
         if before.size != after.size:
             raise ValueError(f"{name} changed layout during playback. Reserve its scene bounds.")
-        difference = ImageChops.difference(before, after)
-        # Ignore isolated antialiasing noise such as a single changed pixel.
-        if max(sum(channel.histogram()[12:]) for channel in difference.split()) < 16:
+        if changed_pixels(before, after) < 16:
             raise ValueError(f"No painted change on {name}. Check its track targets and frames.")
+
+    check_paint(scene, name, last)
+    if product:
+        check_trajectory(scene, name, random.Random(seed).uniform(0.1, 0.9))
 
     # A clock can render every frame correctly even with a disconnected trigger.
     # Activate a different option and verify playback begins in the same task.
@@ -79,11 +94,12 @@ def _exercise(scene: Locator, seed: int) -> None:
         raise ValueError(f"The control did not start {name}. Check the cue listener.")
 
     # Sample performance separately from screenshot latency. Give the renderer
-    # a warm frame and use a generous stall bound for shared CI machines.
+    # a warm frame. Keep the initial play and the interrupted run separate.
     report = scene.evaluate("""async el => {
         const clock = PlumeMotion.getTimeline(el);
         const tick = () => new Promise(resolve => requestAnimationFrame(resolve));
-        let previous = await tick();
+        const start = await tick();
+        let previous = start;
         const gaps = [];
         clock.seek(0);
         clock.play();
@@ -93,15 +109,19 @@ def _exercise(scene: Locator, seed: int) -> None:
             previous = now;
         }
         gaps.sort((a,b) => a-b);
-        return {frames:gaps.length, p95:Math.round(gaps[Math.floor(.95*gaps.length)] || 0),
+        return {frames:gaps.length, p95:Math.round(gaps[Math.ceil(.95*gaps.length)-1] || 0),
+            duration:Math.round(previous-start), slow:gaps.filter(ms => ms > 50).length,
             max:Math.round(gaps.at(-1) || 0), finished:!clock.playing && clock.progress===1};
     }""")
     print(f"Scene {name} seed={seed} {report}", flush=True)
-    if not report["finished"] or report["frames"] < 2 or report["max"] > 500:
-        raise ValueError(f"Playback stalled on {name}. Recheck seed {seed} and frame timing.")
+    check_budget(name, report)
 
     # Interrupt via the real controls and change the preference mid-flight.
     actions = [[rng.randrange(count), rng.randrange(1, 4)] for _ in range(8)]
+    # Count retained playhead effects separately from short-lived CSS transitions.
+    effect_count = """el => el.getAnimations({subtree:true}).filter(a =>
+        a.playState==='paused' && a.effect.target?.hasAttribute('data-plume-track')).length"""
+    baseline = scene.evaluate(effect_count)
     scene.evaluate(
         """async (el, actions) => {
         const cues = el.querySelectorAll('[data-fura-cue]');
@@ -137,6 +157,10 @@ def _exercise(scene: Locator, seed: int) -> None:
         raise ValueError(
             f"Check final selection, motion cleanup and overflow on {name}, seed {seed}."
         )
+    if scene.evaluate(effect_count) != baseline:
+        raise ValueError(f"Track effects changed after interruptions on {name}. Check cleanup.")
+    if product:
+        check_trajectory(scene, name, rng.uniform(0.1, 0.9))
 
 
 def _reader_motion(page: Page) -> None:
@@ -182,4 +206,8 @@ def _scenes(page: Page, seed: int, *, expected: str | None = None) -> None:
     if not scenes.count():
         raise ValueError("No interactive timeline mounted. Check the cover and its runtime.")
     for scene in scenes.all():
-        _exercise(scene, seed)
+        try:
+            _exercise(scene, seed, expected=expected)
+        except Exception as error:
+            error.add_note(f"Replay scene audit with seed {seed} at {page.viewport_size}.")
+            raise

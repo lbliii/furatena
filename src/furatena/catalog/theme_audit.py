@@ -1,4 +1,4 @@
-"""Offline visual checks for a staged Furatena site. Requires Playwright + Chromium."""
+"""Offline visual checks for a staged Furatena site. Requires Playwright and the selected browser."""
 
 from __future__ import annotations
 
@@ -205,7 +205,15 @@ def _search(page: Page, root: Path, prefix: str) -> None:
     expect(dialog).to_be_hidden()
 
 
-def audit(root: Path, prefix: str, start: str = "", *, expect_scene: str | None = None) -> None:
+def audit(
+    root: Path,
+    prefix: str,
+    start: str = "",
+    *,
+    expect_scene: str | None = None,
+    engine: str = "chromium",
+    seed: int | None = None,
+) -> None:
     """Exercise the staged site at its deployment prefix, starting at a relative route."""
     from playwright.sync_api import sync_playwright
 
@@ -224,7 +232,10 @@ def audit(root: Path, prefix: str, start: str = "", *, expect_scene: str | None 
             route.fulfill(status=404, body="Missing asset")
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        engines = {"chromium": pw.chromium, "firefox": pw.firefox, "webkit": pw.webkit}
+        if engine not in engines:
+            raise ValueError(f"Unknown engine {engine}. Choose chromium, firefox or webkit.")
+        browser = engines[engine].launch()
         try:
             for width, theme in [
                 (375, "light"),
@@ -242,7 +253,7 @@ def audit(root: Path, prefix: str, start: str = "", *, expect_scene: str | None 
                 errors: list[Exception] = []
                 page.on("pageerror", lambda error, bucket=errors: bucket.append(error))
                 page.add_init_script(f"localStorage.setItem('fura-theme','{theme}')")
-                print(f"Checking {prefix}{start} at {width}px in {theme}", flush=True)
+                print(f"Checking {prefix}{start} at {width}px in {theme} with {engine}", flush=True)
                 page.goto(base + start)
                 page.evaluate("document.fonts.ready")
                 if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
@@ -258,7 +269,11 @@ def audit(root: Path, prefix: str, start: str = "", *, expect_scene: str | None 
                 if interactive or expect_scene:
                     _reader_motion(page)
                     page.goto(base)
-                    _scenes(page, width * 2 + int(theme == "dark"), expected=expect_scene)
+                    _scenes(
+                        page,
+                        width * 2 + int(theme == "dark") if seed is None else seed,
+                        expected=expect_scene,
+                    )
                 if errors:
                     raise ExceptionGroup(
                         "Browser scripts failed while exercising the exported theme controls.",
@@ -275,5 +290,16 @@ if __name__ == "__main__":
     parser.add_argument("--base-path", required=True)
     parser.add_argument("--start", default="")
     parser.add_argument("--expect-scene", help="Require this interactive timeline on the cover.")
+    parser.add_argument("--engine", choices=("chromium", "firefox", "webkit"), default="chromium")
+    parser.add_argument(
+        "--seed", type=int, help="Replay a single scene seed across sizes and themes."
+    )
     args = parser.parse_args()
-    audit(args.root, args.base_path, args.start, expect_scene=args.expect_scene)
+    audit(
+        args.root,
+        args.base_path,
+        args.start,
+        expect_scene=args.expect_scene,
+        engine=args.engine,
+        seed=args.seed,
+    )

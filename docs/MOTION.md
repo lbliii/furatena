@@ -41,8 +41,29 @@ replay on a change to a marked input or click on a marked button
 (`data-fura-cue`). Fit follows a checkbox, including restored form state.
 Relay enables its replay button only after setup. A custom scene can instead
 register its own named definition with `PlumeMotion.choreograph`. Keep all
-listeners scoped to the setup signal. Moving a track out of a mounted root
-requires replacing the root so the timeline can bind its new elements.
+listeners scoped to the setup signal.
+
+### Scene lifecycle
+
+Each recipe registers independently. A broken stack must leave a valid fold
+usable. The packaged Plume 0.3.0 runtime binds targets at mount, so replace
+the entire root to change tracks with that runtime. The recipes use
+`clock.replay()` when present and settle directly at 1 in static mode on
+older runtimes. A replay must never announce a transient reset to the user.
+
+With the lifecycle-enabled Plume runtime, the same root keeps its playhead
+when a track changes. Unrelated track groups keep their effects. The host can
+call `PlumeMotion.refreshTimeline(root)` for same-task measurements and
+`PlumeMotion.disposeTimeline(root)` for deliberate teardown. Prefer delegated
+controls for swappable content. Replace the root for a new setup and new
+application references. Independent instances of the same recipe use isolated
+mounts when the runtime supports them.
+
+The publisher generates its browser assets from the compiler wheel. For a
+release, publish Plume first, update the compiler pin in
+`app/site_templates/build.py`, regenerate with `sh app/site_templates/render.sh`
+and run the same command with `--check`. Then release Furatena and update
+the site publisher locks. No project needs a second copy of the runtime.
 
 ## Authoring a cover
 
@@ -110,13 +131,62 @@ Without the option or marker the checker runs only the reader checks.
 Keep site-specific tests for domain behavior such as chunk arrival times and
 printed output.
 
-The browser visits 375, 820 and 1440 pixels in light and dark modes. The
-seed is twice the viewport width plus one in dark mode. For each scene it
+Chromium is the default. Install the matching browser with Playwright and
+pass `--engine webkit` or `--engine firefox` for another engine. The browser
+visits 375, 820 and 1440 pixels in light and dark modes. The default seed is
+twice the viewport width plus one in dark mode. Pass `--seed 751` to repeat
+that input sequence at every width and in both themes. For each scene it
 checks keyboard activation with reduced motion, including the selected stop
 and its caption where present. It seeks to the start, midpoint
 and end, and compares painted pixels and bounds. It then times an uninterrupted
 playback, reports the 95th percentile frame gap and the longest gap, interrupts
 the controls in a seeded sequence and switches to reduced motion during that
-sequence. A run fails on stalled playback, a frame gap over 500 ms, a stale
-selection or a running finite animation after settling. These are smoke checks.
-A consistent frame rate on constrained hardware needs device profiling.
+sequence. The checker rejects stale selections, leaked track effects and
+finite animations that keep running after settlement.
+
+## What has to move
+
+A working clock and a changing screenshot can miss a missing subject. When
+the packet was hidden in a Zoomies fault-injection test, the changing
+indicators were enough to pass the original whole-scene comparison. The
+audit now takes a second settled screenshot with the subject suppressed.
+At least 16 pixels must differ by 12 or more levels in one color channel.
+A hidden or completely covered subject fails even if its siblings move.
+
+When `--expect-scene` selects one of the eight named covers, the audit also
+checks its product-specific controls and content. Other users of the recipes
+keep the shared paint and timing checks. Named covers seek to quarter points
+and a seeded intermediate
+position in both directions, then repeat the checks after interruption.
+The same position must produce the same transform, opacity, clipping and
+stroke offset. The assertions run against the rendered controls and artwork.
+
+| Site | Isolated subject | Behavior checked | Duration |
+| --- | --- | --- | --- |
+| Kida | Lid | Insert precedes the lid, guides disappear | 740 ms |
+| Patitas | Leaf | Sheet opens before its imprint, selected representation is visible | 460 ms |
+| Rosettes | Print | Ink reveals before the matching image and caption settle | 530 ms |
+| Chirp | Headline | Lines arrive in order and agree with the spoken headline | 410 ms |
+| Zoomies | Packet | Packet follows the SVG path and stops match the caption | 1440 ms |
+| Milo | Ticket | Signal tunes before printing the selected channel | 760 ms |
+| Pounce | Sweep | Cursor, time, line and buffered or streaming delivery agree | 1000 ms |
+| Plume | Route marks | Edit precedes source and routes, changed count matches links | 720 ms |
+
+## Performance budgets
+
+Measure an uninterrupted run at normal speed, separately from screenshots.
+Fail if playback does not finish, produces fewer than two frames, exceeds
+80 ms at the 95th percentile or has a gap over 350 ms. Allow two slow frames
+or 15% of frames over 50 ms, whichever is greater. Named demonstrations
+must take at least 80% of the expected duration and at most 130% plus
+100 ms. The allowance accommodates scheduling noise on shared runners.
+These thresholds catch severe regressions. They do not guarantee smooth
+playback on a particular device.
+
+Record the scene, seed, viewport, color scheme, browser and frame report.
+Re-run the staged audit with the same assets. To check sensitivity, hide
+only the named subject, freeze its transform or change its selection while
+leaving the other tracks alive. A good run must fail for the intended reason.
+Compare first playback with repeat playback. An early WebKit stall on the
+Plume homepage came from loading offscreen preview frames, so the gallery
+loads those apps as their thumbnails approach the viewport.

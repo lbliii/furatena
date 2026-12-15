@@ -97,6 +97,7 @@ where = ["src"]
   "settings_assets/*",
   "_templates/**/*.html",
   "vendor/*.js",
+  "_scene_probe.js",
   "browser_assets/js/*.js",
   "browser_assets/css/*.css",
 ]
