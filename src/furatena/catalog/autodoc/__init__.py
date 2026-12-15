@@ -694,7 +694,28 @@ def _openapi_mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[dict[str, str]]:
+def _query_examples(param: dict[str, Any]) -> list[str]:
+    """Short public scalar presets from OpenAPI parameters and JSON Schema."""
+    schema = _openapi_mapping(param.get("schema"))
+    examples = schema.get("examples")
+    values = [param.get("example"), schema.get("example")]
+    if isinstance(examples, list):
+        values.extend(examples[:6])
+    for record in _openapi_mapping(param.get("examples")).values():
+        values.append(_openapi_mapping(record).get("value"))
+        if len(values) >= 10:
+            break
+    presets = []
+    for value in values:
+        if not isinstance(value, str | bool | int | float):
+            continue
+        text = str(value).lower() if isinstance(value, bool) else str(value)
+        if 0 < len(text) <= 120 and text not in presets:
+            presets.append(text)
+    return presets[:6]
+
+
+def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[dict[str, Any]]:
     """Summarize the first documented success payload, following local schema refs only."""
 
     components = _openapi_mapping(spec.get("components"))
@@ -709,6 +730,30 @@ def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[di
             )
         return record
 
+    def properties(shape: dict[str, Any], *, nested: bool) -> list[dict[str, Any]]:
+        # Limit expansion to one level, including self-referential array items.
+        # Never copy raw schema objects, defaults or payloads into the reader.
+        fields: list[dict[str, Any]] = []
+        required = shape.get("required")
+        for name, raw in _openapi_mapping(shape.get("properties")).items():
+            prop = resolve(raw)
+            if prop.get("writeOnly") is True or _openapi_mapping(raw).get("writeOnly") is True:
+                continue
+            field: dict[str, Any] = {
+                "name": str(name),
+                "description": str(prop.get("description") or ""),
+                "type": str(prop.get("type") or "any"),
+                "required": isinstance(required, list) and name in required,
+            }
+            example = prop.get("example")
+            if isinstance(example, str | bool | int) and len(str(example)) <= 160:
+                field["example_json"] = json.dumps(example)
+            if not nested:
+                child = resolve(prop.get("items")) if field["type"] == "array" else prop
+                field["children"] = properties(child, nested=True)
+            fields.append(field)
+        return fields
+
     responses = _openapi_mapping(operation.get("responses"))
     for code in sorted(responses, key=str):
         if not str(code).startswith("2"):
@@ -718,20 +763,14 @@ def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[di
         choices = schema.get("oneOf") or schema.get("anyOf")
         variants = choices if isinstance(choices, list) else [schema]
         fields = []
-        for variant in variants:
+        for index, variant in enumerate(variants, start=1):
             shape = resolve(variant)
-            for name, raw in _openapi_mapping(shape.get("properties")).items():
-                prop = resolve(raw)
-                fields.append(
-                    {
-                        "name": str(name),
-                        "description": str(prop.get("description") or ""),
-                        "type": str(prop.get("type") or "any"),
-                        "variant": str(_openapi_mapping(variant).get("$ref", "")).rsplit("/", 1)[-1]
-                        if len(variants) > 1
-                        else "",
-                    }
-                )
+            label = ""
+            if len(variants) > 1:
+                ref = str(_openapi_mapping(variant).get("$ref", "")).rsplit("/", 1)[-1]
+                label = str(shape.get("title") or ref or f"Option {index}")
+            for field in properties(shape, nested=False):
+                fields.append({**field, "variant": label, "status": str(code)})
         if fields:
             return fields
     return []
@@ -783,6 +822,7 @@ def _openapi_operation_nodes(
                 operation.get("summary") or operation.get("description") or operation_id
             ).strip()
             description = summary.split("\n", 1)[0][:240]
+            parameters = _query_parameters(item, operation)
             api_operation = {
                 "operation_id": operation_id,
                 "method": method_l.upper(),
@@ -793,7 +833,12 @@ def _openapi_operation_nodes(
                 "request_bodies": request_bodies,
                 "responses": responses,
                 "response_fields": _response_fields(spec, operation),
-                "query_names": list(_query_parameters(item, operation)),
+                "query_names": list(parameters),
+                "query_examples": {
+                    key: examples_for_key
+                    for key, param in parameters.items()
+                    if (examples_for_key := _query_examples(param))
+                },
                 "examples": examples,
                 "auth": auth,
                 "environments": servers,

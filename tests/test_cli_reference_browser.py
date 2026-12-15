@@ -86,6 +86,21 @@ async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
             assert await cli.evaluate("el => el.scrollWidth <= el.clientWidth")
             await expect(page.locator("#configuration-fields")).to_be_visible()
             await expect(page.locator("#environment-controls")).to_be_visible()
+            await page.evaluate(
+                "window.FuraDocsUtils.copyToClipboard = text => window.copied = text"
+            )
+            await search.fill("fura serve")
+            await search.press("Enter")
+            for name in ("--preview", "--hybrid", "--author", "--frozen"):
+                await cli.get_by_label(name, exact=True).check()
+                await expect(line).to_have_text("fura serve " + name)
+            await cli.get_by_role("button", name="Copy command").click()
+            assert await page.evaluate("window.copied") == "fura serve --frozen"
+            await cli.get_by_label("--json", exact=True).check()
+            await cli.get_by_label("--preview", exact=True).check()
+            await expect(line).to_have_text("fura serve --preview --json")
+            await cli.get_by_role("button", name="Reset example").click()
+            await expect(line).to_have_text("fura serve")
             await page.emulate_media(media="print")
             await expect(cli).to_be_hidden()
             await expect(page.locator("#fura-serve")).to_be_visible()

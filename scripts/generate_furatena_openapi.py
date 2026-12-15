@@ -251,6 +251,8 @@ def _parameters(operation: str, handler: ast.AST, scope: ast.AST) -> list[Schema
         }
         if name in {"id", "q"} or param["required"]:
             param["example"] = {"id": NODE_ID, "q": "installation"}.get(name, "latest")
+        if name == "q" and operation in {"searchDocuments", "searchSemantic"}:
+            schema["examples"] = ["installation", "navigation", "playground"]
         if name == "limit":
             param["example"] = 1
         params.append(param)
@@ -288,7 +290,21 @@ def _schemas() -> dict[str, Schema]:
         "Page": page,
         "SearchResponse": {"oneOf": [_ref("RankedResults"), _ref("SearchIndex")]},
         "RankedResults": _record(
-            version=integer, query=text, count=integer, results=_array(_record(**match))
+            version=integer,
+            query={**text, "example": "installation"},
+            count={**integer, "example": 1},
+            results=_array(
+                _record(
+                    **{
+                        **match,
+                        "node_id": {**text, "example": NODE_ID},
+                        "title": {**text, "example": "Installation"},
+                        "url": {**text, "example": "/docs/get-started/installation/"},
+                        "mount": {**text, "example": "furatena"},
+                        "edition": {**text, "example": "latest"},
+                    }
+                )
+            ),
         ),
         "SearchIndex": _record(
             version=integer,

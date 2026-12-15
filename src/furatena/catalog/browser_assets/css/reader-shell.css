@@ -121,3 +121,29 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
     .fura-api-reference__source p { max-width:86ch; }
   }
 }
+
+/* Only replace the catalog column once a specialist navigator exists.
+   Mobile keeps the catalog drawer and unenhanced pages keep the full shell. */
+@media screen and (min-width: 80rem) {
+  #page-root:has([data-reader-guide]) .chirp-theme-docs-layout[data-reference-layout]:has([data-reader-guide]):has(.fura-cli, .fura-py-browser) {
+    grid-template-columns: minmax(0, 1fr);
+    #docs-sidebar { display: none; }
+    #page-content { grid-area: 2 / 1; }
+    [data-reader-guide] { grid-area: 1 / 1; }
+    #page-content .fura-hero__inner {
+      width: 100%; max-width: none; margin: 0; padding-block: 0 .4rem;
+    }
+    #page-content .docs-content { max-width: none; }
+  }
+  #page-root [data-reference-layout]:has(.fura-api-links) #docs-sidebar {
+    .docs-field-guide { display: none; }
+    .fura-api-links { border-top: 0; padding-top: 0; }
+  }
+}
+@media screen {
+  #page-root [data-reference-layout]:has(.fura-py-browser) #page-content .fura-hero__subtitle { display: none; }
+  #page-root:has([data-reader-guide]) [data-reference-layout]:has([data-reader-guide]) {
+    [data-reader-guide] { margin: 0; }
+    .fura-hero__inner .fura-hero__eyebrow { min-width: 0; overflow-wrap: anywhere; }
+  }
+}
