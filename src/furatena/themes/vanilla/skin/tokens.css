@@ -1,13 +1,13 @@
 /* Public palette. Site packs and Brand Kit can override individual tokens. */
 @layer docs.tokens {
   :root {
-    --bg: light-dark(#fafbfc, #14181d);
-    --ink: light-dark(#17212d, #edf2f7);
-    --accent: light-dark(#075f68, #74ddd6);
+    --bg: light-dark(#ffffff, #161616);
+    --ink: light-dark(#181818, #f5f5f5);
+    --accent: light-dark(#000000, #ffffff);
     --fura-bg: var(--bg);
     --fura-text: var(--ink);
     --fura-accent: var(--accent);
-    --interface: system-ui, sans-serif;
+    --interface: var(--font-family-sans, system-ui, sans-serif);
     --book: var(--interface);
     --head: var(--interface);
     --mono: ui-monospace, monospace;

@@ -349,6 +349,7 @@ class PresentationConfig:
     skin: str | None = None
     overrides: tuple[str, ...] = ()
     trusted_capabilities: frozenset[str] = frozenset()
+    variant: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1161,7 +1162,11 @@ def load_docs_config(path: Path) -> DocsConfig:
     presentation_trust_raw = presentation_raw.get("trusted_capabilities") or ()
     if not isinstance(presentation_trust_raw, list | tuple | set | frozenset):
         presentation_trust_raw = ()
+    variant = presentation_raw.get("variant")
+    if "variant" in presentation_raw and (not isinstance(variant, str) or not variant):
+        raise ValueError("Set presentation.variant to a non-empty variant ID such as orchard.")
     presentation = PresentationConfig(
+        variant=variant,
         layout=_optional_str(presentation_raw.get("layout")),
         skin=current_skin(_optional_str(presentation_raw.get("skin")), "presentation.skin"),
         overrides=tuple(

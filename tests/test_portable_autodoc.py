@@ -316,6 +316,29 @@ def test_openapi_external_spec_never_publishes_local_path(tmp_path: Path) -> Non
     assert "machine-private" not in json.dumps(operation.meta)
 
 
+def test_legacy_api_fragments_target_public_owners_without_hidden_prose(tmp_path: Path) -> None:
+    source = tmp_path / "src/example"
+    source.mkdir(parents=True)
+    (source / "public.py").write_text(
+        'def __getattr__(key): """Special member sentinel."""\n'
+        'def __unlisted__(): """Other special sentinel."""\n'
+        "class Public:\n    __slots__ = ('secret_field',)\n"
+    )
+    config = tmp_path / "autodoc.yaml"
+    config.write_text("autodoc:\n  python:\n    source_dirs: [src/example]\n")
+    for enabled in (False, True):
+        if enabled:
+            config.write_text(config.read_text() + "    include_special: true\n")
+        pages = generate_autodoc_nodes(config, repo_root=tmp_path)
+        page = next(node for node in pages if node.slug == "api/example/public")
+        for fragment in ("examplepublic__getattr__", "examplepublicpublic__slots__"):
+            assert page.body_html.count(f'id="{fragment}"') == 1
+        assert ("Special member sentinel" in page.body_html) == enabled
+        assert ("__unlisted__" in page.body_html) == enabled
+        assert ("__getattr__" in page.body_md) == enabled
+        assert "secret_field" not in page.body_html
+
+
 def test_public_fields_defaults_and_types_survive_without_browser_code(tmp_path: Path) -> None:
     site = _fixture(tmp_path)
     (tmp_path / "src/sample/cache.py").write_text(

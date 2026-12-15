@@ -95,7 +95,7 @@
     node.replaceChildren(...parts.map(part => types.has(part) ? link('#' + types.get(part), part) : part));
   }
 
-  function memberSection(heading, member, types, source) {
+  function memberSection(heading, member, types, source, module) {
     const [qualified, kind, line] = member;
     const section = element('section', 'fura-py-member');
     const body = element('div', 'fura-py-body');
@@ -108,7 +108,7 @@
     section.append(body);
     body.append(info);
     const code = heading.querySelector('code');
-    const prefix = heading.closest(scope).querySelector(':scope > h1 code').textContent + '.';
+    const prefix = module + '.';
     code.replaceChildren(element('span', 'fura-py-prefix', prefix), qualified.slice(prefix.length));
     // Wrap only the declared member. Authored subheadings stay with their docs.
     do {
@@ -155,7 +155,8 @@
   }
 
   function moduleReader(content, data) {
-    const title = content.querySelector(':scope > h1 code');
+    const title = content.querySelector(':scope > h1 code') ||
+      content.closest('[data-reference-layout]')?.querySelector('[data-fura-part="article-title"]');
     if (!title || !data.members?.length) return;
     const module = title.textContent;
     const records = new Map(data.members.map(member => [member[0], member]));
@@ -173,7 +174,7 @@
     });
     for (const item of entries) {
       item.section = item.heading.closest('.fura-py-member') ||
-        memberSection(item.heading, item.member, types, data.source);
+        memberSection(item.heading, item.member, types, data.source, module);
     }
     const rail = element('aside', 'fura-py-rail');
     const nav = element('nav', 'fura-jump');
@@ -184,7 +185,7 @@
     rail.append(nav, library);
     content.prepend(rail);
     content.classList.add('fura-py-browser');
-    const intro = title.parentElement.nextElementSibling;
+    const intro = content.querySelector(':scope > p');
     const summary = content.closest('[data-reference-layout]').querySelector('.fura-hero__subtitle');
     if (summary && intro?.matches('p') && intro.textContent.trim() === summary.textContent.trim()) {
       intro.classList.add('fura-module-repeat');

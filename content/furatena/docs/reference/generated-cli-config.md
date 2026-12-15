@@ -611,20 +611,20 @@ List installable theme packs
 
 ### `fura theme check`
 
-Validate a presentation pack and its owned surfaces
+Validate a site presentation or a presentation pack
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `.` | — | `str` | Pack directory relative to the app root |
+| `directory` | no | `.` | — | `str` | Site or pack directory relative to the app root |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura theme conformance`
 
-Exercise cross-surface presentation contracts
+Check a Docs reader or a pack's cross-surface contracts
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `.` | — | `str` | Pack directory relative to the app root |
+| `directory` | no | `.` | — | `str` | Site or pack directory relative to the app root |
 | `--output` | no | `.fura-conformance` | — | `str` | Generated report directory (default: PACK/.fura-conformance) |
 | `--check` | no | false | — | `bool` | Fail without writing if the report drifted |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
@@ -681,11 +681,11 @@ Show furatena.themes entry points
 
 ### `fura theme preview`
 
-Render deterministic presentation reference fixtures
+Preview a Docs site or render reference fixtures for a pack
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `directory` | no | `.` | — | `str` | Pack directory relative to the app root |
+| `directory` | no | `.` | — | `str` | Site or pack directory relative to the app root |
 | `--output` | no | `.fura-preview` | — | `str` | Generated output directory (default: PACK/.fura-preview) |
 | `--check` | no | false | — | `bool` | Fail without writing if generated output drifted |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
@@ -742,11 +742,12 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `theme.overrides.js` | no | `str \| None` | — | `furatena.catalog.config:ThemeOverridesConfig.js` |
 | `theme.overrides.fonts` | no | `str \| None` | — | `furatena.catalog.config:ThemeOverridesConfig.fonts` |
 | `theme.overrides.templates` | no | `str \| None` | — | `furatena.catalog.config:ThemeOverridesConfig.templates` |
-| `presentation` | no | `PresentationConfig` | `PresentationConfig(layout=None, skin=None, overrides=(), trusted_capabilities=frozenset())` | `furatena.catalog.config:DocsConfig.presentation` |
+| `presentation` | no | `PresentationConfig` | `PresentationConfig(layout=None, skin=None, overrides=(), trusted_capabilities=frozenset(), variant=None)` | `furatena.catalog.config:DocsConfig.presentation` |
 | `presentation.layout` | no | `str \| None` | — | `furatena.catalog.config:PresentationConfig.layout` |
 | `presentation.skin` | no | `str \| None` | — | `furatena.catalog.config:PresentationConfig.skin` |
 | `presentation.overrides` | no | `tuple[str, ...]` | — | `furatena.catalog.config:PresentationConfig.overrides` |
 | `presentation.trusted_capabilities` | no | `frozenset[str]` | — | `furatena.catalog.config:PresentationConfig.trusted_capabilities` |
+| `presentation.variant` | no | `str \| None` | — | `furatena.catalog.config:PresentationConfig.variant` |
 | `site` | no | `SiteConfig` | `SiteConfig(name='Documentation', tagline='', description='Documentation', mark='D', home=SiteHomeConfig(aria_label='Overview', hero_points=(), cta_primary=SiteCtaConfig(label='Browse documentation', href='/portal/'), cta_secondary=SiteCtaConfig(label='Search', href='/search'), metrics=(), metrics_head=None, visual=SiteHomeVisualConfig(aria_label='Product preview', eyebrow='', title='', description='', proof_tags=(), feature_title='', feature_body='', cta_label='Browse collections', cta_href='/portal/'), ideas=None, explore=None, pipeline=None, deployments=None, sources=None, exports=None, quick_start=None, workflows=None, brand=None, stack=None, cta=None, layout='search', hero=HomeHero(title='', emphasis='', description=''), example=(), search=True), navigation=None)` | `furatena.catalog.config:DocsConfig.site` |
 | `site.name` | no | `str` | `Documentation` | `furatena.catalog.config:SiteConfig.name` |
 | `site.tagline` | no | `str` | — | `furatena.catalog.config:SiteConfig.tagline` |
@@ -1040,7 +1041,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
 | `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:137` |
 | `FURA_PLAYGROUND_HOST` | read | '0.0.0.0' | `furatena/catalog/playground.py:245` |
-| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:83` |
+| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:86` |
 | `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:152`, `furatena/cli/commands/serve.py:151`, `furatena/cli/commands/serve.py:53`, `furatena/cli/commands/stop.py:17` |
 | `FURA_PREVIEW_AUTH_TOKEN` | read | '' | `furatena/catalog/preview_security.py:197` |
 | `FURA_PREVIEW_ORIGIN` | read | '' | `furatena/catalog/preview_security.py:143` |

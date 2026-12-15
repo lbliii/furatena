@@ -16,6 +16,7 @@ from jsonschema import Draft202012Validator
 
 from furatena import __version__
 from furatena.catalog.application_roots import ApplicationRoots
+from furatena.catalog.reader_contract import ReaderVariant, load_variant
 from furatena.catalog.view_kinds import VIEW_KINDS
 
 if TYPE_CHECKING:
@@ -119,6 +120,7 @@ class PresentationRecord:
     capabilities: frozenset[str]
     trusted_capabilities: frozenset[str]
     content_digest: str
+    variant: ReaderVariant | None = None
 
     def artwork_slots(self) -> dict[str, dict[str, Any]]:
         """Namespace slots by pack so layers can reuse local names."""
@@ -160,6 +162,7 @@ class PresentationRecord:
             "render_context_api_version": PRESENTATION_RENDER_CONTEXT_API_VERSION,
             "runtime_version": __version__,
             "layout": self.layout.public_record(),
+            **({"variant": self.variant.describe()} if self.variant else {}),
             "skin": self.skin.public_record() if self.skin is not None else None,
             "overrides": [pack.public_record() for pack in self.overrides],
             "capabilities": sorted(self.capabilities),
@@ -391,7 +394,19 @@ def resolve_presentation(
         if pack.source == "compatibility"
         for capability in pack.requires_trust
     )
+    variant = None
+    if config.variant is not None:
+        if layout.id != "docs" or skin is None:
+            raise PresentationPackError(
+                "Select presentation.layout docs and a skin for a reader variant."
+            )
+        try:
+            variant = load_variant(config.variant, docs.root, skin.id, skin.root, docs.brand)
+        except (OSError, ValueError) as exc:
+            raise PresentationPackError(str(exc)) from exc
+        digest = hashlib.sha256(f"{digest}:{variant.digest}".encode()).hexdigest()
     record = PresentationRecord(
+        variant=variant,
         layout=layout,
         skin=skin,
         overrides=overrides,

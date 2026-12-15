@@ -275,6 +275,7 @@ configuration errors exit 3, and source conflicts exit 4. Pattern ids ending in
 | `fura.impact.stale_public_output`, `fura.visibility_leak` | Public artifact is stale or exposes protected content; rebuild or block promotion. |
 | `fura.identity.*` | Trusted gateway claims are missing, ambiguous, spoofable, or conflict with tenant/site identity; reject the request and repair the deployment-owned claim mapping. |
 | `fura.docs_quality.*`, `fura.docs_quality.exemption` | Documentation completeness or stale exemption; follow the named owner and page-type recommendation. |
+| `fura.presentation.site` | The selected layout, skin, variant or brand artwork failed validation. Correct `docs.yaml` or the named presentation file and rerun `fura theme check SITE --json`. |
 | `fura.presentation.*` | Presentation manifest, path, template, token, preview, or conformance failure; run `fura theme check PACK --json`, apply the diagnostic recovery, and regenerate references. |
 | `fura.scorecard.*` | Adoption gate is unmet; route the documented remediation to the gate owner before the next decision date. |
 | `fura.studio_review.conflict` | Check the base commit, managed branch and saved file. Reconcile changes before submitting again. |
@@ -301,7 +302,7 @@ Exact rule-id index:
 - `fura.public_projection`, `fura.public_projection.catalog_stale`, `fura.public_projection.incomplete`, `fura.public_projection.lifecycle_stale`, `fura.public_projection.mutated`, `fura.public_projection.node_mismatch`, `fura.public_projection.node_missing`, `fura.public_projection.operation`, `fura.public_projection.privacy_canary`, `fura.public_projection.source_stale`
 - `fura.publish_shard`, `fura.publish_shard.auth`, `fura.publish_shard.conflict`, `fura.publish_shard.partial`
 - `fura.remote_shard`, `fura.remote_shard.fetch`, `fura.remote_shard.unavailable`, `fura.remote_shard.verify`
-- `fura.presentation.conformance`, `fura.presentation.generated_drift`, `fura.presentation.manifest`, `fura.presentation.print`, `fura.presentation.reference_preview`, `fura.presentation.template_reachability`, `fura.presentation.token_ownership`, `fura.presentation.unsafe_html`, `fura.presentation.unsafe_path`, `fura.presentation.unused_tokens`
+- `fura.presentation.conformance`, `fura.presentation.generated_drift`, `fura.presentation.manifest`, `fura.presentation.print`, `fura.presentation.reference_preview`, `fura.presentation.site`, `fura.presentation.template_reachability`, `fura.presentation.token_ownership`, `fura.presentation.unsafe_html`, `fura.presentation.unsafe_path`, `fura.presentation.unused_tokens`
 - `fura.scorecard.*`
 - `fura.catalog`, `fura.config`, `fura.source_sync`, `fura.content_parse`, `fura.access`, `fura.access_denied`, `fura.catalog_load`, `fura.export`
 

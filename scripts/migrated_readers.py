@@ -1,0 +1,393 @@
+"""Explicit installed-wheel lane. Fetch only the pinned public inputs, never a branch tip."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import subprocess
+import tarfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+import pytest
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
+
+CURRENT = {
+    "chirp": "7ce22b9bf0160c2fff5d40ac962eaf943c02e7b6",
+    "kida": "573b5f2616b66166843edd49655c5282ae534796",
+    "milo-cli": "d1b6afb166e5c8931fe6ed0a374f9b7405c30b73",
+    "patitas": "4995a7d4a8da031f3aa1cabbf5ee87c906cf5f9d",
+    "pounce": "8062f8159ea037c331ac2eee3d8386ded228ace8",
+    "rosettes": "c231dda9ca3f336bb9c83167ffb13bd2cbe14fa7",
+    "zoomies": "5e06a917fc64f854889e2e7b3c3abeaf43aaea46",
+}
+
+PREVIOUS = {
+    "chirp": "4b0537b38ecb90d9f64bdc1bfc10607cdc4066fe",
+    "kida": "89a1fa2fdcca8c2d7769ca6a514e22e2b60084fa",
+    "milo-cli": "7fa74c9651da0090c9cca8abb2e51994df68280c",
+    "patitas": "28bfd000844d94c2adf7f719b92762064d6546cb",
+    "pounce": "384dd1fc474b075e2dd92f2574e5deaec13a8f07",
+    "rosettes": "6ca57050c9175604b5bcecdc1560b291a9dd89e2",
+    "zoomies": "dfa4986b93107bc27e12b53de91f230d5068ec4b",
+}
+
+SNAPSHOTS = {"current": CURRENT, "previous": PREVIOUS}
+PINS = SNAPSHOTS[os.environ.get("FURA_READER_SNAPSHOT", "current")]
+
+# Archived consumers are available for explicit legacy checks only.
+ARCHIVED = {"chirp-ui": "4a619ed736ebe88580ab0ceb902ad57564ec56cc"}
+if os.environ.get("FURA_INCLUDE_ARCHIVED_READERS") == "1":
+    PINS = {**PINS, **ARCHIVED}
+
+
+@pytest.fixture(scope="session")
+def installed(tmp_path_factory: pytest.TempPathFactory) -> Callable[[bytes | None], Publishers]:
+    root = tmp_path_factory.mktemp("publisher")
+    if source := os.environ.get("FURA_READER_WHEEL_DIR"):
+        dist = Path(source).resolve()
+    else:
+        dist = root
+        subprocess.run(["uv", "build", "--wheel", "--no-sources", "--out-dir", root], check=True)
+    (wheel,) = dist.glob("furatena-*.whl")
+    cache: dict[bytes | None, Publishers] = {}
+
+    def environments(lock: bytes | None) -> Publishers:
+        if lock not in cache:
+            cache[lock] = install(root / str(len(cache)), lock, wheel)
+        return cache[lock]
+
+    return environments
+
+
+def _source(name: str, root: Path) -> bytes:
+    if local := os.environ.get("FURA_LIBRARY_REPOS"):
+        repo = Path(local).resolve() / name
+        assert (repo / ".git").exists(), f"Missing pinned checkout for {name}"
+    else:
+        repo = root / "repo"
+        subprocess.run(["git", "init", "--bare", repo], check=True)
+        subprocess.run(
+            [
+                "git",
+                "fetch",
+                "--no-tags",
+                "--depth=1",
+                f"https://github.com/lbliii/{name}.git",
+                PINS[name],
+            ],
+            cwd=repo,
+            check=True,
+        )
+    return subprocess.check_output(
+        ["git", "archive", PINS[name], "site", "src", "pyproject.toml"], cwd=repo
+    )
+
+
+def _export(name: str, root: Path, archive: bytes, python: Path) -> Path:
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(root, filter="data")
+    site = root / "site"
+    public = root / "output/public"
+    command = [
+        python,
+        "-I",
+        "-c",
+        "import furatena,sys,pathlib; from furatena.cli.main import main; "
+        "assert pathlib.Path(furatena.__file__).resolve().is_relative_to(sys.prefix); "
+        "raise SystemExit(main())",
+        "--app-root",
+        str(site),
+        "export",
+        "--fresh",
+        "--base-path",
+        f"/{name}",
+        "--base-url",
+        f"https://lbliii.github.io/{name}",
+    ]
+    if name in {"kida", "patitas"}:
+        command.append("--release-feed")
+    subprocess.run(
+        command,
+        check=True,
+        cwd=root,
+        env={**os.environ, "FURA_OUTPUT_ROOT": str(public.parent)},
+    )
+    return public
+
+
+def _serve(page: Page, public: Path, name: str) -> None:
+    def handle(route: Route) -> None:
+        url = urlsplit(route.request.url)
+        prefix = f"/{name}/"
+        if url.netloc != "reader.test" or not url.path.startswith(prefix):
+            route.abort()
+            return
+        path = public / unquote(url.path.removeprefix(prefix))
+        if path.is_dir():
+            path /= "index.html"
+        if not path.resolve().is_relative_to(public.resolve()) or not path.is_file():
+            route.fulfill(status=404, body="")
+        else:
+            route.fulfill(path=path)
+
+    page.route("**/*", handle)
+
+
+def _measure(
+    page: Page,
+    width: int,
+    *,
+    require_backlinks: bool,
+    python_index: bool,
+    baseline: bool,
+    view: dict[str, Any],
+    image: Path | None,
+) -> None:
+    trigger = page.locator('[data-fura-part="page-actions-trigger"]')
+    menu = page.locator('[data-fura-part="page-actions-menu"]')
+    if baseline:
+        trigger = page.locator(".chirp-theme-page-actions__trigger")
+        menu = page.locator(".chirp-theme-page-actions__menu")
+    trigger.press("Enter")
+    expect(menu).to_be_visible()
+    values = page.evaluate(
+        """baseline => {
+        const part = id => document.querySelector('[data-fura-part="'+id+'"]');
+        const rect = el => el.getBoundingClientRect();
+        const article = rect(document.querySelector('.docs-content'));
+        const title = baseline ? document.querySelector('#main h1') : part('article-title');
+        const heading = rect(title);
+        const menu = baseline ? document.querySelector('.chirp-theme-page-actions__menu') : part('page-actions-menu');
+        const bounds = rect(menu);
+        const links = [...document.querySelectorAll(baseline ? '.docs-footer a' : '[data-fura-part="backlinks"] a')];
+        const ref = document.body.appendChild(document.createElement('div'));
+        ref.style.cssText = 'color:var(--accent);background:var(--paper)';
+        const accent = getComputedStyle(ref).color, paper = getComputedStyle(ref).backgroundColor;
+        ref.style.color = 'var(--ink)';
+        const ink = getComputedStyle(ref).color;
+        ref.remove();
+        return {
+            title: title.textContent.trim(), fragment: title.id,
+            width: Math.round(article.width),
+            titleSize: Math.round(parseFloat(getComputedStyle(title).fontSize)),
+            aligned: Math.abs(article.left-heading.left)<1 && Math.abs(article.width-heading.width)<1,
+            metadataAligned: !baseline &&
+                Math.abs(article.left-rect(part('article-header').querySelector('.fura-hero__metadata')).left)<1,
+            overflow: document.documentElement.scrollWidth-innerWidth,
+            menu: getComputedStyle(menu).backgroundColor, paper,
+            label: getComputedStyle(menu.querySelector('button')).color, ink,
+            bounded: bounds.left>=-0.1 && bounds.right<=innerWidth+.1 && bounds.top>=-.1 &&
+                bounds.bottom<=innerHeight+.1 && bounds.height>0,
+            links: links.map(a => getComputedStyle(a).color), accent,
+        };
+    }""",
+        baseline,
+    )
+    phase = "released" if baseline else "candidate"
+    view[phase] = values
+    if image:
+        page.screenshot(path=image, animations="disabled")
+    if baseline:
+        page.keyboard.press("Escape")
+        expect(menu).to_be_hidden()
+        return
+    if "released" in view:
+        old = view["released"]
+        view["changed"] = [key for key in values if old[key] != values[key]]
+        assert values["title"] == old["title"]
+        assert values["fragment"] == old["fragment"]
+        assert len(values["links"]) == len(old["links"])
+    # Generated directories use the wider symbol browser, without a byline.
+    if python_index:
+        expected_width = {1440: 1138, 390: 374}[width]
+    else:
+        expected_width = {1440: 690, 1024: 661, 390: 351, 320: 288}[width]
+        assert values["metadataAligned"], values
+    assert values["width"] == pytest.approx(expected_width, abs=1)
+    assert values["titleSize"] == {1440: 54, 1024: 43, 390: 35, 320: 35}[width]
+    assert values["aligned"] and values["overflow"] == 0, values
+    assert values["bounded"] and values["menu"] == values["paper"], values
+    assert values["paper"] != "rgba(0, 0, 0, 0)"
+    assert values["label"] == values["ink"] != values["paper"], values
+    if require_backlinks:
+        assert values["links"], "The Docs index must exercise Linked from"
+    assert all(color == values["accent"] for color in values["links"]), values
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(trigger).to_be_focused()
+
+
+@dataclass
+class Library:
+    name: str
+    released: Path | None
+    candidate: Path
+    report: Path
+    provenance: dict[str, str]
+
+
+@pytest.fixture(
+    scope="module", params=shard(tuple(PINS), os.environ.get("FURA_READER_SHARD", "1/1"))
+)
+def library(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    installed: Callable[[bytes | None], Publishers],
+) -> Library:
+    name = str(request.param)
+    root = tmp_path_factory.mktemp(name)
+    archive = _source(name, root)
+    lock = None
+    if name not in ARCHIVED:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            stream = tar.extractfile("site/publisher.txt")
+            assert stream is not None
+            lock = stream.read()
+    publishers = installed(lock)
+    released = None
+    if publishers.released:
+        released = _export(name, root / "released", archive, publishers.released)
+    candidate = _export(name, root / "candidate", archive, publishers.candidate)
+    report = Path(os.environ.get("FURA_READER_REPORT_DIR", root / "reports")) / name
+    report.mkdir(parents=True, exist_ok=True)
+    provenance = dict(
+        publishers.provenance, library=name, revision=PINS[name], source_sha256=digest(archive)
+    )
+    return Library(name, released, candidate, report, provenance)
+
+
+def test_upgrade(library: Library) -> None:
+    if library.name in ARCHIVED:
+        return
+    assert library.released is not None
+    result: dict[str, Any] = {**library.provenance, "passed": False}
+    try:
+        result["compared"] = compare_exports(
+            library.released, library.candidate, version=library.provenance["released"]
+        )
+        result["passed"] = True
+    finally:
+        (library.report / "exports.json").write_text(json.dumps(result, indent=2))
+
+
+@pytest.mark.parametrize("engine", os.environ.get("FURA_READER_BROWSERS", "chromium").split(","))
+def test_migrated_reader(library: Library, engine: str) -> None:
+    with sync_playwright() as playwright:
+        browser = getattr(playwright, engine).launch(timeout=20000)
+        report: dict[str, Any] = {
+            **library.provenance,
+            "engine": engine,
+            "version": browser.version,
+            "views": {},
+            "passed": False,
+        }
+        try:
+            if library.released:
+                _check_site(library, library.released, browser, report, baseline=True)
+            _check_site(library, library.candidate, browser, report, baseline=False)
+            report["passed"] = True
+        finally:
+            (library.report / f"{engine}.json").write_text(json.dumps(report, indent=2))
+            browser.close()
+
+
+def _check_homepage(page: Page, name: str) -> None:
+    """Exercise the Plume Motion controls shipped by the updated presentation packs."""
+    response = page.goto(f"https://reader.test/{name}/")
+    assert response and response.ok
+    if name == "milo-cli":
+        page.locator(".dial").press("ArrowRight")
+        expect(page.locator("#signal")).to_contain_text("HELLO, ADA!")
+        timeline = ".rack"
+    else:
+        page.locator("#elapsed").fill("500")
+        page.locator('[data-mode="buffer"]').click()
+        expect(page.locator("#first span")).to_have_text("waiting")
+        page.locator('[data-mode="stream"]').click()
+        expect(page.locator("#first span")).to_have_text("0.00 s")
+        timeline = "[data-plume-timeline]"
+    page.wait_for_function(
+        "selector => !!window.PlumeMotion?.getTimeline(document.querySelector(selector))",
+        arg=timeline,
+    )
+
+
+def _check_site(
+    library: Library, public: Path, browser: Browser, report: dict[str, Any], *, baseline: bool
+) -> None:
+    name = library.name
+    routes = ["docs/", "docs/get-started/"]
+    generated_index = False
+    if name != "zoomies":
+        routes.append("api/")
+        catalog = json.loads(((library.released or public) / "catalog.json").read_bytes())
+        generated_index = any(
+            entry["slug"] == "api" and entry["source_path"] == "autodoc:python:index"
+            for entry in catalog["pages"]
+        )
+    page = browser.new_page(reduced_motion="reduce", service_workers="block")
+    page.set_default_timeout(8000)
+    page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '*,*::before,*::after {transition:none!important;animation:none!important}';
+        document.head.append(style);
+    })""")
+    _serve(page, public, name)
+    try:
+        motion = name in {"milo-cli", "pounce"}
+        if motion:
+            _check_homepage(page, name)
+        for slug in routes:
+            response = page.goto(f"https://reader.test/{name}/{slug}")
+            assert response and response.ok, slug
+            if motion:
+                expect(
+                    page.locator('script[src*="/plume-motion.js"], link[href*="/plume-motion.css"]')
+                ).to_have_count(0)
+            python_index = slug == "api/" and generated_index
+            if not baseline:
+                expect(page.locator('[data-fura-part="article-title"]')).to_be_visible()
+                if python_index:
+                    expect(
+                        page.locator('[data-reference-layout="python"] .fura-jump input')
+                    ).to_be_visible()
+            assert page.locator("#main h1:visible").count() == 1, slug
+            for width in [1440, 1024, 390, 320] if slug == "docs/" else [1440, 390]:
+                page.set_viewport_size({"width": width, "height": 900 if width > 400 else 740})
+                for scheme in ("light", "dark"):
+                    page.emulate_media(color_scheme=scheme)
+                    page.evaluate("document.fonts.ready")
+                    page.evaluate(
+                        "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))"
+                    )
+                    try:
+                        key = f"{slug} {width} {scheme}"
+                        view = report["views"].setdefault(key, {})
+                        image = None
+                        if slug == "docs/" and width in (390, 1440):
+                            phase = "released" if baseline else "candidate"
+                            image = (
+                                library.report / f"{report['engine']}-{width}-{scheme}-{phase}.png"
+                            )
+                        _measure(
+                            page,
+                            width,
+                            require_backlinks=slug == "docs/",
+                            python_index=python_index,
+                            baseline=baseline,
+                            view=view,
+                            image=image,
+                        )
+                    except AssertionError as exc:
+                        raise AssertionError(
+                            f"{name}/{slug} at {width}px in system {scheme}: {exc}"
+                        ) from exc
+    finally:
+        page.close()

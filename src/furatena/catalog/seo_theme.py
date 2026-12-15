@@ -344,6 +344,12 @@ def social_theme(config: DocsConfig, theme: DocsTheme) -> SocialTheme:
         return fallback
 
     def color(key: str, vanilla: str, fallback: RGB) -> RGB:
+        if theme.presentation.variant:
+            palette = theme.presentation.variant.light
+            return _color(
+                {"bg": palette.background, "text": palette.text, "accent": palette.accent}[key],
+                fallback,
+            )
         if theme.presentation.layout.id == "vanilla":
             value = _value(tokens, "--vanilla-" + vanilla)
         else:

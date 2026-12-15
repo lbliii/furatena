@@ -68,6 +68,7 @@ def _run_theme_inspect(args: argparse.Namespace) -> None:
     from furatena.catalog.config import load_docs_config
     from furatena.catalog.homepage import PRESETS
     from furatena.catalog.presentation_pack import resolve_presentation
+    from furatena.catalog.reader_contract import reader_contract
     from furatena.catalog.theme_customization import (
         list_theme_customizations,
         resolve_theme_customization,
@@ -114,6 +115,12 @@ def _run_theme_inspect(args: argparse.Namespace) -> None:
                     "project_overrides": docs.templates_dir,
                     "theme_root": docs.theme_dir,
                     "home": home,
+                    "reader_contract": reader_contract()
+                    if presentation.layout.id == "docs"
+                    else None,
+                    "variant": presentation.record.variant.describe()
+                    if presentation.record.variant
+                    else None,
                     "artwork": presentation.record.artwork_slots(),
                     "files": [
                         {
@@ -144,6 +151,8 @@ def _run_theme_inspect(args: argparse.Namespace) -> None:
         )
         return
     print("Resolved theme:")
+    if variant := presentation.record.variant:
+        print(f"  variant: {variant.name} (colors from {variant.source})")
     for name, slot in presentation.record.artwork_slots().items():
         alt = "decorative" if slot["decorative"] else "alt text required"
         print(
@@ -326,9 +335,16 @@ def _tooling_diagnostics(items: list[dict[str, str]]) -> tuple[Diagnostic, ...]:
 
 
 def _run_theme_check(args: argparse.Namespace) -> CommandResult:
-    from furatena.catalog.presentation_tooling import check_presentation_pack
+    from furatena.catalog.presentation_tooling import (
+        check_presentation_pack,
+        check_presentation_site,
+        is_presentation_site,
+    )
 
-    result = check_presentation_pack(_pack_root(args))
+    root = _pack_root(args)
+    site = is_presentation_site(root)
+    result = check_presentation_site(root) if site else check_presentation_pack(root)
+    subject = "site presentation" if site else "presentation pack"
     payload = result.to_dict()
     diagnostics = _tooling_diagnostics(payload["diagnostics"])
     error_count = sum(item.severity == "error" for item in diagnostics)
@@ -338,9 +354,9 @@ def _run_theme_check(args: argparse.Namespace) -> CommandResult:
         ok=result.ok,
         exit_code=ExitCode.SUCCESS if result.ok else ExitCode.VALIDATION_ERROR,
         summary=(
-            f"presentation pack passed with {warning_count} warning(s)"
+            f"{subject} passed with {warning_count} warning(s)"
             if result.ok
-            else f"presentation pack failed with {error_count} error(s)"
+            else f"{subject} failed with {error_count} error(s)"
         ),
         diagnostics=diagnostics,
         data=payload,
@@ -361,6 +377,8 @@ def _generated_result(args: argparse.Namespace, *, conformance: bool) -> Command
     from furatena.catalog.presentation_pack import PresentationPackError
     from furatena.catalog.presentation_tooling import (
         generate_reference_preview,
+        is_presentation_site,
+        review_presentation_site,
         run_presentation_conformance,
     )
 
@@ -369,11 +387,12 @@ def _generated_result(args: argparse.Namespace, *, conformance: bool) -> Command
     if not output.is_absolute():
         output = root / output
     try:
-        result = (
-            run_presentation_conformance(root, output, check=args.check)
-            if conformance
-            else generate_reference_preview(root, output, check=args.check)
-        )
+        if is_presentation_site(root):
+            result = review_presentation_site(root, output, check=args.check)
+        elif conformance:
+            result = run_presentation_conformance(root, output, check=args.check)
+        else:
+            result = generate_reference_preview(root, output, check=args.check)
     except (CatalogError, OSError, PresentationPackError, ValueError) as exc:
         surface = "conformance" if conformance else "reference preview"
         diagnostic = Diagnostic(
@@ -431,7 +450,13 @@ def _generated_result(args: argparse.Namespace, *, conformance: bool) -> Command
             "drift": result.drift,
             "report": result.report,
         },
-        terminal_lines=tuple(f"  {path}" for path in result.files),
+        terminal_lines=(
+            *(f"  {path}" for path in result.files),
+            *(
+                f"  {item['width']}px {item['mode']} {item['field']} expected {item['expected']}, observed {item['observed']}. {item['repair']}"
+                for item in result.report.get("findings", [])
+            ),
+        ),
     )
 
 
@@ -508,20 +533,20 @@ def configure(sub: Any) -> None:
     )
     theme_init.set_defaults(handler=_run_theme_init)
     theme_check = theme_sub.add_parser(
-        "check", help="Validate a presentation pack and its owned surfaces"
+        "check", help="Validate a site presentation or a presentation pack"
     )
     theme_check.add_argument(
-        "directory", nargs="?", default=".", help="Pack directory relative to the app root"
+        "directory", nargs="?", default=".", help="Site or pack directory relative to the app root"
     )
     theme_check.add_argument(
         "--json", action="store_true", help="Emit the standard command result JSON"
     )
     theme_check.set_defaults(handler=_run_theme_check)
     theme_preview = theme_sub.add_parser(
-        "preview", help="Render deterministic presentation reference fixtures"
+        "preview", help="Preview a Docs site or render reference fixtures for a pack"
     )
     theme_preview.add_argument(
-        "directory", nargs="?", default=".", help="Pack directory relative to the app root"
+        "directory", nargs="?", default=".", help="Site or pack directory relative to the app root"
     )
     theme_preview.add_argument(
         "--output",
@@ -536,10 +561,10 @@ def configure(sub: Any) -> None:
     )
     theme_preview.set_defaults(handler=_run_theme_preview)
     theme_conformance = theme_sub.add_parser(
-        "conformance", help="Exercise cross-surface presentation contracts"
+        "conformance", help="Check a Docs reader or a pack's cross-surface contracts"
     )
     theme_conformance.add_argument(
-        "directory", nargs="?", default=".", help="Pack directory relative to the app root"
+        "directory", nargs="?", default=".", help="Site or pack directory relative to the app root"
     )
     theme_conformance.add_argument(
         "--output",

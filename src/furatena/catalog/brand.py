@@ -355,6 +355,7 @@ class Brand:
     inherit_theme: bool = False
     social_pattern: str = "minimal"
     social_image: str = ""
+    accent_locked: bool = False
 
     @property
     def social_artwork(self) -> bytes | None:
@@ -598,6 +599,7 @@ def brand_from_data(path: Path, data: dict[str, Any], *, site: str, team: str) -
         inherit,
         pattern,
         social_image,
+        accent_locked=bool(selected and selected["accent"]["locked_by"]),
     )
 
 
