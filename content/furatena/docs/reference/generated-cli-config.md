@@ -332,6 +332,7 @@ Link frozen catalog into static HTML
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `--audience` | no | `public` | `public`, `reader` | `str` | Build public HTML or a protected reader snapshot requiring authenticated hosting |
+| `--team` | no | — | — | `str` | Reader membership to include in this exact edition (repeatable) |
 | `output` | no | — | — | `str` | Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public) |
 | `--frozen` | no | — | — | `str` | Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen) |
 | `--base-path` | no | — | — | `str` | Public path prefix (defaults to the base URL path) |
@@ -549,6 +550,7 @@ Serve a protected export with browser and agent authentication
 |---|---:|---|---|---|---|
 | `snapshot_root` | yes | — | — | `Path` | Directory containing reader-manifest.json |
 | `--accounts-file` | no | — | — | `Path` | Reload a private reader account directory at each request |
+| `--team-snapshot` | no | — | — | `str` | Exact comma-separated team set and protected root (repeatable) |
 | `--host` | no | `127.0.0.1` | — | `str` | Bind address for the local reader |
 | `--port` | no | — | — | `int` | Listen port (default PORT or 8000) |
 | `--session-seconds` | no | `28800` | — | `int` | Fixed browser session lifetime in seconds |
@@ -562,11 +564,13 @@ Manage individual reader credentials locally
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `action` | yes | — | `add`, `rotate`, `revoke` | `str` | Account operation |
+| `action` | yes | — | `add`, `rotate`, `revoke`, `set-teams` | `str` | Account operation |
 | `account_id` | yes | — | — | `str` | Unique lowercase reader ID |
 | `--accounts-file` | yes | — | — | `Path` | Private JSON account directory |
 | `--key-file` | no | — | — | `Path` | New owner-only key file for add or rotate |
 | `--expires-at` | no | — | — | `str` | UTC expiration in YYYY-MM-DDTHH:MM:SSZ format |
+| `--team` | no | — | — | `str` | Reader team for add or set-teams (repeatable) |
+| `--clear-teams` | no | false | — | `bool` | Remove all memberships with set-teams |
 
 ### `fura recipes`
 
@@ -1030,7 +1034,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:97`, `furatena/catalog/docs_app.py:329` |
 | `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:294` |
 | `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:108` |
-| `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/export.py:60`, `furatena/cli/commands/export.py:87`, `furatena/cli/commands/serve.py:76` |
+| `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/export.py:63`, `furatena/cli/commands/export.py:95`, `furatena/cli/commands/serve.py:76` |
 | `FURA_GITHUB_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:156` |
 | `FURA_GITHUB_CLIENT_SECRET` | read | '' | `furatena/catalog/signin_provider.py:157` |
 | `FURA_HTMX_PREVIEW` | read | '' | `furatena/catalog/vendor_paths.py:47` |

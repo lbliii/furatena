@@ -299,7 +299,13 @@ def check_projection_links(
     private_by_url = {_normalize_url(record.url): record for record in records if excluded(record)}
     if reader_sources is not None:
         for route, record in tuple(private_by_url.items()):
-            for alias in (route + "index.md", route + "index.txt", route.rstrip("/") + ".md"):
+            for alias in (
+                route + "index.html",
+                route + "index.fragment.html",
+                route + "index.md",
+                route + "index.txt",
+                route.rstrip("/") + ".md",
+            ):
                 private_by_url[_normalize_url(alias)] = record
     if not private_by_url:
         return []

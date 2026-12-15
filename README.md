@@ -38,7 +38,9 @@ Keep the previous export for rollback.
 For private guides, build a [protected reader snapshot](docs/RBAC.md#build-a-protected-reader-snapshot)
 and [serve it with native authentication](docs/RBAC.md#serve-a-protected-reader-snapshot).
 [Individual reader accounts](docs/RBAC.md#manage-individual-reader-accounts) let you
-withdraw one person’s access without interrupting others. Keep private files off public hosts.
+withdraw one person’s access without interrupting others. Use
+[team editions](docs/RBAC.md#serve-team-editions) to restrict pages by membership.
+Keep private files off public hosts.
 
 ## Match custom fonts in previews and PDFs
 

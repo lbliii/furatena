@@ -179,13 +179,14 @@ fura export --audience reader --base-url https://guide.example.org --base-path "
 
 This opt-in export writes sensitive files to `protected/`. Keep the entire
 directory behind authentication, including assets, search and download URLs.
-The snapshot has one audience. Every authenticated reader gets the same files.
+Each snapshot represents one audience. For different memberships, build
+[separate team editions](#serve-team-editions).
 The host must authenticate requests, enforce expiry and revocation, and prevent
 shared caches from serving responses to other visitors. The exporter issues no
 credentials and starts no server. Never upload this directory to Pages, a public
 bucket or a static server. A manifest cannot enforce access on an arbitrary host.
 
-The builder evaluates the built-in `reader` role without any teams against
+By default the builder evaluates the `reader` role without teams against
 both mount and page policy. Each document needs read, search, retrieve and
 export access. Eligible public, private, internal and unlisted guides retain
 their source metadata. Drafts, archived pages, team-restricted material and
@@ -223,7 +224,7 @@ checks do not protect copied files after the marker has been removed.
 ## Serve a protected reader snapshot
 
 Use `fura reader` for local testing or mount `furatena.reader.create_app` at
-the root of a dedicated HTTPS origin. Both load one trusted export into
+the root of a dedicated HTTPS origin. Both load trusted exports into
 memory. The host validates reader access at the page and mount levels,
 checks catalog and search routes, and rejects symlinks and unexpected files.
 It serves the loaded copy until restart. Keep the build and all theme files
@@ -292,7 +293,7 @@ with the oldest evicted first.
 Use `Authorization: Bearer <agent-key>` for GET and HEAD of Markdown,
 plain-text indexes and downloads, search and catalog JSON. The agent has
 no HTML, session, mutation or authoring access. This server offers no MCP
-endpoint. All credentials cover one reader audience. Rotate the affected
+endpoint. The agent can access only the no-team edition. Rotate the affected
 key and restart to withdraw shared access. Restart also clears all sessions
 and rate counters. The process admits up to 20 sign-in attempts and 300
 authorization-header reads per minute across callers. Use a single replica
@@ -314,8 +315,8 @@ their contents and both login templates for public release.
 
 ## Manage individual reader accounts
 
-An operator can give each person a separate reader key. Every active account
-has access to the same snapshot. Account IDs grant no additional role, team,
+An operator can give each person a separate reader key. By default,
+active readers share the no-team snapshot. Account IDs grant no additional role, team,
 authoring or agent privileges. There is no public registration or account
 management route.
 
@@ -356,7 +357,7 @@ fura reader protected --accounts-file private/readers.json --port 8443 \
 ```
 
 Readers enter their personal key in the existing sign-in form. An
-authenticated browser can GET `/me.json` to retrieve only its own ID,
+authenticated browser can GET `/me.json` to retrieve its own ID and any team memberships,
 for example `{"id":"alice"}`. The route returns 401 without authentication,
 403 for an agent bearer and 404 for a signed-in shared-key reader.
 
@@ -385,3 +386,92 @@ unknown fields and reuse of the agent digest are rejected. Invalid settings
 prevent startup. A missing, malformed or symlinked file during operation
 clears sessions and returns HTTP 503 on protected reads and sign-in until
 restored. The public health endpoint reports process liveness only.
+
+## Serve team editions
+
+Build a separate protected export for every combination of teams in use.
+Each export contains all pages a reader with exactly those memberships can
+read, search, retrieve and export. With two teams and readers in both,
+build these four editions from the same reviewed source revision.
+
+```sh
+fura export --audience reader --base-path "" --base-url https://guide.example.org
+fura export --audience reader --base-path "" --base-url https://guide.example.org --team design
+fura export --audience reader --base-path "" --base-url https://guide.example.org --team research
+fura export --audience reader --base-path "" --base-url https://guide.example.org --team design --team research
+```
+
+The output directories are `protected`, `protected-design`,
+`protected-research` and `protected-design+research`. The no-team manifest
+retains version 1. Version 2 adds the exact sorted `teams` array for a team
+edition. The builder checks the existing marker before replacing files,
+and the server checks each marker against its configured memberships.
+Keep all editions private. Generate any custom theme, navigation, home page
+and full-text data independently from the corresponding approved edition.
+
+Use a lowercase team ID of up to 32 ASCII letters, digits, underscores or
+hyphens with an alphanumeric first character. Each team can appear once.
+The joined IDs including plus separators can have up to 160 characters.
+
+Each `access.teams` list matches any one listed team. A page still requires
+access at both the mount and page levels. For example, a design-only mount
+containing a research-only page requires both memberships. Team membership
+never raises the reader role. Draft, archived and administrator-only pages
+stay excluded. Do not link a shared page directly to a restricted page.
+Build edition-specific navigation from each approved catalog.
+
+Use the operator CLI to assign or replace memberships. The account directory
+continues to use version 1, with an optional `teams` array per account.
+
+```sh
+fura reader-account add alex --accounts-file private/readers.json --key-file private/alex.key --team design
+fura reader-account set-teams alex --accounts-file private/readers.json --team research --team design
+```
+
+Use `fura reader-account set-teams alex --accounts-file private/readers.json --clear-teams`
+to return Alex to the no-team edition. Membership changes keep the existing
+key and expiry and invalidate that account's sessions when the file is next
+read. Key rotation preserves membership. An account with teams receives its
+sorted list alongside `id` at `/me.json`. Accounts without teams receive
+only their ID.
+
+Configure the HTTPS host with the no-team root first, then supply the
+additional editions. Set `GUIDE_ORIGIN` and `AGENT_HASH` as above. For
+a local TLS test use the matching localhost origin and certificate.
+
+```sh
+fura reader protected --accounts-file private/readers.json --port 8443 \
+  --certfile localhost.pem --keyfile localhost-key.pem \
+  --team-snapshot design=protected-design \
+  --team-snapshot research=protected-research \
+  --team-snapshot design,research=protected-design+research
+```
+
+For direct TLS through WSGI, use a server that sets the scheme from the
+actual connection. The host also accepts an exact mapping from team tuples
+to paths.
+
+```python
+import os
+from furatena.reader import create_app
+
+app = create_app(
+    "protected",
+    origin=os.environ["GUIDE_ORIGIN"],
+    agent_hash=os.environ["AGENT_HASH"],
+    accounts_file="private/readers.json",
+    team_snapshots={
+        ("design",): "protected-design",
+        ("research",): "protected-research",
+        ("design", "research"): "protected-design+research",
+    },
+)
+```
+
+Only the account directory selects a browser's edition. Without an exact
+match, sign-in fails with HTTP 401. The server never combines files across
+editions. Agent bearer requests, shared-key readers, sign-in forms and
+public login assets always use the no-team root. In particular, a bearer
+request carrying a browser cookie never inherits that browser's teams.
+All configured snapshots stay in memory. Rebuild and restart the host
+when source policies or available editions change.

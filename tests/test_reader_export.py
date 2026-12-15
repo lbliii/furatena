@@ -205,3 +205,118 @@ def test_symlink_to_external_document_fails_before_reading(site):
     result = run_command(["--app-root", str(site), "export", "--audience", "reader"])
     assert result and not result.ok and "symlink" in result.summary
     assert not (site / "protected").exists()
+
+
+def _edition(site, *teams):
+    main(
+        [
+            "--app-root",
+            str(site),
+            "export",
+            "--audience",
+            "reader",
+            "--base-path",
+            "",
+            "--base-url",
+            "https://example.test",
+            *(arg for name in teams for arg in ("--team", name)),
+        ]
+    )
+    return site / ("protected-" + "+".join(sorted(teams)) if teams else "protected")
+
+
+def test_exact_teams_filter_sources_mounts_and_graph(site):
+    docs = site / "content/docs"
+    (docs / "denied-team.md").write_text(
+        "---\ntitle: Team field notes\nvisibility: private\naccess: {teams: [alpha]}\n---\n"
+        "\nalpha-marker [Home](/docs/)\n"
+    )
+    (docs / "editorial.md").write_text(
+        "---\ntitle: Reviewer comments\naccess: {teams: [alpha], roles: [admin]}\n---\n"
+        "\neditorial-marker\n"
+    )
+    (site / "lab/joint.md").write_text(
+        "---\ntitle: Joint research\nvisibility: internal\naccess: {teams: [alpha]}\n---\n"
+        "\njoint-marker\n"
+    )
+    (site / "lab/confidential.md").write_text(
+        "---\ntitle: Administration only\naccess: {teams: [lab], admin_only: true}\n---\n"
+        "\nconfidential-marker\n"
+    )
+    for teams in ((), ("alpha",), ("lab",), ("lab", "alpha")):
+        root = _edition(site, *teams)
+        manifest = json.loads((root / "reader-manifest.json").read_text())
+        assert manifest["schema_version"] == (2 if teams else 1)
+        assert manifest.get("teams", []) == sorted(teams)
+        assert ("restricted-lab" in manifest["mounts"]) == ("lab" in teams)
+        assert (root / "llms/restricted-lab.txt").exists() == ("lab" in teams)
+        graph = json.loads((root / "catalog.json").read_text())
+        routes = {page["url"] for page in manifest["pages"]}
+        assert {p["url"] for p in graph["pages"]} == routes
+        search = json.loads((root / "search.json").read_text())
+        assert {urlsplit(p["url"]).path for p in search["entries"]} == routes
+        nodes = {p["node_id"] for p in graph["pages"]}
+        extra = {p["id"] for p in graph["graph_nodes"]}
+        assert all(e["source"] in nodes and e["target"] in nodes | extra for e in graph["edges"])
+        home = next(p for p in graph["pages"] if p["url"] == "/docs/")
+        assert any(b["href"] == "/docs/denied-team/" for b in home["backlinks"]) == (
+            "alpha" in teams
+        )
+        assert {n["mount"] for n in graph["namespaces"]} == set(manifest["mounts"])
+        text = "".join(p.read_text() for p in root.rglob("*") if p.is_file())
+        for marker, expected in [
+            ("denied-team", "alpha" in teams),
+            ("alpha-marker", "alpha" in teams),
+            ("mount-sentinel", "lab" in teams),
+            ("restricted-lab", "lab" in teams),
+            ("joint-marker", len(teams) == 2),
+            ("future-guide", False),
+            ("old-guide", False),
+            ("editorial-marker", False),
+            ("denied-admin", False),
+            ("confidential-marker", False),
+        ]:
+            assert (marker in text) == expected, (marker, teams)
+    assert _edition(site, "alpha", "lab") == site / "protected-alpha+lab"
+    assert "joint-marker" not in (site / "protected-lab/llms-full.txt").read_text()
+    assert "alpha-marker" not in (site / "protected/llms-full.txt").read_text()
+
+
+def test_team_destinations_and_flags_fail_closed(site):
+    root = _edition(site, "alpha")
+    marker = root / "reader-manifest.json"
+    original = marker.read_bytes()
+    for changes in (
+        {"teams": []},
+        {"teams": ["beta"]},
+        {"schema_version": 1},
+        {"teams": ["alpha", "lab"]},
+    ):
+        marker.write_text(json.dumps(json.loads(original) | changes))
+        before = marker.read_bytes()
+        with pytest.raises(SystemExit):
+            _edition(site, "alpha")
+        assert marker.read_bytes() == before
+    marker.write_bytes(original)
+    with pytest.raises(SystemExit):
+        main(["--app-root", str(site), "export", str(root)])
+    assert marker.read_bytes() == original
+    for bad in (("alpha", "alpha"), ("../lab",), ("A",), ("",), ("alpha+lab",), ("alpha,lab",)):
+        with pytest.raises(SystemExit):
+            _edition(site, *bad)
+    result = run_command(["--app-root", str(site), "export", "--team", "lab"])
+    assert result and not result.ok
+    assert not (site / "public").exists()
+
+
+@pytest.mark.parametrize("alias", [".md", "/index.html", "/index.fragment.html", "/index.txt"])
+def test_team_links_cannot_reach_another_edition(site, alias):
+    (site / "content/docs/terrain.md").write_text(
+        "---\ntitle: Field survey\naccess: {teams: [lab]}\n---\n\n[Cross](/docs/denied-team"
+        + alias
+        + ")\n"
+    )
+    with pytest.raises(SystemExit):
+        _edition(site, "lab")
+    assert not (site / "protected-lab").exists()
+    assert (_edition(site, "lab", "alpha") / "docs/denied-team.md").is_file()

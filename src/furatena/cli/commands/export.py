@@ -32,6 +32,7 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
     from furatena.catalog.application_roots import ApplicationRoots
     from furatena.catalog.autodoc_cache import autodoc_needs_refresh
     from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.exceptions import ExportError
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
     from furatena.catalog.runtime import ServeConfig, ServeMode, renderer_is_stale
     from furatena.catalog.static_export import (
@@ -43,9 +44,11 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
 
     app_root = _app_root(args)
     roots = ApplicationRoots.from_environment(app_root)
+    if args.team and args.audience != "reader":
+        raise ExportError("Team membership is only available for authenticated reader exports.")
     if args.audience == "reader":
-        from furatena.catalog.exceptions import ExportError
         from furatena.catalog.reader_export import export_reader
+        from furatena.catalog.reader_teams import reader_output_name, reader_teams
 
         if (
             args.output
@@ -61,10 +64,14 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
         ):
             raise ExportError(
                 "Reader export requires a local, root-mounted application and fresh, "
-                "isolated output at APP_ROOT/protected. Remove public export options."
+                "isolated protected output under the application root. Remove public export options."
             )
-        count = export_reader(_docs_yaml(args), site_url=site_url, state=roots.state)
-        output = app_root / "protected"
+        try:
+            teams = reader_teams(args.team)
+        except ValueError as error:
+            raise ExportError(str(error)) from error
+        count = export_reader(_docs_yaml(args), site_url=site_url, state=roots.state, teams=teams)
+        output = app_root / reader_output_name(teams)
         _finish_result(
             CommandResult(
                 command=command_name(args),
@@ -75,6 +82,7 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
                     "page_count": count,
                     "audience": "reader",
                     "requires_authentication": True,
+                    **({"teams": list(teams)} if teams else {}),
                 },
             ),
             json_output=_json_output(args),
@@ -265,6 +273,12 @@ def configure(sub: Any) -> None:
         choices=("public", "reader"),
         default="public",
         help="Build public HTML or a protected reader snapshot requiring authenticated hosting",
+    )
+    export.add_argument(
+        "--team",
+        action="append",
+        default=[],
+        help="Reader membership to include in this exact edition (repeatable)",
     )
     export.add_argument(
         "output",

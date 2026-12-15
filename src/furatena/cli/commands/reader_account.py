@@ -21,6 +21,8 @@ def _run(args: argparse.Namespace) -> CommandResult:
             accounts_file=args.accounts_file,
             key_file=args.key_file,
             expires_at=args.expires_at,
+            teams=tuple(args.team),
+            clear_teams=args.clear_teams,
         )
     except AccountError as exc:
         raise CatalogConfigError(str(exc)) from exc
@@ -31,13 +33,21 @@ def _run(args: argparse.Namespace) -> CommandResult:
 
 def configure(sub: Any) -> None:
     parser = sub.add_parser("reader-account", help="Manage individual reader credentials locally")
-    parser.add_argument("action", choices=["add", "rotate", "revoke"], help="Account operation")
+    parser.add_argument(
+        "action", choices=["add", "rotate", "revoke", "set-teams"], help="Account operation"
+    )
     parser.add_argument("account_id", help="Unique lowercase reader ID")
     parser.add_argument(
         "--accounts-file", type=Path, required=True, help="Private JSON account directory"
     )
     parser.add_argument("--key-file", type=Path, help="New owner-only key file for add or rotate")
     parser.add_argument("--expires-at", help="UTC expiration in YYYY-MM-DDTHH:MM:SSZ format")
+    parser.add_argument(
+        "--team", action="append", default=[], help="Reader team for add or set-teams (repeatable)"
+    )
+    parser.add_argument(
+        "--clear-teams", action="store_true", help="Remove all memberships with set-teams"
+    )
     parser.set_defaults(handler=_run)
 
 
