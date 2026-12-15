@@ -119,7 +119,8 @@ Machine-readable exports (`/catalog.json`, `/llms.txt`, …) stay canonical for 
 | `theme/templates/` | Theme overrides of framework | `directives/child_cards.html`, `partials/docs_sidebar.html` |
 | `theme/` | App shell, views, branding | `shell.html`, `views/doc.html`, `assets/branding/` |
 | `src/furatena/themes/lagoon/` | Lagoon skin | `tokens.css`, `skin/*`, `js/lagoon.js`, fonts |
-| `src/furatena/themes/furatena/` | Docs core | `assets/js/`, `assets/css/style.css`, icons |
+| `src/furatena/catalog/browser_assets/` | Shared Furatena runtime | `js/`, `css/` |
+| `src/furatena/themes/furatena/` | Base presentation | `assets/css/style.css`, icons |
 | `theme/views/` | Registered view templates | `doc.html`, `home.html`, `collection.html` |
 | `templates/views/` | Project view overrides | `views/doc.html` (sparse) |
 | `catalog/_templates/` | Framework plumbing (do not edit in apps) | `directives/*`, `partials/*`, `search.html` |
@@ -249,9 +250,9 @@ Edit `theme/tokens.css` only — never `:root` without a theme selector (breaks 
 
 ## Directive skin contract
 
-Docs core ships the shared scripts, icons and styles in `furatena.themes.furatena`.
-A Docs site gets navigation, search, appearance controls, code copying, diagrams and
-the catalog explorer from that package. Vanilla uses the same static search script
+Furatena ships shared scripts and component styles in `catalog/browser_assets/`.
+[Choose features per view](PRESENTATION_PACKS.md#mix-features-within-one-site) to use
+the reader, search or tabs with any layout. Vanilla uses the same static search script
 when local search is enabled on an export. Its live pages use ordinary links and forms.
 
 Skin scripts and `theme.overrides.js` can replace individual files at
@@ -261,14 +262,14 @@ so future fixes to the built-in module still apply. Only Lagoon loads `lagoon.js
 which binds its compact outline and Gilded navigation.
 
 ```
-Patitas handler → Furatena Kida template → Docs core styles → skin overrides
+Patitas handler → Furatena Kida template → Furatena component styles → skin overrides
 ```
 
 | Layer | Owns |
 |-------|------|
 | Handlers | Parse directive options, pick template |
 | Kida templates | Escaped labels, trusted child content and `chirp-theme-directive-*` hooks |
-| `components/docs-directives.css` | Shared directive layout, controls and spacing |
+| `browser_assets/css/docs-directives.css` | Shared directive layout, controls and spacing |
 | Skin `directives.css` | Optional visual changes such as callout colors |
 | Packaged theme | Tokens, typography, code.css, TOC chrome |
 
@@ -311,12 +312,12 @@ Page chrome inside `#page-root` is ephemeral — it swaps on boosted navigation.
 **Single lifecycle:**
 
 ```
-htmx:afterSettle → syncDocsChrome() → FuraDocs.enhance.refresh(#page-root)
+htmx:afterSettle → refreshReader() → FuraDocs.enhance.refresh(#page-root)
 ```
 
 Cold load: `docs-enhance.js` bootstraps the same `refresh()` after defer scripts load.
 
-Docs registers these modules in `assets/js/docs-enhance.js`.
+Furatena registers these modules in `catalog/browser_assets/js/docs-enhance.js`.
 
 | Module | Role | Scope |
 |--------|------|-------|
@@ -329,8 +330,9 @@ Docs registers these modules in `assets/js/docs-enhance.js`.
 
 Add a module with `FuraDocs.enhance.register(name, { enhance, cleanup })`.
 
-Shell-only glue (search modal, mobile drawer, version select, author SSE/poll fallback) lives in
-`partials/docs_runtime_scripts.html` and re-syncs on `htmx:afterSettle`.
+The Docs compatibility template `partials/docs_runtime_scripts.html` composes
+`runtime/reader.html` and `runtime/shell.html`. The reader includes `runtime/search.html`.
+Each runtime refreshes its controls after a page swap.
 
 ## Directive coverage
 
@@ -360,7 +362,7 @@ All registered Patitas directives follow the directive skin contract:
 - `fura check` validation (template files, theme hooks, registry alignment)
 - THEMING.md coverage table (keep in sync when adding directives)
 
-When adding a directive: register the handler in `registry.py`, add a manifest entry, Kida template, and directive CSS hook in `src/furatena/themes/furatena/assets/css/components/docs-directives.css`.
+When adding a directive: register the handler in `registry.py`, add a manifest entry, Kida template, and directive CSS hook in `src/furatena/catalog/browser_assets/css/docs-directives.css`.
 
 Inline glossary terms use the `{gterm}`\`Term\` role (see `catalog/roles/glossary_term.py`).
 
@@ -451,9 +453,9 @@ at `/docs-assets/release.json` under the site base path.
 ## Carry a brand into the reader
 
 The [theme showcase](https://lbliii.github.io/furatena/themes/) links to four working
-examples. Select the docs layout with the Lagoon skin to get sections, focus mode,
-page formats and connections on articles and API pages. The site name and favicon
-no longer select the reader.
+examples. The Docs layout with Lagoon displays reading tools on articles and API
+pages automatically. [Add the same controls to an individual view](../content/furatena/docs/theming/views-overrides.md#add-reading-tools-to-guides)
+in Vanilla or a custom layout. The site name and favicon do not select the reader.
 
 A project without navigation gets its own name, search and an appearance switch.
 Set `site.name` and `site.mark` in `docs.yaml` to control the identity. A missing

@@ -1,0 +1,10 @@
+{% extends "layouts/docs_app.html" %}
+
+{% block title %}Search documentation · {{ site_name }}{% end %}
+{% block app_content %}
+<section aria-labelledby="search-title">
+  <h1 id="search-title">Search documentation</h1>
+  {% include "partials/search_form.html" %}
+  {% block search_results %}{% include "partials/search_page_results.html" %}{% end %}
+</section>
+{% end %}

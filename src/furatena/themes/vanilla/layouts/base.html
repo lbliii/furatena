@@ -4,7 +4,7 @@
 <div id="page-root" class="vanilla-page" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
   {% block page_root_inner %}
   {% if not (landing | default(false)) and (nav_items ?? ()) %}
-  <aside class="vanilla-sidebar" id="vanilla-navigation">
+  <aside class="vanilla-sidebar" id="vanilla-navigation" data-reader-nav>
     <a class="vanilla-browse" href="#vanilla-navigation">Browse documentation</a>
     <a class="vanilla-return" href="#vanilla-content">Back to content</a>
     <nav aria-label="Documentation navigation">

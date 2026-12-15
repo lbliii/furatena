@@ -4,50 +4,7 @@
 {% block content %}
 <section aria-labelledby="vanilla-search-title">
   <h1 id="vanilla-search-title">Search documentation</h1>
-  {% if search_named_links | default([]) %}
-    <nav class="search-workspace-panel__pills" aria-label="Search collections">
-      <a class="search-workspace-panel__pill" href="/search?q={{ search_query | urlencode }}"{% if not search_scope %} aria-current="page"{% end %}>All documentation</a>
-      {% for link in search_named_links %}
-      <a class="search-workspace-panel__pill{% if search_scope == link.value %} is-active{% end %}" href="{{ link.href }}"{% if search_scope == link.value %} aria-current="page"{% end %}>{{ link.label }}</a>
-      {% end %}
-    </nav>
-    {% end %}
-  <form action="/search" method="get" role="search">
-    {% if search_scope | default('') %}
-    <input type="hidden" name="scope" value="{{ search_scope }}">
-    {% end %}
-    <label for="search-page-input">Search terms</label>
-    <input id="search-page-input" name="q" type="search" value="{{ search_query }}">
-    <button type="submit">Search</button>
-  </form>
-  {% block search_results %}
-  {% if empty_page | default(false) %}
-<template id="static-empty-page">
-<div class="fura-system-note">
-  {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}
-  {% if empty_page.headline %}<h2>{{ empty_page.headline }}</h2>{% end %}
-  {% if empty_page.body %}<p>{{ empty_page.body }}</p>{% end %}
-  {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
-</div>
-</template>
-{% end %}
-<div id="search-results-panel" aria-live="polite">
-    {% if search_incomplete | default(false) %}
-    <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>
-  {% end %}
-    {% if hits %}
-    <ol>{% for hit in hits %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% endfor %}</ol>
-    {% elif search_query %}{% if empty_page | default(false) %}
-<div class="fura-system-note">
-  {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}
-  {% if empty_page.headline %}<h2>{{ empty_page.headline }}</h2>{% end %}
-  {% if empty_page.body %}<p>{{ empty_page.body }}</p>{% end %}
-  {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
-</div>
-{% end %}
-    <p role="status">No results matched “{{ search_query }}”.</p>
-    {% else %}<p>Enter a term to search the catalog.</p>{% end %}
-  </div>
-  {% end %}
+  {% include "partials/search_form.html" %}
+  {% block search_results %}{% include "partials/search_page_results.html" %}{% end %}
 </section>
 {% end %}

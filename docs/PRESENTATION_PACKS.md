@@ -216,11 +216,58 @@ or `branding`. Scripts must declare both the `scripts` capability and `requires_
 the site must separately grant `presentation.trusted_capabilities: [scripts]` after review.
 Route and asset hooks follow the same explicit-trust rule.
 
-The Docs layout supplies its browser runtime through Docs core. A skin can leave its
-scripts directory empty or replace a single file by name. The live server and static
-export use the same file selection. Skins never need to copy files from Lagoon.
-Keep shared directive layout in Docs core and put visual changes in the skin's
-`directives.css`.
+### Mix features within one site
+
+Furatena selects one layout for the site. Each page selects a view, and the view
+chooses which controls to display. For example, Furatena’s own product pages and
+guides share a header and search dialog. Guides also show reading tools. A blog
+post can use the same search dialog without the guide controls.
+
+Any layout can include the following framework templates. The templates and
+scripts ship with Furatena. They work without a skin, the Docs template tree
+or additional script trust.
+
+| Feature | Include |
+| --- | --- |
+| Search dialog | `partials/search_modal.html` and `runtime/search.html`, with a button marked `data-fura-search` |
+| Reader controls | `partials/reader_tools.html` alongside an article marked `data-reader-article` |
+| Reader behavior | `runtime/reader.html` includes search, navigation, appearance, code copying, diagrams, tabs and print support |
+| Shell behavior | `runtime/shell.html` handles mobile menus, version selection, copy actions and author updates |
+| Tabs only | `partials/directive_tabs_runtime.html` |
+
+For example, a Vanilla site can add reading tools to guides by placing this in
+`templates/views/doc.html`. The home and page views keep their existing behavior.
+
+```jinja
+{% extends "layouts/base.html" %}
+{% block outline %}{% include "partials/toc.html" %}{% end %}
+{% block content %}
+<div data-reader-article>{% include "partials/article.html" %}</div>
+{% include "partials/reader_tools.html" %}
+{% end %}
+{% block body_after %}{% include "runtime/reader.html" %}{% end %}
+```
+
+Place runtimes once near the end of the body. For boosted navigation, include
+the combined runtime in the persistent shell and let each view provide its own
+markup inside `#page-root`. On full page loads, each view can select its own
+runtime. Include the search runtime separately only when the reader runtime is
+absent. The unmodified Vanilla layout still uses ordinary forms and links.
+
+For custom search scopes, supply `partials/search_scopes.html`. Set
+`data-search-all-scope` and `data-search-catalog-scope` on the `.search-scopes`
+container to match the `data-search-scope` values of the two buttons. They default
+to `All` and `Docs`. Additional scopes match the summary text of navigation groups
+inside an element marked `data-search-groups`.
+
+Use `data-reader-nav` and `data-reader-toc` to mark navigation that focus mode
+can hide. Use `data-reader-time` for a reading time estimate. Custom layouts can
+load the shared directive styles from `/docs-assets/components/reader-directives.css`
+and `/docs-assets/components/docs-directives.css`. The default bundle includes both.
+
+Skins can replace individual scripts at `/docs-theme/local/js/`. The live server
+and static exporter use the same selection. Site overrides keep precedence.
+Keep palette and typography changes in the skin.
 
 ### Use a custom site header with Docs
 

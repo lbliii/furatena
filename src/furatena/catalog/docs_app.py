@@ -2232,6 +2232,11 @@ class DocsApp:
                 "layout.html",
                 "partials/author_sse.html",
                 "partials/error_meta_oob.html",
+                # Public includes used by custom views and the fallback search page.
+                # A site's active layout can replace that entire page.
+                "partials/reader_tools.html",
+                "partials/search_form.html",
+                "partials/search_page_results.html",
             }
         )
         for template in sorted(dynamic_templates):

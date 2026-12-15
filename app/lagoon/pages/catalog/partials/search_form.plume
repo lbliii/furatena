@@ -1,0 +1,38 @@
+@plume 1
+title = "Search form"
+
+@data
+[types.Link]
+value = "str"
+label = "str"
+href = "str"
+
+[search_named_links]
+type = "list[Link]?"
+input = true
+
+[search_query]
+type = "str"
+input = true
+
+[search_scope]
+type = "str?"
+input = true
+
+@layout
+  {% if search_named_links | default([]) %}
+    <nav class="search-workspace-panel__pills" aria-label="Search collections">
+      <a class="search-workspace-panel__pill" href="/search?q={{ search_query | urlencode }}"{% if not search_scope %} aria-current="page"{% end %}>All documentation</a>
+      {% for link in search_named_links %}
+      <a class="search-workspace-panel__pill{% if search_scope == link.value %} is-active{% end %}" href="{{ link.href }}"{% if search_scope == link.value %} aria-current="page"{% end %}>{{ link.label }}</a>
+      {% end %}
+    </nav>
+    {% end %}
+  <form action="/search" method="get" role="search">
+    {% if search_scope | default('') %}
+    <input type="hidden" name="scope" value="{{ search_scope }}">
+    {% end %}
+    <label for="search-page-input">Search terms</label>
+    <input id="search-page-input" name="q" type="search" value="{{ search_query }}">
+    <button type="submit">Search</button>
+  </form>

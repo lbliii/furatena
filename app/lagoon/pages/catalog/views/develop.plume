@@ -1,0 +1,22 @@
+@plume 1
+title = "Catalog downloads"
+
+@data
+[types.Export]
+label = "str"
+preview_href = "str"
+description = "str"
+
+[develop_exports]
+type = "list[Export]"
+input = true
+
+@layout
+{% block app_content %}
+<h1>Developer exports</h1>
+<ul>
+  {% for item in develop_exports %}
+  <li><a href="{{ item.preview_href }}">{{ item.label }}</a> · {{ item.description }}</li>
+  {% end %}
+</ul>
+{% end %}

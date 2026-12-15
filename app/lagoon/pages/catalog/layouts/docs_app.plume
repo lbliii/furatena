@@ -1,0 +1,15 @@
+@plume 1
+title = "Default application page"
+
+@layout
+{# Framework fallback for the historical app_content slot, including error pages. #}
+{% block host_preamble %}{% end %}
+{% block page_root %}
+<div id="page-root" data-fura-surface="app">
+  {% block page_root_inner %}
+  {% block page_content %}
+  {% block app_content %}{% end %}
+  {% end %}
+  {% end %}
+</div>
+{% end %}

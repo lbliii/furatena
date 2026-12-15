@@ -989,7 +989,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42`, `furatena/cli/commands/upgrade.py:29` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2263`, `furatena/cli/commands/serve.py:47` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2268`, `furatena/cli/commands/serve.py:47` |
 | `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:2000`, `furatena/catalog/route_registrars.py:2019`, `furatena/catalog/static_export.py:159`, `furatena/catalog/static_export.py:350`, `furatena/catalog/static_export.py:358` |
 | `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:163`, `furatena/catalog/static_export.py:349`, `furatena/catalog/static_export.py:356`, `furatena/catalog/static_export.py:864`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |

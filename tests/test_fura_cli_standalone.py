@@ -1849,7 +1849,7 @@ def test_author_page_chrome_routes_and_status_model(tmp_path: Path) -> None:
         assert 'hx-sse:connect="/docs/_author/events?slug=docs/get-started"' in page_html
         assert 'data-fura-sse-extension-active="1"' in page_html
         assert 'sse-swap="author-invalidate"' not in page_html
-    # Packaged docs layout owns reload in docs_runtime_scripts (no HTMX sse trigger button).
+    # Core shell interactions own reload (no HTMX sse trigger button).
     assert 'hx-trigger="sse:author-invalidate"' not in author_payload["page"].text
     assert "setupAuthorReload" in author_payload["page"].text
     assert "HX-Docs-Author-Reload" in author_payload["page"].text

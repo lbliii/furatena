@@ -1,0 +1,27 @@
+  <nav class="{{ reader_prefix }}-tools" data-reader-tools aria-label="Reading tools">
+    <button type="button" popovertarget="reader-sections" aria-label="All sections" title="All sections">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12"/></svg>
+      <span>Sections</span>
+    </button>
+    <a href="/portal/" hx-boost="false" class="{{ reader_prefix }}-spaces" aria-label="Your spaces" title="Your spaces">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>
+      <span>Spaces</span>
+    </a>
+    {% if author_chrome | default(false) %}
+    <a href="{{ author_chrome.actions.studio }}" class="{{ reader_prefix }}-studio" data-reader-studio>Studio</a>
+    {% end %}
+    <button type="button" data-reader-focus hidden aria-pressed="false" aria-label="Focus mode" title="Focus mode">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg>
+      <span>Focus</span>
+    </button>
+  </nav>
+  <section id="reader-sections" class="{{ reader_prefix }}-sheet" data-reader-sheet popover aria-label="All sections">
+    <button type="button" popovertarget="reader-sections" popovertargetaction="hide" aria-label="Close">×</button>
+    <h2>All sections</h2>
+    {% for item in catalog_rail_items ?? () %}
+    {% if not loop.first and item.href != '/search' %}
+    <a href="{{ item.href }}"{{ route_link_attrs(item.href) | html_attrs }}{% if item.active %} aria-current="true"{% end %}>{{ item.title }}</a>
+    {% end %}
+    {% end %}
+    <a href="/portal/" hx-boost="false">Your spaces</a>
+  </section>

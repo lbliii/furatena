@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from furatena.catalog.config import ThemeConfig
-from furatena.themes.furatena import ASSETS
+from furatena.catalog.paths import BROWSER_ASSETS
 
 _PRESET_NAME = "theme-preset.css"
 _CSS_TOKEN_RE = re.compile(r"^[a-zA-Z0-9#.%\-/(),\s]+$")
@@ -49,7 +49,7 @@ def write_reader_css(path: Path, base: str) -> Path:
     from tempfile import NamedTemporaryFile
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    syntax = ASSETS / "css/components/syntax.css"
+    syntax = BROWSER_ASSETS / "css/syntax.css"
     content = base + "\n" + syntax.read_text(encoding="utf-8")
     if not path.is_file() or path.read_text(encoding="utf-8") != content:
         # Concurrent readers must never see a partly written stylesheet.

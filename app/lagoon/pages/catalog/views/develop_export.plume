@@ -1,0 +1,20 @@
+@plume 1
+title = "Catalog download"
+
+@data
+[types.Export]
+label = "str"
+raw_href = "str"
+description = "str"
+
+[develop_export]
+type = "Export"
+input = true
+
+@layout
+{% block app_content %}
+<h1>{{ develop_export.label }}</h1>
+<p>{{ develop_export.description }}</p>
+<a href="{{ develop_export.raw_href }}" hx-boost="false">Download raw</a>
+<a href="/develop/">All exports</a>
+{% end %}

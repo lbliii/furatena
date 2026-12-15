@@ -23,7 +23,7 @@ Explore the [[themes|theme showcase]] for working examples and their source file
 |------|--------|
 | [[docs/theming/homepages|Choose a homepage]] | Search, library, product and platform presets |
 | [[docs/theming/tokens-and-skin|Tokens and skin]] | `theme.use`, lagoon, effects |
-| [[docs/theming/views-overrides|Views and overrides]] | Template loader stack |
+| [[docs/theming/views-overrides|Views and overrides]] | Add tools to individual views and override templates |
 | [[docs/theming/customization-cli|Customization CLI]] | Inspect, eject, and diff overrides |
 | [[docs/theming/branding|Branding]] | `site:`, favicon, web manifest |
 

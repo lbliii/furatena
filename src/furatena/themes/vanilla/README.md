@@ -10,3 +10,8 @@ links. **Back to content** returns focus to the article.
 Navigation and live GET search work without JavaScript. Static sites with search enabled
 use the exporter's search script to query the local index. Vanilla loads no htmx bundle.
 It shares the catalog, heading anchors, visibility rules and search data with Docs.
+
+Individual views can opt into Furatena’s reading tools. Mark the article with
+`data-reader-article`, include `partials/reader_tools.html` beside it, and include
+`runtime/reader.html` once in `body_after`. Other views retain their native links
+and forms. No Docs template or skin is required.
