@@ -444,9 +444,11 @@ def test_reader_palette_and_sibling_navigation(
         "rgb(32, 23, 24)" if dark else "rgb(252, 250, 243)"
     )
     page.keyboard.press("Escape")
-    sibling = '.chirp-theme-doc-catalog__primary a[href$="/docs/stack/"]'
-    assert page.locator(sibling).is_visible()
-    assert css(sibling + " strong", "opacity") == "1"
+    card = page.locator(".docs-section-card button")
+    assert card.is_visible()
+    assert card.locator("strong").inner_text() == "Guides"
+    sibling = '#reader-sections a[href="/manual/docs/stack/"]'
+    assert not page.locator(sibling).is_visible()
     sections = page.get_by_role("button", name="All sections", exact=True)
     assert sections.locator("span").is_hidden()
     assert sections.get_attribute("title") is None
@@ -465,11 +467,15 @@ def test_reader_palette_and_sibling_navigation(
     assert page.locator("#reader-sections").is_visible()
     assert not hint.count()
     page.keyboard.press("Escape")
+    card.click()
+    assert page.locator(sibling).is_visible()
+    assert css(sibling, "opacity") == "1"
     page.locator(sibling).click()
     page.wait_for_function("location.pathname === '/manual/docs/stack/'", timeout=5000)
     page.locator(".docs-content").get_by_text("Introduction", exact=True).first.wait_for(
         timeout=5000
     )
+    assert card.locator("strong").inner_text() == "Resources"
 
 
 @pytest.mark.browser
@@ -501,23 +507,30 @@ def test_native_lazy_image_and_flat_marketing_code(page: Page) -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-def test_mobile_rail_uses_site_mark_and_wraps_long_labels(page: Page) -> None:
+def test_mobile_section_card_keeps_home_and_wraps_long_labels(page: Page) -> None:
     _visit(page, "docs/guides/ink/")
+    home = page.locator('[data-reader-bar] a[href="/manual/"]').first
+    assert home.is_visible() and home.inner_text().strip()
+    assert (
+        page.locator("[data-reader-bar]")
+        .get_by_role("button", name="Open appearance menu")
+        .is_visible()
+    )
     page.locator(".docs-sidebar-toggle").click()
-    rail = page.locator(".chirp-theme-doc-catalog__primary")
-    mark = rail.locator(".chirp-theme-doc-catalog-rail__brand-mark")
-    assert mark.is_visible()
-    assert mark.inner_text().strip()
-    assert mark.evaluate("el => getComputedStyle(el).backgroundImage") == "none"
-    label = rail.get_by_text("Quality and Operations", exact=True)
+    card = page.locator(".docs-section-card button")
+    card.click()
+    sheet = page.locator("#reader-sections")
+    label = sheet.get_by_text("Quality and Operations", exact=True)
     assert label.is_visible()
     assert label.evaluate("""el => {
-        const col = el.closest('.chirp-theme-doc-catalog__primary').getBoundingClientRect();
+        const col = el.closest('#reader-sections').getBoundingClientRect();
         const box = el.getBoundingClientRect();
         return box.left >= col.left && box.right <= col.right && el.scrollWidth <= el.clientWidth;
     }""")
     page.keyboard.press("Escape")
-    assert not rail.is_visible()
+    assert not sheet.is_visible() and card.is_visible()
+    page.keyboard.press("Escape")
+    assert not card.is_visible()
 
 
 # One small real fence for every lexer in the pinned Rosettes distribution.
