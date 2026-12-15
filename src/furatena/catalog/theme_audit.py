@@ -1,0 +1,257 @@
+"""Offline visual checks for a staged Furatena site. Requires Playwright + Chromium."""
+
+from __future__ import annotations
+
+import argparse
+from io import BytesIO
+from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import unquote, urlsplit
+
+from PIL import Image, ImageChops
+
+if TYPE_CHECKING:
+    from playwright.sync_api import FloatRect, Page, Route
+
+
+def _asset(root: Path, prefix: str, url: str) -> Path | None:
+    path = unquote(urlsplit(url).path)
+    if not path.startswith(prefix):
+        return None
+    target = root / path.removeprefix(prefix)
+    if target.is_dir():
+        target /= "index.html"
+    target = target.resolve()
+    return target if target.is_relative_to(root) and target.is_file() else None
+
+
+def _pixels(data: bytes) -> Image.Image:
+    return Image.open(BytesIO(data)).convert("RGB")
+
+
+def _edges(page: Page) -> None:
+    # A same-frame reference avoids platform font and antialiasing differences.
+    # Compare only the painted top edge, then independently check both insets.
+    shell = page.locator("#main")
+    region: FloatRect = {"x": 0, "y": 0, "width": page.evaluate("innerWidth"), "height": 32}
+    actual = _pixels(page.screenshot(clip=region, animations="disabled"))
+    previous = shell.get_attribute("style")
+    try:
+        shell.evaluate("el => el.style.setProperty('padding-block', '0', 'important')")
+        flush = _pixels(page.screenshot(clip=region, animations="disabled"))
+    finally:
+        if previous is None:
+            shell.evaluate("el => el.removeAttribute('style')")
+        else:
+            shell.evaluate("(el,s) => el.setAttribute('style',s)", previous)
+    diff = ImageChops.difference(actual, flush).convert("L")
+    if sum(diff.histogram()[10:]) > actual.width:
+        raise ValueError("Painted top edge differs from the flush shell")
+    if not shell.evaluate("""el => {
+        const root = el.querySelector(':scope > #page-root');
+        const box = root.getBoundingClientRect();
+        return box.top === el.getBoundingClientRect().top &&
+            box.width === el.clientWidth && parseFloat(getComputedStyle(el).paddingBottom) === 0;
+    }"""):
+        raise ValueError("Unexpected space above, below or beside the page")
+
+
+def _contrast(page: Page, selector: str) -> None:
+    """Check solid text/background pairs. Artwork needs separate visual review."""
+    issues = page.evaluate(
+        """selector => {
+        const paint = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+        function rgba(color) {
+            paint.clearRect(0, 0, 1, 1);
+            paint.fillStyle = color;
+            paint.fillRect(0, 0, 1, 1);
+            return paint.getImageData(0,0,1,1).data;
+        }
+        function luminance([r,g,b]) {
+            const channel = x => (x/=255) <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4;
+            return .2126*channel(r) + .7152*channel(g) + .0722*channel(b);
+        }
+        const failures = [];
+        for (const el of document.querySelectorAll(selector)) {
+            if (!el.offsetWidth || !el.offsetHeight || el.matches(':disabled')) continue;
+            const style = getComputedStyle(el);
+            const fg = rgba(style.color);
+            for (let parent=el; parent; parent=parent.parentElement) {
+                const surface = getComputedStyle(parent);
+                if (surface.backgroundImage !== 'none') break;
+                const bg = rgba(surface.backgroundColor);
+                if (!bg[3]) continue;
+                if (bg[3] !== 255 || fg[3] !== 255) break;
+                const light = luminance(fg), dark = luminance(bg);
+                const ratio = (Math.max(light,dark)+.05)/(Math.min(light,dark)+.05);
+                const large = parseFloat(style.fontSize) >= (Number(style.fontWeight)>=700 ? 18.66 : 24);
+                if (ratio < (large || !el.innerText.trim() ? 3 : 4.5)) {
+                    failures.push([el.className, el.innerText.slice(0,30), ratio.toFixed(2)]);
+                }
+                break;
+            }
+        }
+        return failures;
+    }""",
+        selector,
+    )
+    if issues:
+        raise ValueError(f"Insufficient contrast: {issues[:5]}")
+
+
+def _reader(page: Page) -> None:
+    from playwright.sync_api import expect
+
+    guide = page.locator("[data-reader-guide]")
+    expect(guide).to_be_visible()
+    focus = guide.locator("[data-reader-focus]")
+    expect(focus).to_be_visible()
+    for state in ("true", "false"):
+        focus.press("Enter")
+        expect(focus).to_have_attribute("aria-pressed", state)
+    for name in ("sections", "formats", "links", "agent"):
+        trigger = guide.locator(f'button[popovertarget="reader-{name}"]:not([popovertargetaction])')
+        sheet = guide.locator(f"#reader-{name}")
+        trigger.press("Enter")
+        expect(sheet).to_be_visible()
+        if not sheet.evaluate("""el => {
+            const b=el.getBoundingClientRect();
+            return b.x>=0 && b.y>=0 && b.right<=innerWidth+1 && b.bottom<=innerHeight+1 &&
+                el.scrollWidth<=el.clientWidth+1;
+        }"""):
+            raise ValueError(f"Clipped reader panel: {name}")
+        _contrast(page, f"#reader-{name} :is(a,button,input)")
+        page.keyboard.press("Escape")
+        expect(sheet).to_be_hidden()
+        expect(trigger).to_be_focused()
+
+
+def _controls(page: Page, theme: str) -> None:
+    from playwright.sync_api import expect
+
+    switch = page.locator("[data-fura-theme-switch]:visible").first
+    if switch.count():
+        for mode in ("light" if theme == "dark" else "dark", theme):
+            switch.click()
+            expect(page.locator("html")).to_have_attribute("data-theme", mode)
+            expect(switch).to_have_attribute("aria-checked", str(mode == "dark").lower())
+    primary = ".fura-marketing-button--primary"
+    _contrast(page, primary)
+    button = page.locator(primary + ":visible").first
+    if button.count():
+        button.hover()
+        _contrast(page, primary)
+        page.mouse.move(0, 0)
+
+
+def _search(page: Page, root: Path, prefix: str) -> None:
+    from playwright.sync_api import expect
+
+    dialog = page.locator("#search-modal")
+    field = dialog.get_by_role("combobox")
+    trigger = page.locator(".nav-search-trigger:visible").first
+    if trigger.count():
+        trigger.focus()
+        trigger.press("Enter")
+    else:
+        page.keyboard.press("Control+k")
+    expect(field).to_be_focused()
+    expect(dialog.locator("#search-modal-empty")).to_be_visible()
+    field.fill("get")
+    options = dialog.get_by_role("option")
+    expect(options.nth(1)).to_be_visible()
+    expect(dialog.locator("#search-modal-empty")).to_be_hidden()
+    expect(options.first).to_have_attribute("aria-selected", "true")
+    _contrast(
+        page,
+        "#search-modal :is(input,button,.docs-all-results,.search-modal__result-title,.search-modal__result-snippet,.search-modal__result-badge)",
+    )
+    before = _pixels(options.first.screenshot(animations="disabled"))
+    field.press("ArrowDown")
+    expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+    after = _pixels(options.first.screenshot(animations="disabled"))
+    if before.size == after.size and not ImageChops.difference(before, after).getbbox():
+        raise ValueError("Keyboard selection did not change the painted result")
+    for link in [options.nth(1), dialog.locator("[data-search-all]")]:
+        if not _asset(root, prefix, link.evaluate("el => el.href")):
+            raise ValueError(f"Missing search target {link.get_attribute('href')}")
+    footer = dialog.locator("[data-search-all]")
+    if not footer.evaluate("""el => {
+        const b=el.getBoundingClientRect();
+        return b.right<=innerWidth && b.left>=0 && b.bottom<=innerHeight &&
+          el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    }"""):
+        raise ValueError("Full search link is clipped or covered")
+    field.fill("zzzznosuchtopic9821")
+    expect(dialog.locator('[role="status"]')).to_contain_text("No matches")
+    expect(options).to_have_count(0)
+    expect(dialog.locator(".search-modal__no-results-text")).to_have_count(0)
+    field.press("Escape")
+    expect(dialog).to_be_hidden()
+    if trigger.count():
+        expect(trigger).to_be_focused()
+    page.keyboard.press("Control+k")
+    expect(field).to_have_value("")
+    dialog.get_by_role("button", name="Close search").click()
+    expect(dialog).to_be_hidden()
+
+
+def audit(root: Path, prefix: str, start: str = "") -> None:
+    from playwright.sync_api import sync_playwright
+
+    root = root.resolve()
+    prefix = "/" + prefix.strip("/") + "/" if prefix.strip("/") else "/"
+    base = "https://layout.test" + prefix
+
+    def serve(route: Route) -> None:
+        url = route.request.url
+        path = _asset(root, prefix, url) if url.startswith(base) else None
+        if path:
+            route.fulfill(path=path)
+        else:
+            route.fulfill(status=404, body="Missing asset")
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            for width, theme in [
+                (375, "light"),
+                (820, "dark"),
+                (1440, "light"),
+                (375, "dark"),
+                (820, "light"),
+                (1440, "dark"),
+            ]:
+                page = browser.new_page(
+                    viewport={"width": width, "height": 865}, reduced_motion="reduce"
+                )
+                page.set_default_timeout(5000)
+                page.route("**/*", serve)
+                errors: list[Exception] = []
+                page.on("pageerror", lambda error, bucket=errors: bucket.append(error))
+                page.add_init_script(f"localStorage.setItem('fura-theme','{theme}')")
+                print(f"Checking {prefix}{start} at {width}px in {theme}", flush=True)
+                page.goto(base + start)
+                page.evaluate("document.fonts.ready")
+                if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
+                    raise ValueError("Horizontal overflow")
+                _edges(page)
+                _controls(page, theme)
+                _search(page, root, prefix)
+                if not start:
+                    page.goto(base + "docs/get-started/")
+                _reader(page)
+                if errors:
+                    raise ExceptionGroup("Page errors", errors)
+                page.close()
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--base-path", required=True)
+    parser.add_argument("--start", default="")
+    args = parser.parse_args()
+    audit(args.root, args.base_path, args.start)

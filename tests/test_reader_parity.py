@@ -858,3 +858,69 @@ async def _check_reference_reader(reference_manual: Path) -> None:
             assert await page.evaluate("document.body.scrollWidth") <= 390
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+@pytest.mark.parametrize(("width", "mode"), [(375, "light"), (820, "dark")])
+def test_theme_edges_follow_swapped_app_root(page: Page, width: int, mode: str) -> None:
+    """A product cover can replace inset prose without leaking into the next page."""
+    from furatena.catalog.theme_audit import _edges
+
+    page.set_viewport_size({"width": width, "height": 865})
+    _visit(page)
+    page.evaluate(
+        """mode => {
+        document.documentElement.dataset.theme = mode;
+        document.body.classList.remove('chirp-theme-shell--rail-only');
+        document.body.classList.replace('fura-surface--catalog','fura-surface--app');
+        const shell = document.querySelector('#main');
+        shell.innerHTML = '<div id="page-root" data-fura-surface="app"><section>Cover</section></div>';
+        shell.querySelector('section').style.cssText = 'height:120px;background:#eb4657;color:#141819';
+    }""",
+        mode,
+    )
+    root = page.locator("#page-root")
+    page.wait_for_function(
+        "parseFloat(getComputedStyle(document.querySelector('#main')).paddingTop) > 0"
+    )
+    original = root.evaluate("el => el.getBoundingClientRect().top")
+    with pytest.raises(ValueError, match="Painted top edge"):
+        _edges(page)
+    page.locator("#page-root > section").evaluate(
+        "el => el.setAttribute('data-fura-full-bleed','')"
+    )
+    page.wait_for_function("getComputedStyle(document.querySelector('#main')).paddingTop === '0px'")
+    _edges(page)
+    root.evaluate("el => el.replaceChildren(document.createElement('article'))")
+    page.wait_for_function(
+        "top => document.querySelector('#page-root').getBoundingClientRect().top === top",
+        arg=original,
+    )
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_search_replaces_prompt_and_announces_one_empty_state(page: Page) -> None:
+    from playwright.sync_api import expect
+
+    _visit(page, "docs/get-started/")
+    page.keyboard.press("Control+k")
+    dialog = page.locator("#search-modal")
+    field = dialog.get_by_role("combobox")
+    prompt = dialog.locator("#search-modal-empty")
+    expect(field).to_be_focused()
+    expect(prompt).to_be_visible()
+    field.fill("Zircon")
+    expect(dialog.get_by_role("option").first).to_be_visible()
+    expect(prompt).to_be_hidden()
+    field.fill("zzzznosuchtopic9821")
+    expect(dialog.locator('[role="status"]')).to_contain_text("No matches")
+    expect(dialog.locator("#search-modal-results-list")).to_be_empty()
+    expect(field).to_have_attribute("aria-expanded", "false")
+    field.clear()
+    expect(prompt).to_be_visible()
+    field.press("Escape")
+    expect(dialog).to_be_hidden()
