@@ -6,6 +6,15 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.2] — 2026-12-15
+
+### Added
+
+- Browse the HTTP, CLI, and Python references together, download generated JSON for agents, and try approved public GET requests through a read-only playground gateway. HTMX navigation between reference pages now keeps the original document’s style policy intact. OpenAPI provenance now uses repository-relative paths or the filename for external specs. ([#43](https://github.com/lbliii/furatena/issues/43))
+- OpenAPI readers can preview requests, try changes in isolated, expiring sandboxes and send approved live requests through an optional Pounce service on hosted or static sites. ([#49](https://github.com/lbliii/furatena/issues/49))
+- Themes can opt into Plume Motion with local assets and reduced-motion support. The sample retrieval report animates its comparison, while regular guides load no scene scripts. ([#813](https://github.com/lbliii/furatena/issues/813))
+
+
 ## [0.6.1] — 2026-12-15
 
 ### Fixed
