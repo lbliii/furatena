@@ -14,7 +14,10 @@
     };
     for (const control of root.querySelectorAll("[data-fura-cue]")) {
       control.addEventListener(control.matches("button") ? "click" : "change", play, {signal});
-      if (control.matches("button[data-fura-replay]")) control.hidden = false;
+      if (control.matches("button[data-fura-replay]")) {
+        control.hidden = false;
+        signal.addEventListener("abort", () => { control.hidden = true; }, {once: true});
+      }
     }
   }
 

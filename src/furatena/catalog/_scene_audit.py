@@ -36,6 +36,21 @@ def _exercise(scene: Locator, seed: int) -> None:
     }"""):
         raise ValueError(f"Check reduced motion and keyboard focus on {name}.")
 
+    # A replay button can work even when the individual inspection stops break.
+    for stop in scene.locator("[data-fura-stop]").all():
+        stop.press("Enter")
+        if not stop.evaluate("""button => {
+            const root = button.closest('[data-plume-timeline]');
+            const selected = button.dataset.furaStop;
+            const notes = root.querySelectorAll('[data-fura-note]:not([hidden])');
+            return document.activeElement === button &&
+                root.querySelectorAll('[data-fura-stop][aria-pressed=true]').length === 1 &&
+                button.getAttribute('aria-pressed') === 'true' &&
+                PlumeMotion.getTimeline(root).progress === Number(selected) &&
+                notes.length === 1 && notes[0].dataset.furaNote === selected;
+        }"""):
+            raise ValueError(f"Check keyboard selection and captions for {name}.")
+
     def frame(at: float) -> Image.Image:
         scene.evaluate("(el,p) => PlumeMotion.getTimeline(el).seek(p)", at)
         return _pixels(scene.screenshot())

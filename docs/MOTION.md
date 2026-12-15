@@ -112,7 +112,8 @@ printed output.
 
 The browser visits 375, 820 and 1440 pixels in light and dark modes. The
 seed is twice the viewport width plus one in dark mode. For each scene it
-checks keyboard activation with reduced motion, seeks to the start, midpoint
+checks keyboard activation with reduced motion, including the selected stop
+and its caption where present. It seeks to the start, midpoint
 and end, and compares painted pixels and bounds. It then times an uninterrupted
 playback, reports the 95th percentile frame gap and the longest gap, interrupts
 the controls in a seeded sequence and switches to reduced motion during that
