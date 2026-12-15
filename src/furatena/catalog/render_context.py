@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from furatena.catalog.access import AccessPermission, accessible_nodes
+from furatena.catalog.brand import SystemPage
 from furatena.catalog.check import check_catalog
+from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
+from furatena.catalog.homepage import Landing, resolve_home, search_available
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
@@ -21,9 +25,10 @@ from furatena.catalog.seo import (
 from furatena.catalog.seo import (
     docs_base_url,
     json_ld_article,
-    json_ld_script,
-    og_image_url,
+    page_metadata,
 )
+from furatena.catalog.seo_cards import can_share, page_card, tool_card, tool_description
+from furatena.catalog.seo_theme import SocialTheme, social_theme
 from furatena.catalog.versions import (
     channel_context,
     edition_banner_context,
@@ -31,11 +36,20 @@ from furatena.catalog.versions import (
 )
 
 
+def has_leading_title(node: Any) -> bool:
+    """Match a plain leading ATX title only when the parser confirmed it."""
+    headings = getattr(getattr(node, "content_ir", None), "headings", ())
+    if not headings or headings[0].level != 1 or headings[0].text != node.title:
+        return False
+    first = node.body_md.lstrip("\r\n").partition("\n")[0].rstrip()
+    return first == f"# {node.title}"
+
+
 def markdown_page_url(base: str, page_url: str) -> str:
     """Return the canonical extension alias for a content page."""
     path = page_url.rstrip("/")
     alias = f"{path}.md" if path else "/index.md"
-    return build_canonical_url(base, alias)
+    return f"{base.rstrip('/')}/{alias.lstrip('/')}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +62,29 @@ class RenderContextService:
     locale_service: LocaleResolutionService
     theme: Any = None
     validation: Any = None
+    signin_enabled: bool = False
+
+    card_theme: SocialTheme = field(init=False)
+
+    def __post_init__(self) -> None:
+        from furatena.catalog.theme import DocsTheme
+
+        theme = self.theme or DocsTheme.from_docs_config(self.config)
+        object.__setattr__(self, "card_theme", social_theme(self.config, theme))
+
+    def system_page(self, name: str) -> SystemPage | None:
+        """Keep authored recovery actions within the public catalog for this site."""
+        kit = self.config.brand
+        page = kit.system_page(name) if kit else None
+        if not page or not page.href:
+            return page
+        href = page.href.rstrip("/") + "/"
+        node = self.catalog.get(href)
+        if node is None or not self.catalog.can_access_node(
+            node, permission=AccessPermission.EXPORT
+        ):
+            return replace(page, action="", href="")
+        return replace(page, href=self.catalog.scoped_url(node.url))
 
     def request_language(self, request: Any | None = None, *, node: Any = None) -> str:
         return self.locale_service.request_language(
@@ -90,7 +127,11 @@ class RenderContextService:
             "site_description": site.description,
             "site_mark": site.mark,
             "site_home": site.home,
+            "minimal_home": False,
+            "search_enabled": search_available.get(),
+            "landing": None,
             "site_nav": site.navigation,
+            "default_navigation": site.navigation == default_site_navigation(site.name),
             "llms_url": "/llms.txt",
             "develop_exports": DEVELOP_EXPORTS,
         }
@@ -102,6 +143,17 @@ class RenderContextService:
             "fura_effects_cards": effects.cards,
             "fura_effects_hero": effects.hero,
         }
+
+    def homepage(self, node: Any, pages: list[Any]) -> Landing | None:
+        """Use the same projection for HTML and its incremental export key."""
+        if self.config.site.home.layout is None and "home_layout" not in node.meta:
+            return None
+        return resolve_home(
+            self.config.site,
+            node,
+            accessible_nodes(self.catalog, pages),
+            self.views.home_members(node),
+        )
 
     def page_context(
         self,
@@ -125,17 +177,34 @@ class RenderContextService:
         active_url = locale_match.requested_url if locale_match.fallback else node.url
         prev_node, next_node = self.catalog.prev_next(node)
         base = self.site_base(request)
-        page_url = build_canonical_url(base, active_url)
+        # Node and locale paths are site-relative even when a section happens
+        # to have the same name as the deployment prefix.
+        page_url = f"{base.rstrip('/')}/{active_url.lstrip('/')}"
         view_name = self.views.resolve(node, self.catalog)
         surface = self.views.surface(view_name)
         child_count = self.catalog.direct_child_count(node.slug, lang=page_lang, mount=node.mount)
         llm_txt_url = f"{page_url.rstrip('/')}/index.txt"
+        # Vanilla has one navigation tree. Only a split sidebar can narrow
+        # the tree to the active section and keep other sections reachable.
         nav_items = (
             self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
-            if surface == "catalog"
+            if surface == "catalog" and self.config.presentation.layout != "vanilla"
             else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
         )
+        pages = self.catalog.doc_nodes(lang=page_lang)
         delivery = resolve_delivery_for_node(self.config, node)
+        site = self.config.site
+        home = node.url == "/" or node.layout == "home"
+        description = node.description.strip() or (site.description if home else node.title)
+        card = (
+            page_card(self.config, node, self.card_theme) if can_share(self.catalog, node) else None
+        )
+        if home:
+            structured = {"@context": "https://schema.org", "@type": "WebSite", "name": site.name}
+        else:
+            structured = json_ld_article(node=node, page_url=page_url, site_name=site.name)
+            structured["isPartOf"]["url"] = base.rstrip("/") + "/"
+        structured["inLanguage"] = node.lang
         context: dict[str, Any] = {
             "node": node,
             "delivery": delivery,
@@ -153,32 +222,69 @@ class RenderContextService:
             "prev_page": prev_node,
             "next_page": next_node,
             "search_query": query,
-            "page_count": len(self.catalog.doc_nodes(lang=page_lang)),
+            "page_count": len(pages),
             "backlinks": self.catalog.backlinks_for(node),
-            "canonical_url": page_url,
             "markdown_url": markdown_page_url(base, active_url),
-            "og_image_url": og_image_url(base, node),
-            "json_ld": json_ld_script(
-                json_ld_article(node=node, page_url=page_url, site_name=self.config.site.name)
+            **page_metadata(
+                base=base,
+                page_url=page_url,
+                title=node.title,
+                description=description,
+                card=card,
+                structured=structured,
             ),
             **self.site_context(),
+            "signin_enabled": self.signin_enabled and request is not None,
             **channel_context(
                 self.catalog.channels_for(node.mount),
                 self.catalog.active_channel,
                 catalog=self.catalog,
                 node=node,
             ),
+            "archived_page": self.system_page("archived"),
             **edition_banner_context(self.catalog, node),
             **version_fallback_context(self.catalog, node, request),
             **self.locale_context(request=request, node=node, locale_match=locale_match),
             **self.locale_service.fallback_context(locale_match),
             **self.theme_effects_context(),
         }
+        if self.views.is_home_view(view_name):
+            context["home_body_has_title"] = has_leading_title(node)
+            context["landing"] = self.homepage(node, pages)
+            # Keep the minimal landing page free of extra navigation. A bare
+            # collection has only the destinations in its resolved homepage.
+            context["minimal_home"] = bool(context["landing"] and context["default_navigation"])
         if author_chrome is not None:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))
         context.update(self.view_chrome_context(view_name, node, context))
+        # Keep the article H1 and its inbound fragment. Suppress only the
+        # matching generated title, never a different view-specific title.
+        if (
+            surface == "catalog"
+            and has_leading_title(node)
+            and context.get("catalog_title", node.title) == node.title
+        ):
+            context["catalog_title"] = ""
         return context
+
+    def _tool_metadata(self, request: Any) -> dict[str, Any]:
+        if request is None:
+            return {}
+        path = request.path
+        card = tool_card(self.config, path, self.card_theme)
+        if card is None:
+            return {}
+        base = self.site_base(request)
+        url = build_canonical_url(base, "/search" if path == "/search/" else path)
+        return page_metadata(
+            base=base,
+            page_url=url,
+            title=card.title,
+            description=tool_description(self.config, path),
+            card=card,
+            structured={"@context": "https://schema.org", "@type": "WebPage", "name": card.title},
+        )
 
     def shell_context(
         self,
@@ -215,9 +321,11 @@ class RenderContextService:
             "search_discovery_sections": [],
             "search_result_section_links": [],
             "page_count": len(page_nodes),
+            **self._tool_metadata(request),
             "node": None,
             **channel_context(self.catalog.channels, self.catalog.active_channel),
             **self.site_context(),
+            "signin_enabled": self.signin_enabled and request is not None,
             **self.locale_context(request=request),
             **self.theme_effects_context(),
         }
@@ -394,11 +502,20 @@ class RenderContextService:
                 "catalog_subtitle": subtitle,
             }
         if view_name == "views/home.html":
-            return {"app_surface": "home", "app_page_cls": "chirp-theme-home"}
+            return {
+                "app_surface": "home",
+                "app_page_cls": "chirp-theme-home",
+                "home_body_has_title": has_leading_title(node),
+            }
         if view_name == "views/portal.html":
             return {"app_surface": "portal", "app_page_cls": "fura-page"}
         if view_name == "views/page.html":
-            return {"app_surface": "page", "app_page_cls": "chirp-theme-home"}
+            # Both packaged page templates inherit their home template.
+            return {
+                "app_surface": "page",
+                "app_page_cls": "chirp-theme-home",
+                "home_body_has_title": has_leading_title(node),
+            }
         return {}
 
 

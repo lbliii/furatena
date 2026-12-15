@@ -49,6 +49,10 @@ _CATALOG_CONTEXT = frozenset(
         "page_count",
         "canonical_url",
         "og_image_url",
+        "og_type",
+        "social_tags",
+        "page_description",
+        "page_title",
         "json_ld",
         "llm_txt_url",
     }
@@ -57,6 +61,7 @@ _CATALOG_CONTEXT = frozenset(
 _APP_CONTEXT = frozenset({"nav_items", "chirp_docs_surface", "active_view"})
 _APP_CHROME = frozenset(
     {
+        "minimal_home",
         "app_surface",
         "app_page_cls",
         "node",
@@ -91,32 +96,17 @@ _SHELL_OPTIONAL = frozenset(
     }
 )
 
-_CHIRP_UI_MACROS = frozenset(
-    {
-        "btn",
-        "card",
-        "cluster",
-        "container",
-        "cta_band",
-        "feature_section",
-        "feature_stack",
-        "grid",
-        "layout_stack",
-        "metric_card",
-        "metric_grid",
-        "page_header",
-        "stack",
-        "surface",
-    }
-)
-
 _CATALOG_OPTIONAL = frozenset(
     {
         "csp_nonce",
-        "fura_legacy_chirp_ui",
         "csrf_token",
         "docs_stylesheets",
         "docs_branding_files",
+        "author_chrome",
+        "author_chrome.actions.studio",
+        "author_chrome.visibility",
+        "llms_url",
+        "node.edition",
         "node.toc",
         "node.description",
         "node.slug",
@@ -150,11 +140,12 @@ _CATALOG_OPTIONAL = frozenset(
 _APP_OPTIONAL = (
     _APP_CHROME
     | _SHELL_OPTIONAL
-    | _CHIRP_UI_MACROS
     | frozenset(
         {
             "develop_exports",
+            "home_body_has_title",
             "home",
+            "landing",
             "home.aria_label",
             "home.cta_primary.href",
             "home.cta_primary.label",
@@ -162,6 +153,7 @@ _APP_OPTIONAL = (
             "home.cta_secondary.label",
             "home.hero_points",
             "home.visual",
+            "node.body_md",
             "node.description",
             "node.slug",
             "node.title",
@@ -288,7 +280,8 @@ VIEW_KINDS: tuple[ViewKindSpec, ...] = (
         False,
         "Simple marketing/content page inside the app surface (extends home by default).",
         required_context=_APP_CONTEXT | frozenset({"node"}),
-        optional_context=_APP_OPTIONAL,
+        optional_context=_APP_OPTIONAL
+        | frozenset({"node.url", "node.body_md", "home_body_has_title"}),
     ),
     ViewKindSpec(
         "home",
@@ -298,7 +291,8 @@ VIEW_KINDS: tuple[ViewKindSpec, ...] = (
         False,
         "Site home — app surface with optional site nav; no docs catalog rail.",
         required_context=_APP_CONTEXT | frozenset({"node"}),
-        optional_context=_APP_OPTIONAL,
+        optional_context=_APP_OPTIONAL
+        | frozenset({"node.url", "node.body_md", "home_body_has_title"}),
     ),
     ViewKindSpec(
         "portal",

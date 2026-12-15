@@ -1,0 +1,3 @@
+@layer docs.directives {
+  .docs-content .fura-callout { border-inline-start-width: 3px; }
+}

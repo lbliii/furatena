@@ -115,8 +115,8 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert not (app_root / "theme" / "shell.html").exists()
     docs_yaml = (app_root / "docs.yaml").read_text(encoding="utf-8")
     assert "layout: docs" in docs_yaml
-    assert "skin: lagoon" in docs_yaml
-    assert "trusted_capabilities: [scripts]" in docs_yaml
+    assert "skin: vanilla" in docs_yaml
+    assert "trusted_capabilities" not in docs_yaml
     assert "cta_primary:" in docs_yaml
     assert "/docs/get-started/" in docs_yaml
     assert "/docs/guides/" in docs_yaml
@@ -126,7 +126,17 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert "```bash\nfura serve\n```" not in get_started
     readme = (app_root / "README.md").read_text(encoding="utf-8")
     assert "## Edit and preview" in readme
-    assert "Packaged docs layout + Lagoon" not in readme
+    assert "## Choose your design" in readme
+
+
+def test_init_retired_skin_warns_and_writes_current_config(tmp_path: Path) -> None:
+    site = tmp_path / "migrated"
+    with pytest.warns(UserWarning, match="--skin selects a retired theme"):
+        result = _run_result(["init", str(site), "--skin", "lagoon", "--json"])
+    assert result.ok and result.data["skin"] == "vanilla"
+    yaml = (site / "docs.yaml").read_text()
+    assert "skin: vanilla" in yaml
+    assert "trusted_capabilities" not in yaml
 
 
 def test_init_skin_none_selects_vanilla_layout(tmp_path: Path) -> None:
@@ -138,8 +148,8 @@ def test_init_skin_none_selects_vanilla_layout(tmp_path: Path) -> None:
     assert result.data["skin"] == "none"
     docs_yaml = (app_root / "docs.yaml").read_text(encoding="utf-8")
     assert "layout: vanilla" in docs_yaml
-    assert "skin: lagoon" not in docs_yaml
-    assert "Packaged docs layout + Lagoon" in (app_root / "README.md").read_text(encoding="utf-8")
+    assert "skin: vanilla" not in docs_yaml
+    assert "## Choose your design" in (app_root / "README.md").read_text(encoding="utf-8")
 
 
 def test_init_home_uses_packaged_docs_layout(tmp_path: Path) -> None:
@@ -150,6 +160,10 @@ def test_init_home_uses_packaged_docs_layout(tmp_path: Path) -> None:
 
     home = (app_root / "public" / "index.html").read_text(encoding="utf-8")
     assert "chirp-theme-home" in home
+    assert "Acme Docs" in home
+    assert "Edit markdown and see it live" not in home
+    assert "Live documentation from markdown" not in home
+    assert "Write markdown. Get a fast" not in home
     assert "/docs/get-started/" in home
     for rel in (
         "docs/get-started/index.html",
@@ -552,6 +566,130 @@ paths:
     assert any("response codes removed: 404" in item["changes"] for item in data["breaking"])
 
 
+@pytest.mark.parametrize(
+    ("case", "changed", "breaking", "reason"),
+    [
+        ("unchanged", 0, 0, ""),
+        ("query", 1, 1, "query parameter region added (required)"),
+        ("optional", 1, 0, "query parameter region added"),
+        ("overridden", 0, 0, ""),
+        ("inherited", 1, 1, "header parameter token became required"),
+        ("type", 1, 1, "response 200 application/json[].id type changed"),
+        ("removed", 1, 1, "response 200 application/json[].id removed"),
+        ("nullable", 1, 1, "response 200 application/json[].id type changed"),
+        ("optional_field", 1, 0, "response 200 application/json[].note added"),
+        ("required_input", 1, 1, "request application/json.id became required"),
+        ("required_body", 1, 1, "request body became required"),
+        ("input_enum", 1, 1, "request application/json.id enum changed"),
+        ("wider_input", 1, 0, "request application/json.id enum changed"),
+        ("reordered", 0, 0, ""),
+        ("global_security", 1, 1, "security requirement added"),
+        ("public_override", 0, 0, ""),
+    ],
+)
+def test_api_diff_resolves_contracts_per_operation(tmp_path, case, changed, breaking, reason):
+    ref = {"$ref": "#/components/schemas/Item"}
+    schema = {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"type": "integer"}, "parent": ref},
+    }
+    body = {"type": "object", "properties": {"id": {"type": "integer", "enum": [1, 2]}}}
+    header = {"name": "Token", "in": "header", "schema": {"type": "string"}}
+    operation = {
+        "responses": {"200": {"$ref": "#/components/responses/List"}},
+        "requestBody": {"content": {"application/json": {"schema": body}}},
+    }
+    if case == "overridden":
+        operation["parameters"] = [dict(header, name="token")]
+    if case == "public_override":
+        operation["security"] = []
+    spec = {
+        "openapi": "3.1.0",
+        "info": {"title": "Demo", "version": "1"},
+        "paths": {
+            "/items": {"parameters": [{"$ref": "#/components/parameters/Token"}], "post": operation}
+        },
+        "components": {
+            "schemas": {"Item": schema},
+            "securitySchemes": {"login": {"type": "http", "scheme": "bearer"}},
+            "parameters": {"Token": header},
+            "responses": {
+                "List": {
+                    "description": "ok",
+                    "content": {"application/json": {"schema": {"type": "array", "items": ref}}},
+                }
+            },
+        },
+    }
+    old = tmp_path / "old.json"
+    new = tmp_path / "new.json"
+    old.write_text(json.dumps(spec))
+    if case in {"query", "optional"}:
+        operation["parameters"] = [
+            {
+                "name": "region",
+                "in": "query",
+                "required": case == "query",
+                "schema": {"type": "string"},
+            }
+        ]
+    elif case in {"overridden", "inherited"}:
+        header["required"] = True
+    elif case == "type":
+        schema["properties"]["id"]["type"] = "string"
+    elif case == "removed":
+        del schema["required"]
+        del schema["properties"]["id"]
+    elif case == "nullable":
+        schema["properties"]["id"]["type"] = ["integer", "null"]
+    elif case == "optional_field":
+        schema["properties"]["note"] = {"type": "string"}
+    elif case == "required_input":
+        body["required"] = ["id"]
+    elif case == "required_body":
+        operation["requestBody"]["required"] = True
+    elif case in {"input_enum", "wider_input", "reordered"}:
+        body["properties"]["id"]["enum"] = {
+            "input_enum": [2],
+            "wider_input": [1, 2, 3],
+            "reordered": [2, 1],
+        }[case]
+    elif case in {"global_security", "public_override"}:
+        spec["security"] = [{"login": []}]
+    new.write_text(json.dumps(spec, sort_keys=True))
+    result = _run_result(["api-diff", str(old), str(new), "--json"])
+    assert result.ok
+    data = result.data
+    assert data["schema_version"] == 1
+    assert data["summary"] == {"added": 0, "removed": 0, "changed": changed, "breaking": breaking}
+    if reason:
+        assert reason in data["breaking" if breaking else "changed"][0]["changes"]
+
+
+def test_api_diff_respects_json_enum_equality(tmp_path: Path) -> None:
+    old = tmp_path / "before.json"
+    new = tmp_path / "after.json"
+    schema = {"enum": [True, {"v": [1], "unit": "day"}]}
+    operation = {
+        "parameters": [{"in": "query", "name": "choice", "schema": schema}],
+        "responses": {"200": {"description": "ok"}},
+    }
+    spec = {
+        "openapi": "3.1.0",
+        "info": {"title": "Example", "version": "1"},
+        "paths": {"/": {"get": operation}},
+    }
+    old.write_text(json.dumps(spec))
+    schema["enum"] = [{"unit": "day", "v": [1.0]}, True]
+    new.write_text(json.dumps(spec))
+    args = ["api-diff", str(old), str(new), "--json"]
+    assert _run_result(args).data["summary"]["changed"] == 0
+    schema["enum"] = [{"unit": "day", "v": [1]}, 1]
+    new.write_text(json.dumps(spec))
+    assert _run_result(args).data["summary"]["breaking"] == 1
+
+
 def test_check_reports_stale_public_output_and_deploy_fails(tmp_path: Path, capsys) -> None:
     app_root = tmp_path / "docs-site"
 
@@ -853,7 +991,7 @@ def test_agent_evals_json_reports_golden_path_categories(tmp_path: Path, capsys)
     )
     assert payload["data"]["known_answer_dataset"] == {
         "id": "furatena-known-answers",
-        "version": "1.1.15",
+        "version": "1.1.24",
         "case_count": 8,
         "corpora": ["furatena-dogfood", "access-boundary-fixture"],
         "query_classes": [
@@ -1391,8 +1529,9 @@ def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
             assert release_first.wait(10)
         else:
             second_freezing.set()
-        assert os.environ.get("FURA_BASE_PATH") == ("/chirp" if options.app_root == first else None)
-        assert os.environ["FURA_BASE_URL"] == f"https://{options.app_root.name}.example"
+        assert os.environ.get("FURA_BASE_PATH") == ("/first" if options.app_root == first else None)
+        prefix = "/first" if options.app_root == first else ""
+        assert os.environ["FURA_BASE_URL"] == f"https://{options.app_root.name}.example{prefix}"
         return real_freeze(options)
 
     monkeypatch.setattr(freeze, "freeze_catalog", observe_freeze)
@@ -1406,7 +1545,9 @@ def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
             "--base-url",
             f"https://{root.name}.example",
         ]
-        if root == second:
+        if root == first:
+            args.extend(["--base-path", "/first"])
+        else:
             args.extend(["--base-path", ""])
             second_requested.set()
         main(args)
@@ -1424,7 +1565,7 @@ def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
         second_job.result(timeout=30)
 
     assert not overlapped
-    for root, prefix in ((first, "/chirp"), (second, "")):
+    for root, prefix in ((first, "/first"), (second, "")):
         manifest = json.loads(
             (root / "public" / "export.manifest.json").read_text(encoding="utf-8")
         )
@@ -1718,7 +1859,7 @@ def test_author_page_chrome_routes_and_status_model(tmp_path: Path) -> None:
         assert 'hx-sse:connect="/docs/_author/events?slug=docs/get-started"' in page_html
         assert 'data-fura-sse-extension-active="1"' in page_html
         assert 'sse-swap="author-invalidate"' not in page_html
-    # Packaged docs layout owns reload in docs_runtime_scripts (no HTMX sse trigger button).
+    # Core shell interactions own reload (no HTMX sse trigger button).
     assert 'hx-trigger="sse:author-invalidate"' not in author_payload["page"].text
     assert "setupAuthorReload" in author_payload["page"].text
     assert "HX-Docs-Author-Reload" in author_payload["page"].text
@@ -1960,8 +2101,7 @@ def test_author_dashboard_lists_mount_status_and_lint_drilldown(tmp_path: Path) 
         'class="chirp-theme-button chirp-theme-button--secondary" href="/docs/_author/dashboard?json=1"'
     ) in dashboard.text
     assert (
-        "chirpui-btn"
-        not in dashboard.text.split('id="author-dashboard"', 1)[1].split("</main>", 1)[0]
+        "fura-btn" not in dashboard.text.split('id="author-dashboard"', 1)[1].split("</main>", 1)[0]
     )
     assert 'data-mount-id="docs"' in dashboard.text
     assert 'data-source-format="patitas-markdown"' in dashboard.text
@@ -3967,3 +4107,50 @@ def test_ejected_template_keeps_check_and_export_working(tmp_path: Path) -> None
     main(["--app-root", str(app_root), "export", "--fresh", "--base-path", ""])
 
     assert (app_root / "public" / "docs" / "get-started" / "index.html").is_file()
+
+
+def test_fresh_export_reproducible_after_relocation(tmp_path: Path, monkeypatch) -> None:
+    import shutil
+
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1700000000")
+    first, second = tmp_path / "first", tmp_path / "second"
+    main(["init", str(first), "--name", "Same docs"])
+    shutil.copytree(first, second)
+    for file in (second / "content").rglob("*.md"):
+        os.utime(file, (1800000000, 1800000000))
+
+    def export(root, *flags):
+        main(["--app-root", str(root), "export", "--base-path", "/docs", *flags])
+        return json.loads((root / "public/export.manifest.json").read_text())
+
+    left = export(first, "--fresh")
+    right = export(second, "--fresh")
+    build = left["fingerprints"]["build"]
+    assert build == right["fingerprints"]["build"]
+    assert str(tmp_path) not in json.dumps(build)
+    assert "Same docs" not in json.dumps(build)
+    assert left["fingerprints"]["routes"] == right["fingerprints"]["routes"]
+    for name in ("catalog.json", "search.json", "channels.json", "llms.txt", "routes.json"):
+        assert (first / "public" / name).read_bytes() == (second / "public" / name).read_bytes(), (
+            name
+        )
+    assert "build" not in export(second)["fingerprints"]
+
+
+def test_export_refuses_to_attest_inputs_changed_during_freeze(tmp_path: Path, monkeypatch) -> None:
+    from furatena.catalog import freeze
+
+    app = tmp_path / "docs"
+    main(["init", str(app), "--name", "Test docs"])
+    real = freeze.freeze_catalog
+
+    def change_after_freeze(options):
+        result = real(options)
+        (app / "content/new.md").write_text("# Added after freeze")
+        return result
+
+    monkeypatch.setattr(freeze, "freeze_catalog", change_after_freeze)
+    result = _run_result(["--app-root", str(app), "export", "--fresh", "--json"])
+    assert not result.ok
+    assert "changed" in str(result).lower()
+    assert not (app / "public").exists()

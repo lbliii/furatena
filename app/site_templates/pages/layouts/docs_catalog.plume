@@ -1,0 +1,105 @@
+@plume 1
+title = "Docs Catalog"
+
+@data
+[types.Node]
+title = "str"
+description = "str?"
+
+[catalog_layout_extra]
+type = "str?"
+input = true
+
+[catalog_subtitle]
+type = "str?"
+input = true
+
+[catalog_surface]
+type = "str?"
+input = true
+
+[catalog_title]
+type = "str?"
+input = true
+
+[catalog_with_toc]
+type = "bool"
+input = true
+
+[chirp_docs_surface]
+type = "str?"
+input = true
+
+[i18n_enabled]
+type = "bool?"
+input = true
+
+[node]
+type = "Node?"
+input = true
+
+@layout
+{# Catalog view layout — 3-column docs chrome with block hooks for view variants. #}
+{% block host_preamble %}{% end %}
+
+{% block page_root %}
+<div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+{% block host_agent_discovery %}{% end %}
+{% if fura_author_mode() and node is defined and node %}
+{{ fura_author_sse_markup(node, false) }}
+{% end %}
+{% block page_root_inner %}
+{% block page_content %}
+{% let page_title = catalog_title ?? node?.title ?? '' %}
+{% let page_subtitle = catalog_subtitle ?? node?.description ?? '' %}
+<a href="#page-content" class="skip-link">{% if i18n_enabled | default(false) %}{{ t('Skip to main content') }}{% else %}Skip to main content{% end %}</a>
+{% if fura_reader() %}
+<div class="{{ fura_reader() }}-bar" data-reader-bar>{% block host_docs_shell_nav %}{% end %}</div>
+{% end %}
+{% block host_locale_fallback_banner %}{% end %}
+{% block host_version_fallback_notice %}{% end %}
+{% block host_edition_lifecycle_banner %}{% end %}
+{% block host_docs_mobile_nav %}{% end %}
+<div class="chirp-theme-docs-layout{{ ' chirp-theme-docs-layout--with-toc' if catalog_with_toc else '' }}{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('doc') }}">
+  <div class="chirp-theme-docs-layout__main" id="page-content">
+    <div class="chirp-theme-docs-layout__article-slot" data-reader-article>
+      {% block catalog_article %}{% end %}
+    </div>
+
+    <section class="fura-hero fura-hero--page fura-hero--solid chirp-theme-docs-layout__hero">
+      <div class="fura-hero__inner">
+        <div class="fura-hero__eyebrow">{% block catalog_hero_eyebrow %}{% end %}</div>
+        {% if page_title %}
+        <h1 class="fura-hero__title">{{ page_title }}</h1>
+        {% end %}
+        {% if page_subtitle %}
+        <p class="fura-hero__subtitle">{{ page_subtitle }}</p>
+        {% end %}
+        <div class="fura-hero__actions">{% block host_page_actions %}{% end %}</div>
+        <div class="fura-hero__metadata">{% block catalog_hero_metadata %}{% end %}</div>
+      </div>
+    </section>
+
+    {% block host_author_chrome %}{% end %}
+    {% block catalog_doc_nav %}{% end %}
+  </div>
+
+  {% block host_docs_catalog_sidebar %}{% end %}
+{% if node is defined and node and fura_reader() %}
+<div class="{{ fura_reader() }}-guide" data-reader-guide>
+  {% let reader_prefix = fura_reader() %}
+  {% block host_reader_sections %}{% end %}
+{% end %}
+{% block catalog_toc_aside %}{% end %}
+{% if node is defined and node and fura_reader() %}
+  {% let reader_prefix = fura_reader() %}
+  {% block host_reader_explore %}{% end %}
+</div>
+{% end %}
+</div>
+
+{% block host_site_footer %}{% end %}
+{% end %}
+{% end %}
+</div>
+{% end %}

@@ -1,0 +1,20 @@
+{% extends "layouts/docs_app.html" %}
+{% from "components/marketing.html" import marketing_container %}
+
+{% block app_content %}
+{% let home = site_home %}
+{% if landing | default(false) %}
+{% include "partials/landing.html" %}
+{% elif (node.url ?? "/") == "/" %}
+{% include "partials/product_home.html" %}
+{% else %}
+{# Other mount roots share the home view but own their content. #}
+{% call marketing_container() %}
+<article class="chirp-theme-page__article">
+  <div class="prose docs-content chirp-theme-docs-layout__content">
+    {{ node | doc_body | boost_doc_links }}
+  </div>
+</article>
+{% end %}
+{% end %}
+{% end %}

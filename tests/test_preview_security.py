@@ -41,8 +41,12 @@ def _configure_preview(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(name, value)
 
 
-def _docs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DocsApp:
+def _docs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, missing: str | None = None
+) -> DocsApp:
     _configure_preview(monkeypatch)
+    if missing is not None:
+        monkeypatch.delenv(missing)
     app_root = tmp_path / "app"
     content_root = tmp_path / "content"
     app_root.mkdir()
@@ -151,6 +155,14 @@ def test_explicit_preview_identity_requires_frozen_preview_mode(
         )
 
 
+@pytest.mark.parametrize("missing", ["FURA_PREVIEW_PR_NUMBER", "FURA_PREVIEW_AUTH_TOKEN"])
+def test_preview_startup_requires_identity_and_credentials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing: str
+) -> None:
+    with pytest.raises(PreviewConfigurationError, match=missing):
+        _docs(tmp_path, monkeypatch, missing=missing)
+
+
 def test_review_auth_covers_html_machine_routes_and_assets(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -159,7 +171,14 @@ def test_review_auth_covers_html_machine_routes_and_assets(
     client = TestClient(docs.create_app())
 
     async def verify() -> None:
-        for path in ("/", "/catalog.json", "/llms.txt", "/docs-theme/branding/favicon.svg"):
+        for path in (
+            "/",
+            "/catalog.json",
+            "/llms.txt",
+            "/robots.txt",
+            "/docs-assets/release.json",
+            "/docs-theme/branding/favicon.svg",
+        ):
             denied = await client.get(path)
             assert denied.status == 401
             assert denied.header("WWW-Authenticate") is not None
@@ -169,6 +188,8 @@ def test_review_auth_covers_html_machine_routes_and_assets(
 
             allowed = await client.get(path, headers=_bearer())
             assert allowed.status == 200
+            if path == "/robots.txt":
+                assert allowed.text == "User-agent: *\nDisallow: /\n"
             assert allowed.header("X-Robots-Tag") == ("noindex, nofollow, noarchive, nosnippet")
             assert allowed.header("Cache-Control") == "private, no-store"
             assert "Authorization" in (allowed.header("Vary") or "")

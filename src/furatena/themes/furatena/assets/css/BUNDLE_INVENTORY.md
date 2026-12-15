@@ -10,7 +10,7 @@ imports**, keep **bridge** utilities, evolve **active** surfaces in `chirp-theme
 |--------|---------|
 | **Active** | Still hit by Furatena docs templates or markup |
 | **Bridge** | Token/effect primitives — keep; consumed via `--fura-effects-*` presets |
-| **Superseded** | Legacy Bengal selectors replaced by chirp-ui + `directives.css` on docs path |
+| **Superseded** | Legacy Bengal selectors replaced by Furatena + `directives.css` on docs path |
 | **Dead** | Removed from bundle or no longer imported |
 
 ---
@@ -21,7 +21,7 @@ imports**, keep **bridge** utilities, evolve **active** surfaces in `chirp-theme
 |------|--------|-------|
 | `tokens/foundation.css` | Bridge | Primitive scales — implementation detail |
 | `tokens/typography.css` | Bridge | Type scale |
-| `tokens/semantic.css` | Bridge | `--elevation-*`, `--neumorphic-*`, `--color-*` bridge → `--chirpui-*` |
+| `tokens/semantic.css` | Bridge | `--elevation-*`, `--neumorphic-*`, `--color-*` bridge → `--fura-*` |
 
 ## Base
 
@@ -56,12 +56,12 @@ imports**, keep **bridge** utilities, evolve **active** surfaces in `chirp-theme
 
 | File | Status | Notes |
 |------|--------|-------|
-| `components/alerts.css` | **Dead** | Removed from bundle (Wave 2) — directives use `chirpui-callout` |
-| `components/tabs.css` | **Dead** | Removed from bundle (Wave 2) — directives use `chirpui-tabs` |
+| `components/alerts.css` | **Dead** | Removed from bundle (Wave 2) — directives use `fura-callout` |
+| `components/tabs.css` | **Dead** | Removed from bundle (Wave 2) — directives use `fura-tabs` |
 | `components/tabs-native.css` | **Dead** | Removed from bundle (Wave 2) |
-| `components/dropdowns.css` | **Dead** | Removed from bundle (Wave 2) — directives use `chirpui-collapse` |
+| `components/dropdowns.css` | **Dead** | Removed from bundle (Wave 2) — directives use `fura-collapse` |
 | `components/checklist.css` | Active | Checklist markup in corpus |
-| `components/reader-directives.css` | Active | Card grids and admonition tones for the docs layout without the legacy UI package |
+| `catalog/browser_assets/css/reader-directives.css` | Active | Card grids and admonition tones for the docs layout without the legacy UI package |
 | `components/steps.css` | Active | Steps directive wrapper classes |
 | `components/target-anchor.css` | Active | Heading anchor helpers |
 | `components/buttons.css` | Active | Shared button chrome |
@@ -98,7 +98,7 @@ imports**, keep **bridge** utilities, evolve **active** surfaces in `chirp-theme
 | `components/_code-embed.css` | Active | Code embeds |
 | `components/_figure.css` | Active | Figures |
 | `components/_terminal-embed.css` | Active | Terminal embeds |
-| `components/pagination.css` | **Dead** | Removed — chirp-ui pagination |
+| `components/pagination.css` | **Dead** | Removed — Furatena pagination |
 
 ## Bespoke docs surface
 
@@ -120,7 +120,7 @@ imports**, keep **bridge** utilities, evolve **active** surfaces in `chirp-theme
 When retiring a **Superseded** import:
 
 1. Grep rendered docs HTML for legacy class names
-2. Confirm `directives.css` or `chirp-theme.css` covers the chirp-ui markup path
+2. Confirm `directives.css` or `chirp-theme.css` covers the Furatena markup path
 3. Remove `@import` from `style.css`
 4. Run `fura check` + visual smoke on `/docs/reference/`, `/docs/theming/`
 5. Update this inventory
@@ -140,6 +140,6 @@ When adding effects:
 | `theme/styles.css` | Entry — `@import`s `skin/*`, `effects.css` |
 | `theme/skin/` | Fonts, shell layout, hero, chrome (TOC anchors, nav), home, error |
 | `theme/effects.css` | Preset application (glow, elevated cards) |
-| `theme/directives.css` | chirp-ui directive skin |
+| `theme/directives.css` | Furatena directive skin |
 
 These load **after** the bundled theme and win via `@layer docs.*`.

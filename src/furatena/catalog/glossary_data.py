@@ -13,7 +13,7 @@ DEFAULT_PATH = "data/glossary.yaml"
 def repo_root_for_content(content_root: Path) -> Path:
     """Resolve the project root that owns ``data/glossary.yaml``."""
     resolved = content_root.resolve()
-    if resolved.name == "chirp" and resolved.parent.name == "content":
+    if resolved.name in {"chirp", "furatena"} and resolved.parent.name == "content":
         return resolved.parent.parent
     if resolved.name == "content" and resolved.parent.name == "site":
         return resolved.parent

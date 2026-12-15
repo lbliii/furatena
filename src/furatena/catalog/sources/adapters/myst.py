@@ -6,39 +6,36 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from furatena.catalog.format_compat import (
+    lower_myst_fences,
+    markdown_markup,
+    split_myst_role_target,
+)
 from furatena.catalog.models import ContentIR
 from furatena.catalog.render import DocsRenderer
 from furatena.catalog.sources.adapters.markdown import PatitasMarkdownAdapter
 from furatena.catalog.sources.types import AdaptedContent, PageSource
 
-_MYST_FENCE_DIRECTIVE = re.compile(
-    r"^(?P<fence>`{3,}|~{3,})\{(?P<name>[A-Za-z][\w-]*)\}(?P<argument>[^\n]*)\n"
-    r"(?P<body>.*?)"
-    r"^(?P=fence)\s*$",
-    re.DOTALL | re.MULTILINE,
-)
-_MYST_ROLE = re.compile(r"\{(?P<name>[A-Za-z][\w-]*)\}`(?P<target>[^`]+)`")
-
 
 def myst_to_markdown(source: str) -> str:
-    """Lower supported MyST constructs into Patitas markdown."""
-    converted = _MYST_FENCE_DIRECTIVE.sub(_replace_directive, source)
-    return _MYST_ROLE.sub(_replace_role, converted)
-
-
-def _replace_directive(match: re.Match[str]) -> str:
-    name = match.group("name")
-    argument = match.group("argument").strip()
-    body = match.group("body").strip("\n")
-    opening = f":::{{{name}}}"
-    if argument:
-        opening = f"{opening} {argument}"
-    return f"{opening}\n{body}\n:::"
+    """Lower MyST markup in prose and copy literal regions from the source verbatim."""
+    source = lower_myst_fences(source)
+    if "}`" not in source:
+        return source
+    parts: list[str] = []
+    cursor = 0
+    for match in markdown_markup(source):
+        if match["role"]:
+            parts.append(source[cursor : match.start()])
+            parts.append(_replace_role(match))
+            cursor = match.end()
+    parts.append(source[cursor:])
+    return "".join(parts)
 
 
 def _replace_role(match: re.Match[str]) -> str:
-    name = match.group("name").lower()
-    label, target = _split_role_target(match.group("target").strip())
+    name = match.group("role").lower()
+    label, target = split_myst_role_target(match.group("target").strip())
     if name == "ref":
         href = target if target.startswith(("#", "/", "http://", "https://")) else f"#{target}"
         return f"[{label}]({href})"
@@ -48,13 +45,6 @@ def _replace_role(match: re.Match[str]) -> str:
         )
         return f"[{label}]({href})"
     return match.group(0)
-
-
-def _split_role_target(raw: str) -> tuple[str, str]:
-    match = re.fullmatch(r"(?P<label>.+?)\s*<(?P<target>[^>]+)>", raw)
-    if match:
-        return match.group("label").strip(), match.group("target").strip()
-    return raw, raw
 
 
 class MystMarkdownAdapter:
@@ -75,11 +65,12 @@ class MystMarkdownAdapter:
         *,
         previous_body: str = "",
     ) -> tuple[object | None, ContentIR | None]:
-        return self._markdown.parse_incremental(
-            myst_to_markdown(body),
-            previous,
-            previous_body=myst_to_markdown(previous_body) if previous_body else "",
-        )
+        # A partial reparse can leave code offsets and link lines relative to
+        # the edit fragment. Rebuild MyST pages with roles or directive fences
+        # against the complete lowered source, including edits removing them.
+        if any(marker in text for text in (body, previous_body) for marker in ("}`", "`{", "~{")):
+            return self.parse(body)
+        return self._markdown.parse_incremental(body, previous, previous_body=previous_body)
 
     def invalidation_regions(self, old: object | None, new: object | None) -> set[str]:
         return set(self._markdown.invalidation_regions(old, new))

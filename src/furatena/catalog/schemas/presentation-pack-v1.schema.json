@@ -34,6 +34,25 @@
       "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
       "additionalProperties": {"$ref": "#/$defs/relativePath"}
     },
+    "artwork": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {"pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", "maxLength": 48},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["purpose", "width", "height", "crop", "kind", "decorative", "fallback"],
+        "properties": {
+          "purpose": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "width": {"type": "integer", "minimum": 1, "maximum": 4096},
+          "height": {"type": "integer", "minimum": 1, "maximum": 4096},
+          "crop": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "\\S"},
+          "kind": {"enum": ["required", "optional", "bundled"]},
+          "decorative": {"type": "boolean"},
+          "fallback": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"}
+        }
+      }
+    },
     "assets": {
       "type": "array",
       "items": {

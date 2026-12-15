@@ -99,6 +99,9 @@ to repair provider configuration.
 On close or merge, the provider adapter must delete the environment and its
 domain. A teardown is complete only after provider state confirms removal, as
 defined by the [preview lifecycle contract](PR_PREVIEW_CONTRACT.md).
+The Railway reporter checks the live PR status and head before and after a
+read-only environment lookup. An authorization error, malformed result or
+timeout cannot certify removal. The reporter has no delete command.
 
 The separately operated successor identity boundary is specified by the
 [hosted preview broker architecture](PREVIEW_BROKER_ARCHITECTURE.md) and its

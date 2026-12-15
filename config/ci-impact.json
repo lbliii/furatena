@@ -19,7 +19,12 @@
     "pyproject.toml", "uv.lock", "railway.toml", "docs/*.json", "config/ci-impact.json",
     "config/python.env", "scripts/classify_ci_paths.py",
     "scripts/ci_*.py", "tests/test_ci_*.py", "scripts/prepare_release.py",
+    "src/furatena/catalog/brand.py", "src/furatena/catalog/_brand_colors.py",
+    "src/furatena/catalog/site_settings.py", "src/furatena/catalog/settings_store.py",
+    "src/furatena/catalog/settings_assets/**", "src/furatena/catalog/_editorial_text.py",
+    "src/furatena/catalog/standards.py",
     "src/furatena/catalog/access.py", "src/furatena/catalog/capability_policy.py",
+    "src/furatena/catalog/team_store.py", "src/furatena/catalog/signin_*.py", "tests/test_signin.py",
     "src/furatena/catalog/edition_*.py", "src/furatena/catalog/preview_*.py",
     "src/furatena/catalog/public*.py", "src/furatena/catalog/visibility_audit.py",
     "tests/*support.py", "tests/fixtures/**"
@@ -80,7 +85,11 @@
     {
       "paths": [
         "config/core-coverage.json", "scripts/check_core_coverage.py",
-        "src/furatena/catalog/access.py", "src/furatena/catalog/export.py",
+        "src/furatena/catalog/brand.py", "src/furatena/catalog/_brand_colors.py",
+    "src/furatena/catalog/site_settings.py", "src/furatena/catalog/settings_store.py",
+    "src/furatena/catalog/settings_assets/**", "src/furatena/catalog/_editorial_text.py",
+    "src/furatena/catalog/standards.py",
+    "src/furatena/catalog/access.py", "src/furatena/catalog/export.py",
         "src/furatena/catalog/graph.py", "src/furatena/catalog/graph_schema.py",
         "src/furatena/catalog/loader.py",
         "tests/test_access_isolation.py",
@@ -143,7 +152,7 @@
     },
     {
       "paths": [
-        "scripts/pages-build.sh"
+        "scripts/pages-build.sh", "scripts/audit-showcase.sh"
       ],
       "lanes": ["fast", "contract", "public-safety", "export", "pdf"]
     },
@@ -169,7 +178,8 @@
       "paths": [
         "benchmarks/*.py", "benchmarks/*.json", "benchmarks/profiles/**", "scripts/benchmark_*.py",
         "scripts/extract-from-chirp.py", "scripts/lint_raise_messages.py",
-        "scripts/check_changelog_fragments.py"
+        "scripts/check_changelog_fragments.py",
+        "scripts/check_mcp_evidence.py", "scripts/plan_release_channels.py"
       ],
       "lanes": ["fast", "contract", "public-safety"]
     },
@@ -207,6 +217,13 @@
     },
     {
       "paths": [
+        "src/furatena/catalog/site_upgrade.py", "src/furatena/catalog/upgrade_workflow.py",
+        "src/furatena/cli/commands/upgrade.py", "tests/test_site_upgrade.py"
+      ],
+      "lanes": ["fast", "contract", "public-safety", "export", "browser", "release", "image"]
+    },
+    {
+      "paths": [
         "src/furatena/cli/commands/export.py", "src/furatena/cli/commands/freeze.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "export"]
@@ -223,18 +240,19 @@
         "src/furatena/catalog/directives/**", "src/furatena/catalog/roles/**",
         "src/furatena/catalog/sources/**", "src/furatena/catalog/autodoc/**",
         "src/furatena/catalog/autodoc_cache.py", "src/furatena/catalog/references/**",
-        "src/furatena/catalog/vendor/**",
+        "src/furatena/catalog/browser_assets/**", "src/furatena/catalog/vendor/**",
         "src/furatena/catalog/assets.py", "src/furatena/catalog/catalog_nav.py",
         "src/furatena/catalog/code_blocks.py", "src/furatena/catalog/context.py",
         "src/furatena/catalog/csp.py",
         "src/furatena/catalog/diagrams.py", "src/furatena/catalog/docs_app.py",
         "src/furatena/catalog/develop_exports.py", "src/furatena/catalog/glossary_data.py",
+        "src/furatena/catalog/homepage.py",
         "src/furatena/catalog/docs_core.py", "src/furatena/catalog/error_experience.py",
         "src/furatena/catalog/highlight.py", "src/furatena/catalog/i18n.py",
         "src/furatena/catalog/loader.py", "src/furatena/catalog/models.py",
         "src/furatena/catalog/pdf_*.py", "src/furatena/catalog/render*.py",
         "src/furatena/catalog/route_*.py", "src/furatena/catalog/safe_html.py",
-        "src/furatena/catalog/search*.py", "src/furatena/catalog/seo.py",
+        "src/furatena/catalog/search*.py", "src/furatena/catalog/seo*.py",
         "src/furatena/catalog/template_env.py", "src/furatena/catalog/theme*.py",
         "src/furatena/catalog/toc.py", "src/furatena/catalog/vendor_paths.py",
         "src/furatena/catalog/view*.py"
@@ -252,8 +270,9 @@
     },
     {
       "paths": [
+        "src/furatena/catalog/export_selection.py", "src/furatena/catalog/pmd_export.py",
         "src/furatena/catalog/freeze*.py", "src/furatena/catalog/static_export.py",
-        "src/furatena/catalog/sitemap.py"
+        "src/furatena/catalog/static_provenance.py", "src/furatena/catalog/sitemap.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "release", "export", "pdf", "image", "preview"]
     },
@@ -303,7 +322,8 @@
         "src/furatena/catalog/inventories/**", "src/furatena/catalog/text.py",
         "src/furatena/catalog/structure_index.py", "src/furatena/catalog/docs_inventory.py",
         "src/furatena/catalog/query.py", "src/furatena/catalog/record_types.py",
-        "tests/test_chirp_docs_workers.py", "tests/test_chirp_docs_static_export.py"
+        "tests/test_chirp_docs_workers.py", "tests/test_chirp_docs_static_export.py",
+        "tests/test_static_social_cards.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "export"]
     },

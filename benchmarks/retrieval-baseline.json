@@ -1,13 +1,13 @@
 {
   "algorithms": {
     "hybrid": {
-      "estimated_index_memory_bytes": 6912938,
+      "estimated_index_memory_bytes": 11790891,
       "latency_ms_per_query": {
-        "median": 89.098774,
+        "median": 249.963339,
         "samples": [
-          90.856595,
-          86.419345,
-          89.098774
+          207.20075,
+          249.963339,
+          303.527762
         ],
         "unit": "ms"
       },
@@ -16,7 +16,7 @@
         "cases": [
           {
             "case_id": "navigate-installation",
-            "relevant_rank": 3
+            "relevant_rank": 1
           },
           {
             "case_id": "troubleshoot-stale-pages-deploy",
@@ -36,25 +36,25 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": null
+            "relevant_rank": 3
           }
         ],
-        "mrr": 0.722222,
+        "mrr": 0.888889,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
-        "recall_at_3": 0.833333,
+        "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 987734
+      "serialized_index_bytes": 1737793
     },
     "keyword": {
       "estimated_index_memory_bytes": 0,
       "latency_ms_per_query": {
-        "median": 84.612988,
+        "median": 234.834446,
         "samples": [
-          84.612988,
-          84.176244,
-          96.077833
+          211.414339,
+          239.826149,
+          234.834446
         ],
         "unit": "ms"
       },
@@ -63,7 +63,7 @@
         "cases": [
           {
             "case_id": "navigate-installation",
-            "relevant_rank": 2
+            "relevant_rank": 1
           },
           {
             "case_id": "troubleshoot-stale-pages-deploy",
@@ -83,25 +83,25 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": null
+            "relevant_rank": 1
           }
         ],
-        "mrr": 0.75,
+        "mrr": 1.0,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
-        "recall_at_3": 0.833333,
+        "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
       "serialized_index_bytes": 0
     },
     "reranked_hybrid": {
-      "estimated_index_memory_bytes": 6912938,
+      "estimated_index_memory_bytes": 11790891,
       "latency_ms_per_query": {
-        "median": 91.239351,
+        "median": 294.52197,
         "samples": [
-          92.223208,
-          89.998399,
-          91.239351
+          391.204833,
+          294.52197,
+          253.373435
         ],
         "unit": "ms"
       },
@@ -110,7 +110,7 @@
         "cases": [
           {
             "case_id": "navigate-installation",
-            "relevant_rank": 2
+            "relevant_rank": 1
           },
           {
             "case_id": "troubleshoot-stale-pages-deploy",
@@ -130,25 +130,25 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": null
+            "relevant_rank": 1
           }
         ],
-        "mrr": 0.75,
+        "mrr": 1.0,
         "negative_case_count": 1,
-        "no_result_rate": 0.0,
-        "recall_at_3": 0.833333,
+        "no_result_rate": 1.0,
+        "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 987734
+      "serialized_index_bytes": 1737793
     },
     "tfidf": {
-      "estimated_index_memory_bytes": 6912938,
+      "estimated_index_memory_bytes": 11790891,
       "latency_ms_per_query": {
-        "median": 5.349708,
+        "median": 12.57944,
         "samples": [
-          5.895512,
-          5.349708,
-          5.280012
+          12.57944,
+          11.704952,
+          16.978649
         ],
         "unit": "ms"
       },
@@ -177,28 +177,28 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": null
+            "relevant_rank": 10
           }
         ],
-        "mrr": 0.75,
+        "mrr": 0.766667,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
         "recall_at_3": 0.833333,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 987734
+      "serialized_index_bytes": 1737793
     }
   },
   "dataset": {
     "id": "furatena-known-answers",
-    "version": "1.1.11"
+    "version": "1.1.24"
   },
   "default_algorithm": "reranked_hybrid",
   "environment": {
     "gil_enabled": false,
     "implementation": "CPython",
-    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
-    "python": "3.14.2"
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.14.8"
   },
   "filters": {
     "access": {

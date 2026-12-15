@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from patitas.nodes import Document
+
 from furatena.catalog.models import ContentIR, SectionChunk
 
 
@@ -13,10 +15,10 @@ def derive_body_text(
     description: str = "",
 ) -> str:
     """Build searchable plain text from normalized content."""
-    if document is not None and source:
-        from patitas import extract_text
+    if isinstance(document, Document) and source:
+        from furatena.catalog.patitas_bridge import search_text
 
-        return extract_text(document, source=source).strip()  # type: ignore[arg-type]
+        return search_text(document, source).strip()
     if content_ir and content_ir.headings:
         parts = [heading.text for heading in content_ir.headings if heading.text]
         if parts:
@@ -31,11 +33,11 @@ def derive_sections(
     source: str = "",
 ) -> tuple[SectionChunk, ...]:
     """Split a page into heading-bound sections for search and export."""
-    if document is not None and source:
-        from furatena.catalog.patitas_bridge import section_texts
+    if isinstance(document, Document) and source:
+        from furatena.catalog.patitas_bridge import intro_titles, search_text, section_texts
 
         chunks: list[SectionChunk] = []
-        for anchor, heading, text in section_texts(document, source=source):  # type: ignore[arg-type]
+        for anchor, heading, text in section_texts(document, source=source, content_ir=content_ir):
             if not text:
                 continue
             chunks.append(
@@ -48,6 +50,10 @@ def derive_sections(
             )
         if chunks:
             return tuple(chunks)
+
+        if (not content_ir or not content_ir.headings) and intro_titles(document, source):
+            body = search_text(document, source).strip()
+            return (SectionChunk(id="body", heading="", depth=0, text=body),)
 
     if content_ir is None or not content_ir.headings:
         if source.strip():

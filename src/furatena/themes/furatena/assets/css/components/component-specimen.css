@@ -1,34 +1,34 @@
 .chirp-theme-component-specimen {
   display: grid;
-  gap: var(--chirpui-spacing-md);
-  margin-block: var(--chirpui-spacing-lg);
-  padding: var(--chirpui-spacing-md);
-  border: 1px solid var(--chirpui-border);
-  border-radius: var(--chirpui-radius);
+  gap: var(--fura-spacing-md);
+  margin-block: var(--fura-spacing-lg);
+  padding: var(--fura-spacing-md);
+  border: 1px solid var(--fura-border);
+  border-radius: var(--fura-radius);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--chirpui-accent) 8%, transparent), transparent 42%),
-    var(--chirpui-surface);
+    linear-gradient(135deg, color-mix(in srgb, var(--fura-accent) 8%, transparent), transparent 42%),
+    var(--fura-surface);
 }
 
 .chirp-theme-component-specimen__header {
   display: grid;
-  gap: var(--chirpui-spacing-2xs);
-  color: var(--chirpui-text-muted);
-  font-size: var(--chirpui-ui-sm);
-  line-height: var(--chirpui-line-height-normal);
+  gap: var(--fura-spacing-2xs);
+  color: var(--fura-text-muted);
+  font-size: var(--fura-ui-sm);
+  line-height: var(--fura-line-height-normal);
 }
 
 .chirp-theme-component-specimen__header strong {
-  color: var(--chirpui-text);
-  font-size: var(--chirpui-ui-base);
-  line-height: var(--chirpui-line-height-tight);
+  color: var(--fura-text);
+  font-size: var(--fura-ui-base);
+  line-height: var(--fura-line-height-tight);
 }
 
 .chirp-theme-component-specimen__eyebrow {
-  color: var(--chirpui-accent);
-  font-family: var(--chirpui-code-font-family);
-  font-size: var(--chirpui-ui-xs);
-  font-weight: var(--chirpui-ui-font-weight-semibold);
+  color: var(--fura-accent);
+  font-family: var(--fura-code-font-family);
+  font-size: var(--fura-ui-xs);
+  font-weight: var(--fura-ui-font-weight-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -36,18 +36,18 @@
 .chirp-theme-component-specimen__preview {
   display: grid;
   align-items: center;
-  gap: var(--chirpui-spacing-sm);
+  gap: var(--fura-spacing-sm);
   min-inline-size: 0;
-  padding: var(--chirpui-spacing-md);
-  border: 1px solid color-mix(in srgb, var(--chirpui-border) 78%, transparent);
-  border-radius: calc(var(--chirpui-radius) - 0.125rem);
-  background: color-mix(in srgb, var(--chirpui-surface-alt) 68%, transparent);
+  padding: var(--fura-spacing-md);
+  border: 1px solid color-mix(in srgb, var(--fura-border) 78%, transparent);
+  border-radius: calc(var(--fura-radius) - 0.125rem);
+  background: color-mix(in srgb, var(--fura-surface-alt) 68%, transparent);
 }
 
 .chirp-theme-component-specimen__inline,
 .chirp-theme-component-specimen__field {
   display: grid;
-  gap: var(--chirpui-spacing-xs);
+  gap: var(--fura-spacing-xs);
   justify-items: start;
 }
 
@@ -57,8 +57,8 @@
 
 .chirp-theme-component-specimen__frame {
   max-inline-size: 24rem;
-  border-radius: var(--chirpui-radius);
-  background: var(--chirpui-surface-alt);
+  border-radius: var(--fura-radius);
+  background: var(--fura-surface-alt);
 }
 
 .chirp-theme-component-specimen__media {
@@ -66,11 +66,11 @@
   place-items: center;
   inline-size: 100%;
   block-size: 100%;
-  color: var(--chirpui-text-muted);
-  font-family: var(--chirpui-code-font-family);
+  color: var(--fura-text-muted);
+  font-family: var(--fura-code-font-family);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--chirpui-accent) 18%, transparent), transparent 46%),
-    color-mix(in srgb, var(--chirpui-surface) 82%, transparent);
+    linear-gradient(135deg, color-mix(in srgb, var(--fura-accent) 18%, transparent), transparent 46%),
+    color-mix(in srgb, var(--fura-surface) 82%, transparent);
 }
 
 @media (min-width: 56rem) {

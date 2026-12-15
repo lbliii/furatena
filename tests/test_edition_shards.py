@@ -111,6 +111,10 @@ def test_release_shard_contains_semantic_ir_and_inert_presentation(tmp_path: Pat
         manifest["artifacts"]["pages/guide.html"]
         == hashlib.sha256(presentation.read_bytes()).hexdigest()
     )
+    assert (
+        manifest["artifacts"]["document-scope.json"]
+        == hashlib.sha256((shard / "document-scope.json").read_bytes()).hexdigest()
+    )
     assert len(manifest["fingerprint"]) == 64
     assert manifest["artifacts"]
 
@@ -280,3 +284,48 @@ def test_renderer_change_rebuilds_latest_but_reuses_release_shard(tmp_path: Path
     assert fingerprint.stat().st_mtime_ns == before_mtime
     manifest = json.loads((app_root / "frozen" / "freeze.manifest.json").read_text())
     assert manifest["edition_shards"][0]["status"] == "reused"
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_frozen_examples_keep_code_without_live_copy_controls(tmp_path: Path, workers: int) -> None:
+    from furatena.catalog.federation_artifacts import validate_inert_presentation_html
+    from tests.support import parse_html
+
+    repo = _repo(tmp_path, ("1.0.0",))
+    example = 'printf "%s" "<alpha> & beta"\n'
+    fence = f"~~~bash\n{example}~~~\n"
+    for slug, body in (
+        ("guide", fence),
+        (
+            "install",
+            ":::{tab-set}\n:::{tab-item} uv\n\n" + fence + "\n:::{/tab-item}\n:::{/tab-set}\n",
+        ),
+    ):
+        (repo / "docs" / f"{slug}.md").write_text(f"# Instructions\n\n{body}")
+    _git(repo, "add", "docs")
+    _git(repo, "-c", "commit.gpgsign=false", "commit", "-m", "tagged examples")
+    _git(repo, "tag", "v2.0.0")
+    app = tmp_path / "app"
+    app.mkdir()
+    registry = CatalogRegistry.from_config(
+        _mounts(app, repo, count=1),
+        repo_root=tmp_path,
+        app_root=app,
+        autodoc=False,
+        workers=workers,
+    )
+    frozen = tmp_path / "frozen"
+    (result,) = freeze_edition_shards(registry, frozen)
+    assert result.edition == "2.0.0"
+    for slug in ("guide", "install"):
+        html = (result.path / "pages" / f"{slug}.html").read_text()
+        assert not validate_inert_presentation_html(html)
+        assert "data-fura-copy-code" not in html and "code-copy-button" not in html
+        doc = parse_html(html)
+        assert ["".join(pre.itertext()) for pre in doc.iter("pre")] == [example]
+        assert doc.findtext(".//span[@class='code-language']") == "BASH"
+        live = registry.get_by_slug(slug, mount="docs")
+        assert live is not None and "data-fura-copy-code" in live.body_html
+    (repeated,) = freeze_edition_shards(registry, frozen)
+    assert repeated.status == "reused" and repeated.fingerprint == result.fingerprint
+    assert validate_inert_presentation_html("<button data-fura-copy-code>Copy</button>")

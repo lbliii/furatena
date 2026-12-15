@@ -2,8 +2,11 @@
 
 {% block app_content %}
 {% block error_content %}
-<div class="chirpui-container fura-error" style="--chirpui-container-max: 52rem">
+<div class="fura-container fura-error" style="--fura-container-max: 52rem">
 <section class="fura-error__hero" aria-labelledby="error-headline">
+  {% if error_image | default(false) %}
+  <img class="fura-error__art" src="{{ error_image }}" alt="{{ error_alt }}" width="320" height="200">
+  {% end %}
   <p class="fura-error__status" aria-hidden="true">{{ error_status | default(404) }}</p>
   <h1 id="error-headline" class="fura-error__headline">{{ error_headline | default("Page not found") }}</h1>
   <p class="fura-error__lead">{{ error_message | default(error_lead) }}</p>
@@ -23,14 +26,25 @@
   {% end %}
 </section>
 
+{% if error_static_search | default(false) %}
+<form role="search" aria-label="Find a replacement page" class="fura-error__search-form" method="get" action="/search/" hx-boost="false" data-static-recovery data-graph="{{ error_graph | default('') }}">
+  <label class="fura-error__search-label" for="recovery-search">Search documentation</label>
+  <div class="fura-error__controls">
+    <input class="fura-error__search-input" id="recovery-search" name="q" type="search" autocomplete="off" maxlength="120">
+    <button class="chirp-theme-button chirp-theme-button--primary" type="submit">Search</button>
+  </div>
+</form>
+<div id="recovery-results" class="recovery-results" aria-live="polite"></div>
+{% end %}
+
 {% if error_show_search | default(true) %}
 <section class="fura-error__panel" aria-labelledby="error-search-heading">
   <div class="fura-error__panel-head">
-    <h2 id="error-search-heading">Search the catalog</h2>
-    <p>Try a different query or browse suggested matches below.</p>
+    <h2 id="error-search-heading">Search documentation</h2>
   </div>
-  <form class="fura-error__search-form" role="search" aria-label="Recover from missing page">
+  <form class="fura-error__search-form" role="search" action="/search" method="get" aria-label="Recover from missing page">
     <label class="fura-error__search-label" for="error-search-input">Search docs</label>
+    <div class="fura-error__controls">
     <input id="error-search-input"
            class="fura-error__search-input"
            name="q"
@@ -43,6 +57,8 @@
            hx-trigger="input changed delay:200ms, search"
            hx-target="#error-suggest-panel"
            hx-swap="innerHTML">
+      <button type="submit">Search</button>
+    </div>
   </form>
   <div id="error-suggest-panel" class="fura-error__suggest-panel" aria-live="polite">
     {% include "partials/error_suggest_panel.html" %}
@@ -52,9 +68,9 @@
 
 <section class="fura-error__panel" aria-labelledby="error-recovery-heading">
   <div class="fura-error__panel-head">
-    <h2 id="error-recovery-heading">Quick recovery</h2>
+    <h2 id="error-recovery-heading">Explore this site</h2>
   </div>
-  <div class="chirpui-cluster chirpui-cluster--sm fura-error__recovery">
+  <div class="fura-cluster fura-cluster--sm fura-error__recovery">
     {% for link in error_recovery_links | default([]) %}
     <a class="chirp-theme-button{% if loop.first %} chirp-theme-button--primary{% else %} chirp-theme-button--secondary{% end %}"
        href="{{ link.href }}"{{ route_link_attrs(link.href) | html_attrs }}>{{ link.label }}</a>

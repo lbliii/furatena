@@ -117,6 +117,10 @@ def parse_catalog_nav(raw: object) -> CatalogNavConfig:
     )
 
 
+def _section_label(section_id: str) -> str:
+    return "API" if section_id == "api" else section_id.replace("-", " ").title()
+
+
 def resolve_doc_sections(
     *,
     sections_map: dict[str, list[DocNode]],
@@ -131,7 +135,7 @@ def resolve_doc_sections(
             continue
         index_slug = _section_index_slug(slug_prefix, section_id)
         index_node = get_index_node(index_slug)
-        label = index_node.title if index_node is not None else section_id.replace("-", " ").title()
+        label = index_node.title if index_node is not None else _section_label(section_id)
         sort_weight = (
             float(index_node.weight)
             if index_node is not None
@@ -187,7 +191,7 @@ def resolve_doc_sections(
             if override and override.label
             else base.label
             if base is not None
-            else section_id.replace("-", " ").title()
+            else _section_label(section_id)
         )
         icon = (
             override.icon

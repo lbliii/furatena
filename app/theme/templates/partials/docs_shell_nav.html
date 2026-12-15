@@ -1,25 +1,42 @@
-{# Site top bar — app-surface pages only (home, search, portal). #}
+{# Site top bar — shared by app and reader surfaces. #}
+{% from "partials/gilded_icons.html" import gilt_icon %}
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 {% from "partials/shell_nav_mega.html" import shell_mega_overview, shell_mega_item, shell_nav_dropdown %}
+{% block site_navigation %}
 
+{% if default_navigation | default(false) %}
+<nav class="docs-site" data-fura-primary-nav aria-label="Primary">
+  <a href="/"{{ route_link_attrs('/') | html_attrs }}>{% if fura_brand() and fura_brand().logo %}<span class="brand-mark" aria-hidden="true"></span>{% end %}{{ site_name }}</a>
+  {% if search_enabled ?? true %}
+  <button type="button" class="nav-search-trigger" aria-label="Search documentation">{{ gilt_icon("search") }}</button>
+  {% end %}
+  <div class="docs-modes">
+    <button type="button" role="switch" aria-label="Dark mode" aria-checked="false" data-fura-theme-switch>{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button>
+  </div>
+</nav>
+{% elif minimal_home | default(false) %}
+<nav class="fura-navbar chirp-theme-shell__nav fura-shell-nav" data-fura-primary-nav aria-label="Primary">
+  <a class="fura-navbar__brand" href="/"{{ route_link_attrs('/') | html_attrs }}>{{ site_name }}</a>
+</nav>
+{% else %}
 {% let active_url = node?.url ?? '' %}
 {% let docs_nav = site_nav.documentation %}
 {% let develop_nav = site_nav.develop %}
 <header class="chirp-theme-shell__header header-appshell" data-sticky="true">
-<nav class="chirpui-navbar chirp-theme-shell__nav chirpui-navbar--sticky fura-shell-nav" data-fura-primary-nav aria-label="Primary">
-  <a class="chirpui-navbar__brand" href="/"{{ route_link_attrs('/') | html_attrs }}>
+<nav class="fura-navbar chirp-theme-shell__nav fura-navbar--sticky fura-shell-nav" data-fura-primary-nav aria-label="Primary">
+  <a class="fura-navbar__brand" href="/"{{ route_link_attrs('/') | html_attrs }}>
     <span class="logo chirp-theme-shell__brand">
       <span class="brand-mark" aria-hidden="true">{{ site_mark }}</span>
       <span class="brand-word">{{ site_name }}</span>
     </span>
   </a>
-  <div class="chirpui-navbar__links">
+  <div class="fura-navbar__links">
     <button type="button"
             class="chirp-theme-shell__mobile-toggle"
             aria-label="Open site menu"
             aria-expanded="false"
             aria-controls="fura-shell-mobile-nav">
-      {{ docs_icon('menu', 18) }}
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
     <div class="chirp-theme-shell__desktop-nav">
       {% call shell_nav_dropdown(docs_nav.menu_label, current_path=active_url, match="prefix", href=docs_nav.dropdown_href) %}
@@ -33,6 +50,7 @@
         </div>
       {% end %}
 
+
       {% call shell_nav_dropdown(develop_nav.menu_label, current_path=active_url, match="prefix", href=develop_nav.dropdown_href) %}
         <div class="chirp-theme-shell__mega">
           {{ shell_mega_overview(develop_nav.overview_href, develop_nav.overview_kicker, develop_nav.overview_title, develop_nav.overview_blurb) }}
@@ -45,13 +63,15 @@
       {% end %}
     </div>
   </div>
-  <div class="chirpui-navbar__links chirpui-navbar__links--end">
+  <div class="fura-navbar__links fura-navbar__links--end">
     <div class="chirp-theme-shell__actions">
+      {% if search_enabled ?? true %}
       <button type="button" class="nav-search-trigger chirp-theme-shell__nav-link" aria-label="Search documentation">
         {{ docs_icon('magnifying-glass', 16) }}
         <span>Search</span>
         <kbd class="nav-search-shortcut">⌘K</kbd>
       </button>
+      {% end %}
       {% let theme_menu_id = "theme-menu-desktop" %}
       {% include "partials/theme_menu.html" %}
     </div>
@@ -70,7 +90,7 @@
     <div class="chirp-theme-shell__mobile-header">
       <p class="chirp-theme-shell__mobile-title">Menu</p>
       <button type="button" class="chirp-theme-shell__mobile-close" aria-label="Close site menu">
-        {{ docs_icon('close', 18) }}
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
       </button>
     </div>
 
@@ -92,6 +112,7 @@
       </div>
     </section>
 
+
     <section class="chirp-theme-shell__mobile-section" aria-label="{{ develop_nav.menu_label }}">
       <p class="chirp-theme-shell__mobile-section-label">{{ develop_nav.menu_label }}</p>
       <div class="chirp-theme-shell__mobile-links">
@@ -111,3 +132,5 @@
     </section>
   </div>
 </div>
+{% end %}
+{% end %}

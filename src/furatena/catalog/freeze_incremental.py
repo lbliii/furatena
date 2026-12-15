@@ -16,7 +16,9 @@ from furatena.catalog.deployment_manifest import (
 )
 
 
-def mount_content_fingerprint(shard, content_root: Path) -> str:
+def mount_content_fingerprint(
+    shard, content_root: Path, *, profiles: dict[str, Any] | None = None
+) -> str:
     """Hash indexed source files for a mount shard."""
     digest = hashlib.sha256()
     for node in sorted(shard.nodes, key=lambda item: item.slug):
@@ -26,6 +28,10 @@ def mount_content_fingerprint(shard, content_root: Path) -> str:
         path = content_root / rel
         if not path.is_file():
             continue
+        # A team can change searchable aliases without touching page bytes.
+        name = getattr(node, "meta", {}).get("profile")
+        if profiles is not None and isinstance(name, str):
+            digest.update(repr(profiles.get(name)).encode())
         digest.update(path.name.encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()[:16]
@@ -50,6 +56,7 @@ def mount_source_statuses(
     renderer_fingerprint: str,
     renderer_changed: bool,
     full_rebuild: bool = False,
+    autodoc_changed: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Return per-mount source sync state for the next freeze."""
     statuses: dict[str, dict[str, Any]] = {}
@@ -63,7 +70,9 @@ def mount_source_statuses(
         shard = registry._shards.get(mount.id)
         health = health_by_mount.get(mount.id, {})
         current = (
-            mount_content_fingerprint(shard, mount.content_root) if shard is not None else None
+            mount_content_fingerprint(shard, mount.content_root, profiles=registry.profiles)
+            if shard is not None
+            else None
         )
         previous = read_mount_fingerprint(mount_dir)
         drift_reasons: list[str] = []
@@ -71,6 +80,8 @@ def mount_source_statuses(
             drift_reasons.append("full_rebuild")
         if renderer_changed:
             drift_reasons.append("renderer")
+        if autodoc_changed and mount.default:
+            drift_reasons.append("autodoc")
         if shard is None:
             drift_reasons.append("source_unavailable")
         elif previous is None:
@@ -140,7 +151,9 @@ def dirty_mount_ids(
         shard = registry._shards.get(mount.id)
         if shard is None:
             continue
-        fingerprint = mount_content_fingerprint(shard, mount.content_root)
+        fingerprint = mount_content_fingerprint(
+            shard, mount.content_root, profiles=registry.profiles
+        )
         if read_mount_fingerprint(mount_dir) != fingerprint:
             dirty.append(mount.id)
     return dirty

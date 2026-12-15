@@ -16,7 +16,20 @@ operations, [LIVE_OPERATIONS.md](LIVE_OPERATIONS.md) for SLOs and incidents,
 and [RAILWAY_TEMPLATE_EXPERIMENT.md](RAILWAY_TEMPLATE_EXPERIMENT.md) for the
 privacy-safe 90-day marketplace experiment policy.
 
-## Service shape
+## Git deployments of this site
+
+Staging and production build the checked-in Dockerfile directly on Railway.
+Each build freezes the docs with the app and records a Git and catalog receipt.
+Verify the deployment with the default [live monitor](LIVE_OPERATIONS.md).
+To roll back, restore the preceding successful Railway deployment as a unit.
+The team database remains on its own persistent volume.
+
+## Optional private-image template
+
+The following setup, conformance probes and independent rollback steps apply
+to installations using a promoted image and separately managed content.
+
+### Service shape
 
 - source: exact `ghcr.io/lbliii/furatena@sha256:...` private-image subject;
 - registry authority: Railway registry credential, read-only and hidden from
@@ -167,7 +180,7 @@ curl --fail --silent --show-error "$ORIGIN/sitemap.xml"
 curl --fail --silent --show-error \
   -H 'Accept: text/markdown' "$ORIGIN/docs/get-started/"
 python scripts/verify-live-artifacts.py "$ORIGIN"
-python scripts/check_live_slo.py --origin "$ORIGIN" --output /tmp/furatena-slo.json
+python scripts/check_live_slo.py --identity-profile private-image-managed --origin "$ORIGIN" --output /tmp/furatena-slo.json
 ```
 
 For the isolated eight-mount versioned-corpus pilot, also run the exact-identity

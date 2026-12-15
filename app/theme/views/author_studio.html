@@ -7,6 +7,7 @@
   class="chirp-theme-author-studio__workspace"
   data-author-studio-mode="{{ author_studio.mode }}"
   data-author-studio-slug="{{ author_studio.slug }}"
+  data-fura-revision="{{ author_studio.preview_revision }}"
   data-author-studio-ok="{{ 'true' if author_studio.ok else 'false' }}"
   data-author-studio-provenance="{{ author_studio.source_provenance }}"
   hx-disinherit="hx-select hx-target hx-swap"
@@ -19,24 +20,104 @@
       <code>{{ author_studio.source_path }}</code>
       {% end %}
     </div>
-    <div class="chirp-theme-author-studio__actions">
-      {% if author_studio.page_url %}
-      <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" href="{{ author_studio.page_url }}">Page</a>
-      {% end %}
+    <div>
+      <div class="chirp-theme-author-studio__actions">
+        {% if author_studio.page_url %}
+        <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" href="{{ author_studio.page_url }}">Page</a>
+        {% end %}
+        {% if author_studio.review.available %}
+        <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit"
+          formtarget="_blank" aria-describedby="studio-review-hint">
+          Submit for review
+        </button>
+        {% end %}
+        <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit">
+          {% if author_studio.mode == "create" %}Create draft{% else %}Save source{% end %}
+        </button>
+      </div>
       {% if author_studio.review.available %}
-      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit">
-        Submit for review
-      </button>
+      <form
+        id="author-studio-review"
+        method="post"
+        action="{{ author_studio.review.submit_url }}"
+        hx-post="{{ author_studio.review.submit_url }}"
+        hx-select=""
+        hx-target="#author-studio-workspace"
+        hx-swap="outerHTML"
+      >
+        {{ csrf_field() }}
+        <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+        <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
+        <input type="hidden" name="review_action" value="submit">
+        {% if author_studio.review.public_source %}
+        <strong>Submitting makes this source public on GitHub immediately.</strong><br>
+        {% elif author_studio.review.supports_status %}
+        <span>Private GitHub repository · {{ author_studio.review.repository }}</span><br>
+        {% end %}
+        {% if author_studio.review.missing_navigation %}
+        <small data-review-navigation="unlisted">This page is missing from navigation. Ask a maintainer to add it after your final Studio edit.</small><br>
+        {% end %}
+        <small id="studio-review-hint" role="status">Review uses the saved revision.</small>
+        <noscript>Save changes first. Review opens in a new tab.</noscript>
+      </form>
+      {% if author_studio.review.supports_status %}
+      <form id="studio-review-status" method="post" action="{{ author_studio.review.submit_url }}" hx-boost="false" target="_blank" rel="noopener">
+        {{ csrf_field() }}
+        <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+        <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
+        <input type="hidden" name="review_action" value="status">
+        <button type="submit">Check review status ↗</button>
+      </form>
       {% end %}
-      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit">
-        {% if author_studio.mode == "create" %}Create draft{% else %}Save source{% end %}
-      </button>
+      {% end %}
     </div>
   </header>
+
+  {% if author_studio.profile_choices %}
+  <form method="get" action="/docs/_author/studio" class="chirp-theme-author-studio__notice" hx-boost="false">
+    <input type="hidden" name="new" value="1">
+    <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+    <input type="hidden" name="title" value="{{ author_studio.title }}">
+    <label for="studio-profile">Content profile</label>
+    <select name="profile" id="studio-profile" class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary">
+      <option value="">Blank page</option>
+      {% for name in author_studio.profile_choices %}
+      <option value="{{ name }}"{% if author_studio.guidance and author_studio.guidance.profile == name %} selected{% end %}>{{ name }}</option>
+      {% end %}
+    </select>
+    <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" type="submit" aria-describedby="studio-reset-hint">Start fresh</button>
+    <small id="studio-reset-hint">Opens a new outline and discards unsaved edits.</small>
+  </form>
+  {% end %}
+
+  {% if author_studio.guidance %}
+  <details class="chirp-theme-author-studio__notice" data-content-profile="{{ author_studio.guidance.profile }}"{% if author_studio.guidance.findings %} open{% end %}>
+    <summary><strong>{{ author_studio.guidance.profile | title }}</strong> · {% if author_studio.guidance.findings %}Review sections{% else %}Outline complete{% end %}</summary>
+    {% if author_studio.guidance.findings %}
+    <ul>
+      {% for item in author_studio.guidance.findings %}
+      <li data-rule-id="fura.profile.{{ item.code }}">{% if item.line %}<small>Line {{ item.line }} · </small>{% end %}<span>{{ item.message }}</span></li>
+      {% end %}
+    </ul>
+    {% end %}
+    {% if author_studio.guidance.outline %}
+    <details{% if not author_studio.guidance.findings %} open{% end %}>
+      <summary>Expected sections in order</summary>
+      <ol>
+        {% for section in author_studio.guidance.outline %}
+        <li><strong>{{ section.label }}</strong>{% if not section.required %} (optional){% end %}{% if section.headings and section.headings != section.label %} — {{ section.headings }}{% end %}</li>
+        {% end %}
+      </ol>
+    </details>
+    {% end %}
+    <small>Save to check your edits.</small>
+  </details>
+  {% end %}
 
   {% if author_studio.review.receipt %}
   <section
     class="chirp-theme-author-studio__notice"
+    hx-history="false"
     data-review-ok="{{ 'true' if author_studio.review.receipt.ok else 'false' }}"
     data-review-pull-number="{{ author_studio.review.receipt.pull_number | default('') }}"
     data-review-revision="{{ author_studio.review.receipt.source_revision }}"
@@ -48,17 +129,35 @@
     data-review-remote="{{ 'true' if author_studio.review.receipt.opened_remotely else 'false' }}"
   >
     {% if author_studio.review.receipt.ok %}
+    {% if author_studio.review.receipt.opened_remotely %}
     <p>
-      Submitted for review as #{{ author_studio.review.receipt.pull_number }}
+      <a href="https://github.com/{{ author_studio.review.repository }}/pull/{{ author_studio.review.receipt.pull_number }}" target="_blank" rel="noopener noreferrer" hx-boost="false">Open pull request #{{ author_studio.review.receipt.pull_number }}</a>
+      in {{ author_studio.review.repository }}.
+    </p>
+    {% if author_studio.review.receipt.merged %}
+    <p>Merged on GitHub. The saved page matches commit <code>{{ author_studio.review.receipt.merge_commit }}</code>. Deployment is unverified.</p>
+    {% elif author_studio.review.receipt.state == "closed" %}
+    <p>Closed without merging. Preview access has ended.</p>
+    {% else %}
+    <p>Review commit <code>{{ author_studio.review.receipt.head_commit }}</code> on GitHub before merging.</p>
+    {% end %}
+    {% else %}
+    <p>Submitted for review as #{{ author_studio.review.receipt.pull_number }}
       on {{ author_studio.review.repository }} ({{ author_studio.review.base_ref }}).
-      The reviewer is looking at revision {{ author_studio.review.receipt.source_revision }}.
-      GitHub review is required before merge. This pilot did not open a GitHub pull request
-      or a Railway preview.
-    </p>
+      Local review only. This pilot did not open a GitHub pull request or a Railway preview.</p>
+    {% end %}
+    {% if author_studio.review.receipt.preview_url %}
     <p>
-      <a href="{{ author_studio.review.receipt.preview_url }}">Protected preview</a>
-      for this revision. Share the preview token outside the pull request.
+      <a href="{{ author_studio.review.receipt.preview_url }}" hx-boost="false" target="_blank" rel="noopener noreferrer">Protected preview</a>
+      for this saved revision.
     </p>
+    <details>
+      <summary>Share preview access</summary>
+      <p>Send the preview link and password separately to the reviewer. Keep the password out of the pull request.</p>
+      <p>Username <code>preview</code></p>
+      <label>Password <input type="text" readonly autocomplete="off" value="{{ author_studio.review.receipt.share_code }}"></label>
+    </details>
+    {% end %}
     {% end %}
   </section>
   {% end %}
@@ -103,6 +202,9 @@
       <input type="hidden" name="title" value="{{ author_studio.title }}">
       <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
       <label for="author-studio-source">Source</label>
+      {% if not author_studio.review.available %}
+      <small hidden id="studio-reload-warning" role="alert">The page changed. Copy your edits before reloading.</small>
+      {% end %}
       <textarea
         id="author-studio-source"
         name="source"
@@ -111,23 +213,6 @@
         data-has-patitas-ast="{{ 'true' if author_studio.has_ast else 'false' }}"
       >{{ author_studio.source_text }}</textarea>
     </form>
-    {% if author_studio.review.available %}
-    <form
-      id="author-studio-review"
-      method="post"
-      action="{{ author_studio.review.submit_url }}"
-      hx-post="{{ author_studio.review.submit_url }}"
-      hx-select=""
-      hx-target="#author-studio-workspace"
-      hx-swap="outerHTML"
-    >
-      {{ csrf_field() }}
-      <input type="hidden" name="slug" value="{{ author_studio.slug }}">
-      <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
-      <p>Submits the saved revision, not unsaved edits in the editor.</p>
-    </form>
-    {% end %}
-
     <section class="chirp-theme-author-studio__preview" aria-label="Rendered preview">
       {% if author_studio.preview_html %}
       <article class="prose chirp-theme-docs-layout__article">

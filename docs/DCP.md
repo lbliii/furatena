@@ -20,6 +20,20 @@ the accepted published-shard and remote hub extension.
 4. **v2 compatibility** — v3 records include legacy `body_md`, `source`, `ast_path`,
    and `content.directives` aliases during transition.
 
+## Content profiles
+
+A v3 page may carry a lowercase `profile` identifier from explicit Markdown
+front matter. A missing identifier means there is no convention to apply.
+The identifier survives a frozen catalog reload. No v2 field changes.
+
+The public search index can additionally include a page `profile` and
+section `role` and `role_terms` fields. For example, a section headed
+*Before you begin* can have role `prerequisites`. The existing section
+anchor remains the link target. These fields describe indexed public
+sections only. They carry no author checklist, private source report or
+permission grant. Existing consumers can ignore the fields. Rebuild
+older catalogs to populate them.
+
 ## Version policy
 
 DCP follows a conservative compatibility model for external consumers:
@@ -362,6 +376,41 @@ canonical URLs; `export.manifest.json` retains `paths`, `base_path`, and
 `mount_status`. Readers accept the earlier channel v1 and freeze/static v2
 shapes, but all new writes use v3. This is the only intentional artifact-byte
 change in the v3 migration; rendered pages and sidecars remain byte-stable.
+
+Static exports put a `sha256:<lowercase hex>` digest in each artifact’s
+`fingerprint` for generated JSON, XML, text and inventory files and for theme
+assets. The hash covers the final file bytes, including base-path rewrites.
+The separate route fingerprints govern incremental rendering. When reusing a
+sidecar, the exporter checks its previous digest, and it restores changed theme
+assets from their sources. Cache-backed theme mounts export only the selected
+stylesheet, so unrelated cached files stay out of the public tree. Rebuild
+older static exports before bundling them.
+
+Keep the original `export.manifest.json` from the trusted build. Verify files
+before repackaging them. A hash detects a change relative to that manifest.
+It cannot establish which deployment is current or authenticate the manifest.
+
+For a local filesystem application, `fura export --fresh` also records
+`fingerprints.build` under schema `furatena.static-inputs.v1`. The fields
+cover mount contents, Python and OpenAPI autodoc inputs, site configuration,
+theme, templates, local data, configured inventory caches, dependency manifests,
+renderer packages and export options. Only hashes and a schema tag are public.
+The exporter compares inputs before freeze and before committing the staged
+output. A first freeze may populate the inventory cache.
+
+Use the standard docs and autodoc configuration in a trusted local checkout.
+Incremental exports, reused freezes, managed applications and remote mounts
+carry no such guarantee. A verifier needs the original checkout and the same
+Python environment. Compare the recomputed build fields as well as the
+individual artifact hashes. This identifies local input drift. It does not
+establish that a checkout matches a remote branch or that an inventory is
+the latest available online.
+
+To reproduce machine-readable output across checkouts, set
+`SOURCE_DATE_EPOCH` to the same Unix timestamp during each build and
+verification. It supplies the filesystem index timestamp in exported metadata.
+Without it, filesystem modification times remain visible. HTML can still
+contain random request nonces. Keep those values unpredictable.
 
 PDF manifests add a `pdf` extension with `physical_page_count`,
 `source_node_count`, `paper`, `grayscale`, canonical source URLs, and named

@@ -64,7 +64,6 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from furatena.catalog.access import AccessPermission, accessible_nodes
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.deployment_manifest import (
     DeploymentArtifact,
@@ -72,7 +71,9 @@ from furatena.catalog.deployment_manifest import (
     read_deployment_manifest,
     write_deployment_manifest,
 )
+from furatena.catalog.export_selection import select_export_nodes
 from furatena.catalog.patitas_bridge import document_for_node
+from furatena.catalog.pdf_fonts import PrintFonts, print_fonts
 from furatena.catalog.render import DocsRenderer
 
 
@@ -108,7 +109,7 @@ def export_pdfs(
     """Render the selected catalog scope to one PDF artifact."""
     output_dir = options.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
-    target, nodes = _selected_nodes(catalog, page=options.page, collection=options.collection)
+    target, nodes = select_export_nodes(catalog, page=options.page, collection=options.collection)
     if not nodes:
         raise ValueError("no public pages matched the PDF export target")
     filename = _filename_for_target(target, options.page or options.collection)
@@ -120,16 +121,22 @@ def export_pdfs(
         for node in nodes
         if (banner := edition_banner_context(catalog, node).get("edition_banner")) is not None
     }
-    _write_pdf(
-        path,
-        nodes,
-        site_name=options.site_name,
-        target=target,
-        base_url=options.base_url,
-        paper=options.paper,
-        grayscale=options.grayscale,
-        lifecycle_banners=lifecycle_banners,
-    )
+    brand = getattr(config, "brand", None)
+    if brand and brand.inherit_theme:
+        brand = None
+    with print_fonts(brand) as fonts:
+        _write_pdf(
+            path,
+            nodes,
+            site_name=brand.name if brand else options.site_name,
+            brand=brand,
+            fonts=fonts,
+            target=target,
+            base_url=options.base_url,
+            paper=options.paper,
+            grayscale=options.grayscale,
+            lifecycle_banners=lifecycle_banners,
+        )
     physical_page_count = len(PdfReader(str(path)).pages)
     _write_pdf_manifest(
         output_dir,
@@ -157,56 +164,6 @@ def export_pdfs(
         node_count=len(nodes),
         byte_count=path.stat().st_size,
     )
-
-
-def _selected_nodes(
-    catalog: Any,
-    *,
-    page: str | None,
-    collection: str | None,
-) -> tuple[str, list[Any]]:
-    catalog_nodes = list(getattr(catalog, "nodes", ()) or catalog.doc_nodes())
-    nodes = accessible_nodes(catalog, catalog_nodes, permission=AccessPermission.EXPORT)
-    if page:
-        node = _resolve_page(catalog, page)
-        if node is None or node.node_id not in {item.node_id for item in nodes}:
-            raise ValueError(f"unknown or non-public page: {page}")
-        return "page", [node]
-    if collection:
-        key = collection.strip().strip("/")
-        selected = [
-            node
-            for node in nodes
-            if node.section == key
-            or node.mount == key
-            or node.slug == key
-            or node.slug.startswith(f"{key}/")
-            or node.url.strip("/").startswith(f"{key}/")
-        ]
-        if not selected:
-            raise ValueError(f"unknown or empty public collection: {collection}")
-        return "collection", sorted(
-            selected, key=lambda item: (item.mount, item.section, item.weight, item.title)
-        )
-    return "site", sorted(
-        nodes, key=lambda item: (item.mount, item.section, item.weight, item.title)
-    )
-
-
-def _resolve_page(catalog: Any, target: str) -> Any | None:
-    text = target.strip()
-    if not text:
-        return None
-    if text.startswith("/") and hasattr(catalog, "get_path"):
-        return catalog.get_path(text)
-    slug = text.strip("/")
-    if hasattr(catalog, "get_by_slug"):
-        node = catalog.get_by_slug(slug)
-        if node is not None:
-            return node
-    if hasattr(catalog, "get_path"):
-        return catalog.get_path(f"/{slug}/")
-    return None
 
 
 class _SemanticDocTemplate(SimpleDocTemplate):
@@ -295,6 +252,8 @@ def _write_pdf(
     base_url: str,
     paper: str,
     grayscale: bool,
+    brand: Any = None,
+    fonts: PrintFonts,
     lifecycle_banners: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     paper_key = paper.strip().lower()
@@ -306,12 +265,14 @@ def _write_pdf(
     callout_border = colors.HexColor("#686868" if grayscale else "#64748b")
     table_header = colors.HexColor("#e5e5e5" if grayscale else "#e2e8f0")
     table_grid = colors.HexColor("#999999" if grayscale else "#94a3b8")
+    title_color = colors.HexColor(brand.light.accent) if brand and not grayscale else colors.black
     styles = getSampleStyleSheet()
     styles.add(
         ParagraphStyle(
             name="FuraTitle",
             parent=styles["Title"],
-            fontName="Helvetica-Bold",
+            fontName=fonts.headings,
+            textColor=title_color,
             fontSize=22,
             leading=26,
             spaceAfter=12,
@@ -321,6 +282,7 @@ def _write_pdf(
         ParagraphStyle(
             name="FuraMeta",
             parent=styles["Normal"],
+            fontName=fonts.body,
             textColor=meta_color,
             fontSize=8,
             leading=10,
@@ -332,7 +294,7 @@ def _write_pdf(
             ParagraphStyle(
                 name=f"FuraH{level}",
                 parent=styles["Heading1" if level == 1 else "Heading2"],
-                fontName="Helvetica-Bold",
+                fontName=fonts.headings,
                 fontSize=size,
                 leading=size + 3,
                 spaceBefore=10 if level > 1 else 6,
@@ -344,7 +306,7 @@ def _write_pdf(
         ParagraphStyle(
             name="FuraBody",
             parent=styles["BodyText"],
-            fontName="Helvetica",
+            fontName=fonts.body,
             fontSize=9.5,
             leading=13,
             spaceAfter=6,
@@ -382,6 +344,15 @@ def _write_pdf(
         _tag(Paragraph(f"PDF export: {escape(target)}", styles["FuraMeta"]), "P", tag_records),
         Spacer(1, 0.1 * inch),
     ]
+    if brand and brand.logo.endswith((".png", ".webp")) and not grayscale:
+        from io import BytesIO
+
+        from reportlab.platypus import Image as CoverImage
+
+        data = dict(brand.assets)[brand.logo.rsplit("/", 1)[1]]
+        story.insert(
+            0, CoverImage(BytesIO(data), width=1.5 * inch, height=0.6 * inch, kind="proportional")
+        )
     for index, node in enumerate(nodes):
         if index:
             story.append(PageBreak())
@@ -407,13 +378,13 @@ def _write_pdf(
         topMargin=0.7 * inch,
         bottomMargin=0.7 * inch,
         title=title,
-        author="Furatena",
+        author=site_name if brand else "Furatena",
         subject=subject,
         keywords="documentation, publication, PDF",
     )
 
     def footer(canvas: Any, template: Any) -> None:
-        _page_footer(canvas, template, pagesize=pagesize)
+        _page_footer(canvas, template, pagesize=pagesize, font=fonts.body)
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     _apply_semantic_tags(path, tag_records, lang=_document_language(nodes))
@@ -563,7 +534,7 @@ def _block_flowables(
             bulletType="1" if node.ordered else "bullet",
             start=str(node.start),
             leftIndent=18,
-            bulletFontName="Helvetica",
+            bulletFontName=styles["FuraBody"].fontName,
             bulletFontSize=8,
             spaceAfter=6,
         )
@@ -600,7 +571,12 @@ def _block_flowables(
                         (-1, max(0, len(node.head) - 1)),
                         table_header,
                     ),
-                    ("FONTNAME", (0, 0), (-1, max(0, len(node.head) - 1)), "Helvetica-Bold"),
+                    (
+                        "FONTNAME",
+                        (0, 0),
+                        (-1, max(0, len(node.head) - 1)),
+                        styles["FuraH1"].fontName,
+                    ),
                     ("GRID", (0, 0), (-1, -1), 0.4, table_grid),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("LEFTPADDING", (0, 0), (-1, -1), 5),
@@ -855,9 +831,9 @@ def _collapse(text: str) -> str:
     return " ".join(text.split())
 
 
-def _page_footer(canvas: Any, doc: Any, *, pagesize: tuple[float, float]) -> None:
+def _page_footer(canvas: Any, doc: Any, *, pagesize: tuple[float, float], font: str) -> None:
     canvas.saveState()
-    canvas.setFont("Helvetica", 8)
+    canvas.setFont(font, 8)
     canvas.setFillColor(colors.HexColor("#64748b"))
     canvas.drawRightString(pagesize[0] - 0.7 * inch, 0.42 * inch, f"Page {doc.page}")
     canvas.restoreState()

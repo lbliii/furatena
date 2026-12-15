@@ -5,27 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from furatena.catalog.paths import BROWSER_ASSETS
+
 DOCS_TEMPLATES = Path(__file__).resolve().parents[1] / "_templates"
-
-
-def _default_directives_css() -> Path:
-    """Resolve lagoon ``directives.css`` from the installed skin pack."""
-    from furatena.catalog.theme_pack import load_theme_pack
-
-    try:
-        path = load_theme_pack("lagoon").file("directives.css")
-        if path.is_file():
-            return path
-    except LookupError, TypeError, ValueError:
-        pass
-    repo = Path(__file__).resolve().parents[4]
-    app_css = repo / "app" / "theme" / "directives.css"
-    if app_css.is_file():
-        return app_css
-    return Path(__file__).resolve().parents[2] / "themes" / "lagoon" / "directives.css"
-
-
-DIRECTIVES_CSS = _default_directives_css()
+DIRECTIVES_CSS = BROWSER_ASSETS / "css/docs-directives.css"
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,7 +227,7 @@ def validate_directive_manifest() -> tuple[list[str], list[str]]:
                 )
         if entry.theme_hook and entry.theme_hook not in css_text:
             warnings.append(
-                f"manifest: theme hook {entry.theme_hook!r} not found in theme/directives.css ({entry.handler})"
+                f"manifest: theme hook {entry.theme_hook!r} not found in Furatena browser_assets/css/docs-directives.css ({entry.handler})"
             )
 
     return sorted(errors), sorted(warnings)

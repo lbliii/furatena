@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+import fcntl
+import multiprocessing
+import os
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
@@ -156,3 +159,98 @@ def test_author_store_allows_only_one_simultaneous_compare_and_swap(
 
     assert sorted(outcomes) == ["conflict", "replaced"]
     assert store.read(path).source in {"# Writer A\n", "# Writer B\n"}
+
+
+def _race_writer(path: Path, revision: str | None, source: str, gate) -> str:
+    store = FilesystemAuthorMutationStore()
+    gate.wait(timeout=15)
+    try:
+        if revision is None:
+            store.create(path, source)
+        else:
+            store.replace(path, source, expected_revision=revision)
+    except AuthorSourceConflict:
+        return "conflict"
+    return source
+
+
+@pytest.mark.parametrize("creating", [True, False])
+def test_independent_writer_processes_have_one_winner(
+    tmp_path: Path, creating: bool, monkeypatch
+) -> None:
+    # Spawned workers import this helper independently of pytest importlib mode.
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    path = tmp_path / "race.md"
+    store = FilesystemAuthorMutationStore()
+    revision = None if creating else store.create(path, "base").revision
+    context = multiprocessing.get_context("spawn")
+    with context.Manager() as manager, ProcessPoolExecutor(2, mp_context=context) as pool:
+        gate = manager.Barrier(2)
+        futures = [pool.submit(_race_writer, path, revision, value, gate) for value in ("a", "b")]
+        results = [future.result(timeout=30) for future in futures]
+    assert results.count("conflict") == 1
+    assert FilesystemAuthorMutationStore().read(path).source == next(
+        value for value in results if value != "conflict"
+    )
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_compare_and_commit_hold_the_same_directory_lock(tmp_path: Path, monkeypatch) -> None:
+    path = tmp_path / "page.md"
+    store = FilesystemAuthorMutationStore()
+    initial = store.create(path, "old")
+    path.chmod(0o640)
+    original_read = store._read_unlocked
+    original_replace = os.replace
+    checks = []
+
+    def check_lock():
+        other = os.open(tmp_path, os.O_RDONLY)
+        try:
+            with pytest.raises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            checks.append(True)
+        finally:
+            os.close(other)
+
+    def read(key):
+        check_lock()
+        return original_read(key)
+
+    def commit(stage, target):
+        check_lock()
+        assert path.read_text() == "old"
+        assert stage.read_text() == "new"
+        original_replace(stage, target)
+
+    monkeypatch.setattr(store, "_read_unlocked", read)
+    monkeypatch.setattr(os, "replace", commit)
+    store.replace(path, "new", expected_revision=initial.revision)
+    assert checks == [True, True]
+    assert path.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.parametrize("creating", [True, False])
+def test_failed_stage_preserves_previous_source(
+    tmp_path: Path, monkeypatch, creating: bool
+) -> None:
+    store = FilesystemAuthorMutationStore()
+    path = tmp_path / "page.md"
+    if not creating:
+        store.create(path, "original")
+
+    def fail_sync(fd):
+        raise OSError("staging failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", fail_sync)
+        with pytest.raises(OSError, match="staging failed"):
+            if creating:
+                store.create(path, "lost")
+            else:
+                store.replace(path, "lost", expected_revision=source_revision("original"))
+    assert list(tmp_path.iterdir()) == ([] if creating else [path])
+    if creating:
+        store.create(path, "original")
+    assert store.read(path).source == "original"
+    store.replace(path, "retry", expected_revision=source_revision("original"))

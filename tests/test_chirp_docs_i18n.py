@@ -6,8 +6,6 @@ import shutil
 import sys
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
 
@@ -55,7 +53,7 @@ views:
   doc: views/doc.html
   default: views/doc.html
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: theme/templates
 i18n:
@@ -175,10 +173,6 @@ def _bootstrap_app_root(app_root: Path, content: Path) -> None:
 
 
 class TestI18nRouting:
-    @pytest.fixture(autouse=True)
-    def _require_chirp_ui(self) -> None:
-        pytest.importorskip("chirp_ui")
-
     def test_spanish_doc_route(self, tmp_path: Path) -> None:
         import asyncio
 
@@ -382,3 +376,47 @@ class TestI18nSitemapAndSearch:
         langs = {entry["lang"] for entry in payload["entries"]}
         assert langs == {"en", "es"}
         assert "lang" in payload["facets"]
+
+
+def test_freeze_preserves_live_languages_and_alternate_links(tmp_path: Path) -> None:
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+
+    app = tmp_path / "app"
+    app.mkdir()
+    content = tmp_path / "content"
+    _write_docs_tree(content)
+    _bootstrap_app_root(app, content)
+    config = app / "docs.yaml"
+    frozen = tmp_path / "frozen"
+    live = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+    )
+    freeze_catalog(
+        FreezeCatalogOptions(
+            docs_config=config,
+            app_root=app,
+            repo_root=tmp_path,
+            output_dir=frozen,
+            workers=1,
+            autodoc=False,
+        )
+    )
+    preview = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    expected = {"en": "/docs/hello/", "es": "/es/docs/hello/"}
+    for docs in (live, preview):
+        assert docs.catalog.translation_index["docs/hello"] == expected
+        for language, url in expected.items():
+            node = docs.catalog.get(url)
+            assert node and node.lang == language
+            links = docs.locale_service.template_context(docs.catalog, node=node)["alternate_links"]
+            assert {link["hreflang"]: link["href"] for link in links} == expected

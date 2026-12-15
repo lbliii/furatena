@@ -1,17 +1,17 @@
 {% block search_suggest %}
 {% if hits | length > 0 %}
-<ul class="search-modal__results-list fura-search-suggest" role="listbox">
+<ul class="search-modal__results-list fura-search-suggest" role="presentation">
   {% for hit in hits %}
   {% set hit_href = search_hit_url(hit) %}
   {% set hit_heading = search_hit_heading(hit) %}
-  <li class="search-modal__result fura-search-suggest__item">
+  <li class="search-modal__result fura-search-suggest__item" role="presentation">
     <a class="search-modal__result-link"
        href="{{ hit_href }}"
        role="option"{{ route_link_attrs(hit_href) | html_attrs }}>
       <div class="search-modal__result-content">
-        <span class="search-modal__result-title">{{ hit.node.title }}</span>
+        <span class="search-modal__result-title">{{ hit.node.title | highlight_search(search_query) }}</span>
         {% if hit.node.section %}
-        <span class="search-modal__result-badge">{{ hit.node.section }}</span>
+        <span class="search-modal__result-badge">{{ 'API' if hit.node.section == 'api' else hit.node.section | replace('-', ' ') }}</span>
         {% end %}
       </div>
       {% if hit_heading %}
@@ -28,13 +28,13 @@
 <p class="search-modal__view-all-wrap">
   <a id="search-modal-view-all"
      class="search-modal__view-all"
-     href="/search?q={{ search_query | urlencode }}"
+     href="/search?q={{ search_query | urlencode }}{% if search_scope | default('') %}&amp;scope={{ search_scope | urlencode }}{% end %}"
      {{ route_link_attrs('/search') | html_attrs }}>View all results on search page</a>
 </p>
 {% elif search_query %}
 <p class="search-modal__no-results-text">No results for “{{ search_query }}”.</p>
 <p class="search-modal__view-all-wrap">
-  <a class="search-modal__view-all" href="/search?q={{ search_query | urlencode }}"{{ route_link_attrs('/search') | html_attrs }}>Open full search</a>
+  <a class="search-modal__view-all" href="/search?q={{ search_query | urlencode }}{% if search_scope | default('') %}&amp;scope={{ search_scope | urlencode }}{% end %}"{{ route_link_attrs('/search') | html_attrs }}>Open full search</a>
 </p>
 {% end %}
 {% end %}

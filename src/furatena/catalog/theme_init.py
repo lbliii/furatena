@@ -21,8 +21,8 @@ _SKIN_FILES: dict[str, str] = {
     "tokens.css": """/* Brand tokens — pack-owned design tokens. */
 @layer docs.tokens {
   :root {
-    --pack-accent: #0e7490;
-    --pack-accent-contrast: #ffffff;
+    --pack-accent: light-dark(#075f68, #74ddd6);
+    --pack-accent-contrast: light-dark(#ffffff, #14181d);
   }
 }
 """,
@@ -66,7 +66,9 @@ _SKIN_FILES: dict[str, str] = {
 
 _LAYOUT_SHELL = """{% extends "layouts/fura_shell.html" %}
 {% block title %}{{ node.title | default(site_name) }} · {{ site_name }}{% end %}
-{% block head %}{% for href in docs_stylesheets() %}<link rel="stylesheet" href="{{ href }}">{% endfor %}{% end %}
+{% block head %}
+{% include "partials/head_meta.html" %}
+{% for href in docs_stylesheets() %}<link rel="stylesheet" href="{{ href }}">{% endfor %}{% end %}
 {% block scripts %}{% end %}
 {% block shell %}
 <a class="pack-skip" href="#pack-content">Skip to content</a>
@@ -94,6 +96,19 @@ _LAYOUT_VIEW = """{% extends "layouts/base.html" %}
 {% end %}
 """
 
+_LAYOUT_HOME = """{% extends "layouts/base.html" %}
+{% block content %}
+{% if landing | default(false) %}
+  {% include "partials/landing.html" %}
+{% else %}
+  <article>
+    <h1>{{ node.title | default('Documentation') }}</h1>
+    {% if node %}{{ node | doc_body | boost_doc_links }}{% end %}
+  </article>
+{% end %}
+{% end %}
+"""
+
 _LAYOUT_FILES: dict[str, str] = {
     "shell.html": _LAYOUT_SHELL,
     "layouts/base.html": _LAYOUT_BASE,
@@ -102,7 +117,7 @@ _LAYOUT_FILES: dict[str, str] = {
 """,
     "search.html": """{% extends "layouts/base.html" %}
 {% block content %}<section aria-labelledby="search-title"><h1 id="search-title">Search</h1>
-<form action="/search" method="get" role="search"><label for="pack-query">Search terms</label><input id="pack-query" name="q" type="search" value="{{ search_query | default('') }}"><button type="submit">Search</button></form>
+<form action="/search" method="get" role="search"><label for="search-page-input">Search terms</label><input id="search-page-input" name="q" type="search" value="{{ search_query | default('') }}"><button type="submit">Search</button></form>
 {% block search_results %}<div id="search-results-panel" aria-live="polite">{% if hits | default([]) %}<ol>{% for hit in hits %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% endfor %}</ol>{% else %}<p role="status">No results.</p>{% end %}</div>{% end %}</section>{% end %}
 """,
     "styles.css": """@layer presentation {
@@ -127,7 +142,6 @@ _SUPPORTING_LAYOUT_VIEWS = (
 )
 
 _OVERRIDE_FILES: dict[str, str] = {
-    "templates/views/doc.html": _LAYOUT_VIEW,
     "styles.css": """@layer docs.overrides {
   /* Sparse, project-owned presentation changes. */
 }
@@ -187,9 +201,9 @@ def _manifest(identity: str, kind: ScaffoldKind) -> str:
         capabilities.extend(("styles", "scripts"))
         requires_trust.append("scripts")
     else:
-        templates["doc"] = "templates/views/doc.html"
+        # Inherit the active layout's document view and reader controls.
         assets.append({"role": "styles", "path": "styles.css"})
-        capabilities.extend(("templates", "styles"))
+        capabilities.append("styles")
     return json.dumps(payload, indent=2, sort_keys=True) + "\n"
 
 
@@ -205,7 +219,8 @@ def _readme(identity: str, kind: ScaffoldKind) -> str:
     }[kind]
     return f"""# {identity}
 
-Repository-local Furatena `{kind}` presentation pack. Select it in `docs.yaml`:
+Repository-local Furatena `{kind}` presentation pack. Merge these keys into the existing
+`presentation` section of `docs.yaml`. Keep your other settings.
 
 ```yaml
 {selection}
@@ -224,9 +239,30 @@ def scaffold_files(target: Path, *, kind: ScaffoldKind, identity: str) -> dict[s
     )
     if kind == "layout":
         files.update((f"views/{spec.kind}.html", _LAYOUT_VIEW) for spec in VIEW_KINDS)
+        files["views/home.html"] = _LAYOUT_HOME
         files.update((f"views/{name}.html", _LAYOUT_VIEW) for name in _SUPPORTING_LAYOUT_VIEWS)
     files["presentation-pack.json"] = _manifest(identity, kind)
     files["README.md"] = _readme(identity, kind)
+    if kind == "layout":
+        files["README.md"] += """
+## Homepage
+
+Choose a preset with `site.home.layout` in the site's `docs.yaml`.
+Run `fura theme list` to see the choices. Keep the shared
+`partials/landing.html` include in `views/home.html` to follow the site's
+selection. Use `fura theme inspect views/home.html` to locate an override.
+"""
+    if kind == "override":
+        files["README.md"] += """
+## Customizing the reader
+
+Start in `styles.css`. The pack inherits the site's layout and reader.
+For a custom document template, use `fura theme inspect views/doc.html` to
+find the active view. Copy it to `templates/views/doc.html` in this pack,
+map `doc` to that path in the manifest's `templates` object and add
+`templates` to `capabilities`. Keep the layout's blocks for navigation
+and reading tools.
+"""
     return dict(sorted(files.items()))
 
 

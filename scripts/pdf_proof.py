@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator, Mapping
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -220,19 +221,25 @@ def _browser_records(url: str, output: Path, *, scope: str) -> list[dict[str, An
             "title": page.title(),
             "canonical_url": page.locator('link[rel="canonical"]').first.get_attribute("href"),
         }
-        page.add_style_tag(
-            content=(
-                "html.pdf-proof-grayscale, html.pdf-proof-grayscale body { "
-                "background: white !important; } "
-                "html.pdf-proof-grayscale *, html.pdf-proof-grayscale *::before, "
-                "html.pdf-proof-grayscale *::after { color: #222 !important; "
-                "border-color: #999 !important; background-color: transparent !important; "
-                "background-image: none !important; "
-                "box-shadow: none !important; text-shadow: none !important; } "
-                "html.pdf-proof-grayscale pre, html.pdf-proof-grayscale code, "
-                "html.pdf-proof-grayscale table { background: #f3f3f3 !important; }"
-            )
+        proof_css = urllib.parse.urljoin(page.url, "/__print-proof.css")
+        page.route(
+            proof_css,
+            lambda route: route.fulfill(
+                content_type="text/css",
+                body=(
+                    "html.pdf-proof-grayscale, html.pdf-proof-grayscale body { "
+                    "background: white !important; } "
+                    "html.pdf-proof-grayscale *, html.pdf-proof-grayscale *::before, "
+                    "html.pdf-proof-grayscale *::after { color: #222 !important; "
+                    "border-color: #999 !important; background-color: transparent !important; "
+                    "background-image: none !important; "
+                    "box-shadow: none !important; text-shadow: none !important; } "
+                    "html.pdf-proof-grayscale pre, html.pdf-proof-grayscale code, "
+                    "html.pdf-proof-grayscale table { background: #f3f3f3 !important; }"
+                ),
+            ),
         )
+        page.add_style_tag(url=proof_css)
         for profile, paper, print_background, grayscale, source_theme in profiles:
             pdf_path = browser_dir / f"{scope}-{profile}-pdf-stress.pdf"
             page.emulate_media(media="print")
@@ -300,10 +307,16 @@ def _print_state(page: Any) -> dict[str, Any]:
     )
 
 
+class _ProofServer(ThreadingHTTPServer):
+    # Chromium opens parallel connections for local styles and fonts. A small
+    # listen queue can reset those requests and leave the print partly unstyled.
+    request_queue_size = socket.SOMAXCONN
+
+
 @contextlib.contextmanager
 def _site_server(root: Path) -> Iterator[str]:
     handler = functools.partial(SimpleHTTPRequestHandler, directory=str(root))
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+    with _ProofServer(("127.0.0.1", 0), handler) as server:
         server.daemon_threads = True
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -326,7 +339,7 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                 page.set_default_timeout(10000)
                 page.route("https://**/*", lambda route: route.abort())
                 page.goto(origin + "/proof/pdf-stress/", wait_until="load")
-                page.wait_for_function("Boolean(window.FuraDocs?.enhance)")
+                assert page.evaluate("Boolean(window.FuraDocs?.enhance)")
                 _verify_scoped_print_styles(page)
                 original = _begin_print_probe(page)
                 page.evaluate("window.dispatchEvent(new Event('afterprint'))")
@@ -335,6 +348,7 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                 link = page.locator('article a[href="/docs/"]').first
                 if boosted:
                     page.evaluate("""(() => {
+                        window.printProbe.article.setAttribute("data-print-probe", "");
                         function recordPrintRequest(event) {
                             const detail = event.detail || {};
                             const request = (detail.ctx && detail.ctx.request) || {};
@@ -348,7 +362,8 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                         document.addEventListener('htmx:config:request', recordPrintRequest);
                     })()""")
                     link.evaluate("a => { setTimeout(() => a.click(), 0); }")
-                    page.wait_for_function("!window.printProbe.article.isConnected")
+                    page.locator("article[data-print-probe]").wait_for(state="detached")
+                    assert page.evaluate("!window.printProbe.article.isConnected")
                     assert page.evaluate("window.printProbe.request") == "true"
                     assert _probe_state(page) == original, "boosted navigation retained print state"
                 else:
@@ -360,8 +375,10 @@ def _verify_print_navigation(live_origin: str, static_origin: str) -> None:
                             label: link.textContent, footer: article.querySelectorAll('[data-fura-print-notes]').length
                         }));
                     }, {once: true})""")
-                    link.evaluate("a => location.assign(a.href)")
-                    page.wait_for_function("location.pathname === '/docs/'")
+                    destination = link.evaluate("a => a.href")
+                    assert destination == origin + "/docs/"
+                    page.goto(destination, wait_until="domcontentloaded")
+                    assert page.url == destination
                     assert page.evaluate(
                         "JSON.parse(sessionStorage.getItem('printedPageExit'))"
                     ) == (original), "full navigation retained print state in the original document"

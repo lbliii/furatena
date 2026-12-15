@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import lru_cache
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -19,6 +19,7 @@ from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.view_kinds import VIEW_KINDS
 
 if TYPE_CHECKING:
+    from furatena.catalog.brand import Brand
     from furatena.catalog.config import DocsConfig
 
 PRESENTATION_MANIFEST_SCHEMA_VERSION = 1
@@ -53,6 +54,19 @@ class PresentationAsset:
 
 
 @dataclass(frozen=True, slots=True)
+class ArtworkSlot:
+    """Preparation guidance, separate from file paths and executable pack assets."""
+
+    purpose: str
+    width: int
+    height: int
+    crop: str
+    kind: Literal["required", "optional", "bundled"]
+    decorative: bool
+    fallback: str
+
+
+@dataclass(frozen=True, slots=True)
 class PresentationPack:
     """One validated immutable presentation pack."""
 
@@ -70,6 +84,7 @@ class PresentationPack:
     content_digest: str
     deprecated: bool = False
     migration: str | None = None
+    artwork: tuple[tuple[str, ArtworkSlot], ...] = ()
 
     def template_roots(self) -> tuple[Path, ...]:
         shadows = self.root / "templates"
@@ -104,6 +119,40 @@ class PresentationRecord:
     capabilities: frozenset[str]
     trusted_capabilities: frozenset[str]
     content_digest: str
+
+    def artwork_slots(self) -> dict[str, dict[str, Any]]:
+        """Namespace slots by pack so layers can reuse local names."""
+        return {
+            f"{pack.id}.{name}": asdict(slot)
+            for pack in (self.layout, self.skin, *self.overrides)
+            if pack is not None
+            for name, slot in pack.artwork
+        }
+
+    def validate_artwork(self, brand: Brand | None) -> None:
+        slots = self.artwork_slots()
+        images = brand.images if brand else {}
+        if unknown := images.keys() - slots.keys():
+            raise PresentationPackError(
+                f"Remove artwork for inactive slot {min(unknown)} or select its pack."
+            )
+        for name, spec in slots.items():
+            if name not in images:
+                if spec["kind"] == "required":
+                    raise PresentationPackError(
+                        f"Supply required artwork {name} in Brand Kit before publishing."
+                    )
+                continue
+            if spec["kind"] == "bundled":
+                raise PresentationPackError(
+                    f"Remove the upload for {name} because its pack supplies this artwork."
+                )
+            if spec["decorative"] and images[name].alt:
+                raise PresentationPackError(f"Leave alt text empty for decorative artwork {name}.")
+            if not spec["decorative"] and not images[name].alt:
+                raise PresentationPackError(
+                    f"Provide alt text describing the image for artwork {name}."
+                )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -192,12 +241,17 @@ def load_presentation_manifest(path: Path, *, source: PackSource) -> Presentatio
         source=source,
         templates=templates,
         assets=assets,
+        artwork=tuple(
+            (name, ArtworkSlot(**spec)) for name, spec in sorted(payload.get("artwork", {}).items())
+        ),
         capabilities=frozenset(str(value) for value in payload["capabilities"]),
         requires_trust=frozenset(str(value) for value in payload["requires_trust"]),
         content_digest=_tree_digest(root),
         deprecated=bool(payload.get("deprecated")),
         migration=str(payload.get("migration") or "") or None,
     )
+    if any(len(pack.id + "." + name) > 96 for name, _ in pack.artwork):
+        raise PresentationPackError("Keep each qualified artwork name within 96 characters.")
     _validate_pack(pack, contract=payload.get("contract"))
     return pack
 
@@ -208,6 +262,12 @@ def discover_presentation_packs(
     roots: ApplicationRoots | None = None,
 ) -> tuple[PresentationPack, ...]:
     """Discover local, packaged, and preinstalled entry-point packs deterministically."""
+    return _discover_packs(docs, roots=roots, all_skins=True)
+
+
+def _discover_packs(
+    docs: DocsConfig, *, roots: ApplicationRoots | None, all_skins: bool
+) -> tuple[PresentationPack, ...]:
     roots = roots or ApplicationRoots.from_environment(docs.root)
     candidates: list[PresentationPack] = []
     local_root = docs.root / "presentation"
@@ -233,8 +293,16 @@ def discover_presentation_packs(
         candidates.append(pack)
     from furatena.catalog.theme_pack import _theme_entry_points
 
+    # Legacy skin entry points are keyed by name. A site need not import or
+    # fingerprint unrelated skins. Full discovery still checks every identity.
+    known = {pack.id for pack in candidates}
     for entry in sorted(_theme_entry_points(), key=lambda item: (item.name, item.value)):
-        candidates.append(_entry_point_pack(entry.name, entry.load()))
+        # The packaged Vanilla layout already owns the name in this registry.
+        # Its optional palette is resolved in the skin slot, never as a layout.
+        if entry.name == "vanilla" and entry.value == "furatena.themes.vanilla:PACK":
+            continue
+        if all_skins or entry.name == docs.presentation.skin or entry.name in known:
+            candidates.append(_entry_point_pack(entry.name, entry.load()))
 
     by_id: dict[str, PresentationPack] = {}
     for pack in sorted(candidates, key=lambda item: (item.id, item.source, item.content_digest)):
@@ -263,7 +331,7 @@ def resolve_presentation(
             + ", ".join(sorted(unknown_trust))
             + "."
         )
-    registry = {pack.id: pack for pack in discover_presentation_packs(docs, roots=roots)}
+    registry = {pack.id: pack for pack in _discover_packs(docs, roots=roots, all_skins=False)}
 
     if config.layout:
         layout = _selected_pack(registry, config.layout, expected="layout")
@@ -277,10 +345,12 @@ def resolve_presentation(
             layout = _compatibility_layout(docs, roots)
             explicit_layout = False
 
-    if config.skin:
+    if config.skin == "vanilla":
+        skin = _vanilla_skin()
+    elif config.skin:
         skin = _selected_pack(registry, config.skin, expected="skin")
     elif not (config.layout or config.overrides) and docs.theme.use:
-        skin = _legacy_skin(docs.theme.use)
+        skin = _vanilla_skin() if docs.theme.use == "vanilla" else _legacy_skin(docs.theme.use)
     else:
         skin = None
 
@@ -490,6 +560,30 @@ def _compatibility_layout(docs: DocsConfig, roots: ApplicationRoots) -> Presenta
         content_digest=digest,
         deprecated=True,
         migration="Set presentation.layout to a v1 complete-layout pack.",
+    )
+
+
+def _vanilla_skin() -> PresentationPack:
+    """Pure CSS for the complete Docs layout, independent of the minimal layout."""
+    from furatena.themes.vanilla import PACK
+
+    return PresentationPack(
+        id=PACK.name,
+        version="1.0.0",
+        kind="skin",
+        render_context_api_version=PRESENTATION_RENDER_CONTEXT_API_VERSION,
+        runtime="*",
+        root=PACK.root.resolve(),
+        source="packaged",
+        templates=(),
+        assets=(
+            PresentationAsset("tokens", PACK.tokens),
+            PresentationAsset("styles", PACK.styles),
+            PresentationAsset("directives", PACK.directives),
+        ),
+        capabilities=frozenset({"styles"}),
+        requires_trust=frozenset(),
+        content_digest=_tree_digest(PACK.root),
     )
 
 

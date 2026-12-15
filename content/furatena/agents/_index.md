@@ -1,92 +1,62 @@
 ---
-title: Governed documentation for agents
-description: Give AI agents current, authorized, source-grounded technical context instead of an undifferentiated website scrape.
+title: What did the agent actually find?
+description: Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.
 layout: marketing_page
 type: page
-weight: 30
+weight: 21
 draft: false
 lang: en
-keywords: [agent documentation, MCP documentation, AI retrieval, documentation governance, agent context]
+keywords:
+- Agent readiness
+- Retrieval and MCP
 category: product
 ---
 
-Giving an agent Markdown is easy. Giving it the **correct, current, authorized context**
-is the hard part.
+## Read the evidence behind a result.
 
-Most agent documentation strategies begin after publication: crawl a site, split the
-text, add embeddings, and hope the resulting index still reflects versions, access
-boundaries, source relationships, and review state. Furatena applies those decisions in
-the content control plane before retrieval.
+Compare the expected guide with what local MCP search actually returned in an earlier run.
 
-## Context needs policy, not only a file format
+::::{tabs}
+:::{tab} Found
+Installation / Verify the install
 
-| Control | Question it answers |
-|---|---|
-| Access | Is this actor allowed to retrieve the node or any derived chunk? |
-| Edition | Which product or documentation version does this answer describe? |
-| Freshness | Has the source changed since the public or agent artifact was built? |
-| Provenance | Which repository, path, spec, or generated object produced the answer? |
-| Relationships | What does this page explain, implement, supersede, validate, or depend on? |
-| Scope | Which mount, tag, URL family, tenant, or knowledge domain belongs in the result? |
+**How do I verify the install?**
 
-These controls are useful to humans, CI, search, and agents because they belong to the
-corpus rather than a single chatbot implementation.
+The installation guide was in the top three. Its verification section contained the commands.
 
-## Static artifacts and live retrieval
+```text
+uv run fura --help
+uv run fura theme list
+```
+:::{/tab}
+:::{tab} Missed
+Expected / Releases
 
-Furatena supports two complementary ways to serve agent-facing documentation.
+**Where is the release history?**
 
-:::{cards}
-:columns: 2
-:gap: medium
+An internal API reference outranked the release page. Inspect which pages search includes.
 
-:::{card} Durable agent artifacts
-:icon: file-text
-Publish per-page Markdown, `llms.txt`, the full corpus, search and semantic indexes,
-structure data, inventories, tool declarations, and the catalog graph beside the static
-site. Agents can consume the release without depending on a hosted retrieval service.
-:::{/card}
+```text
+Expected   /releases/
+Returned   /api/…/operation_lease/
+```
+:::{/tab}
+:::{tab} Unexpected
+Expected / No results
 
-:::{card} Governed live retrieval
-:icon: search
-Run filtered search, node retrieval, backlinks, graph traversal, and source-health
-operations against the application or a local MCP process when an interactive workflow
-needs them.
-:::{/card}
+**What if the feature does not exist?**
 
-:::{/cards}
+The feature did not exist. Unrelated hits gave the agent no basis for an answer.
 
-The distinction is explicit: a tool manifest describes available operations, while an
-MCP transport is a separately operated interface. Publishing `tools.json` does not
-pretend that a remote MCP server exists.
+```text
+Expected   No matching source
+Returned   /docs/
+```
+:::{/tab}
+::::{/tabs}
 
-## One answer can be traced across surfaces
+1. **Check the published files** Inspect the index, page text and links an agent can actually read.
+2. **Exercise the tools** Run the packaged questions through local search. Review the ranking and citations.
+3. **Verify the outcome** Try the retrieved commands on the target release. Retrieval alone cannot establish that a model will succeed.
 
-The same source node can produce:
-
-1. A documentation page for a developer.
-2. A Markdown or text representation for direct consumption.
-3. Search and semantic chunks with the same node identity.
-4. Backlinks and typed graph relationships.
-5. An agent result that cites the node and its source metadata.
-
-This makes human-agent consistency testable. Teams can compare an answer with the exact
-page, edition, and release artifact that supports it.
-
-## Guarded author operations
-
-Agent workflows can go beyond reading, but mutation requires a different trust model.
-Furatena's author-capable MCP path is opt-in, defaults mutations to dry-run behavior,
-requires explicit confirmation, and can check the expected source revision. Read-only
-public artifacts remain separate from trusted author operations.
-
-## Inspect the current contracts
-
-- [Agent tool manifest](/tools.json)
-- [Catalog graph](/catalog.json)
-- [Semantic index](/semantic.json)
-- [Structure index](/structure.json)
-- [Full agent corpus](/llms-full.txt)
-- [Agent integration guide](/docs/operations/consume-agent-outputs/)
-
-[See the complete platform proof](/proof/).
+[Developer onboarding](/use-cases/developer-onboarding/) · [Get started](/start/)

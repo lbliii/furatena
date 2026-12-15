@@ -13,6 +13,19 @@ console entry point applies presentation and exit-code behavior afterward.
 This keeps command logic fast and deterministic in-process while a small
 subprocess smoke suite verifies the installed `fura` entry point itself.
 
+## Authoring conventions
+
+`fura author profiles --json` is a local source inventory. Its `data`
+contains resolved `profiles`, counts for `total`, `profiled` and `conforming`,
+and a `pages` list of matched headings and findings. The count covers source
+pages across the configured mounts, including drafts. Keep that report private.
+Use `fura check --content-only --json` as the gate. Profile diagnostic IDs
+start with `fura.profile.`. See the
+[content profiles guide](../content/furatena/docs/authoring/content-profiles.md)
+for examples and the draft command.
+
+## JSON results
+
 Fura commands that support `--json` emit one stable JSON object:
 
 ```json
@@ -84,6 +97,7 @@ exit codes in both terminal and JSON modes.
 ## Current JSON commands
 
 - `fura init --json`
+- `fura upgrade --json`
 - `fura serve --json`
 - `fura stop --json`
 - `fura check --json`
@@ -96,6 +110,7 @@ exit codes in both terminal and JSON modes.
 - `fura freeze --json`
 - `fura export --json`
 - `fura pdf --json`
+- `fura pmd --json`
 - `fura promotion current|history|status --state-root PATH --json`
 - `fura migrate --json`
 - `fura activation start|mark|report --json`
@@ -118,12 +133,41 @@ exit codes in both terminal and JSON modes.
 maintained standalone repository profile. Every profile includes an exact
 dependency on the generating Furatena release, CPython `3.14` compatibility, a
 `3.14t`/`PYTHON_GIL=0` GitHub workflow, friendly starter content under the
-packaged `docs` presentation layout with the Lagoon skin by default,
+packaged `docs` presentation layout with the Vanilla skin by default,
 starter-specific `site.home` and `site.navigation`, branding assets, documented
 audience and first edit, and serve-first plus check/freeze/export commands.
 `--skin none` selects the restrained `vanilla` layout instead. The API portal
 adds a lint-clean OpenAPI projection; the multi-mount profile adds independently
 rooted product, SDK, and operations mounts.
+
+When installed from the official GitHub repository, `fura init` pins that
+exact Git commit in the starter so CI uses the same publisher. Release and
+local installs use the package version. Static export checks link previews
+automatically before replacing the previous output. If deployment modifies
+the files, run `python -m furatena.catalog.preview_audit OUTPUT --site-url URL`
+on the staged directory before upload.
+
+### Site upgrades
+
+`fura upgrade --json` is a read-only check against the PyPI release index.
+`--to X.Y.Z` plans an explicit target without discovery. A plan reports
+`current`, `policy`, `runner` and `action` (pinned, current, review or automatic).
+An available update adds `target`, `change`, `requires_explicit_target` and
+`overrides`. A successful rebuild adds `applied: true`. Only `--apply` authorizes
+manual application. Require an explicit target for custom presentation files,
+a major boundary or a pre-1.0 minor boundary.
+
+`--enable [automatic|review|pinned]` configures an existing site offline and
+returns `files` for the operator to commit. `--disable` selects pinned. The
+default for new sites is pinned unless `fura init --updates` opts in.
+`--scheduled` runs local policy only, and `--prepare-pr` builds proposals
+including review-only updates in a disposable GitHub checkout. Pinned and
+mismatched runners are successful no-ops. Project and upgrade failures
+return a configuration diagnostic. No command changes remote repository
+settings. See [site updates](../content/furatena/docs/get-started/upgrades.md)
+for the provider contract and rollback.
+
+### Documentation inventory
 
 `fura docs-inventory --json` derives public CLI commands, routes, config fields,
 MCP tools/resources, sidecars, diagnostic rule ids, and deployment profiles from
@@ -153,7 +197,27 @@ commands: only trusted deployment automation receives deploy authority.
 
 `fura api-diff OLD.yaml NEW.yaml --json` compares two OpenAPI specs by operation and reports added, removed, changed, and breaking operation summaries. Terminal output is readable for release notes; JSON output preserves the same counts and per-operation change reasons for CI or changelog automation.
 
+The comparison includes effective path and operation parameters, inherited security,
+required request bodies and response fields, media types, and changes to types and
+enums in object properties and array items. It follows local JSON pointers and
+counts an affected operation once even when multiple fields change. A narrower
+request enum or a wider response enum can break an existing client. The command
+reports findings in the result and keeps its normal success exit status on a
+completed comparison. Check `data.summary.breaking` in JSON when gating a release.
+
+Bundle external references before comparison. Manually review unresolved pointers,
+composition keywords, constraints, and authorization scope changes. A zero count
+does not certify full OpenAPI compatibility.
+
+
 `fura agent-diff OLD.json NEW.json --json` compares versioned agent-output fixtures by stable record identity instead of byte order. It reports added, removed, changed, and breaking paths across sidecars and MCP contracts. Breaking removals, type/version changes, and URL or URI changes return validation exit code `2` until `--decision` records the explicit compatibility or migration decision.
+
+`fura pmd --json` writes one experimental Portable Markdown file per public
+Markdown page in a new directory. Its `data` contains `output_dir`, `paths`
+and `node_count`. Omitted formats and conversion warnings appear in
+`diagnostics` under `fura.pmd`. With `--strict`, a conversion warning exits
+with 1 and leaves the directory unpublished. An unavailable translator,
+an existing destination or a selection with no exportable pages exits with 3.
 
 `fura pdf --json` exports one public page (`--page`), one public collection (`--collection`), or the full public site as PDF artifacts. The JSON `data` includes `output_dir`, `target`, generated `paths`, physical-sheet `page_count`, selected-catalog `node_count`, `byte_count`, and whether `channels.json` was refreshed. `--paper letter|a4` selects the page box and `--grayscale` uses the print-safe grayscale palette. By default artifacts are written under `app/public/pdf/` and the public channel manifest is updated with available PDF outputs. Consumers that previously treated `page_count` as selected nodes must migrate to `node_count`.
 
@@ -184,3 +248,15 @@ failures remain `RuntimeError` subclasses.
 `fura evals --json` runs deterministic, fixture-style agent evaluations through the Milo MCP adapter. The lightweight suite covers prose retrieval, API operation discovery, private-content boundaries, version/channel metadata, stale-impact reports, multi-mount hubs, tool selection, and author workflows without paid model calls. Use `--include-private --category author_workflows` to exercise draft dry-run, publish preview, validation-error repair, failed-publish remediation, and a reversible publish/unpublish retrieval-boundary check.
 
 See [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md) for stable command sequences over these JSON-capable commands.
+
+## Inspect homepage capabilities
+
+`fura theme list --json` includes `data.home_layouts`, an ordered list of
+preset names, components and the next fallback (null for search).
+`fura theme inspect views/home.html --json` includes `data.home` with
+`layout_pack`, `skin_pack`, configured `preset`, `template`, `source`,
+`project_override`, `shared_partial` and `presets`. The latter list describes
+direct use of the shared partial. An empty list means support is unconfirmed.
+The configured preset can differ from a page’s effective preset after applying
+front matter and content fallbacks. The shared article exposes the effective
+value in `data-home-layout`.

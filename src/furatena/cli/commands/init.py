@@ -10,14 +10,48 @@ from textwrap import dedent
 from typing import Any
 
 from furatena import __version__
+from furatena.catalog.exceptions import CatalogConfigError
 from furatena.cli.commands._shared import CommandModule
 from furatena.cli.contracts import CommandResult, command_name
 
 STARTERS = ("minimal", "api-portal", "multi-mount", "governed-preview")
-SKINS = ("none", "lagoon")
+SKINS = ("none", "vanilla")
+
+
+def _skin_argument(value: str) -> str:
+    from furatena.catalog.config import current_skin
+
+    return current_skin(value, "--skin") or value
+
+
+def _publisher_dependency() -> str:
+    """Carry an official Git install into CI without copying arbitrary install URLs."""
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    release = f"furatena=={__version__}"
+    try:
+        origin = distribution("furatena").origin
+    except PackageNotFoundError:
+        return release
+    repository = "https://github.com/lbliii/furatena"
+    if getattr(origin, "url", "").removesuffix(".git") not in {
+        repository,
+        "ssh://git@github.com/lbliii/furatena",
+    }:
+        return release
+    vcs = getattr(origin, "vcs_info", None)
+    commit = getattr(vcs, "commit_id", None)
+    if (
+        getattr(vcs, "vcs", None) == "git"
+        and isinstance(commit, str)
+        and re.fullmatch("[0-9a-f]{40}", commit)
+    ):
+        return f"furatena @ git+{repository}.git@{commit}"
+    return release
 
 
 def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
+    dependency = _publisher_dependency()
     project_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "furatena"
     audiences = {
         "minimal": "A small repo-owned documentation site with the shortest path to static output.",
@@ -31,26 +65,16 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
         "multi-mount": "content/product/docs/get-started.md, content/sdk/docs/sdk-quickstart.md, or content/operations/docs/runbook.md",
         "governed-preview": "content/docs/get-started.md and the preview policy in README.md",
     }
-    lagoon_note = (
-        ""
-        if skin == "lagoon"
-        else dedent(
-            """\
+    theme_note = """
 
-            ## Packaged docs layout + Lagoon
+## Choose your design
 
-            This scaffold uses the restrained `vanilla` layout. For the full docs
-            chrome and Lagoon skin, re-init with `--skin lagoon` or set in `docs.yaml`:
-
-            ```yaml
-            presentation:
-              layout: docs
-              skin: lagoon
-              trusted_capabilities: [scripts]
-            ```
-            """
-        )
-    )
+The Docs layout supplies navigation, search and reading tools. Vanilla supplies a
+neutral palette. Customize the site brand or add a local override for your own
+colors, fonts and components. To start a separate layout, run
+`fura theme init presentation/my-layout --type layout` and select
+`layout: my-layout` without a skin. See the generated pack README.
+"""
     files = {
         "pyproject.toml": dedent(
             f"""\
@@ -58,7 +82,7 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             name = {json.dumps(f"{project_slug}-docs")}
             version = "0.1.0"
             requires-python = ">=3.14,<3.15"
-            dependencies = ["furatena=={__version__}"]
+            dependencies = ["{dependency}"]
 
             [tool.uv]
             python-preference = "only-managed"
@@ -96,8 +120,20 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
                   - name: Prove free-threading
                     run: uv run python -c 'import sys; assert not sys._is_gil_enabled()'
                   - run: uv run fura check --content-only --warnings-as-errors
-                  - run: uv run fura freeze
-                  - run: uv run fura export --base-path ""
+                  - name: Export for GitHub Pages
+                    env:
+                      FURA_BASE_URL: ${{ vars.FURA_BASE_URL }}
+                    run: |
+                      if [[ -z "$FURA_BASE_URL" ]]; then
+                        host="${GITHUB_REPOSITORY_OWNER,,}.github.io"
+                        repo="${GITHUB_REPOSITORY#*/}"
+                        export FURA_BASE_URL="https://$host"
+                        if [[ "${repo,,}" != "$host" ]]; then
+                          export FURA_BASE_URL="$FURA_BASE_URL/$repo"
+                        fi
+                      fi
+                      uv run fura freeze
+                      uv run fura export
                   - uses: actions/upload-pages-artifact@v3
                     with:
                       path: public
@@ -107,7 +143,7 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
             f"""\
             # {name}
 
-            Furatena `{starter}` starter pinned to Furatena `{__version__}`.
+            Furatena `{starter}` starter pinned to `{dependency}`.
 
             **Audience:** {audiences[starter]}
 
@@ -121,22 +157,43 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
 
             Open the printed URL, then edit `{first_edits[starter]}`.
 
+            ## Updates
+
+            Run `uvx --isolated --refresh --python 3.14t --from furatena fura upgrade --enable` to opt in.
+            Commit the generated files. GitHub checks daily and opens a PR with
+            light and dark previews. Allow Actions to create PRs. Set a repository
+            secret named `FURA_UPGRADE_TOKEN` with repository contents and pull
+            request write access to allow compatible patch merges and trigger
+            your normal deployment. Otherwise, review and merge updates yourself.
+            Use `--enable review` for manual approval, or `--disable` to pause.
+
             ## Check, freeze, and export
 
             ```bash
             PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
             PYTHON_GIL=0 uv run fura freeze
-            PYTHON_GIL=0 uv run fura export --base-path ""
+            PYTHON_GIL=0 uv run fura export --base-url https://example.org/manual
             ```
 
-            The deployable site is written to `public/`; `frozen/` contains the portable
-            catalog and agent sidecars.
+            Replace `https://example.org/manual` with your public URL, including any
+            project path. The workflow derives it from the GitHub Pages repository.
+            For a custom domain, set the `FURA_BASE_URL` repository variable.
+
+            Export checks public link previews automatically. Keep the generated
+            `og/` images when publishing `public/`. The `frozen/` directory contains
+            the portable catalog and agent sidecars.
             """
         )
-        + lagoon_note,
+        + theme_note,
     }
     if starter == "governed-preview":
         files.update(_governed_preview_repository_files())
+        if "git+" in dependency:
+            files["Dockerfile"] = files["Dockerfile"].replace(
+                "WORKDIR /app",
+                "RUN apt-get update && apt-get install -y --no-install-recommends git"
+                " && rm -rf /var/lib/apt/lists/*\nWORKDIR /app",
+            )
         files[".gitignore"] += ".env.preview\n"
         files["README.md"] += dedent(
             """\
@@ -171,6 +228,7 @@ def _governed_preview_repository_files() -> dict[str, str]:
             drainingSeconds = 15
 
             [environments.pr.deploy]
+            startCommand = "/usr/bin/env FURA_PR_PREVIEW=1 sh /app/scripts/railway-start.sh"
             numReplicas = 1
             overlapSeconds = 0
             drainingSeconds = 0
@@ -295,17 +353,25 @@ def _governed_preview_repository_files() -> dict[str, str]:
             environments disabled, and deny untrusted forks. Give production a Railway
             domain so each PR receives a unique domain automatically.
 
+            Keep the PR start command in `railway.toml`. It forces protected mode
+            from the first boot. The reader cannot start until you configure the
+            identity and password, even if Railway deploys before validation finishes.
+            Follow the [setup guide](https://furatena.dev/platform/governed-pr-previews/)
+            to configure the service and send the ready event to the reporter.
+
             Inject the four public identity variables from `.env.preview.example` and a
             fresh sealed `FURA_PREVIEW_AUTH_TOKEN` into each ephemeral environment. Never
             pass the token as a Docker build argument. Configure the same token as a
             short-lived GitHub Actions secret only while reporting conformance.
 
-            Verify any ready deployment with:
+            For a local check, load the token from your secret manager into
+            `FURA_PREVIEW_AUTH_TOKEN` and run the reporter from your trusted branch.
+            Replace the example origin and commit with the verified deployment values.
 
             ```bash
-            FURA_PREVIEW_AUTH_TOKEN=... python scripts/preview_report.py \\
-              --state ready --origin https://<preview-domain> \\
-              --expected-sha <full-head-sha>
+            uv run python scripts/preview_report.py \\
+              --state ready --origin https://review.example.com \\
+              --expected-sha 0123456789abcdef0123456789abcdef01234567
             ```
 
             Close or merge the PR to remove the environment. Cap previews at one replica,
@@ -317,13 +383,12 @@ def _governed_preview_repository_files() -> dict[str, str]:
 
 
 def _presentation_block(*, skin: str) -> str:
-    if skin == "lagoon":
+    if skin == "vanilla":
         return dedent(
             """\
             presentation:
               layout: docs
-              skin: lagoon
-              trusted_capabilities: [scripts]
+              skin: vanilla
             """
         )
     # Skinless minimal path: packaged vanilla layout (self-contained CSS).
@@ -356,8 +421,6 @@ def _docs_yaml(
     return (
         _presentation_block(skin=skin) + "\n" + f"site:\n"
         f"  name: {site_name}\n"
-        f"  tagline: Live documentation from markdown\n"
-        f"  description: Write markdown. Get a fast, searchable docs site with static and agent exports.\n"
         f"  home:\n"
         f"    cta_primary:\n"
         f"      label: Get started\n"
@@ -365,10 +428,6 @@ def _docs_yaml(
         f"    cta_secondary:\n"
         f"      label: Browse docs\n"
         f"      href: {docs_href}\n"
-        f"    hero_points:\n"
-        f"      - Edit markdown and see it live\n"
-        f"      - Search and static export from the same corpus\n"
-        f"      - Agent-readable catalog sidecars included\n"
         f"  navigation:\n"
         f"    documentation:\n"
         f"      menu_label: Documentation\n"
@@ -404,7 +463,7 @@ def _branding_files(name: str) -> dict[str, str]:
             """\
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
               <rect width="64" height="64" rx="12" fill="#111827"/>
-              <path d="M18 44V20h30v6H26v6h18v6H26v6z" fill="#f8fafc"/>
+              <path d="M12 16h12q5 0 7 4v30q-3-4-8-4H12zM52 16H40q-5 0-7 4v30q3-4 8-4h11z" fill="#f8fafc"/>
             </svg>
             """
         ),
@@ -822,6 +881,16 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
             files.update(_api_portal_files(args.name))
 
     files.update(_repository_files(args.starter, args.name, skin=skin))
+    if args.updates != "pinned":
+        from furatena.catalog.site_upgrade import POLICY, WORKFLOW, policy_text
+        from furatena.catalog.upgrade_workflow import workflow
+
+        if any((app_root / name).exists() for name in (POLICY, WORKFLOW)):
+            raise CatalogConfigError(
+                "Existing update settings found. Use fura upgrade --enable to change them."
+            )
+        files[POLICY] = policy_text(args.updates, "github")
+        files[WORKFLOW] = workflow()
 
     written: list[Path] = []
     for rel, body in files.items():
@@ -874,7 +943,7 @@ def configure(sub: Any) -> None:
         default=".",
         help="Target app directory (default current directory)",
     )
-    init.add_argument("--name", default="Furatena Docs", help="Site name")
+    init.add_argument("--name", default="Documentation", help="Site name")
     init.add_argument(
         "--starter",
         choices=STARTERS,
@@ -884,8 +953,15 @@ def configure(sub: Any) -> None:
     init.add_argument(
         "--skin",
         choices=SKINS,
-        default="lagoon",
-        help="Presentation skin (default: lagoon on the docs layout; none selects vanilla)",
+        default="vanilla",
+        type=_skin_argument,
+        help="Presentation skin (default: vanilla on Docs; none selects the standalone vanilla layout)",
+    )
+    init.add_argument(
+        "--updates",
+        choices=("automatic", "review", "pinned"),
+        default="pinned",
+        help="Opt into scheduled GitHub update PRs (default: pinned)",
     )
     init.add_argument("--force", action="store_true", help="Overwrite scaffold files")
     init.add_argument("--json", action="store_true", help="Emit the standard command result JSON")

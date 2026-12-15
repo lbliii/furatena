@@ -6,22 +6,12 @@
 {% call marketing_container() %}
 {% call marketing_stack(gap="xl") %}
   <article class="chirp-theme-page__article">
-    {{ marketing_page_hero(site_name ~ " · Content control plane", node.title, node.description | default("")) }}
+    {{ marketing_page_hero(site_name, node.title, node.description | default("")) }}
 
     <div class="prose chirp-theme-docs-layout__content">
       {{ node | doc_body | boost_doc_links }}
     </div>
   </article>
-
-  <nav class="chirp-theme-home__explore" aria-label="Explore Furatena">
-    <p class="chirp-theme-home__explore-title">Explore the control plane</p>
-    <div class="chirp-theme-home__explore-links">
-      <a class="chirp-theme-home__explore-link" href="/platform/"{{ route_link_attrs('/platform/') | html_attrs }}>Platform</a>
-      <a class="chirp-theme-home__explore-link" href="/agents/"{{ route_link_attrs('/agents/') | html_attrs }}>Agent delivery</a>
-      <a class="chirp-theme-home__explore-link" href="/migration/"{{ route_link_attrs('/migration/') | html_attrs }}>Migration</a>
-      <a class="chirp-theme-home__explore-link" href="/proof/"{{ route_link_attrs('/proof/') | html_attrs }}>Proof</a>
-    </div>
-  </nav>
 {% end %}
 {% end %}
 </div>

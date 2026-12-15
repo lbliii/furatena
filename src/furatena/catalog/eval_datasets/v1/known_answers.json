@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "dataset_id": "furatena-known-answers",
-  "version": "1.1.15",
+  "version": "1.1.24",
   "description": "Representative prose, API, release, operations, negative, and access-boundary retrieval questions.",
   "corpora": [
     {
@@ -10,11 +10,11 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:3c844799b144703c5d65169b7e750ea1187058ebdbbe8871bf70db55dc699eac",
+      "revision": "sha256:7719978a9e011c03762591e4ac21f64da8e9b02dc922c05c188f49e5223ca082",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
-          "sha256": "048ebe86c5ff4c78f432fe44d0f85f45a85a204632981b3cc42d6b007cd0e034"
+          "sha256": "19aa6649ed4f06bfbfe576e9a1f10ac067c21d1011373fa83ebbae4b46693122"
         },
         {
           "path": "content/furatena/docs/get-started/quickstart.md",
@@ -22,7 +22,7 @@
         },
         {
           "path": "content/furatena/docs/get-started/first-github-pages-deploy.md",
-          "sha256": "3b6603e35600951474b65d875761aa8d235418da4ca6580a97358037d5e94ade"
+          "sha256": "9037b2bdcca7068f1b48ac46ac3fa8ed3122828aa15dd4eaa18f9b1e3e1d71bf"
         },
         {
           "path": "content/furatena/docs/operations/consume-agent-outputs.md",
@@ -34,7 +34,7 @@
         },
         {
           "path": "content/furatena/docs/reference/integrator-operations.md",
-          "sha256": "4028738c1360b38dfa140543e0cde72e3ee903f05f3f5a65de4e4c34a35defe7"
+          "sha256": "af243030e99120b991bedebde54364ad6a9085663b53de789b7c3a2b98901117"
         },
         {
           "path": "content/furatena/releases/_index.md",

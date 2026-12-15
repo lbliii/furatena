@@ -6,13 +6,11 @@ section_root: true
 weight: 10
 ---
 
-# Shared reference
+# Shared Reference
 
 Reusable definitions and assets shared across product documentation mounts.
 
-:::{glossary}
-:collapsed: false
-:::
+[Browse the glossary](/docs/reference/glossary/) for definitions of catalog, publishing, and agent terminology.
 
 ## Format bridges
 
@@ -23,5 +21,5 @@ Mixed-format ingest in the shared mount:
 
 ## Related
 
-- [Chirp documentation hub](/docs/)
+- [Furatena documentation](/docs/)
 - [Get started](/docs/get-started/)

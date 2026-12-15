@@ -426,7 +426,6 @@ owns.docs = ["docs/THEMING.md"]
 edges = [
   { to = "docs_layout", type = "contains", what = "complete documentation layout" },
   { to = "furatena_theme", type = "contains", what = "primary product theme" },
-  { to = "lagoon", type = "contains", what = "packaged Lagoon theme" },
   { to = "vanilla_layout", type = "contains", what = "complete neutral layout" },
 ]
 
@@ -455,19 +454,6 @@ owns.code = ["src/furatena/themes/furatena/"]
 owns.tests = ["tests/test_chirp_docs_theming.py", "tests/test_chirp_docs_template_stack.py"]
 owns.docs = ["docs/THEMING.md", "src/furatena/themes/furatena/assets/css/CSS_SCOPING_RULES.md"]
 edges = [{ to = "templates", type = "styles", what = "semantic output" }, { to = "app", type = "mirrored-by", what = "runtime theme assets" }]
-
-[[steward]]
-id = "lagoon"
-path = "src/furatena/themes/lagoon/AGENTS.md"
-point_of_view = "Keep the packaged Lagoon theme self-contained, accessible, and compatible with the same catalog and static-search contracts as the primary theme."
-guardrails = [
-  "JavaScript enhancement remains progressive; navigation, search, TOC, and theme selection work from semantic HTML first.",
-  "Package-data changes move with entry-point metadata, asset audits, and isolated distribution smoke.",
-]
-owns.code = ["src/furatena/themes/lagoon/"]
-owns.tests = ["tests/test_chirp_docs_theming.py", "tests/test_catalog_packaging.py"]
-owns.docs = ["docs/THEMING.md"]
-edges = [{ to = "themes", type = "registered-by", what = "theme pack entry point" }, { to = "templates", type = "styles", what = "catalog views" }]
 
 [[steward]]
 id = "vanilla_layout"
@@ -811,9 +797,9 @@ verification = "machine"
 enforced_by = "theme-suite"
 
 [[invariant]]
-id = "lagoon-package-contract"
-steward = "lagoon"
-statement = "Lagoon remains a packaged, discoverable theme with tested catalog compatibility."
+id = "vanilla-package-contract"
+steward = "vanilla_layout"
+statement = "Vanilla is the sole bundled theme. The official site owns its artwork and scripts."
 severity = "P1"
 verification = "machine"
 enforced_by = "theme-suite"

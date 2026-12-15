@@ -16,6 +16,26 @@ sys.path.insert(0, str(REPO / "src"))
 from furatena.catalog.directives.kida_render import render_directive, render_doc_tabs
 
 
+def test_configured_docs_links_render_once_with_fragments_and_safe_destinations() -> None:
+    from furatena.catalog.directives.html import rewrite_doc_links
+    from furatena.catalog.rewrites import RewriteTable, set_rewrite_table
+
+    table = RewriteTable(
+        (("/docs/api/", "/chirp/docs/api/"), ("/chirp/", "/"), ("/docs/offsite/", "//example.org/"))
+    )
+    html = '<a href="/docs/api/?a=1&amp;b=2#example">API</a>'
+    with set_rewrite_table(table):
+        assert rewrite_doc_links(html) == html.replace("/docs/", "/chirp/docs/")
+        for ignored in (
+            'href="/docs/other/"',
+            'data-href="/docs/api/"',
+            'href="/docs/offsite/"',
+            'href="https://example.org/docs/api/"',
+        ):
+            assert rewrite_doc_links(ignored) == ignored
+    assert rewrite_doc_links(html) == html
+
+
 class TestDirectiveTranslation:
     def test_tabs_render_labeled_panels_and_defer_interactive_controls(self) -> None:
         html = render_doc_tabs(
@@ -54,7 +74,7 @@ class TestDirectiveTranslation:
         assert '<a href="/docs/tea/?a=1&amp;b=2"' in grid
         assert "Tea &lt;&amp;&gt; sugar" in grid and "Read &amp; compare" in grid
         assert "<em>Two sugars</em>" in grid
-        assert "chirpui-grid--cols-2" in grid and "custom-grid" in grid
+        assert "fura-grid--cols-2" in grid and "custom-grid" in grid
         assert "custom-card" in grid
 
     def test_code_tabs_variant(self) -> None:
@@ -251,7 +271,7 @@ class TestDirectiveTranslation:
         assert "Title=&quot;Uv&quot;" not in html
         assert ">pip<" in html or ">pip\n" in html
 
-    def test_dropdown_uses_chirpui_collapse_with_theme_skin(self) -> None:
+    def test_dropdown_uses_fura_collapse_with_theme_skin(self) -> None:
         html = render_directive(
             "accordion",
             title="More",
@@ -263,7 +283,7 @@ class TestDirectiveTranslation:
             icon="",
             extra_class="",
         )
-        assert "chirpui-collapse" in html
+        assert "fura-collapse" in html
         assert "chirp-theme-directive-dropdown" in html
         assert "chirp-theme-directive-dropdown--info" in html
         assert "chirp-theme-directive-dropdown__description" in html
@@ -449,13 +469,14 @@ import pkg
         assert "chirp-theme-directive-table" in html
         assert "Options" in html
 
-    def test_glossary_handler_renders_terms(self) -> None:
+    @pytest.mark.parametrize("mount", ["chirp", "furatena"])
+    def test_glossary_handler_renders_terms(self, mount: str) -> None:
         from patitas.stringbuilder import StringBuilder
 
         from furatena.catalog.directives.glossary import GlossaryHandler, GlossaryOptions
 
         class _Ctx:
-            content_root = REPO / "content" / "chirp"
+            content_root = REPO / "content" / mount
 
         from furatena.catalog import context as ctx_mod
 

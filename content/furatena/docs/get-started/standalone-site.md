@@ -16,6 +16,7 @@ Choose the maintained repository profile that matches the team adopting it:
 | Starter | Audience | First path |
 |---------|----------|------------|
 | `minimal` | Solo maintainers and small product teams that want the shortest Markdown-to-static path | Edit `content/docs/get-started.md`, then check, freeze, and export |
+| `governed-preview` | Teams that run temporary review sites in their own Railway project | [Configure PR previews and the GitHub reporter](/platform/governed-pr-previews/) |
 | `api-portal` | DevRel and API teams combining guides with an OpenAPI reference | Edit the guide and `specs/openapi.yaml`; inspect `/api/rest/` |
 | `multi-mount` | Platform documentation teams federating separately owned product, SDK, and operations trees | Edit one mount, verify cross-mount navigation, then export the combined catalog |
 

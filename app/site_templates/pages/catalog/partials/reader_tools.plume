@@ -1,0 +1,10 @@
+@plume 1
+title = "Reading tools"
+
+@layout
+<link rel="stylesheet" href="/docs-assets/components/reader-tools.css">
+<div class="fura-guide" data-reader-guide>
+  {% let reader_prefix = 'fura' %}
+  {% block host_reader_sections %}{% end %}
+  {% block host_reader_explore %}{% end %}
+</div>

@@ -170,6 +170,18 @@ class ViewRegistry:
             warnings.append(f"compose.collection.data missing: {collection.data}")
         return warnings
 
+    def is_home_view(self, template: str) -> bool:
+        """A complete pack may map its home view to a different file."""
+        return template == self._views.get("home", "views/home.html")
+
+    def home_members(self, node: DocNode) -> tuple[str, ...] | None:
+        """Constrain a home view to its declared collection, if any."""
+        key = node.meta.get("collection") or node.meta.get("collection_id")
+        if not key:
+            return None
+        definition = self._collections.get(str(key))
+        return definition.nodes if definition else ()
+
     def has_collection(self, collection_id: str) -> bool:
         """Return whether a collection id exists in compose data."""
         return str(collection_id) in self._collections

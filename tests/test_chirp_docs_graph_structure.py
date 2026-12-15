@@ -142,6 +142,32 @@ class TestAstLinkExtraction:
         assert (EdgeKind.API_ENVIRONMENT.value, "environment:prod") in by_kind
         assert (EdgeKind.API_ENVIRONMENT.value, "environment:sandbox") in by_kind
 
+    def test_migration_links_resolve_once_across_slug_and_url_forms(self) -> None:
+        old = _node(slug="docs/legacy", url="/docs/legacy/")
+        guide = replace(
+            _node(slug="docs/migration", url="/docs/migration/"),
+            meta={
+                "supersedes": [
+                    {"slug": old.slug},
+                    {"url": old.url.rstrip("/")},
+                    {"title": "Missing target"},
+                    " ",
+                ],
+            },
+        )
+
+        class Pages:
+            nodes = (guide, old)
+
+            def get_by_slug(self, slug: str):
+                return old if slug == old.slug else None
+
+            def prev_next(self, node):
+                return None, None
+
+        edges = [edge for edge in build_graph_edges(Pages()) if edge.kind == EdgeKind.SUPERSEDES]
+        assert [(edge.source, edge.target) for edge in edges] == [(guide.node_id, old.node_id)]
+
     def test_external_graph_nodes_include_edition_lifecycle_status(self) -> None:
         records = graph_node_records(
             [
@@ -231,6 +257,49 @@ class TestAstLinkExtraction:
         assert ("api_example", "example:create-user", "create-user") in graph_nodes
         assert ("api_auth", "auth:oauth2", "oauth2") in graph_nodes
         assert ("api_environment", "environment:prod", "prod") in graph_nodes
+
+    def test_cross_edition_source_ids_do_not_expand_allowed_targets(self) -> None:
+        page = _node(slug="docs/page", url="/docs/page/")
+        source_only = "chirp:old:docs/source"
+        target_only = "chirp:old:docs/target"
+
+        def edge(source: str, target: str):
+            return {
+                "kind": "links_to",
+                "source": source,
+                "target": target,
+                "mount": "chirp",
+                "edition": "latest",
+            }
+
+        class Catalog:
+            active_channel = "latest"
+            nodes = (page,)
+
+            def backlinks_for(self, _node):
+                return []
+
+            def namespaces(self):
+                return []
+
+            def public_cross_edition_source_ids(self):
+                return {source_only}
+
+            def public_cross_edition_node_ids(self):
+                return {target_only}
+
+            def graph_edges(self):
+                return [
+                    edge(source_only, page.node_id),
+                    edge(page.node_id, source_only),
+                    edge(page.node_id, target_only),
+                    edge(target_only, page.node_id),
+                ]
+
+        assert catalog_graph(Catalog())["edges"] == [
+            edge(source_only, page.node_id),
+            edge(page.node_id, target_only),
+        ]
 
     def test_graph_nodes_include_release_targets(self) -> None:
         node = replace(
@@ -340,3 +409,27 @@ class TestQueryFilters:
         shared_only = query_catalog(registry, heading="two", mount="shared")
         assert len(shared_only) == 1
         assert shared_only[0]["mount"] == "shared"
+
+
+def test_graph_emits_link_targets_in_stable_url_order(monkeypatch) -> None:
+    from furatena.catalog import graph
+
+    page = _node(slug="page", url="/page/")
+    first = _node(slug="a", url="/a/")
+    last = _node(slug="z", url="/z/")
+
+    class Pages:
+        nodes = (page, last, first)
+
+        def get_by_slug(self, slug):
+            return None
+
+        def prev_next(self, node):
+            return None, None
+
+    def reverse_links(node, catalog):
+        return [last.url, first.url] if node is page else []
+
+    monkeypatch.setattr(graph, "extract_page_links", reverse_links)
+    links = [edge.target for edge in build_graph_edges(Pages()) if edge.kind == EdgeKind.LINK]
+    assert links == [first.node_id, last.node_id]

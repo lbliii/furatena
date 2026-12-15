@@ -80,7 +80,7 @@ def test_check_rejects_symlinks_even_when_manifest_files_are_regular(tmp_path: P
 
 def test_preview_covers_full_matrix_and_detects_generated_drift(tmp_path: Path) -> None:
     target = tmp_path / "matrix-layout"
-    output = tmp_path / "preview"
+    output = target / ".fura-preview"
     init_theme_pack(target, kind="layout", identity="matrix-layout")
 
     generated = generate_reference_preview(target, output)
@@ -117,14 +117,20 @@ def test_preview_covers_full_matrix_and_detects_generated_drift(tmp_path: Path) 
 
 def test_conformance_report_is_deterministic_and_cross_surface_complete(tmp_path: Path) -> None:
     target = tmp_path / "conformant-layout"
-    output = tmp_path / "conformance"
+    output = target / ".fura-conformance"
     init_theme_pack(target, kind="layout", identity="conformant-layout")
 
     generated = run_presentation_conformance(target, output)
+    preview = target / ".fura-preview"
+    assert generate_reference_preview(target, preview).ok
     current = run_presentation_conformance(target, output, check=True)
 
     assert generated.ok and current.ok
     assert all(generated.report["checks"].values())
+    assert generated.report["pack"] == current.report["pack"]
+    with (target / "styles.css").open("a", encoding="utf-8") as source:
+        source.write("\nbody { color: rebeccapurple; }\n")
+    assert run_presentation_conformance(target, output, check=True).drift == ("conformance.json",)
     assert set(generated.report["checks"]) == {
         "accessibility_semantics",
         "agent_outputs_presentation_independent",

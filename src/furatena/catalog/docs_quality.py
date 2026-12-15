@@ -131,6 +131,24 @@ def _broken_link_findings(catalog: Any) -> list[DocsQualityFinding]:
     return findings
 
 
+def _public_navigation(docs_app: Any, public: list[Any]) -> set[str]:
+    """Count the homepage Explore menu for marketing pages only.
+
+    Reader guides still require catalog navigation. A marketing link must
+    resolve to a readable page on the same mount as the public homepage.
+    """
+    urls = _nav_urls(docs_app.catalog.nav_tree())
+    home = next((node for node in public if node.url == "/" and node.layout == "home"), None)
+    if home is not None and (explore := docs_app.config.site.home.explore):
+        targets = {link.href for link in explore.links}
+        urls.update(
+            node.url
+            for node in public
+            if node.mount == home.mount and node.layout == "marketing_page" and node.url in targets
+        )
+    return urls
+
+
 def _navigation_findings(docs_app: Any) -> list[DocsQualityFinding]:
     catalog = docs_app.catalog
     public = accessible_nodes(
@@ -138,7 +156,7 @@ def _navigation_findings(docs_app: Any) -> list[DocsQualityFinding]:
         catalog.nodes,
         permission=AccessPermission.READ,
     )
-    nav_urls = _nav_urls(catalog.nav_tree())
+    nav_urls = _public_navigation(docs_app, public)
     default_mount = str(getattr(catalog.default_mount, "id", ""))
     return [
         DocsQualityFinding(
@@ -162,7 +180,7 @@ def _orphan_findings(docs_app: Any) -> list[DocsQualityFinding]:
         catalog.nodes,
         permission=AccessPermission.READ,
     )
-    nav_urls = _nav_urls(catalog.nav_tree())
+    nav_urls = _public_navigation(docs_app, public)
     backlinks = build_federated_backlinks(list(public), catalog=catalog)
     return [
         DocsQualityFinding(

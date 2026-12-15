@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import html
 import re
-from dataclasses import asdict, is_dataclass
+from collections import defaultdict, deque
+from dataclasses import asdict, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from patitas import extract_text
 from patitas.nodes import Directive, Document, FencedCode, Heading, Link, Node, Text
+from patitas.utils.text import slugify
 from patitas.visitor import BaseVisitor
 
 from furatena.catalog.models import (
@@ -19,6 +22,8 @@ from furatena.catalog.models import (
 )
 
 if TYPE_CHECKING:
+    from patitas.renderers.html import HeadingInfo
+
     from furatena.catalog.models import DocNode
     from furatena.catalog.rewrites import RewriteTable
 
@@ -29,6 +34,17 @@ _WHITESPACE_RE = re.compile(r"[\s_]+")
 def slugify_heading(text: str) -> str:
     slug = _SLUGIFY_RE.sub("", text.lower())
     return _WHITESPACE_RE.sub("-", slug).strip("-")
+
+
+def reserve_anchor(base: str, used: set[str]) -> str:
+    """Allocate a page-local fragment, respecting IDs already reserved on this page."""
+    anchor = base
+    suffix = 1
+    while anchor in used:
+        anchor = f"{base}-{suffix}"
+        suffix += 1
+    used.add(anchor)
+    return anchor
 
 
 def _node_line(node: Node) -> int | None:
@@ -64,26 +80,38 @@ def _directive_options(node: Directive) -> dict[str, Any]:
     return {}
 
 
-class _ContentIRVisitor(BaseVisitor[None]):
+class MarkdownHeadings(BaseVisitor[None]):
+    """Index headings in render order, including nested and repeated headings."""
+
+    def __init__(self) -> None:
+        self.by_node: dict[int, ContentHeading] = {}
+        self._seen: set[str] = set()
+        self._next: dict[str, int] = {}
+
+    def visit_heading(self, node: Heading) -> None:
+        # Match Patitas HtmlRenderer, including collisions with explicit IDs.
+        text = extract_text(node)
+        base = node.explicit_id or slugify(text)
+        anchor = base
+        count = self._next.get(base, 1)
+        while anchor in self._seen:
+            anchor = f"{base}-{count}"
+            count += 1
+        self._next[base] = count
+        self._seen.add(anchor)
+        self.by_node[id(node)] = ContentHeading(
+            level=int(node.level), text=text, anchor=anchor, line=_node_line(node)
+        )
+
+
+class _ContentIRVisitor(MarkdownHeadings):
     """Collect headings, links, and directives via Patitas visitor dispatch."""
 
     def __init__(self) -> None:
-        self.headings: list[ContentHeading] = []
+        super().__init__()
         self.links: list[ContentLink] = []
         self.directives: list[ContentDirective] = []
         self.features: set[str] = set()
-
-    def visit_heading(self, node: Heading) -> None:
-        text = _inline_text(node)
-        anchor = node.explicit_id or slugify_heading(text)
-        self.headings.append(
-            ContentHeading(
-                level=int(node.level),
-                text=text,
-                anchor=anchor,
-                line=_node_line(node),
-            )
-        )
 
     def visit_link(self, node: Link) -> None:
         self.links.append(
@@ -115,11 +143,32 @@ def extract_content_ir(document: Document) -> ContentIR:
     visitor = _ContentIRVisitor()
     visitor.visit(document)
     return ContentIR(
-        headings=tuple(visitor.headings),
+        headings=tuple(visitor.by_node.values()),
         links=tuple(visitor.links),
         directives=tuple(visitor.directives),
         features=frozenset(visitor.features),
     )
+
+
+def with_rendered_headings(content: ContentIR, rendered: list[HeadingInfo]) -> ContentIR:
+    """Keep source locations while taking final IDs from Patitas' render pass."""
+    # Containers can consume or reorder headings. Match by occurrence so a
+    # missing heading cannot shift every subsequent source location.
+    lines: dict[tuple[int, str], deque[int | None]] = defaultdict(deque)
+    for item in content.headings:
+        lines[item.level, item.text].append(item.line)
+    headings = []
+    for heading in rendered:
+        matches = lines[heading.level, heading.text]
+        headings.append(
+            ContentHeading(
+                level=heading.level,
+                text=heading.text,
+                anchor=heading.slug,
+                line=matches.popleft() if matches else None,
+            )
+        )
+    return replace(content, headings=tuple(headings))
 
 
 def content_ir_to_toc(content_ir: ContentIR) -> tuple[TocEntry, ...]:
@@ -127,6 +176,7 @@ def content_ir_to_toc(content_ir: ContentIR) -> tuple[TocEntry, ...]:
     return tuple(
         TocEntry(anchor=heading.anchor, text=heading.text, depth=heading.level)
         for heading in content_ir.headings
+        if heading.anchor
     )
 
 
@@ -180,18 +230,18 @@ def content_ir_record(
 
 
 def collect_content_ir_urls(
-    content_ir: ContentIR, rewrite_table: RewriteTable | None = None
+    content_ir: ContentIR, rewrite_table: RewriteTable | None = None, *, source_url: str = ""
 ) -> set[str]:
     """Collect internal page URLs from markdown links and directive options."""
-    from furatena.catalog.graph import normalize_internal_url
+    from furatena.catalog.graph import normalize_internal_url, resolve_page_href
 
     urls: set[str] = set()
     for link in content_ir.links:
-        normalized = normalize_internal_url(link.href, rewrite_table)
+        normalized = normalize_internal_url(resolve_page_href(link.href, source_url), rewrite_table)
         if normalized is not None:
             urls.add(normalized)
     for directive in content_ir.directives:
-        urls.update(_directive_option_urls(directive, rewrite_table))
+        urls.update(_directive_option_urls(directive, rewrite_table, source_url))
     return urls
 
 
@@ -199,24 +249,21 @@ _LINK_OPTION_KEYS = frozenset({"link", "href", "url", "target", "to"})
 
 
 def _directive_option_urls(
-    directive: ContentDirective, rewrite_table: RewriteTable | None
+    directive: ContentDirective, rewrite_table: RewriteTable | None, source_url: str
 ) -> set[str]:
-    from furatena.catalog.graph import normalize_internal_url
+    from furatena.catalog.graph import normalize_internal_url, resolve_page_href
 
     urls: set[str] = set()
     options = directive.options or {}
-    if directive.name == "card":
-        link = options.get("link")
-        if link:
-            normalized = normalize_internal_url(str(link), rewrite_table)
-            if normalized is not None:
-                urls.add(normalized)
     for key, value in options.items():
         if key not in _LINK_OPTION_KEYS:
             continue
         if not value:
             continue
-        normalized = normalize_internal_url(str(value), rewrite_table)
+        href = str(value)
+        if directive.name == "card" and key == "link":
+            href = resolve_page_href(href, source_url)
+        normalized = normalize_internal_url(href, rewrite_table)
         if normalized is not None:
             urls.add(normalized)
     return urls
@@ -225,6 +272,8 @@ def _directive_option_urls(
 def collect_node_link_urls(
     node,
     catalog=None,
+    *,
+    generated: bool = True,
 ) -> set[str]:
     """Collect internal URLs for a page from Content IR and catalog-aware directives."""
 
@@ -235,29 +284,20 @@ def collect_node_link_urls(
 
         _document, content_ir = DocsRenderer().parse(node.body_md)
     if content_ir is not None:
-        urls.update(collect_content_ir_urls(content_ir, getattr(catalog, "rewrite_table", None)))
-        if catalog is not None:
+        urls.update(
+            collect_content_ir_urls(
+                content_ir, getattr(catalog, "rewrite_table", None), source_url=node.url
+            )
+        )
+        if generated and catalog is not None:
             for directive in content_ir.directives:
                 if directive.name == "child-cards":
-                    urls.update(_child_card_urls(node, catalog))
+                    from furatena.catalog.context import catalog_children
+
+                    include = (directive.options or {}).get("include", "all")
+                    urls.update(child.url for child in catalog_children(node, catalog, include))
                 elif directive.name == "related":
                     urls.update(_related_directive_urls(node, catalog))
-    return urls
-
-
-def _child_card_urls(node: DocNode, catalog) -> set[str]:
-    urls: set[str] = set()
-    prefix = node.slug.rstrip("/") + "/"
-    parent_depth = node.slug.count("/")
-    nodes = catalog.nodes if hasattr(catalog, "nodes") else ()
-    for child in nodes:
-        if child.mount != node.mount or child.edition != node.edition:
-            continue
-        if not child.slug.startswith(prefix):
-            continue
-        if child.slug.count("/") != parent_depth + 1:
-            continue
-        urls.add(child.url)
     return urls
 
 

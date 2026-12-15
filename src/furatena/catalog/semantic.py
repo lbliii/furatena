@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, Protocol
 
 from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
@@ -10,12 +12,15 @@ from furatena.catalog.chunks import chunk_node
 from furatena.catalog.edition_lifecycle import lifecycle_rank_multiplier, lifecycle_statuses
 from furatena.catalog.embedding_providers import EmbeddingSearchIndex
 from furatena.catalog.embeddings import SemanticHit
-from furatena.catalog.export import provenance_record
+from furatena.catalog.export import _provenance_record
 from furatena.catalog.search import search_nodes
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from patitas.nodes import Document
 
+    from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.models import DocNode
     from furatena.catalog.registry import CatalogRegistry
 
@@ -35,6 +40,13 @@ class HybridHit:
     keyword_score: float
     semantic_score: float
     chunk_id: str | None = None
+    anchor: str = ""
+    heading: str = ""
+
+    @property
+    def url(self) -> str:
+        """Keep the same section target in scoped and semantic search."""
+        return f"{self.node.url}#{self.anchor}" if self.anchor else self.node.url
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +106,72 @@ def _node_matches_filters(
     if url_prefix is not None and not node.url.startswith(url_prefix):
         return False
     return not (lang is not None and getattr(node, "lang", "en") != lang)
+
+
+_HOW_TO = re.compile(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+", re.I)
+_FILLER = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "as",
+        "at",
+        "by",
+        "for",
+        "from",
+        "in",
+        "into",
+        "of",
+        "on",
+        "or",
+        "the",
+        "to",
+        "with",
+        "my",
+        "our",
+        "your",
+    ]
+)
+
+
+def _task_terms(task: str) -> tuple[str, ...]:
+    """Identify topic words in explicit English how-to requests only."""
+    words = re.findall(r"\w+", task.lower())
+    # Skip the leading action verb. Asking to configure X is about X.
+    return tuple(dict.fromkeys(word for word in words[1:] if len(word) > 1 and word not in _FILLER))
+
+
+def _supports_task(hit: HybridHit, terms: tuple[str, ...]) -> bool:
+    node = hit.node
+    evidence = " ".join(
+        (node.title, node.description, hit.snippet, node.body_text or node.body_md, *node.tags)
+    ).lower()
+    # Count a topic only once. Repeated boilerplate and partial identifiers
+    # must not compensate for missing parts of the requested feature.
+    words = set(re.findall(r"\w+", evidence))
+    matches = [term in words for term in terms]
+    # Require neighboring topic terms as well as overall coverage. Matching
+    # only the first and last words of a three-word topic is weak evidence.
+    return sum(matches) * 3 >= len(terms) * 2 and any(a and b for a, b in pairwise(matches))
+
+
+def _rank_guarded(hits: Iterable[HybridHit], query: str = "") -> list[HybridHit]:
+    if query:
+        task = _HOW_TO.sub("", query.strip())
+        terms = _task_terms(task) if task != query.strip() else ()
+        if len(terms) >= 3:
+            hits = [hit for hit in hits if _supports_task(hit, terms)]
+    return sorted(
+        hits,
+        key=lambda hit: (
+            -int(hit.keyword_score > 0),
+            -hit.keyword_score,
+            -hit.semantic_score if hit.keyword_score == 0 else 0.0,
+            hit.node.weight,
+            hit.node.title.lower(),
+            hit.node.node_id,
+        ),
+    )
 
 
 def hybrid_search(
@@ -164,9 +242,13 @@ def hybrid_search(
         ]
 
     remote_mount_ids = getattr(catalog, "_remote_mount_ids", lambda: set())()
+    # Do not count a conversational prefix ("do" in "docs", for instance)
+    # as evidence for any page. Preserve the original query for embeddings.
+    task = _HOW_TO.sub("", query.strip()) if ranking == "keyword_guarded" else query
     keyword_hits = search_nodes(
         nodes,
-        query,
+        task or query,
+        profiles=getattr(catalog, "profiles", None),
         limit=limit * 2,
         documents=documents,
         status_for=node_status,
@@ -185,6 +267,8 @@ def hybrid_search(
             score=float(hit.score),
             snippet=hit.snippet,
             keyword_score=hit.score,
+            anchor=hit.anchor,
+            heading=hit.heading,
             semantic_score=0.0,
         )
 
@@ -241,8 +325,12 @@ def hybrid_search(
                 score=existing.keyword_score + sem_score,
                 snippet=existing.snippet or sem_hit.chunk.text[:240],
                 keyword_score=existing.keyword_score,
+                anchor=existing.anchor,
+                heading=existing.heading,
                 semantic_score=sem_score,
-                chunk_id=sem_hit.chunk.chunk_id,
+                chunk_id=sem_hit.chunk.chunk_id
+                if not existing.anchor or sem_hit.chunk.url.endswith("#" + existing.anchor)
+                else None,
             )
         else:
             combined[node.node_id] = HybridHit(
@@ -255,17 +343,11 @@ def hybrid_search(
             )
 
     if ranking == "keyword_guarded":
-        hits = sorted(
-            combined.values(),
-            key=lambda hit: (
-                -int(hit.keyword_score > 0),
-                -hit.keyword_score,
-                -hit.semantic_score if hit.keyword_score == 0 else 0.0,
-                hit.node.weight,
-                hit.node.title.lower(),
-                hit.node.node_id,
-            ),
-        )
+        terms = _task_terms(task) if task != query.strip() else ()
+        if len(terms) >= 3:
+            combined = {key: hit for key, hit in combined.items() if _supports_task(hit, terms)}
+            semantic_hits = tuple(hit for hit in semantic_hits if hit.chunk.node_id in combined)
+        hits = _rank_guarded(combined.values())
     else:
         hits = sorted(
             combined.values(),
@@ -415,13 +497,47 @@ def semantic_search_json(
         include_preview=include_preview,
         include_eol=include_eol,
     )
+    return _search_response(
+        catalog,
+        result,
+        query,
+        base_url=base_url,
+        mount=mount,
+        edition=edition,
+        tag=tag,
+        url_prefix=url_prefix,
+        include_private=include_private,
+        status=status,
+        include_preview=include_preview,
+        include_eol=include_eol,
+    )
+
+
+def _search_response(
+    catalog: CatalogRegistry,
+    result: HybridSearchResult,
+    query: str,
+    *,
+    base_url: str,
+    mount: str | None,
+    edition: str | None,
+    tag: str | None,
+    url_prefix: str | None,
+    include_private: bool,
+    status: str | None,
+    include_preview: bool,
+    include_eol: bool,
+    scoped: ScopedResult | None = None,
+) -> dict[str, Any]:
     hits = result.hits
     return {
         "schema_version": 1,
         "query": query,
         "mode": "hybrid",
         "ranking": result.ranking,
+        **({"coverage": scoped.coverage()} if scoped else {}),
         "filters": {
+            **({"scope": scoped.scope} if scoped else {}),
             "mount": mount,
             "edition": edition,
             "tag": tag,
@@ -435,7 +551,7 @@ def semantic_search_json(
         "results": [
             {
                 "node_id": hit.node.node_id,
-                "url": _absolute_url(base_url, hit.node.url),
+                "url": _absolute_url(base_url, hit.url),
                 "title": hit.node.title,
                 "snippet": hit.snippet,
                 "score": hit.score,
@@ -445,12 +561,19 @@ def semantic_search_json(
                 "mount": hit.node.mount,
                 "edition": hit.node.edition,
                 "edition_status": (
-                    catalog.edition_status_for(hit.node.mount, hit.node.edition)
+                    scoped.status_for(catalog, hit.node)
+                    if scoped
+                    else catalog.edition_status_for(hit.node.mount, hit.node.edition)
                     if hasattr(catalog, "edition_status_for")
                     else ("current" if hit.node.edition == "latest" else "legacy")
                 ),
                 "tags": sorted(hit.node.tags),
-                "provenance": provenance_record(catalog, hit.node),
+                "provenance": _provenance_record(
+                    catalog,
+                    hit.node,
+                    source_kind=hit.node.meta.get("source", "markdown"),
+                    edition_status=scoped.status_for(catalog, hit.node) if scoped else None,
+                ),
             }
             for hit in hits
         ],

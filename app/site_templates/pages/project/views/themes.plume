@@ -1,0 +1,69 @@
+@plume 1
+title = "Official Marketing Page"
+
+@data
+[types.Node]
+url = "str"
+title = "str"
+description = "str?"
+
+[node]
+type = "Node"
+input = true
+
+@layout
+{% block app_content %}
+<article class="gilded">
+<div class="wrap showcase">
+  <header>
+    <div>
+      <div class="label">{{ gilt_icon("spark") }} Theme showcase</div>
+      <h1>One reader. <em>Four identities.</em></h1>
+    </div>
+    <p>{{ node.description }}</p>
+  </header>
+  <div class="specimens">
+    <article>
+      <a class="theme-preview" href="https://lbliii.github.io/rosettes/" hx-boost="false" aria-label="Visit Rosettes">
+        <img src="/docs-presentation/showcase/branding/theme-rosettes.jpg" alt="An intricate vermilion rosette beside a high-contrast serif wordmark." width="1280" height="776">
+      </a>
+      <div class="caption">
+        <div><small>01 / Printed color plates</small><h2><a href="https://lbliii.github.io/rosettes/" hx-boost="false">Rosettes</a> <em>Engraving</em></h2></div>
+        <a class="recipe" href="#engraving" hx-boost="false">How it works</a>
+      </div>
+    </article>
+    <article>
+      <a class="theme-preview" href="https://lbliii.github.io/milo-cli/" hx-boost="false" aria-label="Visit Milo">
+        <img src="/docs-presentation/showcase/branding/theme-milo-cli.jpg" alt="A red and black spy poster with a punched tape leading out of the frame." width="1280" height="776">
+      </a>
+      <div class="caption">
+        <div><small>02 / A working console</small><h2><a href="https://lbliii.github.io/milo-cli/" hx-boost="false">Milo</a> <em>Cipher</em></h2></div>
+        <a class="recipe" href="#cipher" hx-boost="false">How it works</a>
+      </div>
+    </article>
+    <article>
+      <a class="theme-preview" href="https://lbliii.github.io/kida/" hx-boost="false" aria-label="Visit Kida">
+        <img src="/docs-presentation/showcase/branding/theme-kida.jpg" alt="An exploded drawing of a template component with a lime insert." width="1280" height="776">
+      </a>
+      <div class="caption">
+        <div><small>03 / Exploded diagrams</small><h2><a href="https://lbliii.github.io/kida/" hx-boost="false">Kida</a> <em>Assembly</em></h2></div>
+        <a class="recipe" href="#assembly" hx-boost="false">How it works</a>
+      </div>
+    </article>
+    <article>
+      <a class="theme-preview" href="https://lbliii.github.io/patitas/" hx-boost="false" aria-label="Visit Patitas">
+        <img src="/docs-presentation/showcase/branding/theme-patitas.jpg" alt="A folded paper sculpture on a blue and silver field." width="1280" height="776">
+      </a>
+      <div class="caption">
+        <div><small>04 / A book in three forms</small><h2><a href="https://lbliii.github.io/patitas/" hx-boost="false">Patitas</a> <em>Folio</em></h2></div>
+        <a class="recipe" href="#folio" hx-boost="false">How it works</a>
+      </div>
+    </article>
+  </div>
+  <div class="construction">
+    <h2>Inside the themes</h2>
+    <div class="docs-content">{{ node | doc_body | boost_doc_links }}</div>
+  </div>
+</div>
+</article>
+{% end %}

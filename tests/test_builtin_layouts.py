@@ -17,6 +17,7 @@ from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
 from furatena.catalog.presentation_pack import discover_presentation_packs
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
+from furatena.catalog.theme_init import init_theme_pack
 from furatena.catalog.theme_lint import check_theme_assets
 from furatena.catalog.view_kinds import VIEW_KINDS
 from furatena.catalog.view_lint import check_view_templates
@@ -150,6 +151,17 @@ def test_site_without_templates_renders_every_layout_surface(tmp_path: Path) -> 
     assert "chirp-theme-docs-layout" in docs_responses[1].text
     assert '<form action="/search" method="get"' in vanilla_responses[1].text
     assert all("/docs-static/" not in response.text for response in vanilla_responses)
+    assert all('data-chirp="htmx"' not in response.text for response in vanilla_responses)
+    for page in (vanilla_responses[1], vanilla_fragment):
+        assert page.text.count("<h1") == 1
+        assert '<h1 id="document">Document</h1>' in page.text
+        assert 'href="#details"' in page.text
+    assert 'href="/api/"' in vanilla_responses[1].text.split("</aside>")[0]
+    for pages in (docs_responses, vanilla_responses):
+        assert pages[6].text.count("<h1") == 1
+        assert '<h1 id="page">Page</h1>' in pages[6].text
+    assert vanilla_responses[8].text.count('role="search"') == 1
+    assert 'href="/api/"' in vanilla_responses[8].text.split("</aside>")[0]
     assert docs_fragment.status == 200 and "chirp-theme-docs-layout" in docs_fragment.text
     assert "<html" not in docs_fragment.text
     assert vanilla_fragment.status == 200 and "<article" in vanilla_fragment.text
@@ -158,7 +170,7 @@ def test_site_without_templates_renders_every_layout_surface(tmp_path: Path) -> 
     assert docs_app.theme.presentation.layout.id == "docs"
 
 
-@pytest.mark.parametrize("skin", ["", "lagoon"])
+@pytest.mark.parametrize("skin", ["", "vanilla"])
 def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
     tmp_path: Path, skin: str
 ) -> None:
@@ -176,8 +188,7 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
         "mounts: mounts.yaml\n"
         "views: {home: views/home.html, marketing_page: views/marketing_page.html}\n"
         "site:\n  home:\n    cta_primary: {label: Start the tour, href: /platform/}\n"
-        "presentation:\n  layout: docs\n"
-        + ("  skin: lagoon\n  trusted_capabilities: [scripts]\n" if skin else ""),
+        "presentation:\n  layout: docs\n" + ("  skin: vanilla\n" if skin else ""),
         encoding="utf-8",
     )
     write_mounts_yaml(app_root / "mounts.yaml", content)
@@ -202,7 +213,9 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
             assert page.text.count("window.addEventListener('beforeprint'") == 1
             assert "function preparePrintPublication()" in page.text
             styles = re.findall(r'<link\b(?=[^>]*rel="stylesheet")[^>]*href="(/[^"]+)"', page.text)
-            assert ("/docs-theme/local/styles.css" in styles) == bool(skin)
+            assert any(
+                href.partition("?")[0] == "/docs-theme/local/styles.css" for href in styles
+            ) == bool(skin)
             css = []
             for href in styles:
                 response = await client.get(href)
@@ -234,6 +247,23 @@ def test_both_layouts_pass_existing_typed_view_contract(tmp_path: Path) -> None:
             catalog=docs.catalog,
         )
         assert not errors, f"{identity}:\n" + "\n".join(errors)
+
+
+def test_view_contract_requires_a_renderable_root_in_the_layout_chain(tmp_path: Path) -> None:
+    root, config = _write_site(tmp_path)
+    view = root / "templates" / "views" / "doc.html"
+    view.parent.mkdir(parents=True)
+    for source, missing in (
+        ('{% extends "layouts/docs_catalog.html" %}{% block catalog_article %}Doc{% end %}', False),
+        ("{% block catalog_article %}Doc{% end %}", True),
+    ):
+        view.write_text(source, encoding="utf-8")
+        docs = _app(config, tmp_path)
+        errors, _ = check_view_templates(config, docs.theme, repo_root=tmp_path)
+        assert (
+            any("views/doc.html: missing required blocks: page_root" in e for e in errors)
+            == missing
+        )
 
 
 def test_vanilla_passes_theme_asset_lint_without_a_skin(tmp_path: Path) -> None:
@@ -315,9 +345,13 @@ def test_visibility_agent_static_and_pdf_outputs_are_layout_independent(
     assert (docs_static / "catalog.json").read_bytes() == (
         vanilla_static / "catalog.json"
     ).read_bytes()
-    assert "/docs-static/" not in (vanilla_static / "doc" / "index.html").read_text(
-        encoding="utf-8"
-    )
+    article = (vanilla_static / "doc" / "index.html").read_text(encoding="utf-8")
+    assert "/docs-static/" not in article
+    assert 'data-chirp="htmx"' not in article
+    assert 'role="search"' not in article
+    assert article.count("<h1") == 1
+    assert 'href="#details"' in article
+    assert 'href="/api/"' in article.split("</aside>")[0]
 
     docs_pdf = export_pdfs(
         docs_app.catalog,
@@ -336,15 +370,60 @@ def test_visibility_agent_static_and_pdf_outputs_are_layout_independent(
     assert docs_pdf.page_count == vanilla_pdf.page_count
 
 
-def test_bare_documentation_scripts_are_served_and_exported(tmp_path: Path) -> None:
+@pytest.mark.parametrize("layout, skin", [("docs", None), ("docs", "linen"), ("vanilla", None)])
+def test_reader_is_independent_of_installed_skins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str, skin: str | None
+) -> None:
+    from furatena.catalog import theme_pack
+    from furatena.catalog.directives.manifest import validate_directive_manifest
+    from furatena.catalog.paths import BROWSER_ASSETS
+
+    class UnavailableSkin:
+        name = "unrelated"
+        value = "unavailable:PACK"
+
+        def load(self):
+            pytest.fail("An unselected skin was loaded")
+
+    monkeypatch.setattr(theme_pack, "_theme_entry_points", lambda: (UnavailableSkin(),))
     app_root, config = _write_site(tmp_path)
-    docs = _app(replace(config, presentation=PresentationConfig(layout="docs")), app_root)
+    if skin:
+        init_theme_pack(app_root / "presentation" / skin)
+    config = replace(
+        config,
+        presentation=PresentationConfig(
+            layout=layout,
+            skin=skin,
+            trusted_capabilities=frozenset({"scripts"}) if skin else frozenset(),
+        ),
+    )
+    assert check_theme_assets(config)[0] == []
+    assert validate_directive_manifest() == ([], [])
+    docs = _app(config, app_root)
+    prefix = "/docs-theme/local/js/"
+    files = {url: file for url, file in docs.asset_release.files.items() if url.startswith(prefix)}
+    assert files[prefix + "fura-static-search.js"] == BROWSER_ASSETS / "js/fura-static-search.js"
+    assert all(file.parent == BROWSER_ASSETS / "js" for file in files.values())
+    if layout == "docs":
+        assert prefix + "catalog-explorer.js" in files
+    else:
+        assert len(files) == 1
 
     async def fetch_scripts():
         async with TestClient(docs.create_app()) as client:
             page = await client.get("/doc/")
+            if layout == "docs":
+                assert page.text.count("data-reader-bar") == 1
+                assert "data-reader-focus" in page.text
+                assert 'class="docs-field-guide"' in page.text
+                fragment = await client.get("/doc/", headers={"HX-Request": "true"})
+                assert "data-reader-guide" in fragment.text
+                assert "data-reader-bar" in (await client.get("/search")).text
             urls = re.findall(r'<script src="(/docs-theme/local/js/[^"]+)"', page.text)
-            assert len(set(urls)) >= 6
+            if layout == "docs":
+                assert len(set(urls)) >= 6
+            else:
+                assert not urls
             return {url: await client.get(url) for url in urls}
 
     scripts = asyncio.run(fetch_scripts())
@@ -352,23 +431,52 @@ def test_bare_documentation_scripts_are_served_and_exported(tmp_path: Path) -> N
         assert response.status == 200, url
     out = tmp_path / "script-export"
     export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
+    assert {path.name for path in (out / prefix.strip("/")).glob("*.js")} == {
+        path.name for path in files.values()
+    }
     for url, response in scripts.items():
-        assert (out / url.lstrip("/")).read_text() == response.text
+        assert "?v=" in url
+        assert (out / url.partition("?")[0].lstrip("/")).read_text() == response.text
 
 
-def test_installed_legacy_library_supports_sparse_theme_imports_and_static_assets(
-    tmp_path: Path,
-) -> None:
-    import chirp_ui
-
-    app_root, config = _write_site(tmp_path)
-    shadow = app_root / "templates" / "components" / "doc_breadcrumbs.html"
-    shadow.parent.mkdir(parents=True)
-    shadow.write_text(
-        '{% from "chirpui/badge.html" import badge %}'
-        '{% def breadcrumbs(items) %}<nav aria-label="Legacy">{{ badge("Legacy site") }}</nav>{% end %}',
-        encoding="utf-8",
+def test_script_override_replaces_only_the_selected_file(tmp_path: Path) -> None:
+    root, config = _write_site(tmp_path)
+    scripts = root / "custom"
+    scripts.mkdir()
+    custom = scripts / "fura-nav.js"
+    custom.write_text("window.customNavigation = true;")
+    config = replace(
+        config,
+        presentation=PresentationConfig(layout="docs"),
+        theme=replace(config.theme, overrides=replace(config.theme.overrides, js="custom")),
     )
+    docs = _app(config, root)
+    prefix = "/docs-theme/local/js/"
+    assert docs.asset_release.files[prefix + custom.name] == custom
+
+    async def fetch():
+        async with TestClient(docs.create_app()) as client:
+            for name in (custom.name, "fura-utils.js"):
+                url = prefix + name
+                response = await client.get(docs.asset_release.url(url))
+                assert response.status == 200
+                assert response.text == docs.asset_release.files[url].read_text()
+
+    asyncio.run(fetch())
+    out = tmp_path / "public"
+    export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
+    assert (out / prefix.strip("/") / custom.name).read_text() == custom.read_text()
+    assert (out / prefix.strip("/") / "fura-utils.js").is_file()
+
+
+def test_ambient_ui_package_cannot_change_live_or_exported_site(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An unrelated installation must never add loaders, assets or scripts.
+    (tmp_path / "chirp_ui.py").write_text("raise AssertionError('unexpected import')")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    app_root, config = _write_site(tmp_path)
     docs = _app(config, app_root)
 
     async def read_site():
@@ -376,16 +484,12 @@ def test_installed_legacy_library_supports_sparse_theme_imports_and_static_asset
             return await client.get("/doc/"), await client.get("/static/chirpui.css")
 
     page, sheet = asyncio.run(read_site())
-    assert docs.theme.legacy_chirp_ui
-    assert page.status == 200 and "Legacy site" in page.text
-    assert "/static/chirpui.css" in page.text and sheet.status == 200
-    out = tmp_path / "legacy-site"
+    assert page.status == 200 and sheet.status == 404
+    out = tmp_path / "site-export"
     export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
-    assert "Legacy site" in (out / "doc/index.html").read_text()
-    assert "/handbook/static/chirpui.css" in (out / "doc/index.html").read_text()
-    assert (out / "static/chirpui.css").read_bytes() == (
-        chirp_ui.static_path() / "chirpui.css"
-    ).read_bytes()
+    for html in (page.text, (out / "doc/index.html").read_text()):
+        assert "chirpui" not in html.lower()
+    assert not (out / "static/chirpui.css").exists()
 
 
 def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) -> None:
@@ -411,3 +515,251 @@ def test_packaged_shell_respects_a_sparse_navigation_override(tmp_path: Path) ->
     assert '<nav aria-label="Project"><a href="/doc/">Project guide</a></nav>' in overridden
     assert "data-fura-primary-nav" not in overridden
     assert "data-fura-notifications" in overridden
+
+
+@pytest.mark.parametrize("tagline", ["", "Tools & craft"])
+def test_docs_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagline: str) -> None:
+    app_root, _ = _write_site(tmp_path)
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as stream:
+        stream.write(
+            f"site: {{name: Field Notes, tagline: '{tagline}'}}\n"
+            "presentation: {layout: docs, skin: vanilla}\n"
+        )
+    config = load_docs_config(app_root / "docs.yaml")
+    assert config.site.mark == "F"
+    docs = _app(config, tmp_path)
+
+    def check_reader(html: str) -> None:
+        for marker in (
+            'class="docs-bar"',
+            'class="docs-guide"',
+            "data-reader-focus",
+            'id="reader-formats"',
+            'id="reader-links"',
+            'id="reader-sections"',
+            ">Field Notes</a>",
+        ):
+            assert marker in html
+        for foreign in (
+            'href="/platform/"',
+            'href="/docs/get-started/installation/"',
+            'href="/docs/concepts/"',
+            "Set up Furatena",
+            'class="gilded-header"',
+            "fonts.googleapis.com",
+            "fonts.gstatic.com",
+            "𐂛",
+        ):
+            assert foreign not in html
+
+    async def exercise() -> None:
+        client = TestClient(docs.create_app())
+        for path in ("/doc/", "/api/", "/section/"):
+            response = await client.get(path)
+            assert response.status == 200
+            check_reader(response.text)
+            policy = response.header("Content-Security-Policy")
+            assert policy
+            assert "fonts.googleapis.com" not in policy
+            assert "fonts.gstatic.com" not in policy
+        fragment = await client.get("/doc/", headers={"HX-Request": "true"})
+        check_reader(fragment.text)
+        search = await client.get("/search?q=document")
+        assert 'class="docs-bar"' in search.text
+        assert "↗" not in search.text
+        assert "Set up Furatena" not in search.text
+
+    asyncio.run(exercise())
+    output = tmp_path / "export"
+    export_static_site(docs, StaticExportOptions(output_dir=output, base_path="/notes"))
+    for route in ("doc", "api"):
+        html = (output / route / "index.html").read_text()
+        check_reader(html)
+        assert "Field guide" not in html
+        identity = (
+            html.split('class="docs-field-guide"', 1)[1]
+            .split("</button>", 1)[1]
+            .split("</div>", 1)[0]
+        )
+        assert "<strong>Field Notes</strong>" in identity
+        if tagline:
+            assert "<span>Tools &amp; craft</span>" in identity
+        else:
+            assert "<span>" not in identity
+        assert 'href="/notes/portal/"' in html
+        assert 'href="/notes/catalog.json"' in html
+
+
+def test_same_name_and_favicon_do_not_select_official_site_templates(tmp_path: Path) -> None:
+    app_root, _ = _write_site(tmp_path)
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as stream:
+        stream.write("site: {name: Furatena, mark: X}\n")
+    branding = app_root / "theme" / "assets" / "branding"
+    branding.mkdir(parents=True)
+    (branding / "favicon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    config = load_docs_config(app_root / "docs.yaml")
+
+    async def exercise() -> None:
+        client = TestClient(_app(config, tmp_path).create_app())
+        for path in ("/", "/doc/", "/search"):
+            response = await client.get(path)
+            assert response.status == 200
+            assert 'href="/platform/"' not in response.text
+            assert "Set up Furatena" not in response.text
+            assert "gilded-header" not in response.text
+
+    asyncio.run(exercise())
+
+
+def test_official_theme_showcase_links_the_sites_and_recipes() -> None:
+    docs = DocsApp.from_paths(REPO / "app" / "docs.yaml", repo_root=REPO, autodoc=False)
+
+    async def exercise() -> None:
+        client = TestClient(docs.create_app())
+        home = await client.get("/")
+        assert 'href="/themes/"' in home.text
+        assert home.text.count('class="gilded gilded-header"') == 1
+        assert home.text.count('class="valley-footer"') == 1
+        assert 'id="design"' not in home.text
+        page = await client.get("/themes/")
+        assert page.status == 200
+        for repo, name in (
+            ("rosettes", "engraving"),
+            ("milo-cli", "cipher"),
+            ("kida", "assembly"),
+            ("patitas", "folio"),
+        ):
+            assert f'href="https://lbliii.github.io/{repo}/"' in page.text
+            assert f'href="#{name}"' in page.text
+            assert f'id="{name}"' in page.text
+            assert f"github.com/lbliii/{repo}/tree/main/site/presentation/{name}" in page.text
+            image = f"/docs-presentation/showcase/branding/theme-{repo}.jpg"
+            assert image in page.text
+            assert (await client.get(image)).status == 200
+
+    asyncio.run(exercise())
+
+
+def test_docs_does_not_decorate_links_with_generated_arrows() -> None:
+    skin = Path(__file__).parents[1] / "app/theme/site"
+    assert (skin / "styles.css").exists()
+    for sheet in skin.rglob("*.css"):
+        assert not re.search(r"""content:\s*["']\s*[→↗]\s*["']""", sheet.read_text()), sheet
+
+
+@pytest.mark.parametrize("layout", ["docs", "vanilla"])
+@pytest.mark.parametrize("prefix", ["", "/notes"])
+def test_static_missing_page_uses_site_shell_and_exported_routes(
+    tmp_path: Path, layout: str, prefix: str
+) -> None:
+    _, config = _write_site(tmp_path)
+    config = replace(config, presentation=PresentationConfig(layout=layout))
+    docs = _app(config, tmp_path)
+    output = tmp_path / "output"
+    options = StaticExportOptions(output_dir=output, base_path=prefix)
+    export_static_site(docs, options)
+    missing = output / "404.html"
+    html = missing.read_text()
+    assert "Page not found" in html and config.site.name in html
+    assert 'name="robots" content="noindex' in html
+    assert f'href="{prefix}/"' in html
+    assert f'href="{prefix}/search/"' in html
+    assert not re.search(r'<link\b[^>]*rel="canonical"', html)
+    assert "Requested path:" not in html
+    assert "/errors/suggest" not in html
+    assert "404.html" in (output / "export.manifest.json").read_text()
+    assert "404.html" not in (output / "sitemap.xml").read_text()
+    missing.write_text("obsolete")
+    export_static_site(
+        docs, replace(options, incremental=True, include_search=False, include_portal=False)
+    )
+    html = missing.read_text()
+    assert "Page not found" in html
+    assert f'href="{prefix}/search/"' not in html
+    assert f'action="{prefix}/search"' not in html
+    assert f'href="{prefix}/search"' not in html
+    assert 'class="nav-search-trigger' not in html
+    assert f'href="{prefix}/portal/"' not in html
+
+
+@pytest.mark.parametrize("layout", ["vanilla", "journal"])
+def test_mixed_site_can_use_core_features_without_docs_or_a_skin(
+    tmp_path: Path, layout: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A marketing home, post and guide share one shell, with different controls."""
+    from furatena.catalog import theme_pack
+    from tests.test_presentation_pack import _manifest
+
+    monkeypatch.setattr(theme_pack, "_theme_entry_points", lambda: ())
+    root, config = _write_site(tmp_path)
+    if layout == "journal":
+        templates = root / "presentation" / layout
+        _manifest(
+            templates,
+            identity=layout,
+            kind="layout",
+            templates={spec.kind: spec.default_template for spec in VIEW_KINDS},
+        )
+        (templates / "shell.html").write_text(
+            '{% extends "layouts/fura_shell.html" %}{% block scripts %}{% end %}'
+            '{% block head %}{% include "partials/head_meta.html" %}{% end %}'
+            '{% block shell %}<main id="main">{% block page_root %}{% end %}</main>{% end %}'
+        )
+        for view in (templates / "views").glob("*.html"):
+            view.write_text(
+                '{% extends "shell.html" %}{% block page_root %}<div id="page-root">'
+                "{% block page_root_inner %}{% block page_content %}"
+                "{% if node %}{{ node.title }}{% else %}Portal{% end %}{% end %}{% end %}</div>{% end %}"
+            )
+    else:
+        templates = root / "templates"
+        (templates / "views").mkdir(parents=True)
+
+    for view, controls, runtime in (
+        ("home", "", ""),
+        ("page", "search_modal", "search"),
+        ("doc", "reader_tools", "reader"),
+    ):
+        (templates / f"views/{view}.html").write_text(
+            '{% extends "shell.html" %}{% block page_root %}<div id="page-root">'
+            "{% block page_root_inner %}{% block page_content %}"
+            "<article data-reader-article>{{ node.title }}</article>"
+            + ('{% include "partials/' + controls + '.html" %}' if controls else "")
+            + "{% end %}{% end %}</div>{% end %}{% block body_after %}"
+            + ('{% include "runtime/' + runtime + '.html" %}' if runtime else "")
+            + "{% end %}"
+        )
+    app = _app(replace(config, presentation=PresentationConfig(layout=layout)), root)
+    assert app.theme.presentation.skin is None
+    assert DOCS_PACK not in app.theme.template_roots
+    assert check_theme_assets(app.config)[0] == []
+
+    def check(home: str, post: str, guide: str, prefix: str) -> None:
+        assert "data-reader-guide" not in home + post
+        assert "docs-enhance.js" not in home + post
+        assert 'id="search-modal"' in post and "function setupSearchModal()" in post
+        assert "data-reader-guide" in guide and 'id="reader-formats"' in guide
+        assert f'href="{prefix}/docs-assets/components/reader-tools.css' in guide
+        assert guide.count(f'src="{prefix}/docs-theme/local/js/docs-enhance.js?v=') == 1
+        assert "lagoon.js" not in home + post + guide
+
+    async def fetch():
+        async with TestClient(app.create_app()) as client:
+            pages = []
+            for path in ("/", "/page/", "/doc/"):
+                response = await client.get(path)
+                assert response.status == 200
+                pages.append(response.text)
+            check(*pages, "")
+            assert (await client.get("/docs-assets/components/reader-tools.css")).status == 200
+            for url in re.findall(r'<script src="(/docs-theme/local/js/[^"]+)"', pages[-1]):
+                assert (await client.get(url)).status == 200
+            fragment = await client.get("/doc/", headers={"HX-Request": "true"})
+            assert "data-reader-guide" in fragment.text and "<script src=" not in fragment.text
+
+    asyncio.run(fetch())
+    out = tmp_path / "mixed"
+    export_static_site(app, StaticExportOptions(output_dir=out, base_path="/site"))
+    check(*((out / name / "index.html").read_text() for name in ("", "page", "doc")), "/site")
+    assert (out / "docs-assets/components/reader-tools.css").is_file()
+    assert (out / "docs-theme/local/js/catalog-explorer.js").is_file()

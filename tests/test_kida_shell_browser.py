@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -56,7 +57,9 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
             await route.abort()
             return
         path = url.path + ("?" + url.query if url.query else "")
-        response = await client.request(request.method, path, headers=await request.all_headers())
+        response = await client.request(
+            request.method, path, headers=await request.all_headers(), body=request.post_data_buffer
+        )
         await route.fulfill(
             status=response.status,
             content_type=response.content_type,
@@ -65,6 +68,101 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
         )
 
     return serve
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_htmx4
+async def test_open_reader_across_asset_releases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
+
+    def build(name: str) -> DocsApp:
+        site = tmp_path / name
+        config = _packaged_site(site)
+        brand = site / "theme/assets/branding"
+        brand.mkdir(parents=True)
+        (brand / "favicon.svg").write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg"><title>{name}</title></svg>'
+        )
+        return DocsApp.from_paths(
+            config,
+            repo_root=site,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+        )
+
+    old, new = build("one"), build("two")
+    assert old.asset_release.identity != new.asset_release.identity
+    active = _serve_docs(old)
+
+    async def serve(route: Route) -> None:
+        await active(route)
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            context = await browser.new_context()
+            await context.route("**/*", serve)
+            reader, writer, navigating = [await context.new_page() for _ in range(3)]
+            for tab in (reader, writer, navigating):
+                await tab.goto(ORIGIN + "/docs/first/")
+                await tab.evaluate("window.initialRelease = true")
+            await writer.evaluate("""() => {
+                const field = document.createElement("textarea");
+                field.id = "author-studio-source";
+                document.body.append(field);
+            }""")
+            draft = writer.locator("#author-studio-source")
+            await draft.fill("Private local changes")
+            active = _serve_docs(new)
+            marker = 'meta[name="furatena:release"]'
+            await reader.evaluate(
+                "window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))"
+            )
+            await expect(reader.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+            assert not await reader.evaluate("!!window.initialRelease")
+            await writer.evaluate("window.dispatchEvent(new Event('online'))")
+            notice = writer.locator("#fura-release-notice")
+            await expect(notice).to_be_visible()
+            await notice.get_by_role("button", name="Refresh").click()
+            await expect(draft).to_have_value("Private local changes")
+            await expect(writer.locator(marker)).to_have_attribute(
+                "content", old.asset_release.identity
+            )
+            await notice.get_by_role("button", name="Later").click()
+            await writer.locator('#page-content a[href="/docs/next/"]').first.click()
+            await expect(notice).to_be_visible()
+            await expect(writer).to_have_url(ORIGIN + "/docs/first/")
+            await expect(draft).to_have_value("Private local changes")
+            await draft.fill("")
+            await notice.get_by_role("button", name="Refresh").click()
+            await expect(writer.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+            await navigating.locator('#page-content a[href="/docs/next/"]').first.click()
+            await expect(navigating).to_have_url(ORIGIN + "/docs/next/")
+            await expect(navigating.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+            assert not await navigating.evaluate("!!window.initialRelease")
+
+            # Two servers disagree during rollout. Do not reload the reader in a loop.
+            active = _serve_docs(old)
+            await reader.evaluate("window.dispatchEvent(new Event('online'))")
+            notice = reader.locator("#fura-release-notice")
+            await expect(notice).to_be_visible()
+            await notice.get_by_role("button", name="Later").click()
+            await reader.evaluate("window.dispatchEvent(new Event('online'))")
+            await expect(notice).to_have_count(0)
+            await expect(reader.locator(marker)).to_have_attribute(
+                "content", new.asset_release.identity
+            )
+        finally:
+            await browser.close()
 
 
 @pytest.mark.browser
@@ -77,6 +175,8 @@ async def test_stable_docs_shell_keyboard_and_navigation(
     monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
     if source == "packaged":
         docs_yaml = _packaged_site(tmp_path)
+        with docs_yaml.open("a") as settings:
+            settings.write("site: {navigation: {documentation: {menu_label: Reference}}}\n")
         first, next_url, title = "/docs/first/", "/docs/next/", "Next article"
         assert not (tmp_path / "templates").exists() and not (tmp_path / "theme").exists()
     else:
@@ -100,8 +200,36 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             page = await browser.new_page()
             await page.route("**/*", serve)
             await page.goto(ORIGIN + first)
-            await page.wait_for_function("window.htmx && window.htmx.version", timeout=5000)
+            await page.wait_for_function("() => window.htmx && window.htmx.version", timeout=5000)
             assert (await page.evaluate("window.htmx.version")).startswith("4.")
+            if source == "repository":
+                quick = page.get_by_role("switch", name="Dark mode")
+                await quick.click()
+                await expect(quick).to_be_checked()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+                await quick.click()
+                await expect(quick).not_to_be_checked()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+                rail = page.locator("#docs-sidebar .fura-filter-rail").first
+                assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
+                await page.locator(".docs-search").click()
+                await expect(page.locator("#search-modal")).to_be_visible()
+                # Move focus before the browser delivers its queued dialog close event.
+                await page.evaluate("""() => {
+                    const modal = document.getElementById('search-modal');
+                    modal.addEventListener('close', () => { window.searchClosed = true; },
+                        {once: true});
+                    window.addEventListener('keydown', event => {
+                        if (event.key === 'Escape') {
+                            document.querySelector('.docs-modes button').focus();
+                        }
+                    }, {once: true});
+                }""")
+                await page.keyboard.press("Escape")
+                await page.wait_for_function("() => window.searchClosed", timeout=5000)
+                await expect(quick).to_be_focused()
+            else:
+                await expect(page.locator("[data-reader-bar]")).to_have_count(1)
             await page.evaluate("window.initialShell = document.getElementById('main')")
             link = page.locator(f'#page-content a[href="{next_url}"]').first
             # A replacement sidebar is already interactive before its deferred
@@ -133,25 +261,38 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await expect(page.locator("#main")).to_be_focused()
             assert await page.evaluate("window.appearanceDuringSwap") == "oled"
 
-            appearance = page.get_by_role("button", name="Open appearance menu").first
-            await appearance.focus()
-            await appearance.press("Enter")
-            dark = page.get_by_role("button", name="Dark", exact=True)
-            await dark.focus()
-            await dark.press("Enter")
+            if source == "repository":
+                quick = page.get_by_role("switch", name="Dark mode")
+                await expect(quick).to_be_checked()
+                await quick.press("Space")
+                await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+                await quick.press("Enter")
+            else:
+                appearance = page.get_by_role("button", name="Open appearance menu").first
+                await appearance.focus()
+                await appearance.press("Enter")
+                dark = page.get_by_role("button", name="Dark", exact=True)
+                await dark.focus()
+                await dark.press("Enter")
             await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-            assert await page.evaluate("localStorage.getItem('chirpui-theme')") == "dark"
+            assert await page.evaluate("localStorage.getItem('fura-theme')") == "dark"
             await page.reload()
             await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-            notifications = page.locator("#chirpui-toasts")
+            notifications = page.locator("#fura-toasts")
             await expect(notifications).to_have_attribute("aria-live", "polite")
             await expect(notifications).to_have_attribute("data-fura-notifications", "")
-            crumbs = page.locator(".chirpui-breadcrumbs__list").first
+            crumbs = page.locator(".fura-breadcrumbs__list").first
             await expect(crumbs).to_have_css("display", "flex")
             await expect(crumbs).to_have_css("list-style-type", "none")
+            crumb = crumbs.locator(".fura-breadcrumbs__link").first
+            await expect(crumb).to_have_css("overflow-wrap", "anywhere")
             await page.set_viewport_size({"width": 390, "height": 844})
             toggle = page.get_by_role("button", name="Toggle navigation sidebar")
             await expect(toggle).to_be_visible()
+            if source == "packaged":
+                assert await toggle.evaluate("""button =>
+                    button.getBoundingClientRect().bottom <=
+                    document.querySelector('#page-content').getBoundingClientRect().top""")
             await toggle.press("Enter")
             await expect(toggle).to_have_attribute("aria-expanded", "true")
             await expect(page.locator("#docs-sidebar")).to_be_visible()
@@ -160,23 +301,27 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             await expect(toggle).to_be_focused()
             await page.set_viewport_size({"width": 1280, "height": 900})
             assert await notifications.get_attribute("x-data") is None
+            await expect(notifications).to_have_css("position", "fixed")
             await notifications.evaluate("""stack => {
                 for (let i = 0; i < 6; i++) {
                     const note = document.createElement('div');
-                    note.className = 'chirpui-toast';
+                    note.className = 'fura-toast';
                     note.textContent = 'Update ' + i;
                     const dismiss = document.createElement('button');
                     dismiss.type = 'button';
-                    dismiss.className = 'chirpui-toast__close';
+                    dismiss.className = 'fura-toast__close';
                     dismiss.textContent = 'Dismiss';
                     note.append(dismiss);
                     stack.append(note);
                 }
             }""")
-            await expect(notifications.locator(".chirpui-toast")).to_have_count(5)
+            await expect(notifications.locator(".fura-toast")).to_have_count(5)
+            await expect(notifications.locator(".fura-toast").first).to_have_css(
+                "border-top-width", "1px"
+            )
             await expect(notifications).not_to_contain_text("Update 0")
             await notifications.get_by_role("button", name="Dismiss").first.press("Enter")
-            await expect(notifications.locator(".chirpui-toast")).to_have_count(4)
+            await expect(notifications.locator(".fura-toast")).to_have_count(4)
 
             native = await browser.new_page(java_script_enabled=False)
             await native.route("**/*", serve)
@@ -197,10 +342,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-async def test_packaged_directives_keep_layout_without_legacy_ui(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("furatena.catalog.theme.find_spec", lambda _name: None)
+async def test_packaged_directives_keep_layout_without_legacy_ui(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
     article = tmp_path / "content/docs/first.md"
     tones = {
@@ -223,6 +365,21 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
             source.write(
                 f"\n:::{{cards}}\n{options}\n:::{{card}} Card\nBody\n:::{{/card}}\n:::{{/cards}}\n"
             )
+        source.write("""
+:::{cards}
+:columns: 2
+:class: mixed
+:::{card} Guide
+:icon: book
+:badge: Core
+:description: Read the guide
+:::{/card}
+:::{card} Example
+:icon: book
+:description: Follow the example
+:::{/card}
+:::{/cards}
+""")
         for names in tones.values():
             for name in names:
                 source.write(f"\n:::{{{name}}}\nRead this {name}.\n:::\n")
@@ -244,11 +401,24 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
             grids = page.locator("#page-content .chirp-theme-directive-cards")
             await expect(grids.first).to_have_css("display", "grid")
             track_counts = "grids => grids.map(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length)"
-            assert await grids.evaluate_all(track_counts) == [1, 2, 3, 4, 5, 2]
+            assert await grids.evaluate_all(track_counts) == [1, 2, 3, 4, 5, 2, 2]
             gaps = await grids.evaluate_all(
                 "grids => grids.map(grid => parseFloat(getComputedStyle(grid).gap))"
             )
             assert 0 < gaps[0] < gaps[1] < gaps[2] and gaps[-1] == gaps[1]
+            assert await grids.last.evaluate("""grid => {
+                const [a,b] = grid.querySelectorAll('.fura-card__title');
+                const badge = getComputedStyle(grid.querySelector('.fura-badge'));
+                const desc = getComputedStyle(grid.querySelector('.fura-card__description'));
+                const title = getComputedStyle(a);
+                const header = getComputedStyle(a.closest('.fura-card__header'));
+                return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 2
+                    && header.borderBottomWidth === '0px' && header.flexWrap === 'nowrap'
+                    && header.backgroundColor === 'rgba(0, 0, 0, 0)'
+                    && parseFloat(badge.paddingLeft) > 0 && parseFloat(badge.borderTopWidth) > 0
+                    && parseFloat(desc.fontSize) < parseFloat(title.fontSize)
+                    && desc.color !== title.color && desc.marginBottom === '0px';
+            }""")
             callouts = page.locator("#page-content aside.chirp-theme-directive-admonition")
             colors = await callouts.evaluate_all("""items => items.map(item => {
                 const style = getComputedStyle(item);
@@ -261,7 +431,14 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
             assert len({color for _, color, _ in colors}) == len(tones)
             assert all(width > 0 for _, _, width in colors)
             await page.set_viewport_size({"width": 390, "height": 844})
-            assert await grids.evaluate_all(track_counts) == [1] * 6
+            browse = page.get_by_role("link", name="Browse documentation")
+            await expect(browse).to_be_visible()
+            assert await browse.evaluate("""button =>
+                button.getBoundingClientRect().bottom <=
+                document.querySelector('#page-content').getBoundingClientRect().top""")
+            await grids.last.scroll_into_view_if_needed()
+            assert await browse.evaluate("button => button.getBoundingClientRect().bottom <= 0")
+            assert await grids.evaluate_all(track_counts) == [1] * 7
         finally:
             await browser.close()
 
@@ -269,12 +446,11 @@ async def test_packaged_directives_keep_layout_without_legacy_ui(
 @pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
-async def test_shell_chrome_paints_without_chirpui_css(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None:
     """Navbar, hero, card, page fill, and list stay painted with chirpui.css absent."""
-    monkeypatch.setattr("furatena.catalog.theme.find_spec", lambda _name: None)
     config = _packaged_site(tmp_path)
+    with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as article:
+        article.write("\n:::{cards}\n:::{card} Read more\nBody\n:::{/card}\n:::{/cards}\n")
     docs = DocsApp.from_paths(
         config,
         repo_root=tmp_path,
@@ -288,14 +464,23 @@ async def test_shell_chrome_paints_without_chirpui_css(
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
+            await expect(page.locator(".docs-site")).to_have_css("display", "flex")
+            await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
+            await expect(page.get_by_role("searchbox", name="Search documentation")).to_be_visible()
+            await expect(page.locator(".fura-navbar-dropdown__trigger")).to_have_count(0)
+
+            # Exercise the full shell with a site that supplies menu definitions.
+            with config.open("a") as settings:
+                settings.write("site: {navigation: {documentation: {menu_label: Reference}}}\n")
+            configured = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+            await page.unroute("**/*")
+            await page.route("**/*", _serve_docs(configured))
+            await page.goto(ORIGIN + "/portal/")
+            await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
             html = await page.content()
-            assert 'querySelector(".chirpui-navbar-dropdown__trigger")' in html
-            navbar = page.locator(".chirpui-navbar")
-            await expect(navbar).to_have_css("display", "flex")
-            await expect(page.locator("#page-root.chirpui-page-fill")).to_have_css(
-                "display", "flex"
-            )
-            trigger = page.locator(".chirpui-navbar-dropdown__trigger").first
+            assert 'querySelector(".fura-navbar-dropdown__trigger")' in html
+            await expect(page.locator(".fura-navbar")).to_have_css("display", "flex")
+            trigger = page.locator(".fura-navbar-dropdown__trigger").first
             menu = page.locator(
                 "[data-fura-shell-mega] .chirp-theme-shell__nav-dropdown-menu"
             ).first
@@ -310,77 +495,1201 @@ async def test_shell_chrome_paints_without_chirpui_css(
             await expect(menu).to_be_visible()
             await expect(trigger).to_have_attribute("aria-haspopup", "true")
 
-            await page.goto(ORIGIN + "/portal/")
-            card = page.locator(".chirpui-card").first
+            portal_grid = page.locator("[data-reader-workspace] > div")
+            await expect(portal_grid).to_have_css("display", "grid")
+            gap = await portal_grid.evaluate("node => parseFloat(getComputedStyle(node).gap)")
+            assert gap > 0
+            await expect(portal_grid.locator("a").first).to_be_visible()
+            await page.goto(ORIGIN + "/docs/first/")
+            card = page.locator(".fura-card").first
             await expect(card).to_be_visible()
             await expect(card).to_have_css("border-top-width", "1px")
-            await expect(card.locator(".chirpui-card__header")).to_have_css("display", "flex")
+            await expect(card.locator(".fura-card__header")).to_have_css("display", "flex")
             surface = await page.evaluate("""() => {
                 const probe = document.createElement("span");
-                probe.style.background = "var(--chirpui-surface)";
+                probe.style.background = "var(--fura-surface)";
                 document.body.append(probe);
                 const value = getComputedStyle(probe).backgroundColor;
                 probe.remove();
                 return value;
             }""")
             await expect(card).to_have_css("background-color", surface)
-            portal_grid = page.locator(".chirpui-grid")
-            await expect(portal_grid).to_have_css("display", "grid")
-            gap = await portal_grid.evaluate("node => parseFloat(getComputedStyle(node).gap)")
-            assert gap > 0
+            await page.goto(ORIGIN + "/portal/")
+
+            toggle = page.locator(".chirp-theme-shell__mobile-toggle")
+            await expect(toggle).to_be_hidden()
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await toggle.click()
+            drawer = page.get_by_role("dialog", name="Site menu")
+            await expect(drawer).to_be_visible()
+            await expect(drawer).to_have_css("position", "absolute")
+            await expect(drawer.get_by_role("button", name="Close site menu")).to_be_focused()
+            await page.keyboard.press("Escape")
+            await expect(drawer).to_be_hidden()
+            await expect(toggle).to_be_focused()
+            await page.set_viewport_size({"width": 1280, "height": 900})
 
             await page.goto(ORIGIN + "/docs/next/")
-            hero_title = page.locator(".chirpui-hero__title").first
+            hero_title = page.locator(".fura-hero__title").first
             await expect(hero_title).to_be_visible()
             text = await page.evaluate("""() => {
                 const probe = document.createElement("span");
-                probe.style.color = "var(--chirpui-text)";
+                probe.style.color = "var(--fura-text)";
                 document.body.append(probe);
                 const value = getComputedStyle(probe).color;
                 probe.remove();
                 return value;
             }""")
             await expect(hero_title).to_have_css("color", text)
-            listing = page.locator(".chirpui-list")
+            listing = page.locator(".fura-list")
             await expect(listing).to_have_count(1)
             await expect(listing).to_have_css("display", "flex")
             await expect(listing).to_have_css("list-style-type", "none")
-            crumbs = page.locator(".chirpui-breadcrumbs__list")
-            await expect(crumbs).to_have_css("display", "flex")
-            await expect(crumbs).to_have_css("list-style-type", "none")
-            accent = await page.evaluate("""() => {
-                const probe = document.createElement("span");
-                probe.style.color = "var(--chirpui-accent)";
-                document.body.append(probe);
-                const value = getComputedStyle(probe).color;
-                probe.remove();
-                return value;
-            }""")
-            await expect(page.locator(".chirpui-breadcrumbs__link").first).to_have_css(
-                "color", accent
-            )
+        finally:
+            await browser.close()
 
-            notes = page.locator("#chirpui-toasts")
-            await expect(notes).to_have_css("position", "fixed")
-            assert await notes.get_attribute("x-data") is None
-            await notes.evaluate("""stack => {
-                for (let i = 0; i < 6; i++) {
-                    const note = document.createElement("div");
-                    note.className = "chirpui-toast";
-                    note.textContent = "Update " + i;
-                    const dismiss = document.createElement("button");
-                    dismiss.type = "button";
-                    dismiss.className = "chirpui-toast__close";
-                    dismiss.textContent = "Dismiss";
-                    note.append(dismiss);
-                    stack.append(note);
-                }
-            }""")
-            await expect(notes.locator(".chirpui-toast")).to_have_count(5)
-            await expect(notes.locator(".chirpui-toast").first).to_have_css(
-                "border-top-width", "1px"
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_gilded_home_report_and_navigation() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 844})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/")
+            intro = page.locator("header.valley-intro .art")
+            await expect(
+                page.locator('#design, [data-look], [data-gilded-dialog], a[href="/#design"]')
+            ).to_have_count(0)
+            await expect(intro).to_be_visible()
+            await expect(page.locator(".fura-shell-nav .brand-mark")).to_have_css(
+                "background-image", re.compile(r"ridge(-light)?[.]svg")
             )
-            await notes.get_by_role("button", name="Dismiss").first.click()
-            await expect(notes.locator(".chirpui-toast")).to_have_count(4)
+            for theme, scene in (("light", "day"), ("dark", "night")):
+                await page.emulate_media(color_scheme=theme)
+                await expect(intro).to_have_css(
+                    "background-image", re.compile(rf"gilded-{scene}\.svg.*valley-{scene}\.svg")
+                )
+                await intro.evaluate("el => el.dataset.docsFinish = 'engraved'")
+                await expect(intro).to_have_css(
+                    "background-image", re.compile(rf"engraved-{scene}\.svg")
+                )
+                await intro.evaluate("el => delete el.dataset.docsFinish")
+            await page.locator('a[href="#report"]').click()
+            await page.locator('label[for="history"]').click()
+            await expect(page.locator(".result-history .before").first).to_be_visible()
+            await page.get_by_role("radio", name="Baseline").press("ArrowRight")
+            await expect(page.locator(".result-history .after").first).to_be_visible()
+            await expect(page.locator(".result-history .before").first).to_be_hidden()
+            await page.locator('label[for="unsupported"]').click()
+            await expect(page.locator(".result-unsupported .after").first).to_be_visible()
+            await page.get_by_role("link", name="See the platform").click()
+            await expect(page).to_have_url(ORIGIN + "/platform/")
+            await page.get_by_role("tab", name="Markdown").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text(
+                "uv run fura serve"
+            )
+            await page.get_by_role("tab", name="Catalog").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("quickstart")
+            await page.goto(ORIGIN + "/")
+            await page.set_viewport_size({"width": 960, "height": 900})
+            # An old preview preference must not change the public artwork.
+            await page.evaluate("localStorage.setItem('gilded-finish', 'Engraved')")
+            await page.reload()
+            await expect(intro).to_have_css("background-image", re.compile("gilded-night"))
+            for label in ("Product", "Use cases"):
+                await page.get_by_role("button", name=label, exact=True).hover()
+                menu = page.locator("#gilded-links details[open] .drop")
+                await expect(menu).to_be_visible()
+                bounds = await menu.bounding_box()
+                assert bounds and 0 <= bounds["x"] <= 960 - bounds["width"], label
+                await page.mouse.move(0, 400)
+            await page.get_by_role("button", name="Use cases").click()
+            # WebKit can focus the main landmark before dispatching the link click.
+            await page.locator("#main").focus()
+            await expect(page.locator("#gilded-links .drop:visible")).to_be_visible()
+            await page.locator('#gilded-links a[href="/use-cases/api-changes/"]').click()
+            await expect(page.locator(".story-case h1")).to_contain_text("Catch a breaking change")
+            await page.get_by_role("tab", name="After").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("destination")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await page.get_by_role("button", name="Open site menu").click()
+            await expect(page.locator("#gilded-links > a").first).to_be_visible()
+            assert await page.locator("#gilded-links > a").evaluate_all(
+                "links => links.every(link => link.offsetHeight >= 44)"
+            )
+            await page.locator('#gilded-links a[href="/enterprise/"]').click()
+            await page.get_by_role("tab", name="Compute").click()
+            await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_docs_breadcrumbs_and_search_entry() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="no-preference")
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/get-started/installation/")
+            crumbs = page.get_by_role("navigation", name="Breadcrumb", exact=True)
+            await expect(crumbs).to_be_visible()
+            for width, scheme in ((1280, "light"), (1920, "dark"), (390, "light")):
+                await page.set_viewport_size({"width": width, "height": 844})
+                await page.emulate_media(color_scheme=scheme)
+                assert await crumbs.evaluate("""nav =>
+                    [nav, ...nav.querySelectorAll('*')].every(el =>
+                        getComputedStyle(el).textShadow === 'none')""")
+                # Read layout on the opening frame. Waiting for the dialog to settle
+                # would miss an animation that translates the panel to the left.
+                centers = await page.locator(".docs-search").evaluate("""async trigger => {
+                    trigger.click();
+                    const panel = document.querySelector('#search-modal .search-modal__container');
+                    const center = () => {
+                        const rect = panel.getBoundingClientRect();
+                        return rect.left + rect.width / 2;
+                    };
+                    const start = center();
+                    await Promise.all(panel.getAnimations().map(a => a.finished));
+                    return [start, center()];
+                }""")
+                assert centers == pytest.approx([width / 2, width / 2], abs=1)
+                await page.keyboard.press("Escape")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_gilded_mobile_partial_styles() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 393, "height": 850}, has_touch=True)
+            await page.route("**/*", _serve_docs(docs))
+            # A client with unusable old cache entries must get fresh assets.
+            await page.route(
+                re.compile(r"/docs-theme/local/(?:styles|skin/product|skin/stories)\.css$"),
+                lambda route: route.abort(),
+            )
+            await page.goto(ORIGIN + "/")
+            bar = page.locator(".gilded-header .bar")
+            assert 44 <= await bar.evaluate("el => el.offsetHeight") <= 80
+            await expect(page.locator("#design")).to_be_hidden()
+            await page.get_by_role("button", name="Open site menu").tap()
+            await expect(page.locator("#gilded-links summary").first).to_be_visible()
+
+            # A transient download failure recovers in place, including the base path.
+            await page.route(
+                re.compile(r"/skin/product\.css\?v=[a-f0-9]+$"), lambda route: route.abort()
+            )
+            await page.reload()
+            await expect(page.locator('link[href*="product.css?"][href$="retry=1"]')).to_have_count(
+                1
+            )
+            await expect(bar).to_have_css("height", "59px")
+
+            # The menu and homepage remain usable even with both screen sheets missing.
+            await page.route(
+                re.compile(r"/skin/(?:product|stories)\.css\?"), lambda route: route.abort()
+            )
+            await page.reload()
+            await expect(page.locator("#design")).to_be_hidden()
+            await page.get_by_role("button", name="Open site menu").tap()
+            chevron = page.locator("#gilded-links summary svg").first
+            await expect(chevron).to_be_visible()
+            await expect(chevron).to_have_css("height", "18px")
+            await page.goto(ORIGIN + "/#design")
+            await expect(page.locator("#design")).to_have_count(0)
+            await expect(page.locator(".docs-home")).to_be_visible()
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.browser_htmx4
+async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FURA_HTMX_PREVIEW", "4.0.2")
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 393, "height": 852}, has_touch=True, color_scheme="dark"
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/")
+            await page.evaluate("""() => {
+                window.originalDocument = document;
+                window.themeChanges = [];
+                window.addEventListener("themechange", e => window.themeChanges.push(e.detail.theme));
+            }""")
+            quick = page.get_by_role("switch", name="Dark mode")
+            await expect(quick).to_be_checked()
+            panel = page.locator("#reader-sections")
+            trigger = page.get_by_role("button", name="All sections", exact=True)
+            field = panel.get_by_role("searchbox")
+
+            async def check_sections(background: str) -> None:
+                await expect(page.locator("#page-root")).to_have_attribute(
+                    "data-fura-surface", "catalog"
+                )
+                await trigger.tap()
+                await expect(panel).to_be_visible()
+                await expect(panel).to_have_css("background-color", background)
+                await expect(field).to_have_count(1)
+                await field.fill("Adopt")
+                await expect(panel.get_by_text("Adopt", exact=True)).to_be_visible()
+                await expect(panel.get_by_text("Operate", exact=True)).to_be_hidden()
+                await panel.get_by_role("button", name="Close").tap()
+                await expect(panel).to_be_hidden()
+
+            await check_sections("rgb(12, 36, 36)")
+            # Click the incoming header before deferred enhancements can update its ARIA state.
+            await page.evaluate("""() => {
+                document.addEventListener('htmx:afterSwap', () => {
+                    document.querySelector('[data-fura-theme-switch]').click();
+                }, {once: true, capture: true});
+            }""")
+            await page.locator('#page-content a[href="/platform/"]').first.tap()
+            await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+            for _ in range(2):
+                await expect(page.locator("#page-root")).to_have_attribute(
+                    "data-fura-surface", "app"
+                )
+                await expect(page.locator("body")).to_have_class(re.compile(r"\bfura-root\b"))
+                await page.go_back(wait_until="domcontentloaded")
+                await check_sections("rgb(255, 255, 250)")
+                assert await page.evaluate("window.originalDocument === document")
+                await expect(quick).not_to_be_checked()
+                await quick.tap()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+                await page.go_forward(wait_until="domcontentloaded")
+                await expect(page.locator("#page-root")).to_have_attribute(
+                    "data-fura-surface", "app"
+                )
+                await expect(quick).to_be_checked()
+                await quick.tap()
+                await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+            assert await page.evaluate("window.themeChanges") == [
+                "light",
+                "dark",
+                "light",
+                "dark",
+                "light",
+            ]
+            await expect(page.locator("#page-root")).to_have_attribute("data-fura-surface", "app")
+            await expect(page.locator("body")).to_have_class(re.compile(r"\bfura-root\b"))
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+
+    frozen = tmp_path / "frozen"
+    freeze_catalog(
+        FreezeCatalogOptions(
+            docs_config=REPO / "app/docs.yaml",
+            app_root=REPO / "app",
+            repo_root=REPO,
+            output_dir=frozen,
+            workers=2,
+            autodoc=False,
+        )
+    )
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            for asset in ("styles.css", "skin/site.css", "js/fura-theme.js"):
+                response = await page.goto(ORIGIN + "/docs-theme/local/" + asset)
+                assert response and response.ok
+                assert response.headers["cache-control"] == "public, no-cache"
+                assert response.headers["etag"]
+            for path, selector in (
+                ("/", ".docs-home"),
+                ("/agents/", ".story-hero"),
+                ("/platform/", ".story-hero"),
+                ("/proof/", ".story-hero"),
+                ("/migration/", ".story-hero"),
+                ("/product/editions/", ".valley-study"),
+                ("/product/studio/", ".valley-study"),
+                ("/use-cases/developer-onboarding/", ".valley-study"),
+                ("/use-cases/api-changes/", ".valley-study"),
+                ("/use-cases/technical-support/", ".valley-study"),
+                ("/enterprise/", ".valley-study"),
+                ("/start/", ".valley-study"),
+                ("/docs/operations/", ".chirp-theme-docs-layout__hero"),
+                ("/shared/", ".docs-content"),
+                ("/shared/formats/html-bridge/", ".docs-content"),
+                ("/docs/reference/glossary/", ".chirp-theme-directive-glossary"),
+                ("/develop/", ".chirp-theme-develop__grid"),
+                ("/develop/catalog/", ".chirp-theme-develop__sample"),
+                ("/portal/", "#portal-title"),
+                ("/search?q=quickstart", "#search-results-panel"),
+                ("/docs/operations/check-and-lint/", ".code-header-inline"),
+            ):
+                response = await page.goto(ORIGIN + path)
+                assert response and response.ok, path
+                await expect(page.locator(selector).first).to_be_visible()
+                await expect(page.locator(".docs-modes")).to_have_count(1)
+                await expect(page.locator("#gilded-links")).to_have_count(1)
+                await expect(page.locator(".valley-footer")).to_have_count(1)
+                for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
+                    await page.set_viewport_size({"width": width, "height": 844})
+                    quick = page.get_by_role("switch", name="Dark mode")
+                    if await quick.is_checked() != (theme == "dark"):
+                        await quick.click()
+                    await expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                    if path == "/docs/operations/check-and-lint/":
+                        hero = page.locator(".docs-field-guide > div")
+                        layers = await hero.evaluate("el => getComputedStyle(el).backgroundImage")
+                        scene = "night" if theme == "dark" else "day"
+                        assert f"engraved-{scene}.svg" in layers
+                    assert await page.evaluate("""() => {
+                        const root = document.querySelector('.fura-root');
+                        return Boolean(getComputedStyle(root).getPropertyValue('--paper'))
+                            && document.documentElement.scrollWidth <= innerWidth
+                            && Array.from(document.querySelectorAll('.code-header-inline')).every(el => {
+                                const pre = el.parentElement.querySelector('pre');
+                                if (!el.offsetWidth) return true;
+                                const box = el.getBoundingClientRect();
+                                const code = pre?.getBoundingClientRect();
+                                return code && (box.bottom <= code.top + 1 ||
+                                    box.left >= code.right - parseFloat(getComputedStyle(pre).paddingRight));
+                            });
+                    }"""), (path, width, theme)
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await page.locator(".docs-search").click()
+            dialog = page.locator("#search-modal")
+            search = dialog.get_by_role("combobox")
+            await expect(search).to_be_focused()
+            await expect(dialog.locator(".docs-shortcuts")).to_be_visible()
+            await dialog.get_by_role("button", name="Product", exact=True).click()
+            await search.fill("Publishing")
+            await expect(dialog.get_by_role("option")).to_contain_text("Publishing")
+            await dialog.get_by_role("button", name="All", exact=True).click()
+            await search.fill("quickstart")
+            active = dialog.locator('[role="option"][aria-selected="true"]')
+            await expect(active).to_contain_text("Quickstart")
+            await expect(search).to_have_attribute("aria-activedescendant", "search-option-0")
+            await search.press("ArrowDown")
+            await expect(search).to_have_attribute("aria-activedescendant", "search-option-1")
+            await search.fill("")
+            await expect(active).to_have_count(0)
+            await expect(dialog.locator(".docs-shortcuts")).to_be_visible()
+            await search.press("Escape")
+            await expect(page.locator(".docs-search")).to_be_focused()
+
+            for width in (320, 390, 768, 1080):
+                await page.set_viewport_size({"width": width, "height": 844})
+                await page.evaluate("document.fonts.ready")
+                assert await page.evaluate("""() => {
+                    const box = selector => document.querySelector(selector).getBoundingClientRect();
+                    const aligned = els => {
+                        const centers = els.filter(el => el.width).map(el => el.top + el.height / 2);
+                        return centers.length >= 2 && Math.max(...centers) - Math.min(...centers) < 2;
+                    };
+                    const crumbs = [...document.querySelectorAll('.fura-breadcrumbs a')]
+                        .map(a => a.getBoundingClientRect());
+                    return aligned(crumbs)
+                        && Math.abs(crumbs[0].left - box('.fura-hero__title').left) < 1
+                        && aligned([box('.docs-search'), box('.docs-brand'),
+                            box('.docs-sidebar-toggle'), box('.docs-modes')])
+                        && aligned([box('[data-reader-outline] summary'), box('.chirp-theme-page-actions__trigger')]);
+                }"""), width
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await page.locator("[data-reader-outline] summary").click()
+            assert await page.locator("[data-reader-outline] nav").evaluate("""nav => {
+                const rect = nav.getBoundingClientRect();
+                for (let y = rect.top + 10; y < rect.bottom - 10; y += 10) {
+                    if (!nav.contains(document.elementFromPoint(rect.left + 20, y))) return false;
+                }
+                return true;
+            }""")
+            await page.locator('[data-reader-outline] a[href="#content-lint"]').click()
+            await expect(page).to_have_url(ORIGIN + "/docs/operations/check-and-lint/#content-lint")
+            await page.get_by_role("button", name="Toggle navigation sidebar").click()
+            link = page.locator(
+                '#docs-sidebar a.fura-sidebar__link[href="/docs/operations/serve-and-author/"]'
+            )
+            await expect(link).to_be_visible()
+            await link.click()
+            await expect(page).to_have_url(ORIGIN + "/docs/operations/serve-and-author/")
+            await expect(page.locator("#docs-sidebar")).to_be_hidden()
+            await expect(page.locator(".docs-modes")).to_have_count(1)
+            await expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_docs_tablet_navigation_leaves_room_for_the_article() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(color_scheme="dark", reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            for path in ("/docs/get-started/", "/docs/reference/glossary/", "/search/"):
+                await page.goto(ORIGIN + path)
+                sidebar = page.locator("#docs-sidebar")
+                tree = sidebar.locator(".chirp-theme-doc-catalog__secondary")
+                toggle = page.get_by_role("button", name="Toggle navigation sidebar")
+                for width in (768, 769, 865, 1023, 1024, 1025, 1200, 1201, 1279, 1280):
+                    await page.set_viewport_size({"width": width, "height": 865})
+                    if width < 1024:
+                        await expect(sidebar).to_be_hidden()
+                        await expect(toggle).to_be_visible()
+                    else:
+                        await expect(tree).to_be_visible()
+                        await expect(toggle).to_be_hidden()
+                    await page.wait_for_function(
+                        """() => {
+                            const main = document.querySelector('#page-content').getBoundingClientRect();
+                            const bar = document.querySelector('.docs-bar').getBoundingClientRect();
+                            return main.top >= bar.bottom - 1 && main.top < bar.bottom + 96
+                                && main.width > innerWidth / 2
+                                && document.documentElement.scrollWidth <= innerWidth;
+                        }""",
+                        timeout=3000,
+                    )
+                    if path.startswith("/docs/") and width < 1280:
+                        await expect(page.locator("#toc-panel")).to_be_hidden()
+                        await expect(page.locator("[data-reader-outline]")).to_be_visible()
+                    if width == 865:
+                        await toggle.click()
+                        await expect(tree).to_be_visible()
+                        await expect(sidebar).to_have_css("position", "fixed")
+                        await page.keyboard.press("Escape")
+                        await expect(sidebar).to_be_hidden()
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            for path in ("/docs/operations/", "/docs/reference/glossary/"):
+                await page.goto(ORIGIN + path)
+                await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
+                for width, height in ((1280, 720), (3440, 1440), (3840, 2160), (5120, 1440)):
+                    await page.set_viewport_size({"width": width, "height": height})
+                    await page.wait_for_function(
+                        """() => {
+                        const box = s => document.querySelector(s).getBoundingClientRect();
+                        const bar = box('.docs-bar .bar');
+                        const left = box('#docs-sidebar');
+                        const right = box('.docs-guide');
+                        const hero = box('.chirp-theme-docs-layout__hero');
+                        const body = box('article .docs-content');
+                        const root = document.documentElement;
+                        return root.scrollWidth <= innerWidth && bar.width <= 1600
+                            && Math.abs(bar.left + bar.right - document.body.clientWidth) < 2
+                            && Math.abs(left.left - bar.left) < 2
+                            && Math.abs(right.right - bar.right) < 2
+                            && hero.left > left.right && hero.right < right.left
+                            && body.width > 480 && body.width < 850
+                            && Math.abs(hero.left + hero.right - body.left - body.right) < 3;
+                    }""",
+                        timeout=3000,
+                    )
+            current = page.locator('#docs-sidebar .chirp-theme-docs-nav [aria-current="page"]')
+            await expect(current).to_have_text("Glossary")
+            await page.get_by_role("button", name="All sections").click()
+            await page.get_by_role("searchbox", name="Filter sections and current tree").fill(
+                "Catalog graph"
+            )
+            await expect(page.locator("#reader-sections a:visible")).to_contain_text("Concepts")
+            await page.keyboard.press("Escape")
+            await page.get_by_role("button", name="Focus mode").click()
+            await expect(page.locator("#docs-sidebar")).to_be_hidden()
+            await expect(page.locator("#toc-panel")).to_be_hidden()
+            await page.get_by_role("button", name="Show navigation").click()
+            await expect(current).to_be_visible()
+            sections = page.get_by_role("button", name="All sections")
+            muted = await sections.evaluate("el => getComputedStyle(el).color")
+            await sections.hover()
+            accent = await sections.evaluate("""async el => {
+                await Promise.all(el.getAnimations().map(animation => animation.finished));
+                return getComputedStyle(el).color;
+            }""")
+            assert accent != muted
+            await page.mouse.move(0, 0)
+            for name in ("Page formats", "Backlinks", "Agent view"):
+                tool = page.get_by_role("button", name=name, exact=True)
+                assert await tool.get_attribute("title") is None
+                await expect(tool.locator("svg")).to_be_visible()
+                await expect(tool.locator("span")).to_be_hidden()
+                await expect(tool).to_have_css("color", muted)
+                panel = page.locator("[data-reader-guide]")
+                metrics = "el => [el.clientHeight, el.scrollHeight, el.scrollTop]"
+                before = await panel.evaluate(metrics)
+                await tool.hover()
+                hint = page.locator("[data-reader-tooltip]")
+                await expect(hint).to_have_text(name)
+                await expect(hint).to_be_in_viewport(ratio=1)
+                assert await panel.evaluate(metrics) == before
+                await expect(tool).to_have_css("color", accent)
+                await tool.click()
+                await expect(hint).to_have_count(0)
+                await page.mouse.move(0, 0)
+                await expect(tool).to_have_css("color", accent)
+                await page.keyboard.press("Escape")
+                await tool.blur()
+                await expect(tool).to_have_css("color", muted)
+            await page.get_by_role("button", name="Page formats").click()
+            await expect(page.locator("[data-reader-markdown]")).to_contain_text("Glossary")
+            await page.keyboard.press("Escape")
+            await page.get_by_role("button", name="Backlinks").click()
+            await expect(page.locator("#reader-links a").first).to_be_visible()
+            await page.keyboard.press("Escape")
+            await page.get_by_role("button", name="Agent view").click()
+            await expect(page.locator("#reader-agent a").last).to_have_attribute(
+                "href", "/llms.txt"
+            )
+            await page.keyboard.press("Escape")
+            await page.get_by_role("link", name="Your spaces").click()
+            await expect(page.locator("#portal-title")).to_have_text("Your spaces")
+            await expect(page.locator("#portal-title")).to_have_css("color", "rgb(255, 253, 247)")
+            await expect(page.locator("[data-reader-resume]")).to_have_attribute(
+                "href", "/docs/reference/glossary/"
+            )
+            # The incoming page must paint and accept input after a full navigation.
+            await page.get_by_role("link", name="Continue reading").click(timeout=5000)
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.parametrize("static", [True, False])
+async def test_docs_code_copy_without_skin(static: bool) -> None:
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page()
+            await page.set_content("""
+                <body data-fura-static="true">
+                  <div id="page-root">
+                    <article class="docs-content">
+                      <pre><code class="language-bash">fura check &amp;&amp; echo ok</code></pre>
+                      <pre><code>Plain text</code></pre>
+                      <pre><code class="language-mermaid">graph TD</code></pre>
+                      <div class="code-block-wrapper"><pre><code>Wrapped</code></pre></div>
+                    </article>
+                  </div>
+                </body>""")
+            if not static:
+                await page.evaluate("document.body.removeAttribute('data-fura-static')")
+            await page.evaluate("""() => {
+                window.FuraDocsUtils = {copyToClipboard: async text => { window.copied = text; }};
+            }""")
+            await page.add_script_tag(
+                path=REPO / "src/furatena/catalog/browser_assets/js/docs-enhance.js"
+            )
+            controls = page.locator("[data-fura-copy-code]")
+            await expect(controls).to_have_count(2)
+            await page.evaluate("FuraDocs.enhance.enhance(document.getElementById('page-root'))")
+            await expect(controls).to_have_count(2)
+            await expect(page.locator(".code-language")).to_have_text("BASH")
+            await expect(page.locator(".code-block-wrapper .language-mermaid")).to_have_count(0)
+            await expect(page.locator(".code-block-wrapper .code-block-wrapper")).to_have_count(0)
+            await controls.first.click()
+            await expect(controls.first).to_have_accessible_name("Code copied!")
+            assert await page.evaluate("window.copied") == "fura check && echo ok"
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
+    tmp_path: Path,
+) -> None:
+    from furatena.catalog.static_export import _finalize_static_html
+
+    docs = DocsApp.from_paths(
+        _packaged_site(tmp_path),
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    client = TestClient(docs.create_app())
+    requests = []
+
+    async def serve(route: Route) -> None:
+        url = urlsplit(route.request.url)
+        if url.netloc != "shell.test" or not url.path.startswith("/docs-site/"):
+            await route.abort()
+            return
+        path = url.path.removeprefix("/docs-site")
+        requests.append(path)
+        response = await client.get(path)
+        if path in {"/search", "/docs/first/"}:
+            await route.fulfill(
+                content_type="text/html", body=_finalize_static_html(response.text, "/docs-site")
+            )
+        else:
+            await route.fulfill(content_type=response.content_type, body=response.body_bytes)
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 844})
+            await page.route("**/*", serve)
+            await page.goto(ORIGIN + "/docs-site/docs/first/")
+            await page.keyboard.press("Control+k")
+            search = page.locator("#search-modal-input")
+            await search.fill("First")
+            await expect(page.locator("#search-modal .is-active")).to_contain_text("First article")
+            await expect(page.locator(".docs-all-results")).to_have_attribute(
+                "href", "/docs-site/search/?q=First"
+            )
+            await page.goto(ORIGIN + "/docs-site/search?q=First")
+            results = page.locator("#search-results-panel")
+            await expect(results.locator(".search-page__result-link").first).to_contain_text(
+                "First article"
+            )
+            query = page.locator("#search-page-input")
+            await query.fill("Next")
+            await expect(results.locator(".search-page__result-link").first).to_contain_text(
+                "Next article"
+            )
+            await query.fill("<b>unused</b>")
+            await expect(results).to_contain_text("<b>unused</b>")
+            await expect(results.locator("b")).to_have_count(0)
+            assert requests.count("/search") == 1
+            assert "/search/suggest" not in requests
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_docs_catalog_explorer_follows_published_records() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app" / "docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 865, "height": 865})
+            await page.route("**/*", _serve_docs(docs))
+            requests: list[str] = []
+            page.on("request", lambda req: requests.append(urlsplit(req.url).path))
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
+            assert "/catalog.json" not in requests
+            backlinks = page.get_by_role("button", name="Backlinks", exact=True)
+            await backlinks.click()
+            await page.locator("#reader-links [data-catalog-explorer]").click()
+            explorer = page.get_by_role("dialog", name="Catalog explorer")
+            title = explorer.locator("h2")
+            await expect(title).to_have_text("Quickstart")
+            await expect(explorer.locator(".ce-graph path").first).to_be_visible()
+            await explorer.locator(".ce-row").filter(has_text="Project layout").first.click()
+            await expect(title).to_have_text("Project layout")
+            await explorer.get_by_text("Back", exact=True).click()
+            await explorer.get_by_text("Node", exact=True).click()
+            await expect(explorer.locator("dl")).to_contain_text("docs/get-started/quickstart.md")
+            await expect(explorer.locator(".ce-row").first).to_be_visible()
+            await explorer.get_by_text("JSON", exact=True).click()
+            await expect(explorer.locator("pre")).to_contain_text('"node_id"')
+            assert "/semantic.json" not in requests
+            await explorer.get_by_text("AI passages", exact=True).click()
+            await explorer.locator(".ce-row").filter(has_text="Start the server").first.click()
+            await expect(explorer.locator("pre")).to_contain_text("fura serve")
+            await expect(explorer.locator('a[href$="semantic.json"]')).to_be_visible()
+            await page.keyboard.press("Escape")
+            await expect(backlinks).to_be_focused()
+            await page.goto(ORIGIN + "/portal/")
+            await page.locator('[data-catalog-explorer="map"]').click()
+            await expect(title).to_have_text("Catalog map")
+            await explorer.locator(".ce-row").filter(has_text="Get Started").first.click()
+            await expect(title).to_have_text("Get Started")
+            await explorer.locator("input").fill("quickstart")
+            await explorer.locator(".ce-row").first.click()
+            await expect(title).to_have_text("Quickstart")
+            for width in (320, 680, 681, 865, 1440, 5120):
+                await page.set_viewport_size({"width": width, "height": 780})
+                assert await explorer.evaluate("""dialog => [dialog,
+                    dialog.querySelector('.ce-body'), dialog.querySelector('.ce-footer')
+                ].every(el => el.scrollWidth <= el.clientWidth + 1)""")
+            await explorer.get_by_text("Read page").click()
+            await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
+            # Read page loads a new document. Until the guide is ready, the
+            # native fallback link goes straight to catalog.json.
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
+            await page.route("**/catalog.json", lambda route: route.fulfill(status=503))
+            await page.get_by_role("button", name="Agent view", exact=True).click()
+            await page.locator("#reader-agent [data-catalog-explorer]").click()
+            await expect(explorer.get_by_role("alert")).to_contain_text("catalog.json")
+            await page.unroute("**/catalog.json")
+            await page.route("**/semantic.json", lambda route: route.fulfill(json={"chunks": []}))
+            await explorer.get_by_text("Try again").click()
+            await expect(title).to_have_text("Quickstart")
+            await expect(explorer).to_contain_text("No indexed passages")
+            await page.keyboard.press("Escape")
+            await page.unroute("**/semantic.json")
+            await page.get_by_role("button", name="Agent view", exact=True).click()
+            await page.locator("#reader-agent [data-catalog-explorer]").click()
+            await expect(explorer.locator("pre")).to_contain_text("Run fura serve")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.parametrize("skin", ["", "linen", "vanilla"])
+async def test_docs_code_controls_clear_first_line_in_tabs_and_steps(
+    tmp_path: Path, skin: str
+) -> None:
+    from furatena.catalog.theme_init import init_theme_pack
+
+    config = _packaged_site(tmp_path)
+    if skin == "linen":
+        init_theme_pack(tmp_path / "presentation" / skin)
+    if skin:
+        config.write_text(
+            f"mounts: mounts.yaml\npresentation:\n  layout: docs\n  skin: {skin}\n"
+            "  trusted_capabilities: [scripts]\n"
+        )
+    command = "git clone https://example.org/some-long-organization/some-long-repository.git"
+    with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as source:
+        for group, child in (("tabs", "tab"), ("steps", "step")):
+            source.write(
+                f"\n:::{{{group}}}\n:::{{{child}}} Install\n\n```bash\n{command}\n```\n"
+                f":::{{/{child}}}\n:::{{/{group}}}\n"
+            )
+    docs = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 844})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            await page.wait_for_function("window.FuraDocs?.enhance && window.FuraDocsTheme")
+            await expect(page.locator('script[src*="/js/lagoon.js"]')).to_have_count(0)
+            blocks = page.locator(".docs-content .code-block-wrapper")
+            await expect(blocks).to_have_count(2)
+            for block in await blocks.all():
+                await expect(block.locator("[data-fura-copy-code]")).to_be_visible()
+                assert await block.evaluate("""block => {
+                    const pre = block.querySelector('pre');
+                    const range = document.createRange();
+                    range.selectNodeContents(pre.querySelector('code'));
+                    const first = range.getClientRects()[0];
+                    const controls = block.querySelector('.code-header-inline').getBoundingClientRect();
+                    pre.scrollLeft = pre.scrollWidth;
+                    return controls.bottom <= first.top && pre.scrollLeft > 0;
+                }""")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
+async def test_studio_browser_remote_review_and_status(tmp_path):
+    from tests.test_author_github import PAGE, PUBLIC, SECRET, Repository
+
+    repo = Repository(tmp_path / "repository")
+    repo.repo["private"] = False
+    repo.env["FURA_STUDIO_REVIEW_PUBLIC_PATH"] = PAGE
+    docs = DocsApp.from_paths(
+        repo.path / "app/docs.yaml",
+        repo_root=repo.path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+        studio_review=repo.service(),
+    )
+    async with async_playwright() as driver:
+        browser = await _launch_chromium(driver)
+        try:
+            context = await browser.new_context(viewport={"width": 1280, "height": 850})
+            await context.route("**/*", _serve_docs(docs))
+            page = await context.new_page()
+            await page.goto(ORIGIN + "/docs/_author/studio?slug=docs/start")
+            await expect(page.locator("#author-studio-review")).to_contain_text(
+                "source public on GitHub"
+            )
+            editor = page.locator("#author-studio-source")
+            await editor.fill(PUBLIC + "Reviewed from Studio.\n")
+            submit = page.get_by_role("button", name="Submit for review")
+            await expect(submit).to_be_disabled()
+            await page.get_by_role("button", name="Save source").click()
+            await expect(submit).to_be_enabled()
+            async with page.expect_response(
+                lambda response: response.url.endswith("/studio/review")
+            ) as result:
+                await submit.click()
+            response = await result.value
+            assert "no-store" in response.headers.get("cache-control", "")
+            receipt = page.locator('[data-review-remote="true"]')
+            await expect(
+                receipt.get_by_role("link", name="Open pull request #9")
+            ).to_have_attribute("href", "https://github.com/example/docs/pull/9")
+            await receipt.locator("summary").click()
+            password = await receipt.get_by_label("Password").input_value()
+            url = await receipt.get_by_role("link", name="Protected preview").get_attribute("href")
+            assert password and url and password not in url
+            assert SECRET not in await page.content()
+            assert repo.git("show", repo.pull["head"]["sha"] + ":" + PAGE) == (
+                PUBLIC + "Reviewed from Studio."
+            )
+            repo.calls.clear()
+            await editor.fill("Unsaved local note")
+            async with context.expect_page() as opened:
+                await page.get_by_role("button", name="Check review status").click()
+            status = await opened.value
+            await expect(status.locator('[data-review-ok="true"]')).to_be_visible()
+            await expect(editor).to_have_value("Unsaved local note")
+            assert repo.calls and all(method == "GET" for method, _ in repo.calls)
+            await page.set_viewport_size({"width": 390, "height": 844})
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_protected_preview_banner_wraps_without_overflow(tmp_path, monkeypatch):
+    from tests.test_preview_security import _basic, _docs
+
+    docs = _docs(tmp_path, monkeypatch)
+    async with async_playwright() as driver:
+        browser = await _launch_chromium(driver)
+        try:
+            context = await browser.new_context(extra_http_headers=_basic())
+            await context.route("**/*", _serve_docs(docs))
+            page = await context.new_page()
+            await page.goto(ORIGIN + "/")
+            banner = page.locator("[data-fura-pr-preview]")
+            await expect(banner).to_be_visible()
+            for width in (320, 390, 1440):
+                await page.set_viewport_size({"width": width, "height": 844})
+                assert await banner.evaluate("el => el.scrollWidth <= el.clientWidth")
+                assert await banner.locator("code").evaluate(
+                    "el => el.offsetHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight)"
+                )
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path: Path) -> None:
+    import asyncio
+
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+    config = _packaged_site(tmp_path / "app")
+    config.write_text(
+        "mounts: mounts.yaml\nsite: {name: Elm}\npresentation: {layout: docs, skin: vanilla}\n"
+    )
+    with (config.parent / "content/docs/first.md").open("a") as stream:
+        stream.write("\n## Special settings\n\nChoose an option.\n")
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    output = tmp_path / "public"
+    await asyncio.to_thread(
+        export_static_site, docs, StaticExportOptions(output_dir=output, base_path="/elm")
+    )
+
+    async def serve(route: Route) -> None:
+        url = urlsplit(route.request.url)
+        if url.netloc != "shell.test" or not url.path.startswith("/elm/"):
+            await route.abort()
+            return
+        target = (output / url.path.removeprefix("/elm/")).resolve()
+        if not target.is_relative_to(output):
+            await route.abort()
+            return
+        if target.is_dir():
+            target /= "index.html"
+        if target.is_file():
+            await route.fulfill(path=target)
+        else:
+            await route.fulfill(status=404, path=output / "404.html")
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 360, "height": 780})
+            await page.route("**/*", serve)
+            response = await page.goto(
+                ORIGIN + "/elm/docs/lost/first-article/?token=private#anchor"
+            )
+            await expect(page.locator("#recovery-search")).to_have_value("first article")
+            await expect(page.locator("#recovery-results .recovery-title").first).to_have_attribute(
+                "href", "/elm/docs/first/"
+            )
+            assert response and response.status == 404
+            await expect(page.locator(".recovery-graph a").first).to_have_attribute(
+                "href", "/elm/docs/next/"
+            )
+            await expect(page.locator(".recovery-matches")).to_contain_text("result")
+            await page.goto(ORIGIN + "/elm/old/first/?q=secret#special-settings")
+            await expect(page.locator("#recovery-search")).to_have_value("special settings")
+            await expect(page.locator(".recovery-title").first).to_have_attribute(
+                "href", "/elm/docs/first/#special-settings"
+            )
+            await page.locator("#recovery-search").fill("next article")
+            await expect(page.locator(".recovery-title").first).to_have_text("Next article")
+            await expect(page.locator(".recovery-graph a").first).to_have_attribute(
+                "href", "/elm/docs/first/"
+            )
+            await page.locator("#recovery-search").fill("zzzzunfindable")
+            await expect(page.locator(".recovery-matches")).to_contain_text("No results")
+            await expect(page.locator(".recovery-graph")).to_have_count(0)
+            await expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
+            await page.add_style_tag(
+                content="body.fura-root { --accent: #862038; --kit-button: #ffe31a; --kit-label: #000; }"
+            )
+            await expect(page.locator(".fura-error__status")).to_have_css(
+                "color", "rgb(134, 32, 56)"
+            )
+            home = page.locator(".fura-error__recovery a").first
+            await home.hover()
+            await expect(home).to_have_css("background-color", "rgb(255, 227, 26)")
+            await expect(home).to_have_css("color", "rgb(0, 0, 0)")
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await home.click()
+            await expect(page).to_have_url(ORIGIN + "/elm/")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.parametrize("custom_navigation", [True, False])
+async def test_docs_outline_uses_the_available_width(
+    tmp_path: Path, custom_navigation: bool
+) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text(
+        "mounts: mounts.yaml\n"
+        "presentation: {layout: docs, skin: vanilla}\n"
+        "site:\n  name: Field guide\n"
+        + (
+            "  navigation:\n    documentation:\n      menu_label: Reference\n"
+            if custom_navigation
+            else ""
+        )
+    )
+    with (tmp_path / "content/docs/first.md").open("a") as stream:
+        stream.write("\n## What runs\n\nDetails.\n")
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 1360, "height": 850})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            await expect(page.locator(".docs-bar .docs-modes")).to_have_count(
+                0 if custom_navigation else 1
+            )
+            if custom_navigation:
+                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+                await page.locator('.docs-bar [popovertarget="theme-menu-desktop"]').click()
+                await expect(page.locator("#theme-menu-desktop")).to_be_visible()
+                await page.keyboard.press("Escape")
+            for selector in (".chirp-theme-doc-toc__eyebrow", ".chirp-theme-doc-toc__label"):
+                label = page.locator("#toc-panel " + selector)
+                await expect(label).to_be_visible()
+                assert await label.evaluate("""el => {
+                    const range = document.createRange();
+                    range.selectNodeContents(el);
+                    return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
+                }""")
+            await page.locator('#toc-panel a[href="#what-runs"]').click()
+            await expect(page).to_have_url(ORIGIN + "/docs/first/#what-runs")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await expect(page.locator(".fura-breadcrumbs__current")).to_be_hidden()
+            if custom_navigation:
+                await page.goto(ORIGIN + "/search?q=article")
+                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    (tmp_path / "content/docs/first.md").write_text(
+        "---\ntitle: First article\ndescription: Read this first.\n---\n"
+        "# First article\n\n## Getting started\n\n"
+        + "~~~text\n"
+        + "x" * 180
+        + "\n~~~\n\n"
+        + "| Input | Output |\n| --- | --- |\n| Token | "
+        + "y" * 180
+        + " |\n"
+    )
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(java_script_enabled=False, reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            await expect(page.locator("h1")).to_have_count(1)
+            await expect(page.locator("h1#first-article")).to_be_visible()
+            await expect(page.get_by_role("button", name="Copy")).to_have_count(0)
+            await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_be_visible()
+            for width in (1360, 820, 390, 320):
+                await page.set_viewport_size({"width": width, "height": 844})
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                await expect(page.get_by_role("heading", level=1)).to_be_in_viewport()
+                assert await page.locator("pre").evaluate("el => el.scrollWidth > el.clientWidth")
+            await page.keyboard.press("Tab")
+            await expect(page.get_by_text("Skip to content")).to_be_focused()
+            await page.keyboard.press("Enter")
+            await expect(page.locator("#vanilla-content")).to_be_focused()
+            await page.get_by_role("link", name="Browse documentation").click()
+            await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_be_visible()
+            await page.get_by_role("link", name="Back to content").click()
+            await page.get_by_role("link", name="On this page").click()
+            await page.locator('.vanilla-toc a[href="#getting-started"]').click()
+            await expect(page).to_have_url(ORIGIN + "/docs/first/#getting-started")
+            await page.locator(".vanilla-header input").fill("Next")
+            await page.locator(".vanilla-header button").click()
+            await expect(page.get_by_role("searchbox")).to_have_count(1)
+            await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_have_count(1)
+            await page.locator('#search-results-panel a[href="/docs/next/"]').first.click()
+            await expect(page.locator("h1")).to_have_text("Next article")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_vanilla_guide_can_opt_into_reader_and_search(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    templates = tmp_path / "templates/views"
+    templates.mkdir(parents=True)
+    partials = templates.parent / "partials"
+    partials.mkdir()
+    (partials / "search_scopes.html").write_text(
+        '<div class="search-scopes" data-search-all-scope="Everything" '
+        'data-search-catalog-scope="Guides">'
+        '<button data-search-scope="Guides">Guides</button></div>'
+    )
+    (templates / "doc.html").write_text(
+        '{% extends "layouts/base.html" %}{% block content %}'
+        "<button data-fura-search>Find pages</button>"
+        '{% include "partials/search_modal.html" %}'
+        "<article data-reader-article>{{ node | doc_body }}</article>"
+        '{% include "partials/reader_tools.html" %}{% end %}'
+        '{% block body_after %}{% include "runtime/reader.html" %}{% end %}'
+    )
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/")
+            await expect(page.locator('script[src*="docs-enhance.js"]')).to_have_count(0)
+            await page.goto(ORIGIN + "/docs/first/")
+            await expect(page.locator("[data-reader-guide]")).to_have_attribute(
+                "data-ready", "true"
+            )
+            await page.locator("[data-reader-focus]").click()
+            await expect(page.locator("[data-reader-focus]")).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            await expect(page.locator("[data-reader-nav]")).to_be_hidden()
+            await page.locator("[data-reader-focus]").click()
+            await expect(page.locator("[data-reader-nav]")).to_be_visible()
+            await page.locator('[popovertarget="reader-links"]').first.click()
+            await expect(page.locator("[data-reader-outgoing] a")).to_have_text("Next article")
+            await page.keyboard.press("Escape")
+            await page.locator("[data-fura-search]").click()
+            await page.locator('[data-search-scope="Guides"]').click()
+            await page.locator("#search-modal-input").fill("Next")
+            await expect(page.locator("#search-modal-results-list a").first).to_be_visible()
+            await page.keyboard.press("Escape")
+            await expect(page.locator("[data-fura-search]")).to_be_focused()
+            assert not errors
         finally:
             await browser.close()

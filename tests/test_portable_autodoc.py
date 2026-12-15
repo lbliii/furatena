@@ -1,0 +1,262 @@
+"""Python autodoc must preserve examples and publish portable source identities."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from html.parser import HTMLParser
+from pathlib import Path
+
+from furatena.catalog.autodoc import generate_autodoc_nodes
+from furatena.cli.main import run_command
+
+_PROMPT = ">>> cache = LRUCache[str, Template](maxsize=100)"
+_SIGNATURE = "def load(cache: LRUCache[str, Template]) -> list[Template]"
+_SOURCE = '''"""Cache examples.
+
+Example:
+    >>> cache = LRUCache[str, Template](maxsize=100)
+    >>> if len(cache) < 3:
+    ...     print("[text](wrong)")
+    [text](wrong)
+Result[str](literal)
+
+See [the guide](/docs/get-started/).
+
+~~~~markdown
+>>> "[text](inside)"
+~~~
+~~~~
+"""
+
+def load(cache: LRUCache[str, Template]) -> list[Template]:
+    """Load templates.
+
+    Example:
+        cache = LRUCache[str, Template](maxsize=99)
+    """
+'''
+
+
+class _Article(HTMLParser):
+    def __init__(self, body: str) -> None:
+        super().__init__()
+        self.links: list[str | None] = []
+        self.code: list[str] = []
+        self._literal = False
+        self.feed(body)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "a":
+            self.links.append(dict(attrs).get("href"))
+        if tag == "code":
+            self.code.append("")
+            self._literal = True
+
+    def handle_data(self, data: str) -> None:
+        if self._literal:
+            self.code[-1] += data
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "code":
+            self._literal = False
+
+
+def _fixture(repo: Path) -> Path:
+    src = repo / "src" / "sample"
+    src.mkdir(parents=True)
+    (src / "cache.py").write_text(_SOURCE)
+    (src / "__init__.py").write_text('"""Public API."""')
+    site = repo / "site"
+    run_command(["init", str(site), "--name", "Portable"])
+    (site / "config").mkdir(exist_ok=True)
+    (site / "config" / "autodoc.yaml").write_text(
+        "autodoc:\n  github_repo: org/sample\n  github_branch: trunk\n"
+        "  python:\n    enabled: true\n    source_dirs: [../src/sample]\n"
+    )
+    return site
+
+
+def test_typed_doctests_and_signatures_stay_literal(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site, workers=2)
+    module = next(n for n in nodes if n.slug == "api/sample/cache")
+    article = _Article(module.body_html)
+    assert article.links == ["/docs/get-started/"]
+    assert any(_PROMPT in code and "len(cache) < 3" in code for code in article.code)
+    assert any('>>> "[text](inside)"' in code and "~~~" in code for code in article.code)
+    assert any("LRUCache[str, Template](maxsize=99)" in code for code in article.code)
+    assert _SIGNATURE in "".join(article.code)
+    assert any("Result[str](literal)" in code for code in article.code)
+    assert _PROMPT in module.body_md
+    assert "&gt;&gt;&gt;" not in module.body_md
+
+
+def test_public_and_frozen_autodoc_are_portable(tmp_path: Path) -> None:
+    snapshots = []
+    first = tmp_path / "first"
+    second = tmp_path / "other/checkout"
+    _fixture(first)
+    (first / "src/sample/_private.py").write_text('"""Private module sentinel."""')
+    # Keep file mtimes identical. They are published for authored Markdown.
+    shutil.copytree(first, second)
+    for repo in (first, second):
+        site = repo / "site"
+        run_command(["--app-root", str(site), "export", "--fresh", "--base-path", "/manual"])
+        snapshot = {}
+        for folder in (site / "public", site / "frozen"):
+            shards = sorted((folder / "catalog/mounts").glob("*.json"))
+            assert shards
+            for path in (
+                folder / "catalog.json",
+                folder / "meta.json",
+                folder / "search.json",
+                *shards,
+                *(folder / "mounts").glob("*/catalog.json"),
+            ):
+                data = path.read_text()
+                assert str(repo) not in data
+                assert "Private module sentinel" not in data
+                assert "api/sample/_private" not in data
+                snapshot[path.relative_to(site)] = json.loads(data)
+            pages = snapshot[folder.relative_to(site) / "catalog.json"]["pages"]
+            page = next(p for p in pages if p["slug"] == "api/sample/cache")
+            assert page["source_path"] == page["provenance"]["path"] == "src/sample/cache.py"
+            assert page["provenance"]["repo"] == "org/sample"
+            assert page["provenance"]["ref"] == "trunk"
+            assert _PROMPT in page["body_md"]
+            prefix = "/manual" if folder.name == "public" else ""
+            assert [link["href"] for link in page["content"]["links"]] == [
+                f"{prefix}/docs/get-started/"
+            ]
+        page_dir = site / "public/api/sample/cache"
+        article = _Article((page_dir / "index.html").read_text())
+        assert "/manual/docs/get-started/" in article.links
+        assert "maxsize=100" not in article.links
+        assert any(_PROMPT in code for code in article.code)
+        for ext in ("md", "txt"):
+            assert _PROMPT in (page_dir / f"index.{ext}").read_text()
+        snapshots.append(snapshot)
+    assert snapshots[0] == snapshots[1]
+
+
+def test_absolute_source_directory_and_doctest_first_line(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    module = tmp_path / "src/sample/cache.py"
+    module.write_text(f'"""{_PROMPT}\n\nSee [help](/help/)."""')
+    config = site / "config/autodoc.yaml"
+    config.write_text(f'autodoc:\n  python:\n    source_dirs: ["{module.parent}"]\n')
+    nodes = generate_autodoc_nodes(config, repo_root=tmp_path)
+    assert all(str(tmp_path) not in node.body_md for node in nodes)
+    page = next(n for n in nodes if n.slug == "api/sample/cache")
+    assert page.source_path == "src/sample/cache.py"
+    assert _PROMPT not in page.description
+    assert _Article(page.body_html).links == ["/help/"]
+
+
+def test_installed_package_uses_package_path(tmp_path: Path, monkeypatch) -> None:
+    site = _fixture(tmp_path)
+    package = tmp_path / ".venv/lib/site-packages/sample_external"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text('raise RuntimeError("must not be imported")')
+    (package / "api.py").write_text(_SOURCE)
+    monkeypatch.syspath_prepend(str(package.parent))
+    config = site / "config/autodoc.yaml"
+    config.write_text('autodoc:\n  python:\n    source_dirs: ["@sample_external"]\n')
+    nodes = generate_autodoc_nodes(config, repo_root=tmp_path)
+    page = next(n for n in nodes if n.slug == "api/sample_external/api")
+    assert page.source_path == "sample_external/api.py"
+    assert "@sample_external" in nodes[0].body_md
+
+
+def test_rst_underline_and_unclosed_fence_do_not_hide_following_members(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    module = tmp_path / "src/sample/cache.py"
+    module.write_text(
+        '"""Public API.\n\nDetails\n~~~~~~~\n\nSee [guide](/guide/).\n\n'
+        '~~~~python\n>>> Cache[str](literal)\n"""\n\ndef use() -> None: ...\n'
+    )
+    nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site)
+    page = next(n for n in nodes if n.slug == "api/sample/cache")
+    article = _Article(page.body_html)
+    assert article.links == ["/guide/"]
+    assert any(">>> Cache[str](literal)" in code for code in article.code)
+    assert "def use() -> None" in "".join(article.code)
+    assert len(page.toc) == 2
+
+
+def test_module_visibility_applies_to_entire_package_paths(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    config = site / "config/autodoc.yaml"
+    source = tmp_path / "src/sample"
+    for relative in (
+        "_internal.py",
+        "_hidden/__init__.py",
+        "_hidden/api.py",
+        "nested/__init__.py",
+        "nested/_helper.py",
+        "__main__.py",
+        "__hidden.py",
+    ):
+        path = source / relative
+        path.parent.mkdir(exist_ok=True)
+        path.write_text('"""Module."""')
+    original = config.read_text()
+    public = {"api/sample", "api/sample/cache", "api/sample/nested"}
+    private = {
+        "api/sample/_internal",
+        "api/sample/_hidden",
+        "api/sample/_hidden/api",
+        "api/sample/nested/_helper",
+        "api/sample/__hidden",
+    }
+    special = {"api/sample/__main__"}
+    for allow_private in (False, True):
+        for allow_special in (False, True):
+            config.write_text(
+                original + f"    include_private: {allow_private}\n"
+                f"    include_special: {allow_special}\n"
+            )
+            nodes = generate_autodoc_nodes(config, repo_root=site, workers=2)
+            expected = public.copy()
+            if allow_private:
+                expected.update(private)
+            if allow_special:
+                expected.update(special)
+            assert {node.slug for node in nodes} == {"api", *expected}
+            index = next(node for node in nodes if node.slug == "api")
+            for slug in public | private | special:
+                assert (f"/{slug}/" in index.body_md) == (slug in expected)
+                assert (f"/{slug}/" in index.body_html) == (slug in expected)
+
+
+def test_literal_angles_in_generated_examples(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    (tmp_path / "src/sample/cache.py").write_text(
+        '''"""Angle examples.
+
+Use `<sup>1</sup>` or `` <tag>`text`</tag> `` alongside <b>prose</b>.
+Keep `&lt;literal&gt;` literal.
+
+Diagnostic::
+
+    >42 | <h1>{{ user }}</h1>
+
+An unmatched ` leaves <script>inert()</script> as prose.
+"""'''
+    )
+    run_command(["--app-root", str(site), "export", "--fresh", "--base-path", "/manual"])
+    folder = site / "public/api/sample/cache"
+    md = (folder / "index.md").read_text()
+    html = (folder / "index.html").read_text()
+    for example in (
+        "<sup>1</sup>",
+        "<tag>`text`</tag>",
+        "&lt;literal&gt;",
+        ">42 | <h1>{{ user }}</h1>",
+    ):
+        assert example in md
+        assert any(example in code for code in _Article(html).code)
+    for raw in ("<b>prose</b>", "<script>inert()</script>"):
+        assert raw not in md and raw not in html
+    assert "<sup>1</sup>" not in html

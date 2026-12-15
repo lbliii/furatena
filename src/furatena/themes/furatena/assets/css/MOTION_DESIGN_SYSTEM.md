@@ -14,10 +14,10 @@ Bengal's motion design follows these principles:
 Bengal uses two distinct animation systems that should NOT overlap:
 
 ### 1. View Transitions API (Page Navigation)
-- **Scope:** Cross-document/page navigation only
+- **Scope:** Full navigation paints immediately. Sites can opt into view transitions.
 - **File:** `base/transitions.css`
 - **Elements:** Only `main-content` has a view-transition-name
-- **Duration:** 180ms crossfade (default)
+- **Duration:** 180ms crossfade when enabled
 - **Key Rule:** Header, footer, sidebars stay stable (no view-transition-name)
 
 ### 2. CSS Transitions (In-Page Interactions)
@@ -88,7 +88,7 @@ Bengal uses two distinct animation systems that should NOT overlap:
 - **Backdrop:** `--transition-slow` blur + opacity
 
 ### Page Navigation (View Transitions)
-- **Default (crossfade):** 180ms pure opacity fade
+- **Opt-in crossfade:** 180ms pure opacity fade
 - **Fade-slide:** 150ms opacity + 10px translateY
 - **Slide:** 200ms horizontal slide
 - **None:** Instant

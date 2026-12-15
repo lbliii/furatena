@@ -122,7 +122,7 @@ jobs:
         run: |
           raw_slo="${RUNNER_TEMP}/furatena-initial-slo.json"
           trap 'rm -f "$raw_slo"' EXIT
-          python scripts/check_live_slo.py --origin "$ORIGIN" \
+          python scripts/check_live_slo.py --identity-profile private-image-managed --origin "$ORIGIN" \
             --output "$raw_slo"
           jq 'del(.origin)' "$raw_slo" > conformance-evidence/initial-slo.json
           rm -f "$raw_slo"

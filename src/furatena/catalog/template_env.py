@@ -114,11 +114,8 @@ def _stub_docs_template_env(docs: DocsConfig, theme: DocsTheme) -> Environment:
     loaders = [FileSystemLoader(str(path)) for path in theme.template_roots]
     loaders.append(FileSystemLoader(str(docs.framework_templates_dir)))
     loaders.append(PackageLoader("chirp.templating", "macros"))
-    if theme.legacy_chirp_ui:
-        loaders.append(PackageLoader("chirp_ui", "templates"))
     env = Environment(loader=ChoiceLoader(loaders), auto_reload=False)
     _register_stub_filters_and_globals(env)
-    env.add_global("fura_legacy_chirp_ui", lambda: theme.legacy_chirp_ui)
     return env
 
 
@@ -139,6 +136,8 @@ def _register_stub_filters_and_globals(env: Environment) -> None:
     stubs = {
         "build_toc_tree": lambda items: items,
         "docs_branding_files": lambda: (),
+        "fura_brand": lambda: None,
+        "fura_settings": lambda: False,
         "route_link_attrs": lambda href, **kwargs: {},
         "search_partial_attrs": lambda: {},
         "search_hit_url": lambda hit: getattr(hit, "url", "/search"),
@@ -148,6 +147,7 @@ def _register_stub_filters_and_globals(env: Environment) -> None:
         "fura_effects_code": lambda: "flat",
         "fura_effects_cards": lambda: "flat",
         "fura_effects_hero": lambda: "wash",
+        "fura_reader": lambda: "",
         "fura_presentation": lambda: {
             "content_digest": "lint",
             "layout": {"id": "lint", "version": "0.0.0", "source": "compatibility"},

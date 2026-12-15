@@ -16,7 +16,7 @@
 .prose .mermaid,
 .mermaid {
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   margin: 0;
   padding: var(--space-4);
   background: var(--color-bg-secondary);
@@ -31,6 +31,58 @@
 .mermaid svg {
   max-width: 100%;
   height: auto;
+}
+
+/* The live shell blocks Mermaid's inline SVG stylesheet. Keep the basic
+   flowchart readable there. Mermaid's own unlayered theme wins on Pages. */
+.mermaid svg[aria-roledescription^="flowchart"] .flowchart-link {
+  fill: none;
+  stroke: var(--color-text-secondary, currentColor);
+  stroke-width: 2px;
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .marker {
+  fill: var(--color-text-secondary, currentColor);
+  stroke: var(--color-text-secondary, currentColor);
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .node > :is(rect, circle, ellipse, polygon, path) {
+  fill: var(--color-bg-primary);
+  stroke: var(--color-primary);
+  stroke-width: 1.5px;
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .nodeLabel,
+.mermaid svg[aria-roledescription^="flowchart"] .edgeLabel {
+  color: var(--color-text-primary);
+  fill: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.mermaid svg[aria-roledescription^="flowchart"] .edgeLabel {
+  background: var(--color-bg-secondary);
+}
+
+/* Keep Mermaid's natural label scale. The local viewport owns horizontal
+   scrolling, while paper retains the complete fit-to-page diagram. */
+@media screen {
+  .mermaid-wrapper .mermaid > svg[viewBox] {
+    flex: none;
+    max-width: none;
+  }
+
+  .mermaid-wrapper .mermaid:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
+  .mermaid-wrapper:has(.mermaid[tabindex="0"])::after {
+    content: "Scroll horizontally to explore the diagram";
+    display: block;
+    margin-block-start: var(--space-2, 0.5rem);
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+  }
 }
 
 /* Toolbar - appears on hover */

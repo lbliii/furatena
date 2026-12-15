@@ -1,0 +1,10 @@
+@plume 1
+title = "Docs Sidebar Oob"
+
+@layout
+{% block host_preamble %}{% end %}
+{% block docs_sidebar_oob %}
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" hx-swap-oob="true">
+  {% block host_docs_catalog_sidebar_inner %}{% end %}
+</aside>
+{% end %}

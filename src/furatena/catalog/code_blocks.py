@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 
 from furatena.catalog.directives.kida_render import render_directive, trusted_renderer_html
+
+# Historical shards store inert HTML. Nested code renderers share this
+# render-local choice, without changing the cached Markdown engine.
+inert_code_blocks: ContextVar[bool] = ContextVar("inert_code_blocks", default=False)
 
 # Rosettes blocks whose body is a bare <pre> (not yet wrapped).
 _ROSETTES_BARE_PRE = re.compile(
@@ -31,6 +36,7 @@ def wrap_code_block(body: str, *, language: str = "", rosettes: bool = False) ->
         body=trusted_renderer_html(pre_match.group(1)),
         language=_language_label(language),
         rosettes=rosettes,
+        show_copy=not inert_code_blocks.get(),
     )
 
 

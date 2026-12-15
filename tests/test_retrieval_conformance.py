@@ -14,11 +14,14 @@ from chirp.testing import TestClient
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.embeddings import EmbeddingIndex
 from furatena.catalog.export import catalog_graph, search_json
+from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+from furatena.catalog.loader import DocCatalog
 from furatena.catalog.mcp import FuraMCPServer
 from furatena.catalog.query import query_catalog_graph
 from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.retrieval_dataset import load_known_answer_dataset
 from furatena.catalog.semantic import hybrid_search, semantic_index_json
+from tests.support import write_mounts_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -188,3 +191,113 @@ def _surface_node_ids(
         "semantic_sidecar": {str(chunk["node_id"]) for chunk in semantic_sidecar["chunks"]},
         "mcp": {str(item["node_id"]) for item in mcp["results"]},
     }
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Where can I find the release notes?", "/releases/"),
+        ("Show the release history", "/releases/"),
+        ("How do I install Furatena?", "/docs/get-started/installation/"),
+        (
+            "What does furatena.catalog.operation_lease do?",
+            "/api/furatena/catalog/operation_lease/",
+        ),
+        ("How can I enable the hosted billing dashboard?", None),
+    ],
+)
+def test_questions_reach_the_same_evidence_through_mcp_and_search(
+    docs: DocsApp, query: str, expected: str | None
+) -> None:
+    search = hybrid_search(
+        docs.catalog, docs.embedding_index, query, include_private=False, limit=3
+    )
+    result = FuraMCPServer(docs).call_tool("semantic_search", {"query": query, "limit": 3})
+    urls = [hit["url"] for hit in result["structuredContent"]["results"]]
+    assert urls == [hit.node.url for hit in search.hits]
+    if expected is None:
+        assert urls == []
+        assert not search.semantic_hits
+    else:
+        assert urls[0] == expected
+
+
+def test_explicit_documents_outside_docs_keep_access_and_task_scope(tmp_path: Path) -> None:
+    content = tmp_path / "content"
+    (content / "docs").mkdir(parents=True)
+    (content / "docs" / "base.md").write_text(
+        "---\ntitle: Hosted dashboard\n---\nHosted dashboard overview."
+    )
+    for name, fields in (
+        ("handbook", "type: doc"),
+        ("ordinary", "type: page"),
+        ("implicit", ""),
+        ("private", "type: doc\nvisibility: private"),
+        ("retired", "type: doc\narchived_at: 2025-01-01T00:00:00Z"),
+    ):
+        (content / f"{name}.md").write_text(
+            f"---\ntitle: {name}\n{fields}\n---\nConfigure a hosted billing dashboard."
+        )
+    catalog = CatalogRegistry(
+        (MountConfig(id="guide", label="Guide", content_root=content, default=True),),
+        repo_root=tmp_path,
+        app_root=tmp_path,
+        include_private=True,
+        autodoc=False,
+    )
+    app = SimpleNamespace(
+        catalog=catalog, embedding_index=EmbeddingIndex.from_nodes(list(catalog.nodes))
+    )
+    query = "How can I enable the hosted billing dashboard?"
+    results = _surface_node_ids(app, query, include_private=False)
+    for surface, ids in results.items():
+        assert "guide:latest:handbook" in ids, surface
+        assert not {"guide:latest:retired", "guide:latest:private"} & ids, surface
+    for surface in ("mcp", "browser"):
+        assert results[surface] == {"guide:latest:handbook"}
+    for surface in ("search_sidecar", "semantic_sidecar"):
+        assert results[surface] == {"guide:latest:handbook", "guide:latest:docs/base"}
+    assert not hybrid_search(
+        catalog, app.embedding_index, query, include_private=False, url_prefix="/docs/"
+    ).hits
+    assert hybrid_search(
+        catalog, app.embedding_index, "hosted dashboard", include_private=False, url_prefix="/docs/"
+    ).hits
+
+
+def test_frozen_scope_preserves_explicit_documents_and_excludes_site_pages(tmp_path: Path) -> None:
+    app_root = tmp_path / "app"
+    app_root.mkdir()
+    content = tmp_path / "content"
+    (content / "docs").mkdir(parents=True)
+    (content / "docs/start.md").write_text("---\ntitle: Getting started\n---\nStart here.")
+    (content / "news.md").write_text("---\ntitle: Announcements\ntype: doc\n---\nRelease notes.")
+    (content / "promo.md").write_text("---\ntitle: Marketing\ntype: page\n---\nHome.")
+    (content / "staff.md").write_text(
+        "---\ntitle: Staff\ntype: doc\nvisibility: private\n---\nStaff."
+    )
+    write_mounts_yaml(app_root / "mounts.yaml", content, mount_id="guide")
+    config = app_root / "docs.yaml"
+    config.write_text("site:\n  name: Test\ntheme:\n  id: furatena\nmounts: mounts.yaml\n")
+    frozen = app_root / "frozen"
+    options = FreezeCatalogOptions(
+        docs_config=config, app_root=app_root, repo_root=tmp_path, output_dir=frozen, autodoc=False
+    )
+    freeze_catalog(options)
+    shard = frozen / "mounts/guide"
+    scope = shard / "document-scope.json"
+    original = scope.read_bytes()
+    assert json.loads(original) == {"docs_tree": True, "documents": ["guide:latest:news"]}
+    assert not freeze_catalog(options).frozen_mounts
+    assert scope.read_bytes() == original
+    for root in (None, content):
+        restored = DocCatalog.from_frozen(shard, mount="guide", content_root=root)
+        assert {node.slug for node in restored.doc_nodes()} == {"docs/start", "news"}
+        assert restored.get_by_slug("promo") is not None
+        assert restored.get_by_slug("staff") is None
+    scope.write_text('{"docs_tree": "false", "documents": []}')
+    with pytest.raises(ValueError, match="Rebuild"):
+        DocCatalog.from_frozen(shard, mount="guide")
+    scope.rename(tmp_path / "scope-backup.json")
+    legacy = DocCatalog.from_frozen(shard, mount="guide", content_root=content)
+    assert {node.slug for node in legacy.doc_nodes()} == {"docs/start"}

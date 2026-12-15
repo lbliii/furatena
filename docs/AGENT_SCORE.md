@@ -4,6 +4,11 @@ Furatena measures the deployed GitHub Pages and Railway channels with
 `afdocs@0.18.7`. The workflow is pinned because afdocs is pre-1.0 and its check
 IDs, scoring, and output contract may change between minor releases.
 
+This scorecard checks whether clients can consume the published site. To
+measure which sources a question retrieves, see [retrieval architecture](RETRIEVAL_ARCHITECTURE.md)
+and [the local MCP walkthrough](AGENT_WORKFLOWS.md#verify-a-retrieval-change).
+Neither check executes a developer task with a model.
+
 ## Current baseline
 
 The committed baseline at `config/afdocs-baseline.json` was recorded by GitHub

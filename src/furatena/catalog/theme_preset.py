@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from furatena.catalog.config import ThemeConfig
+from furatena.catalog.paths import BROWSER_ASSETS
 
 _PRESET_NAME = "theme-preset.css"
 _CSS_TOKEN_RE = re.compile(r"^[a-zA-Z0-9#.%\-/(),\s]+$")
@@ -21,13 +22,13 @@ def render_theme_preset(theme: ThemeConfig) -> str:
         "/* Generated from docs.yaml theme.measure + theme.fonts — do not edit. */\n"
         "@layer docs.tokens {\n"
         "  .chirp-theme-docs-layout {\n"
-        f"    --chirpui-prose-max-width: {measure.prose};\n"
-        f"    --chirpui-docs-reading-measure: min({measure.reading}, 100%);\n"
+        f"    --fura-prose-max-width: {measure.prose};\n"
+        f"    --fura-docs-reading-measure: min({measure.reading}, 100%);\n"
         f"    --type-measure-docs: {measure.docs};\n"
-        f"    --chirpui-container-max: min({measure.container}, calc(100vw - 2rem));\n"
+        f"    --fura-container-max: min({measure.container}, calc(100vw - 2rem));\n"
         "  }\n\n"
         "  .chirp-theme-docs-layout__hero {\n"
-        f"    --chirpui-docs-reading-measure: min({measure.reading}, 100%);\n"
+        f"    --fura-docs-reading-measure: min({measure.reading}, 100%);\n"
         "  }\n\n"
         "  :root {\n"
         f"    --font-display: {display};\n"
@@ -40,11 +41,26 @@ def render_theme_preset(theme: ThemeConfig) -> str:
 
 def write_theme_preset(theme: ThemeConfig, *, cache_dir: Path) -> Path:
     """Write preset CSS into ``.docs-cache/`` and return the path."""
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    path = cache_dir / _PRESET_NAME
-    content = render_theme_preset(theme)
+    return write_reader_css(cache_dir / _PRESET_NAME, render_theme_preset(theme))
+
+
+def write_reader_css(path: Path, base: str) -> Path:
+    """Include the shared token rules in each layout's existing request, even without a skin."""
+    from tempfile import NamedTemporaryFile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    syntax = BROWSER_ASSETS / "css/syntax.css"
+    content = base + "\n" + syntax.read_text(encoding="utf-8")
     if not path.is_file() or path.read_text(encoding="utf-8") != content:
-        path.write_text(content, encoding="utf-8")
+        # Concurrent readers must never see a partly written stylesheet.
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete_on_close=False
+        ) as f:
+            f.write(content)
+            f.close()
+            temp = Path(f.name)
+            temp.chmod(0o644)
+            temp.replace(path)
     return path
 
 

@@ -7,15 +7,20 @@ from typing import TYPE_CHECKING, Protocol
 
 from furatena.catalog.ast_store import ast_roundtrip_error
 from furatena.catalog.content_lint import lint_page_ast
+from furatena.catalog.content_profiles import starters
 from furatena.catalog.directives.manifest import (
     check_manifest_registry_alignment,
     validate_directive_manifest,
 )
 from furatena.catalog.directives.registry import create_directive_registry
 from furatena.catalog.format_compat import (
+    legacy_callout_findings,
+    lower_myst_fences,
+    markdown_markup,
     mdx_compatibility_findings,
     myst_compatibility_findings,
     rst_compatibility_findings,
+    split_myst_role_target,
     warning_messages,
 )
 from furatena.catalog.frontmatter_lint import lint_front_matter
@@ -72,10 +77,17 @@ def check_broken_internal_links(catalog: CatalogLike) -> list[str]:
     rewrite_table = getattr(catalog, "rewrite_table", None)
     for node in catalog.nodes:
         for link in _page_links(node, rewrite_table):
-            href = normalize_internal_url(str(link["href"]), rewrite_table)
+            raw_href = str(link["href"])
+            href = normalize_internal_url(raw_href, rewrite_table)
             if href is None or not should_validate_catalog_link(href, catalog):
                 continue
             target = _resolve_catalog_target(catalog, href, source=node)
+            # Generated Markdown aliases point to a catalog page. Normalization
+            # adds a slash, so distinguish a real .md link from a .md/ slug.
+            path = raw_href.split("?", 1)[0].split("#", 1)[0]
+            if target is None and path.endswith(".md") and href.endswith(".md/"):
+                page = href.removesuffix(".md/") + "/"
+                target = _resolve_catalog_target(catalog, page, source=node)
             if target is None:
                 location = _format_location(node, link.get("line"))
                 label = link.get("text") or href
@@ -98,12 +110,16 @@ def check_content_lint(catalog: CatalogLike) -> tuple[list[str], list[str]]:
         source = node.source_path or node.slug or node.url
         if node.body_md:
             document, content_ir = renderer.parse(node.body_md)
+            backlinks = getattr(catalog, "backlinks_for", None)
             page_errors, page_warnings = lint_page_ast(
                 document,
                 content_ir,
                 registry,
                 source=source,
                 body=node.body_md,
+                has_backlinks=bool(backlinks(node))
+                if backlinks and "{related}" in node.body_md
+                else None,
             )
             errors.extend(page_errors)
             warnings.extend(page_warnings)
@@ -113,7 +129,12 @@ def check_content_lint(catalog: CatalogLike) -> tuple[list[str], list[str]]:
             warnings.extend(
                 lint_unknown_directives(node.content_ir, registry, source=source),
             )
-        if node.body_md and node.content_format == "mdx":
+        if node.body_md and node.content_format == "patitas-markdown":
+            warnings.extend(
+                finding.message()
+                for finding in legacy_callout_findings(node.body_md, source_path=source)
+            )
+        elif node.body_md and node.content_format == "mdx":
             warnings.extend(
                 warning_messages(
                     mdx_compatibility_findings(
@@ -218,21 +239,31 @@ def check_unresolved_references(
     *,
     inventory_store=None,
 ) -> list[str]:
-    """Return errors for unresolved ``{xref}`` / ``{py}`` role targets."""
+    """Validate reference targets in prose, ignoring examples in literal code."""
     import re
 
     from furatena.catalog.references.resolver import resolve_reference
 
-    role_re = re.compile(r"\{(\w+)\}`([^`]+)`")
+    role_re = re.compile(r"\{(?P<role>\w+)\}`(?P<target>[^`]+)`")
     errors: list[str] = []
     for node in catalog.nodes:
-        if node.meta.get("draft") or not node.body_md:
+        body = node.body_md
+        if node.meta.get("draft") or not body or "}`" not in body:
             continue
-        for match in role_re.finditer(node.body_md):
-            role_name = match.group(1)
+        if node.content_format == "myst-markdown":
+            body = lower_myst_fences(body)
+        matches = (
+            markdown_markup(body)
+            if node.content_format in {"myst-markdown", "patitas-markdown"}
+            else role_re.finditer(body)
+        )
+        for match in matches:
+            role_name = match["role"]
             if role_name not in {"xref", "doc", "py"}:
                 continue
-            target = match.group(2).strip()
+            target = match["target"].strip()
+            if node.content_format == "myst-markdown" and role_name == "doc":
+                _, target = split_myst_role_target(target)
             resolved = resolve_reference(
                 target,
                 catalog=catalog,
@@ -241,7 +272,7 @@ def check_unresolved_references(
             )
             if resolved.resolved:
                 continue
-            line = node.body_md.count("\n", 0, match.start()) + 1
+            line = body.count("\n", 0, match.start()) + 1
             location = _format_location(node, line)
             errors.append(f"{location}: unresolved reference {{{role_name}}}`{target}`")
     return sorted(errors)
@@ -294,6 +325,7 @@ def check_catalog(
     content_errors, content_warnings = check_catalog_content(
         catalog,
         views=views,
+        docs=docs,
         strict_views=strict_views,
         strict_edition_links=strict_edition_links,
         inventory_store=inventory_store,
@@ -316,21 +348,29 @@ def check_catalog(
 def check_catalog_content(
     catalog: CatalogLike,
     *,
+    docs: DocsConfig | None = None,
     views: ViewRegistry | None = None,
     strict_views: bool = False,
     strict_edition_links: bool = False,
     inventory_store=None,
 ) -> tuple[list[str], list[str]]:
     """Run checks whose results depend on the indexed catalog generation."""
+    from furatena.catalog.registry import CatalogRegistry
+
     edition_strict = strict_edition_links or strict_views
     errors = check_broken_internal_links(catalog)
+    if isinstance(catalog, CatalogRegistry):
+        errors.extend(catalog.compact_group_errors())
     errors.extend(check_unresolved_references(catalog, inventory_store=inventory_store))
     lint_errors, lint_warnings = check_content_lint(catalog)
     errors.extend(lint_errors)
     fm_errors, fm_warnings = check_front_matter(catalog, views=views)
     errors.extend(fm_errors)
     warnings = lint_warnings + fm_warnings
-    lifecycle_errors, lifecycle_warnings = check_lifecycle_sources(catalog)
+    profiles = docs.profiles if docs else getattr(catalog, "profiles", starters())
+    lifecycle_errors, lifecycle_warnings = check_lifecycle_sources(
+        catalog, profiles=profiles, public_only=False
+    )
     errors.extend(lifecycle_errors)
     warnings.extend(lifecycle_warnings)
     cross_errors, cross_warnings = check_cross_edition_links(

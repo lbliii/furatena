@@ -1,4 +1,4 @@
-"""Dropdown directive → chirp-ui collapse via Kida, chirp-theme visual skin."""
+"""Dropdown directive → Furatena collapse via Kida, chirp-theme visual skin."""
 
 from __future__ import annotations
 

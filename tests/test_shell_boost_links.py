@@ -21,6 +21,8 @@ class TestShellBoostHrefs:
 
     def test_asset_paths_do_not_boost(self) -> None:
         assert not is_shell_boost_href("/llms.txt")
+        assert not is_shell_boost_href("/docs/quickstart.md?lang=en#example")
+        assert shell_link_attrs("/docs/quickstart.md") == {"hx-boost": "false"}
         assert not is_shell_boost_href("/catalog.json")
         assert not is_shell_boost_href("/search.json")
         assert not is_shell_boost_href("/tools.json")
@@ -47,3 +49,15 @@ class TestShellBoostHrefs:
     def test_machine_readable_links_do_not_get_preload(self, href: str) -> None:
         attrs = shell_link_attrs(href)
         assert attrs == {"hx-boost": "false"}
+
+    @pytest.mark.parametrize("scheme", ["https:", "http:", ""])
+    def test_absolute_links_leave_the_project_shell(self, scheme: str) -> None:
+        href = f"{scheme}//example.github.io/other/#details"
+        original = f'<a href="{href}">Other</a>'
+        boosted = boost_internal_links(original, shell_link_attrs)
+        assert str(boosted) == f'<a href="{href}" hx-boost="false">Other</a>'
+        assert boost_internal_links(boosted, shell_link_attrs) == boosted
+        assert (
+            boost_internal_links('<a href="#local">Local</a>', shell_link_attrs)
+            == '<a href="#local">Local</a>'
+        )

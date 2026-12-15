@@ -1,0 +1,49 @@
+@plume 1
+title = "Develop Export"
+
+@data
+[types.Export]
+label = "str"
+description = "str"
+raw_href = "str"
+content_type = "str"
+
+[develop_export]
+type = "Export"
+input = true
+
+[develop_sample]
+type = "str"
+input = true
+
+@layout
+{% block app_content %}
+<section class="chirp-theme-home" aria-label="{{ develop_export.label }} preview">
+  <div class="chirp-theme-home__spine">
+    <section class="fura-hero fura-hero--page chirp-theme-home__hero">
+      <div class="fura-hero__inner">
+        <div class="fura-hero__eyebrow">Develop export</div>
+        <h1 class="fura-hero__title">{{ develop_export.label }}</h1>
+        <p class="fura-hero__subtitle">{{ develop_export.description }}</p>
+        <div class="fura-hero__actions">
+          <div class="fura-cluster fura-cluster--sm chirp-theme-home__actions">
+            <a class="chirp-theme-button chirp-theme-button--primary" href="{{ develop_export.raw_href }}"{{ route_link_attrs(develop_export.raw_href, boost=false) | html_attrs }}>Download raw</a>
+            <a class="chirp-theme-button chirp-theme-button--secondary" href="/develop/"{{ route_link_attrs("/develop/") | html_attrs }}>All exports</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chirp-theme-develop__preview" aria-label="Export preview">
+      <header class="chirp-theme-develop__preview-meta">
+        <p>
+          <strong>Canonical URL:</strong>
+          <a href="{{ develop_export.raw_href }}"{{ route_link_attrs(develop_export.raw_href, boost=false) | html_attrs }}>{{ develop_export.raw_href }}</a>
+        </p>
+        <p><strong>Content-Type:</strong> {{ develop_export.content_type }}</p>
+      </header>
+      <pre class="chirp-theme-develop__sample"><code>{{ develop_sample }}</code></pre>
+    </section>
+  </div>
+</section>
+{% end %}

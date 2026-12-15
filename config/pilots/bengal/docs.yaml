@@ -1,0 +1,28 @@
+site:
+  name: Bengal library search
+  tagline: Search the web runtime and documentation tools
+
+shell: shell.html
+
+views:
+  doc: views/doc.html
+  doc_list: views/doc_list.html
+  page: views/page.html
+  home: views/home.html
+  changelog: views/changelog.html
+  collection: views/collection.html
+  api_reference: views/api_reference.html
+  portal: views/portal.html
+  default: views/doc.html
+
+theme:
+  use: vanilla
+  id: furatena
+  templates: ../../../app/theme
+
+mounts: mounts.yaml
+
+compose:
+  collection:
+    data: collections.yaml
+rewrites: rewrites.yaml

@@ -1,9 +1,26 @@
 {% extends "layouts/base.html" %}
 {% block content %}
 <section aria-labelledby="vanilla-error-title">
+  {% if error_image | default(false) %}
+  <img class="fura-error__art" src="{{ error_image }}" alt="{{ error_alt }}" width="320" height="200">
+  {% end %}
   <p>{{ error_status | default(404) }}</p>
   <h1 id="vanilla-error-title">{{ error_headline | default("Page not found") }}</h1>
   <p>{{ error_message | default(error_lead) }}</p>
-  <p><a href="/">Return home</a> or <a href="/search">search the documentation</a>.</p>
+{% if error_static_search | default(false) %}
+<form role="search" aria-label="Find a replacement page" class="fura-error__search-form" method="get" action="/search/" hx-boost="false" data-static-recovery data-graph="{{ error_graph | default('') }}">
+  <label class="fura-error__search-label" for="recovery-search">Search documentation</label>
+  <div class="fura-error__controls">
+    <input class="fura-error__search-input" id="recovery-search" name="q" type="search" autocomplete="off" maxlength="120">
+    <button type="submit">Search</button>
+  </div>
+</form>
+<div id="recovery-results" class="recovery-results" aria-live="polite"></div>
+{% end %}
+  <nav aria-label="Recovery">
+    {% for link in error_recovery_links ?? () %}
+    <a href="{{ link.href }}">{{ link.label }}</a>
+    {% end %}
+  </nav>
 </section>
 {% end %}

@@ -7,8 +7,10 @@ import hashlib
 import json
 import os
 import signal
+import sqlite3
 import threading
 from collections.abc import Mapping
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -19,12 +21,12 @@ from chirp import (
     FormAction,
     Fragment,
     Page,
-    Request,
-    Response,
     SSEEvent,
     Template,
 )
 from chirp.errors import MethodNotAllowed, NotFound, PayloadTooLarge
+from chirp.http.request import Request
+from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
 from furatena.catalog.author_review import (
@@ -64,6 +66,7 @@ from furatena.catalog.deployment_profiles import deployment_profiles_manifest
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS, develop_export
 from furatena.catalog.docs_app import (
     _AUTHOR_SSE_EVENT,
+    DocsApp,
     _author_authorization_denied,
     _author_conflict,
     _draft_source_text,
@@ -71,8 +74,9 @@ from furatena.catalog.docs_app import (
     _json_response,
     _query_bool,
 )
-from furatena.catalog.error_experience import recovery_hits_for_query
+from furatena.catalog.error_experience import recovery_connections, recovery_hits_for_query
 from furatena.catalog.export import (
+    _query_entries,
     api_operations_json,
     catalog_graph,
     llms_full_txt,
@@ -84,6 +88,7 @@ from furatena.catalog.export import (
 from furatena.catalog.export import (
     llms_txt as llms_index_txt,
 )
+from furatena.catalog.federated_scopes import ScopedResult, ScopeError, scoped_search
 from furatena.catalog.graph_schema import EdgeKind
 from furatena.catalog.operational_status import operational_status, process_health
 from furatena.catalog.public_projection import inspect_public_transition
@@ -94,10 +99,17 @@ from furatena.catalog.query import (
 )
 from furatena.catalog.railway_preview import runtime_railway_preview_manifest
 from furatena.catalog.runtime import ServeMode
-from furatena.catalog.semantic import retrieve_node, semantic_index_json, semantic_search_json
+from furatena.catalog.semantic import (
+    _search_response,
+    retrieve_node,
+    semantic_index_json,
+    semantic_search_json,
+)
+from furatena.catalog.seo_cards import render_images, resolve_card
 from furatena.catalog.shard_discovery import (
     discovery_mount_id,
     llms_hub_txt,
+    robots_txt,
     sitemap_index_xml,
 )
 from furatena.catalog.sitemap import sitemap_xml
@@ -304,6 +316,73 @@ def register_public_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
     portal_view = self.config.views.get("portal") or "views/portal.html"
+
+    # Keep the reader stateless. This optional API has an independent bearer
+    # identity and must never inherit author mode's local administrator.
+    team_path = os.environ.get("FURA_TEAM_DB", "").strip()
+    if team_path and self.serve.mode == ServeMode.PREVIEW and self.preview_environment is None:
+        from furatena.catalog.team_store import TeamError, TeamStore
+
+        private_path = Path(team_path).resolve()
+        if any(
+            private_path.is_relative_to(root.resolve())
+            for root in (self.config.root, *(mount.content_root for mount in self.catalog.mounts))
+        ):
+            raise ValueError("Store the workspace database outside the site and content trees.")
+        try:
+            team_store = TeamStore(Path(team_path))
+        except OSError, sqlite3.Error, ValueError:
+            # Keep the public catalog available without falling back to volatile storage.
+            import logging
+
+            logging.getLogger(__name__).exception(
+                "Team storage unavailable. Verify the private volume path and service permissions."
+            )
+            team_store = None
+
+        if team_store is not None and os.environ.get("FURA_SIGNIN_ORIGIN"):
+            from dataclasses import replace
+
+            from furatena.catalog.signin_provider import providers
+            from furatena.catalog.signin_routes import register_signin
+            from furatena.catalog.signin_store import SignIn
+
+            configured = providers()
+            if configured:
+                register_signin(app, SignIn(team_store, configured))
+                self.render_context = replace(self.render_context, signin_enabled=True)
+
+        @app.route("/_fura/v1/team/{action}", methods=["POST"], referenced=True)
+        async def team_action(request: Request, action: str):
+            if (
+                request.headers.get("content-type", "").split(";")[0].lower().strip()
+                != "application/json"
+            ):
+                return _content_json({"error": "Send an application/json body."}, status=415)
+            if team_store is None:
+                return _content_json(
+                    {"error": "Workspace storage unavailable. Contact the operator."}, status=503
+                )
+            try:
+                raw = await request.body()
+                if len(raw) > 131072:
+                    return _content_json({"error": "Send at most 128 KiB."}, status=413)
+                data = json.loads(raw.decode("utf-8"))
+                if not isinstance(data, dict):
+                    raise TeamError(400, "Send one JSON object.")
+                auth = request.headers.get("authorization", "")
+                scheme, _, credential = auth.partition(" ")
+                token = credential if scheme.lower() == "bearer" else ""
+                result = await asyncio.to_thread(team_store.execute, action, token, data)
+            except TeamError as error:
+                return _content_json({"error": str(error)}, status=error.status)
+            except RecursionError, ValueError:
+                return _content_json({"error": "Send a valid UTF-8 JSON object."}, status=400)
+            except sqlite3.Error:
+                return _content_json(
+                    {"error": "Workspace storage unavailable. Retry later."}, status=503
+                )
+            return _content_json({"data": result})
 
     @app.route("/healthz", referenced=True)
     def healthz(request: Request):
@@ -521,25 +600,53 @@ def register_author_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
 
+    if self._is_author_mode() and (self.config.brand_path or self.config.standards_path):
+        from chirp.middleware.csrf import get_csrf_token
+
+        from furatena.catalog.access import AccessRole
+        from furatena.catalog.site_settings import operate, screen
+
+        @app.route("/docs/_author/settings", referenced=True)
+        def author_settings(request: Request):
+            if not self._browser_author_subject().has_role_at_least(AccessRole.READER):
+                return Response("Author sign-in required", status=403)
+            return screen(str(request.query.get("asset") or ""), get_csrf_token())
+
+        @app.route("/docs/_author/settings", methods=["POST"], referenced=True)
+        async def author_settings_update(request: Request):
+            subject = self._browser_author_subject()
+            try:
+                payload = await request.json()
+            except ValueError, RecursionError:
+                return _json_response({"error": "Send a JSON settings request."}, status=400)
+            return await asyncio.to_thread(
+                operate, self.config, subject, payload, managed=self.roots.managed
+            )
+
     @app.route("/docs/_author/stale")
     def author_stale(request: Request):
         if not self.serve.auto_reload:
             body = {"event": _AUTHOR_SSE_EVENT, "generation": "0", "stale": [], "current": None}
             return Response(json.dumps(body), content_type="application/json; charset=utf-8")
         slug = (request.query.get("slug") or "").strip("/")
-        body = self._author_invalidation_payload(slug or None)
+        watch = slug and request.query.get("watch") == "1"
+        body = self._author_invalidation_payload(
+            slug or None, replay_for=self._browser_page_subject() if watch else None
+        )
         return Response(json.dumps(body), content_type="application/json; charset=utf-8")
 
     @app.route("/docs/_author/events", referenced=True)
     async def author_events(request: Request):
         slug = (request.query.get("slug") or "").strip("/")
+        subject = self._browser_page_subject() if slug and self.serve.auto_reload else None
 
         async def stream():
             if not self.serve.auto_reload:
                 return
             last_generation = ""
-            while True:
-                payload = self._author_invalidation_payload(slug or None)
+            async for _ in self.catalog._author_checks():
+                # A wakeup carries no data. Recheck this reader's access and revision.
+                payload = self._author_invalidation_payload(slug or None, replay_for=subject)
                 if payload["current"] or payload["stale"]:
                     generation = str(payload["generation"])
                     if generation != last_generation:
@@ -549,7 +656,6 @@ def register_author_routes(docs: Any, app: App) -> None:
                             event=_AUTHOR_SSE_EVENT,
                             id=generation,
                         )
-                await asyncio.sleep(0.25)
 
         return EventStream(stream(), heartbeat_interval=5.0)
 
@@ -587,6 +693,11 @@ def register_author_routes(docs: Any, app: App) -> None:
             denied = self._browser_author_denial("new")
             if denied is not None:
                 return denied
+            if (
+                request.query.get("profile")
+                and request.query.get("profile") not in self.config.profiles
+            ):
+                return Response("Unknown or disabled content profile", status=400)
         elif node is not None:
             denied = self._browser_node_denial(node, "read")
             if denied is not None:
@@ -597,7 +708,11 @@ def register_author_routes(docs: Any, app: App) -> None:
             create_slug=(request.query.get("slug") or "").strip().strip("/"),
             title=(request.query.get("title") or "").strip() or None,
         )
-        if node is not None and self._is_author_reload(request):
+        if (
+            node is not None
+            and self._is_author_reload(request)
+            and not request.headers.get("X-Fura-Author-Revision")
+        ):
             self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
 
@@ -752,16 +867,27 @@ def register_author_routes(docs: Any, app: App) -> None:
                     ),
                 ),
             )
-        receipt = service.submit(
+        from furatena.catalog.lifecycle import is_public_node
+
+        resolved = Path(str(source_info["path"])).resolve()
+        root = self.repo_root.resolve()
+        repository_path = (
+            resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else ""
+        )
+        receipt = await asyncio.to_thread(
+            service.submit,
             ReviewSubmission(
                 repository=service.target.repository,
                 base_ref=service.target.base_ref,
                 source_key=f"{node.mount}/{source_path}",
+                repository_path=repository_path,
+                public_eligible=is_public_node(node),
                 slug=slug,
                 source_revision=expected_revision,
                 source_text=source_text,
                 actor=self._browser_author_subject().actor,
-            )
+            ),
+            status_only=service.supports_status and form.get("review_action") != "submit",
         )
         return _studio_review_response(self, request, node, receipt)
 
@@ -769,11 +895,18 @@ def register_author_routes(docs: Any, app: App) -> None:
         "/docs/_review/{pull_number}/{revision_hex}",
         referenced=True,
     )
-    def author_review_preview(request: Request, pull_number: str, revision_hex: str):
+    async def author_review_preview(request: Request, pull_number: str, revision_hex: str):
         service = self.author_review
-        if service is None or not pull_number.isdigit() or not revision_hex:
+        if (
+            service is None
+            or not pull_number.isascii()
+            or len(pull_number) > 16
+            or not pull_number.isdigit()
+            or not revision_hex
+        ):
             raise NotFound("The protected preview for this review revision was not found.")
-        read = service.read_preview(
+        read = await asyncio.to_thread(
+            service.read_preview,
             int(pull_number),
             revision_hex,
             token=presented_preview_token(request.headers.get("authorization")),
@@ -1026,6 +1159,62 @@ def register_author_routes(docs: Any, app: App) -> None:
         return FormAction(refreshed.url)
 
 
+def _request_scope(
+    docs: Any,
+    request: Request,
+    query: str,
+    *,
+    limit: int = 12,
+    edition: str | None = None,
+    semantic: bool = False,
+) -> ScopedResult | Response | None:
+    """Omitting scope retains the original route. Invalid scopes never fall back to it."""
+    scope = request.query.get("scope")
+    if scope is None:
+        return None
+    try:
+        filters: dict[str, Any] = {
+            "mount": (request.query.get("mount") or "").strip() or None,
+            "edition": edition
+            or (request.query.get("edition") or request.query.get("channel") or "").strip()
+            or None,
+            "tag": (request.query.get("tag") or "").strip() or None,
+            "url_prefix": (request.query.get("url_prefix") or "").strip() or None,
+            "status": (request.query.get("status") or "").strip() or None,
+            "include_preview": _query_bool(request, "include_preview", default=False),
+            "include_eol": _query_bool(request, "include_eol", default=False),
+        }
+        scoped = scoped_search(
+            docs.catalog,
+            docs._edition_embedding_index,
+            query,
+            scope=scope.strip(),
+            limit=limit,
+            subject=docs._output_access_subject(request),
+            section=(request.query.get("section") or "").strip() or None,
+            lang=(request.query.get("lang") or "").strip() or None,
+            **filters,
+        )
+    except ScopeError as exc:
+        return Response(
+            json.dumps({"error": str(exc)}),
+            status=400,
+            content_type="application/json; charset=utf-8",
+        )
+    if semantic:
+        body = _search_response(
+            docs.catalog,
+            scoped.result,
+            query,
+            base_url=docs._site_base(request),
+            include_private=False,
+            scoped=scoped,
+            **filters,
+        )
+        return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+    return scoped
+
+
 def register_search_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
@@ -1045,6 +1234,9 @@ def register_search_routes(docs: Any, app: App) -> None:
         partial = target == "search-results-panel" and not (
             stable and request.htmx_request_type == "full"
         )
+        scoped = _request_scope(self, request, query)
+        if isinstance(scoped, Response):
+            return scoped
         ctx = self._search_context(
             request,
             query,
@@ -1055,6 +1247,7 @@ def register_search_routes(docs: Any, app: App) -> None:
             lang=lang,
             global_search=global_search,
             partial=partial,
+            scoped=scoped,
         )
         if partial:
             ctx["search_oob"] = True
@@ -1102,6 +1295,7 @@ def register_search_routes(docs: Any, app: App) -> None:
             "partials/error_suggest_panel.html",
             "error_suggest_panel",
             search_query=query,
+            connections=recovery_connections(self, keyword_hits or semantic_hits),
             keyword_hits=keyword_hits,
             semantic_hits=semantic_hits,
             hits=keyword_hits,
@@ -1112,20 +1306,28 @@ def register_search_routes(docs: Any, app: App) -> None:
         self._ensure_catalog()
         query = (request.query.get("q") or "").strip()
         section = (request.query.get("section") or "").strip() or None
+        scoped = _request_scope(self, request, query, limit=6)
+        if isinstance(scoped, Response):
+            return scoped
         hits = (
-            self._search_hits(
-                query,
-                limit=6,
-                section=section,
-                subject=self._output_access_subject(request),
-                include_private=self._include_private_output(request),
+            list(scoped.result.hits)
+            if scoped
+            else (
+                self._search_hits(
+                    query,
+                    limit=6,
+                    section=section,
+                    subject=self._output_access_subject(request),
+                    include_private=self._include_private_output(request),
+                )
+                if query
+                else []
             )
-            if query
-            else []
         )
         return Fragment(
             "partials/search_suggest.html",
             "search_suggest",
+            search_scope=scoped.scope if scoped else "",
             search_query=query,
             hits=hits,
         )
@@ -1139,7 +1341,14 @@ def register_search_routes(docs: Any, app: App) -> None:
         status = (request.query.get("status") or "").strip() or None
         include_preview = _query_bool(request, "include_preview", default=False)
         include_eol = _query_bool(request, "include_eol", default=False)
-        if query:
+        scoped = _request_scope(self, request, query)
+        if isinstance(scoped, Response):
+            return scoped
+        if scoped:
+            body = _query_entries(
+                self.catalog, query, scoped.result.hits, base_url=base, scoped=scoped
+            )
+        elif query:
             from furatena.catalog.export import search_json_for_query
 
             body = search_json_for_query(
@@ -1238,6 +1447,16 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         )
         return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
 
+    @app.route("/robots.txt", referenced=True)
+    def robots(request: Request):
+        self._ensure_catalog()
+        body = robots_txt(
+            self.catalog,
+            base_url=self._site_base(request),
+            preview=self.preview_environment is not None,
+        )
+        return Response(body, content_type="text/plain; charset=utf-8")
+
     @app.route("/sitemap.xml", referenced=True)
     def sitemap(request: Request):
         self._ensure_catalog()
@@ -1295,6 +1514,9 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         self._ensure_catalog()
         base = self._site_base(request)
         query = (request.query.get("q") or "").strip()
+        scoped = _request_scope(self, request, query, semantic=True)
+        if isinstance(scoped, Response):
+            return scoped
         mount = (request.query.get("mount") or "").strip() or None
         edition = (request.query.get("edition") or "").strip() or None
         tag = (request.query.get("tag") or "").strip() or None
@@ -1831,6 +2053,8 @@ def _studio_review_response(docs: Any, request: Request, node: Any, receipt: Rev
         return fragment
     if receipt.ok:
         return Page.mounted("views/author_studio.html", **ctx)
+    if "text/html" in request.headers.get("accept", ""):
+        return Page.mounted("views/author_studio.html", **ctx), status
     return _json_response({"ok": False, "data": receipt.to_dict()}, status=status)
 
 
@@ -1845,19 +2069,31 @@ def _with_preview_headers(response: Response, *, status: str, revision: str) -> 
     return secured
 
 
-def og_image(name: str) -> Response:
-    """Render the source-inspectable Open Graph image route."""
-    label = name.replace("-", " ").title()
+async def og_image(name: str, docs: DocsApp) -> Response:
+    """Serve revisioned public images and keep existing section links valid."""
+    stem, _, extension = name.rpartition(".")
+    if extension in {"png", "jpg"}:
+        card = resolve_card(docs.config, docs.catalog, stem, docs.render_context.card_theme)
+        if card is None:
+            raise NotFound(
+                "Preview image unavailable. Reload the public page for its current image URL."
+            )
+        images = await asyncio.to_thread(render_images, card, (extension,))
+        mime = "image/png" if extension == "png" else "image/jpeg"
+        return Response(images[extension], content_type=mime)
+    label = escape(name.replace("-", " ").title())
+    brand = escape(docs.config.site.name)
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#0f172a"/>
-  <text x="80" y="180" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="48" font-weight="700">Furatena</text>
+  <text x="80" y="180" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="48" font-weight="700">{brand}</text>
   <text x="80" y="280" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="36">{label}</text>
 </svg>"""
     return Response(svg, content_type="image/svg+xml; charset=utf-8")
 
 
-def register_media_routes(app: App) -> None:
+def register_media_routes(docs: DocsApp, app: App) -> None:
     """Register source-inspectable media handlers."""
+    app.provide(DocsApp, lambda: docs)
     app.route("/og/{name}", referenced=True)(og_image)
 
 
@@ -1867,6 +2103,12 @@ def register_error_routes(docs: Any, app: App) -> None:
 
     @app.route("/favicon.ico", referenced=False)
     def favicon():
+        if (kit := self.config.brand) and not kit.inherit_theme:
+            if not kit.favicon:
+                raise NotFound("This brand has no icon. Add a favicon to the kit.")
+            name = kit.favicon.rsplit("/", 1)[1]
+            kind = {"svg": "image/svg+xml", "png": "image/png", "webp": "image/webp"}
+            return Response(dict(kit.assets)[name], content_type=kind[name.rsplit(".", 1)[1]])
         branding_dir = next(
             (
                 mount.directory

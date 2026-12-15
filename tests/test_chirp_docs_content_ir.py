@@ -154,3 +154,51 @@ class TestContentIRLinks:
         catalog = DocCatalog(content, autodoc=False, autodoc_config=None)
         errors = check_broken_internal_links(catalog)
         assert not errors
+
+
+def test_markdown_anchor_parity_across_html_toc_and_sections():
+    from furatena.catalog.content_ir import content_ir_to_toc
+    from furatena.catalog.patitas_bridge import section_texts
+
+    source = (
+        "## `auth_spec` & **roles**\n\nFirst.\n\n"
+        "> ### Repeat\n\n"
+        "## Repeat\n\nSecond.\n\n"
+        "## Override {#auth_spec-roles}\n\nThird.\n\n"
+        "## `auth_spec` & **roles**\n\nFourth.\n"
+    )
+    renderer = DocsRenderer()
+    document, ir = renderer.parse(source)
+    html = renderer.render_document(document, source=source)
+    expected = ["auth_spec-roles", "repeat", "repeat-1", "auth_spec-roles-1", "auth_spec-roles-2"]
+    assert ir.headings[0].text == "auth_spec & roles"
+    assert [entry.anchor for entry in content_ir_to_toc(ir)] == expected
+    for heading in ir.headings:
+        assert f'<h{heading.level} id="{heading.anchor}">' in html
+    assert [row[0] for row in section_texts(document, source=source)] == expected[:1] + expected[2:]
+    assert renderer.parse(source)[1].headings == ir.headings
+
+
+def test_heading_ids_match_across_html_ir_search_and_chunks(tmp_path: Path) -> None:
+    import re
+
+    from furatena.catalog.chunks import chunk_node
+
+    source = (
+        "# Step\n\nOne.\n\n## Reserved {#step-1}\n\nTwo.\n\n"
+        "## *Step*\n\nThree.\n\n## Step {#step-2}\n\nFour.\n\n"
+        "## Café `x_y`\n\nFive.\n\n## Step\n\nSix.\n"
+    )
+    (tmp_path / "guide.md").write_text(source)
+    catalog = DocCatalog(tmp_path, autodoc=False, autodoc_config=None)
+    node = catalog.get_by_slug("guide")
+    assert node and node.content_ir
+    ids = re.findall(r'<h[1-6] id="([^"]+)"', node.body_html)
+    assert ids == ["step", "step-1", "step-2", "step-2-1", "café-x_y", "step-3"]
+    assert [entry.anchor for entry in node.content_ir.headings] == ids
+    assert [entry.anchor for entry in node.toc] == ids
+    assert [section.id for section in node.sections] == ids
+    assert [chunk.url.split("#")[1] for chunk in chunk_node(node) if "#" in chunk.url] == ids
+    page = catalog_graph(catalog)["pages"][0]
+    assert [entry["anchor"] for entry in page["content"]["headings"]] == ids
+    assert [entry["anchor"] for entry in page["toc"]] == ids

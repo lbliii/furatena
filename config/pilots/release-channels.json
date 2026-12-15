@@ -1,0 +1,108 @@
+{
+  "as_of": "2026-12-13T06:00:00Z",
+  "products": {
+    "robotics": {
+      "owner": "field",
+      "latest": "stable",
+      "nightly_days": 1,
+      "releases": 1,
+      "snapshots": {
+        "1212": {
+          "channel": "nightly",
+          "at": "2026-12-12T04:00:00Z",
+          "passed": true,
+          "requires": {
+            "networking": "3.1"
+          }
+        },
+        "4.2": {
+          "channel": "stable",
+          "at": "2026-10-13T00:00:00Z",
+          "passed": true,
+          "requires": {
+            "networking": "2.8"
+          }
+        }
+      }
+    },
+    "compute": {
+      "owner": "runtime",
+      "latest": "nightly",
+      "nightly_days": 2,
+      "releases": 2,
+      "snapshots": {
+        "1210": {
+          "channel": "nightly",
+          "at": "2026-12-10T04:00:00Z",
+          "passed": true
+        },
+        "1211": {
+          "channel": "nightly",
+          "at": "2026-12-11T08:00:00Z",
+          "passed": true
+        },
+        "1212": {
+          "channel": "nightly",
+          "at": "2026-12-12T04:00:00Z",
+          "passed": true,
+          "requires": {
+            "networking": "3.1"
+          }
+        },
+        "1213": {
+          "channel": "nightly",
+          "at": "2026-12-13T04:00:00Z",
+          "passed": false
+        },
+        "8.0": {
+          "channel": "stable",
+          "at": "2026-12-01T00:00:00Z",
+          "passed": true,
+          "requires": {
+            "networking": "3.1"
+          }
+        },
+        "head-7": {
+          "channel": "dev",
+          "at": "2026-12-13T05:00:00Z",
+          "passed": true
+        }
+      }
+    },
+    "networking": {
+      "owner": "connectivity",
+      "latest": "stable",
+      "nightly_days": 0,
+      "releases": 1,
+      "snapshots": {
+        "2.5": {
+          "channel": "stable",
+          "at": "2026-01-01T00:00:00Z",
+          "passed": true,
+          "hold": "LTS"
+        },
+        "2.7": {
+          "channel": "stable",
+          "at": "2026-06-01T00:00:00Z",
+          "passed": true
+        },
+        "2.8": {
+          "channel": "stable",
+          "at": "2026-08-01T00:00:00Z",
+          "passed": true
+        },
+        "3.1": {
+          "channel": "stable",
+          "at": "2026-11-01T00:00:00Z",
+          "passed": true
+        }
+      }
+    }
+  },
+  "collections": {
+    "field-support": [
+      "robotics",
+      "compute"
+    ]
+  }
+}

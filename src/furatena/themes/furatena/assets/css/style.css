@@ -10,14 +10,7 @@
    DESIGN TOKENS (Variables First!)
    ============================================ */
 
-/* Use CSS Layers to stabilize cascade.
-   `chirp-theme` is declared LAST on purpose: chirpui.css (loaded first via
-   library_asset_tags()) declares `@layer chirpui.reset, …, chirpui.utility`,
-   then these theme layers, then `chirp-theme`. Pinning the name here fixes the
-   theme layer's position after `pages` regardless of @import timing, so the
-   bespoke theme surface (chirp-theme.css, self-wrapped in `@layer chirp-theme`)
-   beats the shipped chirp-ui baseline while staying overridable: a consumer
-   layer declared even later (e.g. `@layer app.overrides`) still wins. */
+/* The bundled theme follows the base and component layers. */
 @layer tokens, base, utilities, components, pages, chirp-theme;
 
 /* Foundation tokens (primitives - never use directly) */
@@ -83,7 +76,7 @@
 /* ============================================
    LEGACY LAYOUT + COMPONENT IMPORTS STRIPPED (Wave 2)
 
-   Removed superseded Bengal modules — docs path uses chirp-ui + directives.css:
+   Removed superseded Bengal modules — docs path uses Furatena + directives.css:
    - layouts/grid.css, header.css, page-header.css, footer.css
    - components/alerts.css, tabs.css, tabs-native.css, dropdowns.css
 
@@ -177,8 +170,8 @@
 }
 
 /* Per-surface type identity (accent + reading measure + density). Loaded after
-   tracks.css so its per-surface --type-accent / --chirpui-accent assignments sit
-   above the chirp-ui baseline `components` while staying overridable by the late
+   tracks.css so its per-surface --type-accent / --fura-accent assignments sit
+   above the Furatena baseline `components` while staying overridable by the late
    `chirp-theme` layer and `app.overrides`. */
 @layer components {
   @import url('components/type-identity.css');
@@ -190,7 +183,8 @@
 }
 
 @layer components {
-  @import url('components/reader-directives.css');
+  @import url('../../../../catalog/browser_assets/css/reader-directives.css');
+  @import url('../../../../catalog/browser_assets/css/reader-tools.css');
 }
 
 /* Media embed components */
@@ -211,13 +205,13 @@
    ============================================ */
 
 /* Page layout helpers */
-/* TODO(chirp-ui): `.page-content` / `.page-footer` are UNLAYERED legacy rules,
+/* TODO(Furatena): `.page-content` / `.page-footer` are UNLAYERED legacy rules,
    but they are the ONLY styling for the bespoke `.chirp-theme-page__content` /
    `.chirp-theme-page__footer` elements in page.html (chirp-theme.css does NOT
    define those BEM classes). Kept to avoid a visible regression (the
    `.page-footer` top-border/spacing separates the tags footer). Native
    replacement: move these into the `@layer chirp-theme` surface keyed on
-   `.chirp-theme-page__content` / `__footer` (or a chirp-ui primitive), then drop
+   `.chirp-theme-page__content` / `__footer` (or a Furatena primitive), then drop
    the unlayered `.page-content` / `.page-footer` aliases and the `cls`-side
    `page-content` / `page-footer` classes in page.html. (chirp-theme.css edits
    are off-limits during this bugbash — deferred to coordinator.) */
@@ -253,18 +247,18 @@
 
    Removed the following UNLAYERED legacy rules inherited from the default
    Bengal theme. Being unlayered, they silently outranked the `@layer
-   chirp-theme` surface and the chirp-ui baseline (the documented breadcrumb
-   cascade hazard). Each is dead, duplicated, or superseded by chirp-ui:
+   chirp-theme` surface and the Furatena baseline (the documented breadcrumb
+   cascade hazard). Each is dead, duplicated, or superseded by Furatena:
 
    - `.section-header` / `.section-title` / `.section-description`: not emitted
-     by any chirp-theme template; chirp-ui ships `.chirpui-section-header`
-     (src/chirp_ui/templates/chirpui/layout.html) instead.
+     by any chirp-theme template; Furatena ships `.fura-section-header`
+     (templates/components) instead.
    - `.breadcrumbs`: emitted only as a redundant alias alongside
-     `.chirpui-breadcrumbs` (navigation-components.html passes
+     `.fura-breadcrumbs` (navigation-components.html passes
      `cls='breadcrumbs'`); the unlayered block was actively fighting the
-     `.chirpui-breadcrumbs` component reset. `.chirpui-breadcrumbs` now governs.
+     `.fura-breadcrumbs` component reset. `.fura-breadcrumbs` now governs.
    - `.pagination` / `.pagination .active` / `.disabled`: not emitted;
-     pagination renders as `.chirpui-pagination` + `.chirpui-pagination__*`
+     pagination renders as `.fura-pagination` + `.fura-pagination__*`
      (navigation-components.html). The duplicate `components/pagination.css`
      import was also removed.
    - `.loading` spinner + `@keyframes spin`: no `class="loading"` is emitted;
@@ -276,10 +270,8 @@
      scopes to `http(s)` links only.
    ============================================ */
 
-/* BESPOKE ACTIVE THEME SURFACE
-   Theme-owned overrides live in the late-declared `chirp-theme` cascade layer
-   (the file self-wraps in `@layer chirp-theme { … }`). Declared after every
-   chirpui.* and theme layer, it fully restyles the shipped baseline yet stays
-   overridable: downstream apps win by adding an even-later layer such as
-   `@layer app.overrides`. See chirp-theme.css for the contract note. */
+/* Keep application overrides in a later layer than the built-in reader. */
+@import url('../../../../catalog/browser_assets/css/docs-directives.css');
 @import url('chirp-theme.css');
+@import url('components/docs-reader.css');
+@import url('components/catalog-explorer.css');

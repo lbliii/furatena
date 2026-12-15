@@ -79,7 +79,7 @@ readiness logs remain on stderr.
 | Change | Behavior |
 |--------|----------|
 | **Markdown** | Author pipeline — htmx partial swaps on the open page (`page-root`, `toc-panel`, `head-meta`) |
-| **CSS** (lagoon / docs-core) | Hot-swap via Chirp dev reload — no full flash |
+| **CSS** (vanilla / docs-core) | Hot-swap via Chirp dev reload — no full flash |
 | **Kida templates** | Full browser refresh (template env rebuild) |
 
 Edit a page while it is open in the browser — save markdown and watch fragments update

@@ -270,6 +270,55 @@ class TestAuthorStaleRoute:
         assert "stale" in payload
         assert "current" in payload
 
+    def test_reconnecting_tab_can_replay_an_acknowledged_edit(self, tmp_path: Path) -> None:
+        import asyncio
+
+        docs, page = self._write_author_app(tmp_path)
+        client = TestClient(docs.create_app())
+        original = page.read_text()
+
+        async def exercise():
+            revisions = []
+            for text in ("Again", "Hello", "Again"):
+                page.write_text(original.replace("Hello", text))
+                assert docs.catalog.apply_source_changes([page])
+                docs.catalog.clear_invalidation_hints("docs/page")
+                path = "/docs/_author/stale?slug=docs/page"
+                assert json.loads((await client.get(path)).text)["current"] is None
+                replay = json.loads((await client.get(path + "&watch=1")).text)
+                assert replay["current"]["dirty"]
+                stream = await client.sse("/docs/_author/events?slug=docs/page", max_events=1)
+                assert json.loads(stream.events[0].data) == replay
+                rendered = await client.get("/docs/page/")
+                assert f'data-fura-revision="{replay["generation"]}"' in rendered.text
+                revisions.append(replay["generation"])
+            assert len(set(revisions)) == 3
+
+        asyncio.run(exercise())
+
+    def test_watch_rechecks_read_access_after_withdrawal(self, tmp_path: Path) -> None:
+        import asyncio
+
+        docs, page = self._write_author_app(tmp_path, author_subject=AccessSubject.anonymous())
+        client = TestClient(docs.create_app())
+
+        async def exercise():
+            assert (await client.get("/docs/page/")).status == 200
+            page.write_text("---\ntitle: Page\nvisibility: private\n---\n# Page\n")
+            assert docs.catalog.apply_source_changes([page])
+            assert (await client.get("/docs/page/")).status == 404
+            path = "/docs/_author/stale?slug=docs/page&watch=1"
+            withdrawn = json.loads((await client.get(path)).text)
+            assert withdrawn["stale"] == []
+            assert withdrawn["current"]["reload"]
+            assert withdrawn["current"]["dirty_paths"] == []
+            page.unlink()
+            assert docs.catalog.apply_source_changes([page])
+            stream = await client.sse("/docs/_author/events?slug=docs/page", max_events=1)
+            assert json.loads(stream.events[0].data) == withdrawn
+
+        asyncio.run(exercise())
+
     def test_author_stale_empty_when_not_auto_reload(self, docs_config) -> None:
         import asyncio
 
@@ -727,7 +776,7 @@ class TestAuthorStaleRoute:
         assert response.status == 409
         assert 'id="fura-author-feedback"' in response.text
         assert page.read_bytes() == source_before
-        scripts = (APP_ROOT / "theme/partials/docs_runtime_scripts.html").read_text(
+        scripts = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
             encoding="utf-8"
         )
         assert 'addEventListener("htmx:responseError"' in scripts
@@ -795,7 +844,7 @@ class TestAuthorStaleRoute:
         assert page.read_bytes() == source_before
 
     def test_author_runtime_keeps_external_sse_header_warning_unsuppressed(self) -> None:
-        scripts = (APP_ROOT / "theme/partials/docs_runtime_scripts.html").read_text(
+        scripts = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
             encoding="utf-8"
         )
         assert "SSEResponse.with_header" not in scripts

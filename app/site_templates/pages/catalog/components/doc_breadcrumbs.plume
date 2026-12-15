@@ -1,0 +1,19 @@
+@plume 1
+title = "Doc Breadcrumbs"
+
+@layout
+{% def breadcrumbs(items) %}
+<nav aria-label="Breadcrumb" class="fura-breadcrumbs">
+  <ol class="fura-breadcrumbs__list">
+    {% for item in items %}
+    <li class="fura-breadcrumbs__item{% if loop.last and not loop.first %} visually-hidden{% end %}">
+      {% if item.get("href") and (not loop.last or loop.first) %}
+      <a href="{{ item.href }}" class="fura-breadcrumbs__link"{% if loop.last %} aria-current="page"{% end %}{{ route_link_attrs(item.href) | html_attrs }}>{{ item.label }}</a>
+      {% else %}
+      <span class="fura-breadcrumbs__current"{% if loop.last %} aria-current="page"{% end %}>{{ item.label }}</span>
+      {% end %}
+    </li>
+    {% end %}
+  </ol>
+</nav>
+{% end %}

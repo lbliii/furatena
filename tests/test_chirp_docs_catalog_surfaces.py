@@ -217,7 +217,7 @@ views:
   doc: views/doc.html
   default: views/doc.html
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: theme/templates
 mounts: mounts.yaml
@@ -225,13 +225,13 @@ delivery:
   head: live-shell
   theme:
     id: furatena
-    use: lagoon
+    use: vanilla
   mounts:
     shared:
       head: embedded-fragment
       theme:
         id: furatena
-        use: lagoon
+        use: vanilla
 """.strip()
             + "\n",
             encoding="utf-8",
@@ -271,7 +271,7 @@ mounts:
         assert 'data-fura-theme-id="furatena"' in live_html
         live_mounts = {item["mount"]: item for item in live_surface["delivery"]["mounts"]}
         assert live_mounts["shared"]["head"] == "embedded-fragment"
-        assert live_mounts["shared"]["theme"] == {"id": "furatena", "use": "lagoon"}
+        assert live_mounts["shared"]["theme"] == {"id": "furatena", "use": "vanilla"}
 
         async def _fetch_catalog_surfaces() -> tuple[
             dict[str, object], dict[str, object], dict[str, object]
@@ -359,11 +359,13 @@ class TestAutodoc:
         assert any(node.slug == "api" for node in nodes)
         assert any(node.meta.get("source") == "autodoc" for node in nodes)
 
-    def test_docstrings_with_angle_brackets_render_as_html(self) -> None:
+    def test_autodoc_distinguishes_literal_tags_from_highlighted_signatures(self) -> None:
         nodes = generate_autodoc_nodes(AUTODOC_CONFIG, repo_root=REPO)
         node = next(n for n in nodes if n.slug == "api/furatena/catalog/code_blocks")
-        assert "&lt;pre&gt;" not in node.body_html
-        assert "<pre>" in node.body_html
+        # The prose names an HTML tag. The highlighted signature uses a real pre element.
+        assert "<code>&lt;pre&gt;</code>" in node.body_html
+        assert "&amp;lt;pre&amp;gt;" not in node.body_html
+        assert "<pre><code>" in node.body_html
 
     def test_openapi_autodoc_generates_operation_projection(self, tmp_path: Path) -> None:
         spec = tmp_path / "specs" / "openapi.yaml"

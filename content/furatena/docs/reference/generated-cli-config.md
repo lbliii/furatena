@@ -159,11 +159,20 @@ Command parser contract.
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `slug` | yes | — | — | — | Page slug under the selected mount, e.g. docs/new-page |
+| `--profile` | no | — | — | — | Generate headings from a content profile |
 | `--title` | no | — | — | — | Page title (default from slug) |
 | `--mount` | no | — | — | — | Mount id from mounts.yaml |
 | `--dry-run` | no | false | — | — | Preview without writing |
 | `--yes` | no | false | — | — | Confirm source mutation |
 | `--json` | no | false | — | — | Emit the standard command result JSON |
+
+### `fura author profiles`
+
+Command parser contract.
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `--json` | no | false | — | — | Emit profiles, headings and findings |
 
 ### `fura author publish`
 
@@ -323,8 +332,9 @@ Command parser contract.
 |---|---:|---|---|---|---|
 | `output` | no | — | — | — | Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public) |
 | `--frozen` | no | — | — | — | Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen) |
-| `--base-path` | no | `/chirp` | — | — | URL path prefix |
-| `--base-url` | no | `https://lbliii.github.io/chirp` | — | — | Public origin for canonical/OG URLs |
+| `--base-path` | no | — | — | — | Public path prefix (defaults to the base URL path) |
+| `--base-url` | no | — | — | — | Public site URL or origin (defaults to FURA_BASE_URL or local preview) |
+| `--release-feed` | no | false | — | — | Publish rss.xml for dated public release notes |
 | `--no-index-txt` | no | false | — | — | — |
 | `--incremental` | no | false | — | — | — |
 | `--fresh` | no | false | — | — | Run freeze before export |
@@ -361,9 +371,10 @@ Command parser contract.
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `directory` | no | `.` | — | — | Target app directory (default current directory) |
-| `--name` | no | `Furatena Docs` | — | — | Site name |
+| `--name` | no | `Documentation` | — | — | Site name |
 | `--starter` | no | `minimal` | `minimal`, `api-portal`, `multi-mount`, `governed-preview` | — | Maintained repository profile (default: minimal) |
-| `--skin` | no | `lagoon` | `none`, `lagoon` | — | Presentation skin (default: lagoon on the docs layout; none selects vanilla) |
+| `--skin` | no | `vanilla` | `none`, `vanilla` | `_skin_argument` | Presentation skin (default: vanilla on Docs; none selects the standalone vanilla layout) |
+| `--updates` | no | `pinned` | `automatic`, `review`, `pinned` | — | Opt into scheduled GitHub update PRs (default: pinned) |
 | `--force` | no | false | — | — | Overwrite scaffold files |
 | `--json` | no | false | — | — | Emit the standard command result JSON |
 
@@ -381,11 +392,13 @@ Command parser contract.
 | `--base-url` | no | — | — | — | Public origin for absolute search URLs |
 | `--workers` | no | — | — | `int` | Parallel index workers |
 | `--include-private` | no | false | — | — | In author mode, expose draft/private nodes through MCP resources and tools |
+| `--standards` | no | false | — | — | Expose approved local guidance or a credentialed remote read tool without granting private catalog access |
 | `--remote` | no | false | — | — | Apply remote MCP auth, audit, and safety policy |
 | `--actor` | no | — | — | — | Actor id recorded in MCP audit events |
 | `--role` | no | — | `anonymous`, `reader`, `contributor`, `publisher`, `admin` | — | Trusted MCP session role; may be repeated (remote defaults to anonymous) |
 | `--team` | no | — | — | — | Trusted MCP session team; may be repeated |
 | `--tenant` | no | — | — | — | Tenant id recorded in MCP audit events |
+| `--workspace` | no | — | — | — | Trusted workspace for remote standards access |
 | `--site` | no | — | — | — | Site id recorded in MCP audit events |
 | `--audit-store` | no | — | — | — | Persist sanitized MCP audit events to this JSONL path |
 | `--audit-retention-days` | no | `90` | — | `int` | Retain MCP audit events for this many days (default 90) |
@@ -430,6 +443,22 @@ Command parser contract.
 | `--live` | no | false | — | — | Build PDFs directly from current source content |
 | `--no-autodoc` | no | false | — | — | Skip autodoc slice |
 | `--no-channels` | no | false | — | — | Do not refresh channels.json with generated PDF artifacts |
+| `--json` | no | false | — | — | Emit the standard command result JSON |
+
+### `fura pmd`
+
+Command parser contract.
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `--page` | no | — | — | — | Public page URL or slug |
+| `--collection` | no | — | — | — | Public collection, section or mount |
+| `output` | no | — | — | `Path` | New directory (default app/public/pmd) |
+| `--base-url` | no | — | — | — | Public site URL for resolving links |
+| `--font` | no | — | — | `Path` | Embed a TrueType font for PMD viewers |
+| `--strict` | no | false | — | — | Write nothing on conversion warnings |
+| `--frozen` | no | — | — | `Path` | Use a frozen catalog instead of current sources |
+| `--no-autodoc` | no | false | — | — | Skip autodoc slice |
 | `--json` | no | false | — | — | Emit the standard command result JSON |
 
 ### `fura promotion`
@@ -645,6 +674,22 @@ Command parser contract.
 | `--check` | no | false | — | — | Fail without writing if generated output drifted |
 | `--json` | no | false | — | — | Emit the standard command result JSON |
 
+### `fura upgrade`
+
+Command parser contract.
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `--enable` | no | — | `automatic`, `review`, `pinned` | — | Set an update policy and install the GitHub workflow unless pinned or local |
+| `--disable` | no | — | — | — | Pause scheduled updates at the current version |
+| `--apply` | no | false | — | — | Validate, update the project pin and lock, and rebuild |
+| `--scheduled` | no | false | — | — | Apply only automatic local patches, respecting site policy |
+| `--prepare-pr` | no | false | — | — | Build a candidate in a disposable GitHub checkout under the site's policy |
+| `--local` | no | false | — | — | Save preferences for a local scheduler without installing a GitHub workflow |
+| `--to` | no | — | — | — | Select an exact newer release, required for custom themes or possible breaking changes |
+| `--rollout` | no | — | — | `Path` | Run a managed deploy, health and rollback adapter |
+| `--json` | no | false | — | — | Emit the standard command result JSON |
+
 ## Configuration fields
 
 Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry.
@@ -686,18 +731,18 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `presentation.skin` | no | `str \| None` | — | `furatena.catalog.config:PresentationConfig.skin` |
 | `presentation.overrides` | no | `tuple[str, ...]` | — | `furatena.catalog.config:PresentationConfig.overrides` |
 | `presentation.trusted_capabilities` | no | `frozenset[str]` | — | `furatena.catalog.config:PresentationConfig.trusted_capabilities` |
-| `site` | no | `SiteConfig` | `SiteConfig(name='Furatena', tagline='Live documentation from markdown', description="Write markdown. Get a fast, searchable doc site that reloads while you work — and exports to GitHub Pages when you're ready to ship.", mark='𐂛', home=SiteHomeConfig(aria_label='Overview', hero_points=(), cta_primary=SiteCtaConfig(label='Get started', href='/docs/get-started/'), cta_secondary=SiteCtaConfig(label='Reference', href='/docs/reference/'), metrics=(), metrics_head=None, visual=SiteHomeVisualConfig(aria_label='Product preview', eyebrow='Example interface', title='Docs as data, HTML on demand.', description='Your markdown becomes a live, queryable catalog — pages update instantly, no rebuild loop.', proof_tags=('htmx', 'catalog', 'freeze'), feature_title='Author reload', feature_body='Edit markdown and see partial swaps on the open page — no export loop.', cta_label='Open get started', cta_href='/docs/get-started/'), ideas=None, explore=None, pipeline=None, deployments=None, sources=None, exports=None, quick_start=None, workflows=None, brand=None, stack=None, cta=None), navigation=None)` | `furatena.catalog.config:DocsConfig.site` |
-| `site.name` | no | `str` | `Furatena` | `furatena.catalog.config:SiteConfig.name` |
-| `site.tagline` | no | `str` | `Live documentation from markdown` | `furatena.catalog.config:SiteConfig.tagline` |
-| `site.description` | no | `str` | `Write markdown. Get a fast, searchable doc site that reloads while you work — and exports to GitHub Pages when you're ready to ship.` | `furatena.catalog.config:SiteConfig.description` |
-| `site.mark` | no | `str` | `𐂛` | `furatena.catalog.config:SiteConfig.mark` |
-| `site.home` | no | `SiteHomeConfig` | `SiteHomeConfig(aria_label='Overview', hero_points=(), cta_primary=SiteCtaConfig(label='Get started', href='/docs/get-started/'), cta_secondary=SiteCtaConfig(label='Reference', href='/docs/reference/'), metrics=(), metrics_head=None, visual=SiteHomeVisualConfig(aria_label='Product preview', eyebrow='Example interface', title='Docs as data, HTML on demand.', description='Your markdown becomes a live, queryable catalog — pages update instantly, no rebuild loop.', proof_tags=('htmx', 'catalog', 'freeze'), feature_title='Author reload', feature_body='Edit markdown and see partial swaps on the open page — no export loop.', cta_label='Open get started', cta_href='/docs/get-started/'), ideas=None, explore=None, pipeline=None, deployments=None, sources=None, exports=None, quick_start=None, workflows=None, brand=None, stack=None, cta=None)` | `furatena.catalog.config:SiteConfig.home` |
+| `site` | no | `SiteConfig` | `SiteConfig(name='Documentation', tagline='', description='Documentation', mark='D', home=SiteHomeConfig(aria_label='Overview', hero_points=(), cta_primary=SiteCtaConfig(label='Browse documentation', href='/portal/'), cta_secondary=SiteCtaConfig(label='Search', href='/search'), metrics=(), metrics_head=None, visual=SiteHomeVisualConfig(aria_label='Product preview', eyebrow='', title='', description='', proof_tags=(), feature_title='', feature_body='', cta_label='Browse collections', cta_href='/portal/'), ideas=None, explore=None, pipeline=None, deployments=None, sources=None, exports=None, quick_start=None, workflows=None, brand=None, stack=None, cta=None, layout='search', hero=HomeHero(title='', emphasis='', description=''), example=(), search=True), navigation=None)` | `furatena.catalog.config:DocsConfig.site` |
+| `site.name` | no | `str` | `Documentation` | `furatena.catalog.config:SiteConfig.name` |
+| `site.tagline` | no | `str` | — | `furatena.catalog.config:SiteConfig.tagline` |
+| `site.description` | no | `str` | `Documentation` | `furatena.catalog.config:SiteConfig.description` |
+| `site.mark` | no | `str` | `D` | `furatena.catalog.config:SiteConfig.mark` |
+| `site.home` | no | `SiteHomeConfig` | `SiteHomeConfig(aria_label='Overview', hero_points=(), cta_primary=SiteCtaConfig(label='Browse documentation', href='/portal/'), cta_secondary=SiteCtaConfig(label='Search', href='/search'), metrics=(), metrics_head=None, visual=SiteHomeVisualConfig(aria_label='Product preview', eyebrow='', title='', description='', proof_tags=(), feature_title='', feature_body='', cta_label='Browse collections', cta_href='/portal/'), ideas=None, explore=None, pipeline=None, deployments=None, sources=None, exports=None, quick_start=None, workflows=None, brand=None, stack=None, cta=None, layout='search', hero=HomeHero(title='', emphasis='', description=''), example=(), search=True)` | `furatena.catalog.config:SiteConfig.home` |
 | `site.home.aria_label` | no | `str` | `Overview` | `furatena.catalog.config:SiteHomeConfig.aria_label` |
 | `site.home.hero_points` | no | `tuple[str, ...]` | — | `furatena.catalog.config:SiteHomeConfig.hero_points` |
-| `site.home.cta_primary` | no | `SiteCtaConfig` | `SiteCtaConfig(label='Get started', href='/docs/get-started/')` | `furatena.catalog.config:SiteHomeConfig.cta_primary` |
+| `site.home.cta_primary` | no | `SiteCtaConfig` | `SiteCtaConfig(label='Browse documentation', href='/portal/')` | `furatena.catalog.config:SiteHomeConfig.cta_primary` |
 | `site.home.cta_primary.label` | yes | `str` | — | `furatena.catalog.config:SiteCtaConfig.label` |
 | `site.home.cta_primary.href` | yes | `str` | — | `furatena.catalog.config:SiteCtaConfig.href` |
-| `site.home.cta_secondary` | no | `SiteCtaConfig` | `SiteCtaConfig(label='Reference', href='/docs/reference/')` | `furatena.catalog.config:SiteHomeConfig.cta_secondary` |
+| `site.home.cta_secondary` | no | `SiteCtaConfig` | `SiteCtaConfig(label='Search', href='/search')` | `furatena.catalog.config:SiteHomeConfig.cta_secondary` |
 | `site.home.cta_secondary.label` | yes | `str` | — | `furatena.catalog.config:SiteCtaConfig.label` |
 | `site.home.cta_secondary.href` | yes | `str` | — | `furatena.catalog.config:SiteCtaConfig.href` |
 | `site.home.metrics` | no | `tuple[SiteMetricConfig, ...]` | — | `furatena.catalog.config:SiteHomeConfig.metrics` |
@@ -708,16 +753,16 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `site.home.metrics_head.eyebrow` | no | `str` | — | `furatena.catalog.config:SiteHomeMetricsHeadConfig.eyebrow` |
 | `site.home.metrics_head.title` | no | `str` | — | `furatena.catalog.config:SiteHomeMetricsHeadConfig.title` |
 | `site.home.metrics_head.subtitle` | no | `str` | — | `furatena.catalog.config:SiteHomeMetricsHeadConfig.subtitle` |
-| `site.home.visual` | no | `SiteHomeVisualConfig` | `SiteHomeVisualConfig(aria_label='Product preview', eyebrow='Example interface', title='Docs as data, HTML on demand.', description='Your markdown becomes a live, queryable catalog — pages update instantly, no rebuild loop.', proof_tags=('htmx', 'catalog', 'freeze'), feature_title='Author reload', feature_body='Edit markdown and see partial swaps on the open page — no export loop.', cta_label='Open get started', cta_href='/docs/get-started/')` | `furatena.catalog.config:SiteHomeConfig.visual` |
+| `site.home.visual` | no | `SiteHomeVisualConfig` | `SiteHomeVisualConfig(aria_label='Product preview', eyebrow='', title='', description='', proof_tags=(), feature_title='', feature_body='', cta_label='Browse collections', cta_href='/portal/')` | `furatena.catalog.config:SiteHomeConfig.visual` |
 | `site.home.visual.aria_label` | no | `str` | `Product preview` | `furatena.catalog.config:SiteHomeVisualConfig.aria_label` |
-| `site.home.visual.eyebrow` | no | `str` | `Example interface` | `furatena.catalog.config:SiteHomeVisualConfig.eyebrow` |
-| `site.home.visual.title` | no | `str` | `Docs as data, HTML on demand.` | `furatena.catalog.config:SiteHomeVisualConfig.title` |
-| `site.home.visual.description` | no | `str` | `Your markdown becomes a live, queryable catalog — pages update instantly, no rebuild loop.` | `furatena.catalog.config:SiteHomeVisualConfig.description` |
-| `site.home.visual.proof_tags` | no | `tuple[str, ...]` | `htmx`, `catalog`, `freeze` | `furatena.catalog.config:SiteHomeVisualConfig.proof_tags` |
-| `site.home.visual.feature_title` | no | `str` | `Author reload` | `furatena.catalog.config:SiteHomeVisualConfig.feature_title` |
-| `site.home.visual.feature_body` | no | `str` | `Edit markdown and see partial swaps on the open page — no export loop.` | `furatena.catalog.config:SiteHomeVisualConfig.feature_body` |
-| `site.home.visual.cta_label` | no | `str` | `Open get started` | `furatena.catalog.config:SiteHomeVisualConfig.cta_label` |
-| `site.home.visual.cta_href` | no | `str` | `/docs/get-started/` | `furatena.catalog.config:SiteHomeVisualConfig.cta_href` |
+| `site.home.visual.eyebrow` | no | `str` | — | `furatena.catalog.config:SiteHomeVisualConfig.eyebrow` |
+| `site.home.visual.title` | no | `str` | — | `furatena.catalog.config:SiteHomeVisualConfig.title` |
+| `site.home.visual.description` | no | `str` | — | `furatena.catalog.config:SiteHomeVisualConfig.description` |
+| `site.home.visual.proof_tags` | no | `tuple[str, ...]` | — | `furatena.catalog.config:SiteHomeVisualConfig.proof_tags` |
+| `site.home.visual.feature_title` | no | `str` | — | `furatena.catalog.config:SiteHomeVisualConfig.feature_title` |
+| `site.home.visual.feature_body` | no | `str` | — | `furatena.catalog.config:SiteHomeVisualConfig.feature_body` |
+| `site.home.visual.cta_label` | no | `str` | `Browse collections` | `furatena.catalog.config:SiteHomeVisualConfig.cta_label` |
+| `site.home.visual.cta_href` | no | `str` | `/portal/` | `furatena.catalog.config:SiteHomeVisualConfig.cta_href` |
 | `site.home.ideas` | no | `SiteHomeIdeasConfig \| None` | — | `furatena.catalog.config:SiteHomeConfig.ideas` |
 | `site.home.ideas.eyebrow` | yes | `str` | — | `furatena.catalog.config:SiteHomeIdeasConfig.eyebrow` |
 | `site.home.ideas.title` | yes | `str` | — | `furatena.catalog.config:SiteHomeIdeasConfig.title` |
@@ -809,6 +854,15 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `site.home.cta.secondary` | yes | `SiteCtaConfig` | — | `furatena.catalog.config:SiteHomeCtaBandConfig.secondary` |
 | `site.home.cta.secondary.label` | yes | `str` | — | `furatena.catalog.config:SiteCtaConfig.label` |
 | `site.home.cta.secondary.href` | yes | `str` | — | `furatena.catalog.config:SiteCtaConfig.href` |
+| `site.home.layout` | no | `str \| None` | `search` | `furatena.catalog.config:SiteHomeConfig.layout` |
+| `site.home.hero` | no | `HomeHero` | `HomeHero(title='', emphasis='', description='')` | `furatena.catalog.config:SiteHomeConfig.hero` |
+| `site.home.hero.title` | no | `str` | — | `furatena.catalog.homepage:HomeHero.title` |
+| `site.home.hero.emphasis` | no | `str` | — | `furatena.catalog.homepage:HomeHero.emphasis` |
+| `site.home.hero.description` | no | `str` | — | `furatena.catalog.homepage:HomeHero.description` |
+| `site.home.example` | no | `tuple[Sample, ...]` | — | `furatena.catalog.config:SiteHomeConfig.example` |
+| `site.home.example[].label` | yes | `str` | — | `furatena.catalog.homepage:Sample.label` |
+| `site.home.example[].code` | yes | `str` | — | `furatena.catalog.homepage:Sample.code` |
+| `site.home.search` | no | `bool` | true | `furatena.catalog.config:SiteHomeConfig.search` |
 | `site.navigation` | no | `SiteNavigationConfig \| None` | — | `furatena.catalog.config:SiteConfig.navigation` |
 | `site.navigation.documentation` | yes | `SiteNavSectionConfig` | — | `furatena.catalog.config:SiteNavigationConfig.documentation` |
 | `site.navigation.documentation.menu_label` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.menu_label` |
@@ -873,6 +927,18 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `i18n.strategy` | no | `str` | `subdir` | `furatena.catalog.i18n:DocsI18nConfig.strategy` |
 | `i18n.locale_content_dir` | no | `str` | `_locale` | `furatena.catalog.i18n:DocsI18nConfig.locale_content_dir` |
 | `locales_dir` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.locales_dir` |
+| `profiles` | no | `dict[str, ContentProfile]` | `{}` | `furatena.catalog.config:DocsConfig.profiles` |
+| `profiles[].extends` | no | `str` | — | `furatena.catalog.content_profiles:parse_profiles` |
+| `profiles[].sections` | no | `tuple[SectionRule, ...]` | — | `furatena.catalog.content_profiles:ContentProfile.sections` |
+| `profiles[].sections[].role` | yes | `str` | — | `furatena.catalog.content_profiles:SectionRule.role` |
+| `profiles[].sections[].title` | no | `str` | — | `furatena.catalog.content_profiles:SectionRule.title` |
+| `profiles[].sections[].aliases` | no | `tuple[str, ...]` | — | `furatena.catalog.content_profiles:SectionRule.aliases` |
+| `profiles[].sections[].required` | no | `bool` | false | `furatena.catalog.content_profiles:SectionRule.required` |
+| `profiles[].sections[].repeatable` | no | `bool` | false | `furatena.catalog.content_profiles:SectionRule.repeatable` |
+| `profiles[].severity` | no | `str` | `warning` | `furatena.catalog.content_profiles:ContentProfile.severity` |
+| `brand` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.brand_path` |
+| `standards` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.standards_path` |
+| `settings_review` | no | `bool` | false | `furatena.catalog.config:DocsConfig.settings_review` |
 | `mounts[].id` | yes | `str` | — | `furatena.catalog.registry:MountConfig.id` |
 | `mounts[].label` | yes | `str` | — | `furatena.catalog.registry:MountConfig.label` |
 | `mounts[].content_root` | yes | `Path` | — | `furatena.catalog.registry:MountConfig.content_root` |
@@ -917,33 +983,44 @@ implementation treats absence as significant or supplies behavior elsewhere.
 
 | Variable | Modes | Observed defaults | Implementation sources |
 |---|---|---|---|
-| `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:288` |
-| `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:294` |
-| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:528`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:122`, `furatena/cli/commands/serve.py:135` |
+| `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:293` |
+| `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:299` |
+| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:541`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:122`, `furatena/cli/commands/serve.py:135` |
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
-| `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:20`, `furatena/catalog/operational_status.py:167` |
-| `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2146`, `furatena/cli/commands/serve.py:47` |
-| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1778`, `furatena/catalog/route_registrars.py:1797`, `furatena/catalog/static_export.py:150`, `furatena/catalog/static_export.py:296`, `furatena/catalog/static_export.py:304` |
-| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:24`, `furatena/catalog/static_export.py:154`, `furatena/catalog/static_export.py:295`, `furatena/catalog/static_export.py:302`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
-| `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:65`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
+| `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
+| `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:42`, `furatena/cli/commands/upgrade.py:29` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2257`, `furatena/cli/commands/serve.py:47` |
+| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:2000`, `furatena/catalog/route_registrars.py:2019`, `furatena/catalog/static_export.py:159`, `furatena/catalog/static_export.py:350`, `furatena/catalog/static_export.py:358` |
+| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:163`, `furatena/catalog/static_export.py:349`, `furatena/catalog/static_export.py:356`, `furatena/catalog/static_export.py:864`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
+| `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
 | `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:49` |
-| `FURA_CONTENT_REPOSITORY` | read | '' | `furatena/catalog/operational_status.py:150`, `furatena/cli/commands/serve.py:80` |
-| `FURA_CONTENT_RESTART_AFTER_PROMOTION` | read | '1' | `furatena/catalog/route_registrars.py:164` |
-| `FURA_CONTENT_STATE_ROOT` | read | '/data/furatena' | `furatena/catalog/build_identity.py:18`, `furatena/cli/commands/content.py:124` |
-| `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:71`, `furatena/catalog/docs_app.py:323` |
-| `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:288` |
+| `FURA_CONTENT_REPOSITORY` | read | '', None | `furatena/catalog/build_identity.py:45`, `furatena/catalog/operational_status.py:150`, `furatena/catalog/site_upgrade.py:385`, `furatena/cli/commands/serve.py:80` |
+| `FURA_CONTENT_RESTART_AFTER_PROMOTION` | read | '1' | `furatena/catalog/route_registrars.py:176` |
+| `FURA_CONTENT_STATE_ROOT` | read | '/data/furatena' | `furatena/catalog/build_identity.py:35`, `furatena/cli/commands/content.py:124` |
+| `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:97`, `furatena/catalog/docs_app.py:328` |
+| `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:293` |
 | `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:108` |
-| `FURA_FROZEN_DIR` | read | '' | `furatena/cli/commands/export.py:50`, `furatena/cli/commands/serve.py:76` |
+| `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/export.py:50`, `furatena/cli/commands/serve.py:76` |
+| `FURA_GITHUB_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:156` |
+| `FURA_GITHUB_CLIENT_SECRET` | read | '' | `furatena/catalog/signin_provider.py:157` |
 | `FURA_HTMX_PREVIEW` | read | '' | `furatena/catalog/vendor_paths.py:47` |
-| `FURA_IMAGE_CHANNEL` | read | 'development' | `furatena/catalog/build_identity.py:74` |
-| `FURA_IMAGE_DIGEST` | read | '', 'unknown' | `furatena/catalog/build_identity.py:75`, `furatena/catalog/content_deployment.py:311`, `furatena/catalog/content_deployment.py:564`, `furatena/catalog/content_deployment.py:676`, `furatena/catalog/content_refresh.py:513`, `furatena/catalog/operational_status.py:168` |
-| `FURA_IMAGE_VERSION` | read | 'development' | `furatena/catalog/build_identity.py:76` |
-| `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:304` |
+| `FURA_IMAGE_CHANNEL` | read | 'development' | `furatena/catalog/build_identity.py:100` |
+| `FURA_IMAGE_DIGEST` | read | '', 'unknown' | `furatena/catalog/build_identity.py:101`, `furatena/catalog/content_deployment.py:311`, `furatena/catalog/content_deployment.py:564`, `furatena/catalog/content_deployment.py:676`, `furatena/catalog/content_refresh.py:513`, `furatena/catalog/operational_status.py:168` |
+| `FURA_IMAGE_VERSION` | read | 'development' | `furatena/catalog/build_identity.py:102` |
+| `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:309` |
 | `FURA_LANG` | read | '' | `furatena/catalog/i18n.py:112` |
+| `FURA_MCP_STANDARDS_TOKEN` | read | '' | `furatena/cli/commands/mcp.py:72` |
 | `FURA_MODE` | write | None | `furatena/cli/commands/serve.py:41`, `furatena/cli/commands/serve.py:43`, `furatena/cli/commands/serve.py:45` |
+| `FURA_OIDC_AUTHORIZE_URL` | read | '' | `furatena/catalog/signin_provider.py:159` |
+| `FURA_OIDC_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:162` |
+| `FURA_OIDC_CLIENT_SECRET` | read | '' | `furatena/catalog/signin_provider.py:163` |
+| `FURA_OIDC_GROUP` | read | '' | `furatena/catalog/signin_provider.py:164` |
+| `FURA_OIDC_ISSUER` | read | '' | `furatena/catalog/signin_provider.py:158` |
+| `FURA_OIDC_JWKS_URL` | read | '' | `furatena/catalog/signin_provider.py:161` |
+| `FURA_OIDC_TOKEN_URL` | read | '' | `furatena/catalog/signin_provider.py:160` |
 | `FURA_OPERATION_LEASE_SECONDS` | read | '3600' | `furatena/catalog/operation_lease.py:221` |
 | `FURA_OPERATION_LOCK_TIMEOUT` | read | '30' | `furatena/catalog/operation_lease.py:216` |
+| `FURA_OUTPUT_ROOT` | read | None | `furatena/catalog/site_upgrade.py:386` |
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
 | `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:152`, `furatena/cli/commands/serve.py:137`, `furatena/cli/commands/serve.py:53`, `furatena/cli/commands/stop.py:17` |
 | `FURA_PREVIEW_AUTH_TOKEN` | read | '' | `furatena/catalog/preview_security.py:197` |
@@ -953,14 +1030,21 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PREVIEW_SHA` | read | '' | `furatena/catalog/preview_security.py:140` |
 | `FURA_PR_PREVIEW` | read | '' | `furatena/catalog/preview_security.py:138` |
 | `FURA_RELOAD_SRC` | read | '' | `furatena/catalog/dev_banner.py:132`, `furatena/catalog/dev_reload.py:177` |
-| `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:321` |
-| `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:294` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/static_export.py:299`, `furatena/catalog/static_export.py:308` |
+| `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:326` |
+| `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:299` |
+| `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:343`, `furatena/catalog/signin_provider.py:154` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:732`, `furatena/catalog/static_export.py:353`, `furatena/catalog/static_export.py:362` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
-| `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:542` |
-| `FURA_STUDIO_REVIEW_REPOSITORY` | read | '' | `furatena/catalog/author_review.py:541` |
-| `FURA_STUDIO_REVIEW_TOKEN` | read | '' | `furatena/catalog/author_review.py:544` |
-| `FURA_STUDIO_REVIEW_TRANSPORT` | read | '' | `furatena/catalog/author_review.py:543` |
+| `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:581` |
+| `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:588` |
+| `FURA_STUDIO_REVIEW_CHANGELOG` | read | '' | `furatena/catalog/author_review.py:583` |
+| `FURA_STUDIO_REVIEW_PREFIX` | read | '' | `furatena/catalog/author_review.py:587` |
+| `FURA_STUDIO_REVIEW_PUBLIC_PATH` | read | '' | `furatena/catalog/author_review.py:586` |
+| `FURA_STUDIO_REVIEW_REPOSITORY` | read | '' | `furatena/catalog/author_review.py:580` |
+| `FURA_STUDIO_REVIEW_SECRET` | read | '' | `furatena/catalog/author_review.py:585` |
+| `FURA_STUDIO_REVIEW_TOKEN` | read | '' | `furatena/catalog/author_review.py:584` |
+| `FURA_STUDIO_REVIEW_TRANSPORT` | read | '' | `furatena/catalog/author_review.py:582` |
+| `FURA_TEAM_DB` | read | '' | `furatena/catalog/route_registrars.py:322` |
 | `FURA_TELEMETRY` | read | 'none' | `furatena/catalog/observability.py:142` |
 | `FURA_WORKERS` | read, write | '', None | `furatena/catalog/workers.py:20`, `furatena/cli/commands/freeze.py:26`, `furatena/cli/commands/serve.py:55` |
 

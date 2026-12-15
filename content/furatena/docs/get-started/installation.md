@@ -10,11 +10,13 @@ keywords: [install, uv, pip, fura]
 category: onboarding
 ---
 
-Install Furatena from this repository (or your fork) and sync development dependencies.
+For a new site, run `pip install furatena` in a separate Python 3.14 environment.
+[Publish one guide](/docs/get-started/one-edit/) to verify the installed package.
+Use the checkout steps below for development.
 
 ## Prerequisites
 
-- **Python 3.14+**
+- **Python 3.14**
 
 ## Clone and sync
 
@@ -35,7 +37,7 @@ uv run fura --help
 uv run fura theme list
 ```
 
-You should see **docs-core** id `furatena` and skin pack `lagoon`.
+You should see **docs-core** id `furatena` and skin pack `vanilla`.
 
 ## Optional bare command
 

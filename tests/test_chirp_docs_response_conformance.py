@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import html
 import json
 import re
 from pathlib import Path
@@ -258,7 +259,7 @@ def test_boosted_oob_targets_exist_in_the_persistent_shell(docs_client: TestClie
     assert 'id="head_meta_oob"' in full
     assert 'id="error_meta_oob"' in full
     assert full.index('id="chirp-shell-actions"') > full.index('id="main"')
-    assert 'class="chirpui-card__header-content"' in full
+    assert 'class="fura-card__header-content"' in full
     assert 'event.key === "/"' in full
     for tag in re.findall(r"<[^>]*\shx-swap-oob[^>]*>", boosted):
         match = re.search(r'\sid="([^"]+)"', tag)
@@ -389,8 +390,10 @@ def test_content_route_head_matches_get_metadata(
     (
         (
             "/index.md",
-            "# The content control plane for human- and agent-facing technical documentation",
+            "# What do agents learn from your docs?",
         ),
+        ("/product.md", "# From draft to delivery."),
+        ("/use-cases.md", "# Where do readers get stuck?"),
         ("/docs.md", "# Build with the Furatena content control plane"),
         ("/docs/get-started/installation.md", "# Installation"),
         ("/docs/get-started/installation/index.md", "# Installation"),
@@ -452,9 +455,7 @@ def test_home_page_supports_markdown_content_negotiation(docs_client: TestClient
     assert response.status == 200
     assert response.content_type.startswith("text/markdown")
     assert response.header("Vary") == "Accept"
-    assert response.text.startswith(
-        "# The content control plane for human- and agent-facing technical documentation"
-    )
+    assert response.text.startswith("# What do agents learn from your docs?")
 
 
 def test_content_pages_advertise_agent_discovery_resources(docs_client: TestClient) -> None:
@@ -467,7 +468,7 @@ def test_content_pages_advertise_agent_discovery_resources(docs_client: TestClie
     assert 'href="/llms.txt"' in response.text
     assert 'id="fura-page-markdown"' in response.text
     assert "/docs/get-started/installation.md" in response.text
-    assert 'id="fura-agent-discovery"' in response.text
+    assert '<aside id="fura-agent-discovery" hidden' in response.text
     assert "For AI agents: a complete documentation index" in response.text
 
 
@@ -713,3 +714,62 @@ def test_catalog_responses_front_load_content_before_navigation(
     toc = response.text.index('id="toc-panel"')
     assert article < sidebar < toc
     assert article / len(response.text) < 0.2
+
+
+def test_publishing_example_agrees_with_published_quickstart(docs_client: TestClient) -> None:
+    async def _read(path: str) -> str:
+        response = await docs_client.get(path)
+        assert response.status == 200
+        return response.text
+
+    home = asyncio.run(_read("/"))
+    assert 'href="/platform/"' in home
+    page = asyncio.run(_read("/platform/"))
+    markdown = asyncio.run(_read("/docs/get-started/quickstart.md"))
+    index = asyncio.run(_read("/llms/furatena.txt"))
+    panels = re.findall(r'<section class="fura-tab-panel">(.*?)</section>', page, re.S)
+    assert len(panels) == 3
+    web, source, catalog = panels
+    excerpt = re.search(r"<pre[^>]*><code[^>]*>(.*?)</code>", source, re.S)
+    assert excerpt is not None
+    snippet = html.unescape(re.sub(r"<[^>]+>", "", excerpt.group(1))).strip()
+    assert snippet.startswith("## Start the server")
+    assert "uv run fura serve" in snippet and "uv run fura serve" in web
+    assert snippet in markdown
+    entry = next(line for line in index.splitlines() if line.startswith("- [Quickstart]("))
+    target, summary = entry.removeprefix("- [Quickstart](").split("): ", 1)
+    assert f'href="{target}" hx-boost="false"' in source
+    assert f"<p>{summary}</p>" in catalog
+
+
+def test_railway_git_build_receipt_is_independent_of_runtime_variables(
+    docs_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog import build_identity
+
+    receipt = tmp_path / "railway-build"
+    monkeypatch.setattr(build_identity, "_RAILWAY_BUILD", receipt)
+    monkeypatch.setenv("FURA_CONTENT_STATE_ROOT", str(tmp_path))
+    monkeypatch.delenv("FURA_CONTENT_REPOSITORY", raising=False)
+    monkeypatch.delenv("FURA_ACTIVE_CONTENT_GENERATION", raising=False)
+    monkeypatch.setenv("FURA_BUILD_GIT_SHA", "b" * 40)
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "c" * 40)
+    monkeypatch.setenv("FURA_DISTRIBUTION", "private-image")
+    receipt.write_text("b" * 40 + "\n" + "d" * 64 + "  /app/app/frozen/catalog.json\n")
+
+    async def fetch():
+        return json.loads((await docs_client.get("/meta.json")).text)["build"]
+
+    build = asyncio.run(fetch())
+    assert build["distribution"] == "source"
+    assert build["railway"] == {"build_commit": "b" * 40, "deployment_commit": "c" * 40}
+    assert build["content"] == {
+        "status": "embedded",
+        "generation": None,
+        "resolved_ref": "b" * 40,
+        "catalog_sha256": "d" * 64,
+    }
+    monkeypatch.setenv("FURA_CONTENT_REPOSITORY", "https://example.org/docs.git")
+    assert asyncio.run(fetch())["content"]["status"] == "unknown"
+    receipt.write_text("broken")
+    assert "railway" not in asyncio.run(fetch())

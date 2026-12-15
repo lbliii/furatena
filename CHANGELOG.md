@@ -6,6 +6,269 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.5.1] — 2026-12-14
+
+### Added
+
+- Live and exported sites now advertise the current and eligible versioned documentation sitemaps in robots.txt without listing release aliases, previews or end-of-life editions. ([#305](https://github.com/lbliii/furatena/issues/305))
+
+### Fixed
+
+- Vanilla now uses a neutral light and dark reader with complete section navigation, a single page title and search form, and tables that fit narrow screens. Docs keeps copy controls clear of code, and Lagoon keeps the page outline readable with custom navigation.
+
+  Docs now supplies shared navigation, search, code controls, and directive styles even when Lagoon is unavailable. Custom skins inherit missing scripts, and individual overrides work consistently on live and exported pages.
+
+  Docs now includes the reading tools and search header for packs that override site navigation. Independent packs no longer report Lagoon in their default delivery metadata. ([#480](https://github.com/lbliii/furatena/issues/480))
+- Search includes card titles, descriptions and body text in reading order for both compact and explicit cards. ([#718](https://github.com/lbliii/furatena/issues/718))
+
+
+## [0.5.0] — 2026-12-14
+
+**Update an existing site** — From the site repository, run the new CLI independently of the version your site uses.
+
+```bash
+uvx --isolated --refresh --python 3.14t --from furatena==0.5.0 fura upgrade --enable
+```
+
+Commit and push the generated files. Allow GitHub Actions to create pull requests. Updates include light and dark previews and require review unless you configure a merge token for compatible patches. Enabling updates leaves your current version in place. To install this release locally, replace `--enable` with `--apply --to 0.5.0`, then redeploy. Check custom presentation packs for compatibility with 0.5.0.
+
+See the [upgrade guide](https://github.com/lbliii/furatena/blob/v0.5.0/content/furatena/docs/get-started/upgrades.md) for automatic patches, local scheduling and managed rollbacks.
+
+### Added
+
+- Export public Markdown pages as editable Portable Markdown files with the experimental `fura pmd` command and a PMD-capable Patitas build. ([#37](https://github.com/lbliii/furatena/issues/37))
+- Existing sites can opt into Furatena update pull requests with light and dark previews, rebuild locally, or verify managed updates with rollback. ([#142](https://github.com/lbliii/furatena/issues/142))
+- Shared links now include Open Graph and X preview images that use the selected theme’s colors, local fonts and branding. Brand Kit administrators can preview five backgrounds or upload a custom card. New sites use a solid background by default. Page artwork takes priority. The static audit flags broken previews. ([#749](https://github.com/lbliii/furatena/issues/749))
+- Choose search, library, product or platform homepages in the docs and vanilla layouts and discover the available components with `fura theme list --json`. ([#758](https://github.com/lbliii/furatena/issues/758))
+- Studio can now open and update a draft pull request for a saved Markdown page, protect previews by revision, and verify the merged source on GitHub. ([#764](https://github.com/lbliii/furatena/issues/764))
+- Brand kits can customize error pages, empty searches and archive notices with copy, links and illustrations. Missing pages show search results and connected public pages. Static sites can also recover links to indexed headings. ([#773](https://github.com/lbliii/furatena/issues/773))
+- Presentation packs can describe bundled, optional and required artwork. Inspect preparation guidance in the CLI and preview replacement images in Brand Kit before approval. ([#775](https://github.com/lbliii/furatena/issues/775))
+- Brand Kit now lets you choose a solid button fill per color mode while keeping links legible. The editor previews the automatic label color and button outline. ([#776](https://github.com/lbliii/furatena/issues/776))
+
+### Changed
+
+- Local author previews wake waiting browsers sooner after edits to open pages while retaining regular checks for the rest of the catalog. ([#364](https://github.com/lbliii/furatena/issues/364))
+- Static exports now stop before replacing the previous site when public documents have broken link previews. Sites that modify an export can run the same checks on the final directory before upload. New sites created with the official GitHub install retain its exact revision in CI. Generated layouts include preview metadata, and a section that shares the hosting path keeps its own URL. ([#749](https://github.com/lbliii/furatena/issues/749))
+- Lagoon now brings site navigation and reading tools to downstream documentation and API pages, and the theme showcase explains how four projects customize them.
+  New projects start with a neutral book icon and no publisher tagline or sample selling points. A partial homepage panel displays only the details supplied by the site.
+  The stock shell uses local fonts and stops requesting Google Fonts or adding its origins to the site policy. ([#771](https://github.com/lbliii/furatena/issues/771))
+- The deployment guides explain how to publish on GitHub Pages, operate protected Railway previews and distinguish self-managed sites from planned managed hosting. ([#779](https://github.com/lbliii/furatena/issues/779))
+- Code examples now distinguish YAML keys from values and adapt syntax colors to the active theme in light and dark modes. ([#783](https://github.com/lbliii/furatena/issues/783))
+
+### Fixed
+
+- Documentation pages now keep the AI agent notice out of view and its links out of the tab order even when browsers block inline styles. ([#305](https://github.com/lbliii/furatena/issues/305))
+- Live previews now follow repeated edits across tabs, preserve editor focus and refresh nested includes and backlinks, while frozen catalogs retain configured languages and alternate links. ([#364](https://github.com/lbliii/furatena/issues/364))
+- Static search now loads its index and displays matching pages when exporting the vanilla layout without a skin. ([#763](https://github.com/lbliii/furatena/issues/763))
+- The preview check now flags missing Railway environments for repository owners and manual configuration requests, and verifies cleanup before reporting removal. ([#770](https://github.com/lbliii/furatena/issues/770))
+- Lagoon keeps search centered as it opens, removes the breadcrumb shadow and responds to the first light or dark mode click after navigation. Furatena keeps design previews and brand downloads out of public navigation. ([#771](https://github.com/lbliii/furatena/issues/771))
+- Static exports now include a branded 404.html with a noindex directive and recovery links rooted at the site prefix. ([#773](https://github.com/lbliii/furatena/issues/773))
+- Brand Kit now carries the approved site identity, fonts and colors into Lagoon and frozen navigation. The editor shows image sizes, fallbacks and separate button contrast. ([#774](https://github.com/lbliii/furatena/issues/774))
+- The Lagoon reader sidebar uses the configured site tagline when available and omits the label when it is blank. ([#778](https://github.com/lbliii/furatena/issues/778))
+- The preview check distinguishes a missing Railway PR environment from application failures. The review comment identifies the expected environment and how to verify GitHub access.\n ([#779](https://github.com/lbliii/furatena/issues/779))
+- Static pages now show native lazy images when a reader reveals them, even without a script. ([#782](https://github.com/lbliii/furatena/issues/782))
+- Flat code blocks now stay flat across layouts. Lagoon preserves distinct syntax colors and lets theme packs customize code colors. The Vanilla error page uses its native search button without requiring a separate theme. ([#783](https://github.com/lbliii/furatena/issues/783))
+- Search dialogs, inline code and table hover states now follow the active Lagoon palette. ([#784](https://github.com/lbliii/furatena/issues/784))
+- Desktop readers can open sibling sections from the sidebar and browse generated API modules. Reading tools stay icon-only and show tooltips on hover and keyboard focus.
+  Mobile navigation uses the site mark and wraps long section names without covering adjacent links. ([#785](https://github.com/lbliii/furatena/issues/785))
+- Mermaid flowcharts on live sites now show distinct nodes and arrows when the browser blocks inline styles. ([#794](https://github.com/lbliii/furatena/issues/794))
+
+### Security
+
+- Railway pull-request previews now refuse to serve documentation until the trusted workflow supplies the review identity and authentication token. Newly generated `governed-preview` starters enforce the same protection from the first boot. ([#779](https://github.com/lbliii/furatena/issues/779))
+
+
+## [0.4.0] — 2026-12-13
+
+**Upgrading a static site** — Rebuild with `fura export --fresh` to capture
+publication dates. Remove any staging step that adds `datePublished` to article
+metadata. To let Furatena publish the feed, add `--release-feed` and retire
+manual RSS generation and discovery links. Check your project prefix and
+existing subscriber IDs before deploying.
+
+### Added
+
+- A twice-daily GitHub Actions scan flags stalled, empty runs and removes confirmed orphans after two weeks. ([#491](https://github.com/lbliii/furatena/issues/491))
+- Administrators can review visual or YAML brand kits, lock team styling, and share approved writing guides and article templates with authors and authorized local MCP clients. ([#747](https://github.com/lbliii/furatena/issues/747))
+- Authors can use content profiles to generate Markdown outlines, check heading conventions in Studio and CI, and find sections by purpose in search. ([#748](https://github.com/lbliii/furatena/issues/748))
+- Dated documentation pages retain publication dates after freezing. Static sites can publish an RSS feed of public releases with `fura export --release-feed`. ([#752](https://github.com/lbliii/furatena/issues/752))
+- PDF exports now embed selected Brand Kit fonts, and authorized remote MCP clients can read approved guides and templates within their enterprise scope. ([#753](https://github.com/lbliii/furatena/issues/753))
+- The static artifact audit can report sections with published pages missing from documentation search using `--search-coverage`. ([#754](https://github.com/lbliii/furatena/issues/754))
+- The optional `--check-boost` artifact check flags boosted links to standalone HTML that lacks the requested page fragment. ([#755](https://github.com/lbliii/furatena/issues/755))
+
+### Changed
+
+- Lagoon uses Plume 0.2.0rc2 at build time and verifies that the toolbar controls render independently after splitting and editing. Sites need no Plume runtime dependency. ([#746](https://github.com/lbliii/furatena/issues/746), [#761](https://github.com/lbliii/furatena/issues/761))
+
+### Fixed
+
+- Public exports distinguish private page routes from ordinary words in generated prose, author status selectors, interface properties and public links to earlier editions of the same page. ([#234](https://github.com/lbliii/furatena/issues/234))
+- Freezing a historical edition preserves highlighted examples and language labels without embedding interactive copy buttons. ([#427](https://github.com/lbliii/furatena/issues/427))
+- Railway Git deployments now verify the deployed commit and the downloaded catalog against a build receipt. Private-image installations retain separate image and managed-content checks. ([#491](https://github.com/lbliii/furatena/issues/491))
+- Search now includes callout titles, even when a note or tip appears late in a section. ([#698](https://github.com/lbliii/furatena/issues/698))
+- Python API documentation preserves literal angle brackets in inline and indented code examples in HTML and downloadable Markdown. ([#744](https://github.com/lbliii/furatena/issues/744))
+
+
+## [0.3.0] — 2026-12-13
+
+### Changed
+
+- Documentation teams can verify a published edit in HTML, Markdown, search and the catalog and find individual projects in the stack guide. ([#346](https://github.com/lbliii/furatena/issues/346))
+- Furatena now uses Chirp 0.14, Kida 0.15 and Pounce 0.11, and builds Lagoon layouts with the published Plume 0.1.0 package. ([#667](https://github.com/lbliii/furatena/issues/667))
+- Live and static sites now version local browser assets together with their dependencies. Open readers pick up new releases automatically, while editors get a prompt that protects unsaved changes. ([#740](https://github.com/lbliii/furatena/issues/740))
+
+
+## [0.2.1] — 2026-12-13
+
+**Custom theme migration required.** If you use `furatena[legacy-ui]`, switch to
+`furatena` and move custom component imports to your project's
+`templates/components/`. Update theme overrides to use `.fura-*` selectors and
+`--fura-*` properties. See the [theming guide](https://github.com/lbliii/furatena/blob/v0.2.1/docs/THEMING.md)
+for details. Sites using only the built-in reader can upgrade and rebuild.
+
+### Added
+
+- Fresh local static exports now record build input fingerprints so consumers can detect stale builds and use SOURCE_DATE_EPOCH to reproduce generated files across checkouts. ([#722](https://github.com/lbliii/furatena/issues/722))
+- Furatena pull requests now check portable Markdown exports against the reviewed documentation stack before release. ([#725](https://github.com/lbliii/furatena/issues/725))
+
+### Changed
+
+- Unregistered checklist warnings explain the lack of progress tracking and how to preserve the title and task list. ([#689](https://github.com/lbliii/furatena/issues/689))
+
+### Removed
+
+- Furatena now owns its reader styles and no longer discovers Chirp UI or installs a legacy UI extra. Move custom macros into project templates and update theme overrides to the Furatena selectors. ([#734](https://github.com/lbliii/furatena/issues/734))
+
+### Fixed
+
+- Static exports now use one public URL for canonical links, Markdown alternates, social previews, robots and sitemaps. New starters infer their GitHub Pages address instead of defaulting to Chirp. The artifact audit checks HTML fragments and can verify links between projects sharing a host against local sibling exports. Absolute documentation links now load the destination project’s full page so its metadata and scripts travel with its content. ([#687](https://github.com/lbliii/furatena/issues/687))
+- Starter homepages now display the Markdown readers can already download. ([#688](https://github.com/lbliii/furatena/issues/688))
+- Section wikilinks ending in _index or _index.md now resolve to the published section and preserve query strings and fragments. Tables of contents and search now link to the rendered heading IDs, including repeated headings and API names with underscores. ([#690](https://github.com/lbliii/furatena/issues/690))
+- Python autodoc keeps typed examples and signatures literal in rendered pages and Markdown downloads. ([#691](https://github.com/lbliii/furatena/issues/691))
+- Static exports now retain browser assets across incremental builds, list them in the deployment manifest and omit packaged theme source files and templates. ([#692](https://github.com/lbliii/furatena/issues/692))
+- Local exports now refresh stale API pages after source edits and produce portable Python source paths, consistent link ordering and stable build fingerprints across checkouts. ([#693](https://github.com/lbliii/furatena/issues/693))
+- Content checks now flag legacy note and tip openers in Markdown and suggest the braced syntax at the affected line. ([#698](https://github.com/lbliii/furatena/issues/698))
+- Documentation pages and downloads now show matching leading titles once while keeping the original heading links. ([#699](https://github.com/lbliii/furatena/issues/699))
+- Wide Mermaid diagrams keep readable labels and scroll locally by touch or keyboard, with the complete diagram fitted for print. ([#700](https://github.com/lbliii/furatena/issues/700))
+- MyST imports preserve literal role examples in code and escaped text while converting references in prose. ([#701](https://github.com/lbliii/furatena/issues/701))
+- Card grids now honor 1-2 and 1-2-3 column sequences and single-column child lists, and report unsupported settings with a source location. ([#702](https://github.com/lbliii/furatena/issues/702))
+- Child cards respect page, section and field selections in the reader and Markdown downloads. ([#710](https://github.com/lbliii/furatena/issues/710))
+- Related lists now include relative card links, ignore literal examples and stay hidden when empty. ([#711](https://github.com/lbliii/furatena/issues/711))
+- An authored API index now keeps its introduction and can list generated Python packages. ([#712](https://github.com/lbliii/furatena/issues/712))
+- Python API indexes and pages now honor private and special module settings throughout nested packages. ([#713](https://github.com/lbliii/furatena/issues/713))
+- The theming and views guides now link to the current checkout instructions and packaged theme inventory. ([#715](https://github.com/lbliii/furatena/issues/715))
+- Mobile browsers now request current Gilded styles directly and keep navigation icons compact and the design gallery separate if those styles fail to load. ([#717](https://github.com/lbliii/furatena/issues/717))
+- Markdown headings and wiki links now preserve the anchors readers see in rendered pages, and static exports report the final size of the channel manifest. ([#719](https://github.com/lbliii/furatena/issues/719))
+- Static exports record SHA-256 fingerprints for generated files and theme assets. Incremental exports restore altered sidecars and preserve mounted assets. ([#720](https://github.com/lbliii/furatena/issues/720))
+- Release checks now ignore generated documentation caches while still reporting missing JSON resources in wheels and source distributions. ([#723](https://github.com/lbliii/furatena/issues/723))
+- Cards and tabs now find their bundled icons in installed themes. ([#727](https://github.com/lbliii/furatena/issues/727))
+- Narrow Lagoon code blocks now keep language and copy controls above the first line so commands remain readable and scrollable. ([#728](https://github.com/lbliii/furatena/issues/728))
+- Static audits distinguish missing semantic fragments from absent pages, including pages with dots in their names. Exported and live search results for headingless text now open the page itself. ([#729](https://github.com/lbliii/furatena/issues/729))
+- On phones without a dedicated navigation bar, Browse now has its own space before the article and keeps keyboard focus within the open drawer. ([#732](https://github.com/lbliii/furatena/issues/732))
+- Packaged cards now align titles beside icons and distinguish badges and descriptions without optional stylesheets. ([#734](https://github.com/lbliii/furatena/issues/734))
+- Using Back and Forward between the documentation and product pages now preserves reader colors and opaque navigation panels. ([#736](https://github.com/lbliii/furatena/issues/736))
+- Standalone Lagoon examples now render outside the active template roots, keeping unused sample markup out of application checks. ([#738](https://github.com/lbliii/furatena/issues/738))
+
+
+## [0.2.0] — 2026-12-13
+
+### Added
+
+- Studio can submit a saved page for review before publication approval, keep later edits on the same local review, and share a protected preview of the current revision. ([#123](https://github.com/lbliii/furatena/issues/123))
+- The component reference shows theme authors how links, cards, callouts, and tabs render on a real documentation page. ([#321](https://github.com/lbliii/furatena/issues/321))
+- Teams can preview release retention and shared dependencies locally and check whether MCP returns citable evidence for Furatena’s public evaluation questions. ([#352](https://github.com/lbliii/furatena/issues/352))
+- Added a self-hosted htmx 4.0.2 candidate for matched Chirp builds, with verified navigation, authoring, and installed-site behavior. The default remains htmx 2.0.10. ([#626](https://github.com/lbliii/furatena/issues/626))
+- Operators can enable an isolated workspace API for open signup, scoped team roles, revision history, and durable review on one persistent host. ([#658](https://github.com/lbliii/furatena/issues/658))
+- Added an inert-until-enabled upstream auto-upgrade workflow (scripts/auto_upgrade.py, .github/workflows/auto-upgrade.yml) that keeps one rolling draft PR consuming released kida-templates, bengal-chirp, bengal-pounce and milo-cli versions, with a fail-closed kill switch documented in the README. ([#663](https://github.com/lbliii/furatena/issues/663))
+- The Lagoon site and documentation now use the Ridge mark, Gilded mountain artwork, gold selection indicators and a shared sun and moon position in light and dark modes. The product site adds recorded retrieval comparisons, interactive guides for publishing and review, and use cases for onboarding, API changes, support and migration. ([#677](https://github.com/lbliii/furatena/issues/677))
+- Lagoon readers can focus on one article, explore connected pages and formats, and return to their documentation spaces. ([#679](https://github.com/lbliii/furatena/issues/679))
+- Readers and MCP clients can search named product families and collections across independently selected editions and see when public sources are unavailable. ([#705](https://github.com/lbliii/furatena/issues/705))
+- Build the Bengal pilot from independently pinned library revisions and verify that the frozen reader, search API and local MCP agree on the pages and citations before promotion. The contributor guide distinguishes public GitHub proposals from proposed team sign-in and private review. ([#707](https://github.com/lbliii/furatena/issues/707))
+- Enable opt-in GitHub and enterprise OpenID Connect sign-in for private drafts. Connected profiles keep work permissions separate from personal contributions. ([#709](https://github.com/lbliii/furatena/issues/709))
+- Readers can explore the catalog map, follow page connections, inspect source and hierarchy, and read indexed AI passages alongside the original JSON. ([#714](https://github.com/lbliii/furatena/issues/714))
+- Furatena now requires Patitas 0.5.0 or later so authors can use linked cards and heading-based steps and tabs while keeping card subtitles and body text distinct in search. ([#718](https://github.com/lbliii/furatena/issues/718))
+
+### Changed
+
+- The Gilded website and reader now share compact menus, scoped search, three landscape finishes and a grouped footer across desktop and mobile.
+  Published Markdown aliases open directly and resolve to their source pages during link checks. ([#708](https://github.com/lbliii/furatena/issues/708))
+- The bundled docs and vanilla layouts support Furatena 0.2. Test any custom packs that exclude 0.2 before updating their runtime ranges.
+- The roadmap now ranks reviewed publishing, cited reader answers and API trials against an inventory of 56 capabilities with maturity ratings and supporting evidence. ([#123](https://github.com/lbliii/furatena/issues/123))
+- The maintainer roadmap now links active Kida and htmx migration work to its GitHub issues and records earlier delivery waves as project history.
+
+  Studio's Submit for review control uses Furatena documentation CSS. Submitting a saved page updates the Studio workspace in place with the local review number and protected preview link.
+
+  Studio's Page and Save source controls use the same Furatena documentation CSS. Saving a page on htmx 4.0.2 still updates the Studio workspace in place.
+
+  The author dashboard JSON link, develop-export downloads, and error recovery links use Furatena documentation CSS.
+
+  The documentation shell paints its navbar, hero, card, page fill, and list from Furatena CSS. The navbar dropdown trigger class stays so the site menu script can open it. ([#321](https://github.com/lbliii/furatena/issues/321))
+- A missing Railway pull-request environment is a neutral preview check and does not fail the railway job. Railway creates that environment only for a GitHub account in the Railway workspace. ([#512](https://github.com/lbliii/furatena/issues/512))
+- The public-safety CI lane now checks its test membership and documents its measured runner time, coverage ownership, and recovery procedure. ([#585](https://github.com/lbliii/furatena/issues/585))
+- CI now reads its impact policy from a checked manifest, runs conservative proof for unknown paths, and checks both names when Git reports a copy or rename. ([#587](https://github.com/lbliii/furatena/issues/587))
+- Furatena CI now verifies the jobs selected for pull requests, merge groups, and main pushes, with full nightly and manual validation. ([#588](https://github.com/lbliii/furatena/issues/588))
+- CI now selects browser, coverage, package, agent, PDF, image and preview checks from their owned files. Ready pull requests can request preview validation explicitly with the `preview` label. ([#589](https://github.com/lbliii/furatena/issues/589))
+- CI maintainers can reproduce runner-occupancy percentiles and compare matched GitHub Actions workloads. The fast gate checks representative CI fan-out budgets. The classification step records the event and exact revisions used to select PR and main-push proof. A successful Pages deployment runs the hosted PDF probe even when an earlier optional job was skipped. ([#590](https://github.com/lbliii/furatena/issues/590))
+- PyPI Trusted Publishing keeps `PYTHON_GIL=0` on free-threaded gate/build
+  jobs only; the shared header now documents the chirp/kida/pounce/milo-cli
+  scoping rule. ([#601](https://github.com/lbliii/furatena/issues/601))
+- Replaced the full inline author workflow panel on documentation pages with a compact read bar and a right slideout workflow tray, keeping the article visible and interactive while authoring. ([#602](https://github.com/lbliii/furatena/issues/602))
+- Init scaffolds a friendly docs site with packaged presentation, starter
+  navigation, and Lagoon by default instead of blank theme view stubs. ([#603](https://github.com/lbliii/furatena/issues/603))
+- The packaged docs layout now ships typed Kida components for home and marketing pages. Sites use them without copying theme templates. The desktop home hero is wider and keeps words intact when its heading wraps. ([#604](https://github.com/lbliii/furatena/issues/604))
+- Contributors can follow a Furatena-specific workflow for reviewing browser, HTTP and packaged-site changes. The theme checks now include typed Kida component contracts. ([#624](https://github.com/lbliii/furatena/issues/624))
+- Furatena uses Chirp 0.11.1 or later in the 0.11 series for the self-hosted htmx 4.0.2 opt-in. Federated sites check the shared shell on the search page so remote catalogs load on demand. Local author sites keep their validation snapshot warm for the first document request. ([#626](https://github.com/lbliii/furatena/issues/626))
+- The shared documentation shell now uses Furatena-owned Kida markup for navigation and notifications. Boosted document links update the browser title, and sites using the packaged docs layout without a skin can select and save their appearance. ([#627](https://github.com/lbliii/furatena/issues/627))
+- Render content directives with Furatena-owned Kida templates. Tab sets support keyboard navigation, synchronized selection and readable panels in print and without JavaScript. Built-in documentation sites now render and export without Chirp UI. For a site that imports legacy macros, declare `furatena[legacy-ui]` or keep `chirp-ui` in the site dependencies. ([#628](https://github.com/lbliii/furatena/issues/628))
+- Developers can run `make preflight` to check formatting, lint, the ty diagnostic ratchet, and private-import boundaries before the test suite. ([#662](https://github.com/lbliii/furatena/issues/662))
+- The auto-upgrade workflow now exits successfully when an upstream release is held back by another released package, and reports it through its dedup issue instead. ([#664](https://github.com/lbliii/furatena/issues/664))
+- Consume kida-templates 0.13.1 and milo-cli 0.4.4. ([#666](https://github.com/lbliii/furatena/issues/666))
+- Furatena’s Lagoon theme now pairs compact documentation navigation with Valley artwork and one-click light and dark modes. ([#676](https://github.com/lbliii/furatena/issues/676))
+- The Furatena homepage now compares the same Quickstart guide across the website, Markdown and the agent index, with examples for releases, multi-repository docs and migrations. ([#677](https://github.com/lbliii/furatena/issues/677))
+- Furatena now builds the first-party docs layout and product site from Plume sources. Live and exported pages keep the same appearance, and existing Kida overrides continue to work. ([#679](https://github.com/lbliii/furatena/issues/679))
+- Lagoon aligns breadcrumbs and mobile menus, keeps page links above code, and brings quick search and filtered results to both hosted documentation and GitHub Pages. ([#682](https://github.com/lbliii/furatena/issues/682))
+- Page formats, Backlinks and Agent view now use muted icons with tooltips and highlight the open panel’s control. ([#704](https://github.com/lbliii/furatena/issues/704))
+- Contributors can trace a search result from source to citation and replay the same public questions against live and frozen catalogs. ([#705](https://github.com/lbliii/furatena/issues/705))
+
+### Fixed
+
+- OpenAPI comparisons now detect newly required inputs, lost required response fields, and changed types behind local schema references. ([#94](https://github.com/lbliii/furatena/issues/94))
+- Embedded application checks now resolve each site's modules independently and preserve the caller's Python search path. ([#212](https://github.com/lbliii/furatena/issues/212))
+- Catalogs hosted in one process now use their own URL rewrite rules for rendering and link resolution. ([#214](https://github.com/lbliii/furatena/issues/214))
+- Concurrent local author processes now reject stale edits and stage complete source files before replacing a page. ([#265](https://github.com/lbliii/furatena/issues/265))
+- The documentation reader fits narrow screens and keeps the page title and author workflow controls easy to find. ([#321](https://github.com/lbliii/furatena/issues/321))
+- Studio saves, MCP edits and multi-mount watcher batches now update live pages and cross-mount backlinks together. ([#364](https://github.com/lbliii/furatena/issues/364))
+- Print documentation and marketing pages on light paper with readable tables, wrapping code, and canonical source notes shared by live and exported sites. ([#429](https://github.com/lbliii/furatena/issues/429))
+- Pull requests that change the image or PDF inputs now start the matching proof when marked ready and cancel superseded work when converted to draft. ([#581](https://github.com/lbliii/furatena/issues/581))
+- Public reference inventories now use the same page and mount access rules as catalog exports. Rebuilding a static site from an older freeze regenerates its local inventory. Author role lookup and configured Sphinx inventories remain available. Malformed mount and page access declarations now report the field that needs correction. ([#582](https://github.com/lbliii/furatena/issues/582))
+- PyPI Trusted Publishing no longer inherits `PYTHON_GIL=0` into the
+  `pypa/gh-action-pypi-publish` job, which is not a free-threaded build. ([#600](https://github.com/lbliii/furatena/issues/600))
+- Public projection inspection now reports a page as added to (or removed from) the sitemap and llms.txt surfaces. Those surfaces are published as an index that points to per-mount detail files, and the inspector previously read only the index, so it under-reported publication impact as `unchanged`. ([#602](https://github.com/lbliii/furatena/issues/602))
+- Static export now releases Chirp application resources when worker startup fails. ([#623](https://github.com/lbliii/furatena/issues/623))
+- The self-hosted htmx 2 rollback now uses the declared 2.0.10 runtime and pinned SSE and preload extensions. A pending preload can no longer cancel a boosted click, and a Studio refresh preserves unsaved source and its original revision. ([#625](https://github.com/lbliii/furatena/issues/625))
+- htmx 4.0.2, including the self-hosted preload extension, is now the default browser runtime. Set `FURA_HTMX_PREVIEW=2.0.10` to roll back for this release. Appearance choices made during a boosted page swap still take effect on that runtime and on the 2.0.10 rollback. ([#626](https://github.com/lbliii/furatena/issues/626))
+- Restored previous and next page cards, search-result layout, and the slash search shortcut after the documentation shell stopped loading Chirp UI, and stopped boosted navigation from logging missing out-of-band targets. ([#627](https://github.com/lbliii/furatena/issues/627))
+- A failed static export restores `FURA_BASE_URL`, `FURA_BASE_PATH`, and `FURA_STATIC`, including absent and empty values, so the next export in the same process keeps the original environment. ([#629](https://github.com/lbliii/furatena/issues/629))
+- Importing catalog data models now leaves the web application and CLI unloaded while retaining the existing catalog exports. ([#630](https://github.com/lbliii/furatena/issues/630))
+- Fixed GitHub Actions path classification on runners with standard CPython so pull requests can reach the free-threaded test lanes. ([#633](https://github.com/lbliii/furatena/issues/633))
+- Publish complete approval records atomically so concurrent writers receive the correct idempotency conflict and interrupted writes can be retried. ([#644](https://github.com/lbliii/furatena/issues/644))
+- In-process CLI exports restore the caller’s URL settings, author validation attributes link diagnostics to their source pages, and generated sites advertise only installed branding assets.
+  Remote discovery keeps catalog data unloaded during Chirp startup checks. Python API documentation also builds when the checkout is inside a hidden directory.
+  The packaged docs layout now displays responsive card grids and distinct admonition styles when the optional legacy UI package is absent. ([#652](https://github.com/lbliii/furatena/issues/652))
+- Restored automatic pull request preview reporting and documented how maintainers can recover it when GitHub blocks the workflow before its first job. ([#656](https://github.com/lbliii/furatena/issues/656))
+- Returning a Studio review to earlier text requires a fresh approval and a new preview token. ([#658](https://github.com/lbliii/furatena/issues/658))
+- View validation now recognizes inherited layout blocks and checks context on views that forward to a parent. ([#675](https://github.com/lbliii/furatena/issues/675))
+- Missing-page suggestions now show the matching pages under each heading when keyword and related results arrive separately. ([#679](https://github.com/lbliii/furatena/issues/679))
+- Lagoon keeps code controls clear of commands, exposes article links on narrow screens, and restores the shared reference and glossary. Developer, search, portal, and authoring pages now use consistent type and spacing. Fonts and diagrams load under the GitHub Pages prefix. Frozen product pages retain their marketing layout. Preview servers now revalidate unversioned theme assets after deployment. ([#680](https://github.com/lbliii/furatena/issues/680))
+- Lagoon adds a Copy button to plain code examples on static documentation pages, including GitHub Pages. ([#681](https://github.com/lbliii/furatena/issues/681))
+- Studio protects unsaved edits during review submission and automatic page reloads, and keeps the rendered preview beside the source on desktop. ([#683](https://github.com/lbliii/furatena/issues/683))
+- Studio keeps a successful review receipt visible when a delayed save refresh arrives for the same revision. ([#684](https://github.com/lbliii/furatena/issues/684))
+- Lagoon keeps the article in view at tablet widths and shows the section tree and page outline only when there is room. ([#694](https://github.com/lbliii/furatena/issues/694))
+- Search now includes explicitly marked documentation outside the docs directory, prioritizes named API symbols and guides, and filters weak matches for English how-to questions. ([#703](https://github.com/lbliii/furatena/issues/703))
+- Unqualified wiki links now find public pages outside a library’s docs directory when the regular documentation lookup has no match. ([#705](https://github.com/lbliii/furatena/issues/705))
+- Rendered documentation links now follow configured internal /docs/ mappings so readers reach the same library pages as the catalog. ([#709](https://github.com/lbliii/furatena/issues/709))
+
+
 ## [0.1.1] — 2026-08-05
 
 ### Added

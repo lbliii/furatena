@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from furatena.catalog.preview_reporting import report_preview_state
+from furatena.catalog.preview_reporting import MISSING_ENVIRONMENT, report_preview_state
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _TERMINAL_FAILURES = {"CANCELED", "CRASHED", "FAILED", "NEEDS_APPROVAL", "SKIPPED"}
@@ -52,6 +52,7 @@ class ControllerConfig:
     review_url: str
     timeout_seconds: float = 1_200
     poll_seconds: float = 10
+    require_environment: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,8 +113,10 @@ class RailwayCLI:
         )
         if completed.returncode != 0:
             detail = _redact(completed.stderr.strip(), self.secrets_to_redact)
-            if arguments[0] == "status" and re.search(r'^Environment "[^"]+" not found\.', detail):
-                raise _PreviewEnvironmentPending(detail)
+            if arguments[0] == "status" and "--environment" in arguments:
+                name = arguments[arguments.index("--environment") + 1]
+                if detail.startswith(f'Environment "{name}" not found.'):
+                    raise _PreviewEnvironmentPending(detail)
             raise PreviewControllerError(
                 f"Railway command {arguments[0]!r} failed while controlling the preview: "
                 f"{detail or 'no diagnostic returned'}."
@@ -140,7 +143,7 @@ def configure_preview(
     """Configure one PR environment and report ready only for its exact head SHA.
 
     A Railway workspace that never creates the pull-request environment is
-    reported as a neutral skip. Deployment, conformance, and isolation
+    reported as a neutral skip unless explicitly required. Deployment and isolation
     failures still raise.
     """
 
@@ -236,17 +239,25 @@ def configure_preview(
             except PreviewControllerError as isolation_error:
                 failure = isolation_error
         if _missing_workspace_environment(failure):
-            publish(
-                state="skipped",
-                origin="",
-                remediation=(
-                    f"{failure}. Railway creates a pull-request environment only for a "
-                    "GitHub account in the Railway workspace. This does not block the "
-                    "pull request."
-                ),
-                details_url=details_url,
+            guidance = (
+                f"{failure}. Expected {_preview_environment_name(config)}. "
+                f"Check that the Railway GitHub App appears at "
+                f"https://github.com/{config.repository}/settings/installations and can access "
+                "the repository. Verify the author's linked GitHub account, Railway workspace "
+                "membership, PR environment switch and base environment. After restoring access, "
+                "reopen the PR once. If it still fails, check Railway's GitHub delivery history "
+                "and environment name before retrying. Rerunning the controller alone cannot "
+                "create the environment."
             )
-            return None
+            if not config.require_environment:
+                publish(
+                    state="skipped",
+                    origin="",
+                    remediation=f"{guidance} This does not block the pull request.",
+                    details_url=details_url,
+                )
+                return None
+            failure = PreviewControllerError(guidance)
         if not failure_already_published:
             publish(
                 state="failed",
@@ -259,6 +270,82 @@ def configure_preview(
         raise failure from error
 
 
+def _environment_status(railway: RailwayCall, config: ControllerConfig) -> Any:
+    return railway(
+        (
+            "status",
+            "--project",
+            config.project_id,
+            "--environment",
+            _preview_environment_name(config),
+            "--json",
+        ),
+        None,
+    )
+
+
+def verify_removal(
+    config: ControllerConfig,
+    *,
+    railway: RailwayCall,
+    read_pull: Callable[[], Mapping[str, Any]],
+    publish: Publisher,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Observe provider-owned cleanup. Never delete a resource by its name."""
+
+    def require_inactive() -> None:
+        pull = read_pull()
+        head = pull.get("head")
+        if not (
+            isinstance(head, Mapping)
+            and head.get("sha") == config.expected_sha
+            and (
+                pull.get("state") == "closed"
+                or (pull.get("state") == "open" and pull.get("draft") is True)
+            )
+        ):
+            raise PreviewControllerError(
+                "Stale cleanup event. Refusing to replace the current report."
+            )
+
+    require_inactive()
+    deadline = clock() + config.timeout_seconds
+    try:
+        while True:
+            try:
+                payload = _environment_status(railway, config)
+            except _PreviewEnvironmentPending:
+                # Only an explicit not-found for this environment proves absence.
+                break
+            environments = _connection_records(payload, "environments")
+            if not any(
+                item.get("name") == _preview_environment_name(config) for item in environments
+            ):
+                raise PreviewControllerError(
+                    "Railway could not confirm removal of the preview environment."
+                )
+            _sleep_or_timeout(
+                deadline,
+                config.poll_seconds,
+                sleep,
+                clock,
+                "Railway still lists the preview environment.",
+            )
+    except OSError, PreviewControllerError:
+        require_inactive()
+        publish(
+            state="failed",
+            origin="",
+            remediation="Removal unconfirmed. Check the PR environment and domain in Railway, then retry cleanup verification.",
+            details_url="",
+        )
+        raise
+    require_inactive()
+    publish(state="removed", origin="", remediation=None, details_url="")
+
+
 def _wait_for_environment(
     railway: RailwayCall,
     config: ControllerConfig,
@@ -269,17 +356,7 @@ def _wait_for_environment(
     environment_name = _preview_environment_name(config)
     while True:
         try:
-            payload = railway(
-                (
-                    "status",
-                    "--project",
-                    config.project_id,
-                    "--environment",
-                    environment_name,
-                    "--json",
-                ),
-                None,
-            )
+            payload = _environment_status(railway, config)
         except _PreviewEnvironmentPending:
             payload = {}
         for environment in _connection_records(payload, "environments"):
@@ -290,12 +367,12 @@ def _wait_for_environment(
             config.poll_seconds,
             sleep,
             clock,
-            f"Railway did not create an environment for PR #{config.pr_number}",
+            f"{MISSING_ENVIRONMENT}{config.pr_number}",
         )
 
 
 def _missing_workspace_environment(error: BaseException) -> bool:
-    return str(error).startswith("Railway did not create an environment for PR #")
+    return str(error).startswith(MISSING_ENVIRONMENT)
 
 
 def _preview_environment_name(config: ControllerConfig) -> str:
@@ -621,8 +698,8 @@ def _trusted_pull_request(payload: Mapping[str, Any], repository: str, expected_
         raise PreviewControllerError(
             "Railway previews are limited to internal non-bot pull requests"
         )
-    if payload.get("state") != "open":
-        raise PreviewControllerError("Railway previews are limited to open pull requests")
+    if payload.get("state") != "open" or payload.get("draft") is not False:
+        raise PreviewControllerError("Railway previews are limited to open, ready pull requests")
     if head.get("sha") != expected_sha:
         raise PreviewControllerError("Requested SHA is no longer the current pull-request head")
     review_url = payload.get("html_url")
@@ -644,8 +721,17 @@ def main() -> int:
             "GITHUB_TOKEN must provide a GitHub credential for trusted preview reporting."
         )
     try:
-        pull_request = _github_pull_request(args.repository, args.pr_number, github_token)
-        review_url = _trusted_pull_request(pull_request, args.repository, args.expected_sha)
+
+        def read_pull() -> Mapping[str, Any]:
+            return _github_pull_request(args.repository, args.pr_number, github_token)
+
+        if args.pr_number < 1 or not _SHA.fullmatch(args.expected_sha):
+            raise PreviewControllerError("Expected a positive PR number and full SHA.")
+        review_url = (
+            ""
+            if args.verify_removal
+            else _trusted_pull_request(read_pull(), args.repository, args.expected_sha)
+        )
         config = ControllerConfig(
             project_id=args.project_id,
             service_id=args.service_id,
@@ -655,8 +741,9 @@ def main() -> int:
             review_url=review_url,
             timeout_seconds=args.timeout_seconds,
             poll_seconds=args.poll_seconds,
+            require_environment=args.require_environment,
         )
-        preview_token = secrets.token_urlsafe(48)
+        preview_token = "" if args.verify_removal else secrets.token_urlsafe(48)
 
         def publish(
             *,
@@ -680,6 +767,9 @@ def main() -> int:
 
         with tempfile.TemporaryDirectory(prefix="furatena-railway-preview-") as directory:
             cli = RailwayCLI(cwd=Path(directory), secrets_to_redact=(preview_token,))
+            if args.verify_removal:
+                verify_removal(config, railway=cli, read_pull=read_pull, publish=publish)
+                return 0
             deployment = configure_preview(
                 config,
                 preview_token=preview_token,
@@ -716,6 +806,9 @@ def main() -> int:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-removal", action="store_true")
+    mode.add_argument("--require-environment", action="store_true")
     parser.add_argument("--project-id", required=True)
     parser.add_argument("--service-id", required=True)
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", ""))

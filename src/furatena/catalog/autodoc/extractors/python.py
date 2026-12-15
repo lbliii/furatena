@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -123,27 +124,40 @@ class PythonExtractor:
         self.include_private = bool(cfg.get("include_private", False))
         self.include_special = bool(cfg.get("include_special", False))
 
+    def _module_visible(self, name: str) -> bool:
+        # __init__.py names its package, so test the logical module components.
+        for part in name.split("."):
+            if part.startswith("__") and part.endswith("__"):
+                if not self.include_special:
+                    return False
+            elif part.startswith("_") and not self.include_private:
+                return False
+        return True
+
+    def source_files(self, source: Path, *, exclude_root: Path | None = None) -> Iterator[Path]:
+        """Select the same ordered files for extraction and cache validation."""
+        source = source.resolve()
+        root = exclude_root if exclude_root is not None else source.parent
+        source_root = source.parent if source.is_file() else source
+        paths = [source] if source.is_file() else sorted(source.rglob("*.py"))
+        for path in paths:
+            if not path.is_file() or _should_skip(path, self.exclude_patterns, root):
+                continue
+            if self._module_visible(_module_name(path, source_root)):
+                yield path
+
     def extract(self, source: Path, *, exclude_root: Path | None = None) -> list[DocElement]:
         """Extract documentation elements from a file or directory."""
         source = source.resolve()
-        root = exclude_root if exclude_root is not None else source.parent
-        if source.is_file():
-            element = self._extract_file(source, source_root=source.parent, exclude_root=root)
-            return [element] if element is not None else []
-        if not source.is_dir():
-            return []
+        source_root = source.parent if source.is_file() else source
         elements: list[DocElement] = []
-        for path in sorted(source.rglob("*.py")):
-            element = self._extract_file(path, source_root=source, exclude_root=root)
+        for path in self.source_files(source, exclude_root=exclude_root):
+            element = self._extract_file(path, source_root=source_root)
             if element is not None:
                 elements.append(element)
         return elements
 
-    def _extract_file(
-        self, path: Path, *, source_root: Path, exclude_root: Path
-    ) -> DocElement | None:
-        if _should_skip(path, self.exclude_patterns, exclude_root):
-            return None
+    def _extract_file(self, path: Path, *, source_root: Path) -> DocElement | None:
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         except SyntaxError:

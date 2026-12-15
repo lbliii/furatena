@@ -9,7 +9,9 @@ from urllib.parse import urlsplit
 
 from kida.template import Markup
 
+from furatena.catalog.freeze_documents import publication_date
 from furatena.catalog.preview_security import PreviewEnvironment
+from furatena.catalog.seo_cards import OG_HEIGHT, WIDTH, SocialCard
 
 if TYPE_CHECKING:
     from furatena.catalog.models import DocNode
@@ -43,11 +45,19 @@ def canonical_url(base: str, path: str) -> str:
     return f"{clean_base}{normalized}"
 
 
-def og_image_url(base: str, node: DocNode | None = None) -> str:
-    """Return OG image URL — per-section default or site-wide fallback."""
-    if node is not None and node.section:
-        return f"{base.rstrip('/')}/og/{node.section}"
-    return f"{base.rstrip('/')}/og/default"
+def _image_tags(*, base: str, card: SocialCard) -> dict[str, str]:
+    """Platform fields not shared with the basic document tags."""
+    origin = f"{base.rstrip('/')}/og/{card.stem}"
+    return {
+        "og:image": f"{origin}.png",
+        "og:image:type": "image/png",
+        "og:image:width": str(WIDTH),
+        "og:image:height": str(OG_HEIGHT),
+        "og:image:alt": card.alt,
+        "twitter:card": "summary_large_image",
+        "twitter:image": f"{origin}.jpg",
+        "twitter:image:alt": card.alt,
+    }
 
 
 def json_ld_article(*, node: DocNode, page_url: str, site_name: str = "Furatena") -> dict[str, Any]:
@@ -66,6 +76,8 @@ def json_ld_article(*, node: DocNode, page_url: str, site_name: str = "Furatena"
     description = (node.description or "").strip()
     if description:
         payload["description"] = description
+    if day := publication_date(node.meta.get("date")):
+        payload["datePublished"] = day
     if node.tags:
         payload["keywords"] = sorted(node.tags)
     return payload
@@ -82,3 +94,36 @@ def json_ld_script(payload: dict[str, Any]) -> Markup:
         .replace("\u2029", "\\u2029")
     )
     return Markup(serialized)
+
+
+def page_metadata(
+    *,
+    base: str,
+    page_url: str,
+    title: str,
+    description: str,
+    card: SocialCard | None,
+    structured: dict[str, Any],
+) -> dict[str, Any]:
+    """Keep crawler tags and JSON-LD aligned on documents and public tools."""
+    social = _image_tags(base=base, card=card) if card else {}
+    structured.update(url=page_url, description=description)
+    if social:
+        structured["image"] = social["og:image"]
+    return {
+        "canonical_url": page_url,
+        "page_title": title,
+        "page_description": description,
+        "og_type": "article" if structured["@type"] == "TechArticle" else "website",
+        "og_image_url": social.get("og:image", ""),
+        "social_tags": [
+            {
+                "id": field.replace(":", "-"),
+                "field": field,
+                "value": value,
+                "open_graph": field.startswith("og:"),
+            }
+            for field, value in social.items()
+        ],
+        "json_ld": json_ld_script(structured),
+    }

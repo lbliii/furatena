@@ -7,8 +7,8 @@ for scheduling, not as enforced performance thresholds.
 
 | Lane | Local command | Scope | Extra dependency | Expected runtime |
 | --- | --- | --- | --- | --- |
-| Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, and core catalog/config/theme unit tests | None beyond `make install` | ~30 seconds |
-| Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
+| Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, Plume template parity and failure checks, and core catalog/config/theme unit tests | First run of `make plume-check` fetches pinned Plume and Kida via uv | ~30 seconds |
+| Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template reachability, card and callout search, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
 | Public safety | `make ci-public-safety` | Visibility canaries, public-projection privacy, access isolation, RBAC, retrieval private/archived parity, preview HTML exclusion, export/freeze public-filter proofs, and the proof-map ratchet | None beyond `make install` | ≤2 runner-minutes (target) |
 | Coverage | `make ci-coverage` | Branch coverage and per-module ratchets for graph, access, export, and loader foundations | None beyond `make install` | ~60 seconds |
 | Export | `make ci-export` | Static-export and DCP worker tests, a production-shaped Pages build, and an artifact URL crawl | None beyond `make install` | ~3 minutes |
@@ -20,6 +20,12 @@ Short aliases are available for `make fast`, `make contract`, `make coverage`, `
 `make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make release`. The existing `make export` command remains a
 direct product export; use `make ci-export` for the complete export CI lane.
 
+For retrieval changes, `ci-fast` includes the dataset, scoring and conformance
+tests. `ci-public-safety` repeats the cross-surface conformance checks.
+`ci-agent` checks agent contracts and exercises the CLI evaluation paths.
+[Replaying the public questions against a fresh freeze](AGENT_WORKFLOWS.md#verify-a-retrieval-change)
+is a separate developer check.
+
 The lanes are intentionally independent so CI jobs can run in parallel and
 retain a clear failure owner. `make test` remains the full pytest suite and is
 the final local fallback when a change crosses multiple surfaces.
@@ -27,7 +33,7 @@ the final local fallback when a change crosses multiple surfaces.
 `make preflight` is the cheap local gate: Ruff format, Ruff lint, `make ty-ratchet`,
 the sibling-package import boundary, and the internal-import ratchet. It does not
 run tests. The fast GitHub job still runs `make ci-fast`, then the two import gates.
-`make ci-fast` itself is unchanged.
+The isolated Plume compiler is only needed for first-party layout development and verification.
 
 The contract lane also runs `fura docs-reference --check`. Parser, default,
 configuration, or environment drift fails until the generated CLI/configuration
@@ -46,9 +52,10 @@ unrelated edit into a repository-wide type-check wall.
 Owned budgeted modules may reduce diagnostics but cannot increase their total,
 increase an existing rule, or introduce a new rule. Zero-diagnostic modules may
 not acquire any finding. The first wave owns configuration/public-schema
-parsing budgets for `config.py` and `api_governance.py`, and adds the following
+parsing budgets for `config.py` and adds the following
 zero-diagnostic author/public-contract boundaries to the direct ty invocation:
 
+- `catalog/api_governance.py`
 - `catalog/author_store.py`
 - `catalog/lifecycle.py`
 - `catalog/models.py`
@@ -69,13 +76,35 @@ scope: `make ci-fast` depends on `format-check`, so formatting drift fails befor
 lint, typing, or unit tests run. Formatter upgrades must remain isolated from
 semantic changes and regenerate line-number-derived references before review.
 
+## Cross-repository export
+
+The separate Portable Markdown workflow checks the Furatena candidate on pull
+requests, merge groups, pushes to main and manual runs. It uses the Patitas
+revision in `.github/workflows/portable-stack.yml` and the eight consumer
+revisions in that checkout’s `scripts/export_repositories.json`. Review those
+pins when the corpus changes. The candidate replaces the Furatena pin.
+
+To reproduce the check, use sibling checkouts and switch the Patitas checkout
+to the reviewed revision. From Patitas run
+
+```sh
+uv run --python 3.14t --group dev python scripts/check_stack_exports.py --furatena ../furatena
+```
+
+The script clones the committed Furatena HEAD. It requires network access for
+the public checkouts, locked publisher dependencies and the Python inventory.
+It checks tracked guides, strict site conversion, fresh build fingerprints,
+repeated static manifests and offline bundles. Each Chirp source tree has its
+own build. The job has read-only repository permissions and publishes no
+artifacts. The existing Pages and release jobs retain their own gates.
+
 ## Branch gates and artifacts
 
 Pull requests always run fast, contract, and public-safety checks. Drafts
 skip coverage, export, browser, agent, release, private-image, PDF, and
 Railway controller work. Converting a PR to draft cancels superseded PR
 work through its PR-number concurrency group. The separate preview reporter
-requests removal when the repository's Actions policy permits it to start.
+verifies provider removal when the repository's Actions policy permits it to start.
 
 The fast job validates the candidate and emits the primary lane plan. All
 other primary proof starts after fast succeeds. The planner reads a Git
@@ -125,10 +154,13 @@ eligible PR, exact head commit, latest matching Pages workflow attempt and a
 successful fast job. It waits up to five minutes for queued fast proof.
 Reapply the preview label after fast succeeds if that wait expires. Removal
 and reporting do not reserve a controller or wait on that proof.
-When Railway does not create the pull-request environment, the preview check
-is neutral and the railway job succeeds. Railway creates that environment only
-for a GitHub account in the Railway workspace. Deployment, conformance, and
-production-isolation failures still fail the check.
+Missing environments fail the preview check for this repository's owner and
+manual configuration requests. For other authors, a missing environment
+remains neutral because Railway requires workspace eligibility. Deployment,
+conformance, and production-isolation failures still fail the check.
+On cleanup, the reporter checks the live PR head and waits for Railway to
+confirm absence before reporting removal. A stale event cannot replace the
+current report. See [Railway previews](RAILWAY_PR_PREVIEWS.md).
 The repository's policy governing trusted events still applies.
 
 The fast job's classification step logs one `Furatena CI plan` JSON record for
@@ -255,7 +287,7 @@ requests stop paying for obsolete or premature proof.
 | Event | Cheap lanes (`fast`, `contract`, `public-safety`) | Expensive lanes | Preview / image / PDF |
 | --- | --- | --- | --- |
 | Draft open, sync, or push | Run | Skipped | Skipped |
-| Convert to draft | Run if triggered | Skipped | Image/PDF work is cancelled. The trusted preview reporter requests `removed` when its repository policy permits the trigger. |
+| Convert to draft | Run if triggered | Skipped | Image/PDF work is cancelled. The trusted preview reporter verifies removal when its repository policy permits the trigger. |
 | Ready for review | Run | Same base-to-head diff as sync | The stable gate includes selected PDF and read-only image proof. The trusted preview reporter uses its own checkout and impact decision. |
 | Superseded push on same PR | New run; prior run canceled | Canceled with workflow | Canceled with workflow |
 | Push to `main` | Run | Selected by push impact | Protected image and Pages publication keep their individual prerequisites. |
@@ -427,6 +459,35 @@ can stage a cutover once hosted event and cost evidence meet the issue.
    then remove the new requirement if needed. Revert routing independently
    and retain the full backstop.
 
+## Orphaned workflow runs
+
+[Inspect and clean orphaned Actions runs](https://github.com/lbliii/furatena/actions/workflows/orphan-runs.yml)
+scans queued runs across this repository at 05:43 and 17:43 UTC. Dispatching
+it manually on `main` always performs a read-only scan. The same report is
+available locally with an authenticated GitHub CLI and Python 3.12 or newer.
+
+```console
+python3 scripts/ci_orphan_runs.py
+```
+
+The job summary links to empty runs. A warning appears after six hours without
+activity. Check the affected workflow and trigger a replacement only if the
+work is still needed. Cleanup never retries a deployment or cancels a job.
+
+Only a scheduled scan on `main` can start the separate write job. It rechecks
+up to ten candidates per scan. Both the run and its matching Actions check
+suite must still be queued on the first attempt. The run must be
+[over two weeks old](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run)
+and idle for at least a day. Jobs across all attempts, check runs, artifacts,
+pending deployments or review history each protect the record. A changed run
+is skipped. Missing evidence or a failed API request blocks deletion of that
+record and fails the job. An incomplete queue or a search at GitHub’s
+1,000-result limit stops the scan before cleanup.
+
+The schedule depends on GitHub Actions. If the repository’s scheduled workflows
+were disabled for inactivity, re-enable them and verify a manual scan creates
+a job. A run listed as queued can still have no job for GitHub to cancel.
+
 ## Repository hygiene
 
 `make hygiene` validates Towncrier fragment names and content, requires
@@ -476,3 +537,13 @@ enforces that contract so new browser tests cannot silently bypass tiered runs.
 | Responsive | `browser_responsive` | `make ci-browser-responsive` | Mobile and responsive layout/interaction checks |
 | htmx 4 preview | `browser_htmx4` | `make ci-browser-htmx4-preview` | Browser checks for the exact beta5 and 4.0.2 pins |
 | Full | `browser_full` | `make ci-browser-full` or `make ci-browser` | Complete browser regression set used by main CI |
+
+
+### Theme showcase destinations
+
+The official `make ci-export` run uses `scripts/audit-showcase.sh` to fetch
+the public home, docs and API pages for each featured library over HTTPS.
+Each destination needs to return HTML directly with status 200. The URL
+auditor checks references against these temporary sibling roots. Other
+routes, canonical URLs and asset references still obey the normal base path
+rules. Network failures fail this check. Local export itself stays offline.

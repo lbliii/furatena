@@ -1,9 +1,13 @@
 {% extends "layouts/fura_shell.html" %}
 
-{% block title %}{% if node %}{{ node.title }} · {% end %}{{ site_name }}{% end %}
+{% block lang %}{{ html_lang | default('en') }}{% end %}
+
+{% block title %}{% if error_title is defined %}{{ error_title }} · {% elif node %}{{ node.title }} · {% end %}{{ site_name }}{% end %}
 
 {% block head %}
-{% if canonical_url | default('') %}<link rel="canonical" href="{{ canonical_url }}">{% end %}
+{% if fura_brand() and fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
+{% if pr_preview | default(false) %}<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">{% end %}
+{% include "partials/head_meta.html" %}
 {% for href in docs_stylesheets() %}
 <link rel="stylesheet" href="{{ href }}">
 {% endfor %}
@@ -16,16 +20,20 @@
 <a class="vanilla-skip" href="#vanilla-content">Skip to content</a>
 <header class="vanilla-header">
   <a class="vanilla-brand" href="/">{{ site_name }}</a>
+  {% block header_search %}
+  {% if not (landing | default(false)) and (error_show_search ?? search_enabled ?? true) %}
   <form action="/search" method="get" role="search">
-    <label for="vanilla-search">Search documentation</label>
-    <input id="vanilla-search" name="q" type="search" value="{{ search_query | default('') }}">
+    <input id="vanilla-search" aria-label="Search documentation" placeholder="Search docs" name="q" type="search" value="{{ search_query | default('') }}">
     <button type="submit">Search</button>
   </form>
+  {% end %}
+  {% end %}
 </header>
 <main id="main">
   {% block page_root %}{% end %}
 </main>
 <footer class="vanilla-footer">
   <p>{{ site_name }} · <a href="/llms.txt">Plain-text catalog</a></p>
+  {% if fura_brand() and fura_brand().show_credit %}<p>Powered by Furatena</p>{% end %}
 </footer>
 {% end %}

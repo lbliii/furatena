@@ -1,0 +1,3 @@
+<script nonce="{{ csp_nonce() }}">
+(function(){var T=["system","light","dark","oled"];var t=localStorage.getItem("fura-theme");if(T.indexOf(t)<0){t="system";}var s=localStorage.getItem("fura-style")||"default";var root=document.documentElement;root.setAttribute("data-theme",t);root.setAttribute("data-style",s);root.setAttribute("data-fura-effects-code","{{ fura_effects_code | default('flat') }}");root.setAttribute("data-fura-effects-cards","{{ fura_effects_cards | default('flat') }}");root.setAttribute("data-fura-effects-hero","{{ fura_effects_hero | default('wash') }}");})();
+</script>

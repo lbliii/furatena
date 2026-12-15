@@ -11,3 +11,11 @@ buttons, surfaces, and page headers while keeping the packaged views.
 
 Sites can shadow individual template names through `templates/`, `theme/`, or ordered v1 override
 packs without modifying this package.
+
+## Shared assets
+
+Docs uses the Furatena framework templates `runtime/reader.html` and
+`runtime/shell.html`. Any layout can use them. Furatena ships the scripts and
+component styles in `catalog/browser_assets/`. The Docs compatibility include
+keeps existing script URLs across skin changes. Vanilla adds only CSS.
+Register additional behavior with `FuraDocs.enhance.register`.

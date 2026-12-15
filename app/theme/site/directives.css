@@ -1,0 +1,33 @@
+/* Showcase callout colors. Layout and interactions come from Docs. */
+@layer docs.directives {
+  .chirp-theme-directive-admonition--note,
+  .chirp-theme-directive-admonition--info,
+  .chirp-theme-directive-admonition--important,
+  .chirp-theme-directive-admonition--seealso {
+    border-inline-start-color: var(--color-info, var(--fura-info, var(--fura-accent)));
+    background: color-mix(in srgb, var(--color-info, var(--fura-accent)) 8%, var(--fura-surface));
+  }
+
+  .chirp-theme-directive-admonition--tip,
+  .chirp-theme-directive-admonition--success {
+    border-inline-start-color: var(--color-success, var(--fura-success));
+    background: color-mix(in srgb, var(--color-success, var(--fura-success)) 8%, var(--fura-surface));
+  }
+
+  .chirp-theme-directive-admonition--example {
+    border-inline-start-color: var(--color-border-strong, var(--fura-border));
+    background: var(--color-bg-secondary, var(--fura-surface-subtle));
+  }
+
+  .chirp-theme-directive-admonition--warning,
+  .chirp-theme-directive-admonition--caution {
+    border-inline-start-color: var(--color-warning, var(--fura-warning));
+    background: color-mix(in srgb, var(--color-warning, var(--fura-warning)) 10%, var(--fura-surface));
+  }
+
+  .chirp-theme-directive-admonition--danger,
+  .chirp-theme-directive-admonition--error {
+    border-inline-start-color: var(--color-error, var(--fura-danger));
+    background: color-mix(in srgb, var(--color-error, var(--fura-danger)) 8%, var(--fura-surface));
+  }
+}

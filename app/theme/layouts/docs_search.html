@@ -2,10 +2,14 @@
 {% extends "shell.html" %}
 
 {% block page_root %}
-<div id="page-root" class="chirpui-page-fill" data-fura-surface="{{ chirp_docs_surface | default('catalog') }}">
+<div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('catalog') }}">
 {% block page_root_inner %}
 {% block page_content %}
 <a href="#page-content" class="skip-link">Skip to main content</a>
+{% if fura_reader() %}
+<div class="{{ fura_reader() }}-bar" data-reader-bar>{% include "partials/docs_shell_nav.html" %}</div>
+{% end %}
+{% include "partials/docs_mobile_nav.html" %}
 <div class="chirp-theme-docs-layout chirp-theme-docs-layout--with-toc{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('search') }}">
   {% include "partials/search_catalog_sidebar.html" %}
 
@@ -22,7 +26,7 @@
   {% end %}
 </div>
 
-{% include "partials/docs_mobile_nav.html" %}
+{% include "partials/site_footer.html" %}
 {% end %}
 {% end %}
 </div>

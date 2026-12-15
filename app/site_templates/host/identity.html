@@ -1,0 +1,1 @@
+class="chirp-theme-shell fura-root fura-surface--{{ chirp_docs_surface | default('app') }}{% if chirp_docs_surface | default('app') == 'catalog' %} chirp-theme-shell--rail-only{% endif %}"{% if node is defined and node %} data-fura-slug="{{ node.slug }}"{% endif %}

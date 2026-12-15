@@ -1,0 +1,33 @@
+@plume 1
+title = "Marketing Page"
+
+@data
+[types.Node]
+url = "str"
+title = "str"
+description = "str?"
+
+[node]
+type = "Node"
+input = true
+
+[site_name]
+type = "str"
+input = true
+
+@layout
+{% block app_content %}
+<div class="chirp-theme-page">
+{% call marketing_container() %}
+{% call marketing_stack(gap="xl") %}
+  <article class="chirp-theme-page__article">
+    {{ marketing_page_hero(site_name, node.title, node.description | default("")) }}
+
+    <div class="prose chirp-theme-docs-layout__content">
+      {{ node | doc_body | boost_doc_links }}
+    </div>
+  </article>
+{% end %}
+{% end %}
+</div>
+{% end %}

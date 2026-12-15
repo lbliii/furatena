@@ -1,0 +1,43 @@
+@plume 1
+title = "Doc Nav"
+
+@data
+[types.Page]
+url = "str"
+title = "str"
+section = "str?"
+description = "str?"
+mount = "str?"
+
+[next_page]
+type = "Page?"
+input = true
+
+[prev_page]
+type = "Page?"
+input = true
+
+@layout
+{% def page_link(page, direction, label) %}
+<div class="nav-{{ 'previous' if direction == 'prev' else 'next' }}">
+  <article class="fura-card fura-card--linked fura-resource-card chirp-theme-page-nav-card chirp-theme-page-nav-card--{{ direction }}">
+    <div class="fura-card__top-meta"><span class="fura-font-xs fura-text-muted fura-font-mono">{{ label }}</span></div>
+    <a href="{{ page.url }}" rel="{{ direction }}" class="fura-card__main-link"{{ route_link_attrs(page.url) | html_attrs }}>
+      <header class="fura-card__header">
+        <div class="fura-card__header-content">
+          <span class="fura-card__title">{{ page.title }}</span>
+        </div>
+      </header>
+    </a>
+  </article>
+</div>
+{% end %}
+
+{% if prev_page or next_page %}
+<nav class="page-navigation chirp-theme-docs-nav" aria-label="Previous and next pages">
+  <div class="fura-grid fura-grid--cols-2 fura-grid--gap-md nav-links">
+    {% if prev_page %}{{ page_link(prev_page, "prev", "Previous") }}{% end %}
+    {% if next_page %}{{ page_link(next_page, "next", "Next") }}{% end %}
+  </div>
+</nav>
+{% end %}

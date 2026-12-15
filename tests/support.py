@@ -82,7 +82,7 @@ views:
   home: views/home.html
   default: views/doc.html
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: theme/templates
 mounts: mounts.yaml
@@ -120,3 +120,61 @@ def copy_app_theme(app_root: Path, source_app_root: Path) -> None:
     theme_src = source_app_root / "theme"
     if theme_src.is_dir():
         shutil.copytree(theme_src, app_root / "theme")
+
+
+def write_artwork_pack(root: Path) -> Path:
+    """A content image, a replaceable decoration and built-in art in one pack."""
+    import json
+
+    import yaml
+
+    target = root / "presentation" / "studio"
+    target.mkdir(parents=True)
+    template = target / "templates" / "views" / "home.html"
+    template.parent.mkdir(parents=True)
+    template.write_text("""<html>
+    <head>{% include "partials/head_meta.html" %}</head>
+    <body><main id="page-root">
+    {% if fura_brand() and fura_brand().images.get("studio.cover") %}
+    {% let cover = fura_brand().images["studio.cover"] %}
+    <img src="{{ cover.src }}" alt="{{ cover.alt }}">
+    {% else %}<p>No image</p>{% end %}
+    </main></body></html>""")
+    slot = {
+        "kind": "required",
+        "width": 1200,
+        "height": 600,
+        "purpose": "Cover illustration",
+        "crop": "Keep the subject centered.",
+        "decorative": False,
+        "fallback": "Supply before publishing.",
+    }
+    manifest = target / "presentation-pack.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "id": "studio",
+                "version": "1.0.0",
+                "type": "override",
+                "render_context_api_version": "1",
+                "runtime": "*",
+                "assets": [],
+                "capabilities": ["templates"],
+                "requires_trust": [],
+                "templates": {"home": "templates/views/home.html"},
+                "artwork": {
+                    "cover": slot,
+                    "mark": dict(slot, kind="optional", decorative=True, fallback="Leave empty."),
+                    "poster": dict(
+                        slot, kind="bundled", decorative=True, fallback="Built into the theme."
+                    ),
+                },
+            }
+        )
+    )
+    docs = root / "docs.yaml"
+    config = yaml.safe_load(docs.read_text())
+    config.setdefault("presentation", {})["overrides"] = ["studio"]
+    docs.write_text(yaml.safe_dump(config))
+    return manifest

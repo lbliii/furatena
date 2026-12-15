@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import warnings
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from furatena.catalog.brand import Brand, brand_from_data, read_brand, starter_brand
 from furatena.catalog.catalog_nav import CatalogNavConfig, parse_catalog_nav
+from furatena.catalog.content_profiles import ContentProfile, parse_profiles, starters
+from furatena.catalog.homepage import HomeHero, Sample, parse_options
 from furatena.catalog.i18n import DocsI18nConfig, load_i18n_config
+from furatena.catalog.settings_store import settings_path
 
 _EFFECTS_CODE = frozenset({"flat", "subtle", "glow"})
 _EFFECTS_CARDS = frozenset({"flat", "elevated"})
@@ -71,16 +76,14 @@ class SiteMetricConfig:
 @dataclass(frozen=True, slots=True)
 class SiteHomeVisualConfig:
     aria_label: str = "Product preview"
-    eyebrow: str = "Example interface"
-    title: str = "Docs as data, HTML on demand."
-    description: str = (
-        "Your markdown becomes a live, queryable catalog — pages update instantly, no rebuild loop."
-    )
-    proof_tags: tuple[str, ...] = ("htmx", "catalog", "freeze")
-    feature_title: str = "Author reload"
-    feature_body: str = "Edit markdown and see partial swaps on the open page — no export loop."
-    cta_label: str = "Open get started"
-    cta_href: str = "/docs/get-started/"
+    eyebrow: str = ""
+    title: str = ""
+    description: str = ""
+    proof_tags: tuple[str, ...] = ()
+    feature_title: str = ""
+    feature_body: str = ""
+    cta_label: str = "Browse collections"
+    cta_href: str = "/portal/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,10 +250,10 @@ class SiteHomeConfig:
     aria_label: str = "Overview"
     hero_points: tuple[str, ...] = ()
     cta_primary: SiteCtaConfig = field(
-        default_factory=lambda: SiteCtaConfig(label="Get started", href="/docs/get-started/")
+        default_factory=lambda: SiteCtaConfig(label="Browse documentation", href="/portal/")
     )
     cta_secondary: SiteCtaConfig = field(
-        default_factory=lambda: SiteCtaConfig(label="Reference", href="/docs/reference/")
+        default_factory=lambda: SiteCtaConfig(label="Search", href="/search")
     )
     metrics: tuple[SiteMetricConfig, ...] = ()
     metrics_head: SiteHomeMetricsHeadConfig | None = None
@@ -266,6 +269,10 @@ class SiteHomeConfig:
     brand: SiteHomeBrandConfig | None = None
     stack: SiteHomeStackConfig | None = None
     cta: SiteHomeCtaBandConfig | None = None
+    layout: str | None = "search"
+    hero: HomeHero = field(default_factory=HomeHero)
+    example: tuple[Sample, ...] = ()
+    search: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -313,13 +320,10 @@ class CatalogIdentityConfig:
 class SiteConfig:
     """Product branding and shell copy — variabilizes home and top navigation."""
 
-    name: str = "Furatena"
-    tagline: str = "Live documentation from markdown"
-    description: str = (
-        "Write markdown. Get a fast, searchable doc site that reloads while you work — "
-        "and exports to GitHub Pages when you're ready to ship."
-    )
-    mark: str = "𐂛"
+    name: str = "Documentation"
+    tagline: str = ""
+    description: str = "Documentation"
+    mark: str = "D"
     home: SiteHomeConfig = field(default_factory=SiteHomeConfig)
     navigation: SiteNavigationConfig | None = None
 
@@ -397,6 +401,41 @@ class DocsConfig:
     inventories_path: Path | None = None
     i18n: DocsI18nConfig = field(default_factory=DocsI18nConfig)
     locales_dir: Path | None = None
+    profiles: dict[str, ContentProfile] = field(default_factory=starters)
+    brand_path: Path | None = None
+    standards_path: Path | None = None
+    settings_review: bool = False
+    brand: Brand | None = None
+
+    def with_brand(self, brand: Brand) -> DocsConfig:
+        """Apply a live or frozen kit without retaining defaults from a previous name."""
+        site = self.site
+        if brand.inherit_theme:
+            return replace(self, brand=brand)
+        name = brand.name
+        nav = site.navigation
+        if nav and nav.documentation.overview_title == site.name:
+            nav = replace(nav, documentation=replace(nav.documentation, overview_title=name))
+        home = site.home
+        if home.aria_label == _home_label(site.name):
+            home = replace(home, aria_label=_home_label(name))
+        if home.visual.aria_label == _preview_label(site.name):
+            home = replace(home, visual=replace(home.visual, aria_label=_preview_label(name)))
+        return replace(
+            self,
+            brand=brand,
+            site=replace(
+                site,
+                name=name,
+                mark="" if brand.logo else name[0],
+                description=name if site.description == site.name else site.description,
+                navigation=nav,
+                home=home,
+            ),
+            theme=replace(
+                self.theme, fonts=ThemeFontsConfig(sans=brand.body, display=brand.headings)
+            ),
+        )
 
     @property
     def theme_dir(self) -> Path:
@@ -539,7 +578,7 @@ def _parse_home_ideas(raw: object) -> SiteHomeIdeasConfig | None:
         return None
     return SiteHomeIdeasConfig(
         eyebrow=str(raw.get("eyebrow") or "Catalog graph"),
-        title=str(raw.get("title") or "Why Furatena"),
+        title=str(raw.get("title") or "Highlights"),
         subtitle=str(raw.get("subtitle") or ""),
         features=features,
     )
@@ -831,24 +870,18 @@ def _parse_home_cta_band(
     return SiteHomeCtaBandConfig(title=title, body=body, secondary=secondary)
 
 
+def _home_label(site_name: str) -> str:
+    return f"{site_name} overview"
+
+
+def _preview_label(site_name: str) -> str:
+    return f"Preview of {site_name} documentation"
+
+
 def _parse_home_config(raw: object, *, site_name: str, app_root: Path) -> SiteHomeConfig:
     defaults = SiteHomeConfig(
         hero_points=(),
-        metrics=(
-            SiteMetricConfig(
-                "1", "markdown corpus", "Index pages from content/ mounts at serve time."
-            ),
-            SiteMetricConfig(
-                "0", "export loop", "Author mode reloads the open page via htmx partial swaps."
-            ),
-            SiteMetricConfig(
-                "∞", "graph edges", "Links, nav, search, and agents read the same catalog."
-            ),
-        ),
-        visual=SiteHomeVisualConfig(
-            aria_label=f"Preview of {site_name} documentation surfaces",
-            cta_href="/docs/get-started/",
-        ),
+        visual=SiteHomeVisualConfig(aria_label=_preview_label(site_name)),
     )
     if not isinstance(raw, dict):
         return defaults
@@ -862,8 +895,13 @@ def _parse_home_config(raw: object, *, site_name: str, app_root: Path) -> SiteHo
     metrics = _parse_metrics(metrics_raw) if metrics_raw is not None else defaults.metrics
     visual = _parse_home_visual(merged.get("visual"), defaults=defaults.visual)
     cta_secondary = _parse_cta(merged.get("cta_secondary"), default=defaults.cta_secondary)
+    layout, hero, example, search = parse_options(merged)
     return SiteHomeConfig(
-        aria_label=str(merged.get("aria_label") or f"{site_name} overview"),
+        layout=layout,
+        hero=hero,
+        example=example,
+        search=search,
+        aria_label=str(merged.get("aria_label") or _home_label(site_name)),
         hero_points=hero_points,
         cta_primary=_parse_cta(merged.get("cta_primary"), default=defaults.cta_primary),
         cta_secondary=cta_secondary,
@@ -925,88 +963,25 @@ def _parse_nav_section(raw: object, *, defaults: SiteNavSectionConfig) -> SiteNa
 
 
 def default_site_navigation(site_name: str) -> SiteNavigationConfig:
-    """Default top-bar mega menus for a Furatena docs app."""
+    """Use only built-in routes. A collection may have no /docs/ tree at all."""
     return SiteNavigationConfig(
         documentation=SiteNavSectionConfig(
-            menu_label="Documentation",
-            dropdown_href="/docs/",
-            overview_href="/docs/",
-            overview_kicker="Explore",
-            overview_title="Documentation",
-            overview_blurb=f"Guides and reference for building with {site_name}.",
-            links=(
-                SiteNavLinkConfig(
-                    "/docs/get-started/",
-                    "Get started",
-                    f"Install {site_name} and run your first docs site.",
-                    "book-open",
-                ),
-                SiteNavLinkConfig(
-                    "/docs/concepts/",
-                    "Concepts",
-                    "How pages, navigation, search, and outputs fit together.",
-                    "layers",
-                ),
-                SiteNavLinkConfig(
-                    "/docs/authoring/",
-                    "Authoring",
-                    "Markdown, directives, navigation, and collections.",
-                    "pencil",
-                ),
-                SiteNavLinkConfig(
-                    "/docs/theming/",
-                    "Theming",
-                    "Tokens, skin packs, views, and branding.",
-                    "palette",
-                ),
-                SiteNavLinkConfig(
-                    "/docs/operations/",
-                    "Operations",
-                    "Preview locally, build static pages, check links, and deploy.",
-                    "rocket",
-                ),
-                SiteNavLinkConfig(
-                    "/docs/reference/",
-                    "Reference",
-                    "CLI, config files, and glossary.",
-                    "code",
-                ),
-                SiteNavLinkConfig(
-                    "/docs/about/",
-                    "About",
-                    "Product principles, roadmap, and project direction.",
-                    "info",
-                ),
-            ),
+            menu_label="Browse",
+            dropdown_href="/portal/",
+            overview_href="/portal/",
+            overview_kicker="Collections",
+            overview_title=site_name,
+            overview_blurb="Browse the available documentation.",
+            links=(),
         ),
         develop=SiteNavSectionConfig(
-            menu_label="Develop",
-            dropdown_href="/develop/",
-            overview_href="/develop/",
-            overview_kicker="Build",
-            overview_title="Developer tools",
-            overview_blurb="Structured outputs for search, references, and AI tools.",
-            links=(
-                SiteNavLinkConfig(
-                    "/api/", "Autodoc API", "Python modules indexed from the repo.", "code"
-                ),
-                SiteNavLinkConfig(
-                    "/shared/", "Shared reference", "Cross-mount glossary and formats.", "globe"
-                ),
-                SiteNavLinkConfig(
-                    "/releases/", "Releases", "Version notes and channel history.", "rocket"
-                ),
-                SiteNavLinkConfig(
-                    "/develop/catalog/", "Catalog JSON", "Structured page metadata.", "file-code"
-                ),
-                SiteNavLinkConfig("/develop/llms/", "llms.txt", "AI-ready page index.", "article"),
-                SiteNavLinkConfig(
-                    "/develop/search/", "search.json", "Keyword search index.", "magnifying-glass"
-                ),
-                SiteNavLinkConfig(
-                    "/develop/tools/", "tools.json", "Tool metadata for integrations.", "stack"
-                ),
-            ),
+            menu_label="Search",
+            dropdown_href="/search",
+            overview_href="/search",
+            overview_kicker="Search",
+            overview_title="Find a page",
+            overview_blurb="Search by title, heading or keyword.",
+            links=(),
         ),
     )
 
@@ -1075,16 +1050,10 @@ def _parse_identity_config(raw: dict[str, Any], *, site_raw: object) -> CatalogI
 
 def _parse_site_config(raw: object, *, app_root: Path) -> SiteConfig:
     site_raw = raw if isinstance(raw, dict) else {}
-    name = str(site_raw.get("name") or "Furatena").strip() or "Furatena"
-    tagline = str(site_raw.get("tagline") or "Polished docs from Markdown").strip()
-    description = str(
-        site_raw.get("description")
-        or (
-            "Write locally, preview instantly, and publish a fast, searchable "
-            "documentation site from the same Markdown source."
-        )
-    ).strip()
-    mark = str(site_raw.get("mark") or "𐂛").strip() or "𐂛"
+    name = str(site_raw.get("name") or "").strip() or "Documentation"
+    tagline = str(site_raw.get("tagline") or "").strip()
+    description = str(site_raw.get("description") or name).strip()
+    mark = str(site_raw.get("mark") or "").strip() or name[0].upper()
     home = _parse_home_config(site_raw.get("home"), site_name=name, app_root=app_root)
     nav_raw = site_raw.get("navigation")
     navigation = default_site_navigation(name)
@@ -1103,6 +1072,18 @@ def _parse_site_config(raw: object, *, app_root: Path) -> SiteConfig:
         home=home,
         navigation=navigation,
     )
+
+
+def current_skin(name: str | None, setting: str) -> str | None:
+    """Resolve retired input before discovery, without changing the site's files."""
+    if name == "lagoon":
+        warnings.warn(
+            f"{setting} selects a retired theme. Using Vanilla. Set {setting} to vanilla.",
+            UserWarning,
+            stacklevel=2,
+        )
+        return "vanilla"
+    return name
 
 
 def load_docs_config(path: Path) -> DocsConfig:
@@ -1135,14 +1116,14 @@ def load_docs_config(path: Path) -> DocsConfig:
         theme_raw.get("overrides") if isinstance(theme_raw.get("overrides"), dict) else {}
     )
     use_raw = theme_raw.get("use")
-    use = str(use_raw).strip() if use_raw else None
+    use = current_skin(str(use_raw).strip() if use_raw else None, "theme.use")
     has_local_skin = any(key in theme_raw for key in ("tokens", "styles")) or bool(overrides_raw)
     code = str(effects_raw.get("code") or "flat")
     cards = str(effects_raw.get("cards") or "flat")
     hero = str(effects_raw.get("hero") or "wash")
     theme = ThemeConfig(
         id=str(theme_raw.get("id") or "furatena"),
-        use=use or (None if has_local_skin else "lagoon"),
+        use=use or (None if has_local_skin else "vanilla"),
         tokens=str(theme_raw.get("tokens") or "theme/tokens.css"),
         styles=str(theme_raw.get("styles") or "theme/styles.css"),
         templates=str(theme_raw.get("templates") or "theme/templates"),
@@ -1182,7 +1163,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         presentation_trust_raw = ()
     presentation = PresentationConfig(
         layout=_optional_str(presentation_raw.get("layout")),
-        skin=_optional_str(presentation_raw.get("skin")),
+        skin=current_skin(_optional_str(presentation_raw.get("skin")), "presentation.skin"),
         overrides=tuple(
             value for item in presentation_overrides_raw if (value := str(item).strip())
         ),
@@ -1190,6 +1171,11 @@ def load_docs_config(path: Path) -> DocsConfig:
             value for item in presentation_trust_raw if (value := str(item).strip())
         ),
     )
+
+    # The implicit legacy skin only applies to sites without a presentation.
+    # Keep the delivery metadata in sync with resolve_presentation.
+    if presentation.layout or presentation.skin or presentation.overrides:
+        theme = replace(theme, use=presentation.skin)
 
     mounts_raw = raw.get("mounts")
     mounts_path = _resolve_path(root, str(mounts_raw)) if mounts_raw else root / "mounts.yaml"
@@ -1223,8 +1209,22 @@ def load_docs_config(path: Path) -> DocsConfig:
     identity = _parse_identity_config(raw, site_raw=site_raw)
     delivery = _parse_delivery_config(raw.get("delivery"))
 
-    return DocsConfig(
+    if type(raw.get("settings_review", False)) is not bool:
+        raise ValueError("Set settings_review to true or false in docs.yaml.")
+    brand_path = settings_path(root, raw.get("brand"), "brand")
+    standards_path = settings_path(root, raw.get("standards"), "standards")
+    brand = None
+    if brand_path is not None and (brand_path.exists() or raw.get("brand") is not True):
+        brand = read_brand(brand_path, site=identity.site, team=identity.workspace)
+    elif brand_path is not None and brand_path.with_name("starter.yaml").is_file():
+        seed = starter_brand(brand_path, site.name)
+        brand = brand_from_data(brand_path, seed, site=identity.site, team=identity.workspace)
+    config = DocsConfig(
         root=root,
+        profiles=parse_profiles(raw.get("profiles", {})),
+        settings_review=raw.get("settings_review", False),
+        brand_path=brand_path,
+        standards_path=standards_path,
         shell=str(raw.get("shell") or "shell.html"),
         views=views,
         overrides=overrides,
@@ -1241,3 +1241,4 @@ def load_docs_config(path: Path) -> DocsConfig:
         i18n=i18n,
         locales_dir=locales_dir,
     )
+    return config.with_brand(brand) if brand else config

@@ -178,3 +178,53 @@ class TestIncrementalReindex:
         assert cold_node is not None
         assert cold_node.ast_json == node.ast_json
         assert "docs/hello" in cold._ast_documents
+
+
+def test_configured_edit_matches_clean_parse() -> None:
+    renderer = DocsRenderer()
+    original = "# Title\n\nPlain text.\n\nFollowing.\n"
+    previous, _ = renderer.parse(original)
+    for edit in ("~~old~~", "```python\nprint(1)", "A longer\nparagraph."):
+        source = original.replace("Plain text.", edit)
+        result = renderer.parse_incremental(source, previous, previous_source=original)
+        assert result == renderer.parse(source)
+
+
+def test_refresh_tracks_fence_undo_and_nested_includes(tmp_path: Path) -> None:
+    target = tmp_path / "target.md"
+    parent = tmp_path / "parent.md"
+    outer = tmp_path / "outer.md"
+    outer.write_text("# Outer\n\n:::{include} parent.md\n:::\n")
+    parent.write_text("# Parent\n\n:::{include} target.md\n:::\n")
+    original = "---\ntitle: Target\n---\n# Target\n\n```python\nfirst()\n```\n"
+    target.write_text(original)
+    catalog = DocCatalog(tmp_path, autodoc=False, autodoc_config=None, auto_reload=True)
+    for label in ("other", "first", "other"):
+        target.write_text(original.replace("first", label))
+        assert catalog.refresh_if_stale()
+        fresh = DocCatalog(tmp_path, autodoc=False, autodoc_config=None)
+        for slug in ("target", "parent", "outer"):
+            updated = catalog.get_by_slug(slug)
+            expected = fresh.get_by_slug(slug)
+            assert updated and expected
+            assert label in updated.body_html
+            assert updated.body_html == expected.body_html
+            assert updated.ast_json == expected.ast_json
+            assert updated.content_ir == expected.content_ir
+            assert "page-root" in catalog.invalidation_hints(slug)
+            catalog.clear_invalidation_hints(slug)
+
+
+def test_retargeting_a_link_refreshes_both_backlink_readers(tmp_path: Path) -> None:
+    for name in ("before", "after"):
+        (tmp_path / f"{name}.md").write_text(f"# {name}\n")
+    source = tmp_path / "page.md"
+    source.write_text("[target](/before/)\n")
+    catalog = DocCatalog(tmp_path, autodoc=False, autodoc_config=None, auto_reload=True)
+    source.write_text("[target](/after/)\n")
+    assert catalog.refresh_if_stale()
+    for slug in ("before", "after"):
+        node = catalog.get_by_slug(slug)
+        assert node
+        assert bool(catalog.backlinks_for(node)) == (slug == "after")
+        assert "page-root" in catalog.invalidation_hints(slug)

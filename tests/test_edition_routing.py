@@ -19,6 +19,7 @@ from furatena.catalog.mcp import FuraMCPServer, MCPError
 from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
 from furatena.catalog.route_manifest import route_manifest_entries
 from furatena.catalog.runtime import ServeConfig, ServeMode
+from furatena.catalog.shard_discovery import robots_txt
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
 from furatena.catalog.versions import resolve_channel_target
 from tests.support import copy_app_theme, write_minimal_docs_yaml
@@ -105,7 +106,10 @@ def _docs(
     )
 
 
-def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(tmp_path: Path) -> None:
+def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FURA_BASE_URL", "https://docs.example.org")
     docs = _docs(tmp_path)
     client = TestClient(docs.create_app())
 
@@ -115,6 +119,7 @@ def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(tmp_path: Path)
             historical = await client.get("/v1.0.0/guide/")
             alias = await client.get("/stable/guide/")
             latest_alias = await client.get("/latest/guide/")
+            robots = await client.get("/robots.txt")
             sitemap = await client.get("/v1.0.0/sitemap.xml")
             llms = await client.get("/v1.0.0/llms.txt")
             mount_sitemap = await client.get("/v1.0.0/sitemaps/docs.xml")
@@ -145,6 +150,13 @@ def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(tmp_path: Path)
         assert dict(alias.headers)["location"] == "/v1.0.0/guide/"
         assert latest_alias.status == 301
         assert dict(latest_alias.headers)["location"] == "/guide/"
+        assert robots.status == 200
+        assert robots.content_type.startswith("text/plain")
+        assert robots.text == (
+            "User-agent: *\nAllow: /\n\n"
+            "Sitemap: https://docs.example.org/sitemap.xml\n"
+            "Sitemap: https://docs.example.org/v1.0.0/sitemap.xml\n"
+        )
         assert "/v1.0.0/sitemaps/docs.xml</loc>" in sitemap.text
         assert "[Docs](/v1.0.0/llms/docs.txt)" in llms.text
         assert "/v1.0.0/guide/</loc>" in mount_sitemap.text
@@ -167,6 +179,51 @@ def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(tmp_path: Path)
     assert "/stable/{slug:path}" in paths
 
 
+@pytest.mark.parametrize("status", ["deprecated", "preview", "eol"])
+def test_robots_follows_public_retrieval_lifecycle(
+    tmp_path: Path, status: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FURA_BASE_URL", "https://docs.example.org/project/")
+    docs = _docs(tmp_path, historical_status=status)
+    client = TestClient(docs.create_app())
+
+    async def fetch() -> str:
+        async with client:
+            response = await client.get("/robots.txt")
+            assert response.status == 200
+            return response.text
+
+    expected = "User-agent: *\nAllow: /\n\nSitemap: https://docs.example.org/project/sitemap.xml\n"
+    if status == "deprecated":
+        expected += "Sitemap: https://docs.example.org/project/v1.0.0/sitemap.xml\n"
+    assert asyncio.run(fetch()) == expected
+
+
+def test_robots_uses_only_public_routable_editions_across_mounts() -> None:
+    docs, sdk, private = (SimpleNamespace(id=name) for name in ("docs", "sdk", "private"))
+    releases = {
+        "docs": {"latest": "current", "3": "legacy", "2": "legacy", "1": "deprecated"},
+        "sdk": {"2": "preview", "4": "legacy"},
+    }
+    catalog = SimpleNamespace(
+        mounts=(sdk, private, docs),
+        default_mount=docs,
+        can_access_mount=lambda mount, subject, permission: mount != private,
+        edition_aliases_for=lambda mount_id: {"stable": "3"},
+        discovered_editions_for=lambda mount_id: [
+            SimpleNamespace(id=key, status=value) for key, value in releases[mount_id].items()
+        ],
+        scoped_url=lambda path: "/team" + path,
+    )
+    base = "https://docs.example.org"
+    root = f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n"
+    assert robots_txt(catalog, base_url=base, preview=False) == (
+        root + f"Sitemap: {base}/team/v1/sitemap.xml\nSitemap: {base}/team/v3/sitemap.xml\n"
+    )
+    catalog.default_mount = private
+    assert robots_txt(catalog, base_url=base, preview=False) == root
+
+
 def test_static_export_mirrors_historical_edition_layout(tmp_path: Path) -> None:
     docs = _docs(tmp_path)
     output = tmp_path / "public"
@@ -185,7 +242,14 @@ def test_static_export_mirrors_historical_edition_layout(tmp_path: Path) -> None
     based_output = tmp_path / "based-public"
     export_static_site(
         docs,
-        StaticExportOptions(output_dir=based_output, base_path="/project"),
+        StaticExportOptions(
+            output_dir=based_output, site_url="https://docs.example.org", base_path="/project"
+        ),
+    )
+    assert (based_output / "robots.txt").read_text() == (
+        "User-agent: *\nAllow: /\n\n"
+        "Sitemap: https://docs.example.org/project/sitemap.xml\n"
+        "Sitemap: https://docs.example.org/project/v1.0.0/sitemap.xml\n"
     )
     latest = (based_output / "guide" / "index.html").read_text(encoding="utf-8")
     based_historical = (based_output / "v1.0.0" / "guide" / "index.html").read_text(

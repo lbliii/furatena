@@ -1,0 +1,42 @@
+@plume 1
+title = "Recorded local retrieval comparison"
+
+@data
+
+@layout
+<section class="proof wrap" id="report" aria-label="Sample retrieval report">
+<div class="frame retrieval" id="example">
+<div class="framebar retrieval-head"><span>{{ gilt_icon("agents") }}<strong>Agent readiness</strong></span><span class="crumb">/</span><span class="crumb">Furatena docs</span><div class="runs" role="group" aria-label="Recorded run"><input type="radio" name="run" id="baseline" checked><label for="baseline">Baseline</label><input type="radio" name="run" id="recheck"><label for="recheck">Recheck</label></div></div>
+<div class="report" >
+<div class="qlist"><span class="micro">Test questions</span>
+<input type="radio" name="question" id="setup" checked><label for="setup">{{ gilt_icon("check") }} Install Furatena {{ gilt_icon("arrow") }}</label>
+<input type="radio" name="question" id="history"><label for="history"><span class="before">{{ gilt_icon("alert") }}</span><span class="after">{{ gilt_icon("check") }}</span> Find release notes {{ gilt_icon("arrow") }}</label>
+<input type="radio" name="question" id="unsupported"><label for="unsupported"><span class="before">{{ gilt_icon("alert") }}</span><span class="after">{{ gilt_icon("check") }}</span> Unsupported feature {{ gilt_icon("arrow") }}</label>
+</div>
+<div class="qa" aria-live="polite">
+<section class="result-setup">
+<div class="result"><span class="ok">{{ gilt_icon("check") }} Source found</span><small>Local MCP · latest</small></div>
+<h3>Where are the Furatena installation and environment setup steps?</h3>
+<p><span class="before">The installation guide ranked second.</span><span class="after">The installation guide now ranks first.</span> Its verification section includes the commands a developer can run.</p>
+<div class="code"><code>uv run fura --help
+uv run fura theme list</code><button aria-label="Copy verification commands">{{ gilt_icon("copy") }}</button></div>
+<a class="source" href="/docs/get-started/installation/">Installation / Verify the install {{ gilt_icon("arrow") }}</a>
+</section>
+<section class="result-history">
+<div class="result"><span class="warning before">{{ gilt_icon("alert") }} Source missed</span><span class="ok after">{{ gilt_icon("check") }} Source found</span><small>Local MCP · latest</small></div>
+<h3>Where is the Furatena release history?</h3>
+<p><span class="before">The first three hits were API pages. The release index existed, but search skipped guides outside the docs directory.</span><span class="after">With explicitly marked guides included in search, the release index ranks first. The question and the source material stayed the same.</span></p>
+<div class="code"><code>Expected     /releases/
+First hit    <span class="before">/api/furatena/catalog/operation_lease/</span><span class="after">/releases/</span></code></div>
+<a class="source" href="/releases/">Open the expected page {{ gilt_icon("go") }}</a>
+</section>
+<section class="result-unsupported">
+<div class="result"><span class="warning before">{{ gilt_icon("alert") }} Unexpected results</span><span class="ok after">{{ gilt_icon("check") }} No match, as expected</span><small>Local MCP · latest</small></div>
+<h3>How do I configure the built-in Furatena hosted control-plane billing console?</h3>
+<p>The question asks about a feature that doesn’t exist. <span class="before">Related words returned unrelated pages. An agent needs to say it lacks evidence.</span><span class="after">The revised search discarded weak matches. A model still needs to recognize that it lacks evidence.</span></p>
+<div class="code"><code>Expected     No matches
+<span class="before">First hit    /docs/</span><span class="after">Returned     No matches</span></code></div>
+<a class="source" href="/agents/">How the check works {{ gilt_icon("arrow") }}</a>
+</section>
+</div></div>
+</div><p class="caption">Compare recorded local searches before and after a search fix. These checks measure retrieval. They don’t grade a model’s answer. <a href="/proof/">Inspect the evidence →</a></p></section>

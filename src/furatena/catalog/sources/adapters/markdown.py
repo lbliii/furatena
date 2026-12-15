@@ -5,9 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from patitas.errors import DirectiveContractError
+from patitas.nodes import Document
+
 from furatena.catalog.ast_store import document_to_json
-from furatena.catalog.content_ir import content_ir_to_toc, extract_content_ir
-from furatena.catalog.context import RenderContext, reset_render_context, set_render_context
+from furatena.catalog.content_ir import content_ir_to_toc
+from furatena.catalog.context import RenderContext
+from furatena.catalog.exceptions import ContentParseError
 from furatena.catalog.incremental import htmx_swap_hints, invalidation_regions
 from furatena.catalog.models import ContentIR
 from furatena.catalog.render import DocsRenderer
@@ -77,19 +81,22 @@ class PatitasMarkdownAdapter:
             include_stack=stack,
             include_depth=include_depth,
         )
-        token = set_render_context(ctx)
         try:
-            if document is None:
-                markup, content_ir, document = self._renderer.render(
-                    source.body,
-                    ctx,
-                    source_mount=mount,
-                )
-            else:
-                content_ir = extract_content_ir(document)  # type: ignore[arg-type]
-                markup = self._renderer.render_document(document, source=source.body)  # type: ignore[arg-type]
-        finally:
-            reset_render_context(token)
+            markup, content_ir, document = self._renderer.render(
+                source.body,
+                ctx,
+                document=document if isinstance(document, Document) else None,
+                source_mount=mount,
+            )
+        except DirectiveContractError as exc:
+            if exc.directive_name not in {"steps", "tabs", "tab-set", "cards"}:
+                raise
+            message = str(exc).rstrip(".")
+            raise ContentParseError(
+                f"{source.source_path}: {message}. Correct the Markdown and rerun the content check.",
+                path=source.source_path,
+                operation="parse_compact_group",
+            ) from exc
 
         toc = content_ir_to_toc(content_ir) if content_ir else ()
         body_text = derive_body_text(content_ir, document, source=source.body)

@@ -20,6 +20,7 @@ from furatena.cli.contracts import CommandResult, Diagnostic, ExitCode, command_
 def _run_theme_list(args: argparse.Namespace) -> None:
     _ensure_pythonpath()
     from furatena.catalog.docs_core import list_docs_core_ids, load_docs_core
+    from furatena.catalog.homepage import PRESETS
     from furatena.catalog.theme_pack import list_theme_packs, load_theme_pack
 
     docs_core: list[dict[str, str]] = []
@@ -37,11 +38,21 @@ def _run_theme_list(args: argparse.Namespace) -> None:
                 command=command_name(args),
                 ok=True,
                 summary=f"found {len(docs_core)} docs-core theme(s) and {len(skin_packs)} skin pack(s)",
-                data={"docs_core": docs_core, "skin_packs": skin_packs},
+                data={
+                    "docs_core": docs_core,
+                    "skin_packs": skin_packs,
+                    "home_layouts": [
+                        {"name": p.name, "components": list(p.components), "fallback": p.fallback}
+                        for p in PRESETS
+                    ],
+                },
             ),
             json_output=True,
         )
         return
+    print("Homepage presets (site.home.layout):")
+    for preset in PRESETS:
+        print(f"  {preset.name}  {', '.join(preset.components)}")
     print("docs-core (theme.id):")
     for item in docs_core:
         print(f"  {item['id']}\t{item['root']}")
@@ -55,12 +66,36 @@ def _run_theme_list(args: argparse.Namespace) -> None:
 
 def _run_theme_inspect(args: argparse.Namespace) -> None:
     from furatena.catalog.config import load_docs_config
+    from furatena.catalog.homepage import PRESETS
+    from furatena.catalog.presentation_pack import resolve_presentation
     from furatena.catalog.theme_customization import (
         list_theme_customizations,
         resolve_theme_customization,
     )
 
     docs = load_docs_config(_docs_yaml(args))
+    presentation = resolve_presentation(docs)
+    home_view = docs.views.get("home") or dict(presentation.layout.templates).get(
+        "home", "views/home.html"
+    )
+    home_file = resolve_theme_customization(docs, home_view).active
+    # A direct include is inspectable. Indirect and fully custom templates
+    # remain unknown, so never promise that arbitrary packs honor presets.
+    includes_landing = bool(
+        home_file
+        and home_file.path.is_file()
+        and 'include "partials/landing.html"' in home_file.path.read_text(encoding="utf-8")
+    )
+    home = {
+        "preset": docs.site.home.layout,
+        "layout_pack": presentation.layout.id,
+        "skin_pack": presentation.skin.id if presentation.skin else None,
+        "template": home_view,
+        "source": home_file.path if home_file else None,
+        "shared_partial": includes_landing,
+        "presets": [p.name for p in PRESETS] if includes_landing else [],
+        "project_override": bool(home_file and home_file.label == "project"),
+    }
     resolutions = (
         (resolve_theme_customization(docs, args.path),)
         if args.path
@@ -78,6 +113,8 @@ def _run_theme_inspect(args: argparse.Namespace) -> None:
                     "skin": docs.theme.use,
                     "project_overrides": docs.templates_dir,
                     "theme_root": docs.theme_dir,
+                    "home": home,
+                    "artwork": presentation.record.artwork_slots(),
                     "files": [
                         {
                             "logical_path": resolution.logical_path,
@@ -107,6 +144,20 @@ def _run_theme_inspect(args: argparse.Namespace) -> None:
         )
         return
     print("Resolved theme:")
+    for name, slot in presentation.record.artwork_slots().items():
+        alt = "decorative" if slot["decorative"] else "alt text required"
+        print(
+            f"  {name} ({slot['kind']}, {alt}, {slot['width']} x {slot['height']}): {slot['purpose']}"
+        )
+        print(f"    {slot['crop']} Fallback: {slot['fallback']}")
+    print(f"  homepage preset: {home['preset'] or '(existing theme view)'}")
+    print(f"  homepage source: {home['source'] or '(missing)'}")
+    if home["project_override"]:
+        print("  Project home overrides the pack.")
+    if not includes_landing:
+        print(
+            "  No direct include of partials/landing.html found. Check how this view handles presets."
+        )
     print(f"  app root: {docs.root}")
     print(f"  docs-core: {docs.theme.id}")
     print(f"  skin: {docs.theme.use or '(none)'}")

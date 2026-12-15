@@ -5,8 +5,8 @@
 {% let menu_id = "chirp-page-actions-" ~ (node.slug | replace("/", "-") if node.slug else "page") %}
 <div class="chirp-theme-page-actions" data-chirp-page-actions>
   <button class="chirp-theme-page-actions__trigger" type="button"
-          popovertarget="{{ menu_id }}" aria-haspopup="dialog" aria-label="Open page actions">
-    {{ docs_icon('sparkle', 15) }}
+          popovertarget="{{ menu_id }}" aria-haspopup="dialog" aria-label="Open page actions" title="Page actions">
+    {{ docs_icon('more', 19) }}
     <span>Actions</span>
     <span class="chirp-theme-page-actions__chevron" aria-hidden="true">{{ docs_icon('caret-down', 12) }}</span>
   </button>
@@ -61,7 +61,7 @@
     {% end %}
 
     <div class="chirp-theme-page-actions__section">Share with AI</div>
-    {% set share_prompt = "Please help me understand this documentation: " ~ llm_txt_url %}
+    {% let share_prompt = "Please help me understand this documentation: " ~ llm_txt_url %}
     <a href="https://claude.ai/new?q={{ share_prompt | urlencode }}" target="_blank" rel="noopener noreferrer" class="chirp-theme-page-actions__item" data-ai="claude">
       <span>Claude</span>
     </a>

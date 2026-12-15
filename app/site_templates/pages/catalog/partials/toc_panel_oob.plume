@@ -1,0 +1,23 @@
+@plume 1
+title = "Toc Panel Oob"
+
+@data
+[types.Node]
+slug = "str"
+
+[node]
+type = "Node?"
+input = true
+
+@layout
+{% block toc_panel_oob %}
+{% if node is defined and node %}
+<aside id="toc-panel"
+       class="chirp-theme-docs-layout__toc"
+       role="complementary"
+       aria-label="Table of contents"
+       hx-swap-oob="true">
+  {% block host_doc_toc %}{% end %}
+</aside>
+{% end %}
+{% end %}

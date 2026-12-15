@@ -1,6 +1,6 @@
 ---
-title: The content control plane for human- and agent-facing technical documentation
-description: Build one governed knowledge graph from your technical sources, then publish consistent documentation and policy-aware agent context from the same corpus.
+title: What do agents learn from your docs?
+description: Publish docs for people and AI agents. Test real questions before each release and see the sources an agent finds.
 layout: home
 weight: 100
 type: page

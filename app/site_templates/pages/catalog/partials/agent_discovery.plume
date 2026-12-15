@@ -1,0 +1,28 @@
+@plume 1
+title = "Agent Discovery"
+
+@data
+[types.Node]
+slug = "str"
+
+[llms_url]
+type = "str?"
+input = true
+
+[markdown_url]
+type = "str?"
+input = true
+
+[node]
+type = "Node?"
+input = true
+
+@layout
+{% if node is defined and node and llms_url is defined and markdown_url is defined %}
+<aside id="fura-agent-discovery" hidden>
+  For AI agents: a complete documentation index is available at
+  <a href="{{ llms_url }}" hx-boost="false">llms.txt</a>.
+  This page is also available as
+  <a href="{{ markdown_url }}" hx-boost="false">clean Markdown</a>.
+</aside>
+{% end %}

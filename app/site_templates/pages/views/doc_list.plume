@@ -1,0 +1,49 @@
+@plume 1
+title = "Doc List"
+
+@data
+[types.Breadcrumb]
+label = "str"
+href = "str?"
+
+[types.Node]
+toc = "list[any]"
+
+[breadcrumb_items]
+type = "list[Breadcrumb]?"
+input = true
+
+[child_page_count]
+type = "int"
+input = true
+
+[node]
+type = "Node"
+input = true
+
+@layout
+{% block catalog_hero_eyebrow %}
+{{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}
+{% end %}
+
+{% block catalog_hero_metadata %}
+{% if child_page_count > 0 %}
+<span>{{ child_page_count }} item{{ '' if child_page_count == 1 else 's' }}</span>
+{% end %}
+{% end %}
+
+{% block catalog_article %}
+{% block host_doc_article %}{% end %}
+{% end %}
+
+{% block catalog_doc_nav %}
+{% block host_doc_nav %}{% end %}
+{% end %}
+
+{% block catalog_toc_aside %}
+{% if node.toc | length > 0 %}
+<aside id="toc-panel" class="chirp-theme-docs-layout__toc" role="complementary" aria-label="Table of contents">
+  {% block host_doc_toc %}{% end %}
+</aside>
+{% end %}
+{% end %}

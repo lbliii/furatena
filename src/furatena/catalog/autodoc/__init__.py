@@ -4,15 +4,22 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
+from textwrap import dedent
 from typing import Any
 
 import yaml
 
-from furatena.catalog.models import ContentIR, DocNode, TocEntry
-
-_HEADING_RE = re.compile(r"^(#{1,4})\s+(.+?)\s*$", re.MULTILINE)
+from furatena.catalog.autodoc.extractors.python import PythonExtractor
+from furatena.catalog.content_ir import (
+    content_ir_to_toc,
+    extract_content_ir,
+    with_rendered_headings,
+)
+from furatena.catalog.models import ContentIR, DocNode
 
 
 def load_autodoc_config(config_path: Path) -> dict[str, Any]:
@@ -30,28 +37,158 @@ def _slugify(text: str) -> str:
     return slug
 
 
-def _extract_toc(body_md: str) -> tuple[TocEntry, ...]:
-    entries: list[TocEntry] = []
-    for match in _HEADING_RE.finditer(body_md):
-        depth = len(match.group(1))
-        text = match.group(2).strip()
-        entries.append(TocEntry(anchor=_slugify(text), text=text, depth=depth))
-    return tuple(entries)
-
-
 def _markdown_safe_text(text: str) -> str:
     """Escape angle brackets in docstring prose so Patitas does not treat them as HTML."""
     return text.strip().replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _render_markdown(md: str) -> str:
-    """Render autodoc markdown with the same Patitas stack as ``DocsRenderer``."""
-    try:
-        from patitas import Markdown
+_FENCE = re.compile(r" {0,3}(~{3,}|`{3,})(.*)")
+_PROMPT = re.compile(r"^([ \t]*)>>>(?:[ \t]|$)")
 
-        return str(Markdown(plugins=["all"], highlight=True)(md))
+
+def _python_block(source: str) -> str:
+    """Even a transcript printing a fence must stay inside the code block."""
+    longest = max((len(run) for run in re.findall(r"`+", source)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}python\n{source}\n{fence}"
+
+
+def _escape_docstring_prose(markdown: str) -> str:
+    """Let Patitas decide which angle brackets are inside literal code.
+
+    Inline source locations cover the whole paragraph. Mark each angle before
+    parsing so repeated examples, escaped ticks and literal entities stay distinct.
+    The markers also keep prose HTML inert during this pass.
+    """
+    if "<" not in markdown and ">" not in markdown:
+        return markdown
+    if (
+        "`" not in markdown
+        and "\n    " not in markdown
+        and "\t" not in markdown
+        and "~~~" not in markdown
+    ):
+        return markdown.replace("<", "&lt;").replace(">", "&gt;")
+
+    from patitas import CodeSpan, FencedCode, IndentedCode, parse
+    from patitas.visitor import BaseVisitor
+
+    prefix = "\ue000"
+    while prefix in markdown:
+        prefix += "\ue001"
+    marker = re.compile(prefix + r"([0-9]+);")
+    literal: set[int] = set()
+
+    class LiteralAngles(BaseVisitor[None]):
+        def visit_default(self, node: object) -> None:
+            if isinstance(node, (CodeSpan, IndentedCode, FencedCode)):
+                code = node.get_code(marked) if isinstance(node, FencedCode) else node.code
+                literal.update(int(m[1]) for m in marker.finditer(code))
+
+    marked = re.sub(r"[<>]", lambda m: f"{prefix}{m.start()};", markdown)
+    LiteralAngles().visit(parse(marked))
+
+    def escape(match: re.Match[str]) -> str:
+        char = match[0]
+        return char if match.start() in literal else html.escape(char)
+
+    return re.sub(r"[<>]", escape, markdown)
+
+
+def _python_docstring(text: str) -> str:
+    """Protect doctests before escaping prose or looking for Markdown links."""
+    lines = text.split("\n")
+    result: list[str] = []
+    pos = 0
+    while pos < len(lines):
+        line = lines[pos]
+        pos += 1
+        # A matching reStructuredText title underline (e.g. chirp.plugin)
+        # is prose, not an open Markdown fence that spans later members.
+        previous = lines[pos - 2] if pos >= 2 else ""
+        if line.startswith("~~~") and line == "~" * len(previous) and previous.strip():
+            result.append("\\" + line)
+            continue
+        fence = _FENCE.fullmatch(line)
+        if fence and not (fence[1].startswith("`") and "`" in fence[2]):
+            # A prompt inside an authored fence is already literal. A shorter
+            # marker or a marker of the other kind cannot close it.
+            marker = fence[1]
+            result.append(line)
+            while pos < len(lines):
+                body = lines[pos]
+                pos += 1
+                result.append(body)
+                stripped = body.rstrip().lstrip(" ")
+                if (
+                    len(body) - len(body.lstrip(" ")) <= 3
+                    and stripped.startswith(marker)
+                    and not stripped.strip(marker[0])
+                ):
+                    break
+            else:
+                # One unclosed docstring must not absorb the next API member.
+                result.append(marker)
+            continue
+
+        # Protect unfenced snippets such as Example: followed by a typed call.
+        if (
+            line.startswith("    ")
+            and previous.strip().casefold() in {"example:", "examples:"}
+            and not _PROMPT.match(line)
+        ):
+            start = pos - 1
+            while pos < len(lines) and (lines[pos].startswith("    ") or not lines[pos].strip()):
+                pos += 1
+            snippet = dedent("\n".join(lines[start:pos]))
+            if _FENCE.fullmatch(snippet.split("\n", 1)[0]):
+                # Process indented authored fences through the same closing rules.
+                lines[start:pos] = snippet.split("\n")
+                pos = start
+                continue
+            result.extend((_python_block(snippet.rstrip("\n")), ""))
+            continue
+
+        prompt = _PROMPT.match(line)
+        if prompt:
+            start = pos - 1
+            # Expected output can be flush left even after indented prompts.
+            # A blank line ends the transcript in a Python docstring.
+            while pos < len(lines) and lines[pos].strip():
+                if _FENCE.fullmatch(lines[pos]):
+                    break
+                pos += 1
+            transcript = "\n".join(part.removeprefix(prompt[1]) for part in lines[start:pos])
+            result.append(_python_block(transcript))
+            continue
+
+        result.append(line)
+    return _escape_docstring_prose("\n".join(result))
+
+
+def _render_markdown(md: str) -> tuple[str, ContentIR]:
+    """Render API Markdown and derive navigation from the very same document."""
+    from patitas import (
+        HtmlRenderer,
+        Markdown,
+        create_default_registry,
+        create_default_role_registry,
+    )
+
+    directives = create_default_registry()
+    roles = create_default_role_registry()
+    parser = Markdown(plugins=["all"], directive_registry=directives, role_registry=roles)
+    document = parser.parse(md)
+    content_ir = extract_content_ir(document)
+    renderer = HtmlRenderer(
+        source=md, highlight=True, directive_registry=directives, role_registry=roles
+    )
+    try:
+        body = renderer.render(document)
     except Exception:
-        return f"<pre>{html.escape(md)}</pre>"
+        # The escaped fallback contains no headings to navigate to.
+        return f"<pre>{html.escape(md)}</pre>", with_rendered_headings(content_ir, [])
+    return body, with_rendered_headings(content_ir, renderer.get_headings())
 
 
 def _element_to_markdown(element: Any, *, depth: int = 0) -> str:
@@ -62,29 +199,19 @@ def _element_to_markdown(element: Any, *, depth: int = 0) -> str:
     lines.append(f"{heading} `{title}`")
     lines.append("")
     if element.description:
-        lines.append(_markdown_safe_text(element.description))
+        lines.append(_python_docstring(element.description))
         lines.append("")
 
     if element.element_type in {"function", "method"}:
         signature = (element.metadata or {}).get("signature")
         if signature:
-            lines.append("```python")
-            lines.append(signature)
-            lines.append("```")
+            lines.append(_python_block(signature))
             lines.append("")
 
     for child in element.children or ():
         if child.element_type in {"class", "function", "method", "attribute"}:
             lines.append(_element_to_markdown(child, depth=depth + 1))
     return "\n".join(lines)
-
-
-def _parse_autodoc_markdown(body_md: str) -> ContentIR:
-    """Extract content IR from autodoc markdown without rendering directives."""
-    from furatena.catalog.render import DocsRenderer
-
-    _document, content_ir = DocsRenderer().parse(body_md)
-    return content_ir
 
 
 def _plain_text_from_markdown(body_md: str) -> str:
@@ -97,12 +224,15 @@ def _module_doc_node(
     output_prefix: str,
     display_name: str,
     weight: int,
+    config: dict[str, Any],
 ) -> DocNode:
     slug = f"{output_prefix}/{element.qualified_name.replace('.', '/')}".strip("/")
     url = f"/{slug}/"
     body_md = _element_to_markdown(element)
-    body_html = _render_markdown(body_md)
+    body_html, content_ir = _render_markdown(body_md)
     description = (element.description or "").split("\n", 1)[0].strip()
+    if _PROMPT.match(description) or _FENCE.fullmatch(description):
+        description = ""
     return DocNode(
         url=url,
         slug=slug,
@@ -114,15 +244,34 @@ def _module_doc_node(
         tags=frozenset({"autodoc", "api", display_name.lower().replace(" ", "-")}),
         body_md=body_md,
         body_html=body_html,
-        toc=_extract_toc(body_md),
-        source_path=str(element.source_file or ""),
+        toc=content_ir_to_toc(content_ir),
+        source_path=element.source_file.as_posix() if element.source_file else "",
         meta={
             "source": "autodoc",
             "element_type": element.element_type,
             "qualified_name": element.qualified_name,
+            "source_repo": config.get("github_repo"),
+            "source_ref": config.get("github_branch"),
         },
-        content_ir=_parse_autodoc_markdown(body_md),
+        content_ir=content_ir,
     )
+
+
+def autodoc_input_paths(config_path: Path, *, repo_root: Path) -> list[Path]:
+    """Resolve the same local input roots as the Python and OpenAPI extractors."""
+    config = load_autodoc_config(config_path)
+    python = config.get("python") or {}
+    api = config.get("openapi") or {}
+    paths: list[Path] = []
+    if python.get("enabled", True):
+        for name in python.get("source_dirs") or ():
+            if path := _resolve_source_dir(str(name), repo_root=repo_root):
+                paths.append(path)
+    if api.get("enabled"):
+        for spec in api.get("specs") or api.get("sources") or ():
+            if path := _resolve_openapi_spec_path(spec, repo_root=repo_root):
+                paths.append(path)
+    return paths
 
 
 def generate_autodoc_nodes(
@@ -177,20 +326,28 @@ def _resolve_source_dir(source_dir: str, *, repo_root: Path) -> Path | None:
     return source_path if source_path.exists() else None
 
 
-def _python_nodes(
-    python_cfg: dict[str, Any],
-    *,
-    repo_root: Path,
-    config: dict[str, Any],
-    workers: int = 1,
-) -> list[DocNode]:
-    from furatena.catalog.autodoc.extractors.python import PythonExtractor
+def _python_source_root(source: Path, *, root: Path, installed: bool) -> Path:
+    """Choose a stable base without exposing the checkout or installation prefix."""
+    if not installed:
+        if source.is_relative_to(root):
+            return root
+        # A standalone site's application root often sits next to src/.
+        if source.is_relative_to(root.parent / "src"):
+            return root.parent
+    return source.parent
 
-    output_prefix = str(python_cfg.get("output_prefix") or "api").strip("/")
-    display_name = str(config.get("python", {}).get("display_name") or "API Reference")
+
+@dataclass(frozen=True, slots=True)
+class _PythonSource:
+    extractor: PythonExtractor
+    path: Path
+    exclude_root: Path | None
+    base: Path
+    label: str
+
+
+def _python_sources(python_cfg: dict[str, Any], *, repo_root: Path) -> Iterator[_PythonSource]:
     exclude = list(python_cfg.get("exclude") or [])
-
-    elements: list[Any] = []
     root = repo_root.resolve()
     for source_dir in python_cfg.get("source_dirs") or []:
         source_path = _resolve_source_dir(str(source_dir), repo_root=repo_root)
@@ -203,10 +360,49 @@ def _python_nodes(
         # Authored exclusions are relative to the checkout. Installed packages
         # and external source trees get a root independent of their installation path.
         source_path = source_path.resolve()
-        local_source = not str(source_dir).strip().startswith("@") and source_path.is_relative_to(
-            root
-        )
-        elements.extend(extractor.extract(source_path, exclude_root=root if local_source else None))
+        installed = str(source_dir).strip().startswith("@")
+        local_source = not installed and source_path.is_relative_to(root)
+        base = _python_source_root(source_path, root=root, installed=installed)
+        label = str(source_dir).strip() if installed else source_path.relative_to(base).as_posix()
+        yield _PythonSource(extractor, source_path, root if local_source else None, base, label)
+
+
+def autodoc_source_files(config: dict[str, Any], *, repo_root: Path) -> Iterator[tuple[str, Path]]:
+    """Pair stable input names with the files read by the enabled providers."""
+    python_cfg = config.get("python") or {}
+    if python_cfg.get("enabled", True):
+        for source in _python_sources(python_cfg, repo_root=repo_root):
+            for path in source.extractor.source_files(
+                source.path, exclude_root=source.exclude_root
+            ):
+                yield f"python/{path.relative_to(source.base).as_posix()}", path
+    openapi_cfg = config.get("openapi") or {}
+    if openapi_cfg.get("enabled"):
+        specs = openapi_cfg.get("specs") or openapi_cfg.get("sources") or ()
+        for index, raw in enumerate(specs):
+            path = _resolve_openapi_spec_path(raw, repo_root=repo_root)
+            if path is not None:
+                yield f"openapi/{index}", path
+
+
+def _python_nodes(
+    python_cfg: dict[str, Any],
+    *,
+    repo_root: Path,
+    config: dict[str, Any],
+    workers: int = 1,
+) -> list[DocNode]:
+    output_prefix = str(python_cfg.get("output_prefix") or "api").strip("/")
+    display_name = str(config.get("python", {}).get("display_name") or "API Reference")
+    elements: list[Any] = []
+    source_label = ""
+    for source in _python_sources(python_cfg, repo_root=repo_root):
+        if not source_label:
+            source_label = source.label
+        for element in source.extractor.extract(source.path, exclude_root=source.exclude_root):
+            if element.source_file is not None:
+                element.source_file = element.source_file.relative_to(source.base)
+            elements.append(element)
 
     modules = [element for element in elements if element.element_type == "module"]
     nodes: list[DocNode] = []
@@ -216,7 +412,7 @@ def _python_nodes(
         [
             f"# {display_name}",
             "",
-            f"Auto-generated from `{python_cfg.get('source_dirs', [''])[0]}`.",
+            f"Auto-generated from `{source_label}`.",
             "",
             "## Modules",
             "",
@@ -226,6 +422,7 @@ def _python_nodes(
             ],
         ]
     )
+    index_html, index_ir = _render_markdown(index_md)
     nodes.append(
         DocNode(
             url=index_url,
@@ -237,11 +434,16 @@ def _python_nodes(
             section=output_prefix,
             tags=frozenset({"autodoc", "api"}),
             body_md=index_md,
-            body_html=_render_markdown(index_md),
-            toc=_extract_toc(index_md),
+            body_html=index_html,
+            toc=content_ir_to_toc(index_ir),
             source_path="autodoc:python:index",
-            meta={"source": "autodoc", "element_type": "index"},
-            content_ir=_parse_autodoc_markdown(index_md),
+            meta={
+                "source": "autodoc",
+                "element_type": "index",
+                "source_repo": config.get("github_repo"),
+                "source_ref": config.get("github_branch"),
+            },
+            content_ir=index_ir,
         )
     )
 
@@ -255,6 +457,7 @@ def _python_nodes(
                 output_prefix=output_prefix,
                 display_name=display_name,
                 weight=100 + index,
+                config=config,
             )
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -268,6 +471,7 @@ def _python_nodes(
                     output_prefix=output_prefix,
                     display_name=display_name,
                     weight=100 + index,
+                    config=config,
                 )
             )
     return nodes
@@ -331,6 +535,7 @@ def _openapi_nodes(
             ],
         ]
     )
+    index_html, index_ir = _render_markdown(index_md)
     nodes.append(
         DocNode(
             url=f"/{output_prefix}/",
@@ -342,11 +547,11 @@ def _openapi_nodes(
             section=output_prefix.split("/", 1)[0],
             tags=frozenset({"autodoc", "api", "openapi"}),
             body_md=index_md,
-            body_html=_render_markdown(index_md),
-            toc=_extract_toc(index_md),
+            body_html=index_html,
+            toc=content_ir_to_toc(index_ir),
             source_path="autodoc:openapi:index",
             meta={"source": "autodoc", "element_type": "api_index", "source_provider": "openapi"},
-            content_ir=_parse_autodoc_markdown(index_md),
+            content_ir=index_ir,
             body_text=_plain_text_from_markdown(index_md),
         )
     )
@@ -466,6 +671,7 @@ def _openapi_operation_nodes(
                 "api_environments": servers,
                 "implements": f"api:{operation_id}",
             }
+            body_html, content_ir = _render_markdown(body_md)
             nodes.append(
                 DocNode(
                     url=f"/{slug}/",
@@ -477,11 +683,11 @@ def _openapi_operation_nodes(
                     section=spec_prefix.split("/", 1)[0],
                     tags=frozenset({"autodoc", "api", "openapi", *[tag.lower() for tag in tags]}),
                     body_md=body_md,
-                    body_html=_render_markdown(body_md),
-                    toc=_extract_toc(body_md),
+                    body_html=body_html,
+                    toc=content_ir_to_toc(content_ir),
                     source_path=str(spec_path),
                     meta=meta,
-                    content_ir=_parse_autodoc_markdown(body_md),
+                    content_ir=content_ir,
                     content_format="openapi-operation",
                     body_text=_plain_text_from_markdown(body_md),
                 )

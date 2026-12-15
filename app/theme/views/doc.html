@@ -20,3 +20,16 @@
 </aside>
 {% end %}
 {% end %}
+
+{% block catalog_hero_metadata %}
+{% if fura_reader() %}
+<span class="{{ fura_reader() }}-byline" data-reader-byline>
+  {% if author_chrome is defined and author_chrome and author_chrome.visibility %}
+  <span>{{ author_chrome.visibility }}</span>
+  {% elif node.edition %}
+  <span>{{ node.edition }}</span>
+  {% end %}
+  <span data-reader-time></span>
+</span>
+{% end %}
+{% end %}

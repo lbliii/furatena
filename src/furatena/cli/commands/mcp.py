@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -66,6 +67,11 @@ def _run_mcp(args: argparse.Namespace) -> None:
         tenant=args.tenant,
         site=args.site,
         allow_private=allow_private,
+        allow_standards=args.standards,
+        workspace=args.workspace,
+        standards_token=os.environ.get("FURA_MCP_STANDARDS_TOKEN", "")
+        if args.remote and args.standards
+        else "",
         roles=frozenset(AccessRole(role) for role in args.role),
         teams=frozenset(args.team),
         privileged_tokens=privileged_tokens,
@@ -100,6 +106,12 @@ def _run_mcp(args: argparse.Namespace) -> None:
         audit_store=audit_store,
         rate_limit_store=rate_limit_store,
     )
+
+    if args.remote and args.standards and not server.remote_standards_enabled():
+        raise SystemExit(
+            "Remote standards require an author library, explicit actor and reader role or higher, "
+            "matching tenant, workspace and site, and a separate FURA_MCP_STANDARDS_TOKEN."
+        )
 
     if args.describe:
         data = {
@@ -157,6 +169,11 @@ def configure(sub: Any) -> None:
         help="In author mode, expose draft/private nodes through MCP resources and tools",
     )
     mcp.add_argument(
+        "--standards",
+        action="store_true",
+        help="Expose approved local guidance or a credentialed remote read tool without granting private catalog access",
+    )
+    mcp.add_argument(
         "--remote", action="store_true", help="Apply remote MCP auth, audit, and safety policy"
     )
     mcp.add_argument("--actor", default="", help="Actor id recorded in MCP audit events")
@@ -174,6 +191,9 @@ def configure(sub: Any) -> None:
         help="Trusted MCP session team; may be repeated",
     )
     mcp.add_argument("--tenant", default=None, help="Tenant id recorded in MCP audit events")
+    mcp.add_argument(
+        "--workspace", default=None, help="Trusted workspace for remote standards access"
+    )
     mcp.add_argument("--site", default=None, help="Site id recorded in MCP audit events")
     mcp.add_argument(
         "--audit-store",

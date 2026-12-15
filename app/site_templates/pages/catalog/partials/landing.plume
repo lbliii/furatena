@@ -1,0 +1,153 @@
+@plume 1
+title = "Collection homepage"
+
+@data
+[types.Link]
+label = "str"
+href = "str"
+description = "str"
+
+[types.Sample]
+label = "str"
+code = "str"
+
+[types.Landing]
+layout = "str"
+title = "str"
+emphasis = "str"
+description = "str"
+search = "bool"
+links = "list[Link]"
+actions = "list[Link]"
+example = "list[Sample]"
+
+[types.Node]
+body_md = "str?"
+
+[node]
+type = "Node"
+input = true
+
+[landing]
+type = "Landing"
+input = true
+
+[home_body_has_title]
+type = "bool?"
+input = true
+
+@layout
+<style nonce="{{ csp_nonce() }}">
+#page-root.vanilla-page:has(.fura-landing) {display:block;padding-block:0}
+#page-root .vanilla-content:has(.fura-landing) {max-width:none}
+.fura-landing {
+  --ink: var(--fura-text, CanvasText);
+  --accent: color-mix(in srgb, var(--fura-accent, LinkText) 65%, var(--ink));
+  --line: color-mix(in srgb, currentColor 18%, transparent);
+  color: var(--ink);
+  width: min(90%, 68rem);
+  margin-inline: auto;
+  padding-block: clamp(3rem, 8vw, 7rem);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.fura-landing .landing-lead {position:relative;isolation:isolate}
+.fura-landing .landing-title {margin:0;line-height:1.04;letter-spacing:-.05em;font-size:clamp(2.6rem,6.5vw,5.65rem);text-wrap:balance}
+.fura-landing .landing-title em {font:italic 1.04em/1.05 Georgia,serif;color:var(--accent);display:block;letter-spacing:-.04em}
+.fura-landing .landing-summary {max-width:52ch;font-size:clamp(1rem,2vw,1.23rem);line-height:1.6;margin:1.3rem 0}
+.fura-landing :is(a,button,input):focus-visible {outline:3px solid currentColor;outline-offset:4px}
+.fura-landing .landing-actions,.fura-landing .landing-links {display:flex;flex-wrap:wrap;gap:1rem 1.6rem;align-items:center}
+.fura-landing .landing-actions {margin-top:2rem}
+.fura-landing .landing-actions a:first-child,.fura-landing .landing-find button {background:var(--ink);color:var(--fura-bg,Canvas);padding:.76rem 1.25rem;border-radius:2rem;text-decoration:none;font-weight:600}
+.fura-landing .landing-find {margin-block:2rem 1.5rem;display:flex;align-items:center;gap:.35rem;border:1px solid var(--line);box-shadow:0 6px 26px #152b4310;max-width:41rem;padding:.34rem;border-radius:3rem}
+.fura-landing .landing-find input {flex:1;min-width:0;font:inherit;font-size:1.06rem;padding:.66rem 1rem;background:transparent;color:inherit;border:none;box-shadow:none}
+.fura-landing .landing-find button {font:inherit;cursor:pointer;border:none}
+.fura-landing .landing-find:focus-within {outline:2px solid var(--accent);outline-offset:3px}
+.fura-landing .landing-find input:focus {outline:none}
+.fura-landing[data-home-layout="search"] .landing-lead {text-align:center;padding-block:clamp(2rem,10vh,8rem)}
+.fura-landing[data-home-layout="search"] :is(.landing-summary,.landing-find) {margin-inline:auto}
+.fura-landing[data-home-layout="search"] .landing-links {justify-content:center;font-size:.96rem}
+.fura-landing .landing-links {margin:1.5rem 0 0}
+.fura-landing .landing-links a {color:inherit;text-underline-offset:.22em}
+.fura-landing .landing-links a:hover {color:var(--accent)}
+.fura-landing .landing-directory {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:0 2rem;align-items:stretch;margin-block:2.6rem}
+.fura-landing .landing-directory a {border-top:1px solid var(--line);padding:1.4rem 0;display:block;text-decoration:none}
+.fura-landing .landing-directory strong {font-size:1.16rem;color:var(--accent)}
+.fura-landing .landing-directory span {display:block;margin-top:.6rem;line-height:1.55}
+.fura-landing .landing-directory a:hover strong {text-decoration:underline;text-underline-offset:.22em}
+.fura-landing .landing-copy {max-width:48rem;margin:2.5rem auto 0;line-height:1.7}
+.fura-landing .landing-copy pre {overflow:auto}
+.fura-landing .landing-example {min-inline-size:0;margin:2.5rem 0 0;padding:1.3rem;border:1px solid var(--line);border-radius:1rem}
+.fura-landing .landing-example legend {padding:0 .45rem;font-weight:600}
+.fura-landing .landing-example label {display:inline-flex;align-items:center;gap:.4rem;margin:0 1.1rem .7rem 0;cursor:pointer}
+.fura-landing .landing-example input {accent-color:var(--accent)}
+.fura-landing .landing-example pre {margin:0;overflow:auto;padding:1.4rem;border-radius:.7rem;color:#f9f5de;background:#112d2e;line-height:1.6}
+.fura-landing .landing-example pre code {color:inherit;background:transparent;font:500 1rem/1.65 ui-monospace,monospace}
+.fura-landing .landing-art {display:none}
+.fura-landing[data-home-layout="platform"] .landing-directory {grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))}
+.fura-landing[data-home-layout="platform"] .landing-directory strong {font-size:1.5rem}
+@media screen {
+  .landing-example:has(input[value="1"]:checked) pre:last-of-type,
+  .landing-example:has(input[value="2"]:checked) pre:first-of-type {display:none}
+}
+@media (min-width: 55rem) {
+  .fura-landing:is([data-home-layout="product"],[data-home-layout="platform"]) .landing-title {max-width:72%;font-size:clamp(3rem,5.6vw,4.85rem)}
+  .fura-landing .landing-art {display:block;position:absolute;z-index:-1;width:46%;height:100%;inset:0 -3% auto auto;color:var(--accent);pointer-events:none;mask-image:linear-gradient(90deg,transparent,black 35%)}
+  .fura-landing[data-home-layout="platform"] .landing-art {transform:rotate(180deg);mask-image:linear-gradient(270deg,transparent,black 38%)}
+  .fura-landing .landing-lead:has(.landing-art) .landing-find {max-width:55%}
+}
+@media print {.fura-landing .landing-find,.fura-landing .landing-example input {display:none}}
+</style>
+<article class="fura-landing" data-home-layout="{{ landing.layout }}">
+  <div class="landing-lead">
+    {% if landing.layout == "product" or landing.layout == "platform" %}
+    <svg class="landing-art" aria-hidden="true" viewBox="0 0 450 360" fill="none" stroke="currentColor">
+      <circle cx="262" cy="180" r="130" fill="currentColor" fill-opacity=".06" stroke="none"/>
+      {% for step in range(36) %}
+      <ellipse cx="262" cy="180" rx="164" ry="62" transform="rotate({{ step * 5 }} 262 180)" stroke-opacity=".5" stroke-width=".9"/>
+      {% end %}
+      <circle cx="262" cy="180" r="47" stroke-opacity=".5"/>
+      <path d="M262 150Q265 178 292 180Q265 182 262 210Q259 182 232 180Q259 178 262 150Z" fill="currentColor"/>
+    </svg>
+    {% end %}
+    {% if not home_body_has_title %}
+    <h1 class="landing-title">{{ landing.title }}{% if landing.emphasis %} <em>{{ landing.emphasis }}</em>{% end %}</h1>
+    {% end %}
+    {% if landing.description %}<p class="landing-summary">{{ landing.description }}</p>{% end %}
+    {% if landing.actions %}
+    <nav class="landing-actions" aria-label="Get started">
+      {% for link in landing.actions %}<a href="{{ link.href }}">{{ link.label }}</a>{% end %}
+    </nav>
+    {% end %}
+    {% if landing.search %}
+    <form class="landing-find" role="search" method="get" action="/search" hx-boost="false">
+      <input type="search" name="q" aria-label="Search documentation" placeholder="Find a page" required>
+      <button type="submit">Search</button>
+    </form>
+    {% end %}
+    {% if landing.layout == "search" and landing.links %}
+    <nav class="landing-links" aria-label="Quick links">
+      {% for link in landing.links %}<a href="{{ link.href }}">{{ link.label }}</a>{% end %}
+    </nav>
+    {% end %}
+  </div>
+  {% if landing.example %}
+  <fieldset class="landing-example">
+    <legend>Compare examples</legend>
+    {% for sample in landing.example %}
+    <label><input type="radio" name="home-sample" value="{{ loop.index }}"{% if loop.first %} checked{% end %}>{{ sample.label }}</label>
+    {% end %}
+    <div aria-live="polite">
+      {% for sample in landing.example %}<pre aria-label="{{ sample.label }}"><code>{{ sample.code }}</code></pre>{% end %}
+    </div>
+  </fieldset>
+  {% end %}
+  {% if landing.layout != "search" and landing.links %}
+  <nav class="landing-links landing-directory" aria-label="Browse documentation">
+    {% for link in landing.links %}
+    <a href="{{ link.href }}"><strong>{{ link.label }}</strong>{% if link.description %}<span>{{ link.description }}</span>{% end %}</a>
+    {% end %}
+  </nav>
+  {% end %}
+  {% if node.body_md %}<div class="landing-copy prose docs-content">{{ node | doc_body | boost_doc_links }}</div>{% end %}
+</article>

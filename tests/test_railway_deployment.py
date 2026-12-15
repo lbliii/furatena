@@ -28,6 +28,13 @@ def test_railway_service_is_single_replica_with_readiness_probe() -> None:
     assert config["deploy"]["drainingSeconds"] == 15
 
 
+def test_railway_pr_requires_preview_mode_before_the_controller_runs() -> None:
+    config = tomllib.loads((REPO / "railway.toml").read_text(encoding="utf-8"))
+    deploy = config["environments"]["pr"]["deploy"]
+    command = deploy.get("startCommand", config["deploy"]["startCommand"])
+    assert command == "/usr/bin/env FURA_PR_PREVIEW=1 /app/scripts/railway-start.sh"
+
+
 def test_container_installs_and_enforces_free_threaded_python() -> None:
     dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
     start = (REPO / "scripts" / "railway-start.sh").read_text(encoding="utf-8")
@@ -58,6 +65,10 @@ def test_container_installs_and_enforces_free_threaded_python() -> None:
     assert 'exec "$privilege_drop" "$RUNTIME_UID:$RUNTIME_GID"' in start
     assert "os.getuid() == expected != 0" in start
     assert "freeze --full --workers 1" in dockerfile
+    # Frozen kit files are created owner-only during the root build.
+    after_freeze = dockerfile.split("freeze --full --workers 1", 1)[1].split("USER ", 1)[0]
+    assert 'chgrp -R "$FURA_RUNTIME_GID" /app/app/frozen/brand-kit' in after_freeze
+    assert "chmod -R g+rX /app/app/frozen/brand-kit" in after_freeze
     assert "ARG FURA_BUILD_GIT_SHA=$RAILWAY_GIT_COMMIT_SHA" in dockerfile
     assert "FURA_DISTRIBUTION=private-image" in dockerfile
     assert "FURA_SERVER_WORKERS=1" in dockerfile
@@ -201,3 +212,14 @@ def test_railway_runbook_checks_bulk_artifact_integrity() -> None:
         "/llms-full.txt",
     ):
         assert path in verifier
+
+
+def test_team_only_bootstrap_limits_ownership_to_the_private_directory() -> None:
+    start = (REPO / "scripts/railway-start.sh").read_text()
+    branch = start.split('if [ -n "${FURA_TEAM_DB:-}" ]', 1)[1].split("  else\n", 1)[0]
+    assert '[ -z "${FURA_CONTENT_REPOSITORY:-}" ]' in branch
+    assert '[ -L "$team_root" ]' in branch
+    assert '"$team_root/workspaces.sqlite"' in branch
+    assert 'install -d -m 0700 -o "$RUNTIME_UID" -g "$RUNTIME_GID" "$team_root"' in branch
+    assert "chown -R" not in branch
+    assert start.index("install -d -m 0700") < start.index('exec "$privilege_drop"')

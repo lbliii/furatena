@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
+from furatena.catalog.code_blocks import inert_code_blocks
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.export import catalog_graph
 from furatena.catalog.federation_artifacts import validate_inert_presentation_html
+from furatena.catalog.freeze_documents import write_document_scope
 
 if TYPE_CHECKING:
     from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
@@ -249,11 +251,14 @@ def _build_shard(
         source_url=git.source_url if git is not None else None,
     )
     edition_mount = replace(mount, content_root=snapshot.content_root, source=source)
-    shard = registry._build_live_shard(
-        edition_mount,
-        cached_autodoc=None,
-        edition=snapshot.id,
-    )
+    # Omit the renderer's interactive controls at their source. Authored
+    # markup still goes through the same inert presentation validator below.
+    with inert_code_blocks.set(True):
+        shard = registry._build_live_shard(
+            edition_mount,
+            cached_autodoc=None,
+            edition=snapshot.id,
+        )
     view = _EditionCatalogView(registry, shard, snapshot.id)
     graph = _immutable_value(catalog_graph(view, schema_version=dcp_schema_version))
     graph["mount"] = mount.id
@@ -269,6 +274,7 @@ def _build_shard(
             operation="freeze_edition_validate",
         )
     _write_json(target / "catalog.json", graph)
+    write_document_scope(target, shard, {page["node_id"] for page in graph["pages"]})
 
     nodes_by_id = {node.node_id: node for node in shard.nodes}
     for page in graph.get("pages", []):

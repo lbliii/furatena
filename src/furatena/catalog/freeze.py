@@ -17,7 +17,12 @@ from furatena.catalog.assets import (
     write_assets_manifest,
 )
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
-from furatena.catalog.autodoc_cache import autodoc_fingerprint, write_autodoc_fingerprint
+from furatena.catalog.autodoc_cache import (
+    autodoc_fingerprint,
+    read_autodoc_fingerprint,
+    write_autodoc_fingerprint,
+)
+from furatena.catalog.brand import freeze_brand
 from furatena.catalog.catalog_shards import catalog_shard_path
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.config import load_docs_config
@@ -40,6 +45,7 @@ from furatena.catalog.export import (
     surface_json,
     tools_manifest,
 )
+from furatena.catalog.freeze_documents import write_document_scope
 from furatena.catalog.freeze_incremental import (
     mount_content_fingerprint,
     mount_source_statuses,
@@ -181,6 +187,7 @@ def _freeze_shard(registry: CatalogRegistry, mount_id: str, out_dir: Path, *, wo
 
     graph = catalog_graph(shard)
     graph["mount"] = mount_id
+    write_document_scope(mount_dir, shard, {page["node_id"] for page in graph["pages"]})
     (mount_dir / "catalog.json").write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
 
     jobs: list[tuple[Path, Path, str, str, str | None]] = []
@@ -265,7 +272,9 @@ def _freeze_inventories(
     return [path.name for path in root_files if path in payloads], changed
 
 
-def _freeze_assets(out_dir: Path, *, app_root: Path, theme_id: str, skin_pack: str | None) -> None:
+def _freeze_assets(
+    out_dir: Path, *, app_root: Path, theme_id: str, skin_pack: str | None, branded: bool = False
+) -> None:
     packaged = None
     try:
         from furatena.catalog.theme import _packaged_theme_assets
@@ -287,11 +296,13 @@ def _freeze_assets(out_dir: Path, *, app_root: Path, theme_id: str, skin_pack: s
         copy_fonts(fonts_dir, assets_dir / "fonts")
         fonts_prefix = "fonts"
     branding_prefix = None
-    if branding_dir is not None:
+    if branding_dir is not None and not branded:
         copy_tree_files(
             branding_dir,
             assets_dir / "branding",
             names=(
+                "logo.png",
+                "mark.png",
                 "favicon.svg",
                 "favicon.ico",
                 "favicon-16x16.png",
@@ -441,6 +452,11 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
     out_dir = scoped_frozen_dir(base_out_dir, docs_config.identity.to_meta())
     out_dir.mkdir(parents=True, exist_ok=True)
     mounts_path = docs_config.mounts_path or options.app_root / "mounts.yaml"
+    autodoc_fp = (
+        autodoc_fingerprint(options.autodoc_config, repo_root=options.repo_root)
+        if options.autodoc and options.autodoc_config is not None
+        else None
+    )
     index_start = time.perf_counter()
     registry = CatalogRegistry.from_config(
         mounts_path,
@@ -449,11 +465,17 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         rewrites_path=docs_config.rewrites_path,
         inventories_path=docs_config.inventories_path,
         catalog_identity=docs_config.identity.to_meta(),
+        profiles=docs_config.profiles,
+        i18n_config=docs_config.i18n,
         autodoc_config=options.autodoc_config,
         autodoc=options.autodoc,
         workers=worker_count,
         state_root=(options.state_root / "source-sync-state" if options.state_root else None),
     )
+    if errors := registry.compact_group_errors():
+        from furatena.catalog.exceptions import ContentParseError
+
+        raise ContentParseError("\n".join(errors), operation="parse_compact_group")
     if managed_roots is not None:
         for mount in registry.mounts:
             managed_roots.require_site_path(
@@ -468,6 +490,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         managed=False,
     )
     presentation = resolve_presentation(docs_config, roots=presentation_roots)
+    presentation.record.validate_artwork(docs_config.brand)
     validate_packaging_lifecycle(
         registry,
         target="catalog freeze",
@@ -484,14 +507,16 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         platform_root=options.platform_root,
         presentation_digest=presentation.record.content_digest,
     )
+    brand_changed = freeze_brand(out_dir, docs_config.brand)
     stored_renderer = read_renderer_fingerprint(out_dir)
-    renderer_changed = options.full_rebuild or stored_renderer != renderer_fp
+    renderer_changed = options.full_rebuild or brand_changed or stored_renderer != renderer_fp
     mount_status = mount_source_statuses(
         registry,
         out_dir,
         renderer_fingerprint=renderer_fp,
         renderer_changed=renderer_changed,
         full_rebuild=options.full_rebuild,
+        autodoc_changed=read_autodoc_fingerprint(out_dir) != autodoc_fp,
     )
     mounts_to_freeze = [mount.id for mount in registry.mounts if mount_status[mount.id]["dirty"]]
 
@@ -509,7 +534,9 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 total += _freeze_shard(registry, mount.id, out_dir, workers=worker_count)
                 mount_dir = out_dir / "mounts" / mount.id
                 shard = registry._shards[mount.id]
-                fingerprint = mount_content_fingerprint(shard, mount.content_root)
+                fingerprint = mount_content_fingerprint(
+                    shard, mount.content_root, profiles=registry.profiles
+                )
                 write_mount_fingerprint(mount_dir, fingerprint)
                 status["content_fingerprint"] = fingerprint
                 set_mount_freeze_status(status, "frozen")
@@ -755,11 +782,10 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             operation="freeze_mounts",
         )
 
-    if options.autodoc_config is not None:
-        write_autodoc_fingerprint(
-            out_dir,
-            autodoc_fingerprint(options.autodoc_config, repo_root=options.repo_root),
-        )
+    if autodoc_fp is not None:
+        write_autodoc_fingerprint(out_dir, autodoc_fp)
+    else:
+        (out_dir / "autodoc.fingerprint").unlink(missing_ok=True)
     write_renderer_fingerprint(out_dir, renderer_fp)
     if mounts_to_freeze or not (out_dir / "assets").is_dir():
         _freeze_assets(
@@ -767,6 +793,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             app_root=options.app_root,
             theme_id=docs_config.theme.id,
             skin_pack=docs_config.theme.use,
+            branded=docs_config.brand is not None and not docs_config.brand.inherit_theme,
         )
     write_freeze_manifest(
         out_dir,

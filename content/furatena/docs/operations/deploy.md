@@ -17,6 +17,10 @@ before freeze/export so SEO metadata is correct.
 For a first project-site deployment with a complete GitHub Actions workflow and
 recovery steps, follow [[docs/get-started/first-github-pages-deploy|First GitHub Pages deploy]].
 
+For a private review link before publication, follow
+[Live previews for pull requests](/platform/governed-pr-previews/).
+You can keep the released site on Pages.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -36,6 +40,65 @@ export FURA_CHANNEL=latest
 uv run fura freeze --workers 8
 uv run fura export
 ```
+
+## Keep release dates and subscribers
+
+For an existing release feed, add `--release-feed` to `fura export`. This
+writes `rss.xml` at the project root and advertises it in the HTML head. Leave
+the flag off for sites without a feed. For example, save this release as
+`releases/1.2.0.md` in the content directory.
+
+```markdown
+---
+title: Release 1.2.0
+description: Faster builds for large projects
+type: doc
+date: 2026-06-15
+---
+
+Incremental builds now reuse unchanged pages.
+```
+
+A valid calendar `date` becomes `datePublished` in the page's TechArticle
+metadata, even without a feed. Rebuild old frozen catalogs with `--fresh`
+to capture the dates. The feed includes dated public pages under `releases/`
+in the active edition. It uses midnight UTC and orders the newest days first.
+The item link includes the full origin. The item ID is the project-prefixed
+path, such as `/REPOSITORY/releases/1.2.0/`. Keep that path stable for subscribers.
+Changing `date` does not schedule publication or grant access to a draft.
+
+If a staging script already creates RSS or edits JSON-LD, remove those steps
+when adopting the flag. Check the staged feed and a release link before publishing.
+
+## Check navigation during a migration
+
+Run these optional checks on the directory you will actually upload, including
+any standalone HTML added after export. Set `FURA_BASE_PATH` to the project
+path, such as `/REPOSITORY`, or leave it empty at the domain root.
+
+```bash
+uv run python -m furatena.catalog.artifact_audit app/public \
+  --site-url "$FURA_BASE_URL" --base-path "$FURA_BASE_PATH" \
+  --search-coverage --check-boost
+```
+
+`--search-coverage` compares public catalog and search entries by node ID.
+It reports missing pages by section, excluding the homepage. A landing page
+can be absent by design. For a release or tutorial outside `docs/`, set
+`type: doc` on the individual page and rebuild. Check its visibility and
+edition if it is still absent. The report does not change search or fail the build.
+
+The guide shell uses boosted navigation to replace just `#page-root`.
+A standalone HTML page can open directly but appear empty after a click if
+it lacks that element. Use a full browser navigation at that boundary.
+
+```html
+<a href="/REPOSITORY/tags/1.2.0/" hx-boost="false">Version 1.2.0</a>
+```
+
+`--check-boost` fails on boosted links that select `#page-root` from a local
+HTML target without it. It checks the exported markup. Also click through to
+the standalone page and back with JavaScript enabled.
 
 ## URL rewrites
 
@@ -70,7 +133,8 @@ Agents and tooling can consume live or frozen exports:
 | `/channels.json` | Publication channel manifest for live, static, agent, and PDF outputs |
 | `/deployment-profiles.json` | Local, static, cloud, and self-hosted deployment profiles |
 | `/llms.txt` | Page index for LLMs |
-| `/sitemap.xml` | SEO sitemap |
+| `/robots.txt` | Crawler rules and absolute sitemap URLs |
+| `/sitemap.xml` | Sitemap index for the current documentation |
 | `/objects.inv` | Sphinx-compatible inventory |
 
 Set **`FURA_BASE_URL`** so these URLs resolve correctly in exported JSON.
@@ -82,6 +146,25 @@ uses deployment manifest schema v3, the same `furatena.deployment` envelope used
 `target`, `mode`, `artifacts`, `fingerprints`, and `sync` before target-specific
 fields. PDF is advertised as `planned` until PDF artifacts exist, then the PDF
 channel lists the generated files.
+
+## Crawler discovery
+
+Serve `/robots.txt` at the root of the public host. Live sites and static exports
+allow crawlers to follow public links. The first sitemap covers the current docs.
+Versioned sites also list canonical release indexes such as `/v1.0.0/sitemap.xml`
+for legacy and deprecated releases available on the public default mount.
+Redirects such as `/stable/` and `/latest/` do not get duplicate entries.
+A release shared by multiple public mounts is omitted if any marks it as
+preview or end of life.
+
+Omitting a sitemap does not prevent crawling or protect a page. Keep access
+controls in place for restricted documentation. Pull request previews retain
+their authentication and return a disallow-all policy to authorized readers.
+
+For a site hosted under a path such as `/project/`, set `FURA_BASE_URL` to the
+full public URL including that path. Copy the generated `Sitemap` lines into the
+host's root `/robots.txt` if you control it. Crawlers do not use a project's
+nested `robots.txt` to set policy for the host.
 
 ## PDF artifacts
 

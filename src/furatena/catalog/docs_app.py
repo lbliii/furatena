@@ -14,6 +14,7 @@ from threading import RLock
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
     from furatena.cli.authoring import AuthorOperationResult
 
@@ -46,6 +47,7 @@ from furatena.catalog.access import (
     evaluate_author_access,
 )
 from furatena.catalog.application_roots import ApplicationRoots
+from furatena.catalog.assets import AssetRelease
 from furatena.catalog.author_review import AuthorReviewService, author_review_from_environment
 from furatena.catalog.author_store import AuthorMutationStore, FilesystemAuthorMutationStore
 from furatena.catalog.author_truth import (
@@ -58,10 +60,15 @@ from furatena.catalog.author_truth import (
     LifecycleTruthState,
     build_author_truth_surface,
 )
+from furatena.catalog.brand import read_brand
 from furatena.catalog.channel_manifest import channel_manifest
-from furatena.catalog.conditional_response import ConditionalResponseMiddleware
+from furatena.catalog.conditional_response import (
+    AssetResponseMiddleware,
+    ConditionalResponseMiddleware,
+)
 from furatena.catalog.config import DocsConfig, load_docs_config
-from furatena.catalog.csp import GoogleFontsCSPMiddleware
+from furatena.catalog.content_profiles import ContentProfile, studio_guidance
+from furatena.catalog.csp import ShellStylesCSPMiddleware
 from furatena.catalog.deployment_profiles import deployment_profiles_manifest
 from furatena.catalog.dev_banner import configure_pounce_display_defaults
 from furatena.catalog.dev_reload import (
@@ -100,7 +107,7 @@ from furatena.catalog.i18n import (
 )
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.incremental import is_partial_reload
-from furatena.catalog.lifecycle import visibility_state
+from furatena.catalog.lifecycle import is_public_node, visibility_state
 from furatena.catalog.links import boost_internal_links, shell_link_attrs
 from furatena.catalog.observability import OperationalEventEmitter
 from furatena.catalog.preview_grant_runtime import PreviewGrantRuntime
@@ -112,7 +119,7 @@ from furatena.catalog.preview_security import (
     PreviewSecurityMiddleware,
 )
 from furatena.catalog.registry import CatalogRegistry
-from furatena.catalog.render_context import RenderContextService
+from furatena.catalog.render_context import RenderContextService, has_leading_title
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.search_experience import (
@@ -157,9 +164,6 @@ class _CatalogReadSnapshotMiddleware:
         self._catalog.refresh_if_stale()
         with self._catalog.read_snapshot():
             return await next(request)
-
-
-_IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
 
 
 def _accept_quality(accept: str, media_type: str) -> tuple[float, int]:
@@ -255,12 +259,13 @@ def _author_sse_markup(
     node: Any,
     preview_version: str | None,
     include_reload_trigger: bool = True,
+    revision: str = "",
 ) -> Markup:
     slug = html.escape(str(node.slug), quote=True)
     if preview_version is not None:
         return Markup(
             '<div id="fura-author-sse" hidden '
-            f'hx-sse:connect="/docs/_author/events?slug={slug}" '
+            f'data-fura-revision="{revision}" hx-sse:connect="/docs/_author/events?slug={slug}" '
             'data-fura-sse-extension-active="1" '
             'hx-target="this"></div>'
         )
@@ -275,7 +280,7 @@ def _author_sse_markup(
         )
     return Markup(
         '<div id="fura-author-sse" hidden hx-ext="sse" '
-        f'sse-connect="/docs/_author/events?slug={slug}" '
+        f'data-fura-revision="{revision}" sse-connect="/docs/_author/events?slug={slug}" '
         'hx-disinherit="hx-target hx-swap" hx-target="this">'
         '<div hidden sse-swap="author-invalidate" hx-target="this" hx-swap="none"></div>'
         f"{reload_trigger}</div>"
@@ -337,26 +342,6 @@ def _active_form_proof() -> str:
         return get_csrf_token()
     except LookupError:
         return ""
-
-
-def _static_cache_control(url_prefix: str, mode: ServeMode) -> str:
-    """Cache-Control for docs theme static mounts."""
-    if url_prefix.startswith("/docs-assets"):
-        return _IMMUTABLE_CACHE
-    if url_prefix == "/docs-vendor":
-        return _IMMUTABLE_CACHE
-    if url_prefix == "/docs-theme/branding":
-        return _IMMUTABLE_CACHE if mode == ServeMode.PREVIEW else "public, max-age=86400"
-    if url_prefix.startswith("/docs-theme/js"):
-        return "public, max-age=86400"
-    if url_prefix in (
-        "/docs-theme/local",
-        "/docs-theme/tokens",
-        "/docs-theme/fonts",
-        "/docs-theme/generated",
-    ):
-        return _IMMUTABLE_CACHE if mode == ServeMode.PREVIEW else "public, max-age=300"
-    return "public, max-age=3600"
 
 
 _AUTHOR_REVIEW_UNSET = object()
@@ -429,7 +414,9 @@ class DocsApp:
         )
         self.author_store = author_store or FilesystemAuthorMutationStore()
         if studio_review is _AUTHOR_REVIEW_UNSET:
-            self.author_review: AuthorReviewService | None = author_review_from_environment()
+            self.author_review: AuthorReviewService | None = (
+                author_review_from_environment() if self._is_author_mode() else None
+            )
         elif studio_review is None or isinstance(studio_review, AuthorReviewService):
             self.author_review = studio_review
         else:
@@ -440,12 +427,22 @@ class DocsApp:
         self.retrieval_feedback = retrieval_feedback or RetrievalFeedbackCollector.disabled()
         self.observability = observability or OperationalEventEmitter.from_environment()
         frozen = self.serve.frozen_dir or frozen_dir
+        if frozen is not None and self.serve.mode != ServeMode.AUTHOR:
+            identity = config.identity
+            snapshot = scoped_frozen_dir(frozen, identity.to_meta()) / "brand-kit" / "brand.yaml"
+            if snapshot.is_file():
+                brand = read_brand(snapshot, site=identity.site, team=identity.workspace)
+                config = self.config = config.with_brand(brand)
         self.theme = DocsTheme.from_docs_config(
             config,
             frozen_dir=frozen if self.serve.mode != ServeMode.AUTHOR else None,
             platform_root=self.roots.platform,
             state_root=self.roots.state / "theme",
         )
+        if self.serve.mode != ServeMode.AUTHOR:
+            self.theme.presentation.validate_artwork(config.brand)
+        self._asset_lock = RLock()
+        self.asset_release = self._build_asset_release()
         self.views = ViewRegistry(
             config,
             presentation_views=dict(self.theme.view_templates),
@@ -468,6 +465,7 @@ class DocsApp:
             catalog_nav=config.catalog,
             site_mark=config.site.mark,
             catalog_identity=config.identity.to_meta(),
+            profiles=config.profiles,
             state_root=self.roots.state / "source-sync-state",
             remote_shards=remote_shards,
         )
@@ -517,6 +515,21 @@ class DocsApp:
         runtime = getattr(app, "_runtime_state", None)
         return getattr(runtime, "kida_env", None)
 
+    def _build_asset_release(self) -> AssetRelease:
+        return AssetRelease(
+            self.theme,
+            self.htmx_preview_version or HTMX2_VERSION,
+            self.config.framework_templates_dir,
+            watch=self.serve.auto_reload,
+        )
+
+    def _current_assets(self, path: str) -> AssetRelease:
+        if self.serve.auto_reload and self.asset_release.changed(path):
+            with self._asset_lock:
+                if self.asset_release.changed(path):
+                    self.asset_release = self._build_asset_release()
+        return self.asset_release
+
     def _build_app(self) -> App:
         component_dirs = tuple(
             str(path) for path in (*self.theme.template_roots, self.config.framework_templates_dir)
@@ -535,15 +548,24 @@ class DocsApp:
         i18n = self.config.i18n
         locales_dir = self.config.locales_dir or self.config.root / "locales"
         environment = _runtime_environment()
+        # An empty script block otherwise triggers Chirp's managed CDN bundle.
+        enhanced = self.theme.presentation.layout.id != "vanilla"
         app_config = AppConfig(
             template_dir=self.config.templates_dir,
             component_dirs=component_dirs,
             debug=not preview,
             skip_contract_checks=skip_checks,
-            htmx=True,
+            htmx=enhanced,
+            safe_target=enhanced,
+            sse_lifecycle=enhanced,
             csp_nonce_enabled=True,
             htmx_version=self.htmx_preview_version or "2.0.10",
             reload_dirs=browser_reload_dirs(self.theme),
+            # Markdown changes are delivered by the catalog's per-page stream.
+            # A second browser reload loses focus and in-progress author drafts.
+            reload_include=(".html", ".css")
+            if self.serve.auto_reload
+            else (".html", ".css", ".md"),
             i18n_enabled=i18n.enabled,
             i18n_supported_locales=supported_app_locales(i18n),
             i18n_default_locale=i18n.default_language,
@@ -554,23 +576,8 @@ class DocsApp:
             workers=_server_workers(),
         )
         app = App(app_config)
-        if self.theme.legacy_chirp_ui:
-            from chirp.ext.chirp_ui import use_chirp_ui
-
-            # The shell no longer ships a chirp-ui Alpine factory, so an unscoped
-            # probe walks every GET route, including author streams. Pin one
-            # local HTML page instead. Federated sites keep /search so startup
-            # does not open a remote catalog.
-            local_author = self._is_author_mode() and not self.catalog._remote_mount_ids()
-            use_chirp_ui(app, alpine_probe_path="/portal/" if local_author else "/search")
-            if local_author:
-                # The portal probe does not render an author page. Prime validation
-                # once during contract checks, before the first author request.
-                def prime_author_validation(_snapshot: Any, _result: Any) -> None:
-                    self.validation.snapshot()
-
-                app.register_contract_check(prime_author_validation)
-        app.template_global("fura_legacy_chirp_ui")(lambda: self.theme.legacy_chirp_ui)
+        app.add_middleware(AssetResponseMiddleware(self._current_assets), priority=-1)
+        app.template_global("fura_asset_release")(lambda: self.asset_release.identity)
         if self.preview_environment is not None:
             preview_security = (
                 PreviewGrantSecurityMiddleware(self.preview_grant_runtime)
@@ -611,8 +618,23 @@ class DocsApp:
             for asset in mount.directory.iterdir()
             if asset.is_file()
         )
-        app.template_global("docs_branding_files")(lambda: branding_files)
-        app.template_global("fura_presentation")(self.theme.presentation.to_dict)
+        app.template_global("docs_branding_files")(
+            lambda: (
+                () if self.config.brand and not self.config.brand.inherit_theme else branding_files
+            )
+        )
+        app.template_global("fura_brand")(lambda: self.config.brand)
+        app.template_global("fura_settings")(
+            lambda: (
+                self._is_author_mode()
+                and bool(self.config.brand_path or self.config.standards_path)
+            )
+        )
+        presentation = self.theme.presentation
+        app.template_global("fura_presentation")(presentation.to_dict)
+        # Reader features belong to the layout, independent of brand and skin.
+        reader = "docs" if presentation.layout.id == "docs" else ""
+        app.template_global("fura_reader")(lambda: reader)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
         app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)
         app.template_global("fura_htmx_assets")(
@@ -623,6 +645,7 @@ class DocsApp:
                 node,
                 self.htmx_preview_version,
                 include_reload_trigger,
+                self.catalog._author_update(node.slug)[0],
             )
         )
         app.template_global("fura_effects_code")(lambda: self.config.theme.effects.code)
@@ -647,18 +670,22 @@ class DocsApp:
         app.template_filter("highlight_search")(highlight_search_terms)
         app.template_global("route_link_attrs")(self._shell_route_link_attrs)
 
-        for assets in self.theme.static_mounts:
+        for assets in reversed(self.theme.static_mounts):  # Match AssetRelease: last mount wins.
             app.add_middleware(
                 StaticFiles(
                     directory=str(assets.directory),
                     prefix=assets.url_prefix,
-                    cache_control=_static_cache_control(assets.url_prefix, self.serve.mode),
+                    cache_control="public, no-cache",
                 )
             )
-        app.add_middleware(GoogleFontsCSPMiddleware())
+        app.add_middleware(ShellStylesCSPMiddleware())
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
         app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)
+        if self._is_author_mode() and not self.catalog._remote_mount_ids():
+            # Warm local diagnostics during contract checks, once Kida is ready.
+            # A federated catalog must stay descriptor-only during startup.
+            app.register_contract_check(lambda _snapshot, _result: self.validation.snapshot())
         self._register_routes(app)
         # Chirp 0.11 releases its condition lock while the freeze owner runs
         # contract probes. Keep those requests descriptor-only until freeze
@@ -700,6 +727,14 @@ class DocsApp:
         """Return a frozen public sidecar outside mutable author mode."""
         if self.serve.mode == ServeMode.AUTHOR:
             return None
+        # A frozen catalog may be exported at a different origin or mount. Let
+        # routes with absolute URLs project the new location from the catalog.
+        if os.environ.get("FURA_STATIC") == "1" and (
+            relative_path
+            in {"sitemap.xml", "search.json", "tools.json", "catalog/api-operations.json"}
+            or relative_path.startswith("sitemaps/")
+        ):
+            return None
         return self.frozen_artifacts.response(relative_path, content_type=content_type)
 
     def _request_language(self, request: Request | None, *, node=None) -> str:
@@ -725,8 +760,13 @@ class DocsApp:
             locale_match=locale_match,
         )
 
-    @staticmethod
-    def _node_markdown(node) -> str:
+    def _node_markdown(self, node) -> str:
+        from furatena.catalog.directives.child_cards import portable_child_cards
+
+        body = portable_child_cards(node, self.catalog).strip()
+        if has_leading_title(node):
+            body = body.partition("\n")[2].lstrip("\r\n")
+
         return "\n".join(
             part
             for part in (
@@ -740,19 +780,17 @@ class DocsApp:
                     "page's `.md` URL."
                 ),
                 "",
-                node.body_md.strip(),
+                body,
             )
             if part is not None
         )
 
-    @classmethod
-    def _plaintext_node_response(cls, node) -> Response:
-        body = cls._node_markdown(node)
+    def _plaintext_node_response(self, node) -> Response:
+        body = self._node_markdown(node)
         return Response(body, content_type="text/plain; charset=utf-8")
 
-    @classmethod
-    def _markdown_node_response(cls, node) -> Response:
-        body = cls._node_markdown(node)
+    def _markdown_node_response(self, node) -> Response:
+        body = self._node_markdown(node)
         return Response(body, content_type="text/markdown; charset=utf-8")
 
     def _render_negotiated_node(
@@ -825,12 +863,9 @@ class DocsApp:
                 raise NotFound("Page not found.")
             return self._markdown_node_response(match.node)
         match = self._resolve_page_from_path(path, requested_lang=requested_lang)
-        subject = (
-            self._browser_author_subject() if self._is_author_mode() else AccessSubject.anonymous()
-        )
         if not self.catalog.can_access_node(
             match.node,
-            subject,
+            self._browser_page_subject(),
             permission=AccessPermission.READ,
         ):
             raise NotFound("Page not found.")
@@ -1016,6 +1051,7 @@ class DocsApp:
         )
 
     def _edition_semantic_search(self, request: Request, segment: str) -> Response:
+        from furatena.catalog.route_registrars import _request_scope
         from furatena.catalog.semantic import semantic_search_json
 
         _mount, route = self._edition_route_for_request(request, segment)
@@ -1025,6 +1061,9 @@ class DocsApp:
         if mismatch is not None:
             return mismatch
         query = (request.query.get("q") or "").strip()
+        scoped = _request_scope(self, request, query, edition=route.edition, semantic=True)
+        if isinstance(scoped, Response):
+            return scoped
         if not query:
             payload = {"schema_version": 1, "query": "", "count": 0, "results": []}
         else:
@@ -1181,6 +1220,11 @@ class DocsApp:
 
     def _is_author_mode(self) -> bool:
         return self.serve.mode == ServeMode.AUTHOR
+
+    def _browser_page_subject(self) -> AccessSubject:
+        return (
+            self._browser_author_subject() if self._is_author_mode() else AccessSubject.anonymous()
+        )
 
     def _browser_author_subject(self) -> AccessSubject:
         """Resolve the server-owned subject from the signed browser session."""
@@ -1582,6 +1626,8 @@ class DocsApp:
         saved: bool = False,
         review_receipt: Any | None = None,
     ) -> dict[str, Any]:
+        fresh = node is None and source_text is None
+        selected = self.config.profiles.get(request.query.get("profile") or "") if fresh else None
         if node is not None:
             ctx = self._page_context(node, request=request)
             read_result, current_source = author_read_source(
@@ -1605,7 +1651,9 @@ class DocsApp:
             slug = (create_slug or (request.query.get("slug") or "")).strip().strip("/")
             page_title = title or _title_from_slug(slug)
             source_text = (
-                source_text if source_text is not None else _compose_draft_source(slug, page_title)
+                source_text
+                if source_text is not None
+                else _compose_draft_source(slug, page_title, profile=selected)
             )
             ctx = {
                 **self._site_context(),
@@ -1629,6 +1677,14 @@ class DocsApp:
         if result is not None:
             data = result.to_dict() if hasattr(result, "to_dict") else result
             diagnostics = list(data.get("diagnostics") or []) if isinstance(data, dict) else []
+        public_review_path = self.author_review.public_path if self.author_review else ""
+        review_available = self.author_review is not None and mode == "edit"
+        if public_review_path:
+            review_available = bool(
+                review_available
+                and source_path
+                and Path(source_path).resolve() == self.repo_root.resolve() / public_review_path
+            )
         review_payload = review_receipt.to_dict() if review_receipt is not None else None
         if isinstance(review_payload, dict):
             review_payload = dict(review_payload)
@@ -1645,10 +1701,13 @@ class DocsApp:
                 "catalog_subtitle": page_title,
                 "author_studio": {
                     "mode": mode,
+                    "profile_choices": tuple(self.config.profiles) if fresh else (),
+                    "guidance": studio_guidance(self.config.profiles, source_text or ""),
                     "slug": slug,
                     "title": page_title,
                     "source_text": source_text or "",
                     "source_revision": read_result.source_revision if node is not None else None,
+                    "preview_revision": self.catalog._author_update(slug)[0] if node else "",
                     "source_path": source_path,
                     "source_regions": _source_heading_regions(source_text or ""),
                     "has_ast": bool(getattr(node, "ast_json", None)) if node is not None else False,
@@ -1659,8 +1718,21 @@ class DocsApp:
                     "visibility": visibility,
                     "save_url": "/docs/_author/studio/save",
                     "review": {
-                        "available": self.author_review is not None and mode == "edit",
+                        "available": review_available,
+                        "public_source": bool(public_review_path),
+                        "missing_navigation": bool(
+                            review_available
+                            and self.author_review
+                            and self.author_review.supports_status
+                            and not self.config.catalog.append_unlisted
+                            and node is not None
+                            and is_public_node(node)
+                            and not _navigation_includes(self.catalog.nav_tree(), node.url)
+                        ),
                         "submit_url": "/docs/_author/studio/review",
+                        "supports_status": bool(
+                            self.author_review and self.author_review.supports_status
+                        ),
                         "repository": (
                             self.author_review.target.repository
                             if self.author_review is not None
@@ -1773,6 +1845,7 @@ class DocsApp:
         global_search: bool = False,
         limit: int = 24,
         partial: bool = False,
+        scoped: ScopedResult | None = None,
     ) -> dict[str, Any]:
         section_value = section or ""
         mount_value = mount or ""
@@ -1783,6 +1856,7 @@ class DocsApp:
             self.catalog,
             self.embedding_index,
             query=query,
+            scoped=scoped,
             section=section_value,
             mount=mount_value,
             tag=tag_value,
@@ -1808,9 +1882,11 @@ class DocsApp:
                     "edition": channel_value,
                     "lang": page_lang,
                     "global": global_search,
+                    **({"scope": scoped.scope} if scoped else {}),
                 },
             )
         layout = {
+            "empty_page": self.render_context.system_page("empty"),
             "catalog_surface": "search",
             "catalog_with_toc": True,
             "catalog_layout_extra": "chirp-theme-search-layout",
@@ -1828,15 +1904,16 @@ class DocsApp:
                 **channel_context(self.catalog.channels, self.catalog.active_channel),
                 **self._locale_template_context(request=request),
             }
+        shell = self._shell_context(query=query, request=request)
+        if self.theme.presentation.layout.id != "vanilla":
+            shell["nav_items"] = self.catalog._local_docs_section_nav(
+                active_url="/search", lang=page_lang
+            )
         return {
-            **self._shell_context(query=query, request=request),
+            **shell,
             **workspace,
             **layout,
             "catalog_rail_items": self.catalog._local_catalog_rail_items(
-                active_url="/search",
-                lang=page_lang,
-            ),
-            "nav_items": self.catalog._local_docs_section_nav(
                 active_url="/search",
                 lang=page_lang,
             ),
@@ -1862,14 +1939,35 @@ class DocsApp:
     def _is_author_reload(self, request: Request) -> bool:
         return self.serve.auto_reload and bool(request.headers.get("HX-Docs-Author-Reload"))
 
-    def _author_invalidation_payload(self, slug: str | None = None) -> dict[str, Any]:
-        """Current author-mode invalidation payload shared by polling and SSE."""
+    def _author_invalidation_payload(
+        self, slug: str | None = None, *, replay_for: AccessSubject | None = None
+    ) -> dict[str, Any]:
+        """Recheck the latest catalog snapshot on every poll and long-lived SSE event."""
         self._ensure_catalog()
-        # A long-lived SSE request needs the current snapshot for each event.
         with self.catalog.read_snapshot(latest=True):
-            return self._read_author_invalidation(slug.strip("/") if slug else "")
+            normalized = slug.strip("/") if slug else ""
+            if normalized and replay_for is not None:
+                node = self.catalog.get_by_slug(normalized)
+                if node is None or not self.catalog.can_access_node(node, replay_for):
+                    # Revisit the page without distinguishing withdrawal from absence.
+                    return {
+                        "event": _AUTHOR_SSE_EVENT,
+                        "generation": "unavailable",
+                        "stale": [],
+                        "current": {
+                            "slug": normalized,
+                            "dirty": True,
+                            "reload": True,
+                            "hints": [],
+                            "target_hints": [],
+                            "dirty_paths": [],
+                        },
+                    }
+                if self.serve.mode == ServeMode.AUTHOR:
+                    self.catalog._prioritize_preview(node)
+            return self._read_author_invalidation(normalized, replay=replay_for is not None)
 
-    def _read_author_invalidation(self, normalized: str) -> dict[str, Any]:
+    def _read_author_invalidation(self, normalized: str, *, replay: bool = False) -> dict[str, Any]:
         entries = self.catalog.author_stale_entries(normalized or None)
         stale: list[dict[str, Any]] = []
         for entry in entries:
@@ -1886,8 +1984,12 @@ class DocsApp:
             )
 
         current = None
+        revision = ""
         if normalized:
+            revision, saved_hints = self.catalog._author_update(normalized)
             hints = self.catalog.invalidation_hints(normalized)
+            if replay and saved_hints:
+                hints = saved_hints
             if hints:
                 node = self.catalog.get_by_slug(normalized)
                 source_path = node.source_path if node is not None else ""
@@ -1904,7 +2006,7 @@ class DocsApp:
             sort_keys=True,
             separators=(",", ":"),
         )
-        generation = hashlib.sha256(generation_seed.encode("utf-8")).hexdigest()[:16]
+        generation = revision or hashlib.sha256(generation_seed.encode("utf-8")).hexdigest()[:16]
         return {
             "event": _AUTHOR_SSE_EVENT,
             "generation": generation,
@@ -1916,6 +2018,10 @@ class DocsApp:
         node = context.get("node")
         if node is None:
             return Response("", status=204)
+        if request.headers.get("X-Fura-Author-Revision"):
+            # A revision-aware browser needs one complete root, including the
+            # fresh form and nested TOC. Never consume another tab's update.
+            return Template(view_name, **context)
         hints = self.catalog.invalidation_hints(node.slug)
         if not hints:
             return Response("", status=204)
@@ -2052,7 +2158,7 @@ class DocsApp:
         register_author_routes(self, app)
         register_search_routes(self, app)
         register_catalog_routes(self, app)
-        register_media_routes(app)
+        register_media_routes(self, app)
         self._register_localized_routes(app)
         register_error_routes(self, app)
 
@@ -2115,6 +2221,11 @@ class DocsApp:
                 "layout.html",
                 "partials/author_sse.html",
                 "partials/error_meta_oob.html",
+                # Public includes used by custom views and the fallback search page.
+                # A site's active layout can replace that entire page.
+                "partials/reader_tools.html",
+                "partials/search_form.html",
+                "partials/search_page_results.html",
             }
         )
         for template in sorted(dynamic_templates):
@@ -2242,16 +2353,19 @@ def _title_from_slug(slug: str) -> str:
     return leaf.replace("-", " ").replace("_", " ").title()
 
 
-def _compose_draft_source(slug: str, title: str | None = None) -> str:
+def _compose_draft_source(
+    slug: str, title: str | None = None, *, profile: ContentProfile | None = None
+) -> str:
     page_title = title or _title_from_slug(slug)
     meta = {
         "title": page_title,
+        **({"profile": profile.name} if profile else {}),
         "draft": True,
         "visibility": "draft",
         "updated_at": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
     }
     front = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True).strip()
-    return f"---\n{front}\n---\n\n# {page_title}\n"
+    return f"---\n{front}\n---\n\n# {page_title}\n" + (profile.outline() if profile else "")
 
 
 def _draft_source_text(source_text: str, *, slug: str, title: str | None = None) -> str:
@@ -2271,6 +2385,13 @@ def _draft_source_text(source_text: str, *, slug: str, title: str | None = None)
     )
     front = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True).strip()
     return f"---\n{front}\n---\n\n{body.lstrip()}"
+
+
+def _navigation_includes(items: list[dict[str, Any]], url: str) -> bool:
+    return any(
+        item.get("href") == url or _navigation_includes(item.get("children") or [], url)
+        for item in items
+    )
 
 
 def _source_heading_regions(source_text: str) -> list[dict[str, object]]:

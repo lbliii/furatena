@@ -16,6 +16,10 @@ or rewrite files outside the intended change.
 
 ## Validate
 
+For search, edition or agent changes, follow the [retrieval architecture](docs/RETRIEVAL_ARCHITECTURE.md)
+from source to citation. [Replay public questions on live and frozen catalogs](docs/AGENT_WORKFLOWS.md#verify-a-retrieval-change)
+to catch missing pages, misleading matches and changes in citation targets.
+
 Run the smallest relevant tests while iterating, then the lanes affected by the
 change:
 

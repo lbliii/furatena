@@ -28,7 +28,7 @@ def docs_client():
 
 
 class TestLandingSurface:
-    def test_home_includes_lagoon_stylesheet_stack(self, docs_client) -> None:
+    def test_home_includes_docs_stylesheet_stack(self, docs_client) -> None:
         import asyncio
 
         async def _fetch() -> str:
@@ -37,22 +37,18 @@ class TestLandingSurface:
 
         html = asyncio.run(_fetch())
         assert "/docs-theme/local/styles.css" in html
-        assert "chirp-theme-home__hero-title" in html
-        assert "chirp-theme-home__hero-panel" in html
-        assert "fura-marketing-container" in html
-        assert "fura-marketing-surface--glass" in html
-        assert "chirpui-surface--glass" not in html
-        assert "chirp-theme-home__product-visual" in html
-        assert "chirp-theme-home__live-dot" in html
-        assert "chirp-theme-home__hero-link" in html
-        assert "chirp-theme-home__explore" in html
-        assert "chirp-theme-home__pipeline-inline" in html
-        assert "uv run fura serve" in html
-        assert "Inspect what the control plane produces" in html
+        assert 'class="docs-home"' in html
+        assert 'class="gilded-hero valley-intro"' in html
+        assert 'href="#report"' in html
+        assert 'id="report"' in html
+        for choice in ("setup", "history", "unsupported", "baseline", "recheck"):
+            assert f'id="{choice}"' in html
+            assert f'for="{choice}"' in html
+        assert "uv run fura theme list" in html
+        assert 'class="wrap index valley-uses"' in html
+        assert 'class="valley-footer"' in html
         assert "chirp-theme-page__content" not in html
-        assert "chirp-theme-home__metric-cards" in html
-        assert "fura-marketing-cta-band" in html
-        assert "chirpui-stepper" not in html
+        assert "chirp-theme-home__hero-title" not in html
 
     def test_landing_uses_owned_kida_marketing_components(self) -> None:
         home_view = (APP_ROOT / "theme" / "views" / "home.html").read_text(encoding="utf-8")
@@ -72,8 +68,9 @@ class TestLandingSurface:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert 'id="fura-shell-mobile-nav"' in html
-        assert "chirp-theme-shell__mobile-toggle" in html
+        assert 'id="gilded-links"' in html
+        assert 'aria-controls="gilded-links"' in html
+        assert "chirp-theme-shell__mega" not in html
 
     def test_doc_page_keeps_catalog_shell_without_mobile_site_drawer(self, docs_client) -> None:
         import asyncio
@@ -89,10 +86,31 @@ class TestLandingSurface:
     @pytest.mark.parametrize(
         ("path", "heading", "content_marker"),
         (
-            ("/platform/", "One control plane for technical knowledge", "The control-plane model"),
-            ("/agents/", "Governed documentation for agents", "Context needs policy"),
-            ("/migration/", "Understand migration risk", "A migration workflow"),
-            ("/proof/", "Inspect the platform proof", "Follow one corpus into its outputs"),
+            ("/platform/", "Publish one guide.", "One edit travels with the page."),
+            ("/agents/", "What did the", "Read the evidence behind a result."),
+            ("/product/editions/", "One product.", "The command depends on the edition."),
+            ("/product/studio/", "Review the change", "One instruction, before and after."),
+            (
+                "/use-cases/developer-onboarding/",
+                "Get developers to",
+                "From checkout to a running site.",
+            ),
+            (
+                "/use-cases/api-changes/",
+                "Catch a breaking change",
+                "Follow a field change through the docs.",
+            ),
+            (
+                "/use-cases/technical-support/",
+                "Give support a link",
+                "The same error, two different fixes.",
+            ),
+            ("/migration/", "Keep the guides.", "Account for the hard parts first."),
+            ("/enterprise/", "Let teams ship", "Two products share one network guide."),
+            ("/start/", "Try Furatena", "Run the example catalog."),
+            ("/product/", "From draft to delivery", "Review an edit"),
+            ("/use-cases/", "Where do readers get stuck?", "Follow a new required field"),
+            ("/proof/", "Follow a guide from source", "Inspect the published files"),
         ),
     )
     def test_marketing_pages_render_their_own_content(
@@ -112,7 +130,13 @@ class TestLandingSurface:
         html = asyncio.run(_fetch())
         assert heading in html
         assert content_marker in html
-        assert "chirp-theme-page__article" in html
+        assert "valley-story" in html
+        assert 'class="valley-footer"' in html
+        assert 'id="gilded-links"' in html
+        if path in {"/product/", "/use-cases/"}:
+            assert "story-directory" in html
+        elif path != "/proof/":
+            assert "fura-doc-tabs" in html
         assert "Documentation is no longer one website" not in html
 
 
@@ -146,9 +170,7 @@ class TestDevelopExports:
         assert "chirp-theme-develop__sample" in html
         assert 'class="chirp-theme-button chirp-theme-button--primary"' in html
         assert 'class="chirp-theme-button chirp-theme-button--secondary"' in html
-        assert (
-            "chirpui-btn" not in html.split("chirpui-hero__actions", 1)[1].split("</section>", 1)[0]
-        )
+        assert "chirpui-btn" not in html.split("fura-hero__actions", 1)[1].split("</section>", 1)[0]
 
     def test_channels_export_describes_publication_channels(self, docs_client) -> None:
         import asyncio

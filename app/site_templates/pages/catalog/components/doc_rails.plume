@@ -1,0 +1,27 @@
+@plume 1
+title = "Doc Rails"
+
+@layout
+{# Shared docs catalog rail and section sidebar. #}
+{% def filter_rail(label="Filters", cls="") %}
+<nav class="fura-filter-rail{{ " " ~ cls if cls else "" }}"
+     aria-label="{{ label }}"
+     data-fura-role="rail nav"
+     data-fura-pressure="compress"
+     data-fura-affinity="start"
+     data-fura-rhythm="stack">
+    <div class="fura-filter-rail__list" data-fura-rhythm="stack">
+        {% slot %}
+    </div>
+</nav>
+{% end %}
+
+{% def sidebar(cls="", aria_label="") %}
+<nav class="fura-sidebar{{ " " ~ cls if cls else "" }}"{% if aria_label %} aria-label="{{ aria_label }}"{% end %}>
+    <div class="fura-sidebar__header">{% slot header %}</div>
+    <div class="fura-sidebar__nav">
+        {% slot %}
+    </div>
+    <div class="fura-sidebar__footer">{% slot footer %}</div>
+</nav>
+{% end %}

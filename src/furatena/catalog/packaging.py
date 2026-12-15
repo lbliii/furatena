@@ -12,6 +12,7 @@ from furatena.catalog.lifecycle import check_lifecycle_sources
 _ROOT_PATH_ATTRS = (
     "href",
     "src",
+    "poster",
     "action",
     "content",
     "hx-get",
@@ -92,7 +93,31 @@ def normalize_base_path(base_path: str) -> str:
     return "/" + raw.strip("/").rstrip("/")
 
 
-def prefix_root_paths(text: str, base_path: str) -> str:
+def _already_scoped(url: str, prefix: str, routes: frozenset[str] = frozenset()) -> bool:
+    if routes and url.partition("#")[0].partition("?")[0] in routes:
+        return False
+    return url == prefix or url.startswith(("//", prefix + "/", prefix + "?", prefix + "#"))
+
+
+_MANIFEST_URL_RE = re.compile(r'("(?:src|start_url|scope|url|action)"\s*:\s*")(/[^"]*)(")')
+
+
+def prefix_manifest_urls(text: str, base_path: str) -> str:
+    """Scope root-relative web app URLs without changing relative icon paths."""
+    normalized = normalize_base_path(base_path)
+    if not normalized:
+        return text
+
+    def replace_url(match: re.Match[str]) -> str:
+        url = match.group(2)
+        if _already_scoped(url, normalized):
+            return match.group(0)
+        return f"{match.group(1)}{normalized}{url}{match.group(3)}"
+
+    return _MANIFEST_URL_RE.sub(replace_url, text)
+
+
+def prefix_root_paths(text: str, base_path: str, *, routes: frozenset[str] = frozenset()) -> str:
     """Prefix root-relative URLs in HTML or JSON sidecars."""
 
     normalized = normalize_base_path(base_path)
@@ -101,26 +126,51 @@ def prefix_root_paths(text: str, base_path: str) -> str:
 
     def html_repl(match: re.Match[str]) -> str:
         url = match.group("url")
-        if url.startswith("//") or url == normalized or url.startswith(f"{normalized}/"):
+        if _already_scoped(url, normalized, routes):
             return match.group(0)
         return f"{match.group('prefix')}{normalized}{url}"
 
     def json_repl(match: re.Match[str]) -> str:
         url = match.group(2)
-        if url.startswith("//") or url == normalized or url.startswith(f"{normalized}/"):
+        if _already_scoped(url, normalized, routes):
             return match.group(0)
         return f"{match.group(1)}{normalized}{url}{match.group(3)}"
 
+    def srcset_repl(match: re.Match[str]) -> str:
+        def scope_url(token: re.Match[str]) -> str:
+            return token[0] if _already_scoped(token[0], normalized) else normalized + token[0]
+
+        attrs, quote, value = match.groups()
+        urls = re.sub(r"(?<!\S)/(?!/)[^\s,]+", scope_url, value)
+        return attrs + quote + urls + quote
+
+    text = re.sub(r"""(\s(?:imagesrcset|srcset)\s*=\s*)(["'])([^"']+)\2""", srcset_repl, text)
     text = _ROOT_PATH_RE.sub(html_repl, text)
     return _JSON_URL_RE.sub(json_repl, text)
 
 
-def prefix_markdown_links(text: str, base_path: str) -> str:
+def prefix_markdown_links(
+    text: str, base_path: str, *, routes: frozenset[str] = frozenset()
+) -> str:
     """Prefix root-relative markdown links while preserving code spans and fences."""
 
     normalized = normalize_base_path(base_path)
     if not normalized:
         return text
+    from furatena.catalog.rewrites import get_rewrite_table
+
+    rewrites = get_rewrite_table()
+
+    def replace_link(match: re.Match[str]) -> str:
+        url = match.group(1)
+        if _already_scoped(url, normalized, routes):
+            return match.group(0)
+        # Markdown downloads retain source links, including legacy deploy paths.
+        target = rewrites.rewrite(url)
+        if target.startswith("/") and not _already_scoped(target, normalized, routes):
+            target = normalized + target
+        return f"]({target})"
+
     lines: list[str] = []
     fence: str | None = None
     for line in text.splitlines(keepends=True):
@@ -132,7 +182,7 @@ def prefix_markdown_links(text: str, base_path: str) -> str:
             parts = re.split(r"(`+[^`]*`+)", line)
             lines.append(
                 "".join(
-                    part if index % 2 else re.sub(r"\]\((/[^)]*)\)", rf"]({normalized}\1)", part)
+                    part if index % 2 else re.sub(r"\]\((/[^)]*)\)", replace_link, part)
                     for index, part in enumerate(parts)
                 )
             )

@@ -88,7 +88,7 @@ def _manifest(
         "version": "1.2.3",
         "type": kind,
         "render_context_api_version": "1",
-        "runtime": ">=0.1.0,<0.2.0",
+        "runtime": ">=0.1.0,<0.6.0",
         "templates": declared_templates,
         "assets": assets,
         "capabilities": capabilities,
@@ -99,7 +99,7 @@ def _manifest(
             "render_modes": ["full", "fragment"],
             "slots": ["head", "scripts", "shell", "content"],
             "semantic_hooks": ["main", "page-root"],
-            "component_api": "chirp-ui@0.11",
+            "component_api": "local@1",
         }
     path = root / PRESENTATION_MANIFEST_NAME
     path.write_text(json.dumps(payload), encoding="utf-8")
@@ -179,6 +179,7 @@ def test_incomplete_layout_fails_with_view_kind_diagnostic(tmp_path: Path) -> No
         ("version", "1", "version"),
         ("render_context_api_version", "2", "render-context API"),
         ("runtime", ">=99.0.0", "requires Furatena"),
+        ("runtime", ">=0.1.0,<0.2.0", "requires Furatena"),
     ),
 )
 def test_manifest_version_axes_fail_independently(
@@ -257,7 +258,7 @@ def test_strict_scripts_require_explicit_trust(tmp_path: Path) -> None:
     )
     docs = DocsConfig(
         root=site,
-        theme=ThemeConfig(use="lagoon"),
+        theme=ThemeConfig(use="vanilla"),
         presentation=PresentationConfig(layout="site-layout", skin="site-skin"),
     )
 
@@ -300,7 +301,7 @@ def test_ordered_sparse_overrides_precede_complete_layout(tmp_path: Path) -> Non
     ).parent
     docs = DocsConfig(
         root=site,
-        theme=ThemeConfig(use="lagoon"),
+        theme=ThemeConfig(use="vanilla"),
         presentation=PresentationConfig(
             layout="site-layout",
             overrides=("first-override", "second-override"),
@@ -334,13 +335,14 @@ def test_managed_discovery_rejects_symlinked_local_pack(tmp_path: Path) -> None:
 
 def test_legacy_theme_selection_uses_packaged_docs_with_path_free_record(tmp_path: Path) -> None:
     site = tmp_path / "site"
-    docs = DocsConfig(root=site, theme=ThemeConfig(id="furatena", use="lagoon"))
+    docs = DocsConfig(root=site, theme=ThemeConfig(id="furatena", use="vanilla"))
 
     record = resolve_presentation(docs, roots=_roots(site, tmp_path)).record.to_dict()
 
     assert record["layout"]["id"] == "docs"
     assert record["layout"]["source"] == "packaged"
-    assert record["skin"]["source"] == "compatibility"
+    assert record["skin"]["source"] == "packaged"
+    assert record["skin"]["id"] == "vanilla"
     assert "root" not in json.dumps(record)
     assert record["content_digest"]
 
@@ -375,7 +377,7 @@ def test_freeze_manifest_and_renderer_fingerprint_bind_path_free_presentation(
 def test_differing_per_mount_presentation_has_migration_diagnostic(tmp_path: Path) -> None:
     docs = DocsConfig(
         root=tmp_path,
-        theme=ThemeConfig(id="furatena", use="lagoon"),
+        theme=ThemeConfig(id="furatena", use="vanilla"),
         delivery=DeliveryConfig(
             mounts={
                 "api": DeliveryMountConfig(theme=DeliveryThemeConfig(id="chirp", use="other-skin"))
@@ -422,3 +424,79 @@ def test_static_manifest_and_html_retain_path_free_presentation_provenance(
     assert 'name="furatena:presentation-digest"' in html
     assert f'data-fura-presentation="{docs.theme.presentation.content_digest}"' in html
     assert str(tmp_path) not in html
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"width": 0},
+        {"height": 4097},
+        {"kind": "remote"},
+        {"crop": " "},
+        {"src": "url"},
+        {"decorative": "yes"},
+    ],
+)
+def test_artwork_hints_are_bounded_and_closed(tmp_path: Path, bad: dict[str, object]) -> None:
+    path = _manifest(tmp_path / "example", identity="example", kind="override")
+    data = json.loads(path.read_text())
+    data["artwork"] = {
+        "cover": {
+            "width": 100,
+            "height": 100,
+            "kind": "optional",
+            "crop": "Center.",
+            "purpose": "Cover",
+            "fallback": "Omit.",
+            "decorative": True,
+            **bad,
+        }
+    }
+    path.write_text(json.dumps(data))
+    with pytest.raises(PresentationPackError, match="artwork"):
+        load_presentation_manifest(path, source="local")
+
+
+def test_docs_header_override_gets_shared_reader_without_a_skin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog import theme_pack
+    from furatena.catalog.paths import BROWSER_ASSETS
+
+    monkeypatch.setattr(theme_pack, "_theme_entry_points", lambda: ())
+    site = tmp_path / "site"
+    pack = site / "presentation" / "custom"
+    _manifest(
+        pack, identity="custom", kind="override", templates={"home": "templates/views/home.html"}
+    )
+    header = pack / "templates/partials/docs_shell_nav.html"
+    header.parent.mkdir()
+    header.write_text('<nav id="custom-nav"><button data-fura-theme-switch>Mode</button></nav>')
+    (site / "docs.yaml").write_text(
+        "mounts: mounts.yaml\npresentation: {layout: docs, overrides: [custom]}\n"
+    )
+    content = site / "content"
+    content.mkdir()
+    (content / "guide.md").write_text("---\ntitle: Guide\nlayout: doc\n---\n## Read this\n")
+    write_mounts_yaml(site / "mounts.yaml", content)
+    app = DocsApp.from_paths(site / "docs.yaml", repo_root=tmp_path, autodoc=False)
+    assert app.theme.presentation.skin is None
+    assert app.config.theme.use is None
+    for name in ("docs-enhance", "fura-theme", "fura-static-search", "catalog-explorer"):
+        url = f"/docs-theme/local/js/{name}.js"
+        assert app.asset_release.files[url] == BROWSER_ASSETS / "js" / f"{name}.js"
+
+    output = tmp_path / "export"
+    export_static_site(app, StaticExportOptions(output_dir=output, base_path="/manual"))
+    guide = (output / "guide/index.html").read_text()
+    assert "data-reader-guide" in guide
+    assert "data-reader-focus" in guide
+    assert 'id="reader-formats"' in guide
+    assert "data-reader-workspace" in (output / "portal/index.html").read_text()
+    for page in (guide, (output / "search/index.html").read_text()):
+        assert page.count('id="custom-nav"') == 1
+        assert "data-reader-bar" in page
+        assert 'src="/manual/docs-theme/local/js/docs-enhance.js' in page
+        assert "data-fura-theme-use=" not in page
+        assert "/skin/" not in page
+        assert "/lagoon.js" not in page

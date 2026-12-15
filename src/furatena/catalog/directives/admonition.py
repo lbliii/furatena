@@ -1,4 +1,4 @@
-"""Admonition directives → chirp-ui callouts via Kida."""
+"""Admonition directives → Furatena callouts via Kida."""
 
 from __future__ import annotations
 

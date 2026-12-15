@@ -126,26 +126,199 @@
     });
   }
 
+  // Retry an interrupted theme download once, in place to retain cascade order.
+  window.addEventListener('load', () => {
+    for (const link of document.head.querySelectorAll('link[rel="stylesheet"]')) {
+      if (link.disabled) continue;
+      const url = new URL(link.href);
+      if (url.origin !== location.origin || !/\/(?:docs-(?:theme|assets|presentation)|static)\//.test(url.pathname)) continue;
+      if (url.searchParams.has('retry')) continue;
+      // Chromium may expose a sheet with inaccessible rules after a failed request.
+      try {
+        if (link.sheet?.cssRules.length) continue;
+      } catch (error) {
+        if (error.name !== 'SecurityError') continue;
+      }
+      url.searchParams.set('retry', '1');
+      link.href = url.href;
+    }
+  }, {once: true});
+
+  // A partial navigation keeps this document's head and executing scripts.
+  // Never combine them with the main outlet from another presentation.
+  function watchRelease() {
+    const current = document.querySelector('meta[name="furatena:release"]')?.content;
+    if (!current) return;
+    const base = window.FURA_STATIC?.basePath || "";
+    const marker = base + "/docs-assets/release.json";
+    const guard = "fura:refresh:" + base;
+    let checking = false;
+    let navigating = false;
+    let pendingURL;
+    let snoozedUntil = 0;
+    let previousURL = location.href;
+    const edited = new WeakSet();
+    document.addEventListener("input", event => edited.add(event.target), true);
+
+    function editing() {
+      const studio = document.querySelector("#author-studio-workspace");
+      if (studio?.dataset.authorStudioOk === "false" && !studio.querySelector("[data-review-ok]")) return true;
+      if (document.querySelector('[contenteditable]:not([contenteditable="false"]), [data-fura-dirty="true"]')) return true;
+      return Array.from(document.querySelectorAll("textarea, input, select")).some(field => {
+        if (field.type === "hidden" || field.type === "search") return false;
+        if (field instanceof HTMLSelectElement && !edited.has(field)) return false;
+        if (field instanceof HTMLSelectElement) {
+          return Array.from(field.options).some(option => option.selected !== option.defaultSelected);
+        }
+        if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+        return field.value !== field.defaultValue;
+      });
+    }
+
+    function offer() {
+      let note = document.getElementById("fura-release-notice");
+      if (!note) {
+        note = document.createElement("aside");
+        note.id = "fura-release-notice";
+        note.setAttribute("role", "status");
+        const text = document.createElement("span");
+        const refresh = document.createElement("button");
+        refresh.type = "button";
+        refresh.textContent = "Refresh";
+        refresh.addEventListener("click", () => {
+          if (editing()) {
+            text.textContent = "Save your changes before refreshing.";
+            return;
+          }
+          navigate();
+        });
+        const dismiss = document.createElement("button");
+        dismiss.type = "button";
+        dismiss.textContent = "Later";
+        dismiss.addEventListener("click", () => {
+          snoozedUntil = Date.now() + 300000;
+          note.remove();
+        });
+        note.append(text, dismiss, refresh);
+        document.body.append(note);
+      }
+      note.firstChild.textContent = editing()
+        ? "An update is ready. Save your changes before refreshing."
+        : "An update is ready.";
+    }
+
+    function navigate() {
+      navigating = true;
+      if (pendingURL && pendingURL !== location.href) location.assign(pendingURL);
+      else location.reload();
+    }
+
+    function update(version, destination) {
+      if (navigating || !/^[a-f0-9]{24}$/.test(version) || version === current) return false;
+      if (destination) pendingURL = destination;
+      if (editing() || document.querySelector("#author-studio-workspace, dialog[open], [aria-busy=true]")) {
+        offer();
+        return true;
+      }
+      // An edge or rolling deployment can briefly return the previous HTML.
+      // Bound automatic reloads even when two servers disagree.
+      try {
+        if (Date.now() - Number(sessionStorage.getItem(guard)) < 60000) {
+          offer();
+          return true;
+        }
+        sessionStorage.setItem(guard, String(Date.now()));
+      } catch {
+        offer();
+        return true;
+      }
+      navigate();
+      return true;
+    }
+
+    async function check() {
+      if (document.hidden || checking || navigating || !navigator.onLine || Date.now() < snoozedUntil) return;
+      checking = true;
+      try {
+        const response = await fetch(marker, {
+          cache: "no-store", credentials: "same-origin", redirect: "error",
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!document.hidden) update(data.release);
+      } catch {
+        // A disconnected tab can continue reading until the next check.
+      } finally {
+        checking = false;
+      }
+    }
+    function beforeSwap(event) {
+      const detail = event.detail;
+      const ctx = detail.ctx;
+      const target = ctx?.target || detail.target;
+      if (target !== document.body && target?.id !== "main") return;
+      const xhr = detail.xhr;
+      const response = ctx?.response;
+      const method = ctx?.request?.method || detail.requestConfig?.verb || "GET";
+      if (method.toUpperCase() !== "GET") return;
+      const text = ctx?.text || xhr?.responseText || "";
+      const version = response?.headers?.get("X-Furatena-Release") ||
+        xhr?.getResponseHeader("X-Furatena-Release") ||
+        text.match(/\x3cmeta name="furatena:release" content="([a-f0-9]{24})">/)?.[1];
+      const destination = urlOf(response?.raw?.url || xhr?.responseURL || ctx?.request?.action);
+      if (!destination || destination.origin !== location.origin) return;
+      const link = urlOf((ctx?.sourceElement || detail.elt)?.href);
+      if (link && link.origin === destination.origin && link.pathname === destination.pathname) {
+        destination.hash = link.hash;
+      }
+      if (update(version, destination.href)) {
+        event.preventDefault();
+        if (target === document.body && !navigating && location.href !== previousURL) {
+          history.replaceState(history.state, "", previousURL);
+        }
+      }
+    }
+    for (const name of ["htmx:beforeSwap", htmxEvent(["before", "swap"])]) {
+      document.addEventListener(name, beforeSwap, true);
+    }
+    for (const name of ["htmx:afterSettle", htmxEvent(["after", "settle"])]) {
+      document.addEventListener(name, () => { previousURL = location.href; });
+    }
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) {
+        navigating = false;
+        check();
+      }
+    });
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", check);
+    // Static hosts may cache the document independently of the current marker.
+    if (window.FURA_STATIC) window.addEventListener("load", check, {once: true});
+    window.setInterval(check, 300000);
+  }
+  watchRelease();
+
   function bindNotes(stack) {
     if (!stack || stack.hasAttribute("data-fura-notes-bound")) return;
     stack.setAttribute("data-fura-notes-bound", "");
     function trim() {
-      const active = stack.querySelectorAll(".chirpui-toast:not(.chirpui-toast--dismissing)");
+      const active = stack.querySelectorAll(".fura-toast:not(.fura-toast--dismissing)");
       Array.from(active).slice(0, -5).forEach(toast => toast.remove());
     }
     const observer = new MutationObserver(trim);
     observer.observe(stack, { childList: true });
     trim();
     stack.addEventListener("click", function (event) {
-      var source = event.target && event.target.closest && event.target.closest(".chirpui-toast__close");
-      var toast = source && source.closest(".chirpui-toast");
-      if (event.defaultPrevented || !toast || toast.classList.contains("chirpui-toast--dismissing")) return;
+      var source = event.target && event.target.closest && event.target.closest(".fura-toast__close");
+      var toast = source && source.closest(".fura-toast");
+      if (event.defaultPrevented || !toast || toast.classList.contains("fura-toast--dismissing")) return;
       event.preventDefault();
-      toast.classList.add("chirpui-toast--dismissing");
+      toast.classList.add("fura-toast--dismissing");
       window.setTimeout(function () { toast.remove(); }, 200);
     });
   }
-  bindNotes(document.getElementById("chirpui-toasts"));
+  bindNotes(document.getElementById("fura-toasts"));
 
   // Script-capable skins can provide their own picker. Bare docs owns this fallback.
   document.addEventListener('click', function (event) {
@@ -156,7 +329,7 @@
     if (!['system', 'light', 'dark', 'oled'].includes(theme)) return;
     document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem('chirpui-theme', theme);
+      localStorage.setItem('fura-theme', theme);
     } catch {
       // Browsers with storage disabled keep this appearance for the current page.
     }

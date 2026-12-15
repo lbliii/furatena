@@ -1,55 +1,51 @@
-# Furatena — live documentation from markdown
+# Furatena
 
-**Furatena** turns markdown into a documentation site that **updates as you edit** —
-with built-in search, navigation, static export, and agent-readable catalog data from
-the same corpus.
+**Publish one documentation change for readers and AI tools.**
 
-The CLI is **`fura`** (short for Furatena).
+Keep Markdown in your repository. Furatena builds a browsable site, a searchable
+catalog and a clean Markdown copy from the same source. Serve the site live or
+publish a static export.
 
-**Under the hood:** markdown is indexed into a queryable graph and served as hypermedia
-fragments (htmx) inside a persistent shell — no static rebuild loop, no client framework.
-Export to GitHub Pages or feed `/catalog.json` to agents from the same corpus.
+[Try a guide](content/furatena/docs/get-started/one-edit.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Architecture](docs/DUAL_IR.md) · [Stack publishing guide](docs/STACK_PUBLISHING.md) · [Support](docs/COMPATIBILITY.md)
 
-## Quick start
+## Check a published edit
 
-From a checkout:
+Use free-threaded Python 3.14 in a fresh virtual environment. This example uses the published
+package. Keep the publisher separate from the libraries you document so their
+dependency ranges can evolve independently.
 
-```bash
-uv sync --group dev
-uv run fura init /tmp/my-docs --name "My Docs"
-uv run fura --app-root /tmp/my-docs check --content-only
-uv run fura --app-root /tmp/my-docs serve
+```sh
+pip install --upgrade furatena
+fura init manual --name "Release guide"
+cd manual
+printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
+fura check --content-only
+fura export --fresh --base-path "" --base-url https://example.org
+grep -l 'Run the example in a clean environment' public/docs/get-started/index.html public/docs/get-started.md public/search.json public/catalog.json
 ```
 
-After the package is published to PyPI ([PYPI.md](docs/PYPI.md)):
+All four paths appear. One edit reached the HTML page, its Markdown copy, search
+and the catalog. Change the sentence, export again and check that the old wording
+is gone. Run `fura serve` to browse the guide locally.
 
-```bash
-pip install furatena
-# or: uv tool install furatena
-fura init ./my-docs --name "My Docs"
-fura --app-root ./my-docs serve
+Replace the example URL before publishing. For a site under `/manual`, pass
+both `--base-path /manual` and `--base-url https://example.org/manual`.
+Keep the previous export for rollback.
+
+## Keep an existing site up to date
+
+Sites keep their exact Furatena pin until the owner chooses to update.
+The [upgrade guide](content/furatena/docs/get-started/upgrades.md)
+covers one-time upgrades, scheduled pull requests with previews and managed rollouts.
+
+## Develop from a checkout
+
+```sh
+uv sync --locked --group dev
+uv run fura serve
 ```
 
-`uv run fura serve` is the canonical zero-install command from a checkout. `uv sync`
-installs `fura` into the project environment, but does not place a bare `fura` command
-on your global shell path. `make serve` and `./app/run` are convenience launchers for
-the same CLI path.
-
-To opt into a bare, globally available command backed by this checkout:
-
-```bash
-uv tool install --editable .
-fura --help
-fura serve
-```
-
-If the install reports that the uv tool directory is missing from `PATH`, run
-`uv tool update-shell`, restart the shell, and retry `fura --help`. Use
-`uv tool dir --bin` to inspect the executable directory.
-
-Open http://127.0.0.1:8001/
-
-The default **`app/`** instance dogfoods the Furatena documentation corpus under `content/furatena/`.
+Use the checkout's lockfile for development. The PyPI release has its own dependency bounds.
 
 ## Commands
 
@@ -59,6 +55,7 @@ uv run fura init ./docs-site   # scaffold a standalone docs app
 uv run fura serve --author     # force live index
 uv run fura freeze             # catalog IR + HTML + assets → app/frozen/
 uv run fura export             # static HTML → app/public/
+uv run --with-editable ../patitas fura pmd ./guide-pmd --page /docs/get-started/  # experimental
 uv run fura check              # Chirp contracts + corpus lint
 uv run fura query --directive tabs
 uv run fura migrate --dry-run  # preview MDX → Patitas markdown lowering
@@ -88,17 +85,6 @@ tests/         Catalog and runtime tests
 - **Fura** — CLI and shorthand
 - **Itoco** — internal name for the catalog graph (optional vocabulary)
 
-## Chirp dependency
-
-Furatena depends on the released **`bengal-chirp`** package from PyPI. The supported
-runtime line is pinned in `pyproject.toml` (`>=0.9.0,<0.10.0`) so a fresh
-`uv sync --group dev` does not depend on any local Chirp checkout.
-
-The production server boundary is also pinned directly to
-**`bengal-pounce>=0.9.2,<0.10.0`** so deploys retain structured readiness JSON
-during listener drain and complete large buffered responses under downstream
-backpressure.
-
 ## Docs
 
 - [Dual IR](docs/DUAL_IR.md)
@@ -106,7 +92,8 @@ backpressure.
 - [Views](docs/VIEWS.md)
 - [Authoring lifecycle](docs/AUTHORING.md)
 - [Author mutation threat model](docs/AUTHOR_MUTATION_THREAT_MODEL.md)
-- [Agent workflows](docs/AGENT_WORKFLOWS.md)
+- [Retrieval architecture](docs/RETRIEVAL_ARCHITECTURE.md)
+- [Agent workflows](docs/AGENT_WORKFLOWS.md) · [Verify a retrieval change](docs/AGENT_WORKFLOWS.md#verify-a-retrieval-change)
 - [Agent-readiness score operations](docs/AGENT_SCORE.md)
 - [CLI contract](docs/CLI_CONTRACT.md)
 - [HTTP QUERY prototype](docs/HTTP_QUERY.md)
@@ -133,4 +120,3 @@ A scheduled workflow (.github/workflows/auto-upgrade.yml, engine scripts/auto_up
 3. **Hard:** gh workflow disable auto-upgrade.yml -R lbliii/<repo>, or suspend the GitHub App (kills all writes).
 
 Rehearse any time with: gh workflow run auto-upgrade.yml -R lbliii/<repo> -f dry_run=true
-

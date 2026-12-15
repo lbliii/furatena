@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import sys
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -19,6 +20,7 @@ from typing import TYPE_CHECKING, Any, cast
 if TYPE_CHECKING:
     from patitas.nodes import Document
 
+    from furatena.catalog.content_profiles import ContentProfile
     from furatena.catalog.edition_projection import EditionPageResolution, EditionProjection
     from furatena.catalog.inventories import InventoryStore
     from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
@@ -415,6 +417,98 @@ def load_mounts(config_path: Path, *, repo_root: Path) -> tuple[MountConfig, ...
     return tuple(mounts)
 
 
+def _search_pinned_shards(
+    catalog: CatalogRegistry,
+    query: str,
+    scoped_shards: dict[str, Any],
+    target_edition: str,
+    *,
+    limit: int,
+    subject: AccessSubject | None,
+    include_private: bool,
+    section: str | None,
+    tag: str | None,
+    lang: str | None,
+    url_prefix: str | None,
+    status: str | None,
+    include_preview: bool,
+    include_eol: bool,
+) -> tuple[FederatedCatalogSearchHit, ...]:
+    """Use the same verified descriptors for search, materialization and authorization."""
+    if catalog.remote_shards is None:
+        return ()
+    exact_search = getattr(catalog.remote_shards, "_search_generations", None)
+    if callable(exact_search):
+        result = exact_search(
+            query,
+            shards=tuple(scoped_shards.values()),
+            limit=max(limit * 2, 16),
+            status=status,
+            include_preview=include_preview,
+            include_eol=include_eol,
+        )
+    else:
+        result = catalog.remote_shards.search(
+            query,
+            mounts=set(scoped_shards),
+            edition=target_edition,
+            limit=max(limit * 2, 16),
+            status=status,
+            include_preview=include_preview,
+            include_eol=include_eol,
+        )
+    hits: list[FederatedCatalogSearchHit] = []
+    for hit in result.hits:
+        shard = scoped_shards.get(hit.mount)
+        if shard is None or getattr(shard, "fingerprint", None) != hit.shard_fingerprint:
+            continue
+        if hit.node_id not in shard.public_node_ids:
+            continue
+        mount_configs = getattr(catalog, "_mount_by_id", None)
+        if isinstance(mount_configs, Mapping):
+            mount_config = mount_configs.get(hit.mount)
+            if mount_config is None:
+                continue
+            remote_catalog = catalog._build_remote_generation_shard(
+                mount_config,
+                shard,
+                route_edition=hit.edition,
+                admission_edition=target_edition,
+            )
+            _mount_id, _edition_id, slug = hit.node_id.split(":", 2)
+            node = remote_catalog.get_by_slug("" if slug == "index" else slug)
+        else:
+            node = catalog.get_by_node_id(hit.node_id)
+        if node is None or node.mount != hit.mount or node.edition != hit.edition:
+            continue
+        if not include_private and not catalog.can_access_node(
+            node,
+            subject,
+            permission=AccessPermission.SEARCH,
+        ):
+            continue
+        if section is not None and node.section != section:
+            continue
+        if tag is not None and tag not in node.tags:
+            continue
+        if lang is not None and node.lang != lang:
+            continue
+        if url_prefix is not None and not node.url.startswith(url_prefix):
+            continue
+        hits.append(
+            FederatedCatalogSearchHit(
+                node=node,
+                score=hit.score,
+                snippet=hit.snippet,
+                keyword_score=hit.keyword_score,
+                tfidf_score=hit.tfidf_score,
+            )
+        )
+        if len(hits) >= limit:
+            break
+    return tuple(hits)
+
+
 class CatalogRegistry:
     """Federated documentation graph composed of per-mount catalog shards."""
 
@@ -439,16 +533,22 @@ class CatalogRegistry:
         catalog_nav: CatalogNavConfig | None = None,
         site_mark: str = "𐂛",
         catalog_identity: dict[str, str] | None = None,
+        profiles: dict[str, ContentProfile] | None = None,
         source_sync_state: SourceSyncStateStore | None = None,
         state_root: Path | None = None,
         remote_shards: RemoteShardMountRegistry | None = None,
         remote_resident_shard_entries: int = _REMOTE_RESIDENT_SHARD_ENTRIES,
         remote_resident_shard_bytes: int = _REMOTE_RESIDENT_SHARD_BYTES,
     ) -> None:
+        from furatena.catalog.federated_scopes import load_search_scopes
         from furatena.catalog.rewrites import load_rewrite_table
 
         self.repo_root = repo_root
         self.app_root = app_root or repo_root
+        self._search_scopes = load_search_scopes(self.app_root / "search-scopes.json")
+        from furatena.catalog.content_profiles import starters
+
+        self.profiles = starters() if profiles is None else profiles
         self.rewrites_path = rewrites_path
         self.rewrite_table = load_rewrite_table(rewrites_path)
         # The same remote artifact can yield different local backlink targets.
@@ -803,7 +903,10 @@ class CatalogRegistry:
         return shard
 
     def _load_shards(self) -> None:
-        from furatena.catalog.autodoc_cache import load_cached_autodoc_nodes
+        from furatena.catalog.autodoc_cache import (
+            load_cached_autodoc_nodes,
+            read_autodoc_fingerprint,
+        )
 
         self._shards = {}
         self._mount_for_url = []
@@ -814,7 +917,12 @@ class CatalogRegistry:
             and self.frozen_root is not None
         )
         cached_autodoc = None
-        if use_frozen and self.autodoc_enabled:
+        refresh_autodoc = False
+        if (
+            self.serve_mode == ServeMode.HYBRID
+            and self.frozen_root is not None
+            and self.autodoc_enabled
+        ):
             default_mount_id = next(
                 (mount.id for mount in self.mounts if mount.default), self.mounts[0].id
             )
@@ -823,6 +931,11 @@ class CatalogRegistry:
                 repo_root=self.repo_root,
                 frozen_dir=self.frozen_root,
                 mount=default_mount_id,
+            )
+            # Loading the whole shard must not reintroduce rejected API nodes.
+            refresh_autodoc = cached_autodoc is None and (
+                self.autodoc_config is not None
+                or read_autodoc_fingerprint(self.frozen_root) is not None
             )
 
         live_mount_jobs: list[tuple[MountConfig, Path | None]] = []
@@ -851,7 +964,11 @@ class CatalogRegistry:
                     )
                 continue
             shard_frozen = None
-            if use_frozen and self.frozen_root is not None:
+            if (
+                use_frozen
+                and self.frozen_root is not None
+                and not (mount.default and refresh_autodoc)
+            ):
                 candidate = self.frozen_root / "mounts" / mount.id
                 if (candidate / "catalog.json").is_file():
                     shard_frozen = candidate
@@ -1100,6 +1217,19 @@ class CatalogRegistry:
         """Return one stable copy for free-threaded status readers."""
         with self._pending_remote_link_shards_lock:
             return dict(self._pending_remote_link_shards)
+
+    def compact_group_errors(self) -> tuple[str, ...]:
+        """Keep failed mounts visible to validation and freeze, even with no indexed pages."""
+        errors = []
+        for mount in self.mounts:
+            status = self._shard_status.get(mount.id, {})
+            failure = status.get("error", {})
+            if (
+                status.get("status") == "failed"
+                and failure.get("context", {}).get("operation") == "parse_compact_group"
+            ):
+                errors.append(f"{mount.id}: {failure['message']}")
+        return tuple(errors)
 
     def source_health(self, *, mount: str | None = None) -> dict[str, Any]:
         """Per-mount source/index health for admin UI, CI, and MCP callers."""
@@ -1940,6 +2070,24 @@ class CatalogRegistry:
         self._watcher = SourceWatcher(roots, extensions=frozenset(extensions))
         self._watcher.start()
 
+    async def _author_checks(self) -> AsyncIterator[None]:
+        """Check immediately, then on a watcher hint or the periodic replay deadline."""
+        while True:
+            watcher = self._watcher
+            token = watcher._change_token() if watcher is not None else 0
+            yield None
+            if watcher is None:
+                await asyncio.sleep(0.25)
+            else:
+                await watcher._wait_for_change(token)
+
+    def _prioritize_preview(self, node: DocNode) -> None:
+        """Only local files already discovered by this registry can be accelerated."""
+        watcher = self._watcher
+        mount = self._mount_by_id.get(node.mount)
+        if watcher is not None and mount is not None and mount.source.provider != "remote-shard":
+            watcher._prioritize(mount.content_root, node.source_path)
+
     def refresh_if_stale(self) -> bool:
         if not self.auto_reload:
             return False
@@ -1984,6 +2132,13 @@ class CatalogRegistry:
                 return False
             self._finalize_federated(updated)
             return True
+
+    def _author_update(self, slug: str) -> tuple[str, tuple[str, ...]]:
+        """Latest per-page update in this reader's pinned generation."""
+        node = self.get_by_slug(slug)
+        if node is None:
+            return "", ()
+        return self._shard_for_node(node)._author_updates.get(node.slug, ("", ()))
 
     def invalidation_hints(self, slug: str) -> tuple[str, ...]:
         """htmx swap targets for the shard that owns ``slug``."""
@@ -2463,6 +2618,7 @@ class CatalogRegistry:
             query,
             limit=limit * 2,
             documents=self._local_ast_documents(),
+            profiles=self.profiles,
             status_for=lambda node: self.edition_status_for(node.mount, node.edition),
             status=status,
             include_preview=include_preview,
@@ -2542,76 +2698,22 @@ class CatalogRegistry:
                 scoped_shards[mount_id] = shard
         if not scoped_shards:
             return ()
-        exact_search = getattr(self.remote_shards, "_search_generations", None)
-        if callable(exact_search):
-            result = exact_search(
-                query,
-                shards=tuple(scoped_shards.values()),
-                limit=max(limit * 2, 16),
-                status=status,
-                include_preview=include_preview,
-                include_eol=include_eol,
-            )
-        else:
-            result = self.remote_shards.search(
-                query,
-                mounts=set(scoped_shards),
-                edition=target_edition,
-                limit=max(limit * 2, 16),
-                status=status,
-                include_preview=include_preview,
-                include_eol=include_eol,
-            )
-        hits: list[FederatedCatalogSearchHit] = []
-        for hit in result.hits:
-            shard = scoped_shards.get(hit.mount)
-            if shard is None or getattr(shard, "fingerprint", None) != hit.shard_fingerprint:
-                continue
-            if hit.node_id not in shard.public_node_ids:
-                continue
-            mount_configs = getattr(self, "_mount_by_id", None)
-            if isinstance(mount_configs, Mapping):
-                mount_config = mount_configs.get(hit.mount)
-                if mount_config is None:
-                    continue
-                remote_catalog = self._build_remote_generation_shard(
-                    mount_config,
-                    shard,
-                    route_edition=hit.edition,
-                    admission_edition=target_edition,
-                )
-                _mount_id, _edition_id, slug = hit.node_id.split(":", 2)
-                node = remote_catalog.get_by_slug("" if slug == "index" else slug)
-            else:
-                node = self.get_by_node_id(hit.node_id)
-            if node is None or node.mount != hit.mount or node.edition != hit.edition:
-                continue
-            if not include_private and not self.can_access_node(
-                node,
-                subject,
-                permission=AccessPermission.SEARCH,
-            ):
-                continue
-            if section is not None and node.section != section:
-                continue
-            if tag is not None and tag not in node.tags:
-                continue
-            if lang is not None and node.lang != lang:
-                continue
-            if url_prefix is not None and not node.url.startswith(url_prefix):
-                continue
-            hits.append(
-                FederatedCatalogSearchHit(
-                    node=node,
-                    score=hit.score,
-                    snippet=hit.snippet,
-                    keyword_score=hit.keyword_score,
-                    tfidf_score=hit.tfidf_score,
-                )
-            )
-            if len(hits) >= limit:
-                break
-        return tuple(hits)
+        return _search_pinned_shards(
+            self,
+            query,
+            scoped_shards,
+            target_edition,
+            limit=limit,
+            subject=subject,
+            include_private=include_private,
+            section=section,
+            tag=tag,
+            lang=lang,
+            url_prefix=url_prefix,
+            status=status,
+            include_preview=include_preview,
+            include_eol=include_eol,
+        )
 
     def _remote_mount_ids(self) -> set[str]:
         return {mount.id for mount in self.mounts if mount.source.provider == "remote-shard"}

@@ -26,8 +26,10 @@ CORE_COVERAGE_TESTS = \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
 	tests/test_author_sse_browser.py \
+	tests/test_installed_reader_browser.py \
 	tests/test_kida_shell_browser.py \
-	tests/test_mcp_catalog_search_app_browser.py
+	tests/test_mcp_catalog_search_app_browser.py \
+	tests/test_reader_parity.py
 BROWSER_RESULTS ?= browser-results
 PDF_PROOF_RESULTS ?= pdf-proof
 
@@ -212,7 +214,12 @@ agent: ci-agent
 
 release: ci-release
 
-ci-fast: format-check hygiene
+.PHONY: plume-check
+plume-check:
+	sh app/site_templates/render.sh --check
+	$(PYTHON) app/site_templates/verify.py
+
+ci-fast: format-check hygiene plume-check
 	$(UV_RUN) ruff check src tests app
 	$(MAKE) ty-ratchet
 	$(UV_RUN) ty check \
@@ -273,6 +280,7 @@ ci-fast: format-check hygiene
 		tests/test_access_isolation.py \
 		tests/test_support_policy.py \
 		tests/test_release_publishing.py \
+		tests/test_check_distributions.py \
 		tests/test_live_slo.py \
 		tests/test_hygiene_baseline.py \
 		tests/test_activation_measurement.py \
@@ -293,11 +301,13 @@ ci-fast: format-check hygiene
 		tests/test_publication_provider_contracts.py \
 		tests/test_publication_provider_schemas.py \
 		tests/test_ci_lanes.py \
+		tests/test_ci_orphan_runs.py \
 		tests/test_ci_cost_ratchets.py \
 		tests/test_ci_event_gates.py \
 		tests/test_ci_preview_scope.py \
 		tests/test_ci_preview_fast.py \
 		tests/test_ci_path_classifier.py \
+		tests/test_pmd_export.py \
 		tests/test_ci_workflow_policy.py \
 		tests/test_capability_policy.py \
 		tests/test_capability_schemas.py \
@@ -322,6 +332,7 @@ ci-fast: format-check hygiene
 		tests/test_preview_reporting_workflow.py \
 		tests/test_pdf_proof.py \
 		tests/test_starter_repositories.py \
+		tests/test_site_upgrade.py \
 		tests/test_migration_playbooks.py \
 		tests/test_benchmark_harness.py \
 		tests/test_catalog_update_boundaries.py \
@@ -329,6 +340,7 @@ ci-fast: format-check hygiene
 		tests/test_shard_residency_benchmark.py \
 		tests/test_remote_shards.py \
 		tests/test_author_benchmark_harness.py \
+		tests/test_author_preview_watch.py \
 		tests/test_validation_snapshots.py \
 		tests/test_chirp_docs_incremental.py \
 		tests/test_docs_core.py \
@@ -337,6 +349,7 @@ ci-fast: format-check hygiene
 		tests/test_gateway_identity.py \
 		tests/test_catalog_imports.py \
 		tests/test_record_types.py \
+		tests/test_enterprise_pilots.py \
 		tests/test_retrieval_dataset.py \
 		tests/test_retrieval_benchmarks.py \
 		tests/test_retrieval_conformance.py \
@@ -344,6 +357,7 @@ ci-fast: format-check hygiene
 		tests/test_retrieval_metrics.py \
 		tests/test_search_hot_paths.py \
 		tests/test_safe_html_boundaries.py \
+		tests/test_homepage_layouts.py \
 		tests/test_site_config.py \
 		tests/test_theme_lint.py \
 		tests/test_theme_pack.py \
@@ -352,11 +366,21 @@ ci-fast: format-check hygiene
 		tests/stewards
 
 ci-contract:
+	$(PYTEST) -m "not browser" tests/test_reader_parity.py
 	$(UV_RUN) fura check
 	$(UV_RUN) fura docs-reference \
 		--output content/furatena/docs/reference/generated-cli-config.md --check
 	$(UV_RUN) fura docs-quality
+	$(PYTEST) tests/test_fura_cli_standalone.py -k "api_diff or openapi"
 	$(PYTEST) \
+		tests/test_site_settings.py \
+		tests/test_brand_colors.py \
+		tests/test_editorial_text.py \
+		tests/test_author_store.py \
+		tests/test_author_review.py \
+		tests/test_author_github.py \
+		tests/test_team_store.py \
+		tests/test_signin.py \
 		tests/test_author_authorization.py \
 		tests/test_author_truth.py \
 		tests/test_edition_projection.py \
@@ -367,6 +391,10 @@ ci-contract:
 		tests/test_chirp_docs_response_conformance.py \
 		tests/test_route_manifest.py \
 		tests/test_kida_component_seams.py \
+		tests/test_builtin_layouts.py \
+		tests/test_chirp_contract_inventory.py \
+		tests/test_native_compact.py \
+		tests/test_callout_search.py \
 		tests/test_chirp_docs_template_stack.py \
 		tests/test_chirp_docs_view_lint.py \
 		tests/test_csp.py \
@@ -383,14 +411,20 @@ ci-coverage:
 ci-export:
 	env -u FURA_BASE_URL -u FURA_BASE_PATH -u FURA_WORKERS $(PYTEST) \
 		tests/test_chirp_docs_static_export.py \
+		tests/test_release_feed.py \
+		tests/test_subpath_portability.py \
+		tests/test_toc_heading_ids.py \
+		tests/test_catalog_navigation.py \
+		tests/test_portable_autodoc.py \
+		tests/test_reproducible_catalog.py \
+		tests/test_static_social_cards.py \
+		tests/test_static_artifact_audit.py \
 		tests/test_chirp_docs_workers.py
 	FURA_BASE_URL=https://lbliii.github.io/furatena \
 		FURA_BASE_PATH=/furatena \
 		FURA_WORKERS=8 \
 		$(MAKE) pages-build
-	$(UV_RUN) python -m furatena.catalog.artifact_audit app/public \
-		--base-path /furatena \
-		--site-url https://lbliii.github.io/furatena
+	bash scripts/audit-showcase.sh $(UV_RUN) python -m furatena.catalog.artifact_audit app/public
 
 ci-browser:
 	$(MAKE) ci-browser-full

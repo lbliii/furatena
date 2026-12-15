@@ -6,12 +6,11 @@
   <header class="search-product-card__header">
     <span class="search-product-card__mark" aria-hidden="true">{{ node.title[:2] | upper }}</span>
     <div class="search-product-card__meta">
-      <p class="search-product-card__path">{{ node.mount }} / {{ node.section }}</p>
+      <p class="search-product-card__path">{{ node.mount }}{% if node.edition and node.edition != 'latest' %} · {{ node.edition }}{% end %}{% if node.section %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') }}{% end %}</p>
       <h3 class="search-product-card__title">
         <a href="{{ page_href }}"{{ route_link_attrs(page_href) | html_attrs }}>{{ node.title | highlight_search(query) }}</a>
       </h3>
     </div>
-    <a class="search-product-card__open" href="{{ page_href }}" aria-label="Open {{ node.title }}"{{ route_link_attrs(page_href) | html_attrs }}>↗</a>
   </header>
 
   {% if card.snippet %}
@@ -29,7 +28,8 @@
   </div>
 
   {% if card.matches | length > 0 %}
-  <footer class="search-product-card__matches">
+  <details class="search-product-card__matches">
+    <summary>{{ card.matches | length }} {{ "matching heading" if card.matches | length == 1 else "matching headings" }}</summary>
     {% for match in card.matches %}
     <a class="search-product-card__match" href="{{ match.url }}"{{ route_link_attrs(match.url) | html_attrs }}>
       <span class="search-product-card__match-label">{{ match.label | highlight_search(query) }}</span>
@@ -38,7 +38,7 @@
       {% end %}
     </a>
     {% end %}
-  </footer>
+  </details>
   {% endif %}
 </article>
 {% end %}
@@ -64,7 +64,6 @@
     </p>
     {% end %}
   </div>
-  <a class="search-result__open" href="{{ hit_href }}" aria-label="Open {{ hit.node.title }}"{{ route_link_attrs(hit_href) | html_attrs }}>↗</a>
 </article>
 {% end %}
 
@@ -103,12 +102,20 @@
 </div>
 {% elif search_query %}
 <div class="search-results-empty">
+{% if empty_page | default(false) %}
+<div class="fura-system-note">
+  {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}
+  {% if empty_page.headline %}<h2>{{ empty_page.headline }}</h2>{% end %}
+  {% if empty_page.body %}<p>{{ empty_page.body }}</p>{% end %}
+  {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
+</div>
+{% end %}
   <p class="search-results-empty__title">No results for “{{ search_query }}”{% if active_section %} in {{ active_section }}{% end %}</p>
   <div class="search-results-empty__actions">
     {% if expand_url and (active_section or search_mount or search_tag) and not (search_global | default(false)) %}
     <a class="search-results-empty__action" href="{{ expand_url }}" {{ search_global_expand_nav_attrs | html_attrs }}>Search entire catalog</a>
     {% end %}
-    <a class="search-results-empty__action" href="/search" {{ search_reset_nav_attrs | html_attrs }}>Clear scope</a>
+    <a class="search-results-empty__action" href="/search" {{ search_reset_nav_attrs | html_attrs }}>Clear filters</a>
   </div>
 </div>
 {% else %}

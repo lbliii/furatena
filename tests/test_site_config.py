@@ -28,28 +28,43 @@ class TestSiteConfig:
         product_hrefs = {link.href for link in nav.documentation.links}
         resource_hrefs = {link.href for link in nav.develop.links}
         assert nav.documentation.overview_href == "/platform/"
-        assert product_hrefs == {"/agents/", "/migration/", "/proof/"}
+        assert product_hrefs == {"/agents/", "/product/editions/", "/product/studio/"}
         assert "/docs/get-started/" in resource_hrefs
         assert "/docs/operations/consume-agent-outputs/" in resource_hrefs
 
     def test_home_ctas(self, docs_config) -> None:
         home = docs_config.site.home
-        assert home.cta_primary.href == "/platform/"
-        assert home.cta_secondary.href == "/proof/"
-        assert len(home.metrics) == 3
+        assert home.cta_primary.href == "#report"
+        assert home.cta_secondary.href == "#example"
+        assert home.visual.cta_href == "/agents/"
         assert home.ideas is not None
-        assert len(home.ideas.features) == 3
-        assert home.pipeline is not None
-        assert len(home.pipeline.modes) == 3
-        assert home.stack is None
-        assert home.sources is not None
-        assert len(home.sources.formats) == 4
-        assert home.deployments is not None
-        assert len(home.deployments.options) == 2
+        assert {item.action.href for item in home.ideas.features if item.action} == {
+            "/platform/",
+            "/agents/",
+            "/product/editions/",
+            "/product/studio/",
+        }
         assert home.quick_start is not None
-        assert home.metrics_head is not None
+        assert "uv run fura serve" in home.quick_start.commands
         assert home.explore is not None
-        assert len(home.explore.links) == 4
+        assert {link.href for link in home.explore.links} == {
+            "/themes/",
+            "/platform/",
+            "/agents/",
+            "/product/editions/",
+            "/product/studio/",
+            "/use-cases/developer-onboarding/",
+            "/use-cases/api-changes/",
+            "/use-cases/technical-support/",
+            "/migration/",
+            "/product/",
+            "/use-cases/",
+            "/docs/",
+            "/enterprise/",
+            "/start/",
+            "/develop/",
+            "/proof/",
+        }
 
     def test_theme_id_furatena(self, docs_config) -> None:
         assert docs_config.theme.id == "furatena"
@@ -101,3 +116,17 @@ site:
         assert config.identity.tenant == "acme"
         assert config.identity.workspace == "docs"
         assert config.identity.site == "support-kb"
+
+    def test_partial_home_panel_has_no_publisher_copy(self, tmp_path: Path) -> None:
+        from furatena.catalog.config import load_docs_config
+
+        path = tmp_path / "docs.yaml"
+        path.write_text("site:\n  name: Field Notes\n  home:\n    visual:\n      title: Map\n")
+        site = load_docs_config(path).site
+        assert site.description == "Field Notes"
+        assert not site.tagline
+        assert site.home.visual.title == "Map"
+        assert not site.home.visual.feature_title
+        assert not site.home.visual.feature_body
+        assert not site.home.visual.description
+        assert not site.home.visual.proof_tags

@@ -30,6 +30,21 @@ default to `anonymous`, apply actor, tenant, burst, and sensitive-tool limits pl
 `--author --include-private`; writes default to `dry_run=true` and require both
 `dry_run=false` and `confirmed=true`.
 
+### Search a product family
+
+On a live app with a configured collection called `support`, send
+`{"query":"networking","scope":"support"}` to `semantic_search` or visit
+`/search/semantic?q=networking&scope=support`. The same scope works on the
+reader search page, suggestions and ranked `/search.json` queries. Omit the
+scope to use the usual catalog search. An unknown name returns an invalid
+parameter error. Additional mount and edition filters narrow the selection.
+
+Check `coverage.complete` before interpreting an empty answer. A false value
+means at least one eligible source was unavailable. Each entry in
+`coverage.sources` lists the mount, resolved edition, consuming products and,
+for remote sources, the selected artifact fingerprint. Keep distinct editions
+separate when answering a version-specific question.
+
 ### Tools
 
 “Required input” and “input properties” are the active JSON Schema names.
@@ -37,7 +52,7 @@ default to `anonymous`, apply actor, tenant, burst, and sensitive-tool limits pl
 
 | Tool | Required input | Input properties | Required output | Contract |
 |---|---|---|---|---|
-| `semantic_search` | `query` | `edition`, `include_eol`, `include_preview`, `limit`, `mount`, `query`, `status`, `tag`, `url_prefix` | `query`, `ranking`, `filters`, `count`, `results` | Hybrid keyword and semantic retrieval; `limit` is 1–50 and filters are echoed in the result. |
+| `semantic_search` | `query` | `edition`, `include_eol`, `include_preview`, `limit`, `mount`, `query`, `scope`, `status`, `tag`, `url_prefix` | `query`, `ranking`, `filters`, `count`, `results` | Hybrid retrieval accepts a `limit` of 1–50 and echoes filters. An optional named `scope` selects a product, family, group or collection and adds `coverage` to the result. |
 | `retrieve_node` | `node_id` | `include_eol`, `node_id` | `node_id`, `chunks`, `backlinks`, `api_operation` | Retrieve one accessible catalog node and its context. |
 | `query_graph` | none | `edition`, `edge`, `edge_kind`, `format`, `from`, `include_eol`, `include_preview`, `include_private`, `kind`, `lang`, `limit`, `link_edge`, `linked_from`, `linked_to`, `locale`, `mount`, `offset`, `owner`, `source`, `status`, `tag`, `target`, `team`, `to` | `query`, `page_count`, `edge_count`, `total`, `edge_total`, `limit`, `offset`, `next_offset`, `pages`, `edges`, `graph_nodes` | Filter and paginate pages plus their DCP edges; private inclusion is bounded by session policy. |
 | `traverse_graph` | none | `direction`, `limit`, `node_id`, `url` | `node`, `direction`, `results` | Traverse `neighbors`, `backlinks`, `children`, or `outbound`; limit is 1–100. |
@@ -130,14 +145,28 @@ preserve room for additional pages without changing the public prefix.
 
 | Stable route identifier | Purpose |
 |---|---|
-| `route:GET /platform.md` | Markdown representation of the content-control-plane overview. |
-| `route:GET /platform/{slug:path}` | Platform overview and future product-detail pages. |
-| `route:GET /agents.md` | Markdown representation of the agent-delivery overview. |
-| `route:GET /agents/{slug:path}` | Agent delivery and governance pages. |
-| `route:GET /migration.md` | Markdown representation of the migration overview. |
+| `route:GET /themes.md` | Markdown for the [theme showcase](/themes/). |
+| `route:GET /themes/{slug:path}` | [Theme showcase](/themes/) and its design recipes. |
+| `route:GET /platform.md` | Markdown for [Publishing](/platform/). |
+| `route:GET /platform/{slug:path}` | Publishing and [governed previews](/platform/governed-pr-previews/). |
+| `route:GET /agents.md` | Markdown for [Agent readiness](/agents/). |
+| `route:GET /agents/{slug:path}` | Retrieval examples and local MCP evidence. |
+| `route:GET /product/` | [Product overview](/product/) with links to the workflows. |
+| `route:GET /product.md` | Markdown index of product workflows. |
+| `route:GET /product/{slug:path}` | [Editions](/product/editions/) and [Studio](/product/studio/), including `/product/editions.md` and `/product/studio.md`. |
+| `route:GET /use-cases/` | [Use cases](/use-cases/) grouped by task. |
+| `route:GET /use-cases.md` | Markdown index of use cases. |
+| `route:GET /use-cases/{slug:path}` | [Onboarding](/use-cases/developer-onboarding/), [API changes](/use-cases/api-changes/) and [support](/use-cases/technical-support/). |
+| `route:GET /enterprise/` | [Enterprise planning pilot](/enterprise/) with synthetic releases. |
+| `route:GET /enterprise.md` | Markdown for the enterprise example. |
+| `route:GET /enterprise/{slug:path}` | Enterprise section dispatcher. The pilot lives at the section root. |
+| `route:GET /start/` | Getting started with a local checkout. |
+| `route:GET /start.md` | Markdown for [local setup](/start/). |
+| `route:GET /start/{slug:path}` | Local setup, preview and evaluation commands. |
+| `route:GET /migration.md` | Markdown for [Migration](/migration/). |
 | `route:GET /migration/{slug:path}` | Migration workflow and source-specific guidance. |
-| `route:GET /proof.md` | Markdown representation of the platform-proof overview. |
-| `route:GET /proof/{slug:path}` | Inspectable proof, pilot, and methodology pages. |
+| `route:GET /proof.md` | Markdown for [published evidence](/proof/). |
+| `route:GET /proof/{slug:path}` | Search methodology and publication fixtures. |
 
 | URL | Media/shape | Stable schema or purpose |
 |---|---|---|
@@ -167,6 +196,7 @@ preserve room for additional pages without changing the public prefix.
 | `/objects.inv` | `binary` | Default Sphinx v2 reference inventory. |
 | `/preview-manifest.json` | `json` | Authenticated PR-only manifest binding the reviewed SHA and frozen fingerprint to Railway environment, deployment, domain, and readiness evidence. |
 | `/readyz` | `json` | Safe-to-serve checks; HTTP 200 for `ready`, HTTP 503 for `not_ready`. |
+| `/robots.txt` | `text` | Public crawler policy with absolute sitemap links for the current docs and eligible canonical releases. |
 | `/routes.json` | `json` | `route_count` and route records with methods, path, handler, response, template, and fragment contracts. |
 | `/search.json` | `json` | Public search records with URLs, text, tags, chunks, API hints, and provenance. |
 | `/search/semantic` | `json` | Query, hybrid ranking mode, count, and accessible result records. |
@@ -247,6 +277,9 @@ configuration errors exit 3, and source conflicts exit 4. Pattern ids ending in
 | `fura.docs_quality.*`, `fura.docs_quality.exemption` | Documentation completeness or stale exemption; follow the named owner and page-type recommendation. |
 | `fura.presentation.*` | Presentation manifest, path, template, token, preview, or conformance failure; run `fura theme check PACK --json`, apply the diagnostic recovery, and regenerate references. |
 | `fura.scorecard.*` | Adoption gate is unmet; route the documented remediation to the gate owner before the next decision date. |
+| `fura.studio_review.conflict` | Check the base commit, managed branch and saved file. Reconcile changes before submitting again. |
+| `fura.studio_review.provider` | Check GitHub availability and repository permissions. Look for an existing PR before retrying the saved revision. |
+| `fura.studio_review.visibility` | The saved source does not qualify for public submission. Use private review for drafts and restricted material. |
 | `fura.studio_review.preview`, `fura.studio_review.rejected` | Studio could not submit the saved page or render its protected preview; save the current revision and submit that review again. |
 
 Exact rule-id index:
@@ -258,13 +291,13 @@ Exact rule-id index:
 - `fura.agent.output_schema`, `fura.agent.parameter_description`, `fura.agent.permission_note`, `fura.agent.resource_metadata`, `fura.agent.tool_description`
 - `fura.agent_safety.private_leak`, `fura.agent_safety.stale_context`
 - `fura.api`, `fura.author`, `fura.author.authorization`, `fura.author.conflict`, `fura.author.csrf`, `fura.author.method`, `fura.author.target`
-- `fura.studio_review.preview`, `fura.studio_review.rejected`
+- `fura.studio_review.preview`, `fura.studio_review.rejected`, `fura.studio_review.conflict`, `fura.studio_review.provider`, `fura.studio_review.visibility`
 - `fura.check`, `fura.content`, `fura.content_deployment`, `fura.dcp`, `fura.docs_reference.drift`, `fura.evals.*`, `fura.evals.retrieval_regression`
 - `fura.docs_quality.*`, `fura.docs_quality.exemption`
 - `fura.impact.stale_public_output`, `fura.lifecycle`, `fura.mcp`, `fura.mcp.author`, `fura.mcp.privileged_token`, `fura.mcp.rate_limit`
 - `fura.identity.*`
 - `fura.migrate`, `fura.migrate.unmigrated_component`, `fura.migration.compat.mdx`, `fura.migration.compat.myst`, `fura.migration.compat.rst`, `fura.migration.remediation.manual`, `fura.migration.report`, `fura.migration.source_unavailable`
-- `fura.pdf`, `fura.recipes`, `fura.visibility_leak`
+- `fura.pdf`, `fura.pmd`, `fura.recipes`, `fura.visibility_leak`
 - `fura.public_projection`, `fura.public_projection.catalog_stale`, `fura.public_projection.incomplete`, `fura.public_projection.lifecycle_stale`, `fura.public_projection.mutated`, `fura.public_projection.node_mismatch`, `fura.public_projection.node_missing`, `fura.public_projection.operation`, `fura.public_projection.privacy_canary`, `fura.public_projection.source_stale`
 - `fura.publish_shard`, `fura.publish_shard.auth`, `fura.publish_shard.conflict`, `fura.publish_shard.partial`
 - `fura.remote_shard`, `fura.remote_shard.fetch`, `fura.remote_shard.unavailable`, `fura.remote_shard.verify`

@@ -13,8 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from chirp.testing import TestClient
-
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
@@ -25,7 +23,7 @@ from furatena.catalog.presentation_pack import (
     load_presentation_manifest,
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from furatena.catalog.static_export import StaticExportOptions, export_static_site
+from furatena.catalog.static_export import StaticExportOptions, _ExportClient, export_static_site
 from furatena.catalog.view_lint import check_view_templates
 from furatena.catalog.visibility_audit import scan_visibility_leaks, visibility_canaries
 
@@ -264,9 +262,10 @@ def generate_reference_preview(root: Path, output: Path, *, check: bool = False)
     content_format_routes, unavailable_content_formats = _available_content_format_routes()
     with tempfile.TemporaryDirectory(prefix="fura-presentation-preview-") as temporary:
         workspace = Path(temporary)
-        docs = _fixture_app(validation.pack, workspace)
+        pack = _stage_fixture_pack(validation.pack, workspace, output)
+        docs = _fixture_app(pack, workspace)
         rendered = asyncio.run(_render_routes(docs))
-        files = _preview_files(validation.pack, rendered)
+        files = _preview_files(pack, rendered)
     drift = _write_or_check(output.resolve(), files, check=check)
     expected_statuses = {name: 404 if name == "error" else 200 for name in rendered}
     render_ok = all(
@@ -276,7 +275,7 @@ def generate_reference_preview(root: Path, output: Path, *, check: bool = False)
     )
     report = {
         "ok": not drift and render_ok,
-        "pack": validation.pack.public_record(),
+        "pack": pack.public_record(),
         "view_kinds": sorted(_VIEW_ROUTES),
         "content_formats": sorted(_CONTENT_FORMAT_ROUTES),
         "rendered_content_formats": sorted(content_format_routes),
@@ -307,7 +306,8 @@ def run_presentation_conformance(
     content_format_routes, unavailable_content_formats = _available_content_format_routes()
     with tempfile.TemporaryDirectory(prefix="fura-presentation-conformance-") as temporary:
         workspace = Path(temporary)
-        target = _fixture_app(validation.pack, workspace / "target")
+        pack = _stage_fixture_pack(validation.pack, workspace / "target", output)
+        target = _fixture_app(pack, workspace / "target")
         baseline = _fixture_app(None, workspace / "baseline")
         target_rendered = asyncio.run(_render_routes(target))
         baseline_agents = asyncio.run(_agent_outputs(baseline))
@@ -342,7 +342,7 @@ def run_presentation_conformance(
         report = {
             "schema_version": 1,
             "ok": all(checks.values()),
-            "pack": validation.pack.public_record(),
+            "pack": pack.public_record(),
             "checks": checks,
             "agent_output_sha256": {
                 key: hashlib.sha256(value.encode()).hexdigest()
@@ -361,13 +361,22 @@ def run_presentation_conformance(
     return GeneratedResult(output.resolve(), tuple(files), drift, report)
 
 
+def _stage_fixture_pack(pack: PresentationPack, workspace: Path, output: Path) -> PresentationPack:
+    """Render and fingerprint the same sources without feeding reports back into the pack."""
+    destination = workspace / "app" / "presentation" / pack.id
+    reports = {pack.root / ".fura-preview", pack.root / ".fura-conformance", output.resolve()}
+
+    def ignore_reports(directory: str, names: list[str]) -> set[str]:
+        return {name for name in names if Path(directory) / name in reports}
+
+    shutil.copytree(pack.root, destination, ignore=ignore_reports)
+    return load_presentation_manifest(destination / PRESENTATION_MANIFEST_NAME, source="local")
+
+
 def _fixture_app(pack: PresentationPack | None, workspace: Path) -> DocsApp:
     app_root = workspace / "app"
     content = app_root / "content"
     content.mkdir(parents=True)
-    if pack is not None:
-        destination = app_root / "presentation" / pack.id
-        shutil.copytree(pack.root, destination)
     selection = "  layout: vanilla\n"
     trusted = ""
     if pack is not None:
@@ -490,13 +499,13 @@ def _write_fixture_content(content: Path) -> None:
 
 
 async def _render_routes(docs: DocsApp) -> dict[str, dict[str, Any]]:
-    client = TestClient(docs.create_app())
+    client = _ExportClient(docs.create_app())
     rendered: dict[str, dict[str, Any]] = {}
     content_format_routes, _unavailable_content_formats = _available_content_format_routes()
     routes = {**_VIEW_ROUTES, **content_format_routes, **_FIXTURE_ROUTES, **_EXTRA_ROUTES}
     for name, route in sorted(routes.items()):
         full = await client.get(route)
-        fragment = await client.get(route, headers={"HX-Request": "true"})
+        fragment = await client.get(route, fragment=True)
         rendered[name] = {
             "route": route,
             "status": full.status,
@@ -508,7 +517,7 @@ async def _render_routes(docs: DocsApp) -> dict[str, dict[str, Any]]:
 
 
 async def _agent_outputs(docs: DocsApp) -> dict[str, str]:
-    client = TestClient(docs.create_app())
+    client = _ExportClient(docs.create_app())
     catalog = await client.get("/catalog.json")
     llms = await client.get("/llms.txt")
     payload = json.loads(catalog.text)

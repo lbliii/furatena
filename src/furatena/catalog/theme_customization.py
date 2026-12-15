@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from furatena.catalog.config import DocsConfig
+from furatena.catalog.presentation_pack import resolve_presentation
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.theme_pack import resolve_theme_paths
 
@@ -123,7 +124,7 @@ def _template_candidates(
 
 
 def _asset_candidates(docs: DocsConfig, logical_path: str) -> list[ThemeCandidate]:
-    skin = resolve_theme_paths(docs)
+    skin = resolve_theme_paths(docs, presentation=resolve_presentation(docs))
     rel = logical_path.removeprefix("assets/").strip("/")
     candidates: list[ThemeCandidate] = []
     app_path = (docs.theme_dir / "assets" / rel).resolve()

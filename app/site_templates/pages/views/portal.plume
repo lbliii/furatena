@@ -1,0 +1,59 @@
+@plume 1
+title = "Portal"
+
+@data
+[types.Mount]
+label = "str"
+page_count = "int"
+default = "bool"
+href = "str"
+
+[mounts]
+type = "list[Mount]"
+input = true
+
+[page_count]
+type = "int"
+input = true
+
+@layout
+{% block app_content %}
+{% if fura_reader() %}
+<section class="{{ fura_reader() }}-workspace" data-reader-workspace aria-labelledby="portal-title">
+  <header>
+    <p>Workspace</p>
+    <h1 id="portal-title">Your spaces</h1>
+    <span>{{ page_count }} pages across {{ mounts | length }} spaces</span>
+  </header>
+  <div>
+    {% for mount in mounts %}
+    <a href="{{ mount.href }}"{{ route_link_attrs(mount.href) | html_attrs }}>
+      <strong>{{ mount.label }}</strong>
+      <span>{{ mount.page_count }} pages{% if mount.default %} · Default{% end %}</span>
+    </a>
+    {% end %}
+  </div>
+  <a href="/catalog.json" hx-boost="false" data-catalog-explorer="map">Catalog explorer</a>
+  <a data-reader-resume hidden>Continue reading</a>
+</section>
+{% else %}
+<section class="fura-container fura-stack fura-stack--lg" aria-labelledby="catalog-title">
+  <header class="fura-page-header">
+    <h1 id="catalog-title">Documentation Portal</h1>
+    <p class="fura-text-muted fura-font-sm">Choose a documentation collection to browse.</p>
+  </header>
+  <p class="fura-meta">{{ page_count }} pages indexed across {{ mounts | length }} mounts.</p>
+  <div class="fura-grid fura-grid--cols-2 fura-grid--gap-md">
+    {% for mount in mounts %}
+    <article class="fura-card">
+      <header class="fura-card__header">
+        <h2 class="fura-card__title">{{ mount.label }}</h2>
+        <p class="fura-text-muted fura-font-sm">{{ mount.page_count }} pages{% if mount.default %} · default{% end %}</p>
+      </header>
+      <p class="fura-card__body"><a href="{{ mount.href }}"{{ route_link_attrs(mount.href) | html_attrs }}>Open mount</a></p>
+    </article>
+    {% end %}
+  </div>
+</section>
+{% end %}
+{% end %}

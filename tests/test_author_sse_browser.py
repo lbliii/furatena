@@ -141,8 +141,41 @@ async def browser() -> AsyncIterator[Browser]:
 
 
 @pytest.fixture()
-def author_server(tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    page = _write_author_fixture(tmp_path)
+def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
+    branded = getattr(request, "param", None) in ("branded", "separate")
+    page = _write_author_fixture(tmp_path, project_theme=not branded)
+    if branded:
+        import yaml
+
+        from furatena.catalog.brand import initial_brand
+
+        with (tmp_path / "docs.yaml").open("a") as stream:
+            stream.write(
+                "\nsite: {name: Old name}\nbrand: brand/brand.yaml\n"
+                "presentation: {layout: docs, skin: vanilla}\n"
+            )
+        (tmp_path / "content/_index.md").write_text("---\ntitle: Home\nlayout: home\n---\n")
+        kit = initial_brand("Canopy")
+        kit["colors"]["light"]["accent"] = "#767676"
+        kit["colors"]["dark"]["accent"] = "#FFE31A"
+        if request.param == "separate":
+            kit["colors"]["light"]["button"] = "#FFE31A"
+            kit["colors"]["dark"]["button"] = "#101010"
+        kit["fonts"]["body"] = "Verdana"
+        kit["identity"]["logo"] = "assets/logo.svg"
+        (tmp_path / "brand/assets").mkdir(parents=True)
+        (tmp_path / "brand/assets/logo.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">'
+            '<circle cx="10" cy="10" r="9" fill="green"/></svg>'
+        )
+        (tmp_path / "brand/brand.yaml").write_text(yaml.safe_dump(kit))
+    if getattr(request, "param", None) in ("settings", "artwork"):
+        with (tmp_path / "docs.yaml").open("a") as stream:
+            stream.write("\nbrand: true\nstandards: true\n")
+        if request.param == "artwork":
+            from tests.support import write_artwork_pack
+
+            write_artwork_pack(tmp_path)
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
@@ -280,8 +313,18 @@ async def _wait_for_request_count(
     raise AssertionError("expected browser request was not observed")
 
 
+async def _wait_for_window_state(page: Page, predicate: str, *, timeout: float = 30) -> None:
+    """Poll the application directly without Playwright's in-page eval under CSP."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if await page.evaluate(predicate):
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"Browser state did not settle: {predicate}")
+
+
 async def _wait_for_htmx(page: Page) -> None:
-    await page.wait_for_function("window.__furaHtmxReady === true", timeout=10_000)
+    await _wait_for_window_state(page, "window.__furaHtmxReady === true", timeout=10)
 
 
 async def _submit_studio(page: Page, *, button_name: str) -> None:
@@ -359,8 +402,8 @@ async def test_author_sse_updates_preview_without_polling(
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests)
+        assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"
         await asyncio.sleep(0.25)
         assert len(event_requests) == 1
         await page.locator("#page-root").get_by_text("Hello from browser SSE.").wait_for()
@@ -376,17 +419,20 @@ async def test_author_sse_updates_preview_without_polling(
               probe.id = "fura-e2e-focus-probe";
               probe.value = "preserve-me";
               document.body.appendChild(probe);
-              window.scrollTo(0, 320);
-              probe.focus();
+              probe.focus({preventScroll: true});
               probe.setSelectionRange(2, 8);
+              probe.dataset.scrollFinished = "false";
+              document.addEventListener("scrollend", () => {
+                probe.dataset.scrollFinished = "true";
+              }, {once: true});
+              window.scrollTo({top: 320, behavior: "smooth"});
             }
             """
         )
         _dirty_page(page_path, "Updated through a real browser SSE event.")
-        await page.wait_for_function("window.__furaAuthorReloadCount >= 1", timeout=20_000)
-        await _wait_for_request_count(author_reload_requests, timeout=10.0)
-        await page.wait_for_function("window.__furaAuthorLastReloadStatus !== undefined")
-        assert await page.evaluate("window.__furaAuthorLastReloadStatus") == 200
+        # Wait on the actual swap. Playwright's string predicates require eval
+        # while the author page intentionally forbids it.
+        await _wait_for_request_count(author_reload_requests, timeout=20.0)
         await (
             page.locator("#page-root")
             .get_by_text("Updated through a real browser SSE event.")
@@ -394,15 +440,10 @@ async def test_author_sse_updates_preview_without_polling(
         )
 
         assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"
+        assert await page.evaluate("window.__furaAuthorLastReloadStatus") == 200
         assert await page.evaluate("window.__furaAuthorReloadCount") == 1
         assert len(event_requests) == 1
-        await page.wait_for_function(
-            "document.activeElement && document.activeElement.id === 'fura-e2e-focus-probe'",
-            timeout=5_000,
-        )
-        assert await page.evaluate("document.activeElement && document.activeElement.id") == (
-            "fura-e2e-focus-probe"
-        )
+        await expect(page.locator("#fura-e2e-focus-probe")).to_be_focused(timeout=5_000)
         assert await page.evaluate(
             """
             () => {
@@ -411,7 +452,10 @@ async def test_author_sse_updates_preview_without_polling(
             }
             """
         ) == [2, 8]
-        assert await page.evaluate("window.scrollY") >= 300
+        await expect(page.locator("#fura-e2e-focus-probe")).to_have_attribute(
+            "data-scroll-finished", "true", timeout=5000
+        )
+        assert await page.evaluate("window.scrollY") == 320
         assert stale_requests == []
     finally:
         await context.close()
@@ -442,7 +486,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
         assert await page.evaluate("htmx.version") == "2.0.10"
         assert await page.locator('script[data-chirp="htmx"]').count() == 1
         await _wait_for_request_count(streams)
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         editor = page.locator("#author-studio-source")
         revision = page.locator('input[name="source_revision"]')
         original_revision = await revision.input_value()
@@ -456,9 +500,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
             .get_by_text("New source from another editor.")
             .wait_for()
         )
-        await page.wait_for_function(
-            "document.activeElement.id === 'author-studio-source'", timeout=5_000
-        )
+        await expect(editor).to_be_focused(timeout=5_000)
         assert await editor.input_value() == draft
         assert await editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await revision.input_value() == original_revision
@@ -485,7 +527,7 @@ async def test_legacy_studio_refresh_handles_custom_forms_and_sibling_panels(
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         editor = page.locator("#author-studio-source")
         if form_shape == "standalone":
             await editor.evaluate("el => el.form.replaceWith(el)")
@@ -612,7 +654,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
         response = await response_info.value
         assert response.status == 404
         assert response.request.headers["x-csrf-token"]
-        await page.wait_for_function("window.__furaHtmx4ErrorStatus === 404")
+        await _wait_for_window_state(page, "window.__furaHtmx4ErrorStatus === 404")
         await page.locator("#page-root").get_by_text("404").first.wait_for()
     finally:
         await context.close()
@@ -622,7 +664,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-async def test_htmx4_preview_sse_signal_exposes_focus_regression(
+async def test_htmx4_preview_sse_preserves_focus_and_selection(
     browser: Browser,
     htmx4_author_server: tuple[str, Path],
 ) -> None:
@@ -646,12 +688,12 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
     await page.route("**/docs/_author/events?**", delay_sse_connection)
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         marker = page.locator("#fura-author-sse")
         assert await marker.get_attribute("hx-sse:connect")
         assert await marker.get_attribute("data-fura-sse-extension-active") == "1"
-        await page.wait_for_function(
-            "document.getElementById('fura-author-sse')._htmx?.sse != null"
+        await _wait_for_window_state(
+            page, "document.getElementById('fura-author-sse')._htmx?.sse != null"
         )
         await asyncio.sleep(0.1)
         assert len(event_requests) == 1
@@ -669,21 +711,20 @@ async def test_htmx4_preview_sse_signal_exposes_focus_regression(
             """
         )
         _dirty_page(page_path, "Updated through the htmx 4 SSE extension.")
-        # Beta5 can replace the document while settling the invalidation. Count the
-        # real reload request in Playwright so the observation survives navigation.
+        # Count requests outside the page so a full navigation cannot reset the evidence.
         await _wait_for_request_count(reload_requests, timeout=20.0)
         await (
             page.locator("#page-root")
             .get_by_text("Updated through the htmx 4 SSE extension.")
             .wait_for()
         )
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await asyncio.sleep(0.5)
         assert len(reload_requests) == 1
-        # Known beta5 blocker: the content reload succeeds but active focus is
-        # lost during v4 SSE processing. In repeated runs the control may also
-        # be removed before the manual reload fetch settles.
-        assert await page.evaluate("document.activeElement.id") != "htmx4-focus-probe"
+        probe = page.locator("#htmx4-focus-probe")
+        await expect(probe).to_be_focused()
+        await expect(probe).to_have_value("preserve-me")
+        assert await probe.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await page.evaluate("window.__furaAuthorReloadMode") == "sse"
     finally:
         await context.close()
@@ -713,7 +754,7 @@ async def test_author_eventsource_fallback_owns_one_stream_without_htmx_sse(
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests)
         await asyncio.sleep(0.25)
         assert len(event_requests) == 1
@@ -723,7 +764,7 @@ async def test_author_eventsource_fallback_owns_one_stream_without_htmx_sse(
         )
 
         _dirty_page(page_path, "Updated through the EventSource compatibility fallback.")
-        await page.wait_for_function("window.__furaAuthorReloadCount === 1", timeout=20_000)
+        await _wait_for_window_state(page, "window.__furaAuthorReloadCount === 1", timeout=20)
         await (
             page.locator("#page-root")
             .get_by_text("Updated through the EventSource compatibility fallback.")
@@ -766,7 +807,7 @@ async def test_htmx_cleanup_closes_author_sse_before_the_next_page_stream(
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests)
         assert len(event_requests) == 1
 
@@ -785,7 +826,7 @@ async def test_htmx_cleanup_closes_author_sse_before_the_next_page_stream(
 
         await page.goto(f"{base_url}/docs/target/", wait_until="domcontentloaded")
         await page.locator("#page-root").get_by_text("Preloaded target response.").wait_for()
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await _wait_for_request_count(event_requests, count=2)
         await asyncio.sleep(0.25)
 
@@ -812,7 +853,7 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
 
         chrome = page.locator("#fura-author-chrome")
         actions = page.locator("[data-chirp-page-actions]").first
@@ -849,8 +890,8 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
             assert box["x"] + box["width"] <= viewport["width"] + 1
 
         await chrome.locator("[data-fura-author-open-workflow]").click()
-        await page.wait_for_function(
-            "document.getElementById('fura-author-chrome')?.getAttribute('data-fura-author-tray-open') === 'true'"
+        await expect(page.locator("#fura-author-chrome")).to_have_attribute(
+            "data-fura-author-tray-open", "true"
         )
 
         details = chrome.locator(".fura-author-chrome__details")
@@ -912,11 +953,10 @@ async def test_author_htmx_failure_keeps_status_focus_recovery_and_one_sse_owner
     page = await context.new_page()
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         await page.locator("[data-fura-author-open-workflow]").click()
-        await page.wait_for_function(
-            "document.getElementById('fura-author-chrome')?.getAttribute("
-            "'data-fura-author-tray-open') === 'true'"
+        await expect(page.locator("#fura-author-chrome")).to_have_attribute(
+            "data-fura-author-tray-open", "true"
         )
         confirmation = page.locator('[data-author-action="mark_draft"] .fura-author-truth__confirm')
         await confirmation.locator("summary").click()
@@ -935,9 +975,7 @@ async def test_author_htmx_failure_keeps_status_focus_recovery_and_one_sse_owner
 
         feedback = page.locator("#fura-author-feedback")
         await feedback.wait_for()
-        await page.wait_for_function(
-            "document.activeElement && document.activeElement.id === 'fura-author-feedback'"
-        )
+        await expect(feedback).to_be_focused()
         assert await feedback.get_attribute("data-author-feedback-ok") == "false"
         assert await page.locator("#fura-author-sse").count() == 1
         assert page_path.read_bytes() == source_before
@@ -1012,6 +1050,42 @@ async def test_author_truth_and_confirmation_remain_usable_without_javascript(
         assert recovery_id is not None
         assert await chrome.locator(f"#{recovery_id}").count() == 1
         assert await page.evaluate("document.documentElement.scrollWidth") <= 390
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_profile_outline_and_saved_guidance(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context(viewport={"width": 390, "height": 844})
+    page = await context.new_page()
+    page.set_default_timeout(10000)
+    target = page_path.parent / "profiled.md"
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?new=1&slug=docs/profiled&title=Profiled")
+        await page.get_by_label("Content profile").select_option("reference")
+        await page.get_by_role("button", name="Start fresh").click()
+        panel = page.locator('[data-content-profile="reference"]')
+        await panel.wait_for()
+        assert not target.exists()
+        source = page.locator("#author-studio-source")
+        outline = await source.input_value()
+        assert "profile: reference" in outline and "## Syntax" in outline
+        assert "Add content under Syntax" in await panel.inner_text()
+        assert await page.evaluate("document.documentElement.scrollWidth") <= 390
+        await source.fill(outline.replace("## Syntax", "## Syntax\n\nUse the command."))
+        await _submit_studio(page, button_name="Create draft")
+        assert "Outline complete" in await panel.inner_text()
+        assert "profile: reference" in target.read_text()
+        assert "visibility: draft" in target.read_text()
+        await source.fill(outline.replace("## Syntax", "## Other"))
+        await _submit_studio(page, button_name="Save source")
+        await panel.get_by_text("Add a Syntax section").wait_for()
     finally:
         await context.close()
 
@@ -1102,10 +1176,7 @@ async def test_search_result_navigates_to_document(
         await result.wait_for()
         await result.click()
         # Boosted navigation updates history with pushState instead of a full load event.
-        await page.wait_for_function(
-            "url => window.location.href === url",
-            arg=f"{base_url}/docs/page/",
-        )
+        await page.wait_for_url(f"{base_url}/docs/page/")
         await page.locator("#page-root").get_by_text("Hello from browser SSE.").wait_for()
     finally:
         await context.close()
@@ -1147,9 +1218,7 @@ async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
         await target.wait_for()
-        await page.wait_for_function(
-            "document.querySelector('#page-content a[href=\\\"/docs/target/\\\"]').preloadState === 'READY'"
-        )
+        await expect(target).to_have_js_property("preloadState", "READY")
         assert await target.get_attribute("hx-boost") == "true"
         assert await target.get_attribute("preload") == "mouseover"
 
@@ -1164,9 +1233,7 @@ async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
         preload_response = await response_info.value
         assert preload_response.ok
         assert preload_response.headers.get("cache-control") == "private, max-age=60"
-        await page.wait_for_function(
-            "document.querySelector('#page-content a[href=\\\"/docs/target/\\\"]').preloadState === 'DONE'"
-        )
+        await expect(target).to_have_js_property("preloadState", "DONE")
         assert len(target_requests) == 1
 
         await target.click()
@@ -1259,9 +1326,7 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
         await page.route(target_url, delay_navigation)
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
-        await page.wait_for_function(
-            """document.querySelector('#page-content a[href="/docs/target/"]').preloadState === "READY" """
-        )
+        await expect(target).to_have_js_property("preloadState", "READY")
         # Click during the extension's 100 ms hover delay, before the preload is issued.
         await target.evaluate(
             """link => {
@@ -1318,7 +1383,7 @@ async def test_htmx4_stable_hover_click_and_history(
         await target.click()
         await page.wait_for_url(target_url)
         await page.locator("#page-root h1").filter(has_text="Target").first.wait_for()
-        await page.wait_for_function("document.title.includes('Target')")
+        await expect(page).to_have_title(re.compile("Target"))
         active = await page.locator('#docs-sidebar a[aria-current="page"]').evaluate_all(
             "links => [...new Set(links.map(link => link.getAttribute('href')))]"
         )
@@ -1391,9 +1456,9 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
               const style = getComputedStyle(el);
               const probe = document.createElement("span");
               document.body.appendChild(probe);
-              probe.style.color = "var(--chirpui-accent)";
+              probe.style.color = "var(--fura-accent)";
               const accent = getComputedStyle(probe).color;
-              probe.style.color = "var(--chirpui-on-accent)";
+              probe.style.color = "var(--fura-on-accent)";
               const onAccent = getComputedStyle(probe).color;
               probe.remove();
               return {
@@ -1421,7 +1486,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert link_paint["textDecorationLine"] == "none"
         assert link_paint["backgroundColor"] in {"rgba(0, 0, 0, 0)", "transparent"}
         await _wait_for_request_count(streams)
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
         source = page.locator("#author-studio-source")
         revision = page.locator('input[name="source_revision"]')
         initial_revision = await revision.input_value()
@@ -1438,7 +1503,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
             .get_by_text("Concurrent source change.")
             .wait_for()
         )
-        await page.wait_for_function("document.activeElement.id === 'author-studio-source'")
+        await expect(source).to_be_focused()
         assert await source.input_value() == draft
         assert await source.evaluate("el => [el.selectionStart, el.selectionEnd]") == [2, 8]
         assert await revision.input_value() == initial_revision
@@ -1457,12 +1522,21 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert "Concurrent source change." in page_path.read_text()
         await page.reload(wait_until="domcontentloaded")
         await _wait_for_request_count(streams, count=2)
-        await page.wait_for_function("window.__furaAuthorReloadMode === 'sse'")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
+        # Reconnecting replays the edit already rendered by the fresh page.
+        # That signal must not replace the editor during the next keystroke.
+        await _wait_for_window_state(
+            page, "window.__furaAuthorLastInvalidation?.current?.slug === 'docs/page'"
+        )
+        assert await page.evaluate("window.__furaAuthorReloadCount || 0") == 0
         await source.fill("")
         async with page.expect_response(lambda r: r.request.method == "POST") as invalid:
             await page.get_by_role("button", name="Save source").click()
         validation = await invalid.value
         assert validation.request.headers["hx-request-type"] == "partial"
+        assert parse_qs(validation.request.post_data or "", keep_blank_values=True)["source"] == [
+            ""
+        ]
         assert validation.status == 422
         await (
             page.get_by_label("Save diagnostics")
@@ -1494,6 +1568,169 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
+@pytest.mark.parametrize(
+    "htmx4_author_server",
+    [("4.0.2", "docs", "review"), ("2.0.10", "docs", "review")],
+    indirect=True,
+)
+async def test_studio_review_keeps_unsaved_edits(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, path = htmx4_author_server
+    context = await browser.new_context(viewport={"width": 320, "height": 640}, is_mobile=True)
+    page = await context.new_page()
+    posts: list[str] = []
+    page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+    # Keep the editor open if the development server also offers a browser reload.
+    page.on("dialog", lambda dialog: dialog.dismiss())
+    # Once the Save response is rendered, Studio skips same-revision events.
+    # Hold that response until the original editor has requested a refresh,
+    # then deliver the refresh after the review receipt.
+    refresh_started = asyncio.Event()
+    release_refresh = asyncio.Event()
+
+    async def defer_save(route: Any) -> None:
+        response = await route.fetch()
+        await asyncio.wait_for(refresh_started.wait(), timeout=10)
+        await route.fulfill(response=response)
+
+    async def defer_refresh(route: Any) -> None:
+        if route.request.headers.get("hx-docs-author-reload"):
+            refresh_started.set()
+            await release_refresh.wait()
+        await route.continue_()
+
+    await page.route("**/_author/studio/save", defer_save)
+    await page.route("**/docs/_author/studio?**", defer_refresh)
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        source = page.locator("#author-studio-source")
+        review = page.locator('button[form="author-studio-review"]')
+        hint = page.locator("#studio-review-hint")
+        original = await source.input_value()
+        draft = original + "\nAn unsaved paragraph.\n"
+        await source.fill(draft)
+        await expect(review).to_be_disabled()
+        await expect(hint).to_contain_text("Save changes")
+        assert await page.evaluate("document.documentElement.scrollWidth") <= 320
+        assert await page.locator("#author-studio-review").evaluate(
+            """form => {
+                const event = new Event("submit", {bubbles: true, cancelable: true});
+                return !form.dispatchEvent(event);
+            }"""
+        )
+        assert not posts
+        assert path.read_text() == original
+        assert await source.input_value() == draft
+        await source.fill(original)
+        await expect(review).to_be_enabled()
+        await source.fill(draft)
+        await page.get_by_role("button", name="Save source").click()
+        await expect(review).to_be_enabled()
+        assert path.read_text() == draft
+        await expect(hint).to_contain_text("saved revision")
+        await page.set_viewport_size({"width": 1280, "height": 900})
+        preview = page.get_by_label("Rendered preview")
+        editor = page.locator("#author-studio-form")
+        left, right = await editor.bounding_box(), await preview.bounding_box()
+        assert left and right and abs(left["y"] - right["y"]) < 2
+        assert left["x"] + left["width"] <= right["x"]
+
+        pending = []
+
+        async def inspect_pending_review(route: Any) -> None:
+            pending.append(await source.is_disabled())
+            await route.continue_()
+
+        await page.route("**/_author/studio/review", inspect_pending_review)
+        await review.click()
+        receipt = page.locator('[data-review-ok="true"]')
+        await expect(receipt).to_be_visible()
+        assert pending == [True]
+        await editor.evaluate("form => form.setAttribute('data-before-refresh', '')")
+        release_refresh.set()
+        await page.locator("[data-before-refresh]").wait_for(state="detached", timeout=10000)
+        await expect(receipt).to_be_visible()
+        await expect(receipt).to_have_count(1)
+        await expect(source).to_be_enabled()
+        await expect(source).to_have_value(draft)
+        await source.click()
+        await source.fill(original)
+        await expect(review).to_be_disabled()
+    finally:
+        release_refresh.set()
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
+@pytest.mark.parametrize(
+    "htmx4_author_server", [("4.0.2", "docs", "review"), ("4.0.2", "docs")], indirect=True
+)
+async def test_studio_defers_metadata_reload_with_unsaved_edits(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, path = htmx4_author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
+        editor = page.locator("#author-studio-source")
+        saved = await editor.input_value()
+        draft = saved + "\nA draft in progress.\n"
+        await editor.fill(draft)
+        assert not await page.evaluate(
+            """() => window.dispatchEvent(new Event("beforeunload", {cancelable:true}))"""
+        )
+        path.write_text("---\ntitle: Revised title\n---\n# Revised heading\n\nOther text.\n")
+        await expect(editor).to_have_attribute("data-reload-pending", "", timeout=10000)
+        assert await page.evaluate("window.__furaAuthorLastReloadKind") == "full"
+        await expect(editor).to_have_value(draft)
+        await expect(
+            page.get_by_text("The page changed. Copy your edits before reloading.")
+        ).to_be_visible()
+        review = page.locator('button[form="author-studio-review"]')
+        if await review.count():
+            await editor.fill(saved)
+            await expect(review).to_be_disabled()
+        await page.reload()
+        await expect(editor).to_have_value(path.read_text())
+        await expect(editor).not_to_have_attribute("data-reload-pending", "")
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_authoring
+@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
+async def test_studio_review_without_script_preserves_editor(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base_url, path = htmx4_author_server
+    context = await browser.new_context(java_script_enabled=False, reduced_motion="reduce")
+    page = await context.new_page()
+    try:
+        await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
+        original = path.read_text()
+        source = page.locator("#author-studio-source")
+        await source.fill("Unsaved changes")
+        async with context.expect_page(timeout=5000) as receipt:
+            await page.get_by_role("button", name="Submit for review").click()
+        await (await receipt.value).locator('[data-review-ok="true"]').wait_for(timeout=5000)
+        assert await source.input_value() == "Unsaved changes"
+        assert path.read_text() == original
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 @pytest.mark.browser_authoring
 @pytest.mark.browser_htmx4
 @pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
@@ -1547,6 +1784,15 @@ async def test_htmx4_stable_studio_submit_for_review_swaps_workspace(
         swapped = page.locator('button[form="author-studio-review"]')
         assert "chirpui-btn" not in (await swapped.get_attribute("class") or "")
         assert await page.locator("#author-studio-workspace").count() == 1
+
+        # A refresh for a different revision must drop the old receipt.
+        _dirty_page(_page_path, "A newer revision.")
+        await (
+            page.get_by_label("Rendered preview")
+            .get_by_text("A newer revision.")
+            .wait_for(timeout=10000)
+        )
+        await expect(notice).to_have_count(0)
     finally:
         await context.close()
 
@@ -1575,3 +1821,321 @@ async def test_htmx4_stable_vanilla_navigation_without_javascript(
         await page.get_by_role("heading", name="Page", exact=True).first.wait_for()
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["settings"], indirect=True)
+async def test_reviewed_settings_and_article_starter(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, source = author_server
+    root = source.parents[2]
+    page = await browser.new_page()
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(url + "/docs/_author/settings")
+
+        async def click(name: str) -> None:
+            await page.get_by_role("button", name=name, exact=True).click()
+
+        await page.get_by_label("Favicon", exact=True).set_input_files(
+            {
+                "name": "favicon.png",
+                "mimeType": "image/png",
+                "buffer": await page.screenshot(clip={"x": 0, "y": 0, "width": 24, "height": 16}),
+            }
+        )
+        await expect(
+            page.get_by_text("24 \N{MULTIPLICATION SIGN} 16 px.", exact=False)
+        ).to_contain_text("square icon")
+        await click("Remove favicon")
+        await expect(page.get_by_text("No custom icon.", exact=True)).to_be_visible()
+        await click("Cobalt")
+        await expect(page.locator("#notes")).to_contain_text("Button")
+        await expect(page.locator("#preview .sample")).to_have_css("color", "rgb(255, 255, 255)")
+        await page.get_by_label("Site name").fill("Field manual")
+        await expect(page.get_by_role("radio", name="Minimal")).to_be_checked()
+        await page.get_by_label("Custom artwork", exact=True).set_input_files(
+            {
+                "name": "share.png",
+                "mimeType": "image/png",
+                "buffer": await page.screenshot(
+                    clip={"x": 0, "y": 0, "width": 1200, "height": 630}
+                ),
+            }
+        )
+        await expect(page.get_by_role("radio", name="Minimal")).not_to_be_checked()
+        await page.get_by_text("Dots", exact=True).click()
+        await expect(page.get_by_role("radio", name="Dots")).to_be_checked()
+        await click("Preview link")
+        preview = page.get_by_role("dialog").get_by_role("img")
+        await expect(preview).to_have_js_property("naturalHeight", 630)
+        await click("X · 1200 \N{MULTIPLICATION SIGN} 600")
+        await expect(preview).to_have_js_property("naturalHeight", 600)
+        await click("Close")
+        chooser = page.get_by_label("Page to customize")
+        await chooser.select_option("404")
+        await page.get_by_label("Headline", exact=True).fill("Find another guide")
+        await page.get_by_label("Page illustration").set_input_files(
+            {
+                "name": "guide.svg",
+                "mimeType": "image/svg+xml",
+                "buffer": b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+            }
+        )
+        await page.get_by_label("Image description", exact=True).fill("Circle")
+        await expect(page.locator("#preview .hero img")).to_have_attribute("alt", "Circle")
+        await chooser.select_option("offline")
+        await page.get_by_label("Headline", exact=True).fill("Reconnect to continue")
+        await chooser.select_option("404")
+        await expect(page.locator("#preview h1")).to_have_text("Find another guide")
+        await click("Edit YAML")
+        await expect(page.get_by_label("Current draft")).to_have_value(re.compile("Field manual"))
+        await click("Apply to draft")
+        await click("Submit for review")
+        await expect(page.get_by_role("dialog")).to_be_visible()
+        assert not (root / "brand/brand.yaml").exists()
+        await click("Approve revision")
+        await expect(page.locator("#message")).to_contain_text("Approved")
+        saved = (root / "brand/brand.yaml").read_text()
+        assert "#325FD4" in saved
+        assert "social_pattern: dots" in saved and "social_image" not in saved
+        await expect(page.get_by_role("radio", name="Dots")).to_be_checked()
+        assert "Reconnect to continue" in saved and "Find another guide" in saved
+        await click("Standards")
+        await page.get_by_label("Upload guide", exact=False).set_input_files(
+            {
+                "name": "Voice.md",
+                "mimeType": "text/markdown",
+                "buffer": b"Internal writing guidance.",
+            }
+        )
+        await expect(page.get_by_label("Title", exact=True)).to_have_value("Voice")
+        await click("How-to guide")
+        await page.get_by_label("Check for all template sections").check()
+        await click("Submit for review")
+        await click("Approve revision")
+        await expect(page.locator("#message")).to_contain_text("Approved")
+        await click("Author view")
+        await click("How-to guide")
+        await expect(page.locator("#preview")).to_contain_text("Internal writing guidance.")
+        await click("Use template")
+        draft = page.get_by_label("Markdown draft")
+        assert "## Steps" in await draft.input_value()
+        assert "Internal writing" not in await draft.input_value()
+        await draft.fill("# Draft\n\n## Steps")
+        await click("Check sections")
+        await expect(page.locator("#dialogStatus")).to_contain_text("Verify the result")
+        await click("Close")
+        await click("MCP preview")
+        await click("Voice")
+        await expect(page.locator("#preview")).to_contain_text("Internal writing guidance.")
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["branded"], indirect=True)
+async def test_approved_kit_reaches_docs_and_landing_controls(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page(reduced_motion="reduce")
+    try:
+        await page.goto(url + "/docs/_author/settings")
+        await expect(page.locator("#notes")).to_contain_text("4.62:1 with black text")
+        await expect(page.locator("#preview .sample")).to_have_css("color", "rgb(0, 0, 0)")
+        await expect(page.get_by_text("Scalable SVG.", exact=True)).to_be_visible()
+        for mode, accent, ink in (
+            ("light", "rgb(118, 118, 118)", "rgb(24, 46, 38)"),
+            ("dark", "rgb(255, 227, 26)", "rgb(235, 245, 239)"),
+        ):
+            await page.emulate_media(color_scheme=mode)
+            await page.goto(url + "/docs/page/")
+            await page.evaluate("m => document.documentElement.dataset.theme = m", mode)
+            bar = page.locator(".docs-site")
+            await expect(bar).to_contain_text("Canopy")
+            await expect(bar.locator(".brand-mark")).to_have_css(
+                "background-image", re.compile("/docs-theme/kit/")
+            )
+            await expect(bar.locator(".nav-search-trigger svg")).to_have_css("color", ink)
+            await expect(
+                page.locator("#page-content p a").filter(has_text="Target").first
+            ).to_have_css("color", accent)
+            await expect(page.locator("#page-content p").first).to_have_css(
+                "font-family", re.compile("Verdana")
+            )
+            await page.goto(url + "/")
+            await page.evaluate("m => document.documentElement.dataset.theme = m", mode)
+            action = page.locator(".landing-find button")
+            await expect(action).to_have_css("background-color", accent)
+            await expect(action).to_have_css("color", "rgb(0, 0, 0)")
+            await action.hover()
+            await expect(action).to_have_css("background-color", accent)
+            await action.focus()
+            await expect(action).to_have_css("outline-color", ink)
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_author_tabs_follow_code_undo_and_redo(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context()
+    try:
+        tabs = [await context.new_page() for _ in range(2)]
+        for tab in tabs:
+            await tab.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+            await _wait_for_window_state(tab, "window.__furaAuthorReloadMode === 'sse'")
+        for name in ("first", "other", "first", "other"):
+            page_path.write_text(
+                f"---\ntitle: Page\n---\n# Page\n\n## Example\n\n```python\n{name}()\n```\n"
+            )
+            for tab in tabs:
+                await expect(tab.locator("#page-root pre code")).to_contain_text(
+                    name, timeout=10000
+                )
+                await expect(tab.locator("#toc-panel")).to_have_count(1)
+                await expect(tab.locator("#fura-author-sse")).to_have_count(1)
+                await expect(tab.locator("#fura-author-chrome")).to_have_count(1)
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_edit_while_preview_response_is_in_flight(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base_url, page_path = author_server
+    context = await browser.new_context()
+    tab = await context.new_page()
+    captured = asyncio.Event()
+    release = asyncio.Event()
+
+    async def hold_first_preview(route: Any) -> None:
+        if not route.request.headers.get("x-fura-author-revision") or captured.is_set():
+            await route.continue_()
+            return
+        response = await route.fetch()
+        captured.set()
+        await release.wait()
+        await route.fulfill(response=response)
+
+    try:
+        await tab.route("**/docs/page/", hold_first_preview)
+        await tab.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+        await _wait_for_window_state(tab, "window.__furaAuthorReloadMode === 'sse'")
+        _dirty_page(page_path, "First version.")
+        await asyncio.wait_for(captured.wait(), timeout=10)
+        _dirty_page(page_path, "Final version.")
+        await _wait_for_window_state(tab, "window.__furaAuthorReloadCount >= 2", timeout=10)
+        release.set()
+        await expect(tab.locator("#page-root")).to_contain_text("Final version.", timeout=10000)
+        await expect(tab.locator("#page-root")).not_to_contain_text("First version.")
+        await expect(tab.locator("#fura-author-sse")).to_have_count(1)
+    finally:
+        release.set()
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["separate"], indirect=True)
+async def test_button_override_keeps_links_separate(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page(reduced_motion="reduce")
+    try:
+        await page.goto(url + "/docs/_author/settings")
+        toggle = page.get_by_label("Separate button fill")
+        await expect(toggle).to_be_checked()
+        await expect(page.locator("#notes")).to_contain_text("16.25:1 with black text")
+        await toggle.uncheck()
+        await expect(page.locator("#notes")).to_contain_text("4.62:1 with black text")
+        await toggle.check()
+        await page.get_by_label("light button", exact=True).fill("#112233")
+        await expect(page.locator("#preview .sample span")).to_have_css(
+            "color", "rgb(255, 255, 255)"
+        )
+        for mode, fill, label, link in (
+            ("light", "rgb(255, 227, 26)", "rgb(0, 0, 0)", "rgb(118, 118, 118)"),
+            ("dark", "rgb(16, 16, 16)", "rgb(255, 255, 255)", "rgb(255, 227, 26)"),
+        ):
+            await page.emulate_media(color_scheme=mode)
+            await page.goto(url + "/")
+            await page.evaluate("m=>document.documentElement.dataset.theme=m", mode)
+            action = page.locator(".landing-find button")
+            await expect(action).to_have_css("background-color", fill)
+            await action.hover()
+            await action.focus()
+            await expect(action).to_have_css("outline-style", "solid")
+            await page.mouse.down()
+            await expect(action).to_have_css("color", label)
+            await expect(action).to_have_css("box-shadow", re.compile("inset"))
+            await expect(action).to_have_css("background-color", fill)
+            await page.mouse.move(0, 0)
+            await page.mouse.up()
+            # Exercise the product template selector with the same approved kit.
+            await page.locator("#page-root").evaluate("""root=>{
+                const group=document.createElement("div");
+                group.className="gilded";
+                group.innerHTML='<button class="btn" id="example-action">Example</button>';
+                root.prepend(group);
+            }""")
+            product = page.locator("#example-action")
+            await product.hover()
+            await expect(product).to_have_css("filter", "none")
+            await expect(product).to_have_css("color", label)
+            await expect(product).to_have_css("background-color", fill)
+            await page.goto(url + "/docs/page/")
+            await page.evaluate("m=>document.documentElement.dataset.theme=m", mode)
+            await expect(
+                page.locator("#page-content p a").filter(has_text="Target").first
+            ).to_have_css("color", link)
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["artwork"], indirect=True)
+async def test_artwork_preview_and_removal(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page()
+    page.set_default_timeout(4500)
+    try:
+        await page.goto(url + "/docs/_author/settings")
+        await expect(page.get_by_text("Add an image before approval.")).to_be_visible()
+        await expect(page.get_by_label("Image for studio.poster")).to_have_count(0)
+        await page.get_by_label("Image for studio.cover").set_input_files(
+            {
+                "name": "image.png",
+                "mimeType": "image/png",
+                "buffer": await page.screenshot(clip={"x": 0, "y": 0, "width": 120, "height": 80}),
+            }
+        )
+        await expect(page.get_by_text("Different aspect ratio.", exact=False)).to_be_visible()
+        await page.get_by_label("Alt text for studio.cover").fill("A forest.")
+        for label in ("Dark mode", "Mobile"):
+            await page.get_by_role("button", name=label, exact=True).click()
+            await expect(page.locator("#preview figure img")).to_have_attribute("alt", "A forest.")
+        await page.get_by_role("button", name="Remove studio.cover").click()
+        await expect(page.locator("#preview figure img")).to_have_count(0)
+        await expect(page.locator("#preview")).to_contain_text("Supply before publishing.")
+    finally:
+        await page.close()

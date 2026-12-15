@@ -1,8 +1,17 @@
 # Vanilla layout
 
-The immutable `vanilla` presentation pack is a complete, neutral layout for every built-in view
-kind. It uses ordinary links and GET forms, emits no client scripts, and ships one small stylesheet
-covering focus visibility, responsive reflow, reduced motion, and print/PDF output.
+Select `presentation: {layout: vanilla}` for a neutral reader with system typography,
+light and dark colors, and one layout stylesheet. No skin is required.
 
-It consumes the same typed render contexts and framework metadata as the `docs` layout. It does
-not alter Content IR, visibility, route, search, or agent contracts.
+On wide screens, the documentation tree and page outline flank the article. On small
+screens, follow **Browse documentation** or **On this page** to open the corresponding
+links. **Back to content** returns focus to the article.
+
+Navigation and live GET search work without JavaScript. Static sites with search enabled
+use the exporter's search script to query the local index. Vanilla loads no htmx bundle.
+It shares the catalog, heading anchors, visibility rules and search data with Docs.
+
+Individual views can opt into Furatena’s reading tools. Mark the article with
+`data-reader-article`, include `partials/reader_tools.html` beside it, and include
+`runtime/reader.html` once in `body_after`. Other views retain their native links
+and forms. No Docs template or skin is required.

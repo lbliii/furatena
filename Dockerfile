@@ -40,7 +40,14 @@ RUN uv python install --install-dir /opt/python 3.14t
 
 # Cache third-party dependencies separately from project source.
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --no-dev --no-install-project --python 3.14t
+# Brotli can require a source build on free-threaded Python. Keep the
+# compiler and headers out of the runtime image.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends g++ libc6-dev \
+    && uv sync --locked --no-dev --no-install-project --python 3.14t \
+    && apt-get purge --yes --auto-remove g++ libc6-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -c 'from fontTools.ttLib import woff2; assert woff2.haveBrotli, "PDF brand fonts require WOFF2 decoding"'
 
 ARG FURA_BASE_URL=""
 ARG RAILWAY_GIT_COMMIT_SHA=""
@@ -74,6 +81,15 @@ COPY . .
 RUN uv sync --locked --no-dev --python 3.14t \
     && python -c 'import os, sys; from furatena.catalog.docs_app import DocsApp; assert os.path.realpath(sys.executable).startswith("/opt/python/"), "Furatena requires the application-owned interpreter"; assert not sys._is_gil_enabled(), "Furatena requires a GIL-disabled runtime"' \
     && fura --app-root /app/app freeze --full --workers 1 \
+    && if [ -d /app/app/frozen/brand-kit ]; then \
+        chgrp -R "$FURA_RUNTIME_GID" /app/app/frozen/brand-kit \
+        && chmod -R g+rX /app/app/frozen/brand-kit; \
+    fi \
+    && if [ -n "$RAILWAY_GIT_COMMIT_SHA" ]; then \
+        test "$RAILWAY_GIT_COMMIT_SHA" = "$FURA_BUILD_GIT_SHA" \
+        && printf '%s\n' "$RAILWAY_GIT_COMMIT_SHA" > /opt/furatena-railway-build \
+        && sha256sum /app/app/frozen/catalog.json >> /opt/furatena-railway-build; \
+    fi \
     && chown -R "$FURA_RUNTIME_UID:$FURA_RUNTIME_GID" /app/app/.docs-cache \
     && install -d --mode 0750 --owner "$FURA_RUNTIME_UID" \
         --group "$FURA_RUNTIME_GID" /app/.context \

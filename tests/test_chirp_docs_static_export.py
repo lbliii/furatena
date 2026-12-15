@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -21,7 +22,6 @@ from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.static_export import (
     StaticExportOptions,
-    _robots_txt,
     export_static_site,
     normalize_base_path,
     prefix_markdown_links,
@@ -65,10 +65,6 @@ class TestStaticExportHelpers:
         assert '"href":"/chirp/guide/"' in out
         assert '"download_url":"/chirp/artifact/"' in out
         assert '"self":"/chirp/already/"' in out
-
-    def test_robots_txt(self) -> None:
-        body = _robots_txt(site_url="https://example.github.io/chirp", base_path="/chirp")
-        assert "Sitemap: https://example.github.io/chirp/sitemap.xml" in body
 
     def test_prefix_markdown_links(self) -> None:
         text = (
@@ -191,6 +187,10 @@ class TestMiniStaticExport:
             autodoc=False,
             serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
         )
+        generated = next(
+            m.directory for m in docs.theme.static_mounts if m.url_prefix == "/docs-theme/generated"
+        )
+        (generated / "theme.unused.css").write_text("/* previous build */")
         out = tmp_path / "public"
         result = export_static_site(
             docs,
@@ -203,6 +203,8 @@ class TestMiniStaticExport:
                 include_search=False,
             ),
         )
+        assert not list(out.rglob("theme.unused.css"))
+        assert (out / "docs-theme/generated/theme-preset.css").is_file()
         assert result.page_count >= 2
         assert (out / "index.html").is_file()
         assert (out / "docs/hello/index.html").is_file()
@@ -219,7 +221,7 @@ class TestMiniStaticExport:
         assert 'href="/llms.txt"' in hello_html
         assert 'id="fura-page-markdown"' in hello_html
         assert "http://127.0.0.1:8080/docs/hello.md" in hello_html
-        assert 'id="fura-agent-discovery"' in hello_html
+        assert '<aside id="fura-agent-discovery" hidden' in hello_html
         assert (out / "catalog.json").is_file()
         shard_path = out / "catalog" / "mounts" / "chirp.json"
         assert shard_path.is_file()
@@ -236,7 +238,9 @@ class TestMiniStaticExport:
         sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
         assert "/sitemaps/chirp.xml</loc>" in sitemap
         assert "/docs/hello/</loc>" in (out / "sitemaps/chirp.xml").read_text(encoding="utf-8")
-        assert (out / "robots.txt").is_file()
+        assert (out / "robots.txt").read_text() == (
+            "User-agent: *\nAllow: /\n\nSitemap: http://127.0.0.1:8080/sitemap.xml\n"
+        )
         assert (out / ".nojekyll").is_file()
         profiles = json.loads((out / "deployment-profiles.json").read_text(encoding="utf-8"))
         profile_ids = {item["id"] for item in profiles["profiles"]}
@@ -255,6 +259,11 @@ class TestMiniStaticExport:
             "catalog.json",
             "channels.json",
         }
+        sizes = {item["path"]: item.get("bytes") for item in deployment["artifacts"]}
+        assert sizes["channels.json"] == (out / "channels.json").stat().st_size
+        hashes = {item["path"]: item.get("fingerprint") for item in deployment["artifacts"]}
+        for name in ("catalog.json", "llms.txt", "llms/chirp.txt", "channels.json", "routes.json"):
+            assert hashes[name] == "sha256:" + hashlib.sha256((out / name).read_bytes()).hexdigest()
         assert channels["mode"] == "static"
         assert channels["base_url"] == "http://127.0.0.1:8080"
         assert "catalog.json" in channels["channels"][1]["artifacts"]
@@ -270,6 +279,37 @@ class TestMiniStaticExport:
         assert "Home" in home
         assert 'id="page-root"' in home
 
+        # Same-size damage must not become the next build's trusted fingerprint.
+        index = out / "llms.txt"
+        original = index.read_bytes()
+        index.write_bytes(b"?" + original[1:])
+        assets = [path for path in out.rglob("*.css") if path.is_file()]
+        assert assets
+        asset = assets[0]
+        css = asset.read_bytes()
+        asset.write_bytes(b"!" + css[1:])
+        export_static_site(
+            docs,
+            StaticExportOptions(
+                output_dir=out,
+                base_path="",
+                site_url="http://127.0.0.1:8080",
+                include_index_txt=True,
+                include_portal=False,
+                include_search=False,
+                incremental=True,
+            ),
+        )
+        assert index.read_bytes() == original
+        assert asset.read_bytes() == css
+        fresh = json.loads((out / "export.manifest.json").read_text())
+        fingerprints = {item["path"]: item.get("fingerprint") for item in fresh["artifacts"]}
+        assert fingerprints["llms.txt"] == hashes["llms.txt"]
+        assert (
+            fingerprints[asset.relative_to(out).as_posix()]
+            == "sha256:" + hashlib.sha256(css).hexdigest()
+        )
+
         pages_out = tmp_path / "pages-public"
         export_static_site(
             docs,
@@ -282,6 +322,9 @@ class TestMiniStaticExport:
                 include_search=False,
             ),
         )
+        assert (pages_out / "robots.txt").read_text() == (
+            "User-agent: *\nAllow: /\n\nSitemap: https://example.github.io/chirp/sitemap.xml\n"
+        )
         page_html = (pages_out / "docs/hello/index.html").read_text(encoding="utf-8")
         page_markdown = (pages_out / "docs/hello/index.md").read_text(encoding="utf-8")
         assert "https://example.github.io/chirp/docs/hello/index.txt" in page_html
@@ -290,6 +333,12 @@ class TestMiniStaticExport:
         pages_channels = json.loads((pages_out / "channels.json").read_text(encoding="utf-8"))
         assert pages_channels["base_url"] == "https://example.github.io/chirp"
         assert "https://example.github.io/chirp/chirp/" not in json.dumps(pages_channels)
+        prefixed = json.loads((pages_out / "export.manifest.json").read_text())
+        index_record = next(item for item in prefixed["artifacts"] if item["path"] == "llms.txt")
+        assert index_record["fingerprint"] == (
+            "sha256:" + hashlib.sha256((pages_out / "llms.txt").read_bytes()).hexdigest()
+        )
+        assert index_record["fingerprint"] != hashes["llms.txt"]
 
 
 @pytest.mark.slow
@@ -316,6 +365,47 @@ class TestFullStaticExportSmoke:
             ),
         )
         assert result.page_count >= max(160, len(docs.catalog.nodes))
+        skin = out / "docs-theme" / "local" / "skin"
+        for finish in ("valley", "gilded", "engraved"):
+            for scene in ("day", "night"):
+                assert (skin / f"{finish}-{scene}.svg").is_file()
+        assert (skin / "ribbon.svg").is_file()
+        home = (out / "index.html").read_text()
+        for name in ("product.css", "stories.css"):
+            assert (skin / name).is_file()
+            assert f'href="/furatena/docs-theme/local/skin/{name}?v=' in home
+        assert (skin / "explorer.css").is_file()
+        assert (skin.parent / "js/catalog-explorer.js").is_file()
+        reader = (out / "docs/get-started/quickstart/index.html").read_text()
+        release = json.loads((out / "docs-assets/release.json").read_text())["release"]
+        assert release == docs.asset_release.identity
+        assert f'<meta name="furatena:release" content="{release}">' in home
+        assert f'<meta name="furatena:release" content="{release}">' in reader
+        assert 'src="/furatena/docs-theme/local/js/fura-static-search.js?v=' in reader
+        assert "skin/fonts.css?v=" in (skin.parent / "styles.css").read_text()
+        assert "inter-400.woff2?v=" in (skin / "fonts.css").read_text()
+        assert "ridge.svg?v=" in (skin / "stories.css").read_text()
+        assert "catalog-explorer.js?v=" in (skin.parent / "js/docs-enhance.js").read_text()
+        assert "mermaid.min.js?v=" in (skin.parent / "js/fura-mermaid.js").read_text()
+        assert "fura-root" in reader.partition("<body ")[2].partition(">")[0]
+        assert "fura-root" in home.partition("<body ")[2].partition(">")[0]
+        assert 'href="/furatena/catalog.json"' in reader
+        assert 'data-catalog-explorer="connections"' in reader
+        assert 'data-catalog-explorer="passages"' in reader
+        portal = (out / "portal/index.html").read_text()
+        assert 'data-catalog-explorer="map"' in portal
+        assert (out / "semantic.json").is_file()
+        for mark in ("ridge", "ridge-small-dark", "ridge-small-light"):
+            assert (skin / f"{mark}.svg").is_file()
+        assert (skin / "ridge.svg").read_bytes() == (
+            APP_ROOT / "theme/assets/branding/mark.svg"
+        ).read_bytes()
+        for slug in ("platform", "product/editions", "use-cases/api-changes", "enterprise"):
+            story = (out / slug / "index.html").read_text()
+            assert "valley-study" in story
+            assert 'href="/furatena/start/"' in story
+            assert 'href="#example"' in story
+            assert "fura-doc-tabs" in story
         assert (out / "index.html").is_file()
         assert (out / "api" / "index.html").is_file()
         assert (out / "search/index.html").is_file()
@@ -468,3 +558,51 @@ def test_export_static_site_restores_environment_after_setup_failure(
     sitemap = (second / "sitemap.xml").read_text(encoding="utf-8")
     assert "<loc>https://success.example.invalid/second/sitemaps/chirp.xml</loc>" in sitemap
     assert _export_env_values() == original
+
+
+def test_build_identity_covers_local_inputs_without_exposing_them(tmp_path: Path) -> None:
+    from furatena.catalog.static_provenance import static_build_inputs
+
+    app = tmp_path / "site"
+    app.mkdir()
+    (app / "docs.yaml").write_text("mounts: mounts.yaml\ninventories: inventories.yaml\n")
+    (app / "mounts.yaml").write_text(
+        "mounts:\n  - id: example\n    content_root: content\n    default: true\n"
+    )
+    (app / "inventories.yaml").write_text(
+        "inventories:\n  - id: ext\n    format: sphinx-inventory\n    cache: cache/ext.inv\n"
+    )
+    (app / "config").mkdir()
+    (app / "config/autodoc.yaml").write_text(
+        "autodoc:\n  python:\n    source_dirs: [../src/example]\n"
+    )
+    paths = {
+        "content/private.md": "sources",
+        "../src/example/docs.py": "sources",
+        "templates/layout.html": "configuration",
+        "theme/site.css": "configuration",
+        "data/glossary.yaml": "configuration",
+        "../uv.lock": "dependencies",
+        "cache/ext.inv": "inventories",
+    }
+    for name in paths:
+        path = app / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("first")
+
+    def capture():
+        result = static_build_inputs(app, base_path="/docs", site_url="https://example.org")
+        assert result is not None
+        return result
+
+    before = capture()
+    assert "private.md" not in json.dumps(before)
+    for name, category in paths.items():
+        path = app / name
+        stamp = path.stat().st_mtime_ns
+        path.write_text("other")
+        os.utime(path, ns=(stamp, stamp))
+        current = capture()
+        assert [key for key in before if before[key] != current[key]] == [category], name
+        path.write_text("first")
+    assert capture() == before

@@ -155,10 +155,10 @@ class TestThemeHeroContract:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert "chirpui-hero--page chirpui-hero--solid chirp-theme-docs-layout__hero" in html
+        assert "fura-hero--page fura-hero--solid chirp-theme-docs-layout__hero" in html
         assert "chirpui-hero--page-editorial" not in html
-        assert "chirpui-hero__inner" in html
-        assert "chirpui-hero__metadata" in html
+        assert "fura-hero__inner" in html
+        assert "fura-hero__metadata" in html
 
     def test_local_stylesheet_imports_skin_slices(self, docs_client) -> None:
         import asyncio
@@ -168,9 +168,25 @@ class TestThemeHeroContract:
             return resp.text
 
         css = asyncio.run(_fetch())
-        assert '@import url("skin/fonts.css")' in css
-        assert '@import url("skin/hero.css")' in css
-        assert '@import url("effects.css")' in css
+        assert '@import url("skin/fonts.css?v=' in css
+        assert '@import url("skin/hero.css?v=' in css
+        assert '@import url("effects.css?v=' in css
+
+        assert "skin/product.css" not in css
+        assert "skin/stories.css" not in css
+
+    async def test_gilded_styles_are_versioned_and_ordered(self, docs_client) -> None:
+        import hashlib
+
+        head = (await docs_client.get("/")).text.partition("</head>")[0]
+        for name in ("styles.css", "skin/product.css", "skin/stories.css"):
+            path = "/docs-theme/local/" + name
+            response = await docs_client.get(path)
+            version = hashlib.sha256(response.body_bytes).hexdigest()[:12]
+            url = f"{path}?v={version}"
+            assert f'href="{url}"' in head
+            head = head.partition(url)[2]
+            assert (await docs_client.get(url)).body_bytes == response.body_bytes
 
     def test_generated_preset_css(self, docs_client) -> None:
         import asyncio
@@ -180,7 +196,7 @@ class TestThemeHeroContract:
             return resp.text
 
         css = asyncio.run(_fetch())
-        assert "--chirpui-prose-max-width: 80ch" in css
+        assert "--fura-prose-max-width: 80ch" in css
         assert "--font-family-sans:" in css
         assert "Inter" in css
         assert "Outfit" in css
@@ -273,9 +289,16 @@ class TestNativeShell:
         html = asyncio.run(_fetch())
         assert html.lstrip().startswith("<!DOCTYPE html>")
         assert 'lang="' in html
+        body = html.partition("<body ")[2].partition(">")[0]
+        assert (
+            'class="chirp-theme-shell fura-root fura-surface--catalog chirp-theme-shell--rail-only"'
+            in body
+        )
+        assert 'data-fura-slug="docs/get-started/installation"' in body
         assert 'data-chirp="htmx"' in html
         assert 'id="main"' in html
-        assert "__chirpuiShellRuntimeInitialized" in html or "htmx:configRequest" in html
+        assert "htmx:configRequest" in html
+        assert "__chirpuiShellRuntimeInitialized" not in html
 
 
 class TestThemeHtmlContract:
@@ -383,7 +406,7 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert 'class="skip-link"' in html
-        assert "fura-shell-nav" not in html
+        assert 'id="gilded-links"' in html
         rendered_markup = html.split("<script", 1)[0]
         assert 'class="version-selector"' not in rendered_markup
         assert "data-docs-version-select" not in rendered_markup
@@ -399,17 +422,18 @@ class TestThemeHtmlContract:
         assert "fura-shell-nav" in html
         assert "Furatena" in html
         assert 'brand-word">Chirp' not in html
-        assert "chirp-theme-shell__header" in html
-        assert "chirp-theme-shell__nav-dropdown" in html
-        assert "chirp-theme-shell__nav-dropdown-menu" in html
-        assert "chirpui-navbar-dropdown__trigger" in html
-        assert 'querySelector(".chirpui-navbar-dropdown__trigger")' in html
-        assert "chirpui-navbar-dropdown__menu" not in html
-        assert "chirp-theme-shell__mega" in html
-        assert "chirp-theme-home__hero-title" in html
-        assert "fura-marketing-surface--glass" in html
-        assert "fura-marketing-cta-band" in html
-        assert "chirp-theme-shell__nav-link" in html
+        assert 'id="gilded-links"' in html
+        assert "data-fura-theme-switch" in html
+        assert 'href="/themes/"' in html
+        assert 'id="gilded-appearance"' not in html
+        assert 'id="gilded-kit"' not in html
+        assert 'id="design"' not in html
+        assert 'href="/#design"' not in html
+        assert 'class="drop"' in html
+        assert 'name="gilded-menu"' in html
+        assert "chirp-theme-shell__mega" not in html
+        assert "valley-intro" in html
+        assert "valley-footer" in html
 
     def test_doc_page_toc_contract(self, docs_client) -> None:
         import asyncio
@@ -457,13 +481,43 @@ class TestThemeHtmlContract:
             return resp.text
 
         html = asyncio.run(_fetch())
-        assert "chirp-theme-home" in html
-        assert "chirp-theme-home__hero" in html
-        assert "chirp-theme-home__metric-cards" in html
-        assert "Technical documentation, governed once" in html
-        assert (
-            "The content control plane for human- and agent-facing technical documentation" in html
-        )
-        assert "One corpus controls every documentation surface." in html
-        assert "chirp-theme-home__explore" in html
+        assert "docs-home" in html
+        assert "<h1>What do agents learn <br><em>from your docs?</em></h1>" in html
+        assert 'href="#report"' in html
+        assert 'id="report"' in html
+        assert 'href="/platform/"' in html
+        assert 'href="/docs/get-started/installation/"' in html
+        assert "From the first draft to the" in html
+        assert "Different releases." in html
+        assert "valley-terminal" not in html
         assert "/docs-assets/theme." in html
+
+
+async def test_release_marker_and_asset_cache_policy(docs_client) -> None:
+    import json
+    import re
+
+    page = await docs_client.get("/docs/")
+    marker = await docs_client.get("/docs-assets/release.json")
+    assert marker.status == 200
+    assert marker.header("Cache-Control") == "no-store"
+    assert json.loads(marker.text) == {"release": page.header("X-Furatena-Release")}
+    assert f'content="{page.header("X-Furatena-Release")}"' in page.text
+    assert page.header("Cache-Control") == "private, no-cache"
+    for asset in ("local/js/docs-enhance.js", "local/styles.css", "branding/favicon.svg"):
+        path = "/docs-theme/" + asset
+        match = re.search(re.escape(path) + r"\?v=[0-9a-f]{12}", page.text)
+        assert match
+        fresh = await docs_client.get(match[0])
+        assert fresh.status == 200
+        assert "immutable" in fresh.header("Cache-Control")
+        assert (await docs_client.get(path + "?v=wrong")).header(
+            "Cache-Control"
+        ) == "public, no-cache"
+        if asset.endswith(".js"):
+            assert "catalog-explorer.js?v=" in fresh.text
+        if asset.endswith(".css"):
+            assert "skin/fonts.css?v=" in fresh.text
+            assert (
+                await docs_client.get(match[0], headers={"If-None-Match": fresh.header("ETag")})
+            ).status == 304

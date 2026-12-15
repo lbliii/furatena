@@ -23,7 +23,7 @@ in this repository.
 
 ## Content-only composition
 
-The starter selects Furatena's packaged `docs` layout and supported `lagoon`
+The starter selects Furatena's packaged `docs` layout and supported `vanilla`
 skin through the versioned presentation contract in `app/docs.yaml`. The
 repository owns content, mounts/navigation, product copy, stable
 tenant/workspace/site identity, and safe visual preferences. The installed

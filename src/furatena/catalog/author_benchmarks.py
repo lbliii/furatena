@@ -46,7 +46,6 @@ AUTHOR_RUNTIME_OPERATIONS = (
 _DEPENDENCIES = (
     "furatena",
     "bengal-chirp",
-    "chirp-ui",
     "kida-templates",
     "milo-cli",
     "patitas",
@@ -347,7 +346,7 @@ views:
   portal: views/portal.html
   default: views/doc.html
 theme:
-  use: lagoon
+  use: vanilla
   id: furatena
   templates: theme/templates
 mounts: mounts.yaml

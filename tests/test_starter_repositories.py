@@ -115,7 +115,9 @@ def test_governed_preview_starter_has_secure_reference_integration(tmp_path: Pat
     railway = tomllib.loads((app_root / "railway.toml").read_text(encoding="utf-8"))
     assert railway["build"]["builder"] == "dockerfile"
     assert railway["deploy"]["healthcheckPath"] == "/readyz"
+    assert railway["deploy"]["startCommand"] == "sh /app/scripts/railway-start.sh"
     assert railway["environments"]["pr"]["deploy"] == {
+        "startCommand": "/usr/bin/env FURA_PR_PREVIEW=1 sh /app/scripts/railway-start.sh",
         "numReplicas": 1,
         "overlapSeconds": 0,
         "drainingSeconds": 0,
@@ -163,3 +165,34 @@ def test_api_portal_openapi_fixture_is_valid_json_projection(tmp_path: Path) -> 
     serialized = json.dumps(payload, sort_keys=True)
     assert "listWidgets" in serialized
     assert "openapi-operation" in serialized
+
+
+@pytest.mark.parametrize(
+    ("url", "revision", "official"),
+    (
+        ("https://github.com/lbliii/furatena.git", "a" * 40, True),
+        ("ssh://git@github.com/lbliii/furatena", "b" * 40, True),
+        ("https://github.com/lbliii/furatena.git", "main", False),
+        ("https://private.example.org/furatena.git", "c" * 40, False),
+        ("https://secret@github.com/lbliii/furatena.git", "d" * 40, False),
+    ),
+)
+def test_starter_only_inherits_an_official_exact_git_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, url: str, revision: str, official: bool
+) -> None:
+    from importlib import metadata
+    from types import SimpleNamespace
+
+    origin = SimpleNamespace(url=url, vcs_info=SimpleNamespace(vcs="git", commit_id=revision))
+    monkeypatch.setattr(metadata, "distribution", lambda name: SimpleNamespace(origin=origin))
+    root = tmp_path / "guide"
+    run_command(["init", str(root), "--starter", "governed-preview"])
+    expected = (
+        f"furatena @ git+https://github.com/lbliii/furatena.git@{revision}"
+        if official
+        else f"furatena=={__version__}"
+    )
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    assert project["dependencies"] == [expected]
+    assert expected in (root / "README.md").read_text()
+    assert ("--no-install-recommends git" in (root / "Dockerfile").read_text()) == official

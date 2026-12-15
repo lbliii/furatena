@@ -8,6 +8,60 @@ and the remote-exposure policy are defined in
 Template and rendered-content trust boundaries are inventoried in
 [SAFE_HTML_BOUNDARIES.md](SAFE_HTML_BOUNDARIES.md).
 
+## Python API pages
+
+The Python autodoc settings in `config/autodoc.yaml` apply to every part of a
+module path. By default a private package such as `_internal` and all its
+descendants stay out of the API index and generated pages. Set
+`autodoc.python.include_private` to `true` to include underscore-prefixed
+names. Names like `__main__` use `include_special` independently.
+A package's `__init__.py` documents the package itself.
+
+Run `fura export --fresh` to replace an old export. Explicitly pinned frozen
+catalogs keep their original contents until you rebuild them.
+
+## Compact cards, steps and tabs
+
+Furatena 0.2.0 requires Patitas 0.5.0 or later. Its native handlers support
+compact groups and explicit child directives. Check a new page with `fura check --content-only`
+before exporting it.
+
+```markdown
+:::{cards}
+- [Install](/docs/install/) {icon=book badge=Core description="Choose a package manager"}
+  Read the **guide**.
+- [Deploy](/docs/deploy/)
+  Publish the finished site.
+:::
+
+::::{steps}
+### Create a project
+
+Choose an empty folder.
+
+### Choose a runtime
+
+:::{tabs}
+#### Local
+
+Run the preview on your machine.
+
+#### Hosted
+
+Open the preview URL.
+:::
+::::{/steps}
+```
+
+Use `description="…"` for a card subtitle. An indented paragraph is the
+body. Search includes both and separates neighboring cards. Keep explicit
+children when a card has no link or a tab needs its own options.
+
+The first heading sets the item level. Peer headings start new items.
+Deeper headings, lists, callouts and code fences stay inside the current
+item. Close the group before a warning that applies to the entire procedure.
+Keep one style per group. Ordinary Markdown outside these groups is unchanged.
+
 ## Fields
 
 - `draft`: boolean. Draft pages are private author-mode work and are excluded from public catalog output.
@@ -33,7 +87,7 @@ Pages with no lifecycle fields remain public by legacy default. To opt into life
 
 ## Submit for review
 
-A saved Studio page can be submitted for review before a publication plan is approved. The review stays local to one configured repository, requires a different reviewer before merge, and does not publish. See [Studio submit for review](STUDIO_REVIEW.md).
+A saved Studio page can be submitted for review before a publication plan is approved. Choose an in-process review or send one saved Markdown page to a GitHub draft PR. Check the committed revision, require an independent reviewer on GitHub and verify deployment separately. See [Studio submit for review](STUDIO_REVIEW.md).
 
 ## Safety Checks
 

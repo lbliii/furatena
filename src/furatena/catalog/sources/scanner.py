@@ -126,31 +126,43 @@ class FilesystemScanner:
         """Resolve markdown wikilinks, including mount-qualified targets."""
         import re
 
-        wikilink_re = re.compile(r"\[\[(?:([^:\]|]+):)?([^|\]]+)(?:\|([^\]]+))?\]\]")
+        wikilink_re = re.compile(r"\[\[(?:([^:?#\]|]+):)?([^|\]]+)(?:\|([^\]]+))?\]\]")
         federated = federated_slug_urls or {}
+        public_local = {page.slug for page in pages if is_public_meta(page.meta)}
 
         def replace(body: str, url_map: dict[str, str]) -> str:
             def sub(match: re.Match[str]) -> str:
                 mount = match.group(1)
-                raw_path = match.group(2).strip("/")
+                target = match.group(2)
+                raw_path = re.split(r"[?#]", target, maxsplit=1)[0]
+                suffix = target[len(raw_path) :]
+                raw_path = raw_path.strip("/")
                 label = match.group(3)
-                if mount:
-                    slug_candidates = [raw_path]
-                    if not raw_path.startswith("docs/"):
-                        slug_candidates.append(f"docs/{raw_path}")
-                    href = None
-                    for slug_candidate in slug_candidates:
-                        href = federated.get(f"{mount}:{slug_candidate}")
-                        if href:
-                            break
-                    slug = raw_path
+                if not mount and not raw_path and suffix:
+                    return f"[{label or suffix[1:]}]({suffix})"
+                slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
+
+                def lookup(candidate: str) -> str | None:
+                    if mount:
+                        return federated.get(f"{mount}:{candidate}")
+                    return url_map.get(candidate) or federated.get(candidate)
+
+                candidates = [raw_path, slug] if mount else [slug]
+                if not mount and raw_path and raw_path in public_local:
+                    candidates.append(raw_path)
+                # A literal route wins. Only alias an index when the section exists.
+                if raw_path.rsplit("/", 1)[-1] in {"_index", "_index.md"}:
+                    candidates += [name.rpartition("/")[0] for name in candidates]
+                for candidate in candidates:
+                    href = lookup(candidate)
+                    if href:
+                        raw_path = candidate
+                        break
                 else:
-                    slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
-                    href = url_map.get(slug) or federated.get(slug)
-                if not href:
-                    href = f"/{slug}/" if slug else "/"
+                    fallback = raw_path if mount else slug
+                    href = f"/{fallback}/" if fallback else "/"
                 text = label or raw_path.rsplit("/", 1)[-1].replace("-", " ").title()
-                return f"[{text}]({href})"
+                return f"[{text}]({href}{suffix})"
 
             return wikilink_re.sub(sub, body)
 

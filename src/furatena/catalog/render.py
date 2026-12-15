@@ -1,4 +1,4 @@
-"""Markdown rendering with chirp-ui native Patitas directives."""
+"""Markdown rendering with Furatena native Patitas directives."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING
 from kida.template import Markup
 
 from furatena.catalog.code_blocks import wrap_doc_html
-from furatena.catalog.content_ir import extract_content_ir
+from furatena.catalog.content_ir import extract_content_ir, with_rendered_headings
 from furatena.catalog.context import RenderContext, reset_render_context, set_render_context
 from furatena.catalog.directives.html import rewrite_doc_links
 from furatena.catalog.directives.registry import create_directive_registry
+from furatena.catalog.directives.steps import step_anchors
 from furatena.catalog.models import ContentIR
-from furatena.catalog.patitas_bridge import single_edit_region
 from furatena.catalog.references.context import (
     ReferenceContext,
     reset_reference_context,
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 
 class DocsRenderer:
-    """Render doc markdown to chirp-ui HTML at catalog index time."""
+    """Render doc markdown to Furatena HTML at catalog index time."""
 
     def __init__(self, rewrite_table: RewriteTable | None = None) -> None:
         from patitas import Markdown
@@ -64,29 +64,19 @@ class DocsRenderer:
         *,
         previous_source: str = "",
     ) -> tuple[Document, ContentIR]:
-        """Re-parse only the edited region when possible, else fall back to full parse."""
-        if previous is None or not previous_source or previous_source == source:
-            return self.parse(source)
+        """Reparse the edited page with the catalog's complete Markdown configuration.
 
-        region = single_edit_region(previous_source, source)
-        if region is None:
-            return self.parse(source)
-
-        from patitas.incremental import parse_incremental
-
-        edit_start, edit_end, new_length = region
-        document = parse_incremental(
-            source,
-            previous,
-            edit_start,
-            edit_end,
-            new_length,
-            directive_registry=self._directive_registry,
-        )
-        return document, extract_content_ir(document)
+        The regional parser cannot carry all plugins and role handlers, and a
+        changed delimiter can extend beyond the previous block boundary.
+        """
+        return self.parse(source)
 
     def render_document(self, document: Document, *, source: str = "") -> Markup:
         """Render a parsed Patitas document to HTML."""
+        markup, _ = self._render_with_ir(document, source=source)
+        return markup
+
+    def _render_with_ir(self, document: Document, *, source: str) -> tuple[Markup, ContentIR]:
         from patitas.renderers.html import HtmlRenderer
 
         renderer = HtmlRenderer(
@@ -95,9 +85,15 @@ class DocsRenderer:
             directive_registry=self._directive_registry,
             role_registry=self._role_registry,
         )
-        with set_rewrite_table(self.rewrite_table):
+        content_ir = extract_content_ir(document)
+        # Steps can precede a heading with the same name. Preserve the heading
+        # URL and only disambiguate generated step markers.
+        used = {heading.anchor for heading in content_ir.headings}
+        with set_rewrite_table(self.rewrite_table), step_anchors.set(used):
             html = rewrite_doc_links(renderer.render(document))
-        return Markup(wrap_doc_html(html))
+        return Markup(wrap_doc_html(html)), with_rendered_headings(
+            content_ir, renderer.get_headings()
+        )
 
     def render(
         self,
@@ -117,10 +113,9 @@ class DocsRenderer:
         )
         try:
             if document is None:
-                document, content_ir = self.parse(source)
-            else:
-                content_ir = extract_content_ir(document)
-            return self.render_document(document, source=source), content_ir, document
+                document = self._md.parse(source)
+            markup, content_ir = self._render_with_ir(document, source=source)
+            return markup, content_ir, document
         finally:
             reset_reference_context(ref_token)
             reset_render_context(token)

@@ -15,12 +15,15 @@ cascade:
 Furatena separates **data** (catalog), **views** (page templates), and **theme** (look-and-feel).
 Most rebrands need only tokens and `site:` branding — not a template fork.
 
+Explore the [[themes|theme showcase]] for working examples and their source files.
+
 ## Guides
 
 | Page | Covers |
 |------|--------|
-| [[docs/theming/tokens-and-skin|Tokens and skin]] | `theme.use`, lagoon, effects |
-| [[docs/theming/views-overrides|Views and overrides]] | Template loader stack |
+| [[docs/theming/homepages|Choose a homepage]] | Search, library, product and platform presets |
+| [[docs/theming/tokens-and-skin|Tokens and skin]] | `presentation.skin`, Vanilla, effects |
+| [[docs/theming/views-overrides|Views and overrides]] | Add tools to individual views and override templates |
 | [[docs/theming/customization-cli|Customization CLI]] | Inspect, eject, and diff overrides |
 | [[docs/theming/branding|Branding]] | `site:`, favicon, web manifest |
 
@@ -42,13 +45,15 @@ improving the default theme rather than forking the whole app.
 fura theme list          # docs-core ids + skin packs
 fura theme inspect views/doc.html
 fura theme eject directives/callout.html
-fura theme init          # scaffold custom skin directory
+fura theme init presentation/local --type override
 ```
 
 ```yaml
 # app/docs.yaml
+presentation:
+  layout: docs
+  skin: vanilla
 theme:
-  use: lagoon
   id: furatena
 site:
   name: Your Product

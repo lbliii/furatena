@@ -16,17 +16,18 @@ import zipfile
 from pathlib import Path
 
 RUNTIME_SUFFIXES = {".css", ".html", ".js", ".json", ".py", ".svg", ".woff2"}
+CACHE_DIRECTORIES = {"__pycache__", ".docs-cache", ".docs-cache-test"}
 
 
 def _runtime_paths(source_root: Path) -> set[str]:
     package_root = source_root / "src" / "furatena"
-    paths = {
-        path.relative_to(source_root / "src").as_posix()
-        for path in package_root.rglob("*")
-        if path.is_file()
-        and "__pycache__" not in path.parts
-        and (path.suffix in RUNTIME_SUFFIXES or path.name == "py.typed")
-    }
+    paths: set[str] = set()
+    for directory, subdirs, files in package_root.walk():
+        subdirs[:] = [name for name in subdirs if name not in CACHE_DIRECTORIES]
+        for name in files:
+            path = directory / name
+            if (path.suffix in RUNTIME_SUFFIXES or name == "py.typed") and path.is_file():
+                paths.add(path.relative_to(source_root / "src").as_posix())
     if not paths:
         raise RuntimeError(f"no runtime package files found below {package_root}")
     return paths
@@ -55,6 +56,16 @@ def _sdist_paths(path: Path) -> set[str]:
 
 def _assert_archive_complete(path: Path, expected: set[str]) -> None:
     actual = _wheel_paths(path) if path.suffix == ".whl" else _sdist_paths(path)
+    stale = sorted(
+        name
+        for name in actual - expected
+        if Path(name).suffix in RUNTIME_SUFFIXES or Path(name).name == "py.typed"
+    )
+    if stale:
+        formatted = "\n  ".join(stale)
+        raise RuntimeError(
+            f"{path.name} contains stale runtime files. Rebuild from a clean sdist:\n  {formatted}"
+        )
     missing = sorted(expected - actual)
     if missing:
         formatted = "\n  ".join(missing)
@@ -115,6 +126,7 @@ assert not sys._is_gil_enabled(), "distribution smoke unexpectedly enabled the G
 
 import furatena
 from furatena.catalog.config import DocsConfig, ThemeConfig
+from furatena.catalog.directives.icons import render_icon_html
 from furatena.catalog.presentation_pack import discover_presentation_packs
 from furatena.catalog.view_kinds import VIEW_KINDS
 from furatena.cli.main import main
@@ -122,6 +134,7 @@ from furatena.cli.main import main
 package_file = pathlib.Path(furatena.__file__).resolve()
 assert repo not in package_file.parents, f"furatena imported from checkout: {{package_file}}"
 assert callable(main)
+assert "icon-book" in render_icon_html("book"), "installed directive icons are missing"
 assert importlib.metadata.version("furatena") == {expected_version!r}
 
 root = importlib.resources.files("furatena")
@@ -135,7 +148,19 @@ assert not missing, f"installed distribution is missing package data: {{missing}
 scripts = {{entry.name: entry.value for entry in importlib.metadata.entry_points(group="console_scripts")}}
 themes = {{entry.name: entry.value for entry in importlib.metadata.entry_points(group="furatena.themes")}}
 assert scripts.get("fura") == "furatena.cli.main:main"
-assert themes.get("lagoon") == "furatena.themes.lagoon:PACK"
+assert themes == {{"vanilla": "furatena.themes.vanilla:PACK"}}
+assert not (package_file.parent / "themes/lagoon").exists()
+
+from furatena.catalog.directives.manifest import validate_directive_manifest
+from furatena.catalog.paths import BROWSER_ASSETS
+
+assert validate_directive_manifest() == ([], [])
+for name in ("docs-enhance.js", "catalog-explorer.js", "fura-static-search.js"):
+    assert (BROWSER_ASSETS / "js" / name).is_file(), name
+    assert not (package_file.parent / "themes/vanilla/skin/js" / name).exists(), name
+    assert not (package_file.parent / "themes/furatena/assets/js" / name).exists(), name
+for name in ("syntax.css", "docs-directives.css", "reader-directives.css", "reader-tools.css"):
+    assert (BROWSER_ASSETS / "css" / name).is_file(), name
 
 pack_registry = {{
     pack.id: pack
@@ -260,6 +285,12 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         "public/llms-full.txt",
         "public/channels.json",
         "public/docs-assets/manifest.json",
+        "public/docs-theme/tokens/tokens.css",
+        "public/docs-theme/local/styles.css",
+        "public/docs-theme/local/directives.css",
+        "public/docs-theme/local/js/docs-enhance.js",
+        "public/docs-theme/local/js/fura-static-search.js",
+        "public/docs-theme/local/js/catalog-explorer.js",
         "public/docs-vendor/htmx.min.js",
     }
     missing = sorted(relative for relative in required if not (app_root / relative).is_file())
@@ -267,8 +298,13 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         raise RuntimeError(f"packaged workflow did not generate required outputs: {missing}")
     if not list((app_root / "public" / "docs-assets").glob("theme.*.css")):
         raise RuntimeError("packaged workflow did not generate the hashed theme stylesheet")
-    if not list((app_root / "public" / "docs-theme" / "fonts").glob("*.woff2")):
-        raise RuntimeError("packaged workflow did not copy theme fonts")
+    assets = app_root / "public/docs-theme"
+    if any(assets.rglob("*.woff2")) or (assets / "local/skin").exists():
+        raise RuntimeError("Vanilla exported unexpected site artwork or fonts")
+    guide = (app_root / "public/docs/get-started/index.html").read_text()
+    for marker in ('data-fura-theme-use="vanilla"', "data-reader-guide", "data-reader-tools"):
+        if marker not in guide:
+            raise RuntimeError(f"Missing {marker} on the exported starter guide")
 
     vendor = repo_root / "src" / "furatena" / "catalog" / "vendor"
     for name in _smoke_vendor_files():

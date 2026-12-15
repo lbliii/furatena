@@ -19,8 +19,10 @@ from chirp.app.lifecycle import single_worker_lifespan
 
 if TYPE_CHECKING:
     from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.models import DocNode
 
 from furatena.catalog.access import AccessPermission, AccessSubject
+from furatena.catalog.assets import RELEASE_PATH
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
 from furatena.catalog.catalog_shards import catalog_shard_path, catalog_shard_url
 from furatena.catalog.channel_manifest import channel_manifest
@@ -31,6 +33,8 @@ from furatena.catalog.deployment_manifest import (
     write_deployment_manifest,
 )
 from furatena.catalog.exceptions import ExportError
+from furatena.catalog.freeze_documents import publication_date
+from furatena.catalog.homepage import search_available
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.operation_lease import (
     OperationLease,
@@ -40,11 +44,14 @@ from furatena.catalog.operation_lease import (
 from furatena.catalog.packaging import (
     PackagingLifecycleError,
     normalize_base_path,
+    prefix_manifest_urls,
     prefix_markdown_links,
     prefix_root_paths,
     prune_stale_files,
     validate_packaging_lifecycle,
 )
+from furatena.catalog.seo_cards import SocialCard, can_share, page_card, render_images, tool_card
+from furatena.catalog.shard_discovery import robots_txt
 from furatena.catalog.version_artifacts import public_versioned_mounts, versions_mount_url
 
 _EXPORT_LOCK = RLock()
@@ -77,6 +84,8 @@ class StaticExportOptions:
     incremental: bool = False
     extra_routes: tuple[str, ...] = ()
     allow_lifecycle_errors: bool = False
+    expected_build: dict[str, str] | None = None
+    release_feed: bool = False
 
 
 class StaticExportLifecycleError(PackagingLifecycleError):
@@ -99,7 +108,7 @@ class _ExportClient:
     def __init__(self, app: Any) -> None:
         self.app = app
 
-    async def get(self, path: str) -> _CapturedResponse:
+    async def get(self, path: str, *, fragment: bool = False) -> _CapturedResponse:
         path_part, separator, query_string = path.partition("?")
         scope = {
             "type": "http",
@@ -110,7 +119,7 @@ class _ExportClient:
             "raw_path": path_part.encode("latin-1"),
             "query_string": query_string.encode("latin-1") if separator else b"",
             "root_path": "",
-            "headers": [],
+            "headers": [(b"hx-request", b"true")] if fragment else [],
             "server": ("export", 80),
             "client": ("127.0.0.1", 0),
         }
@@ -171,29 +180,56 @@ def url_path_to_output_file(url_path: str) -> Path:
     return Path(path.lstrip("/")) / "index.html"
 
 
-def _content_digest(body: str) -> str:
-    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+def _file_fingerprint(path: Path) -> str:
+    with path.open("rb") as stream:
+        return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _load_manifest_fingerprints(output_dir: Path) -> dict[str, str]:
+def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str) -> dict[str, str]:
     manifest = read_deployment_manifest(
         output_dir / "export.manifest.json",
         target_hint="static",
     )
-    return manifest.route_fingerprints if manifest is not None else {}
+    # Source fingerprints alone cannot detect a change of deployment location.
+    if (
+        manifest is None
+        or manifest.extensions.get("site_url") != site_url
+        or manifest.extensions.get("base_path") != (base_path or "/")
+    ):
+        return {}
+    # An unchanged route is insufficient if a cached sidecar has been modified.
+    # Older manifests have no file hashes, so regenerate those sidecars once.
+    previous = {item.path: item.fingerprint for item in manifest.artifacts}
+    reusable = {}
+    for route, fingerprint in manifest.route_fingerprints.items():
+        rel = url_path_to_output_file(route)
+        if rel.suffix in {".txt", ".json", ".xml"}:
+            expected = previous.get(rel.as_posix())
+            target = output_dir / rel
+            if (
+                not expected
+                or ".." in rel.parts
+                or not target.is_file()
+                or _file_fingerprint(target) != expected
+            ):
+                continue
+        reusable[route] = fingerprint
+    return reusable
 
 
 def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
-    parts = [renderer_fp, node.slug, node.title, node.description]
+    parts = [renderer_fp, node.slug, node.title, node.description, node.body_md]
+    parts.append(publication_date(node.meta.get("date")) or "")
+    html_digest = None
     html_ref = getattr(node, "html_path", None)
     if html_ref and frozen_dir is not None:
         for base in (frozen_dir / "mounts" / node.mount / "pages", frozen_dir / "pages"):
             path = base / str(html_ref)
             if path.is_file():
-                stat = path.stat()
-                parts.extend((str(stat.st_mtime_ns), str(stat.st_size)))
+                html_digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 break
-    digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+    parts.append(html_digest or hashlib.sha256(node.body_html.encode("utf-8")).hexdigest())
+    digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
     return digest[:16]
 
 
@@ -211,6 +247,14 @@ def _route_fingerprint(
     node = docs_app.catalog.get(url_path) or docs_app.catalog.get(url_path.rstrip("/") + "/")
     if node is None:
         return hashlib.sha256(f"route|{renderer_fp}|{url_path}".encode()).hexdigest()[:16]
+    if docs_app.views.is_home_view(docs_app.views.resolve(node)):
+        # Hash the bounded display model, including peer titles and order.
+        # Comparing rendered bytes instead would treat a new CSP nonce as drift.
+        lang = docs_app.render_context.request_language(node=node)
+        landing = docs_app.render_context.homepage(node, docs_app.catalog.doc_nodes(lang=lang))
+        renderer_fp = hashlib.sha256(
+            repr((renderer_fp, docs_app.config.site, landing)).encode()
+        ).hexdigest()
     return _node_source_fingerprint(node, renderer_fp=renderer_fp, frozen_dir=frozen_dir)
 
 
@@ -218,10 +262,7 @@ def _sidecar_fingerprint(name: str, *, renderer_fp: str, frozen_dir: Path | None
     if frozen_dir is not None:
         path = frozen_dir / name
         if path.is_file():
-            stat = path.stat()
-            return hashlib.sha256(f"{name}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()[
-                :16
-            ]
+            return _file_fingerprint(path)
     return hashlib.sha256(f"sidecar|{renderer_fp}|{name}".encode()).hexdigest()[:16]
 
 
@@ -281,11 +322,24 @@ def _catalog_shard_fingerprint(
     )
 
 
+def _export_location(site_url: str | None, base_path: str | None) -> tuple[str, str]:
+    """Use the explicit mount, or infer it from the supplied public URL."""
+    from furatena.catalog.seo import docs_base_url
+
+    url = urlparse(site_url or docs_base_url())
+    if base_path is None:
+        base_path = url.path if site_url else docs_base_path()
+    prefix = normalize_base_path(base_path)
+    return url._replace(path=prefix, params="", query="", fragment="").geturl(), prefix
+
+
 @contextmanager
-def export_urls(*, site_url: str | None, base_path: str) -> Iterator[None]:
+def export_urls(*, site_url: str | None, base_path: str | None) -> Iterator[tuple[str, str]]:
     """Apply one CLI export's URLs throughout its freeze and render phases."""
-    with _EXPORT_LOCK, _export_environment(site_url=site_url, base_path=base_path, static=False):
-        yield
+    with _EXPORT_LOCK:
+        url, prefix = _export_location(site_url, base_path)
+        with _export_environment(site_url=url, base_path=prefix, static=False):
+            yield url, prefix
 
 
 @contextmanager
@@ -334,17 +388,18 @@ def _default_content_type(url_path: str) -> str:
     }.get(suffix, "application/octet-stream")
 
 
-def _finalize_static_html(body: str, base_path: str) -> str:
-    body = prefix_root_paths(body, base_path)
+def _finalize_static_html(
+    body: str,
+    base_path: str,
+    routes: frozenset[str] = frozenset(),
+    search_script: str = "/docs-theme/local/js/fura-static-search.js",
+) -> str:
+    body = prefix_root_paths(body, base_path, routes=routes)
     if "data-fura-static" not in body:
         body = body.replace("<body", '<body data-fura-static="true"', 1)
     prefix = normalize_base_path(base_path)
     search_url = f"{prefix}/search.json" if prefix else "/search.json"
-    script_src = (
-        f"{prefix}/docs-theme/local/js/fura-static-search.js"
-        if prefix
-        else "/docs-theme/local/js/fura-static-search.js"
-    )
+    script_src = prefix + search_script
     inject = (
         f"<script>window.FURA_STATIC={{basePath:{json.dumps(prefix)},"
         f"searchUrl:{json.dumps(search_url)}}};</script>\n"
@@ -361,13 +416,15 @@ def _prepare_body(
     content_type: str,
     base_path: str,
     rel: Path,
+    routes: frozenset[str],
+    search_script: str,
 ) -> str:
     if "html" in content_type:
-        return _finalize_static_html(body, base_path)
+        return _finalize_static_html(body, base_path, routes, search_script)
     if "json" in content_type:
-        return prefix_root_paths(body, base_path)
+        return prefix_root_paths(body, base_path, routes=routes)
     if ("text/plain" in content_type and rel.suffix == ".txt") or "text/markdown" in content_type:
-        return prefix_markdown_links(body, base_path)
+        return prefix_markdown_links(body, base_path, routes=routes)
     return body
 
 
@@ -378,11 +435,20 @@ def _write_response(
     body: str,
     content_type: str,
     base_path: str,
+    routes: frozenset[str] = frozenset(),
+    search_script: str = "/docs-theme/local/js/fura-static-search.js",
 ) -> Path:
     rel = url_path_to_output_file(url_path)
     target = output_dir / rel
     target.parent.mkdir(parents=True, exist_ok=True)
-    prepared = _prepare_body(body, content_type=content_type, base_path=base_path, rel=rel)
+    prepared = _prepare_body(
+        body,
+        content_type=content_type,
+        base_path=base_path,
+        rel=rel,
+        routes=routes,
+        search_script=search_script,
+    )
     target.write_text(prepared, encoding="utf-8")
     return target
 
@@ -394,6 +460,8 @@ def _maybe_skip_existing(
     body: str,
     content_type: str,
     base_path: str,
+    routes: frozenset[str] = frozenset(),
+    search_script: str = "/docs-theme/local/js/fura-static-search.js",
     incremental: bool,
 ) -> bool:
     if not incremental:
@@ -402,42 +470,43 @@ def _maybe_skip_existing(
     target = output_dir / rel
     if not target.is_file():
         return False
-    prepared = _prepare_body(body, content_type=content_type, base_path=base_path, rel=rel)
-    return _content_digest(target.read_text(encoding="utf-8")) == _content_digest(prepared)
+    prepared = _prepare_body(
+        body,
+        content_type=content_type,
+        base_path=base_path,
+        rel=rel,
+        routes=routes,
+        search_script=search_script,
+    )
+    return target.read_bytes() == prepared.encode("utf-8")
 
 
-def _copy_static_mount(src_dir: Path, url_prefix: str, output_dir: Path) -> None:
-    rel = url_prefix.lstrip("/")
-    if not rel:
-        return
-    dest = output_dir / rel
-    if not src_dir.is_dir():
-        return
-    dest.mkdir(parents=True, exist_ok=True)
-    for path in src_dir.rglob("*"):
-        if not path.is_file():
-            continue
-        target = dest / path.relative_to(src_dir)
+def _copy_theme_assets(
+    docs_app: DocsApp, output_dir: Path, written_paths: set[Path], base_path: str
+) -> int:
+    release = docs_app.asset_release
+    for url, source in release.files.items():
+        relative = Path(url.lstrip("/"))
+        target = output_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or path.stat().st_mtime > target.stat().st_mtime:
-            shutil.copy2(path, target)
-
-
-def _copy_theme_assets(docs_app: DocsApp, output_dir: Path) -> int:
-    count = 0
-    for mount in docs_app.theme.static_mounts:
-        _copy_static_mount(mount.directory, mount.url_prefix, output_dir)
-        count += 1
-    if docs_app.theme.legacy_chirp_ui:
-        from chirp_ui import static_path
-
-        _copy_static_mount(static_path(), "/static", output_dir)
-        count += 1
-    return count
+        written_paths.add(relative)
+        prepared = release.transformed.get(url)
+        if source.suffix.lower() == ".webmanifest":
+            text = prepared if prepared is not None else source.read_text(encoding="utf-8")
+            target.write_text(prefix_manifest_urls(text, base_path), encoding="utf-8")
+        elif prepared is not None:
+            target.write_text(prepared, encoding="utf-8")
+        elif not target.is_file() or _file_fingerprint(source) != _file_fingerprint(target):
+            shutil.copy2(source, target)
+    marker = Path(RELEASE_PATH.lstrip("/"))
+    (output_dir / marker).parent.mkdir(parents=True, exist_ok=True)
+    (output_dir / marker).write_text(release.marker, encoding="utf-8")
+    written_paths.add(marker)
+    return len(docs_app.theme.static_mounts)
 
 
 def _copy_frozen_sidecar(
-    frozen_dir: Path | None, name: str, output_dir: Path, base_path: str
+    frozen_dir: Path | None, name: str, output_dir: Path, base_path: str, routes: frozenset[str]
 ) -> bool:
     if frozen_dir is None:
         return False
@@ -446,7 +515,7 @@ def _copy_frozen_sidecar(
         return False
     body = source.read_text(encoding="utf-8")
     if name.endswith(".json"):
-        body = prefix_root_paths(body, base_path)
+        body = prefix_root_paths(body, base_path, routes=routes)
     (output_dir / name).write_text(body, encoding="utf-8")
     return True
 
@@ -458,7 +527,37 @@ def _canonical_export_path(url_path: str) -> str:
     return url_path
 
 
-def _collect_routes(docs_app: DocsApp, options: StaticExportOptions) -> list[str]:
+def _write_card(
+    output_dir: Path,
+    card: SocialCard,
+    previous: dict[str, str],
+    fingerprints: dict[str, str],
+    written: set[Path],
+) -> None:
+    """Repair missing/corrupt variants even when the page itself is unchanged."""
+    paths = {ext: Path("og") / f"{card.stem}.{ext}" for ext in ("png", "jpg")}
+    missing = []
+    for ext, rel in paths.items():
+        key = "/" + rel.as_posix()
+        written.add(rel)
+        target = output_dir / rel
+        if key in previous and target.is_file():
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            if digest == previous[key]:
+                fingerprints[key] = digest
+                continue
+        missing.append(ext)
+    if missing:
+        (output_dir / "og").mkdir(exist_ok=True)
+        for ext, payload in render_images(card, tuple(missing)).items():
+            rel = paths[ext]
+            (output_dir / rel).write_bytes(payload)
+            fingerprints["/" + rel.as_posix()] = hashlib.sha256(payload).hexdigest()
+
+
+def _collect_routes(
+    docs_app: DocsApp, options: StaticExportOptions, *, pages: dict[str, DocNode] | None = None
+) -> list[str]:
     from furatena.catalog.access import AccessPermission, accessible_nodes
     from furatena.catalog.i18n import collect_i18n_export_routes, collect_i18n_home_routes
 
@@ -473,9 +572,11 @@ def _collect_routes(docs_app: DocsApp, options: StaticExportOptions) -> list[str
             )
             edition_urls = {node.url for node in public_nodes}
             public_urls.update(edition_urls)
-            routes.update(
-                docs_app.catalog.scoped_url(_canonical_export_path(url)) for url in edition_urls
-            )
+            for node in public_nodes:
+                route = docs_app.catalog.scoped_url(_canonical_export_path(node.url))
+                routes.add(route)
+                if pages is not None and can_share(docs_app.catalog, node):
+                    pages[route] = node
     i18n = docs_app.config.i18n
     if i18n.enabled:
         routes.update(collect_i18n_home_routes(i18n))
@@ -556,25 +657,47 @@ def _sharded_discovery_routes(docs_app: DocsApp) -> tuple[str, ...]:
     return tuple(routes)
 
 
-def _robots_txt(*, site_url: str | None, base_path: str) -> str:
-    _ = base_path
-    origin = (site_url or "http://127.0.0.1:8080").rstrip("/")
-    sitemap = f"{origin}/sitemap.xml"
-    return "\n".join(
-        (
-            "User-agent: *",
-            "Allow: /",
-            "",
-            f"Sitemap: {sitemap}",
-            "",
-        )
+def _release_feed(docs_app: DocsApp, site_url: str, base_path: str) -> bytes:
+    """The active edition's exportable release notes, newest first."""
+    from datetime import UTC, datetime
+    from email.utils import format_datetime
+    from xml.etree import ElementTree as ET
+
+    from furatena.catalog.access import AccessPermission, accessible_nodes
+
+    catalog = docs_app.catalog
+    notes = accessible_nodes(
+        catalog,
+        [node for node in catalog.nodes if node.slug.startswith("releases/")],
+        permission=AccessPermission.EXPORT,
     )
+    rss = ET.Element("rss", version="2.0")
+    channel = ET.SubElement(rss, "channel")
+    name = docs_app.config.site.name
+    ET.SubElement(channel, "title").text = name
+    ET.SubElement(channel, "link").text = site_url.rstrip("/") + "/"
+    ET.SubElement(channel, "description").text = f"{name} release notes"
+    dated = [(day, node) for node in notes if (day := publication_date(node.meta.get("date")))]
+    for day, node in sorted(dated, key=lambda pair: (pair[0], pair[1].url), reverse=True):
+        path = catalog.scoped_url(node.url)
+        item = ET.SubElement(channel, "item")
+        ET.SubElement(item, "title").text = node.title
+        ET.SubElement(item, "link").text = site_url.rstrip("/") + path
+        ET.SubElement(item, "guid", isPermaLink="false").text = base_path + path
+        ET.SubElement(item, "description").text = node.description
+        published = datetime.fromisoformat(day).replace(tzinfo=UTC)
+        ET.SubElement(item, "pubDate").text = format_datetime(published)
+    return ET.tostring(rss, encoding="utf-8", xml_declaration=True)
 
 
-def _write_hosting_files(output_dir: Path, *, site_url: str | None, base_path: str) -> None:
+def _write_hosting_files(output_dir: Path, docs_app: DocsApp, *, site_url: str) -> None:
     (output_dir / ".nojekyll").touch()
     (output_dir / "robots.txt").write_text(
-        _robots_txt(site_url=site_url, base_path=base_path),
+        robots_txt(
+            docs_app.catalog,
+            base_url=site_url,
+            preview=docs_app.preview_environment is not None,
+        ),
         encoding="utf-8",
     )
 
@@ -654,10 +777,37 @@ def _effective_frozen_dir(docs_app: DocsApp, frozen_dir: Path | None) -> Path | 
     )
 
 
+async def _write_host_page(
+    client: _ExportClient,
+    routes: frozenset[str],
+    output_dir: Path,
+    base_path: str,
+    search_script: str,
+    name: str,
+) -> Path:
+    """Render the normal error template without inventing a public catalog route."""
+    from furatena.catalog.error_experience import static_error_page
+
+    target = Path(f"{name}.html")
+    if any(url_path_to_output_file(route).parts[0] == target.name for route in routes):
+        raise ExportError(
+            f"The host needs /{target.name} for recovery. Rename the conflicting route."
+        )
+    with static_error_page.set((name, routes)):
+        response = await client.get("/404.html")
+    if response.status != 404 or "</head>" not in response.text:
+        raise ExportError("The site must return an HTML error page for /404.html.")
+    html = response.text.replace("</head>", '<meta name="robots" content="noindex">\n</head>', 1)
+    (output_dir / target).write_text(
+        _finalize_static_html(html, base_path, routes, search_script), encoding="utf-8"
+    )
+    return target
+
+
 async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
     output_dir = options.output_dir.resolve()
-    configured_base_path = docs_base_path() if options.base_path is None else options.base_path
-    base_path = normalize_base_path(configured_base_path)
+    site_url, base_path = _export_location(options.site_url, options.base_path)
+    options = replace(options, site_url=site_url, base_path=base_path)
     frozen_dir = options.frozen_dir
     if frozen_dir is None and docs_app.serve.frozen_dir is not None:
         frozen_dir = docs_app.serve.frozen_dir
@@ -678,12 +828,19 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             shutil.rmtree(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-    with _export_environment(site_url=options.site_url, base_path=base_path, static=True):
+    with (
+        _export_environment(site_url=options.site_url, base_path=base_path, static=True),
+        search_available.set(options.include_search),
+    ):
         page_count = 0
         skipped_count = 0
         sidecar_count = 0
         written_paths: set[Path] = set()
-        manifest_fps = _load_manifest_fingerprints(output_dir) if options.incremental else {}
+        manifest_fps = (
+            _load_manifest_fingerprints(output_dir, site_url, base_path)
+            if options.incremental
+            else {}
+        )
         from furatena.catalog.renderer_fingerprint import (
             read_renderer_fingerprint,
             renderer_fingerprint,
@@ -703,6 +860,11 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 platform_root=docs_app.roots.platform,
                 presentation_digest=docs_app.theme.presentation.content_digest,
             )
+        renderer_fp = hashlib.sha256(
+            json.dumps([renderer_fp, base_path, os.environ.get("FURA_BASE_URL", "")]).encode()
+        ).hexdigest()[:16]
+        if options.release_feed:
+            renderer_fp += ":release-feed"
         route_fps: dict[str, str] = {}
         sidecar_routes = (
             *_sidecar_routes(),
@@ -713,10 +875,57 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
         client = _ExportClient(docs_app.create_app())
         async with single_worker_lifespan(client.app):
-            for url_path in _collect_routes(docs_app, options):
-                fp = _route_fingerprint(
-                    docs_app, url_path, renderer_fp=renderer_fp, frozen_dir=frozen_dir
+            pages: dict[str, DocNode] = {}
+            routes = _collect_routes(docs_app, options, pages=pages)
+            public_routes = frozenset(routes)
+            # An unmounted route like /docs/ must still be prefixed on a site
+            # hosted at /docs. Keep existing scoped links idempotent elsewhere.
+            markdown_routes = _markdown_routes(docs_app)
+            text_routes = _index_txt_routes(docs_app) if options.include_index_txt else ()
+            overlap = frozenset(
+                alias
+                for path in (*routes, *markdown_routes, *text_routes)
+                if base_path and (path == base_path or path.startswith(base_path + "/"))
+                for alias in (path, path.rstrip("/"))
+            )
+            if overlap:
+                renderer_fp += hashlib.sha256(json.dumps(sorted(overlap)).encode()).hexdigest()
+            kit = docs_app.config.brand
+            # Page copy can change without altering any artwork or stylesheet.
+            if kit and kit.system_pages:
+                renderer_fp += hashlib.sha256(repr(kit.system_pages).encode()).hexdigest()
+            host_pages = {"404"}
+            if kit:
+                host_pages.update(key for key, _ in kit.system_pages if key != "empty")
+            for name in sorted(host_pages):
+                written_paths.add(
+                    await _write_host_page(
+                        client,
+                        public_routes,
+                        output_dir,
+                        base_path,
+                        docs_app.asset_release.url("/docs-theme/local/js/fura-static-search.js"),
+                        name,
+                    )
                 )
+            for url_path in routes:
+                fp = _route_fingerprint(
+                    docs_app,
+                    url_path,
+                    renderer_fp=f"{renderer_fp}:{docs_app.asset_release.identity}",
+                    frozen_dir=frozen_dir,
+                )
+                node = pages.get(url_path)
+                card = (
+                    page_card(docs_app.config, node, docs_app.render_context.card_theme)
+                    if node
+                    else tool_card(docs_app.config, url_path, docs_app.render_context.card_theme)
+                )
+                if card is not None:
+                    _write_card(output_dir, card, manifest_fps, route_fps, written_paths)
+                    fp = hashlib.sha256(
+                        json.dumps([fp, card.stem, docs_app.config.site.description]).encode()
+                    ).hexdigest()
                 route_fps[url_path] = fp
                 rel = url_path_to_output_file(url_path)
                 if (
@@ -736,12 +945,20 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         operation="export_page",
                     )
                 content_type = _response_header(response.headers, "content-type", "text/html")
+                page_body = response.text
+                if options.release_feed and "html" in content_type:
+                    discovery = '<link rel="alternate" type="application/rss+xml" href="/rss.xml">'
+                    page_body = page_body.replace("</head>", discovery + "\n</head>", 1)
                 if _maybe_skip_existing(
                     output_dir,
                     url_path,
-                    body=response.text,
+                    body=page_body,
+                    search_script=docs_app.asset_release.url(
+                        "/docs-theme/local/js/fura-static-search.js"
+                    ),
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                     incremental=options.incremental,
                 ):
                     skipped_count += 1
@@ -750,9 +967,13 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 target = _write_response(
                     output_dir,
                     url_path,
-                    body=response.text,
+                    body=page_body,
+                    search_script=docs_app.asset_release.url(
+                        "/docs-theme/local/js/fura-static-search.js"
+                    ),
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                 )
                 written_paths.add(target.relative_to(output_dir))
                 page_count += 1
@@ -798,6 +1019,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                     incremental=options.incremental,
                 ):
                     skipped_count += 1
@@ -809,12 +1031,13 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                 )
                 written_paths.add(target.relative_to(output_dir))
                 sidecar_count += 1
 
             if options.include_index_txt:
-                for url_path in _index_txt_routes(docs_app):
+                for url_path in text_routes:
                     doc_path = url_path.rsplit("/index.txt", 1)[0]
                     if not doc_path.endswith("/"):
                         doc_path = f"{doc_path}/"
@@ -846,6 +1069,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         body=response.text,
                         content_type="text/plain",
                         base_path=base_path,
+                        routes=overlap,
                         incremental=options.incremental,
                     ):
                         skipped_count += 1
@@ -857,11 +1081,12 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         body=response.text,
                         content_type="text/plain",
                         base_path=base_path,
+                        routes=overlap,
                     )
                     written_paths.add(target.relative_to(output_dir))
                     sidecar_count += 1
 
-            for url_path in _markdown_routes(docs_app):
+            for url_path in markdown_routes:
                 if url_path.endswith("/index.md"):
                     doc_path = f"{url_path[: -len('index.md')].rstrip('/')}/"
                 else:
@@ -906,6 +1131,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                     incremental=options.incremental,
                 ):
                     skipped_count += 1
@@ -917,6 +1143,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     body=response.text,
                     content_type=content_type,
                     base_path=base_path,
+                    routes=overlap,
                 )
                 written_paths.add(target.relative_to(output_dir))
                 sidecar_count += 1
@@ -929,7 +1156,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             "structure.json",
             EDITION_PROJECTION_FILENAME,
         ):
-            if _copy_frozen_sidecar(frozen_dir, frozen_sidecar, output_dir, base_path):
+            if _copy_frozen_sidecar(frozen_dir, frozen_sidecar, output_dir, base_path, overlap):
                 written_paths.add(Path(frozen_sidecar))
                 sidecar_count += 1
                 projection_copied = projection_copied or (
@@ -939,7 +1166,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             projection = docs_app.catalog.edition_projection()
             if projection.pages:
                 body = json.dumps(projection.to_dict(), indent=2, sort_keys=True) + "\n"
-                body = prefix_root_paths(body, base_path)
+                body = prefix_root_paths(body, base_path, routes=overlap)
                 (output_dir / EDITION_PROJECTION_FILENAME).write_text(body, encoding="utf-8")
                 written_paths.add(Path(EDITION_PROJECTION_FILENAME))
                 sidecar_count += 1
@@ -965,9 +1192,15 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     written_paths.add(Path("objects.inv"))
                     sidecar_count += 1
 
-        asset_mounts = _copy_theme_assets(docs_app, output_dir)
-        _write_hosting_files(output_dir, site_url=options.site_url, base_path=base_path)
+        asset_paths: set[Path] = set()
+        asset_mounts = _copy_theme_assets(docs_app, output_dir, asset_paths, base_path)
+        written_paths.update(asset_paths)
+        _write_hosting_files(output_dir, docs_app, site_url=site_url)
         written_paths.update({Path(".nojekyll"), Path("robots.txt")})
+        if options.release_feed:
+            (output_dir / "rss.xml").write_bytes(_release_feed(docs_app, site_url, base_path))
+            written_paths.add(Path("rss.xml"))
+            sidecar_count += 1
 
         if options.incremental:
             prune_stale_files(
@@ -980,33 +1213,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
 
         written_paths.add(Path("channels.json"))
         artifact_paths = sorted(str(path) for path in written_paths)
-        write_deployment_manifest(
-            output_dir / "export.manifest.json",
-            DeploymentManifest(
-                target="static",
-                mode="static",
-                page_count=page_count,
-                artifacts=collect_deployment_artifacts(output_dir, artifact_paths),
-                fingerprints={"renderer": renderer_fp, "routes": route_fps},
-                sync={
-                    "incremental": options.incremental,
-                    "skipped_count": skipped_count,
-                },
-                extensions={
-                    "skipped_count": skipped_count,
-                    "base_path": base_path or "/",
-                    "site_url": options.site_url or "",
-                    "incremental": options.incremental,
-                    "sidecars": [
-                        *list(sidecar_routes),
-                        "semantic.json",
-                        "structure.json",
-                    ],
-                    "paths": artifact_paths,
-                    "presentation": docs_app.theme.presentation.to_dict(),
-                },
-            ),
-        )
+        # Record the final static channel payload, not the earlier live response.
         channel_payload = channel_manifest(
             docs_app.catalog,
             config=docs_app.config,
@@ -1020,6 +1227,60 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             output_dir / "channels.json",
             DeploymentManifest.from_dict(channel_payload, target_hint="channels"),
         )
+        # Hash final bytes after prefix rewriting and the static channels write.
+        # Only include files produced by this export, never arbitrary directory entries.
+        file_hashes = {
+            rel.as_posix(): _file_fingerprint(output_dir / rel)
+            for rel in written_paths
+            if rel in asset_paths or rel.suffix in {".json", ".txt", ".xml", ".inv"}
+        }
+        fingerprints: dict[str, Any] = {"renderer": renderer_fp, "routes": route_fps}
+        if options.expected_build is not None:
+            from furatena.catalog.static_provenance import static_build_inputs
+
+            current = static_build_inputs(
+                docs_root,
+                base_path=base_path,
+                site_url=options.site_url or "",
+                include_index_txt=options.include_index_txt,
+                release_feed=options.release_feed,
+            )
+            if current is None or not options.expected_build.items() <= current.items():
+                raise ExportError("Build inputs changed during export. Retry fura export --fresh.")
+            if "inventories" in current:
+                fingerprints["build"] = current
+        write_deployment_manifest(
+            output_dir / "export.manifest.json",
+            DeploymentManifest(
+                target="static",
+                mode="static",
+                page_count=page_count,
+                artifacts=collect_deployment_artifacts(
+                    output_dir, artifact_paths, fingerprints=file_hashes
+                ),
+                fingerprints=fingerprints,
+                sync={
+                    "incremental": options.incremental,
+                    "skipped_count": skipped_count,
+                },
+                extensions={
+                    "skipped_count": skipped_count,
+                    "include_index_txt": options.include_index_txt,
+                    "release_feed": options.release_feed,
+                    "base_path": base_path or "/",
+                    "site_url": options.site_url or "",
+                    "incremental": options.incremental,
+                    "sidecars": [
+                        *list(sidecar_routes),
+                        *(["/rss.xml"] if options.release_feed else []),
+                        "semantic.json",
+                        "structure.json",
+                    ],
+                    "paths": artifact_paths,
+                    "presentation": docs_app.theme.presentation.to_dict(),
+                },
+            ),
+        )
         from furatena.catalog.visibility_audit import (
             StaticExportVisibilityError,
             scan_visibility_leaks,
@@ -1032,6 +1293,27 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
         if not visibility_report.ok:
             raise StaticExportVisibilityError(visibility_report)
+
+        from furatena.catalog.preview_audit import verify_previews
+
+        try:
+            verify_previews(
+                output_dir,
+                site_url,
+                {
+                    route: "website" if node.url == "/" or node.layout == "home" else "article"
+                    for route, node in pages.items()
+                },
+                scope=docs_app.catalog.scoped_url("/").rstrip("/"),
+                indexes=tuple(route for route in sidecar_routes if route.endswith("/sitemap.xml")),
+            )
+        except (OSError, ValueError) as exc:
+            raise ExportError(
+                f"Link preview check failed: {exc} Check the public URL, head metadata and "
+                "card files, then retry fura export --fresh.",
+                path=output_dir,
+                operation="export_previews",
+            ) from exc
 
     return StaticExportResult(
         output_dir=output_dir,

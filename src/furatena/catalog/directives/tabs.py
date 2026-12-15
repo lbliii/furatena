@@ -1,4 +1,4 @@
-"""Tab-set directive — Alpine + chirp-ui tabs, chirp-theme visual skin."""
+"""Tab-set directive — Furatena tabs, chirp-theme visual skin."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from patitas.directives.contracts import DirectiveContract
 from patitas.directives.options import StyledOptions
 from patitas.nodes import Directive
 
+from furatena.catalog.directives import require_group_items
 from furatena.catalog.directives.html import render_inline_text
 from furatena.catalog.directives.kida_render import render_doc_tabs
 
@@ -156,6 +157,7 @@ class TabSetHandler:
         children: Sequence[Block],
         location: SourceLocation,
     ) -> Directive[Any]:
+        require_group_items(name, children)
         return Directive(
             location=location,
             name=name,

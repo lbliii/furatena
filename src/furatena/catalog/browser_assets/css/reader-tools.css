@@ -1,0 +1,62 @@
+/* Low-specificity defaults for the optional standalone reader controls. */
+:where(.fura-guide [data-reader-tools]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-block: .75rem;
+}
+:where(.fura-guide [data-reader-tools] :is(a, button):not([hidden])) {
+  display: inline-flex;
+  gap: .3rem;
+  align-items: center;
+  min-height: 2.5rem;
+  font: inherit;
+}
+:where(.fura-guide svg) {
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+:where(.fura-guide [data-reader-sheet]) {
+  box-sizing: border-box;
+  inline-size: min(32rem, 94vw);
+  max-block-size: 80dvh;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+  border: 1px solid;
+  border-radius: .6rem;
+}
+:where(.fura-guide [data-reader-sheet] :is(a, input)) {
+  display: block;
+  max-width: 100%;
+  margin-block: .5rem;
+}
+:where(.fura-guide [data-reader-sheet] pre) { overflow: auto; }
+:where(.fura-guide [data-reader-sheet])::backdrop { background: rgb(0 0 0 / 30%); }
+.fura-guide [hidden] { display: none; }
+#page-root:has(.fura-guide [data-reader-focus][aria-pressed="true"]) :is([data-reader-nav], [data-reader-toc]) {
+  display: none;
+}
+@media print { .fura-guide { display: none; } }
+
+/* One fixed label for both toolbars, outside the outline's scroll area. */
+[data-reader-tooltip] {
+  position:fixed;
+  inset:0 auto auto 0;
+  z-index:2147483647;
+  pointer-events:none;
+  box-sizing:border-box;
+  max-width:calc(100vw - 16px);
+  overflow-wrap:anywhere;
+  background:var(--ink, CanvasText);
+  color:var(--bg, Canvas);
+  border:1px solid transparent;
+  border-radius:5px;
+  padding:5px 9px;
+  font:500 12px/1.4 var(--interface, system-ui, sans-serif);
+  box-shadow:0 2px 8px rgb(0 0 0 / 12%);
+}
+@media print { [data-reader-tooltip] {display:none} }

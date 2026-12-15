@@ -2,7 +2,7 @@
 {% extends "shell.html" %}
 
 {% block page_root %}
-<div id="page-root" class="chirpui-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+<div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
 {% include "partials/agent_discovery.html" %}
 {% block page_root_inner %}
 {% block page_content %}
@@ -11,6 +11,7 @@
 <div id="page-content" class="{{ app_page_cls | default('') }}" data-chirp-theme-surface="{{ app_surface | default('page') }}">
   {% block app_content %}{% end %}
 </div>
+{% include "partials/site_footer.html" %}
 {% end %}
 {% end %}
 </div>

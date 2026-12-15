@@ -11,7 +11,7 @@
     "--exit-zero"
   ],
   "measured_at": "2026-07-10",
-  "total_diagnostics": 336,
+  "total_diagnostics": 333,
   "rules": {
     "call-non-callable": 66,
     "invalid-argument-type": 73,
@@ -20,16 +20,16 @@
     "no-matching-overload": 2,
     "not-iterable": 11,
     "not-subscriptable": 6,
-    "unresolved-attribute": 72,
+    "unresolved-attribute": 69,
     "unresolved-import": 6,
     "unsupported-operator": 1
   },
   "owned": {
     "budgeted_modules": [
-      "src/furatena/catalog/api_governance.py",
       "src/furatena/catalog/config.py"
     ],
     "zero_diagnostic_modules": [
+      "src/furatena/catalog/api_governance.py",
       "src/furatena/catalog/author_store.py",
       "src/furatena/catalog/lifecycle.py",
       "src/furatena/catalog/models.py",
@@ -38,17 +38,6 @@
     ]
   },
   "modules": {
-    "src/furatena/catalog/api_governance.py": {
-      "budget": 3,
-      "rules": {
-        "unresolved-attribute": 3
-      },
-      "area": "public API records",
-      "root_cause": "OpenAPI values need explicit mapping and scalar narrowing after dynamic parsing.",
-      "disposition": "actionable",
-      "likely_false_positive": false,
-      "upstream_status": null
-    },
     "src/furatena/catalog/autodoc/__init__.py": {
       "budget": 10,
       "rules": {
