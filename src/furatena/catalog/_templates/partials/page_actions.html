@@ -3,15 +3,15 @@
 
 {% if node is defined and node %}
 {% let menu_id = "chirp-page-actions-" ~ (node.slug | replace("/", "-") if node.slug else "page") %}
-<div class="chirp-theme-page-actions" data-chirp-page-actions>
+<div class="chirp-theme-page-actions" data-fura-part="page-actions" data-chirp-page-actions>
   <button class="chirp-theme-page-actions__trigger" type="button"
-          popovertarget="{{ menu_id }}" aria-haspopup="dialog" aria-label="Open page actions" title="Page actions">
+          data-fura-part="page-actions-trigger" popovertarget="{{ menu_id }}" aria-haspopup="dialog" aria-label="Open page actions" title="Page actions">
     {{ docs_icon('more', 19) }}
     <span>Actions</span>
     <span class="chirp-theme-page-actions__chevron" aria-hidden="true">{{ docs_icon('caret-down', 12) }}</span>
   </button>
   <div id="{{ menu_id }}" class="chirp-theme-page-actions__menu"
-       popover="auto" role="dialog" aria-label="Page actions">
+       data-fura-part="page-actions-menu" popover="auto" role="dialog" aria-label="Page actions">
     <div class="chirp-theme-page-actions__header">
       <span class="chirp-theme-page-actions__mark" aria-hidden="true">{{ docs_icon('sparkle', 15) }}</span>
       <span>

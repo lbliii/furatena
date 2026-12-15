@@ -39,9 +39,9 @@ def render_theme_preset(theme: ThemeConfig) -> str:
     )
 
 
-def write_theme_preset(theme: ThemeConfig, *, cache_dir: Path) -> Path:
+def write_theme_preset(theme: ThemeConfig, *, cache_dir: Path, variant_css: str = "") -> Path:
     """Write preset CSS into ``.docs-cache/`` and return the path."""
-    return write_reader_css(cache_dir / _PRESET_NAME, render_theme_preset(theme))
+    return write_reader_css(cache_dir / _PRESET_NAME, render_theme_preset(theme) + variant_css)
 
 
 def write_reader_css(path: Path, base: str) -> Path:

@@ -9,18 +9,20 @@ import json
 import re
 import shutil
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from furatena.catalog.config import load_docs_config
+from furatena.catalog.config import DocsConfig, load_docs_config
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
 from furatena.catalog.presentation_pack import (
     PRESENTATION_MANIFEST_NAME,
     PresentationPack,
     PresentationPackError,
+    PresentationRecord,
     load_presentation_manifest,
+    resolve_presentation,
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.static_export import StaticExportOptions, _ExportClient, export_static_site
@@ -92,6 +94,7 @@ class PresentationCheckResult:
 
     pack: PresentationPack | None
     diagnostics: tuple[ToolingDiagnostic, ...]
+    presentation: PresentationRecord | None = None
 
     @property
     def ok(self) -> bool:
@@ -102,6 +105,7 @@ class PresentationCheckResult:
             "ok": self.ok,
             "pack": self.pack.public_record() if self.pack is not None else None,
             "diagnostics": [item.to_dict() for item in self.diagnostics],
+            **({"presentation": self.presentation.to_dict()} if self.presentation else {}),
         }
 
 
@@ -128,6 +132,28 @@ def _diagnostic(
     severity: Literal["error", "warning"] = "error",
 ) -> ToolingDiagnostic:
     return ToolingDiagnostic(code, message, surface, recovery, severity)
+
+
+def is_presentation_site(root: Path) -> bool:
+    """An explicit pack keeps priority when both descriptors are present."""
+    return (root / "docs.yaml").is_file() and not (root / PRESENTATION_MANIFEST_NAME).exists()
+
+
+def check_presentation_site(root: Path) -> PresentationCheckResult:
+    """Validate the selected graph, brand and variant without publishing a page."""
+    try:
+        config = load_docs_config(root / "docs.yaml")
+        record = resolve_presentation(config).record
+        record.validate_artwork(config.brand)
+    except (ValueError, OSError) as exc:
+        diagnostic = _diagnostic(
+            "fura.presentation.site",
+            str(exc),
+            surface="site presentation",
+            recovery="Correct docs.yaml or the named presentation file and rerun theme check.",
+        )
+        return PresentationCheckResult(None, (diagnostic,))
+    return PresentationCheckResult(record.layout, (), record)
 
 
 def check_presentation_pack(root: Path) -> PresentationCheckResult:
@@ -373,11 +399,17 @@ def _stage_fixture_pack(pack: PresentationPack, workspace: Path, output: Path) -
     return load_presentation_manifest(destination / PRESENTATION_MANIFEST_NAME, source="local")
 
 
-def _fixture_app(pack: PresentationPack | None, workspace: Path) -> DocsApp:
+def _fixture_app(
+    pack: PresentationPack | None,
+    workspace: Path,
+    *,
+    reader: bool = False,
+    site: DocsConfig | None = None,
+) -> DocsApp:
     app_root = workspace / "app"
     content = app_root / "content"
     content.mkdir(parents=True)
-    selection = "  layout: vanilla\n"
+    selection = "  layout: docs\n  skin: vanilla\n" if reader else "  layout: vanilla\n"
     trusted = ""
     if pack is not None:
         if pack.kind == "layout":
@@ -413,7 +445,27 @@ def _fixture_app(pack: PresentationPack | None, workspace: Path) -> DocsApp:
         encoding="utf-8",
     )
     _write_fixture_content(content)
+    if reader:
+        (content / "reader-check.md").write_text(
+            "---\ntitle: Reader check\ndescription: Install the package and start a local project.\n---\n"
+            "# Reader check\n\n## Installation\n\nRead the [guide](/guides/).\n\n## Next steps\n\nVerify the result.\n"
+        )
+        (content / "related.md").write_text(
+            "---\ntitle: Related guide\n---\n\n[Reader check](/reader-check/)\n"
+        )
     config = load_docs_config(app_root / "docs.yaml")
+    if reader:
+        config = replace(config, site=replace(config.site, name="Field notes"))
+    if site:
+        for name in ("theme", "presentation", "templates"):
+            source = site.root / name
+            if not source.is_dir():
+                continue
+            if source.is_symlink() or any(item.is_symlink() for item in source.rglob("*")):
+                raise PresentationPackError(f"Remove symbolic links from {name} before previewing.")
+            shutil.copytree(source, app_root / name)
+        config = replace(config, theme=site.theme, presentation=site.presentation, brand=site.brand)
+
     docs = DocsApp(
         config,
         repo_root=workspace,
@@ -668,3 +720,38 @@ def _write_or_check(output: Path, files: dict[str, str], *, check: bool) -> tupl
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
     return ()
+
+
+def review_presentation_site(root: Path, output: Path, *, check: bool = False) -> GeneratedResult:
+    """Use only synthetic content with the site's selected presentation and brand."""
+    from furatena.catalog.reader_review import review_reader, same_review
+
+    site = load_docs_config(root / "docs.yaml")
+    record = resolve_presentation(site).record
+    record.validate_artwork(site.brand)
+    if record.layout.id != "docs":
+        raise PresentationPackError(
+            "The site comparison requires Docs. Run conformance on the layout pack directory for other layouts."
+        )
+    with tempfile.TemporaryDirectory(prefix="fura-reader-") as tmp:
+        workspace = Path(tmp)
+        for label, config in (("reference", None), ("candidate", site)):
+            docs = _fixture_app(None, workspace / label, reader=True, site=config)
+            target = workspace / label / "public"
+            export_static_site(docs, StaticExportOptions(output_dir=target))
+            if not scan_visibility_leaks(target, visibility_canaries(docs.catalog)).ok:
+                raise PresentationPackError("A visibility canary appeared in the reader review.")
+        report, html = review_reader(
+            workspace / "reference/public", workspace / "candidate/public", record
+        )
+    if check and (output / "index.html").is_file():
+        saved = (output / "index.html").read_text(encoding="utf-8")
+        if same_review(saved, html):
+            html = saved
+            report["evidence_sha256"] = hashlib.sha256(html.encode()).hexdigest()
+    files = {
+        "index.html": html,
+        "conformance.json": json.dumps(report, indent=2, sort_keys=True) + "\n",
+    }
+    drift = _write_or_check(output.resolve(), files, check=check)
+    return GeneratedResult(output.resolve(), tuple(files), drift, report)

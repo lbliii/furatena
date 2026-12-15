@@ -205,6 +205,12 @@ jobs:
         run: uv sync --group dev
       - name: Release lane
         run: make ci-release
+      - name: Install reader test runtime
+        run: uv run --locked playwright install --with-deps chromium
+      - name: Test the distribution against pinned library sites
+        env:
+          FURA_READER_WHEEL_DIR: dist
+        run: make ci-migrated-readers
       - name: Upload release distributions
         uses: actions/upload-artifact@v4
         with:

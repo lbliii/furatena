@@ -589,3 +589,29 @@ Each destination needs to return HTML directly with status 200. The URL
 auditor checks references against these temporary sibling roots. Other
 routes, canonical URLs and asset references still obey the normal base path
 rules. Network failures fail this check. Local export itself stays offline.
+
+## Migrated readers
+
+Run `make ci-migrated-readers` with the development group and Playwright Chromium.
+The [matrix](../scripts/migrated_readers.py) reads a specific public commit of each of
+Chirp, Kida, Milo, Patitas, Pounce, Rosettes and Zoomies. It fetches Git
+objects into a temporary directory. For offline source access, set
+`FURA_LIBRARY_REPOS` to a directory containing local repositories named after the
+matrix keys, including `milo-cli`. The pinned Git objects must exist. Local edits
+and current branches are ignored.
+
+The release lane and package build use `FURA_READER_WHEEL_DIR=dist` to exercise
+the distribution they upload. Omit it to build a fresh wheel locally. The lane
+exports each site's content and available API reference under its deployment
+prefix. It loads local HTML and assets in a browser and checks the header, column
+width, overflow, backlinks, open menu and keyboard focus in both system modes.
+Zoomies has no generated API index. Chirp UI is deprecated and archived. It is excluded from releases. To reproduce
+its old configuration locally, set `FURA_INCLUDE_ARCHIVED_READERS=1` and run
+`uv run pytest scripts/migrated_readers.py -k chirp-ui`.
+Missing repositories, routes, hooks or browser runtimes fail the lane.
+The package build sets FURA_READER_BROWSERS=chromium,webkit,firefox to exercise
+all three engines against each export before uploading distributions.
+
+Refresh a pin by reviewing the site's presentation, publisher lock, source roots,
+feed flags and representative URLs together. Keep the failing case when fixing
+a regression. A new migrated library needs a pin and the same checks.

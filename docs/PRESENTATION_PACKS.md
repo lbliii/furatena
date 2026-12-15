@@ -20,6 +20,8 @@ presentation:
     - scripts
 ```
 
+For Docs, the optional [presentation.variant](THEMING.md#select-a-color-variant) selects a color set for the active skin. The pack manifest stays at v1.
+
 Override order is first-match-wins. Project `templates/` remains the highest-precedence sparse
 compatibility override during the v1 migration window. A selected complete layout follows the
 ordered override packs; framework templates remain the final fallback.
@@ -138,6 +140,7 @@ standard command envelope and validation failures exit with status 2.
 
 | Diagnostic | Affected contract | Recovery |
 |---|---|---|
+| `fura.presentation.site` | Selected site packs, brand or variant | Correct the named file or selection in `docs.yaml` and rerun `fura theme check`. |
 | `fura.presentation.manifest` | Manifest schema, compatibility, assets, scripts, or trust | Correct `presentation-pack.json` using manifest v1. |
 | `fura.presentation.unsafe_path` | Repository-local path safety | Replace symlinks or traversal with regular pack-owned files. |
 | `fura.presentation.template_reachability` | Declared view template loading | Extend a reachable pack template and preserve `page_root`. |

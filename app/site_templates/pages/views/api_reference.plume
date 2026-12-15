@@ -250,7 +250,7 @@ input = true
   {% end %}
 
   {% if backlinks %}
-  <footer class="docs-footer chirp-theme-docs-layout__footer">
+  <footer data-fura-part="backlinks" class="docs-footer chirp-theme-docs-layout__footer">
     <span class="docs-footer-label">Linked from</span>
     <ul class="fura-list">
       {% for ref in backlinks %}

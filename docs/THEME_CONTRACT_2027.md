@@ -1,6 +1,8 @@
 # The Furatena theme contract
 
-**Design proposal for 2027 · No runtime change**
+**2027 design and acceptance criteria**
+
+The [current implementation](THEMING.md#start-from-the-docs-reader) includes the shared Docs reader, v1 variant files, the first component hooks, a same-release site review and the [pinned consumer checks](CI.md#migrated-readers). Cross-release comparison and multi-release compatibility rehearsals remain design goals. Use the linked implementation guide for supported configuration.
 
 A team can recolor the reader in five minutes, publish an original design without forking Docs, and see exactly what an upgrade will change before shipping it. The same installed package must make all three possible.
 
@@ -49,7 +51,7 @@ The editor labels the separate `layout: vanilla` option **Minimal reader** and t
 
 A **variant** is a named color set for one skin. A **mode** selects light, dark or OLED within that set. System is a preference that follows the OS. A variant is selected at build time. Switching appearance does not change the variant, the DOM or the layout.
 
-The following is proposed input, not accepted by current releases. Each variant lives in a skin's declared data. To add an identity to Vanilla without copying it, the project can supply a variant file under its own presentation directory.
+This is the v1 input for the Docs reader. Each variant lives in a skin's declared data. To add an identity to Vanilla without copying it, the project can supply a variant file under its own presentation directory.
 
 ```yaml
 presentation:
@@ -58,7 +60,7 @@ presentation:
   variant: orchard
 ```
 
-Proposed file at `presentation/variants/orchard.json`
+Save the file at `presentation/variants/orchard.json`
 
 ```json
 {
@@ -112,7 +114,7 @@ A site selects one layout and skin globally. It can mix a custom homepage with s
 | Catalog and outline | Column dimensions, indicators and typography | Active page, usable drawer, heading targets, history, restoration and focus mode. |
 | Code and directives | Token colors, spacing and radius | Copy remains operable, first line visible, local scrolling and readable print. |
 
-For each part record the stable hook, allowed inputs, Kida value types, escaping, fallback, state transitions, optional events and behavior after a fragment swap. A proposed `data-fura-part="page-actions"` hook identifies the component. It confers no permission to replace runtime behavior. Start with header, actions and backlinks. Add another part only with a consumer and an executable fixture.
+For each part record the stable hook, allowed inputs, Kida value types, escaping, fallback, state transitions, optional events and behavior after a fragment swap. The `data-fura-part="page-actions"` hook identifies the component. It confers no permission to replace runtime behavior. Start with header, actions and backlinks. Add another part only with a consumer and an executable fixture.
 
 ### What an author can depend on
 
@@ -186,7 +188,7 @@ Honor the [existing support window](COMPATIBILITY.md#deprecation-and-communicati
 | 3 · Adoption | Add the site-aware preview, cross-browser checks and a pinned consumer matrix. | A fresh build of each migrated guide passes without source-specific patches. A missing consumer blocks promotion. |
 | 4 · Stability | Rehearse a compatible upgrade, a deprecation and rollback over two consecutive releases. | Prior supported packs work unchanged. An independent author ships a variant and a custom layout using the published contract alone. |
 
-The release matrix starts with Chirp, Chirp UI, Kida, Milo, Patitas, Pounce, Rosettes and Zoomies. Pin the repository revision, source tree, publisher lock, base path, build flags, profile and representative URLs for each. Report unavailable repositories explicitly. Use the same candidate wheel before publication. Keep CI independent of live network changes with reviewed public fixtures. Refresh real sources separately and record drift.
+The release matrix starts with Chirp, Kida, Milo, Patitas, Pounce, Rosettes and Zoomies. Pin the repository revision, source tree, publisher lock, base path, build flags, profile and representative URLs for each. Report unavailable repositories explicitly. Use the same candidate wheel before publication. Keep CI independent of live network changes with reviewed public fixtures. Refresh real sources separately and record drift.
 
 After approval, update publisher pins through reviewable dependency changes. Start with Kida and one Vanilla consumer, verify the deployed digest and exercise deep links, Actions and search before expanding. Roll back by restoring the previous pin and known-good static artifact together. No automated edit to library CSS, no automatic baseline acceptance and no production deployment from a design or preview.
 

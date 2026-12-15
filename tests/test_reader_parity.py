@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Literal
 from urllib.parse import unquote, urlsplit
 
 import pytest
@@ -190,7 +191,7 @@ def test_export_promotes_only_the_leading_rendered_title(
 ) -> None:
     html = (manual / f"public/docs/{slug}/index.html").read_text()
     assert html.count("<h1") == 1
-    assert f'<h1 class="fura-hero__title" id="{anchor}">' in html
+    assert f'<h1 data-fura-part="article-title" class="fura-hero__title" id="{anchor}">' in html
 
 
 @pytest.mark.browser
@@ -290,7 +291,9 @@ def test_responsive_grid(page: Page, slug: str, columns: str, expected: list[int
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_flowchart_paint_under_live_style_policy(manual: Path, page: Page, scheme: str) -> None:
+def test_flowchart_paint_under_live_style_policy(
+    manual: Path, page: Page, scheme: Literal["light", "dark"]
+) -> None:
     # The live shell requires a nonce. Mermaid's SVG stylesheet has none.
     page.route(
         "**/docs/pipeline/",
@@ -402,7 +405,9 @@ def test_callout_phrase_opens_its_section(page: Page) -> None:
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_reader_palette_and_sibling_navigation(page: Page, scheme: str) -> None:
+def test_reader_palette_and_sibling_navigation(
+    page: Page, scheme: Literal["light", "dark"]
+) -> None:
     page.set_viewport_size({"width": 1079, "height": 865})
     page.emulate_media(color_scheme=scheme, reduced_motion="no-preference")
     _visit(page, "docs/guides/ink/")

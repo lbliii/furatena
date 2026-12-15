@@ -111,6 +111,7 @@
     --head: var(--interface);
     --mono: ui-monospace, monospace;
   }
+  :where(html[data-theme="oled"]:has(.docs-bar, .docs-workspace)) {--bg:#000000}
   :where(.fura-root:has(.docs-bar, .docs-workspace)) {
     --card: color-mix(in srgb, var(--bg), var(--ink) 3%);
     --hair: color-mix(in srgb, var(--bg), var(--ink) 22%);
