@@ -1126,3 +1126,15 @@
     border-color: transparent;
   }
 }
+
+/* Feedback only after a successful copy. The label and live region stay instant. */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-fura-copy-code], .heading-anchor .copy-link).copied:not([data-plume-motion="none"] *) svg {
+    animation: fura-copy-confirm var(--plume-duration-fade, 160ms) ease-out;
+  }
+  @keyframes fura-copy-confirm {
+    from { scale: .75; opacity: .45; }
+    65% { scale: 1.12; }
+    to { scale: 1; opacity: 1; }
+  }
+}
