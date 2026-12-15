@@ -58,7 +58,7 @@ def check_lifecycle_sources(
                 f"{record.source_path}{line}: [profile.{finding.code}] {report.profile}: {finding.message}"
             )
 
-    errors.extend(_check_private_target_links(records))
+    errors.extend(check_projection_links(records))
     return sorted(errors), sorted(warnings)
 
 
@@ -286,20 +286,36 @@ def _scan_root(
     return records, errors
 
 
-def _check_private_target_links(records: list[SourceLifecycleRecord]) -> list[str]:
-    private_by_url = {
-        _normalize_url(record.url): record for record in records if _is_private(record.meta)
-    }
+def check_projection_links(
+    records: list[SourceLifecycleRecord], *, reader_sources: set[tuple[str, str]] | None = None
+) -> list[str]:
+    """Check direct source links against the target audience, including reader downloads."""
+
+    def excluded(record: SourceLifecycleRecord) -> bool:
+        if reader_sources is None:
+            return _is_private(record.meta)
+        return (record.mount, record.source_path) not in reader_sources
+
+    private_by_url = {_normalize_url(record.url): record for record in records if excluded(record)}
+    if reader_sources is not None:
+        for route, record in tuple(private_by_url.items()):
+            for alias in (route + "index.md", route + "index.txt", route.rstrip("/") + ".md"):
+                private_by_url[_normalize_url(alias)] = record
     if not private_by_url:
         return []
     slug_to_url = {record.slug.strip("/"): _normalize_url(record.url) for record in records}
     errors: list[str] = []
     for record in records:
-        if _is_private(record.meta):
+        if excluded(record):
             continue
         for href in _source_links(record.body, slug_to_url):
             target = private_by_url.get(_normalize_url(href))
             if target is None:
+                continue
+            if reader_sources is not None:
+                errors.append(
+                    f"{record.source_path}: reader page links to excluded target {target.url}"
+                )
                 continue
             errors.append(
                 f"{record.source_path}: public page links to draft/private target "

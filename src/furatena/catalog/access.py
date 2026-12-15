@@ -146,15 +146,22 @@ class AccessPolicy:
             raise AccessPolicyError(
                 "Declare access.visibility as a nonempty visibility name in the source."
             )
-        raw_visibility = access.get("visibility") or data.get("visibility")
-        if raw_visibility:
-            visibility = str(raw_visibility).strip().lower()
-        elif _truthy(data.get("draft")):
-            visibility = "draft"
-        elif data.get("archived_at"):
-            visibility = "archived"
-        else:
-            visibility = str(default_visibility or "public").strip().lower()
+        # A nested rule can restrict a lifecycle boundary, never lower it.
+        # Compare all declarations for mounts and pages, including legacy flags.
+        declared = [
+            str(value).strip().lower()
+            for value in (data.get("visibility"), access.get("visibility"))
+            if value
+        ]
+        if _truthy(data.get("draft")):
+            declared.append("draft")
+        if data.get("archived_at"):
+            declared.append("archived")
+        visibility = max(
+            declared,
+            key=lambda name: _ROLE_RANK[_VISIBILITY_READ_MIN_ROLE.get(name, AccessRole.ADMIN)],
+            default=str(default_visibility or "public").strip().lower(),
+        )
         if not access and "admin_only" not in data:
             return cls(visibility=visibility or "public")
         teams = _declared_names(access, "teams")

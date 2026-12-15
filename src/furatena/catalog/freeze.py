@@ -59,7 +59,11 @@ from furatena.catalog.operation_lease import (
     operation_lease_seconds,
     operation_timeout_seconds,
 )
-from furatena.catalog.packaging import prune_stale_files, validate_packaging_lifecycle
+from furatena.catalog.packaging import (
+    prune_stale_files,
+    require_public_tree,
+    validate_packaging_lifecycle,
+)
 from furatena.catalog.presentation_pack import resolve_presentation
 from furatena.catalog.registry import CatalogRegistry
 from furatena.catalog.renderer_fingerprint import (
@@ -408,6 +412,7 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
         lease_seconds=operation_lease_seconds(),
     ):
         target = options.output_dir.resolve()
+        require_public_tree(target, descendants=True)
         transaction = AtomicDirectoryTransaction(target, operation="freeze")
         staging = transaction.prepare()
         try:

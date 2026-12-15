@@ -590,6 +590,10 @@ class CatalogRegistry:
             max_entries=remote_resident_shard_entries,
             max_bytes=remote_resident_shard_bytes,
         )
+        if frozen_dir is not None:
+            from furatena.catalog.packaging import require_public_tree
+
+            require_public_tree(frozen_dir)
         self.frozen_dir = frozen_dir
         self.scoped_frozen_dir = (
             scoped_frozen_dir(frozen_dir, self.catalog_identity) if frozen_dir is not None else None

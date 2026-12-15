@@ -91,6 +91,7 @@ from furatena.catalog.export import (
     catalog_graph,
     llms_full_txt,
     meta_json,
+    page_markdown,
     search_json,
     surface_json,
     tools_manifest,
@@ -122,7 +123,7 @@ from furatena.catalog.preview_security import (
     PreviewSecurityMiddleware,
 )
 from furatena.catalog.registry import CatalogRegistry
-from furatena.catalog.render_context import RenderContextService, has_leading_title
+from furatena.catalog.render_context import RenderContextService
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.search_experience import (
@@ -761,29 +762,7 @@ class DocsApp:
         )
 
     def _node_markdown(self, node) -> str:
-        from furatena.catalog.directives.child_cards import portable_child_cards
-
-        body = portable_child_cards(node, self.catalog).strip()
-        if has_leading_title(node):
-            body = body.partition("\n")[2].lstrip("\r\n")
-
-        return "\n".join(
-            part
-            for part in (
-                f"# {node.title}",
-                "",
-                node.description,
-                "",
-                (
-                    "> For AI agents: the complete documentation index is available at "
-                    "[llms.txt](/llms.txt). Markdown versions are available at each "
-                    "page's `.md` URL."
-                ),
-                "",
-                body,
-            )
-            if part is not None
-        )
+        return page_markdown(node, self.catalog)
 
     def _plaintext_node_response(self, node) -> Response:
         body = self._node_markdown(node)

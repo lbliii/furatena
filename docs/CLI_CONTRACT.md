@@ -13,6 +13,17 @@ console entry point applies presentation and exit-code behavior afterward.
 This keeps command logic fast and deterministic in-process while a small
 subprocess smoke suite verifies the installed `fura` entry point itself.
 
+## Export audiences
+
+`fura export` defaults to `--audience public`. For a single authenticated
+audience, use [the protected reader snapshot](RBAC.md#build-a-protected-reader-snapshot).
+`fura export --audience reader --base-path "" --json` reports `output_dir`,
+`page_count`, `audience` and `requires_authentication`. This export always
+rebuilds from local sources at the application root. Omit positional output,
+frozen and incremental options, feed and lifecycle overrides, and output
+redirection. The only destination is `APP_ROOT/protected`. Configure a
+separate authenticated host before making those files available.
+
 ## Authoring conventions
 
 `fura author profiles --json` is a local source inventory. Its `data`

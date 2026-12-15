@@ -35,6 +35,9 @@ Replace the example URL before publishing. For a site under `/manual`, pass
 both `--base-path /manual` and `--base-url https://example.org/manual`.
 Keep the previous export for rollback.
 
+For private guides, build a [protected reader snapshot](docs/RBAC.md#build-a-protected-reader-snapshot)
+and serve it through an authenticated gateway. Keep these files off public hosts.
+
 ## Match custom fonts in previews and PDFs
 
 Browsers display WOFF2 fonts with the standard install. If your site uses custom

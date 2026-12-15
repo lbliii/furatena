@@ -167,3 +167,55 @@ Author/private mode can build subject-filtered indexes with
 pages locally. The flag enables protected output; it does not bypass role,
 team, or mount policy on browser and MCP surfaces. Public static output, GitHub
 Pages builds, and unauthenticated MCP/browser surfaces remain anonymous.
+
+## Build a protected reader snapshot
+
+Run this from the trusted application root on the build machine. Replace
+the origin with the authenticated host's origin.
+
+```sh
+fura export --audience reader --base-url https://guide.example.org --base-path "" --json
+```
+
+This opt-in export writes sensitive files to `protected/`. Keep the entire
+directory behind authentication, including assets, search and download URLs.
+The snapshot has one audience. Every authenticated reader gets the same files.
+The host must authenticate requests, enforce expiry and revocation, and prevent
+shared caches from serving responses to other visitors. The exporter issues no
+credentials and starts no server. Never upload this directory to Pages, a public
+bucket or a static server. A manifest cannot enforce access on an arbitrary host.
+
+The builder evaluates the built-in `reader` role without any teams against
+both mount and page policy. Each document needs read, search, retrieve and
+export access. Eligible public, private, internal and unlisted guides retain
+their source metadata. Drafts, archived pages, team-restricted material and
+admin-only sources stay out. If lifecycle flags, `visibility` and
+`access.visibility` conflict, the highest required role wins on all surfaces.
+Malformed policy, unsupported lifecycle values, forbidden direct Markdown
+links and detected excluded content block the build.
+
+Use local filesystem mounts under the application, free of symlinks and
+separate from the output. This version targets one root-mounted guide using
+the current documents. It does not fetch Git or remote shards, generate
+autodoc pages or copy an application shell, theme assets or author routes.
+It renders approved source files in a temporary catalog with a fresh cache.
+It promotes the completed snapshot only after validation, replacing any
+previous marked edition. A failed rebuild leaves the previous files in place.
+After a permission change, withdraw the previous edition from service until
+the replacement is verified.
+
+`reader-manifest.json` records `schema_version: 1`, `audience: reader`,
+`requires_authentication: true`, the mount policies and each page's URL,
+visibility, access policy and fragment path. Use the fragment to embed a
+page in a trusted custom shell. It contains the rendered article body
+without navigation or an added heading. Review source HTML before embedding.
+A guide at `/docs/terrain/` produces the following files.
+
+- `docs/terrain/index.html` and `docs/terrain/index.fragment.html`
+- `docs/terrain.md`, `docs/terrain/index.md` and `docs/terrain/index.txt`
+- Entries in the catalog, search and agent indexes for indexed documents,
+  including `llms.txt`, `llms-full.txt` and the mount's `llms/<mount>.txt`
+
+Use a separate ordinary `fura export` for the anonymous edition. Public
+export, freeze and deployment checks reject marked reader trees. Those
+checks do not protect copied files after the marker has been removed.

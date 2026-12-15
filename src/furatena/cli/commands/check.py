@@ -222,6 +222,13 @@ def _agent_diagnostic(finding) -> Diagnostic:
 
 
 def _run_check(args: argparse.Namespace) -> CommandResult:
+    if args.deploy:
+        from furatena.catalog.application_roots import ApplicationRoots
+        from furatena.catalog.packaging import require_public_tree
+
+        output = ApplicationRoots.from_environment(_app_root(args)).output
+        require_public_tree(output / "public", descendants=True)
+        require_public_tree(output / "frozen", descendants=True)
     chirp_result = None
     if not args.content_only and not args.agent_only:
         chirp_result = _run_chirp_app_check(args)
