@@ -98,6 +98,8 @@ _SHELL_OPTIONAL = frozenset(
 
 _CATALOG_OPTIONAL = frozenset(
     {
+        "catalog_title_anchor",
+        "catalog_body",
         "csp_nonce",
         "csrf_token",
         "docs_stylesheets",

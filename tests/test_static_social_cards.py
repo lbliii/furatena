@@ -297,9 +297,9 @@ def _themed_site(root: Path) -> DocsApp:
 def test_selected_skin_and_customer_assets_drive_live_and_incremental_cards(tmp_path: Path) -> None:
     docs = _themed_site(tmp_path)
     style = docs.render_context.card_theme
-    assert style.background == (250, 251, 252)
-    assert style.text == (23, 33, 45)
-    assert style.accent == (7, 95, 104)
+    assert style.background == (255, 255, 255)
+    assert style.text == (24, 24, 24)
+    assert style.accent == (0, 0, 0)
     assert not style.logo
     assert style.display == style.sans
 

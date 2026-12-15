@@ -449,6 +449,43 @@ at `/docs-assets/release.json` under the site base path.
   layouts and custom shells without the shared runtime get versioned asset
   references on the next page load.
 
+## Start from the Docs reader
+
+The default reader uses the same article grid, title, breadcrumbs, actions,
+outline, navigation and back links as furatena.dev. The Vanilla skin supplies
+a grayscale palette. The official site adds its own colors, artwork, site
+navigation and marketing pages.
+
+```yaml
+presentation:
+  layout: docs
+  skin: vanilla
+```
+
+Use this combination for the full reader. The separate `layout: vanilla`
+is the minimal, script-free layout for sites that opt out of the Docs shell.
+
+For a color variant, override `--bg`, `--ink` and `--accent` on
+`body.fura-root[data-fura-presentation]`. Use `light-dark()` for each pair.
+The reader derives its borders, muted text and menu surface from that palette.
+Set `--paper` to change the Actions surface independently.
+
+For a different reading measure, set any of these CSS properties on the same
+element. A skin can change the grid without replacing the templates.
+
+| Property | Default |
+| --- | --- |
+| `--reader-width` | The smaller of 1160px and 86% of the page, or 90% at 1100px and below |
+| `--reader-gap` | 3vw bounded by 22px and 52px, or 18px below 64rem |
+| `--reader-sidebar` | 208px from 80rem, 230px from 64rem to 80rem, then a drawer |
+| `--reader-outline` | 176px from 80rem, then inline tools |
+
+The Docs catalog layout moves a matching leading Markdown heading into the
+article header and keeps its original fragment ID. When overriding the
+article body, use `{{ (catalog_body ?? (node | doc_body)) | boost_doc_links }}`
+to avoid repeating that heading. An override of the header itself can use
+`catalog_title_anchor` when present. Distinct headings stay in the body.
+
 ## Carry a brand into the reader
 
 The [theme showcase](https://lbliii.github.io/furatena/themes/) links to four working
