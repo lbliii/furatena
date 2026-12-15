@@ -65,8 +65,8 @@ visible without JavaScript.
 <figure data-plume-timeline="fura-press">
   <div data-plume-track="print">Hello, world</div>
   <span data-plume-track="registration" aria-hidden="true">+</span>
-  <figcaption data-plume-track="caption">First impression</figcaption>
   <button type="button" hidden data-fura-cue data-fura-replay>Print again</button>
+  <figcaption data-plume-track="caption">First impression</figcaption>
 </figure>
 {% include "runtime/motion.html" %}
 ```
@@ -93,8 +93,8 @@ From an isolated publisher environment with Playwright and Chromium installed,
 point the command at the finished artifact. For a locally built candidate use
 the candidate wheel in the publisher environment before exporting. For a
 published rollout, pin the release that contains these recipes in each site's
-publisher input and regenerate the matching lock. The original public 0.6.3
-wheel predates these additions.
+publisher input and regenerate the matching lock. The first release with these recipes and
+the required-scene check is 0.6.5.
 
 ```sh
 python -m furatena.catalog.theme_audit "$PAGES" --base-path /kida --expect-scene fura-fit
