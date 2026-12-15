@@ -2741,12 +2741,12 @@
     },
     {
       "command": "fura theme check",
-      "description": "Validate a presentation pack and its owned surfaces",
+      "description": "Validate a site presentation or a presentation pack",
       "options": [
         {
           "choices": [],
           "default": ".",
-          "help": "Pack directory relative to the app root",
+          "help": "Site or pack directory relative to the app root",
           "label": "directory",
           "nargs": "?",
           "required": false,
@@ -2766,12 +2766,12 @@
     },
     {
       "command": "fura theme conformance",
-      "description": "Exercise cross-surface presentation contracts",
+      "description": "Check a Docs reader or a pack's cross-surface contracts",
       "options": [
         {
           "choices": [],
           "default": ".",
-          "help": "Pack directory relative to the app root",
+          "help": "Site or pack directory relative to the app root",
           "label": "directory",
           "nargs": "?",
           "required": false,
@@ -2983,12 +2983,12 @@
     },
     {
       "command": "fura theme preview",
-      "description": "Render deterministic presentation reference fixtures",
+      "description": "Preview a Docs site or render reference fixtures for a pack",
       "options": [
         {
           "choices": [],
           "default": ".",
-          "help": "Pack directory relative to the app root",
+          "help": "Site or pack directory relative to the app root",
           "label": "directory",
           "nargs": "?",
           "required": false,

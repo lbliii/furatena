@@ -1,0 +1,58 @@
+name: Reader upgrades
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/reader-upgrades.yml"
+      - "src/furatena/**"
+      - "scripts/*reader*.py"
+      - "tests/test_*reader*.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reader-upgrades-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firefox:
+    name: Firefox on migrated libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        snapshot: [current, previous]
+        shard: ["1/3", "2/3", "3/3"]
+    env:
+      PYTHON_GIL: "0"
+      FURA_WORKERS: "3"
+      FURA_READER_BROWSERS: firefox
+      FURA_READER_SNAPSHOT: ${{ matrix.snapshot }}
+      FURA_READER_SHARD: ${{ matrix.shard }}
+      FURA_READER_REPORT_DIR: reader-reports
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v8.2.0
+        with:
+          python-version: "3.14t"
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --group dev
+      - run: uv run --locked playwright install --with-deps firefox
+      - run: make ci-migrated-readers
+      - name: Retain upgrade comparisons
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-readers-${{ matrix.snapshot }}-${{ strategy.job-index }}
+          path: reader-reports/
+          if-no-files-found: error
+          retention-days: 14

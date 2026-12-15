@@ -145,12 +145,19 @@ class DocsTheme:
         )
 
         if not minimal_vanilla:
-            preset_path = write_theme_preset(theme_cfg, cache_dir=cache_dir)
+            variant = presentation.record.variant
+            preset_dir = cache_dir
+            if variant:
+                preset_dir = cache_dir / "variants" / variant.digest
+                browser_reload_dirs.append(docs.root / "presentation" / "variants")
+            preset_path = write_theme_preset(
+                theme_cfg, cache_dir=preset_dir, variant_css=variant.css() if variant else ""
+            )
             if preset_path.is_file():
                 static_mounts.append(
                     ThemeAssets(
                         url_prefix="/docs-theme/generated",
-                        directory=cache_dir,
+                        directory=preset_dir,
                         export_file=preset_path.name,
                     )
                 )

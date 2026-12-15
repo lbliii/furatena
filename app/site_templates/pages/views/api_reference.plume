@@ -38,6 +38,14 @@ input = true
 type = "int"
 input = true
 
+[catalog_title_anchor]
+type = "str?"
+input = true
+
+[catalog_body]
+type = "str?"
+input = true
+
 [node]
 type = "Node"
 input = true
@@ -82,7 +90,7 @@ input = true
   {% if operation %}
   <div class="docs-content chirp-theme-docs-layout__content fura-api-reference__operation">
     <div class="fura-api-reference__source">
-      {{ node | doc_body | boost_doc_links }}
+      {{ (catalog_body ?? (node | doc_body)) | boost_doc_links }}
     </div>
     <section class="fura-api-reference__summary" aria-labelledby="api-operation-summary">
       <h2 id="api-operation-summary">Request</h2>
@@ -205,8 +213,8 @@ input = true
   </div>
   {% else %}
   <div class="docs-content chirp-theme-docs-layout__content fura-api-reference__index">
-    {% if (api_operations | default([])) and node.toc | length > 1 %}
-    <h1 id="{{ node.toc[0].anchor }}">{{ node.title }}</h1>
+    {% if (api_operations ?? []) and node.toc | length > 1 %}
+    {% if not (catalog_title_anchor ?? "") %}<h1 id="{{ node.toc[0].anchor }}">{{ node.title }}</h1>{% end %}
     <h2 id="{{ node.toc[1].anchor }}">{{ node.toc[1].text }}</h2>
     <ul class="fura-endpoints" aria-label="Catalog-native API operation reference">
       {% for endpoint in api_operations %}
@@ -224,13 +232,13 @@ input = true
       {% end %}
     </ul>
     {% else %}
-    {{ node | doc_body | boost_doc_links }}
+    {{ (catalog_body ?? (node | doc_body)) | boost_doc_links }}
     {% end %}
   </div>
   {% end %}
 
   {% if backlinks %}
-  <footer class="docs-footer chirp-theme-docs-layout__footer">
+  <footer data-fura-part="backlinks" class="docs-footer chirp-theme-docs-layout__footer">
     <span class="docs-footer-label">Linked from</span>
     <ul class="fura-list">
       {% for ref in backlinks %}

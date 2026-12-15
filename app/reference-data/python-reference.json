@@ -3233,6 +3233,7 @@
         },
         {
           "annotations": {
+            "accent_locked": "bool",
             "artwork": "tuple[tuple[str, BrandImage], ...]",
             "assets": "tuple[tuple[str, bytes], ...]",
             "body": "str",
@@ -4948,7 +4949,8 @@
             "layout": "str | None",
             "overrides": "tuple[str, ...]",
             "skin": "str | None",
-            "trusted_capabilities": "frozenset[str]"
+            "trusted_capabilities": "frozenset[str]",
+            "variant": "str | None"
           },
           "description": "Site-global presentation-pack selection and explicit trust grants.",
           "kind": "class",
@@ -15440,7 +15442,8 @@
             "layout": "PresentationPack",
             "overrides": "tuple[PresentationPack, ...]",
             "skin": "PresentationPack | None",
-            "trusted_capabilities": "frozenset[str]"
+            "trusted_capabilities": "frozenset[str]",
+            "variant": "ReaderVariant | None"
           },
           "description": "Public, path-free identity for one completely resolved presentation.",
           "kind": "class",
@@ -15602,7 +15605,8 @@
         {
           "annotations": {
             "diagnostics": "tuple[ToolingDiagnostic, ...]",
-            "pack": "PresentationPack | None"
+            "pack": "PresentationPack | None",
+            "presentation": "PresentationRecord | None"
           },
           "description": "Deterministic validation result for one pack root.",
           "kind": "class",
@@ -15653,6 +15657,28 @@
         },
         {
           "annotations": {
+            "return": "bool",
+            "root": "Path"
+          },
+          "description": "An explicit pack keeps priority when both descriptors are present.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.presentation_tooling.is_presentation_site",
+          "signature": "def is_presentation_site(root: Path) -> bool",
+          "url": "/api/furatena/catalog/presentation_tooling/#furatenacatalogpresentation_toolingis_presentation_site"
+        },
+        {
+          "annotations": {
+            "return": "PresentationCheckResult",
+            "root": "Path"
+          },
+          "description": "Validate the selected graph, brand and variant without publishing a page.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.presentation_tooling.check_presentation_site",
+          "signature": "def check_presentation_site(root: Path) -> PresentationCheckResult",
+          "url": "/api/furatena/catalog/presentation_tooling/#furatenacatalogpresentation_toolingcheck_presentation_site"
+        },
+        {
+          "annotations": {
             "return": "PresentationCheckResult",
             "root": "Path"
           },
@@ -15687,6 +15713,19 @@
           "qualified_name": "furatena.catalog.presentation_tooling.run_presentation_conformance",
           "signature": "def run_presentation_conformance(root: Path, output: Path, *, check: bool = False) -> GeneratedResult",
           "url": "/api/furatena/catalog/presentation_tooling/#furatenacatalogpresentation_toolingrun_presentation_conformance"
+        },
+        {
+          "annotations": {
+            "check": "bool",
+            "output": "Path",
+            "return": "GeneratedResult",
+            "root": "Path"
+          },
+          "description": "Use only synthetic content with the site's selected presentation and brand.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.presentation_tooling.review_presentation_site",
+          "signature": "def review_presentation_site(root: Path, output: Path, *, check: bool = False) -> GeneratedResult",
+          "url": "/api/furatena/catalog/presentation_tooling/#furatenacatalogpresentation_toolingreview_presentation_site"
         }
       ],
       "url": "/api/furatena/catalog/presentation_tooling/"
@@ -23695,6 +23734,105 @@
       "url": "/api/furatena/catalog/rate_limit/"
     },
     {
+      "description": "Public Docs reader roles, component hooks and data-only color variants.",
+      "name": "furatena.catalog.reader_contract",
+      "source_path": "src/furatena/catalog/reader_contract.py",
+      "symbols": [
+        {
+          "annotations": {
+            "alias": "str",
+            "default": "str",
+            "field": "str",
+            "kind": "Literal['color', 'font', 'weight', 'length']",
+            "name": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.reader_contract.Role",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractrole"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "Path-free snapshot. Dimensions describe the three-column desktop grid.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_contract.reader_contract",
+          "signature": "def reader_contract() -> dict[str, Any]",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractreader_contract"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_contract.variant_schema",
+          "signature": "def variant_schema() -> dict[str, Any]",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractvariant_schema"
+        },
+        {
+          "annotations": {
+            "dark": "Palette",
+            "light": "Palette",
+            "name": "str",
+            "oled": "Palette",
+            "source": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.reader_contract.ReaderVariant",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractreadervariant"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.reader_contract.ReaderVariant.describe",
+          "signature": "def describe(self) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractreadervariantdescribe"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.reader_contract.ReaderVariant.digest",
+          "signature": "def digest(self) -> str",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractreadervariantdigest"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "Only checked colors enter the existing preset. Brand Kit loads last.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.reader_contract.ReaderVariant.css",
+          "signature": "def css(self) -> str",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractreadervariantcss"
+        },
+        {
+          "annotations": {
+            "brand": "Brand | None",
+            "name": "str",
+            "pack": "Path",
+            "return": "ReaderVariant",
+            "site": "Path",
+            "skin": "str"
+          },
+          "description": "Resolve a site or skin variant without searching unrelated directories.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_contract.load_variant",
+          "signature": "def load_variant(name: str, site: Path, skin: str, pack: Path, brand: Brand | None) -> ReaderVariant",
+          "url": "/api/furatena/catalog/reader_contract/#furatenacatalogreader_contractload_variant"
+        }
+      ],
+      "url": "/api/furatena/catalog/reader_contract/"
+    },
+    {
       "description": "A fresh, single-reader snapshot for an authenticated host.",
       "name": "furatena.catalog.reader_export",
       "source_path": "src/furatena/catalog/reader_export.py",
@@ -23714,6 +23852,39 @@
         }
       ],
       "url": "/api/furatena/catalog/reader_export/"
+    },
+    {
+      "description": "Compare an installed Docs fixture to the same guide rendered by a selected site.",
+      "name": "furatena.catalog.reader_review",
+      "source_path": "src/furatena/catalog/reader_review.py",
+      "symbols": [
+        {
+          "annotations": {
+            "candidate": "Path",
+            "record": "PresentationRecord",
+            "reference": "Path",
+            "return": "tuple[dict[str, Any], str]"
+          },
+          "description": "Capture isolated synthetic guides. Never execute site scripts or load remote assets.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_review.review_reader",
+          "signature": "def review_reader(reference: Path, candidate: Path, record: PresentationRecord) -> tuple[dict[str, Any], str]",
+          "url": "/api/furatena/catalog/reader_review/#furatenacatalogreader_reviewreview_reader"
+        },
+        {
+          "annotations": {
+            "current": "str",
+            "return": "bool",
+            "saved": "str"
+          },
+          "description": "Allow only isolated Chromium raster rounding. Always compare all measurements.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_review.same_review",
+          "signature": "def same_review(saved: str, current: str) -> bool",
+          "url": "/api/furatena/catalog/reader_review/#furatenacatalogreader_reviewsame_review"
+        }
+      ],
+      "url": "/api/furatena/catalog/reader_review/"
     },
     {
       "description": "Typed JSON records crossing catalog, query, export, and MCP boundaries.",
@@ -25467,7 +25638,7 @@
             "node": "Any",
             "return": "bool"
           },
-          "description": "Match a plain leading ATX title only when the parser confirmed it.",
+          "description": "Match a leading ATX title, including the code spans generated by autodoc.",
           "kind": "function",
           "qualified_name": "furatena.catalog.render_context.has_leading_title",
           "signature": "def has_leading_title(node: Any) -> bool",
@@ -25595,6 +25766,7 @@
         },
         {
           "annotations": {
+            "body": "str | None",
             "node": "Any",
             "pages": "list[Any]",
             "return": "list[dict[str, Any]]"
@@ -25602,7 +25774,7 @@
           "description": "Resolve only public generated operations in the guide's own catalog namespace.",
           "kind": "method",
           "qualified_name": "furatena.catalog.render_context.RenderContextService.playground_parts",
-          "signature": "def playground_parts(self, node: Any, pages: list[Any]) -> list[dict[str, Any]]",
+          "signature": "def playground_parts(self, node: Any, pages: list[Any], *, body: str | None = None) -> list[dict[str, Any]]",
           "url": "/api/furatena/catalog/render_context/#furatenacatalogrender_contextrendercontextserviceplayground_parts"
         },
         {
@@ -30702,12 +30874,13 @@
           "annotations": {
             "cache_dir": "Path",
             "return": "Path",
-            "theme": "ThemeConfig"
+            "theme": "ThemeConfig",
+            "variant_css": "str"
           },
           "description": "Write preset CSS into ``.docs-cache/`` and return the path.",
           "kind": "function",
           "qualified_name": "furatena.catalog.theme_preset.write_theme_preset",
-          "signature": "def write_theme_preset(theme: ThemeConfig, *, cache_dir: Path) -> Path",
+          "signature": "def write_theme_preset(theme: ThemeConfig, *, cache_dir: Path, variant_css: str = '') -> Path",
           "url": "/api/furatena/catalog/theme_preset/#furatenacatalogtheme_presetwrite_theme_preset"
         },
         {
