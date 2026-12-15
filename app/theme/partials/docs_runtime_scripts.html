@@ -4,6 +4,9 @@
 <script src="/docs-theme/local/js/docs-enhance.js" defer></script>
 <script src="/docs-theme/local/js/fura-theme.js" defer></script>
 <script src="/docs-theme/local/js/fura-mermaid.js" defer></script>
+{% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
+<script src="/docs-theme/local/js/lagoon.js" defer></script>
+{% end %}
 <script nonce="{{ csp_nonce() }}">
 (function () {
   // In htmx 2, hx-sync runs before the preload extension intercepts its XHR.
@@ -233,7 +236,7 @@
     var empty = els.modal.querySelector("#search-modal-empty");
     if (empty) els.modal.addEventListener("keydown", function (event) {
       if (empty.hidden || event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-      var shortcuts = Array.from(empty.querySelectorAll(".lagoon-shortcuts a:not([hidden])"));
+      var shortcuts = Array.from(empty.querySelectorAll("[data-search-shortcuts] a:not([hidden])"));
       var current = shortcuts.indexOf(event.target);
       if (!shortcuts.length || (current < 0 && event.target !== els.input)) return;
       event.preventDefault();
@@ -242,7 +245,7 @@
       (shortcuts[next] || els.input).focus();
     });
     var status = els.modal.querySelector(".search-modal__status");
-    var full = els.modal.querySelector(".lagoon-all-results");
+    var full = els.modal.querySelector("[data-search-all]");
     function sizeForKeyboard() {
       var viewport = window.visualViewport;
       if (viewport && els.modal.open) {
@@ -308,7 +311,7 @@
       }
       if (status) status.textContent = query ? "Searching…" : "";
       if (scopes && empty) {
-        var list = empty.querySelector(".lagoon-shortcuts");
+        var list = empty.querySelector("[data-search-shortcuts]");
         list.querySelectorAll("[data-story]").forEach(function (link) { link.remove(); });
         list.querySelectorAll("a").forEach(function (link) {
           link.hidden = scope !== "Docs" && scope !== "All";

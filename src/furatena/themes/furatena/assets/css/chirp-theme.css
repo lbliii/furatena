@@ -757,6 +757,168 @@
     min-inline-size: 0;
   }
 
+  .chirp-theme-shell__mobile-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    padding: 0;
+    border: 1px solid var(--fura-border);
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    background: var(--fura-surface);
+    color: var(--fura-text);
+    cursor: pointer;
+  }
+
+  .chirp-theme-shell__mobile-toggle svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+  }
+
+  .chirp-theme-shell__mobile-nav {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .chirp-theme-shell__mobile-nav[data-open] {
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  .chirp-theme-shell__mobile-backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: color-mix(in srgb, var(--fura-shadow, #000) 42%, transparent);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  .chirp-theme-shell__mobile-nav[data-open] .chirp-theme-shell__mobile-backdrop {
+    opacity: 1;
+  }
+
+  .chirp-theme-shell__mobile-panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: min(22rem, 88vw);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0.75rem;
+    background: var(--fura-surface);
+    border-inline-end: 1px solid var(--fura-border);
+    box-shadow: var(--fura-elevation-theme-lg);
+    transform: translateX(-104%);
+    transition: transform 0.2s ease;
+    overflow: auto;
+  }
+
+  .chirp-theme-shell__mobile-nav[data-open] .chirp-theme-shell__mobile-panel {
+    transform: translateX(0);
+  }
+
+  .chirp-theme-shell__mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.35rem 0.25rem 0.75rem;
+    border-block-end: 1px solid var(--fura-border-subtle);
+  }
+
+  .chirp-theme-shell__mobile-title {
+    margin: 0;
+    font-size: var(--fura-font-sm);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fura-text-muted);
+  }
+
+  .chirp-theme-shell__mobile-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border: 0;
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    background: transparent;
+    color: var(--fura-text);
+    cursor: pointer;
+  }
+
+  .chirp-theme-shell__mobile-section {
+    padding-block: 0.85rem;
+    border-block-end: 1px solid var(--fura-border-subtle);
+  }
+
+  .chirp-theme-shell__mobile-section:last-child {
+    border-block-end: 0;
+  }
+
+  .chirp-theme-shell__mobile-section-label {
+    margin: 0 0 0.5rem;
+    padding-inline: 0.25rem;
+    font-size: var(--fura-font-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fura-text-muted);
+  }
+
+  .chirp-theme-shell__mobile-links {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .chirp-theme-shell__mobile-link {
+    display: block;
+    padding: 0.55rem 0.65rem;
+    border-radius: var(--fura-radius-sm, 0.375rem);
+    color: var(--fura-text);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .chirp-theme-shell__mobile-link:hover,
+  .chirp-theme-shell__mobile-link:focus-visible {
+    background: color-mix(in srgb, var(--fura-accent) 12%, transparent);
+  }
+
+  .chirp-theme-shell__mobile-link-desc {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: var(--fura-font-sm);
+    font-weight: 400;
+    color: var(--fura-text-muted);
+  }
+
+  @media (min-width: 768px) {
+    .chirp-theme-shell__mobile-toggle,
+    .chirp-theme-shell__mobile-nav {
+      display: none;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .chirp-theme-shell__actions .nav-search-trigger span,
+    .chirp-theme-shell__actions .nav-search-shortcut {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chirp-theme-shell__mobile-panel,
+    .chirp-theme-shell__mobile-backdrop { transition: none; }
+  }
+
   .chirp-theme-shell__desktop-nav {
     display: none;
     align-items: center;
@@ -1504,6 +1666,115 @@
   .chirp-theme-home__section-head--rail {
     padding-inline-start: clamp(1rem, 2vw, 1.35rem);
     border-inline-start: 3px solid color-mix(in srgb, var(--color-primary) 72%, var(--color-border));
+  }
+
+  .chirp-theme-develop__grid {
+    display: grid;
+    gap: 0.65rem;
+    padding-inline: clamp(1rem, 2vw, 1.5rem);
+  }
+
+  .chirp-theme-develop__grid .chirp-theme-shell__mega-item {
+    border: 1px solid color-mix(in srgb, var(--fura-border) 88%, transparent);
+    border-radius: var(--fura-radius-md, 0.5rem);
+    background: color-mix(in srgb, var(--fura-surface) 94%, transparent);
+  }
+
+  .chirp-theme-develop__preview {
+    padding-inline: clamp(1rem, 2vw, 1.5rem);
+  }
+
+  .chirp-theme-develop__preview-meta {
+    display: grid;
+    gap: 0.35rem;
+    margin-block-end: 0.85rem;
+    font-size: var(--fura-font-sm);
+    color: var(--fura-text-muted);
+  }
+
+  .chirp-theme-develop__preview-meta p {
+    margin: 0;
+  }
+
+  .chirp-theme-develop__sample {
+    margin: 0;
+    padding: 1rem;
+    max-block-size: min(32rem, 55vh);
+    overflow: auto;
+    border: 1px solid var(--fura-border);
+    border-radius: var(--fura-radius-md, 0.5rem);
+    background: color-mix(in srgb, var(--fura-bg) 92%, var(--fura-surface));
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* The home template owns these grids. Skins can change spacing and card treatments. */
+  .chirp-theme-home__sources,
+  .chirp-theme-home__deployments,
+  .chirp-theme-home__workflow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--chirp-home-space-4, 2rem);
+    align-items: start;
+  }
+
+  .chirp-theme-home__exports,
+  .chirp-theme-home__workflow-list,
+  .chirp-theme-home__metric-cards,
+  .chirp-theme-home__outcome-grid,
+  .chirp-theme-home__deployment-grid,
+  .chirp-theme-home__exports-grid,
+  .chirp-theme-home__source-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--chirp-home-space-2, 1rem);
+  }
+
+  .chirp-theme-home__exports { gap: var(--chirp-home-space-3, 1.5rem); }
+  .chirp-theme-home__deployment-future { grid-column: 1 / -1; }
+  .chirp-theme-home__exports-head,
+  .chirp-theme-home__pipeline-head { margin-block-end: 0; }
+
+  .chirp-theme-home__metric-card-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--chirp-home-space-1, 0.625rem);
+    align-items: center;
+  }
+
+  .chirp-theme-home__deployment-card,
+  .chirp-theme-home__deployment-future,
+  .chirp-theme-home__source-note { min-width: 0; overflow-wrap: anywhere; }
+  .chirp-theme-home__metric-value { font-variant-numeric: tabular-nums; }
+  .chirp-theme-home__live-dot,
+  .chirp-theme-home__live-tag { color: var(--fura-success); }
+  .chirp-theme-home__deployment-label,
+  .chirp-theme-home__outcome-eyebrow,
+  .chirp-theme-home__source-label { font-size: var(--fura-font-sm); font-weight: 600; }
+  .chirp-theme-home__outcome-link { justify-self: start; }
+
+  @media (width > 768px) {
+    .chirp-theme-home__metric-cards,
+    .chirp-theme-home__outcome-grid,
+    .chirp-theme-home__deployment-grid,
+    .chirp-theme-home__exports-grid,
+    .chirp-theme-home__source-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (width > 1024px) {
+    .chirp-theme-home__deployments,
+    .chirp-theme-home__sources,
+    .chirp-theme-home__workflow {
+      grid-template-columns: minmax(16rem, 0.618fr) minmax(0, 1fr);
+    }
+    .chirp-theme-home__metric-cards,
+    .chirp-theme-home__outcome-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .chirp-theme-home__exports-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 
   .chirp-theme-home__metrics {
@@ -5874,10 +6145,28 @@
     line-height: 1.25;
   }
 
-  .chirp-theme-docs-layout .code-header-inline {
-    inset-block-start: 0.55rem;
-    inset-inline-end: 0.55rem;
-    gap: 0.4rem;
+  /* Keep controls outside the scrolling code, including in narrow tabs
+     and steps. Both server and client renderers can supply the header. */
+  @media screen {
+    .docs-content .code-block-wrapper:has(> .code-header-inline) {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .docs-content .code-block-wrapper > .code-header-inline {
+      position: static;
+      order: -1;
+      transform: none;
+      gap: 0.4rem;
+      padding: 0.5rem 0.75rem 0;
+    }
+
+    .docs-content .code-block-wrapper:has(> .code-header-inline) > pre {
+      min-width: 0;
+      overflow-x: auto;
+      padding-block-start: 0.5rem;
+    }
   }
 
   .chirp-theme-docs-layout .code-language,

@@ -213,12 +213,6 @@
     background: color-mix(in srgb, var(--fura-success) 7%, var(--color-bg-elevated));
   }
 
-  .chirp-theme-home__metric-cards {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--chirp-home-space-2);
-  }
-
   .chirp-theme-home__metric-card {
     display: grid;
     align-content: start;
@@ -229,13 +223,6 @@
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-surface) 92%, transparent);
     box-shadow: var(--fura-effect-card-shadow, none);
-  }
-
-  .chirp-theme-home__metric-card-head {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--chirp-home-space-1);
-    align-items: center;
   }
 
   .chirp-theme-home__metric-value {
@@ -277,12 +264,6 @@
     background:
       linear-gradient(135deg, color-mix(in srgb, var(--fura-accent) 6%, transparent), transparent 52%),
       color-mix(in srgb, var(--fura-surface) 78%, transparent);
-  }
-
-  .chirp-theme-home__outcome-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--chirp-home-space-2);
   }
 
   .chirp-theme-home__outcome-card {
@@ -351,10 +332,6 @@
   }
 
   .chirp-theme-home__sources {
-    display: grid;
-    grid-template-columns: minmax(16rem, 0.618fr) minmax(0, 1fr);
-    gap: var(--chirp-home-space-4);
-    align-items: start;
     padding: var(--chirp-home-space-3);
     border: 1px solid color-mix(in srgb, var(--fura-accent) 14%, var(--fura-border));
     border-radius: var(--fura-radius-md, 0.5rem);
@@ -365,12 +342,6 @@
 
   .chirp-theme-home__sources .chirp-theme-home__section-head {
     margin-bottom: 0;
-  }
-
-  .chirp-theme-home__source-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--chirp-home-space-2);
   }
 
   .chirp-theme-home__source-card,
@@ -496,10 +467,6 @@
   }
 
   .chirp-theme-home__deployments {
-    display: grid;
-    grid-template-columns: minmax(16rem, 0.618fr) minmax(0, 1fr);
-    gap: var(--chirp-home-space-4);
-    align-items: start;
     padding: var(--chirp-home-space-3);
     border: 1px solid color-mix(in srgb, var(--fura-accent-secondary) 16%, var(--fura-border));
     border-radius: var(--fura-radius-md, 0.5rem);
@@ -510,12 +477,6 @@
 
   .chirp-theme-home__deployments .chirp-theme-home__section-head {
     margin-bottom: 0;
-  }
-
-  .chirp-theme-home__deployment-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--chirp-home-space-2);
   }
 
   .chirp-theme-home__deployment-card,
@@ -615,20 +576,9 @@
     font-family: var(--font-mono, ui-monospace, monospace);
   }
 
-  .chirp-theme-home__exports {
-    display: grid;
-    gap: var(--chirp-home-space-3);
-  }
-
   .chirp-theme-home__exports-head .chirp-theme-home__hero-link {
     justify-self: start;
     padding-inline: 0;
-  }
-
-  .chirp-theme-home__exports-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--chirp-home-space-2);
   }
 
   .chirp-theme-home__exports-grid .chirp-theme-shell__mega-item {
@@ -637,13 +587,6 @@
     border: 1px solid color-mix(in srgb, var(--fura-accent) 16%, var(--fura-border));
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-surface) 90%, transparent);
-  }
-
-  .chirp-theme-home__workflow {
-    display: grid;
-    grid-template-columns: minmax(16rem, 0.618fr) minmax(0, 1fr);
-    gap: var(--chirp-home-space-4);
-    align-items: start;
   }
 
   .chirp-theme-home__workflow .chirp-theme-home__section-head {
@@ -779,15 +722,6 @@
       min-height: 22rem;
     }
 
-    .chirp-theme-home__deployments,
-    .chirp-theme-home__sources,
-    .chirp-theme-home__workflow {
-      grid-template-columns: 1fr;
-    }
-
-    .chirp-theme-home__exports-grid,
-    .chirp-theme-home__metric-cards,
-    .chirp-theme-home__outcome-grid,
     .chirp-theme-home__pipeline-inline-modes {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -817,12 +751,7 @@
     }
 
     .chirp-theme-home__visual-compose,
-    .chirp-theme-home__deployment-grid,
-    .chirp-theme-home__exports-grid,
-    .chirp-theme-home__metric-cards,
-    .chirp-theme-home__outcome-grid,
-    .chirp-theme-home__pipeline-inline-modes,
-    .chirp-theme-home__source-grid {
+    .chirp-theme-home__pipeline-inline-modes {
       grid-template-columns: 1fr;
     }
 
@@ -848,48 +777,5 @@
       grid-column: 2;
       justify-self: start;
     }
-  }
-
-  .chirp-theme-develop__grid {
-    display: grid;
-    gap: 0.65rem;
-    padding-inline: clamp(1rem, 2vw, 1.5rem);
-  }
-
-  .chirp-theme-develop__grid .chirp-theme-shell__mega-item {
-    border: 1px solid color-mix(in srgb, var(--fura-border) 88%, transparent);
-    border-radius: var(--fura-radius-md, 0.5rem);
-    background: color-mix(in srgb, var(--fura-surface) 94%, transparent);
-  }
-
-  .chirp-theme-develop__preview {
-    padding-inline: clamp(1rem, 2vw, 1.5rem);
-  }
-
-  .chirp-theme-develop__preview-meta {
-    display: grid;
-    gap: 0.35rem;
-    margin-block-end: 0.85rem;
-    font-size: var(--fura-font-sm);
-    color: var(--fura-text-muted);
-  }
-
-  .chirp-theme-develop__preview-meta p {
-    margin: 0;
-  }
-
-  .chirp-theme-develop__sample {
-    margin: 0;
-    padding: 1rem;
-    max-block-size: min(32rem, 55vh);
-    overflow: auto;
-    border: 1px solid var(--fura-border);
-    border-radius: var(--fura-radius-md, 0.5rem);
-    background: color-mix(in srgb, var(--fura-bg) 92%, var(--fura-surface));
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 0.8125rem;
-    line-height: 1.55;
-    white-space: pre-wrap;
-    word-break: break-word;
   }
 }

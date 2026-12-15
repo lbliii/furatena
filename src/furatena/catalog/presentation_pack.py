@@ -262,6 +262,12 @@ def discover_presentation_packs(
     roots: ApplicationRoots | None = None,
 ) -> tuple[PresentationPack, ...]:
     """Discover local, packaged, and preinstalled entry-point packs deterministically."""
+    return _discover_packs(docs, roots=roots, all_skins=True)
+
+
+def _discover_packs(
+    docs: DocsConfig, *, roots: ApplicationRoots | None, all_skins: bool
+) -> tuple[PresentationPack, ...]:
     roots = roots or ApplicationRoots.from_environment(docs.root)
     candidates: list[PresentationPack] = []
     local_root = docs.root / "presentation"
@@ -287,8 +293,12 @@ def discover_presentation_packs(
         candidates.append(pack)
     from furatena.catalog.theme_pack import _theme_entry_points
 
+    # Legacy skin entry points are keyed by name. A site need not import or
+    # fingerprint unrelated skins. Full discovery still checks every identity.
+    known = {pack.id for pack in candidates}
     for entry in sorted(_theme_entry_points(), key=lambda item: (item.name, item.value)):
-        candidates.append(_entry_point_pack(entry.name, entry.load()))
+        if all_skins or entry.name == docs.presentation.skin or entry.name in known:
+            candidates.append(_entry_point_pack(entry.name, entry.load()))
 
     by_id: dict[str, PresentationPack] = {}
     for pack in sorted(candidates, key=lambda item: (item.id, item.source, item.content_digest)):
@@ -317,7 +327,7 @@ def resolve_presentation(
             + ", ".join(sorted(unknown_trust))
             + "."
         )
-    registry = {pack.id: pack for pack in discover_presentation_packs(docs, roots=roots)}
+    registry = {pack.id: pack for pack in _discover_packs(docs, roots=roots, all_skins=False)}
 
     if config.layout:
         layout = _selected_pack(registry, config.layout, expected="layout")

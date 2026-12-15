@@ -8,19 +8,21 @@ from pathlib import Path
 from furatena.catalog.config import DocsConfig
 from furatena.catalog.docs_core import load_docs_core
 from furatena.catalog.presentation_pack import PresentationPackError, resolve_presentation
-from furatena.catalog.theme_pack import list_theme_packs, load_theme_pack, resolve_theme_paths
+from furatena.catalog.theme_pack import resolve_theme_paths
 from furatena.catalog.theme_preset import (
     validate_font_name,
     validate_measure_value,
     write_theme_preset,
 )
 from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
+from furatena.themes.furatena import ASSETS
 
 _EFFECTS_CODE = frozenset({"flat", "subtle", "glow"})
 _EFFECTS_CARDS = frozenset({"flat", "elevated"})
 _EFFECTS_HERO = frozenset({"wash", "minimal"})
 
 _REQUIRED_JS = (
+    "catalog-explorer.js",
     "fura-utils.js",
     "fura-toc.js",
     "fura-nav.js",
@@ -72,18 +74,15 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         if message:
             errors.append(message)
 
-    if docs.theme.use:
-        try:
-            load_theme_pack(docs.theme.use)
-        except (LookupError, TypeError, ValueError) as exc:
-            errors.append(f"theme.use invalid: {exc}")
-
     if docs.theme.id and load_docs_core(docs.theme.id) is None:
         errors.append(f"theme.id unknown or docs-core missing: {docs.theme.id!r}")
 
     try:
         presentation = resolve_presentation(docs)
         skin = resolve_theme_paths(docs, presentation=presentation)
+    except (LookupError, TypeError) as exc:
+        errors.append(f"theme.use invalid: {exc}")
+        return sorted(errors), sorted(warnings)
     except (FileNotFoundError, PresentationPackError) as exc:
         errors.append(f"presentation invalid: {exc}")
         return sorted(errors), sorted(warnings)
@@ -91,10 +90,10 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
 
     errors.extend(check_safe_filter_reasons(docs))
 
-    if skin.js_dir is not None:
-        for name in _REQUIRED_JS:
-            if not (skin.js_dir / name).is_file():
-                errors.append(f"theme js/{name} missing")
+    required = _REQUIRED_JS if presentation.layout.id == "docs" else ("fura-static-search.js",)
+    for name in required:
+        if not (ASSETS / "js" / name).is_file():
+            errors.append(f"Docs runtime js/{name} missing. Reinstall Furatena.")
 
     if skin.fonts_dir is None and skin.pack is not None:
         warnings.append("theme fonts dir missing (typography may fall back to system fonts)")
@@ -168,9 +167,6 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         preset_path = write_theme_preset(docs.theme, cache_dir=cache_dir)
         if not preset_path.is_file():
             errors.append("failed to generate theme-preset.css")
-
-    if docs.theme.use is None and not list_theme_packs():
-        warnings.append("no furatena.themes entry points registered")
 
     if not minimal_vanilla:
         vendor_root = Path(vendor_dir())

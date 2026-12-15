@@ -18,6 +18,7 @@ from furatena.catalog.theme_assets import packaged_theme_assets_from_root
 from furatena.catalog.theme_pack import resolve_theme_paths
 from furatena.catalog.theme_preset import write_reader_css, write_theme_preset
 from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
+from furatena.themes.furatena import ASSETS
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +156,19 @@ class DocsTheme:
                 )
                 stylesheet_hrefs.append("/docs-theme/generated/theme-preset.css")
 
+        # Publish the layout first. Later mounts override individual files in
+        # the release, so even a sparse skin inherits the rest of the runtime.
+        scripts = ASSETS / "js"
+        static_mounts.append(
+            ThemeAssets(
+                url_prefix="/docs-theme/local/js",
+                directory=scripts,
+                export_file=None if presentation.layout.id == "docs" else "fura-static-search.js",
+            )
+        )
+        if presentation.layout.id == "docs":
+            browser_reload_dirs.append(scripts)
+
         if skin.tokens is not None:
             static_mounts.append(
                 ThemeAssets(url_prefix="/docs-theme/tokens", directory=skin.tokens.parent)
@@ -166,12 +180,12 @@ class DocsTheme:
             static_mounts.append(
                 ThemeAssets(url_prefix="/docs-theme/local", directory=skin.styles.parent)
             )
-            from furatena.themes import lagoon
+            stylesheet_hrefs.append(f"/docs-theme/local/{skin.styles.name}")
+            if presentation.skin and presentation.skin.id == "lagoon":
+                from furatena.themes import lagoon
 
-            if skin.styles == lagoon.PACK.file(lagoon.PACK.styles):
-                stylesheet_hrefs.extend(lagoon.stylesheet_hrefs())
-            else:
-                stylesheet_hrefs.append(f"/docs-theme/local/{skin.styles.name}")
+                if skin.styles == lagoon.PACK.file(lagoon.PACK.styles):
+                    stylesheet_hrefs.extend(lagoon.stylesheet_hrefs()[1:])
             if skin.directives is not None:
                 stylesheet_hrefs.append(f"/docs-theme/local/{skin.directives.name}")
             browser_reload_dirs.append(skin.styles.parent)
@@ -210,27 +224,11 @@ class DocsTheme:
         if platform_theme != theme_dir:
             template_roots.append(platform_theme)
 
-        scripts = skin.js_dir
-        if scripts is None and presentation.layout.id == "docs":
-            # The documentation layout uses the same built-in scripts with or without a skin.
-            from furatena.themes.lagoon import PACK
-
-            scripts = PACK.root / "js"
-        if scripts is None:
-            # The static exporter injects the search runtime independently
-            # of the live shell. Ship only that file when a layout has no scripts.
-            from furatena.themes.lagoon import PACK
-
+        if skin.js_dir is not None:
             static_mounts.append(
-                ThemeAssets(
-                    url_prefix="/docs-theme/local/js",
-                    directory=PACK.root / "js",
-                    export_file="fura-static-search.js",
-                )
+                ThemeAssets(url_prefix="/docs-theme/local/js", directory=skin.js_dir)
             )
-        if scripts is not None:
-            static_mounts.append(ThemeAssets(url_prefix="/docs-theme/local/js", directory=scripts))
-            browser_reload_dirs.append(scripts)
+            browser_reload_dirs.append(skin.js_dir)
 
         vendor_root = Path(vendor_dir())
         if (

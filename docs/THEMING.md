@@ -118,8 +118,8 @@ Machine-readable exports (`/catalog.json`, `/llms.txt`, …) stay canonical for 
 | `templates/` | Project overrides | `partials/head_meta.html`, `views/doc.html` |
 | `theme/templates/` | Theme overrides of framework | `directives/child_cards.html`, `partials/docs_sidebar.html` |
 | `theme/` | App shell, views, branding | `shell.html`, `views/doc.html`, `assets/branding/` |
-| `src/furatena/themes/lagoon/` | Installable skin pack | `tokens.css`, `skin/*`, `js/*`, fonts |
-| `src/furatena/themes/chirp/` | Installable docs-core bundle | `assets/css/style.css`, icons |
+| `src/furatena/themes/lagoon/` | Lagoon skin | `tokens.css`, `skin/*`, `js/lagoon.js`, fonts |
+| `src/furatena/themes/furatena/` | Docs core | `assets/js/`, `assets/css/style.css`, icons |
 | `theme/views/` | Registered view templates | `doc.html`, `home.html`, `collection.html` |
 | `templates/views/` | Project view overrides | `views/doc.html` (sparse) |
 | `catalog/_templates/` | Framework plumbing (do not edit in apps) | `directives/*`, `partials/*`, `search.html` |
@@ -249,19 +249,27 @@ Edit `theme/tokens.css` only — never `:root` without a theme selector (breaks 
 
 ## Directive skin contract
 
-Furatena is self-contained at runtime: docs-core CSS/icons ship in `furatena.themes.chirp`;
-skin scripts live in the lagoon pack (`theme.use`).
-Each surface follows:
+Docs core ships the shared scripts, icons and styles in `furatena.themes.furatena`.
+A Docs site gets navigation, search, appearance controls, code copying, diagrams and
+the catalog explorer from that package. Vanilla uses the same static search script
+when local search is enabled on an export. Its live pages use ordinary links and forms.
+
+Skin scripts and `theme.overrides.js` can replace individual files at
+`/docs-theme/local/js/`. A directory containing just `fura-nav.js` replaces navigation
+and inherits the other files. Prefer the enhancement registry for additional behavior
+so future fixes to the built-in module still apply. Only Lagoon loads `lagoon.js`,
+which binds its compact outline and Gilded navigation.
 
 ```
-Patitas handler → Furatena Kida template → directives.css → packaged theme
+Patitas handler → Furatena Kida template → Docs core styles → skin overrides
 ```
 
 | Layer | Owns |
 |-------|------|
 | Handlers | Parse directive options, pick template |
 | Kida templates | Escaped labels, trusted child content and `chirp-theme-directive-*` hooks |
-| `directives.css` | Visual fidelity to chirp-theme for directive markup |
+| `components/docs-directives.css` | Shared directive layout, controls and spacing |
+| Skin `directives.css` | Optional visual changes such as callout colors |
 | Packaged theme | Tokens, typography, code.css, TOC chrome |
 
 Code fences and code-tabs panels are wrapped server-side via `directives/code_block.html` (copy button markup is in HTML; JS only handles clicks).
@@ -308,14 +316,14 @@ htmx:afterSettle → syncDocsChrome() → FuraDocs.enhance.refresh(#page-root)
 
 Cold load: `docs-enhance.js` bootstraps the same `refresh()` after defer scripts load.
 
-Registered modules (`theme/js/docs-enhance.js`):
+Docs registers these modules in `assets/js/docs-enhance.js`.
 
 | Module | Role | Scope |
 |--------|------|-------|
 | `body-surface` | Mirror `#page-root` surface → body classes | document |
 | `code-copy` | Clipboard clicks on `[data-fura-copy-code]` | document (once) |
 | `page-actions` | Copy URL / LLM text and AI share actions (`page actions`) |
-| `lagoon-reader` | Section filter, focus mode, page connections and Markdown preview | `#page-root` |
+| `reader` | Section filter, focus mode, page connections and Markdown preview | `#page-root` |
 | `toc` | Scroll-spy + active section (`fura-toc.js`) | `#page-root` |
 | `docs-nav` | Sidebar disclosure (`fura-nav.js`) | `#page-root` |
 
@@ -352,7 +360,7 @@ All registered Patitas directives follow the directive skin contract:
 - `fura check` validation (template files, theme hooks, registry alignment)
 - THEMING.md coverage table (keep in sync when adding directives)
 
-When adding a directive: register the handler in `registry.py`, add a manifest entry, Kida template, and directive CSS hook in `theme/directives.css`.
+When adding a directive: register the handler in `registry.py`, add a manifest entry, Kida template, and directive CSS hook in `src/furatena/themes/furatena/assets/css/components/docs-directives.css`.
 
 Inline glossary terms use the `{gterm}`\`Term\` role (see `catalog/roles/glossary_term.py`).
 

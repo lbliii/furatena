@@ -6,6 +6,22 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.5.1] — 2026-12-14
+
+### Added
+
+- Live and exported sites now advertise the current and eligible versioned documentation sitemaps in robots.txt without listing release aliases, previews or end-of-life editions. ([#305](https://github.com/lbliii/furatena/issues/305))
+
+### Fixed
+
+- Vanilla now uses a neutral light and dark reader with complete section navigation, a single page title and search form, and tables that fit narrow screens. Docs keeps copy controls clear of code, and Lagoon keeps the page outline readable with custom navigation.
+
+  Docs now supplies shared navigation, search, code controls, and directive styles even when Lagoon is unavailable. Custom skins inherit missing scripts, and individual overrides work consistently on live and exported pages.
+
+  Docs now includes the reading tools and search header for packs that override site navigation. Independent packs no longer report Lagoon in their default delivery metadata. ([#480](https://github.com/lbliii/furatena/issues/480))
+- Search includes card titles, descriptions and body text in reading order for both compact and explicit cards. ([#718](https://github.com/lbliii/furatena/issues/718))
+
+
 ## [0.5.0] — 2026-12-14
 
 **Update an existing site** — From the site repository, run the new CLI independently of the version your site uses.

@@ -17,6 +17,7 @@ from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
 from furatena.catalog.presentation_pack import discover_presentation_packs
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
+from furatena.catalog.theme_init import init_theme_pack
 from furatena.catalog.theme_lint import check_theme_assets
 from furatena.catalog.view_kinds import VIEW_KINDS
 from furatena.catalog.view_lint import check_view_templates
@@ -150,6 +151,17 @@ def test_site_without_templates_renders_every_layout_surface(tmp_path: Path) -> 
     assert "chirp-theme-docs-layout" in docs_responses[1].text
     assert '<form action="/search" method="get"' in vanilla_responses[1].text
     assert all("/docs-static/" not in response.text for response in vanilla_responses)
+    assert all('data-chirp="htmx"' not in response.text for response in vanilla_responses)
+    for page in (vanilla_responses[1], vanilla_fragment):
+        assert page.text.count("<h1") == 1
+        assert '<h1 id="document">Document</h1>' in page.text
+        assert 'href="#details"' in page.text
+    assert 'href="/api/"' in vanilla_responses[1].text.split("</aside>")[0]
+    for pages in (docs_responses, vanilla_responses):
+        assert pages[6].text.count("<h1") == 1
+        assert '<h1 id="page">Page</h1>' in pages[6].text
+    assert vanilla_responses[8].text.count('role="search"') == 1
+    assert 'href="/api/"' in vanilla_responses[8].text.split("</aside>")[0]
     assert docs_fragment.status == 200 and "chirp-theme-docs-layout" in docs_fragment.text
     assert "<html" not in docs_fragment.text
     assert vanilla_fragment.status == 200 and "<article" in vanilla_fragment.text
@@ -334,9 +346,13 @@ def test_visibility_agent_static_and_pdf_outputs_are_layout_independent(
     assert (docs_static / "catalog.json").read_bytes() == (
         vanilla_static / "catalog.json"
     ).read_bytes()
-    assert "/docs-static/" not in (vanilla_static / "doc" / "index.html").read_text(
-        encoding="utf-8"
-    )
+    article = (vanilla_static / "doc" / "index.html").read_text(encoding="utf-8")
+    assert "/docs-static/" not in article
+    assert 'data-chirp="htmx"' not in article
+    assert 'role="search"' not in article
+    assert article.count("<h1") == 1
+    assert 'href="#details"' in article
+    assert 'href="/api/"' in article.split("</aside>")[0]
 
     docs_pdf = export_pdfs(
         docs_app.catalog,
@@ -355,15 +371,53 @@ def test_visibility_agent_static_and_pdf_outputs_are_layout_independent(
     assert docs_pdf.page_count == vanilla_pdf.page_count
 
 
-def test_bare_documentation_scripts_are_served_and_exported(tmp_path: Path) -> None:
+@pytest.mark.parametrize("layout, skin", [("docs", None), ("docs", "linen"), ("vanilla", None)])
+def test_reader_is_independent_of_installed_skins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str, skin: str | None
+) -> None:
+    from furatena.catalog import theme_pack
+    from furatena.catalog.directives.manifest import validate_directive_manifest
+    from furatena.themes.furatena import ASSETS
+
+    class UnavailableSkin:
+        name = "lagoon"
+        value = "unavailable:PACK"
+
+        def load(self):
+            pytest.fail("An unselected skin was loaded")
+
+    monkeypatch.setattr(theme_pack, "_theme_entry_points", lambda: (UnavailableSkin(),))
     app_root, config = _write_site(tmp_path)
-    docs = _app(replace(config, presentation=PresentationConfig(layout="docs")), app_root)
+    if skin:
+        init_theme_pack(app_root / "presentation" / skin)
+    config = replace(
+        config,
+        presentation=PresentationConfig(
+            layout=layout,
+            skin=skin,
+            trusted_capabilities=frozenset({"scripts"}) if skin else frozenset(),
+        ),
+    )
+    assert check_theme_assets(config)[0] == []
+    assert validate_directive_manifest() == ([], [])
+    docs = _app(config, app_root)
+    prefix = "/docs-theme/local/js/"
+    files = {url: file for url, file in docs.asset_release.files.items() if url.startswith(prefix)}
+    assert files[prefix + "fura-static-search.js"] == ASSETS / "js/fura-static-search.js"
+    assert all(file.parent == ASSETS / "js" for file in files.values())
+    if layout == "docs":
+        assert prefix + "catalog-explorer.js" in files
+    else:
+        assert len(files) == 1
 
     async def fetch_scripts():
         async with TestClient(docs.create_app()) as client:
             page = await client.get("/doc/")
             urls = re.findall(r'<script src="(/docs-theme/local/js/[^"]+)"', page.text)
-            assert len(set(urls)) >= 6
+            if layout == "docs":
+                assert len(set(urls)) >= 6
+            else:
+                assert not urls
             return {url: await client.get(url) for url in urls}
 
     scripts = asyncio.run(fetch_scripts())
@@ -371,9 +425,42 @@ def test_bare_documentation_scripts_are_served_and_exported(tmp_path: Path) -> N
         assert response.status == 200, url
     out = tmp_path / "script-export"
     export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
+    assert {path.name for path in (out / prefix.strip("/")).glob("*.js")} == {
+        path.name for path in files.values()
+    }
     for url, response in scripts.items():
         assert "?v=" in url
         assert (out / url.partition("?")[0].lstrip("/")).read_text() == response.text
+
+
+def test_script_override_replaces_only_the_selected_file(tmp_path: Path) -> None:
+    root, config = _write_site(tmp_path)
+    scripts = root / "custom"
+    scripts.mkdir()
+    custom = scripts / "fura-nav.js"
+    custom.write_text("window.customNavigation = true;")
+    config = replace(
+        config,
+        presentation=PresentationConfig(layout="docs"),
+        theme=replace(config.theme, overrides=replace(config.theme.overrides, js="custom")),
+    )
+    docs = _app(config, root)
+    prefix = "/docs-theme/local/js/"
+    assert docs.asset_release.files[prefix + custom.name] == custom
+
+    async def fetch():
+        async with TestClient(docs.create_app()) as client:
+            for name in (custom.name, "fura-utils.js"):
+                url = prefix + name
+                response = await client.get(docs.asset_release.url(url))
+                assert response.status == 200
+                assert response.text == docs.asset_release.files[url].read_text()
+
+    asyncio.run(fetch())
+    out = tmp_path / "public"
+    export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
+    assert (out / prefix.strip("/") / custom.name).read_text() == custom.read_text()
+    assert (out / prefix.strip("/") / "fura-utils.js").is_file()
 
 
 def test_ambient_ui_package_cannot_change_live_or_exported_site(

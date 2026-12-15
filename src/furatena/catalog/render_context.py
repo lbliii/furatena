@@ -12,7 +12,7 @@ from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
-from furatena.catalog.homepage import Landing, resolve_home
+from furatena.catalog.homepage import Landing, resolve_home, search_available
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
@@ -128,6 +128,7 @@ class RenderContextService:
             "site_mark": site.mark,
             "site_home": site.home,
             "minimal_home": False,
+            "search_enabled": search_available.get(),
             "landing": None,
             "site_nav": site.navigation,
             "default_navigation": site.navigation == default_site_navigation(site.name),
@@ -183,9 +184,11 @@ class RenderContextService:
         surface = self.views.surface(view_name)
         child_count = self.catalog.direct_child_count(node.slug, lang=page_lang, mount=node.mount)
         llm_txt_url = f"{page_url.rstrip('/')}/index.txt"
+        # Vanilla has one navigation tree. Only a split sidebar can narrow
+        # the tree to the active section and keep other sections reachable.
         nav_items = (
             self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
-            if surface == "catalog"
+            if surface == "catalog" and self.config.presentation.layout != "vanilla"
             else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
         )
         pages = self.catalog.doc_nodes(lang=page_lang)
@@ -507,7 +510,12 @@ class RenderContextService:
         if view_name == "views/portal.html":
             return {"app_surface": "portal", "app_page_cls": "fura-page"}
         if view_name == "views/page.html":
-            return {"app_surface": "page", "app_page_cls": "chirp-theme-home"}
+            # Both packaged page templates inherit their home template.
+            return {
+                "app_surface": "page",
+                "app_page_cls": "chirp-theme-home",
+                "home_body_has_title": has_leading_title(node),
+            }
         return {}
 
 

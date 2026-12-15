@@ -917,19 +917,6 @@ html:has(.gilded) {
     .fura-breadcrumbs a {
       color: var(--quiet);
     }
-    .fura-breadcrumbs li:last-child {
-      display: inline-flex;
-      position: static;
-      width: auto;
-      height: auto;
-      clip: auto;
-      clip-path: none;
-      margin: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      color: var(--gold);
-      white-space: nowrap;
-    }
     .fura-hero__title {
       color: var(--ink);
       font: 600 clamp(35px, 4.2vw, 54px) / 1.06 var(--interface);

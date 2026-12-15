@@ -163,7 +163,6 @@
 
   // Both live and static articles can contain plain fences without the highlighter's toolbar.
   function enhancePlainCode(root) {
-    if (!document.querySelector('.lagoon-modes')) return;
     root.querySelectorAll('.docs-content pre > code:only-child').forEach(function (code) {
       var pre = code.parentElement;
       if (pre.closest('.code-block-wrapper, .mermaid, [data-mermaid]')) return;
@@ -473,7 +472,7 @@
   });
 
   function readerHints(guide) {
-    guide.querySelectorAll('.lagoon-tools [title], .lagoon-explore [title]').forEach(function (tool) {
+    guide.querySelectorAll('[data-reader-tools] [title]').forEach(function (tool) {
       tool.removeAttribute('title');
       function show(event) {
         if (event.pointerType === 'touch' || (event.type === 'focus' && !tool.matches(':focus-visible'))) return;
@@ -490,12 +489,55 @@
     });
   }
 
+  // Keep one source of heading targets when the desktop page map is hidden.
+  function syncOutline() {
+    var metadata = document.querySelector('[data-reader-bar] ~ .chirp-theme-docs-layout .fura-hero__metadata');
+    if (!metadata) return;
+    var items = document.querySelectorAll('#toc-panel .toc-link[href^="#"]');
+    var previous = metadata.querySelector('[data-reader-outline]');
+    if (previous) previous.remove();
+    if (!items.length) return;
+    var outline = document.createElement('details');
+    outline.setAttribute('data-reader-outline', '');
+    var summary = document.createElement('summary');
+    summary.textContent = 'On this page';
+    var nav = document.createElement('nav');
+    nav.setAttribute('aria-label', summary.textContent);
+    items.forEach(function (item) {
+      var link = document.createElement('a');
+      link.href = item.getAttribute('href');
+      link.textContent = (item.querySelector('.chirp-theme-doc-toc__label') || item).textContent.trim();
+      nav.append(link);
+    });
+    nav.addEventListener('click', function () { outline.open = false; });
+    outline.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        outline.open = false;
+        summary.focus();
+      }
+    });
+    outline.append(summary, nav);
+    metadata.prepend(outline);
+  }
+
+  document.addEventListener('click', function (event) {
+    var open = document.querySelector('[data-reader-outline][open]');
+    if (open && !open.contains(event.target)) open.open = false;
+  });
+
   function enhanceReader() {
     restoreReaderLink();
-    var guide = document.querySelector('.lagoon-guide');
+    var guide = document.querySelector('[data-reader-guide]');
     var article = document.querySelector('#page-content .chirp-theme-docs-layout__article-slot');
     if (!guide || !article || guide.dataset.ready) return;
     guide.dataset.ready = 'true';
+    syncOutline();
+    // Retain the original fragment target when Markdown repeats the masthead.
+    var title = document.querySelector('.chirp-theme-docs-layout__hero h1');
+    var first = document.querySelector('.docs-content > h1:first-child');
+    if (first && title) {
+      first.toggleAttribute('data-reader-repeat', first.textContent.trim() === title.textContent.trim());
+    }
     var words = article.textContent.trim().split(/\s+/).length;
     var time = document.querySelector('[data-reader-time]');
     if (time) time.textContent = Math.ceil(words / 220) + ' min read';
@@ -514,7 +556,7 @@
     }, { once: true });
   }
 
-  register('lagoon-reader', { enhance: enhanceReader });
+  register('reader', { enhance: enhanceReader });
 
   register('toc', {
     enhance: function (root) {
@@ -597,7 +639,7 @@
   };
 
   document.addEventListener('click', async function (event) {
-    const link = event.target.closest('.lagoon-guide a[data-catalog-explorer], .lagoon-workspace a[data-catalog-explorer]');
+    const link = event.target.closest('[data-reader-guide] a[data-catalog-explorer], [data-reader-workspace] a[data-catalog-explorer]');
     if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
         event.shiftKey || event.altKey || !window.HTMLDialogElement) return;
     event.preventDefault();

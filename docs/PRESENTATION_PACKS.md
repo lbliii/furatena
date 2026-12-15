@@ -216,6 +216,27 @@ or `branding`. Scripts must declare both the `scripts` capability and `requires_
 the site must separately grant `presentation.trusted_capabilities: [scripts]` after review.
 Route and asset hooks follow the same explicit-trust rule.
 
+The Docs layout supplies its browser runtime through Docs core. A skin can leave its
+scripts directory empty or replace a single file by name. The live server and static
+export use the same file selection. Skins never need to copy files from Lagoon.
+Keep shared directive layout in Docs core and put visual changes in the skin's
+`directives.css`.
+
+### Use a custom site header with Docs
+
+Select `layout: docs` and list your override in `presentation.overrides`. A template
+override pack that provides `partials/docs_shell_nav.html` in its template root
+also supplies the header on guide and search pages. Docs adds the section drawer,
+focus mode, page formats, backlinks, compact outline and catalog explorer. Style
+the header through `[data-reader-bar]`. Use `class="nav-search-trigger"` on the
+search button and `data-fura-theme-switch` on a button with `role="switch"` and
+`aria-checked="false"` for appearance. The shared controls require no pack scripts
+or script trust. Keep script trust only for packs that declare their own scripts.
+
+Omit `presentation.skin` and `theme.use` for an independent override. The exported
+page then has no presentation skin or legacy theme-use attribute. The selected
+layout and override still appear in the export manifest.
+
 ## Precedence and compatibility
 
 Template resolution is first-match-wins:

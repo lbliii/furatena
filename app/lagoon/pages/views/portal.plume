@@ -18,8 +18,8 @@ input = true
 
 @layout
 {% block app_content %}
-{% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
-<section class="lagoon-workspace" aria-labelledby="portal-title">
+{% if fura_reader() %}
+<section class="{{ fura_reader() }}-workspace" data-reader-workspace aria-labelledby="portal-title">
   <header>
     <p>Workspace</p>
     <h1 id="portal-title">Your spaces</h1>

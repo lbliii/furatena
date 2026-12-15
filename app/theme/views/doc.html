@@ -22,8 +22,8 @@
 {% end %}
 
 {% block catalog_hero_metadata %}
-{% if fura_presentation().skin and fura_presentation().skin.id == "lagoon" %}
-<span class="lagoon-byline">
+{% if fura_reader() %}
+<span class="{{ fura_reader() }}-byline" data-reader-byline>
   {% if author_chrome is defined and author_chrome and author_chrome.visibility %}
   <span>{{ author_chrome.visibility }}</span>
   {% elif node.edition %}

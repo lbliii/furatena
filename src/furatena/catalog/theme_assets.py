@@ -69,7 +69,7 @@ def packaged_theme_assets_from_root(
 
 
 def packaged_theme_js(theme_id: str, docs_root: Path) -> Path | None:
-    """Legacy hook — enhancement scripts live in skin packs via ``theme.use``."""
+    """Legacy hook for site scripts that extend the Docs runtime."""
     if theme_id not in _DOCS_CORE_ASSETS:
         return None
     js_dir = (docs_root / "theme" / "js").resolve()

@@ -29,7 +29,8 @@ class TestThemePackRegistry:
         assert pack.name == "lagoon"
         assert (pack.root / "tokens.css").is_file()
         assert (pack.root / "skin" / "hero.css").is_file()
-        assert (pack.root / "js" / "fura-utils.js").is_file()
+        assert (pack.root / "js" / "lagoon.js").is_file()
+        assert not (pack.root / "js" / "fura-utils.js").exists()
 
     def test_unknown_pack_raises(self) -> None:
         with pytest.raises(LookupError):

@@ -475,7 +475,7 @@
           var count = element("strong", "", hits.length + (hits.length === 1 ? " result" : " results"));
           var reset = element("a", "search-workspace-panel__reset", "Reset");
           reset.href = basePath + "/search/";
-          var summary = element("div", "lagoon-static-summary");
+          var summary = element("div", "search-workspace-panel__summary");
           summary.append(count, reset);
           var scopeLabel = [params.get("mount"), params.get("tag")].filter(Boolean).join(" / ");
           if (scopeLabel && !global) summary.append(element("span", "search-workspace-panel__active", scopeLabel));

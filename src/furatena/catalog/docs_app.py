@@ -548,12 +548,16 @@ class DocsApp:
         i18n = self.config.i18n
         locales_dir = self.config.locales_dir or self.config.root / "locales"
         environment = _runtime_environment()
+        # An empty script block otherwise triggers Chirp's managed CDN bundle.
+        enhanced = self.theme.presentation.layout.id != "vanilla"
         app_config = AppConfig(
             template_dir=self.config.templates_dir,
             component_dirs=component_dirs,
             debug=not preview,
             skip_contract_checks=skip_checks,
-            htmx=True,
+            htmx=enhanced,
+            safe_target=enhanced,
+            sse_lifecycle=enhanced,
             csp_nonce_enabled=True,
             htmx_version=self.htmx_preview_version or "2.0.10",
             reload_dirs=browser_reload_dirs(self.theme),
@@ -626,7 +630,22 @@ class DocsApp:
                 and bool(self.config.brand_path or self.config.standards_path)
             )
         )
-        app.template_global("fura_presentation")(self.theme.presentation.to_dict)
+        presentation = self.theme.presentation
+        app.template_global("fura_presentation")(presentation.to_dict)
+        # Resolve once per app. A Docs override that supplies the site header
+        # opts into the reader toolbar on catalog and search pages.
+        reader = ""
+        if presentation.layout.id == "docs":
+            if presentation.skin and presentation.skin.id == "lagoon":
+                reader = "lagoon"
+            elif any(
+                (root / "partials/docs_shell_nav.html").is_file()
+                for pack in presentation.overrides
+                if pack.templates
+                for root in pack.template_roots()
+            ):
+                reader = "docs"
+        app.template_global("fura_reader")(lambda: reader)
         app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
         app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)
         app.template_global("fura_htmx_assets")(
@@ -662,7 +681,7 @@ class DocsApp:
         app.template_filter("highlight_search")(highlight_search_terms)
         app.template_global("route_link_attrs")(self._shell_route_link_attrs)
 
-        for assets in self.theme.static_mounts:
+        for assets in reversed(self.theme.static_mounts):  # Match AssetRelease: last mount wins.
             app.add_middleware(
                 StaticFiles(
                     directory=str(assets.directory),
@@ -1896,15 +1915,16 @@ class DocsApp:
                 **channel_context(self.catalog.channels, self.catalog.active_channel),
                 **self._locale_template_context(request=request),
             }
+        shell = self._shell_context(query=query, request=request)
+        if self.theme.presentation.layout.id != "vanilla":
+            shell["nav_items"] = self.catalog._local_docs_section_nav(
+                active_url="/search", lang=page_lang
+            )
         return {
-            **self._shell_context(query=query, request=request),
+            **shell,
             **workspace,
             **layout,
             "catalog_rail_items": self.catalog._local_catalog_rail_items(
-                active_url="/search",
-                lang=page_lang,
-            ),
-            "nav_items": self.catalog._local_docs_section_nav(
                 active_url="/search",
                 lang=page_lang,
             ),

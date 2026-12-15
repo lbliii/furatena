@@ -495,6 +495,19 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             }""")
             await expect(card).to_have_css("background-color", surface)
 
+            toggle = page.locator(".chirp-theme-shell__mobile-toggle")
+            await expect(toggle).to_be_hidden()
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await toggle.click()
+            drawer = page.get_by_role("dialog", name="Site menu")
+            await expect(drawer).to_be_visible()
+            await expect(drawer).to_have_css("position", "absolute")
+            await expect(drawer.get_by_role("button", name="Close site menu")).to_be_focused()
+            await page.keyboard.press("Escape")
+            await expect(drawer).to_be_hidden()
+            await expect(toggle).to_be_focused()
+            await page.set_viewport_size({"width": 1280, "height": 900})
+
             await page.goto(ORIGIN + "/docs/next/")
             hero_title = page.locator(".fura-hero__title").first
             await expect(hero_title).to_be_visible()
@@ -1085,7 +1098,7 @@ async def test_lagoon_reader_keeps_nested_sections_and_wide_layout_together() ->
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.parametrize("static", [True, False])
-async def test_lagoon_code_copy(static: bool) -> None:
+async def test_docs_code_copy_without_skin(static: bool) -> None:
     async with async_playwright() as playwright:
         browser = await _launch_chromium(playwright)
         try:
@@ -1093,7 +1106,6 @@ async def test_lagoon_code_copy(static: bool) -> None:
             await page.set_content("""
                 <body data-fura-static="true">
                   <div id="page-root">
-                    <div class="lagoon-modes"></div>
                     <article class="docs-content">
                       <pre><code class="language-bash">fura check &amp;&amp; echo ok</code></pre>
                       <pre><code>Plain text</code></pre>
@@ -1107,7 +1119,9 @@ async def test_lagoon_code_copy(static: bool) -> None:
             await page.evaluate("""() => {
                 window.FuraDocsUtils = {copyToClipboard: async text => { window.copied = text; }};
             }""")
-            await page.add_script_tag(path=REPO / "src/furatena/themes/lagoon/js/docs-enhance.js")
+            await page.add_script_tag(
+                path=REPO / "src/furatena/themes/furatena/assets/js/docs-enhance.js"
+            )
             controls = page.locator("[data-fura-copy-code]")
             await expect(controls).to_have_count(2)
             await page.evaluate("FuraDocs.enhance.enhance(document.getElementById('page-root'))")
@@ -1241,6 +1255,9 @@ async def test_lagoon_catalog_explorer_follows_published_records() -> None:
                 ].every(el => el.scrollWidth <= el.clientWidth + 1)""")
             await explorer.get_by_text("Read page").click()
             await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/")
+            # Read page loads a new document. Until the guide is ready, the
+            # native fallback link goes straight to catalog.json.
+            await expect(page.locator(".lagoon-guide")).to_have_attribute("data-ready", "true")
             await page.route("**/catalog.json", lambda route: route.fulfill(status=503))
             await page.get_by_role("button", name="Agent view", exact=True).click()
             await page.locator("#reader-agent [data-catalog-explorer]").click()
@@ -1262,11 +1279,20 @@ async def test_lagoon_catalog_explorer_follows_published_records() -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-async def test_lagoon_code_controls_clear_first_line_in_tabs_and_steps(tmp_path: Path) -> None:
+@pytest.mark.parametrize("skin", ["", "linen", "lagoon"])
+async def test_docs_code_controls_clear_first_line_in_tabs_and_steps(
+    tmp_path: Path, skin: str
+) -> None:
+    from furatena.catalog.theme_init import init_theme_pack
+
     config = _packaged_site(tmp_path)
-    config.write_text(
-        "mounts: mounts.yaml\npresentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
-    )
+    if skin == "linen":
+        init_theme_pack(tmp_path / "presentation" / skin)
+    if skin:
+        config.write_text(
+            f"mounts: mounts.yaml\npresentation:\n  layout: docs\n  skin: {skin}\n"
+            "  trusted_capabilities: [scripts]\n"
+        )
     command = "git clone https://example.org/some-long-organization/some-long-repository.git"
     with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as source:
         for group, child in (("tabs", "tab"), ("steps", "step")):
@@ -1286,6 +1312,10 @@ async def test_lagoon_code_controls_clear_first_line_in_tabs_and_steps(tmp_path:
             page = await browser.new_page(viewport={"width": 390, "height": 844})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/docs/first/")
+            await page.wait_for_function("window.FuraDocs?.enhance && window.FuraDocsTheme")
+            await expect(page.locator('script[src*="/js/lagoon.js"]')).to_have_count(
+                1 if skin == "lagoon" else 0
+            )
             blocks = page.locator(".docs-content .code-block-wrapper")
             await expect(blocks).to_have_count(2)
             for block in await blocks.all():
@@ -1473,5 +1503,113 @@ async def test_lagoon_static_missing_page_keeps_brand_and_nested_recovery(tmp_pa
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             await home.click()
             await expect(page).to_have_url(ORIGIN + "/elm/")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+@pytest.mark.parametrize("custom_navigation", [True, False])
+async def test_lagoon_outline_uses_the_available_width(
+    tmp_path: Path, custom_navigation: bool
+) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text(
+        "mounts: mounts.yaml\n"
+        "presentation: {layout: docs, skin: lagoon, trusted_capabilities: [scripts]}\n"
+        "site:\n  name: Field guide\n"
+        + (
+            "  navigation:\n    documentation:\n      menu_label: Reference\n"
+            if custom_navigation
+            else ""
+        )
+    )
+    with (tmp_path / "content/docs/first.md").open("a") as stream:
+        stream.write("\n## What runs\n\nDetails.\n")
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 1360, "height": 850})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            await expect(page.locator(".lagoon-bar .lagoon-modes")).to_have_count(
+                0 if custom_navigation else 1
+            )
+            if custom_navigation:
+                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+                await page.locator('.lagoon-bar [popovertarget="theme-menu-desktop"]').click()
+                await expect(page.locator("#theme-menu-desktop")).to_be_visible()
+                await page.keyboard.press("Escape")
+            for selector in (".chirp-theme-doc-toc__eyebrow", ".chirp-theme-doc-toc__label"):
+                label = page.locator("#toc-panel " + selector)
+                await expect(label).to_be_visible()
+                assert await label.evaluate("""el => {
+                    const range = document.createRange();
+                    range.selectNodeContents(el);
+                    return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
+                }""")
+            await page.locator('#toc-panel a[href="#what-runs"]').click()
+            await expect(page).to_have_url(ORIGIN + "/docs/first/#what-runs")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await expect(page.locator(".fura-breadcrumbs__current")).to_be_hidden()
+            if custom_navigation:
+                await page.goto(ORIGIN + "/search?q=article")
+                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    (tmp_path / "content/docs/first.md").write_text(
+        "---\ntitle: First article\ndescription: Read this first.\n---\n"
+        "# First article\n\n## Getting started\n\n"
+        + "~~~text\n"
+        + "x" * 180
+        + "\n~~~\n\n"
+        + "| Input | Output |\n| --- | --- |\n| Token | "
+        + "y" * 180
+        + " |\n"
+    )
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(java_script_enabled=False, reduced_motion="reduce")
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            await expect(page.locator("h1")).to_have_count(1)
+            await expect(page.locator("h1#first-article")).to_be_visible()
+            await expect(page.get_by_role("button", name="Copy")).to_have_count(0)
+            await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_be_visible()
+            for width in (1360, 820, 390, 320):
+                await page.set_viewport_size({"width": width, "height": 844})
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                await expect(page.get_by_role("heading", level=1)).to_be_in_viewport()
+                assert await page.locator("pre").evaluate("el => el.scrollWidth > el.clientWidth")
+            await page.keyboard.press("Tab")
+            await expect(page.get_by_text("Skip to content")).to_be_focused()
+            await page.keyboard.press("Enter")
+            await expect(page.locator("#vanilla-content")).to_be_focused()
+            await page.get_by_role("link", name="Browse documentation").click()
+            await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_be_visible()
+            await page.get_by_role("link", name="Back to content").click()
+            await page.get_by_role("link", name="On this page").click()
+            await page.locator('.vanilla-toc a[href="#getting-started"]').click()
+            await expect(page).to_have_url(ORIGIN + "/docs/first/#getting-started")
+            await page.locator(".vanilla-header input").fill("Next")
+            await page.locator(".vanilla-header button").click()
+            await expect(page.get_by_role("searchbox")).to_have_count(1)
+            await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_have_count(1)
+            await page.locator('#search-results-panel a[href="/docs/next/"]').first.click()
+            await expect(page.locator("h1")).to_have_text("Next article")
         finally:
             await browser.close()

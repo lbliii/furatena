@@ -3,29 +3,37 @@
 {% block page_root %}
 <div id="page-root" class="vanilla-page" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
   {% block page_root_inner %}
-  {% if not (landing | default(false)) %}
-  <aside class="vanilla-sidebar" aria-label="Documentation navigation">
-    <nav>
+  {% if not (landing | default(false)) and (nav_items ?? ()) %}
+  <aside class="vanilla-sidebar" id="vanilla-navigation">
+    <a class="vanilla-browse" href="#vanilla-navigation">Browse documentation</a>
+    <a class="vanilla-return" href="#vanilla-content">Back to content</a>
+    <nav aria-label="Documentation navigation">
+      <h2>Documentation</h2>
       <ul>
         {% include "partials/nav.html" %}
       </ul>
     </nav>
   </aside>
   {% end %}
-  <div id="vanilla-content" class="vanilla-content">
-    {% block page_content %}
-    {% if not (landing | default(false)) and (breadcrumb_items | default([])) %}
+  {% block page_content %}
+  {% block outline %}{% end %}
+  <div id="vanilla-content" class="vanilla-content" tabindex="-1">
+    {% if not (landing | default(false)) and (breadcrumb_items | default([]) | length > 1) %}
     <nav aria-label="Breadcrumb">
       <ol class="vanilla-breadcrumbs">
         {% for item in breadcrumb_items %}
-        <li>{% if item.href %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}{{ item.label }}{% end %}</li>
+        <li>
+          {% if loop.last %}<span aria-current="page">{{ item.label }}</span>
+          {% elif item.href %}<a href="{{ item.href }}">{{ item.label }}</a>
+          {% else %}{{ item.label }}{% end %}
+        </li>
         {% endfor %}
       </ol>
     </nav>
     {% end %}
     {% block content %}{% end %}
-    {% end %}
   </div>
+  {% end %}
   {% end %}
 </div>
 {% end %}
