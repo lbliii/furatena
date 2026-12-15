@@ -23,7 +23,7 @@ CURRENT = {
     "kida": "573b5f2616b66166843edd49655c5282ae534796",
     "milo-cli": "d1b6afb166e5c8931fe6ed0a374f9b7405c30b73",
     "patitas": "4995a7d4a8da031f3aa1cabbf5ee87c906cf5f9d",
-    "pounce": "796b6b92b56a0c50f20de3c0e0f811fd0ebff20c",
+    "pounce": "8062f8159ea037c331ac2eee3d8386ded228ace8",
     "rosettes": "c231dda9ca3f336bb9c83167ffb13bd2cbe14fa7",
     "zoomies": "5e06a917fc64f854889e2e7b3c3abeaf43aaea46",
 }

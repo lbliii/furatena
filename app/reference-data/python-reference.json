@@ -32114,6 +32114,25 @@
       "url": "/api/furatena/cli/commands/query/"
     },
     {
+      "description": "Local TLS or trusted reverse-proxy host for a single protected reader export.",
+      "name": "furatena.cli.commands.reader",
+      "source_path": "src/furatena/cli/commands/reader.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "None",
+            "sub": "Any"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.commands.reader.configure",
+          "signature": "def configure(sub: Any) -> None",
+          "url": "/api/furatena/cli/commands/reader/#furatenaclicommandsreaderconfigure"
+        }
+      ],
+      "url": "/api/furatena/cli/commands/reader/"
+    },
+    {
       "description": "recipes command parser and execution.",
       "name": "furatena.cli.commands.recipes",
       "source_path": "src/furatena/cli/commands/recipes.py",
@@ -32523,6 +32542,36 @@
         }
       ],
       "url": "/api/furatena/cli/reports/"
+    },
+    {
+      "description": "Read-only WSGI host for one immutable, single-audience reader snapshot.",
+      "name": "furatena.reader",
+      "source_path": "src/furatena/reader.py",
+      "symbols": [
+        {
+          "description": "The reader cannot safely admit this configuration or snapshot.",
+          "kind": "class",
+          "qualified_name": "furatena.reader.ReaderError",
+          "url": "/api/furatena/reader/#furatenareaderreadererror"
+        },
+        {
+          "annotations": {
+            "agent_hash": "str",
+            "origin": "str",
+            "reader_hash": "str",
+            "return": "Callable[[dict[str, Any], Any], list[bytes]]",
+            "session_seconds": "int",
+            "snapshot_root": "str | Path",
+            "trust_proxy": "bool"
+          },
+          "description": "Load a trusted protected export and return a single-process WSGI application.",
+          "kind": "function",
+          "qualified_name": "furatena.reader.create_app",
+          "signature": "def create_app(snapshot_root: str | Path, *, origin: str, reader_hash: str, agent_hash: str, trust_proxy: bool = False, session_seconds: int = 28800) -> Callable[[dict[str, Any], Any], list[bytes]]",
+          "url": "/api/furatena/reader/#furatenareadercreate_app"
+        }
+      ],
+      "url": "/api/furatena/reader/"
     },
     {
       "description": "Installable Furatena theme packs (``furatena.themes`` entry points).",

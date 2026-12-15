@@ -1,0 +1,371 @@
+"""Read-only WSGI host for one immutable, single-audience reader snapshot."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import mimetypes
+import re
+import secrets
+import time
+from collections.abc import Callable
+from html import escape
+from http import HTTPStatus
+from http.cookies import CookieError, SimpleCookie
+from pathlib import Path
+from threading import Lock
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+from furatena.catalog.access import AccessPolicy, AccessSubject, can_access
+from furatena.catalog.rate_limit import InMemoryRateLimitStore, RateLimitRequest, RateLimitRule
+
+_COOKIE = "__Host-guide"
+_READER = AccessSubject.from_values(actor="snapshot-reader", roles=["reader"])
+_LOGIN_ASSETS = frozenset(
+    {
+        "/login.css",
+        "/spark.png",
+        "/wordmark.png",
+        "/landscape.svg",
+        "/pixel-display.ttf",
+        "/pixel-display-OFL.txt",
+    }
+)
+_THEME_FILES = {"/login.html", "/retry.html", "/guide.css", "/guide.js", "/fulltext.json"}
+_HEADERS = (
+    ("Cache-Control", "private, no-store"),
+    ("Vary", "Authorization, Cookie"),
+    ("Strict-Transport-Security", "max-age=31536000"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "same-origin"),
+    ("X-Robots-Tag", "noindex, nofollow, noarchive"),
+    (
+        "Content-Security-Policy",
+        "default-src 'none'; script-src 'self'; style-src 'self'; "
+        "img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; "
+        "form-action 'self'; frame-ancestors 'none'",
+    ),
+)
+_HTML = "text/html; charset=utf-8"
+_LOGIN = (
+    b'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    b"<title>Reader sign-in</title><main><h1>Private guide</h1>"
+    b'<form method="post" action="/session"><!-- reader-return --><label>Reader key '
+    b'<input name="key" type="password" autocomplete="current-password" required></label>'
+    b"<button>Sign in</button></form></main>"
+)
+_LOGOUT = b'<form method="post" action="/logout"><button>Sign out</button></form>'
+
+
+class ReaderError(RuntimeError):
+    """The reader cannot safely admit this configuration or snapshot."""
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _check_policy(raw: dict[str, Any]) -> None:
+    policy = AccessPolicy.from_mapping({"access": raw})
+    if (
+        raw != policy.to_meta()
+        or raw["admin_only"] is not False
+        or not all(
+            can_access(policy, _READER, permission=permission)
+            for permission in ("read", "search", "retrieve", "export")
+        )
+    ):
+        raise ReaderError("This publication requires a different audience than the reader role.")
+
+
+def _snapshot(root: Path) -> tuple[dict[str, bytes], set[str]]:
+    marker = root / "reader-manifest.json"
+    if root.is_symlink() or marker.is_symlink() or not marker.is_file():
+        raise ReaderError("Supply a protected export with a regular reader manifest.")
+    manifest = json.loads(marker.read_bytes())
+    if (
+        not isinstance(manifest, dict)
+        or type(manifest.get("schema_version")) is not int
+        or manifest["schema_version"] != 1
+        or manifest.get("audience") != "reader"
+        or manifest.get("requires_authentication") is not True
+        or not manifest.get("pages")
+    ):
+        raise ReaderError("A protected reader manifest is required to start this host.")
+    mounts = manifest["mounts"]
+    agent = {"/llms.txt", "/llms-full.txt", "/catalog.json", "/search.json"}
+    for name, policy in mounts.items():
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+            raise ReaderError("Use a reader export with valid documentation mount names.")
+        _check_policy(policy)
+        agent.add(f"/llms/{name}.txt")
+
+    themed = (root / "www").is_dir()
+    directory = root / "www" if themed else root
+    if directory.is_symlink():
+        raise ReaderError("Reader content must reside in a regular snapshot directory.")
+    routes = set()
+    html = set()
+    for page in manifest["pages"]:
+        url = page["url"]
+        if (
+            url in routes
+            or not url.startswith("/")
+            or not url.endswith("/")
+            or "//" in url
+            or any(part in {".", ".."} for part in url.split("/"))
+            or any(c in url for c in "\\?#%")
+            or not url.isprintable()
+            or page["mount"] not in mounts
+            or page["visibility"] != page["access"]["visibility"]
+            or page["fragment"] != url + "index.fragment.html"
+        ):
+            raise ReaderError("Rebuild the reader export with unique, valid page routes.")
+        _check_policy(page["access"])
+        routes.add(url)
+        html.add(url + "index.html")
+        if not themed:
+            html.add(page["fragment"])
+        agent.update(
+            {
+                url + "index.md",
+                url + "index.txt",
+                url.rstrip("/") + ".md" if url != "/" else "/index.md",
+            }
+        )
+
+    required = html | agent
+    optional = _LOGIN_ASSETS | _THEME_FILES | {"/index.html"} if themed else set()
+    files = {}
+    for path in directory.rglob("*"):
+        if path.is_symlink():
+            raise ReaderError("Remove symbolic links before serving a protected reader snapshot.")
+        if path.is_dir() or path == marker or path == directory / ".gitignore":
+            continue
+        key = "/" + path.relative_to(directory).as_posix()
+        if not path.is_file() or (key not in required and key not in optional):
+            raise ReaderError("The reader snapshot includes a file outside the approved routes.")
+        files[key] = path.read_bytes()
+    if not required.issubset(files):
+        raise ReaderError("The reader snapshot is incomplete. Rebuild it before serving.")
+    catalog = json.loads(files["/catalog.json"])["pages"]
+    if len(catalog) != len(routes) or {p["url"] for p in catalog} != routes:
+        raise ReaderError("The catalog pages disagree with the protected reader manifest.")
+    indexes = [json.loads(files["/search.json"])["entries"]]
+    if "/fulltext.json" in files:
+        indexes.append(json.loads(files["/fulltext.json"]))
+        agent.add("/fulltext.json")
+    if any(urlsplit(entry["url"]).path not in routes for index in indexes for entry in index):
+        raise ReaderError("The search index contains a route outside the reader manifest.")
+    if (
+        "/" not in routes
+        and "/index.html" in files
+        and not any(files["/index.html"] == files[url + "index.html"] for url in routes)
+    ):
+        raise ReaderError("Use an approved article as the reader home page.")
+    if "/index.html" not in files:
+        links = "".join(
+            f'<li><a href="{escape(p["url"])}">{escape(p["title"])}</a></li>' for p in catalog
+        )
+        files["/index.html"] = (
+            f'<!doctype html><meta charset="utf-8"><title>Guide</title><h1>Guide</h1><ul>{links}</ul>'.encode()
+            + _LOGOUT
+        )
+    if not themed:
+        for url in routes:
+            files[url + "index.html"] += _LOGOUT
+    for url in routes | {"/"}:
+        files[url] = files[url + "index.html"]
+    return files, agent
+
+
+class _Sessions:
+    """Store digests only. Logout, rotation and expiry invalidate the previous cookie."""
+
+    def __init__(self, seconds: int) -> None:
+        self.seconds = seconds
+        self.expirations: dict[str, float] = {}
+        self.lock = Lock()
+
+    def current(self, digest: str) -> bool:
+        with self.lock:
+            return self.expirations.get(digest, 0) > time.monotonic()
+
+    def rotate(self, previous: str, *, login: bool) -> str:
+        with self.lock:
+            now = time.monotonic()
+            self.expirations.pop(previous, None)
+            for key, until in tuple(self.expirations.items()):
+                if until <= now:
+                    del self.expirations[key]
+            if not login:
+                return ""
+            if len(self.expirations) >= 64:
+                del self.expirations[next(iter(self.expirations))]
+            token = secrets.token_urlsafe(32)
+            self.expirations[_digest(token)] = now + self.seconds
+            return token
+
+
+def _cookie_digest(env: dict[str, Any]) -> str:
+    try:
+        return _digest(SimpleCookie(env.get("HTTP_COOKIE", ""))[_COOKIE].value)
+    except KeyError, CookieError, ValueError:
+        return ""
+
+
+def _login_page(template: bytes, path: str) -> bytes:
+    # Never disclose route membership to unauthenticated visitors.
+    field = b""
+    if path != "/" and re.fullmatch(r"/(?:[A-Za-z0-9_.~-]+/)+(?:index[.]html)?", path):
+        field = f'<input type="hidden" name="return_to" value="{escape(path)}">'.encode()
+    return template.replace(b"<!-- reader-return -->", field)
+
+
+def _form(env: dict[str, Any]) -> tuple[str, str] | None:
+    length = env.get("CONTENT_LENGTH", "")
+    if (
+        not re.fullmatch(r"[0-9]{1,3}", length)
+        or not 1 <= int(length) <= 256
+        or env.get("CONTENT_TYPE") != "application/x-www-form-urlencoded"
+    ):
+        return None
+    data = env["wsgi.input"].read(int(length))
+    if len(data) != int(length):
+        return None
+    try:
+        fields = parse_qs(
+            data.decode("ascii"),
+            strict_parsing=True,
+            max_num_fields=2,
+            errors="strict",
+            keep_blank_values=True,
+        )
+        if fields.keys() - {"key", "return_to"} or any(len(v) != 1 for v in fields.values()):
+            return None
+        return _digest(fields["key"][0]), fields.get("return_to", ["/"])[0]
+    except ValueError, KeyError:
+        return None
+
+
+def create_app(
+    snapshot_root: str | Path,
+    *,
+    origin: str,
+    reader_hash: str,
+    agent_hash: str,
+    trust_proxy: bool = False,
+    session_seconds: int = 28800,
+) -> Callable[[dict[str, Any], Any], list[bytes]]:
+    """Load a trusted protected export and return a single-process WSGI application."""
+    if not re.fullmatch(r"https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?", origin):
+        raise ReaderError("Set the exact HTTPS reader origin without a path.")
+    if reader_hash == agent_hash or not all(
+        re.fullmatch(r"[0-9a-f]{64}", digest) and digest != _digest("")
+        for digest in (reader_hash, agent_hash)
+    ):
+        raise ReaderError("Set distinct SHA-256 digests for the reader and agent keys.")
+    if (
+        type(trust_proxy) is not bool
+        or type(session_seconds) is not int
+        or not 1 <= session_seconds <= 86400
+    ):
+        raise ReaderError("Use a boolean proxy setting and a session lifetime up to one day.")
+    try:
+        files, agent_routes = _snapshot(Path(snapshot_root))
+    except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
+        raise ReaderError("Rebuild the malformed or unreadable protected reader snapshot.") from exc
+    sessions = _Sessions(session_seconds)
+    limits = InMemoryRateLimitStore(clock=time.monotonic)
+    # One shared reader and one agent. Forwarding headers never identify a caller.
+    signin_limit = RateLimitRule("reader-signin", "tenant", 20, 60)
+    agent_limit = RateLimitRule("reader-bearer", "tenant", 300, 60)
+    login = files.get("/login.html", _LOGIN)
+    retry = files.get("/retry.html", _LOGIN + b'<p role="alert">Invalid reader key.</p>')
+
+    def app(env: dict[str, Any], start_response: Any) -> list[bytes]:
+        path = env.get("PATH_INFO", "")
+        method = env.get("REQUEST_METHOD")
+        headers = list(_HEADERS)
+
+        def reply(
+            status: int, body: bytes = b"", mime: str = "text/plain; charset=utf-8"
+        ) -> list[bytes]:
+            headers.extend([("Content-Type", mime), ("Content-Length", str(len(body)))])
+            start_response(f"{status} {HTTPStatus(status).phrase}", headers)
+            return [] if method == "HEAD" else [body]
+
+        if path == "/healthz" and method in {"GET", "HEAD"}:
+            return reply(200, b"ok")
+        scheme = env.get("HTTP_X_FORWARDED_PROTO") if trust_proxy else env.get("wsgi.url_scheme")
+        if env.get("HTTP_HOST") != origin[8:] or scheme != "https":
+            return reply(403)
+        authorization = env.get("HTTP_AUTHORIZATION", "")
+        if (method == "POST" and path == "/session") or (
+            method in {"GET", "HEAD"} and authorization
+        ):
+            rule = signin_limit if method == "POST" else agent_limit
+            decision = limits.consume(RateLimitRequest("reader", "shared", rule.name), [rule])
+            if not decision.allowed:
+                headers.append(("Retry-After", "60"))
+                return reply(429)
+        if method == "POST" and path in {"/session", "/logout"}:
+            if authorization or env.get("HTTP_ORIGIN") != origin:
+                return reply(403)
+            signing_in = path == "/session"
+            destination = "/"
+            if signing_in:
+                submitted = _form(env)
+                if submitted is None:
+                    return reply(400)
+                supplied, requested = submitted
+                if not hmac.compare_digest(supplied, reader_hash):
+                    return reply(401, _login_page(retry, requested), _HTML)
+                if (
+                    requested in files
+                    and requested.endswith(("/", "/index.html"))
+                    and requested.isascii()
+                ):
+                    destination = requested
+            token = sessions.rotate(_cookie_digest(env), login=signing_in)
+            age = session_seconds if signing_in else 0
+            headers.extend(
+                [
+                    (
+                        "Set-Cookie",
+                        f"{_COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={age}",
+                    ),
+                    ("Location", destination),
+                ]
+            )
+            return reply(303)
+        if method not in {"GET", "HEAD"}:
+            return reply(405)
+        if path not in _LOGIN_ASSETS:
+            if authorization:
+                if not authorization.startswith("Bearer ") or not hmac.compare_digest(
+                    _digest(authorization[7:]), agent_hash
+                ):
+                    return reply(401)
+                if path not in agent_routes:
+                    return reply(
+                        403 if path in files or not path.endswith((".md", ".txt", ".json")) else 404
+                    )
+            elif not sessions.current(_cookie_digest(env)):
+                return (
+                    reply(401, _login_page(login, path), _HTML)
+                    if path.endswith(("/", "/index.html"))
+                    else reply(401)
+                )
+        if path not in files:
+            return reply(404)
+        mime = (
+            _HTML
+            if path.endswith(("/", ".html"))
+            else mimetypes.guess_type(path)[0] or "application/octet-stream"
+        )
+        return reply(200, files[path], mime)
+
+    return app
