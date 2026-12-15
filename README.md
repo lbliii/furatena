@@ -15,7 +15,10 @@ package. Keep the publisher separate from the libraries you document so their
 dependency ranges can evolve independently.
 
 ```sh
-pip install --upgrade furatena
+export PYTHON_GIL=0
+uv venv --python 3.14t
+source .venv/bin/activate
+uv pip install furatena
 fura init manual --name "Release guide"
 cd manual
 printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
@@ -34,6 +37,10 @@ Keep the previous export for rollback.
 
 ## Keep an existing site up to date
 
+New sites use Docs with Vanilla. You can change the colors, supply your own
+skin or use the Docs layout without a skin. See the [theme guide](docs/PRESENTATION_PACKS.md)
+for examples and instructions for upgrading custom packs.
+
 Sites keep their exact Furatena pin until the owner chooses to update.
 The [upgrade guide](content/furatena/docs/get-started/upgrades.md)
 covers one-time upgrades, scheduled pull requests with previews and managed rollouts.
@@ -41,7 +48,7 @@ covers one-time upgrades, scheduled pull requests with previews and managed roll
 ## Develop from a checkout
 
 ```sh
-uv sync --locked --group dev
+uv sync --python 3.14t --locked --group dev
 uv run fura serve
 ```
 
@@ -55,7 +62,7 @@ uv run fura init ./docs-site   # scaffold a standalone docs app
 uv run fura serve --author     # force live index
 uv run fura freeze             # catalog IR + HTML + assets → app/frozen/
 uv run fura export             # static HTML → app/public/
-uv run --with-editable ../patitas fura pmd ./guide-pmd --page /docs/get-started/  # experimental
+uv run fura pmd ./guide-pmd --page /docs/get-started/  # experimental
 uv run fura check              # Chirp contracts + corpus lint
 uv run fura query --directive tabs
 uv run fura migrate --dry-run  # preview MDX → Patitas markdown lowering
