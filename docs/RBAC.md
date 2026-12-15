@@ -229,7 +229,9 @@ checks catalog and search routes, and rejects symlinks and unexpected files.
 It serves the loaded copy until restart. Keep the build and all theme files
 under trusted control. The manifest contains no signatures or content hashes.
 
-Generate two independent random keys, each with at least 32 random bytes
+For [individual reader accounts](#manage-individual-reader-accounts), issue
+a personal key to each reader and configure a separate agent digest.
+For shared access, generate two independent keys, each with at least 32 random bytes
 encoded as URL-safe text. Give the first to readers and the second only to
 the intended agent. Store them securely. Configure the server with the
 lowercase SHA-256 hex digest of each exact key string, without a trailing
@@ -280,7 +282,8 @@ Browser navigation to a protected page returns a sign-in form with HTTP 401.
 Same-origin POST `/session` accepts form field `key` and an optional
 `return_to` pointing to a known HTML page. Success redirects with HTTP 303.
 The Secure, HttpOnly, SameSite=Lax `__Host-guide` cookie contains a random
-token. Only its digest and expiration remain in memory. A new login rotates
+token. The host stores its digest, expiry and issuing credential in memory.
+A new login rotates
 the presented session. Same-origin POST `/logout` revokes it immediately.
 Sessions expire after eight hours by default. Set `session_seconds` (CLI
 `--session-seconds`) between 1 and 86400. At most 64 sessions remain active,
@@ -289,7 +292,7 @@ with the oldest evicted first.
 Use `Authorization: Bearer <agent-key>` for GET and HEAD of Markdown,
 plain-text indexes and downloads, search and catalog JSON. The agent has
 no HTML, session, mutation or authoring access. This server offers no MCP
-endpoint. Both credentials cover one reader audience. Rotate the affected
+endpoint. All credentials cover one reader audience. Rotate the affected
 key and restart to withdraw shared access. Restart also clears all sessions
 and rate counters. The process admits up to 20 sign-in attempts and 300
 authorization-header reads per minute across callers. Use a single replica
@@ -308,3 +311,77 @@ and add a POST logout form to the signed-in theme. Only these root assets
 are public by filename: `login.css`, `spark.png`, `wordmark.png`,
 `landscape.svg`, `pixel-display.ttf` and `pixel-display-OFL.txt`. Review
 their contents and both login templates for public release.
+
+## Manage individual reader accounts
+
+An operator can give each person a separate reader key. Every active account
+has access to the same snapshot. Account IDs grant no additional role, team,
+authoring or agent privileges. There is no public registration or account
+management route.
+
+Keep keys and account data outside the snapshot, source checkout and build
+artifacts. Start in a private directory on a trusted POSIX machine. Use a
+short, non-sensitive account ID. IDs contain up to 64 lowercase ASCII
+letters, digits, periods, underscores and hyphens, starting with a letter
+or digit.
+
+```sh
+mkdir -m 700 private
+fura reader-account add alice --accounts-file private/readers.json --key-file private/alice.key
+fura reader-account add guest --accounts-file private/readers.json --key-file private/guest.key \
+  --expires-at 2030-01-01T00:00:00Z
+```
+
+Each command creates a new owner-only file containing a random key without a
+trailing newline. The CLI never prints or overwrites a key. Deliver it to the
+intended recipient using a private channel, then remove the local copy when
+safe. The account directory contains only IDs, SHA-256 digests and policy.
+Store it privately. Use a separate high-entropy agent key as described above.
+
+Choose exactly one source for browser credentials. Remove the other
+settings entirely, including empty environment variables.
+
+| Source | CLI | WSGI factory | Updates |
+| --- | --- | --- | --- |
+| Private JSON file | `--accounts-file private/readers.json` | `accounts_file="private/readers.json"` | Next protected request |
+| JSON string | `READER_ACCOUNTS_JSON` | `accounts_json=os.environ["READER_ACCOUNTS_JSON"]` | Restart or redeploy |
+| Shared reader key | `READER_HASH` | `reader_hash=os.environ["READER_HASH"]` | Restart or redeploy |
+
+For example, set `GUIDE_ORIGIN` and `AGENT_HASH` and run the local TLS host
+against the file created above.
+
+```sh
+fura reader protected --accounts-file private/readers.json --port 8443 \
+  --certfile localhost.pem --keyfile localhost-key.pem
+```
+
+Readers enter their personal key in the existing sign-in form. An
+authenticated browser can GET `/me.json` to retrieve only its own ID,
+for example `{"id":"alice"}`. The route returns 401 without authentication,
+403 for an agent bearer and 404 for a signed-in shared-key reader.
+
+Rotate a lost key into a fresh file or revoke the account entirely.
+
+```sh
+fura reader-account rotate alice --accounts-file private/readers.json --key-file private/alice-new.key
+fura reader-account revoke guest --accounts-file private/readers.json
+```
+
+Rotation preserves the existing expiry unless given a new future
+`--expires-at`. Revocation sets `enabled` to false and reserves the ID.
+The CLI updates the directory atomically. The file-backed server rechecks
+credentials on protected requests, invalidating sessions for removed,
+changed, disabled or expired accounts. Editing one valid account leaves
+the others signed in. Replacing the JSON environment value requires a
+restart, which clears all sessions. Never restore old credentials from a
+stale copy.
+
+The directory has the form `{"schema_version":1,"accounts":[]}`. Each
+entry requires `id` and `key_hash` (64 lowercase hexadecimal digits).
+Optional `enabled` defaults to true. Optional `expires_at` is an absolute
+UTC instant in `YYYY-MM-DDTHH:MM:SSZ` format. Keep the host clock accurate.
+An empty list disables all browser access. Duplicate fields, IDs or digests,
+unknown fields and reuse of the agent digest are rejected. Invalid settings
+prevent startup. A missing, malformed or symlinked file during operation
+clears sessions and returns HTTP 503 on protected reads and sign-in until
+restored. The public health endpoint reports process liveness only.

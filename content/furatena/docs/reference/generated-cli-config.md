@@ -548,12 +548,25 @@ Serve a protected export with browser and agent authentication
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `snapshot_root` | yes | — | — | `Path` | Directory containing reader-manifest.json |
+| `--accounts-file` | no | — | — | `Path` | Reload a private reader account directory at each request |
 | `--host` | no | `127.0.0.1` | — | `str` | Bind address for the local reader |
 | `--port` | no | — | — | `int` | Listen port (default PORT or 8000) |
 | `--session-seconds` | no | `28800` | — | `int` | Fixed browser session lifetime in seconds |
 | `--certfile` | no | — | — | `Path` | TLS certificate chain for direct HTTPS |
 | `--trust-proxy` | no | false | — | `bool` | Require a trusted TLS terminator that overwrites X-Forwarded-Proto |
 | `--keyfile` | no | — | — | `Path` | Private TLS key for direct HTTPS |
+
+### `fura reader-account`
+
+Manage individual reader credentials locally
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `action` | yes | — | `add`, `rotate`, `revoke` | `str` | Account operation |
+| `account_id` | yes | — | — | `str` | Unique lowercase reader ID |
+| `--accounts-file` | yes | — | — | `Path` | Private JSON account directory |
+| `--key-file` | no | — | — | `Path` | New owner-only key file for add or rotate |
+| `--expires-at` | no | — | — | `str` | UTC expiration in YYYY-MM-DDTHH:MM:SSZ format |
 
 ### `fura recipes`
 
