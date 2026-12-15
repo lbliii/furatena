@@ -185,7 +185,8 @@
         span {margin:0}
         strong {font-size:22px}
         svg {
-          grid-area:1 / 2 / 3; width:20px; height:20px;
+          grid-area:1 / 2 / 3; width:22px; height:22px; padding:2px;
+          color:var(--ink); background:var(--card); border-radius:50%;
           fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round;
         }
       }

@@ -129,6 +129,13 @@ input = true
   {% let current = (sections | selectattr("active") | first) if fura_reader() and sections | length > 3 else none %}
   {% for item in nav_items ?? () %}
   {% let overview = current and item.children and item.href and current.href == item.href %}
-  {{ docs_nav_node(item, 0, "Overview" if overview else none) }}
+  {% if overview and item.href in (item.children | map(attribute="href") | list) %}
+    {# Grouped sections can use one of their pages as the landing page. #}
+    {% for child in item.children %}
+    {{ docs_nav_node(child, 1) }}
+    {% end %}
+  {% else %}
+    {{ docs_nav_node(item, 0, "Overview" if overview else none) }}
+  {% end %}
   {% endfor %}
 {% end %}

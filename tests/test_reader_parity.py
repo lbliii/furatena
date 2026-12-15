@@ -447,6 +447,8 @@ def test_reader_palette_and_sibling_navigation(
     card = page.locator(".docs-section-card button")
     assert card.is_visible()
     assert card.locator("strong").inner_text() == "Guides"
+    overview = page.locator('#docs-sidebar .chirp-theme-docs-nav a[href="/manual/docs/guides/"]')
+    assert overview.inner_text().strip() == "Overview"
     sibling = '#reader-sections a[href="/manual/docs/stack/"]'
     assert not page.locator(sibling).is_visible()
     sections = page.get_by_role("button", name="All sections", exact=True)

@@ -1142,9 +1142,9 @@ async def test_section_card_and_mobile_journey_labels() -> None:
                 await expect(
                     page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary")
                 ).to_be_hidden()
-                await expect(
-                    page.locator("#docs-sidebar .fura-sidebar__section-title").first
-                ).to_have_text("Overview")
+                current = page.locator('#docs-sidebar .chirp-theme-docs-nav [aria-current="page"]')
+                await expect(current).to_have_count(1)
+                await expect(current).to_have_text("Get Started")
                 await card.press("Enter")
                 await expect(sheet.locator("a[aria-current]")).to_have_text("Adopt")
                 await page.keyboard.press("Escape")
