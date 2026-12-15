@@ -60,48 +60,42 @@ def _default(node: ast.expr | None) -> str | None:
         return None
 
 
-def _build_signature(func: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+def _signature(
+    func: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> tuple[str, dict[str, str | None]]:
     args = func.args
     parts: list[str] = []
-    # Defaults are aligned to the end of the combined positional parameters.
-    positional = args.posonlyargs + args.args
-    defaults_offset = len(positional) - len(args.defaults)
-    for index, arg in enumerate(positional):
-        chunk = arg.arg
-        ann = _annotation(arg.annotation)
-        if ann:
-            chunk += f": {ann}"
-        default_index = index - defaults_offset
-        if default_index >= 0:
-            default = _default(args.defaults[default_index])
-            if default is not None:
-                chunk += f" = {default}"
+    defaults: dict[str, str | None] = {}
+
+    def add(arg: ast.arg, value: ast.expr | None = None, prefix: str = "") -> None:
+        name = prefix + arg.arg
+        chunk = name
+        if annotation := _annotation(arg.annotation):
+            chunk += f": {annotation}"
+        default = _default(value)
+        if default is not None:
+            chunk += f" = {default}"
+        defaults[name] = default
         parts.append(chunk)
+
+    positional = args.posonlyargs + args.args
+    offset = len(positional) - len(args.defaults)
+    for index, arg in enumerate(positional):
+        add(arg, args.defaults[index - offset] if index >= offset else None)
         if index + 1 == len(args.posonlyargs):
             parts.append("/")
     if args.vararg:
-        ann = _annotation(args.vararg.annotation)
-        parts.append(f"*{args.vararg.arg}" + (f": {ann}" if ann else ""))
+        add(args.vararg, prefix="*")
     elif args.kwonlyargs:
         parts.append("*")
-    if args.kwonlyargs:
-        for index, arg in enumerate(args.kwonlyargs):
-            chunk = arg.arg
-            ann = _annotation(arg.annotation)
-            if ann:
-                chunk += f": {ann}"
-            if index < len(args.kw_defaults) and args.kw_defaults[index] is not None:
-                default = _default(args.kw_defaults[index])
-                if default is not None:
-                    chunk += f" = {default}"
-            parts.append(chunk)
+    for arg, value in zip(args.kwonlyargs, args.kw_defaults, strict=True):
+        add(arg, value)
     if args.kwarg:
-        ann = _annotation(args.kwarg.annotation)
-        parts.append(f"**{args.kwarg.arg}" + (f": {ann}" if ann else ""))
+        add(args.kwarg, prefix="**")
     prefix = "async def" if isinstance(func, ast.AsyncFunctionDef) else "def"
     ret = _annotation(func.returns)
     ret_suffix = f" -> {ret}" if ret else ""
-    return f"{prefix} {func.name}({', '.join(parts)}){ret_suffix}"
+    return f"{prefix} {func.name}({', '.join(parts)}){ret_suffix}", defaults
 
 
 class PythonExtractor:
@@ -187,6 +181,10 @@ class PythonExtractor:
             source_file=path,
             line_number=node.lineno,
         )
+        decorators = [d.func if isinstance(d, ast.Call) else d for d in node.decorator_list]
+        element.metadata["dataclass"] = any(
+            _annotation(d) in {"dataclass", "dataclasses.dataclass"} for d in decorators
+        )
         for child in node.body:
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if not self._visible(child.name):
@@ -194,6 +192,9 @@ class PythonExtractor:
                 element.children.append(self._extract_function(child, qname, path, method=True))
             elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
                 if self._visible(child.target.id):
+                    element.metadata.setdefault("defaults", {})[child.target.id] = _default(
+                        child.value
+                    )
                     element.metadata.setdefault("annotations", {})[child.target.id] = _annotation(
                         child.annotation
                     )
@@ -235,6 +236,7 @@ class PythonExtractor:
         }
         if node.returns is not None:
             annotations["return"] = _annotation(node.returns)
+        signature, defaults = _signature(node)
         return DocElement(
             name=node.name,
             qualified_name=qname,
@@ -242,5 +244,5 @@ class PythonExtractor:
             element_type="method" if method else "function",
             source_file=path,
             line_number=node.lineno,
-            metadata={"signature": _build_signature(node), "annotations": annotations},
+            metadata={"signature": signature, "annotations": annotations, "defaults": defaults},
         )

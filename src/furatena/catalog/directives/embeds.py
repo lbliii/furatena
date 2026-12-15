@@ -195,3 +195,53 @@ def _error(message: str) -> str:
         f'<div class="fura-callout__body">{escape(message)}</div>'
         f"</aside>"
     )
+
+
+@dataclass(frozen=True, slots=True)
+class PlaygroundOptions(DirectiveOptions):
+    query: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class PlaygroundHandler:
+    """Keep the source portable. Only the reader can resolve an operation."""
+
+    names: ClassVar[tuple[str, ...]] = ("api-playground",)
+    token_type: ClassVar[str] = "api_playground"
+    contract: ClassVar[None] = None
+    options_class: ClassVar[type[PlaygroundOptions]] = PlaygroundOptions
+    preserves_raw_content: ClassVar[bool] = True
+
+    def parse(
+        self,
+        name: str,
+        title: str | None,
+        options: PlaygroundOptions,
+        content: str,
+        children: Sequence[Block],
+        location: SourceLocation,
+    ) -> Directive[Any]:
+        return Directive(
+            location=location,
+            name=name,
+            title=title,
+            options=options,
+            children=(),
+            raw_content=content,
+        )
+
+    def render(self, node: Directive[Any], rendered_children: str, sb: StringBuilder) -> None:
+        operation = (node.title or "").strip()
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", operation)
+            or (node.raw_content or "").strip()
+        ):
+            sb.append(
+                _error(
+                    "Use an OpenAPI operation ID after {api-playground} and leave the body empty."
+                )
+            )
+            return
+        query = node.options.query.strip()
+        label = operation + ("?" + query if query else "")
+        sb.append(f'<pre><code class="language-api-playground">{escape(label)}</code></pre>')

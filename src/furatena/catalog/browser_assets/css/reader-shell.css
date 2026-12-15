@@ -50,3 +50,74 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
   fura-doc-tabs [data-tab-controls] { display: none !important; }
   fura-doc-tabs .fura-tab-panel[hidden], fura-doc-tabs .fura-tab-panel__label[hidden] { display: block !important; }
 }
+
+/* A reference uses the full reading area. Keep the same catalog and tools. */
+@media screen {
+  #page-root:has([data-reader-guide]) .chirp-theme-docs-layout[data-reference-layout]:has([data-reader-guide]) {
+    width: min(1460px, 96%);
+    margin-top: 1rem;
+    column-gap: clamp(18px, 2.5vw, 40px);
+    --inset: clamp(16px, 2vw, 32px);
+    row-gap: 10px;
+    [data-reader-byline] { display: none; }
+    [data-reader-guide] { display:flex; align-items:center; gap:4px; padding:0 2px; }
+    @media (min-width:80rem) {
+      grid-template-columns:208px minmax(0,1fr);
+      #page-content { grid-area:2 / 2; }
+      #docs-sidebar { grid-area:1 / 1 / span 2; }
+      [data-reader-guide] { grid-area:1 / 2; position:static; overflow:visible; }
+      [data-reader-guide] [data-reader-tools] {
+        flex:0 1 auto; gap:.25rem; justify-content:flex-start;
+      }
+      [data-reader-guide] [data-reader-explore] {
+        border-inline-start:1px solid var(--rule, currentColor);
+        padding-inline-start:.5rem; margin-inline-start:.25rem;
+      }
+    }
+  }
+  #page-root .docs-content .fura-api-embed {
+    margin-block:1.4rem;
+    padding:0 1rem;
+    border:1px solid var(--rule, currentColor);
+    border-radius:8px;
+    font:14px/1.5 var(--interface, system-ui);
+    overflow-wrap:anywhere;
+    > summary { cursor:pointer; padding:1rem 0; }
+    > summary code { margin-inline:0.65rem; }
+    > summary span:last-child { color:var(--jade, currentColor); font-weight:600; }
+    > a { display:inline-block; margin-block:0.75rem 1rem; }
+  }
+}
+
+@media screen {
+  #page-root [data-reference-layout] #page-content .chirp-theme-docs-layout__hero {
+    .fura-hero__inner {
+      display:flex; align-items:center; flex-wrap:wrap; gap:.6rem;
+      min-height:0; padding-block:.25rem .9rem;
+    }
+    .fura-hero__eyebrow { flex:1; min-width:0; }
+    .fura-hero__inner .fura-hero__actions { order:0; margin:0 0 0 auto; }
+    .fura-hero__inner :is(.fura-hero__title, .fura-hero__subtitle, .fura-hero__metadata) {
+      flex-basis:100%; order:1; margin-block:0;
+    }
+    .fura-hero__inner .fura-hero__subtitle { padding-bottom:0; border-bottom:0; }
+    .fura-hero__metadata:not(:has(*)), .fura-hero__metadata:has(> [data-reader-byline]:only-child) { display:none; }
+  }
+  #page-root [data-reference-layout="python"] {
+    /* The module path is already beside the member list. */
+    #page-content:has(.fura-py-browser) .chirp-theme-docs-layout__hero .fura-hero__title { display:none; }
+    #docs-sidebar .chirp-theme-docs-nav__link--api .chirp-theme-docs-nav__label {
+      display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+  }
+  #page-root [data-reference-layout="api"] #page-content:has(.fura-api-reference__operation) {
+    .chirp-theme-docs-layout__hero .fura-hero__subtitle {
+      font:650 clamp(1.55rem,2.6vw,2.25rem)/1.18 var(--interface,system-ui);
+      color:var(--ink,inherit); letter-spacing:-.035em;
+    }
+    .docs-content .fura-api-reference__source #description {
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    .fura-api-reference__source p { max-width:86ch; }
+  }
+}

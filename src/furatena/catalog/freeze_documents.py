@@ -30,7 +30,7 @@ def publication_date(value: Any) -> str | None:
 
 def write_document_scope(directory: Path, shard: DocCatalog, public_ids: set[str]) -> None:
     """Record only IDs in this shard's export projection, never author-only metadata."""
-    payload = {
+    payload: dict[str, Any] = {
         "docs_tree": (shard.content_root / "docs").is_dir(),
         "documents": sorted(
             node.node_id
@@ -45,14 +45,34 @@ def write_document_scope(directory: Path, shard: DocCatalog, public_ids: set[str
     }
     if dates:
         payload["dates"] = dates
+    # Keep presentation out of the public graph. Only persist the two allowlisted
+    # layout choices, never the full cascade or arbitrary author front matter.
+    layouts = {}
+    for node in shard.nodes:
+        if node.node_id not in public_ids:
+            continue
+        cascade = node.meta.get("cascade")
+        page = node.meta.get("reference_layout")
+        section = cascade.get("reference_layout") if isinstance(cascade, dict) else None
+        values = {
+            key: value
+            for key, value in (("page", page), ("section", section))
+            if value in ("api", "cli", "python", "article")
+        }
+        if values:
+            layouts[node.node_id] = values
+    if layouts:
+        payload["reference_layouts"] = layouts
     (directory / _FILENAME).write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def read_document_scope(directory: Path) -> tuple[bool | None, frozenset[str], dict[str, str]]:
+def read_document_scope(
+    directory: Path,
+) -> tuple[bool | None, frozenset[str], dict[str, str], dict[str, dict[str, str]]]:
     """Older artifacts retain their existing directory-based selection until rebuilt."""
     path = directory / _FILENAME
     if not path.is_file():
-        return None, frozenset(), {}
+        return None, frozenset(), {}, {}
     data = json.loads(path.read_text(encoding="utf-8"))
     if (
         not isinstance(data, dict)
@@ -66,4 +86,14 @@ def read_document_scope(directory: Path) -> tuple[bool | None, frozenset[str], d
         isinstance(day, str) and publication_date(day) == day for day in dates.values()
     ):
         raise ValueError(f"Invalid frozen publication dates at {path}. Rebuild the frozen catalog.")
-    return data["docs_tree"], frozenset(data["documents"]), dates
+    layouts = data.get("reference_layouts", {})
+    if not isinstance(layouts, dict) or not all(
+        isinstance(item, dict)
+        and all(
+            key in ("page", "section") and value in ("api", "cli", "python", "article")
+            for key, value in item.items()
+        )
+        for item in layouts.values()
+    ):
+        raise ValueError(f"Invalid frozen reference layouts at {path}. Rebuild the frozen catalog.")
+    return data["docs_tree"], frozenset(data["documents"]), dates, layouts

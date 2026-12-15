@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field, replace
 from html import unescape
 from typing import Any
+from urllib.parse import parse_qsl
 
 from furatena.catalog.access import AccessPermission, accessible_nodes
 from furatena.catalog.brand import SystemPage
@@ -43,6 +44,25 @@ def _title_is_first_heading(node: Any) -> bool:
     """Only consider a title confirmed by the Markdown parser."""
     headings = getattr(getattr(node, "content_ir", None), "headings", ())
     return bool(headings and headings[0].level == 1 and headings[0].text == node.title)
+
+
+_PLAYGROUND = re.compile(r'<pre><code class="language-api-playground">([^<>]+)</code></pre>')
+
+
+def _example_query(query: str, operation: dict[str, Any]) -> dict[str, str] | None:
+    """Examples can only fill documented query inputs. They never configure a request."""
+    if len(query) > 2048 or re.search(r"%(?![0-9A-Fa-f]{2})", query):
+        return None
+    try:
+        pairs = parse_qsl(
+            query, keep_blank_values=True, strict_parsing=True, errors="strict", max_num_fields=32
+        )
+    except ValueError:
+        return None
+    defaults = dict(pairs)
+    if len(defaults) != len(pairs) or defaults.keys() - set(operation.get("query_names", ())):
+        return None
+    return defaults
 
 
 def has_leading_title(node: Any) -> bool:
@@ -173,6 +193,9 @@ class RenderContextService:
     def api_operations(self, node: Any, pages: list[Any]) -> list[Any]:
         """Restrict an OpenAPI index to readable operations in its own namespace."""
         prefix = node.url.rstrip("/") + "/"
+        if node.meta.get("api_operation"):
+            # Generated operations sit below <index>/<spec>/<operation>/.
+            prefix = node.url.rstrip("/").rsplit("/", 2)[0] + "/"
         return sorted(
             accessible_nodes(
                 self.catalog,
@@ -187,6 +210,50 @@ class RenderContextService:
             ),
             key=lambda page: (page.meta["api_operation"]["path"], page.title),
         )
+
+    def playground_parts(
+        self, node: Any, pages: list[Any], *, body: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Resolve only public generated operations in the guide's own catalog namespace."""
+        blocks = _PLAYGROUND.split(body if body is not None else self.catalog.body_html(node))
+        if len(blocks) == 1:
+            return []
+        operations: dict[str, Any] = {}
+        for page in accessible_nodes(
+            self.catalog,
+            [
+                page
+                for page in pages
+                if page.mount == node.mount
+                and page.edition == node.edition
+                and page.lang == node.lang
+                and page.meta.get("source_provider") == "openapi"
+                and page.meta.get("source") == "autodoc"
+                and page.meta.get("api_operation")
+            ],
+        ):
+            key = page.meta["api_operation"]["operation_id"]
+            operations[key] = None if key in operations else page
+        parts = []
+        for index, text in enumerate(blocks):
+            if index % 2 == 0:
+                parts.append({"html": text, "endpoint": None})
+                continue
+            operation_id, _, query = unescape(text).strip().partition("?")
+            endpoint = operations.get(operation_id)
+            defaults = _example_query(query, endpoint.meta["api_operation"]) if endpoint else None
+            if defaults is None:
+                parts.append(
+                    {
+                        "html": "<p>API example unavailable. Check the operation ID and query parameters.</p>",
+                        "endpoint": None,
+                    }
+                )
+                continue
+            parts.append(
+                {"endpoint": endpoint, "query": defaults, "panel_id": f"api-embed-{index // 2 + 1}"}
+            )
+        return parts
 
     def page_context(
         self,
@@ -244,6 +311,8 @@ class RenderContextService:
             "rendering_head": delivery.head,
             "resolved_theme": delivery,
             "active_view": view_name,
+            "reference_layout": "",
+            "playground_parts": [],
             "chirp_docs_surface": surface,
             "nav_items": nav_items,
             "catalog_rail_items": self.catalog.catalog_rail_items(
@@ -291,9 +360,14 @@ class RenderContextService:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))
         context.update(self.view_chrome_context(view_name, node, context))
+        if view_name in ("views/doc.html", "views/api_reference.html"):
+            layout = self.views.reference_layout(node, self.catalog)
+            if layout:
+                context["reference_layout"] = layout
+                context["catalog_with_toc"] = False
         if view_name == "views/api_reference.html":
             context["playground_url"] = self.playground_url
-            if node.meta.get("source_provider") == "openapi" and not node.meta.get("api_operation"):
+            if node.meta.get("source_provider") == "openapi":
                 context["api_operations"] = self.api_operations(node, pages)
         if (
             surface == "catalog"
@@ -319,6 +393,11 @@ class RenderContextService:
             if "catalog_title_anchor" not in context and has_leading_title(node):
                 # Other layouts keep the authored heading in the article.
                 context["catalog_title"] = ""
+        if view_name == "views/doc.html" and "api-playground" in node.body_md:
+            context["playground_parts"] = self.playground_parts(
+                node, pages, body=context.get("catalog_body")
+            )
+            context["playground_url"] = self.playground_url
         return context
 
     def _tool_metadata(self, request: Any) -> dict[str, Any]:

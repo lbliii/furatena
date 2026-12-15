@@ -272,6 +272,7 @@
   }
 
   function referenceIndex(content) {
+    if (content.closest('[data-reference-layout="python"]')) return;
     if (initializedReferences.has(content)) return;
     const commands = content.querySelector(':scope > h2#cli-commands-and-options');
     const python = content.hasAttribute('data-autodoc');
@@ -398,6 +399,109 @@
   // on a restored panel, but never rebind a panel that survived a partial swap.
   const requestPanels = new WeakSet();
 
+  // Format direct examples from public request fields. Never include a
+  // gateway access token, sandbox session, or private proxy configuration.
+  function requestExample(language, method, url, body) {
+    const quote = JSON.stringify;
+    const relative = url.startsWith('/');
+    if (language === 'python') {
+      const imports = relative ? 'import os\n' : '';
+      const args = [quote(method), (relative ? 'os.environ["API_BASE_URL"] + ' : '') + quote(url)];
+      if (body) args.push('headers={"Content-Type": "application/json"}', 'data=' + quote(body) + '.encode("utf-8")');
+      return imports + 'import requests\n\nresponse = requests.request(\n    ' + args.join(',\n    ') + ',\n)\nprint(response.text)';
+    }
+    if (language === 'js') {
+      const options = {method};
+      if (body) Object.assign(options, {headers: {'Content-Type': 'application/json'}, body});
+      return 'const response = await fetch(\n  ' + quote(url) + ',\n  ' +
+        JSON.stringify(options, null, 2).replaceAll('\n', '\n  ') + '\n);\nconsole.log(await response.text());';
+    }
+    const shell = value => "'" + value.replaceAll("'", "'\\''") + "'";
+    const base = relative ? '"$API_BASE_URL"' : '';
+    const args = ['curl --request ' + shell(method), '--url ' + base + shell(url)];
+    if (body) args.push("--header 'Content-Type: application/json'", '--data-raw ' + shell(body));
+    return args.join(' \\\n  ');
+  }
+
+  // Highlight short examples using text nodes. Full payloads can be large.
+  function paintExample(block, text) {
+    if (text.length >= 8192) {
+      block.textContent = text;
+      return;
+    }
+    block.replaceChildren();
+    let start = 0;
+    for (const match of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"|^(?:curl|import|const)|--[a-z-]+/gm)) {
+      const end = match.index + match[0].length;
+      const token = document.createElement('span');
+      token.className = text[end] === ':' || !match[0].startsWith('"') ? 'api-key' : 'api-value';
+      token.textContent = match[0];
+      block.append(text.slice(start, match.index), token);
+      start = end;
+    }
+    block.append(text.slice(start));
+  }
+
+  function apiCopy(button, read) {
+    const label = button.textContent;
+    let timer;
+    button.addEventListener('click', async () => {
+      clearTimeout(timer);
+      try {
+        await copyToClipboard(read());
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Retry';
+      }
+      timer = setTimeout(() => { button.textContent = label; }, 1800);
+    });
+  }
+
+  function operationList(layout) {
+    const list = layout?.querySelector('.fura-api-links');
+    if (!list) return;
+    const sidebar = layout.querySelector('#docs-sidebar .chirp-theme-doc-catalog__secondary');
+    const guide = sidebar?.querySelector('.docs-field-guide');
+    if (guide) {
+      guide.after(list);
+      list.open = true;
+    }
+    const search = list.querySelector('input');
+    const items = Array.from(list.querySelectorAll('li[data-operation]'));
+    const groups = new Map();
+    for (const item of items) {
+      const group = item.dataset.group || 'Other';
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(item);
+    }
+    if (groups.size > 1) {
+      list.querySelectorAll('.fura-api-links__group').forEach(heading => heading.remove());
+      const ul = list.querySelector('ul');
+      for (const [group, members] of groups) {
+        const label = document.createElement('li');
+        label.className = 'fura-api-links__group';
+        label.textContent = group;
+        ul.append(label, ...members);
+      }
+    }
+    const status = list.querySelector('[role="status"]');
+    search.hidden = false;
+    search.addEventListener('input', () => {
+      const words = search.value.toLowerCase().trim().split(/\s+/);
+      for (const item of items) {
+        const text = [item.dataset.operation, item.dataset.group, item.textContent].join(' ').toLowerCase();
+        item.hidden = !words.every(word => text.includes(word));
+      }
+      for (const label of list.querySelectorAll('.fura-api-links__group')) {
+        label.hidden = groups.get(label.textContent).every(item => item.hidden);
+      }
+      status.textContent = items.every(item => item.hidden) ? 'No matches' : '';
+    });
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) list.querySelector('li[data-operation]:not([hidden]) a')?.click();
+    });
+  }
+
   function requestPreview(panel) {
     if (requestPanels.has(panel) || !panel.isConnected) return;
     requestPanels.add(panel);
@@ -405,23 +509,62 @@
     if (window.htmx?.version?.startsWith('2.')) panel.setAttribute('hx-history', 'false');
     const find = selector => panel.querySelector(selector);
     const {method, path, nodeId, operationId, playgroundUrl} = panel.dataset;
-    const title = panel.closest('article')?.querySelector('.fura-api-reference__source > h1') ||
-      panel.closest('.chirp-theme-docs-layout')?.querySelector('[data-fura-part="article-title"]');
-    if (title && title.childElementCount === 0 && title.textContent === method + ' ' + path) {
+    const article = panel.closest('.fura-api-reference__operation');
+    const title = article?.querySelector('.fura-api-reference__source > h1') ||
+      article?.closest('.chirp-theme-docs-layout')?.querySelector('[data-fura-part="article-title"]');
+    if (title?.querySelector('button')) {
+      apiCopy(title.querySelector('button'), () => path);
+    } else if (title && title.childElementCount === 0 && title.textContent === method + ' ' + path) {
       const verb = document.createElement('span');
       verb.className = 'fura-verb';
       verb.dataset.method = method;
       verb.textContent = method;
-      title.replaceChildren(verb, ' ' + path);
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'Copy path';
+      apiCopy(copy, () => path);
+      title.replaceChildren(verb, ' ' + path, copy);
     }
-    // Keep the request editor above long parameter tables without hiding
-    // them from Markdown readers or moving their fragment targets.
-    const source = panel.closest('article')?.querySelector('.fura-api-reference__source');
-    const parameters = source?.querySelector(':scope > h2#query-parameters');
-    const summary = panel.closest('.fura-api-reference__summary');
-    if (parameters && summary && parameters.nextElementSibling?.matches('table')) {
-      summary.after(parameters, parameters.nextElementSibling);
+    if (article) operationList(article.closest('.chirp-theme-docs-layout'));
+    // Keep original fragment targets and descriptions in reach while
+    // bringing the editor ahead of potentially long parameter tables.
+    const parameters = article?.querySelector('h2#query-parameters');
+    const queryInfo = new Map();
+    if (parameters?.nextElementSibling?.matches('table')) {
+      const table = parameters.nextElementSibling;
+      for (const row of table.querySelectorAll('tbody tr')) {
+        const [name, type, info] = row.cells;
+        if (!info) continue;
+        const key = name.textContent.trim();
+        queryInfo.set(key.replace(/ · required$/, ''), {
+          required: key.endsWith(' · required'), type: type.textContent.trim(), text: info.textContent.trim(),
+        });
+      }
+      if (!parameters.closest('details')) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'Query parameter reference';
+        details.append(summary, parameters, table);
+        details.open = location.hash === '#query-parameters';
+        panel.closest('.fura-api-reference__summary').after(details);
+      }
     }
+    const snippet = find('[data-snippet]');
+    const rail = find('.fura-request__rail');
+    let language = find('[data-lang][aria-pressed="true"]')?.dataset.lang || 'curl';
+    rail.hidden = false;
+    find('.fura-request__bar').hidden = false;
+    snippet.hidden = false;
+    apiCopy(find('[data-api-copy="snippet"]'), () => snippet.textContent);
+    const languages = panel.querySelectorAll('[data-lang]');
+    for (const button of languages) {
+      button.addEventListener('click', () => {
+        language = button.dataset.lang;
+        for (const option of languages) option.setAttribute('aria-pressed', String(button === option));
+        update();
+      });
+    }
+    const baseNote = find('[data-base-note]');
     const preview = find('[data-preview]');
     const hint = find('[data-hint]');
     const status = find('[data-status]');
@@ -430,6 +573,8 @@
     const body = find('[data-body] textarea');
     const paths = new Map();
     const queries = new Map();
+    const localQueries = new Map();
+    const localFields = find('[data-local-fields]');
     let mode = 'local';
     let liveBase = '';
     let demoBase = '';
@@ -441,7 +586,7 @@
       status.classList.toggle('is-error', error);
     }
 
-    function addField(fields, key, required = false) {
+    function addField(fields, key, required = false, parent = inputs) {
       if (fields.has(key)) return;
       const label = document.createElement('label');
       const input = document.createElement('input');
@@ -453,7 +598,8 @@
         input.required = true;
         input.placeholder = '{' + key + '}';
       } else {
-        label.dataset.queryField = key;
+        if (fields === queries) label.dataset.queryField = key;
+        else label.dataset.localField = key;
         input.required = required;
         input.placeholder = required ? 'Required query parameter' : 'Optional query parameter';
         if (required) {
@@ -462,11 +608,20 @@
           marker.textContent = ' · Required';
           label.append(marker);
         }
-        label.hidden = true;
+        label.hidden = fields === queries;
+      }
+      if (fields !== paths && queryInfo.has(key)) {
+        const info = queryInfo.get(key);
+        const description = document.createElement('small');
+        description.className = 'fura-request__description';
+        description.textContent = [info.type, info.text].filter(value => value && value !== '—').join(' · ');
+        input.setAttribute('aria-label', key);
+        input.setAttribute('aria-description', description.textContent);
+        label.append(description);
       }
       label.append(input);
       fields.set(key, input);
-      inputs.append(label);
+      parent.append(label);
     }
 
     function values(fields) {
@@ -480,20 +635,41 @@
         const value = paths.get(key).value;
         return value ? encodeURIComponent(value.toWellFormed()) : token;
       });
-      const query = mode === 'live' || mode === 'demo' ? new URLSearchParams(values(queries)).toString() : '';
+      const fields = mode === 'local' ? localQueries : queries;
+      const query = mode === 'sandbox' ? '' : new URLSearchParams(values(fields)).toString();
       return base.replace(/\/+$/, '') + target + (query ? '?' + query : '');
     }
 
     function update() {
       const json = body.value.trim();
-      preview.textContent = method + ' ' + destination() + (json ? '\n\n' + json : '');
+      const target = destination();
+      const example = requestExample(language, method, target, json);
+      baseNote.hidden = !target.startsWith('/') || language === 'js';
+      paintExample(snippet, example);
+      preview.textContent = method + ' ' + target + (json ? '\n\n' + json : '');
     }
 
     inputs.replaceChildren();
     for (const [, key] of path.matchAll(/\{([^{}]+)\}/g)) addField(paths, key);
+    // Documentation fields and gateway-approved fields have separate values.
+    // No local edits or sample defaults can become inputs to another mode.
+    const more = document.createElement('details');
+    const heading = document.createElement('summary');
+    heading.textContent = 'Other query parameters';
+    more.append(heading);
+    localFields.querySelectorAll('label, details').forEach(field => field.remove());
+    for (const item of localFields.querySelectorAll('[data-local-key]')) {
+      const key = item.dataset.localKey;
+      const required = queryInfo.get(key)?.required || false;
+      const parent = required || !localQueries.size ? localFields : more;
+      addField(localQueries, key, required, parent);
+    }
+    if (more.childElementCount > 1) localFields.append(more);
+    localFields.hidden = !localQueries.size;
     body.parentElement.hidden = !['POST', 'PATCH', 'PUT'].includes(method);
     if (server) server.parentElement.hidden = !server.options.length;
     panel.addEventListener('input', update);
+    panel.addEventListener('change', update);
     update();
     const modes = find('[role="radiogroup"]');
     if (!playgroundUrl || !modes) return;
@@ -513,17 +689,70 @@
     const storageKey = 'fura-sandbox:' + playgroundUrl + ':' + namespace;
     let ttl = 0;
 
+    let revision = 0;
+    let selectedId = '';
+    let summaryJSON = '';
+    let fullJSON = '';
+    const selection = find('[data-selection]');
+    const toggle = find('[data-full]');
+    apiCopy(find('[data-api-copy="response"]'), () => response.textContent);
+    apiCopy(find('[data-api-copy="id"]'), () => selectedId);
+    let expanded = false;
+    function displayResponse(full) {
+      expanded = full;
+      paintExample(response, full ? fullJSON : summaryJSON || fullJSON);
+      toggle.textContent = full ? 'Summary' : 'Full JSON';
+      selection.querySelector('span').textContent = full ? 'Complete response · first match' : 'First match · selected fields';
+      response.scrollTop = 0;
+    }
+    toggle.addEventListener('click', () => displayResponse(!expanded));
+
     function clearResponse() {
+      revision++;
       result.hidden = true;
       response.textContent = '';
       responseStatus.textContent = '';
+      selectedId = summaryJSON = fullJSON = '';
+      notice('');
     }
+
+    function showResponse(data) {
+      fullJSON = JSON.stringify(data.body, null, 2);
+      const first = data.body?.results?.[0];
+      if (typeof first?.node_id === 'string' && first.node_id) {
+        selectedId = first.node_id;
+        const {query, count} = data.body;
+        const {title, node_id} = first;
+        summaryJSON = JSON.stringify({query, count, results: [{title, node_id}]}, null, 2);
+      }
+      toggle.hidden = selection.hidden = !selectedId;
+      responseStatus.textContent = 'Response · HTTP ' + data.status;
+      displayResponse(false);
+      result.hidden = false;
+      notice('Response received · HTTP ' + data.status, data.status >= 400);
+      // Disabling the send button can move focus back to the document body.
+      // Reveal the response only if the reader is still at this editor.
+      const button = execute.getBoundingClientRect();
+      if (button.bottom > 0 && button.top < innerHeight &&
+          (document.activeElement === document.body || panel.contains(document.activeElement))) {
+        result.scrollIntoView({block: 'nearest'});
+      }
+    }
+
+    // Keep edits possible during execution. A response belongs only to the
+    // revision that sent it, even when a user changes a value and changes it back.
+    panel.addEventListener('input', clearResponse);
+    server?.addEventListener('change', clearResponse);
+    inputs.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing && mode === 'demo') run('execute');
+    });
 
     function showMode() {
       const inSandbox = mode === 'sandbox';
       const isLive = mode === 'live';
       const isDemo = mode === 'demo';
       const active = inSandbox && !!sessionStorage.getItem(storageKey);
+      localFields.hidden = mode !== 'local' || !localQueries.size;
       if (server) server.parentElement.hidden = mode !== 'local' || !server.options.length;
       for (const field of queries.values()) field.parentElement.hidden = !isLive && !isDemo;
       token.parentElement.hidden = !isLive;
@@ -545,11 +774,11 @@
       update();
     }
 
-    function setBusy(state) {
+    function setBusy(state, lockFields = false) {
       busy = state;
       panel.setAttribute('aria-busy', String(state));
       panel.querySelectorAll('input, select, textarea, button[data-action]').forEach(control => {
-        control.disabled = state;
+        control.disabled = state && (lockFields || control.matches('button[data-action]'));
       });
     }
 
@@ -625,6 +854,7 @@
     async function run(action) {
       if (busy || mode === 'local') return;
       clearResponse();
+      const sentRevision = revision;
       try {
         const payload = action === 'execute' ? request() :
           action === 'reset' ? {session: sessionStorage.getItem(storageKey)} : {};
@@ -632,18 +862,15 @@
           notice('Cancelled. No request was sent.');
           return;
         }
-        setBusy(true);
+        setBusy(true, action !== 'execute');
         notice(action === 'execute' ? 'Sending request…' : 'Preparing sandbox…');
         const data = await post(action, payload);
-        if (!panel.isConnected) return;
+        if (!panel.isConnected || revision !== sentRevision) return;
         if (action === 'execute') {
           if (!Number.isInteger(data.status) || !Object.hasOwn(data, 'body')) {
             throw new Error('The playground returned an incomplete response.');
           }
-          responseStatus.textContent = 'Response · HTTP ' + data.status;
-          response.textContent = JSON.stringify(data.body, null, 2);
-          result.hidden = false;
-          notice('Response received · HTTP ' + data.status, data.status >= 400);
+          showResponse(data);
         } else {
           if (typeof data.session !== 'string' || !data.session) throw new Error('Sandbox unavailable.');
           sessionStorage.setItem(storageKey, data.session);
@@ -651,6 +878,7 @@
           notice(action === 'create' ? 'Sandbox ready.' : 'Sandbox reset to sample data.');
         }
       } catch (error) {
+        if (!panel.isConnected || revision !== sentRevision) return;
         notice(error instanceof TypeError || error.name === 'TimeoutError' ? unavailable : error.message, true);
       } finally {
         setBusy(false);
@@ -692,7 +920,11 @@
       }
       if (demo && method === 'GET' && data.demo && data.demo_base_url) {
         demoBase = data.demo_base_url;
-        queryDefaults = data.query_defaults || {};
+        queryDefaults = {...data.query_defaults};
+        for (const entry of panel.querySelectorAll('[data-demo-key]')) {
+          const {demoKey, demoValue} = entry.dataset;
+          if (data.query?.includes(demoKey)) queryDefaults[demoKey] = demoValue;
+        }
         demo.parentElement.hidden = false;
       }
       if (data.live && data.live_base_url) {
@@ -708,12 +940,15 @@
   }
 
   window.addEventListener('pagehide', () => {
-    document.querySelectorAll('.fura-request [data-token] input').forEach(input => { input.value = ''; });
+    document.querySelectorAll('.fura-request [data-token] input').forEach(input => {
+      input.value = '';
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+    });
   });
 
   register('request-preview', {
     enhance: function (root) {
-      root.querySelectorAll('.fura-api-reference__summary > .fura-request[data-path]').forEach(requestPreview);
+      root.querySelectorAll('.fura-request[data-path]').forEach(requestPreview);
     },
   });
 
@@ -1207,9 +1442,8 @@
     var run = function () {
       refresh(document.getElementById('page-root') || document);
     };
-    if (window.FuraDocsUtils && window.FuraDocsUtils.ready) {
-      window.FuraDocsUtils.ready(run);
-    } else if (document.readyState === 'loading') {
+    // Wait for all deferred reference modules before the first reader refresh.
+    if (document.readyState !== "complete") {
       document.addEventListener('DOMContentLoaded', run, { once: true });
     } else {
       run();

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -10,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
+from urllib.parse import quote
 
 import yaml
 
@@ -194,6 +196,63 @@ def _render_markdown(md: str) -> tuple[str, ContentIR, str]:
     return body, with_rendered_headings(content_ir, renderer.get_headings()), text
 
 
+def _python_fields(element: DocElement) -> Iterator[str]:
+    """Project declared fields and arguments without evaluating expressions."""
+    is_class = element.element_type == "class"
+    annotations = element.metadata.get("annotations", {})
+    rows = []
+
+    def cell(text: str) -> str:
+        # Defaults can contain Markdown, raw HTML, pipes, and arbitrary literal strings.
+        return re.sub(r"[&<>|\\`*\[\]~_]", lambda m: f"&#{ord(m[0])};", text)
+
+    for name, value in element.metadata.get("defaults", {}).items():
+        if element.element_type == "method" and name in {"cls", "self"}:
+            continue
+        annotation = annotations.get(name.lstrip("*")) or "—"
+        if value is not None:
+            default = cell(value)
+        elif name.startswith("*"):
+            default = "variadic"
+        elif is_class and (
+            not element.metadata.get("dataclass")
+            or annotation.startswith(("ClassVar[", "typing.ClassVar["))
+        ):
+            default = "—"
+        else:
+            default = "required"
+        rows.append(f"| `{name}` | {cell(annotation)} | {default} |")
+    if rows:
+        label = "Field" if is_class else "Parameter"
+        yield f"| {label} | Type | Default |"
+        yield "| --- | --- | --- |"
+        yield from rows
+        yield ""
+    if not is_class and (returns := annotations.get("return")):
+        yield f"**Returns** {cell(returns)}"
+        yield ""
+
+
+def _python_data(payload: object) -> str:
+    """Inert reader data travels with frozen HTML, outside article text and search."""
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return f'<div hidden data-python="{html.escape(encoded)}"></div>\n'
+
+
+def _members(module: DocElement) -> Iterator[DocElement]:
+    for child in module.children:
+        yield child
+        yield from _members(child)
+
+
+def _source_link(module: DocElement, config: dict[str, Any]) -> str:
+    repo = str(config.get("github_repo") or "")
+    if not module.source_file or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        return ""
+    ref = quote(str(config.get("github_branch") or "HEAD"))
+    return f"https://github.com/{repo}/blob/{ref}/{quote(module.source_file.as_posix())}"
+
+
 def _element_to_markdown(element: Any, *, depth: int = 0) -> str:
     """Render a ``DocElement`` subtree as markdown."""
     lines: list[str] = []
@@ -210,6 +269,9 @@ def _element_to_markdown(element: Any, *, depth: int = 0) -> str:
         if signature:
             lines.append(_python_block(signature))
             lines.append("")
+
+    if element.element_type in {"class", "function", "method"}:
+        lines.extend(_python_fields(element))
 
     for child in element.children or ():
         if child.element_type in {"class", "function", "method", "attribute"}:
@@ -257,6 +319,15 @@ def _module_doc_node(
     body_md = _element_to_markdown(element)
     body_html, content_ir, body_text = _render_markdown(body_md)
     body_html = _legacy_fragments(element, body_html)
+    body_html += _python_data(
+        {
+            "source": _source_link(element, config),
+            "members": [
+                (member.qualified_name, member.element_type, member.line_number)
+                for member in _members(element)
+            ],
+        }
+    )
     description = (element.description or "").split("\n", 1)[0].strip()
     if _PROMPT.match(description) or _FENCE.fullmatch(description):
         description = ""
@@ -438,7 +509,34 @@ def _python_nodes(
     output_prefix = str(python_cfg.get("output_prefix") or "api").strip("/")
     display_name = str(config.get("python", {}).get("display_name") or "API Reference")
     source_label, modules = python_modules(python_cfg, repo_root=repo_root)
-    nodes: list[DocNode] = []
+
+    def module_node(args: tuple[int, DocElement]) -> DocNode:
+        index, element = args
+        return _module_doc_node(
+            element,
+            output_prefix=output_prefix,
+            display_name=display_name,
+            weight=100 + index,
+            config=config,
+        )
+
+    if workers > 1 and len(modules) > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            nodes = list(pool.map(module_node, enumerate(modules)))
+    else:
+        nodes = list(map(module_node, enumerate(modules)))
+
+    # Use the renderer's anchors, including duplicate suffixes, and the directory's
+    # own links so mounted and base-path exports need no separate symbol feed.
+    directory = {}
+    for module, node in zip(modules, nodes, strict=True):
+        members = {member.qualified_name: member.element_type for member in _members(module)}
+        directory[module.qualified_name] = [
+            (item.text.removeprefix(module.qualified_name + "."), members[item.text], item.anchor)
+            for item in node.toc
+            if item.text in members
+        ]
+
     index_slug = output_prefix
     index_url = f"/{index_slug}/"
     index_md = "\n".join(
@@ -456,7 +554,8 @@ def _python_nodes(
         ]
     )
     index_html, index_ir, index_text = _render_markdown(index_md)
-    nodes.append(
+    nodes.insert(
+        0,
         DocNode(
             url=index_url,
             slug=index_slug,
@@ -467,7 +566,7 @@ def _python_nodes(
             section=output_prefix,
             tags=frozenset({"autodoc", "api"}),
             body_md=index_md,
-            body_html=index_html,
+            body_html=index_html + _python_data(directory),
             body_text=index_text,
             toc=content_ir_to_toc(index_ir),
             source_path="autodoc:python:index",
@@ -478,35 +577,9 @@ def _python_nodes(
                 "source_ref": config.get("github_branch"),
             },
             content_ir=index_ir,
-        )
+        ),
     )
 
-    if workers > 1 and len(modules) > 1:
-
-        def module_node(args: tuple[int, Any]) -> DocNode:
-            index, element = args
-            return _module_doc_node(
-                element,
-                output_prefix=output_prefix,
-                display_name=display_name,
-                weight=100 + index,
-                config=config,
-            )
-
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            module_nodes = list(pool.map(module_node, enumerate(modules)))
-        nodes.extend(module_nodes)
-    else:
-        for index, element in enumerate(modules):
-            nodes.append(
-                _module_doc_node(
-                    element,
-                    output_prefix=output_prefix,
-                    display_name=display_name,
-                    weight=100 + index,
-                    config=config,
-                )
-            )
     return nodes
 
 
@@ -530,7 +603,7 @@ def _openapi_nodes(
         spec = _load_openapi_spec(spec_path)
         if not spec:
             continue
-        info = spec.get("info") if isinstance(spec.get("info"), dict) else {}
+        info = _openapi_mapping(spec.get("info"))
         spec_title = str(
             info.get("title")
             or (raw.get("title") if isinstance(raw, dict) else "")
@@ -551,9 +624,7 @@ def _openapi_nodes(
                 spec_prefix=spec_prefix,
                 display_name=display_name,
                 config=config,
-                try_it_config=openapi_cfg.get("try_it")
-                if isinstance(openapi_cfg.get("try_it"), dict)
-                else {},
+                try_it_config=_openapi_mapping(openapi_cfg.get("try_it")),
             )
         )
 
@@ -619,6 +690,53 @@ def _load_openapi_spec(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _openapi_mapping(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[dict[str, str]]:
+    """Summarize the first documented success payload, following local schema refs only."""
+
+    components = _openapi_mapping(spec.get("components"))
+
+    def resolve(value: Any, kind: str = "schemas") -> dict[str, Any]:
+        record = _openapi_mapping(value)
+        ref = str(record.get("$ref", ""))
+        prefix = f"#/components/{kind}/"
+        if ref.startswith(prefix):
+            return _openapi_mapping(
+                _openapi_mapping(components.get(kind)).get(ref.removeprefix(prefix))
+            )
+        return record
+
+    responses = _openapi_mapping(operation.get("responses"))
+    for code in sorted(responses, key=str):
+        if not str(code).startswith("2"):
+            continue
+        content = _openapi_mapping(resolve(responses[code], "responses").get("content"))
+        schema = resolve(_openapi_mapping(content.get("application/json")).get("schema"))
+        choices = schema.get("oneOf") or schema.get("anyOf")
+        variants = choices if isinstance(choices, list) else [schema]
+        fields = []
+        for variant in variants:
+            shape = resolve(variant)
+            for name, raw in _openapi_mapping(shape.get("properties")).items():
+                prop = resolve(raw)
+                fields.append(
+                    {
+                        "name": str(name),
+                        "description": str(prop.get("description") or ""),
+                        "type": str(prop.get("type") or "any"),
+                        "variant": str(_openapi_mapping(variant).get("$ref", "")).rsplit("/", 1)[-1]
+                        if len(variants) > 1
+                        else "",
+                    }
+                )
+        if fields:
+            return fields
+    return []
+
+
 def _openapi_operation_nodes(
     spec: dict[str, Any],
     *,
@@ -629,14 +747,13 @@ def _openapi_operation_nodes(
     try_it_config: dict[str, Any],
 ) -> list[DocNode]:
     nodes: list[DocNode] = []
-    paths = spec.get("paths") if isinstance(spec.get("paths"), dict) else {}
+    paths = _openapi_mapping(spec.get("paths"))
     server_records = _openapi_server_records(spec)
     servers = [record["label"] for record in server_records]
     global_security = _openapi_auth(spec.get("security"))
-    for path, item in sorted(paths.items()):
-        if not isinstance(item, dict):
-            continue
-        for method, operation in sorted(item.items()):
+    for path, raw_item in sorted(paths.items()):
+        item = _openapi_mapping(raw_item)
+        for method, raw_operation in sorted(item.items()):
             method_l = str(method).lower()
             if method_l not in {
                 "get",
@@ -649,8 +766,9 @@ def _openapi_operation_nodes(
                 "trace",
             }:
                 continue
-            if not isinstance(operation, dict):
+            if not isinstance(raw_operation, dict):
                 continue
+            operation = _openapi_mapping(raw_operation)
             operation_id = str(
                 operation.get("operationId") or _operation_id_from_path(method_l, str(path))
             )
@@ -674,6 +792,8 @@ def _openapi_operation_nodes(
                 "schemas": schemas,
                 "request_bodies": request_bodies,
                 "responses": responses,
+                "response_fields": _response_fields(spec, operation),
+                "query_names": list(_query_parameters(item, operation)),
                 "examples": examples,
                 "auth": auth,
                 "environments": servers,
@@ -856,7 +976,7 @@ def _openapi_try_it_contract(
     exposing token values or enabling direct browser calls by default.
     """
     token_refs = _try_it_token_refs(try_it_config)
-    live_cfg = try_it_config.get("live") if isinstance(try_it_config.get("live"), dict) else {}
+    live_cfg = _openapi_mapping(try_it_config.get("live"))
     proxy_path = str(live_cfg.get("proxy_path") or try_it_config.get("proxy_path") or "").strip()
     live_enabled = bool(live_cfg.get("enabled") or try_it_config.get("live_enabled")) and bool(
         proxy_path
@@ -935,7 +1055,9 @@ def _openapi_external_docs(value: Any) -> list[dict[str, str]]:
     return [{"url": url, "description": description}]
 
 
-def _query_parameter_rows(path_item: dict[str, Any], operation: dict[str, Any]) -> list[str]:
+def _query_parameters(
+    path_item: dict[str, Any], operation: dict[str, Any]
+) -> dict[str, dict[str, Any]]:
     """An operation may override a path-level parameter of the same name."""
     params: dict[str, dict[str, Any]] = {}
     for scope in (path_item, operation):
@@ -948,6 +1070,11 @@ def _query_parameter_rows(path_item: dict[str, Any], operation: dict[str, Any]) 
             name = entry.get("name")
             if isinstance(name, str) and name.strip():
                 params[name] = entry
+    return params
+
+
+def _query_parameter_rows(path_item: dict[str, Any], operation: dict[str, Any]) -> list[str]:
+    params = _query_parameters(path_item, operation)
 
     def cell(value: object) -> str:
         # Keep table cells on one line and render user-supplied prose as text.

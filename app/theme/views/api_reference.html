@@ -8,10 +8,25 @@
 {% block catalog_hero_metadata %}
 {% let operation = node.meta.api_operation ?? none %}
 {% if operation %}
-{% if operation.tags %}
-{% for tag in operation.tags %}
-<span>{{ tag }}</span>
-{% end %}
+{% if (api_operations | default([])) | length > 1 %}
+<details class="fura-api-links">
+  <summary>HTTP operations</summary>
+  <nav aria-label="HTTP operations">
+    <input type="search" placeholder="Find an operation" aria-label="Find an operation" autocomplete="off" hidden>
+    <ul>
+      {% for endpoint in api_operations %}
+      {% let api = endpoint.meta.api_operation %}
+      <li data-operation="{{ api.operation_id }}"{% if api.tags %} data-group="{{ api.tags[0] }}"{% end %}>
+        <a href="{{ endpoint.url }}"{{ route_link_attrs(endpoint.url) | html_attrs }}{% if endpoint.node_id == node.node_id %} aria-current="page"{% end %}>
+          <span class="fura-verb" data-method="{{ api.method }}">{{ api.method }}</span>
+          <span>{{ api.summary ?? api.operation_id }}<code>{{ api.path }}</code></span>
+        </a>
+      </li>
+      {% end %}
+    </ul>
+    <small role="status"></small>
+  </nav>
+</details>
 {% end %}
 {% elif child_page_count > 0 %}
 <span>{{ child_page_count }} operation{{ '' if child_page_count == 1 else 's' }}</span>
@@ -29,55 +44,31 @@
     </div>
     <section class="fura-api-reference__summary" aria-labelledby="api-operation-summary">
       <h2 id="api-operation-summary">Request</h2>
-      <div id="api-runtime" class="fura-request"
-           data-method="{{ operation.method }}" data-path="{{ operation.path }}"
-           data-operation-id="{{ operation.operation_id }}" data-node-id="{{ node.node_id }}"
-           data-playground-url="{{ playground_url ?? '' }}">
-        {% if playground_url ?? '' %}
-        <div class="fura-request__modes" role="radiogroup" aria-label="Request mode" hidden>
-          <label><input type="radio" name="api-mode" value="local" checked autocomplete="off">Local preview</label>
-          <label hidden><input type="radio" name="api-mode" value="demo" autocomplete="off">Try API</label>
-          <label hidden><input type="radio" name="api-mode" value="sandbox" autocomplete="off">Sandbox</label>
-          <label hidden><input type="radio" name="api-mode" value="live" autocomplete="off">Live</label>
+      {% let request_node = node %}
+      {% let embed_id = none %}
+      {% let embed_query = none %}
+      {% include "partials/api_request.html" %}
+    </section>
+
+    {% if operation.response_fields ?? [] %}
+    <section class="fura-response-fields" aria-labelledby="api-response-fields">
+      <h2 id="api-response-fields">Response fields</h2>
+      <dl>
+        {% for field in operation.response_fields %}
+        <div>
+          <dt><code>{{ field.name }}</code> <small>{{ field.type }}{% if field.variant %} · {{ field.variant }}{% end %}</small></dt>
+          {% if field.description %}<dd>{{ field.description }}</dd>{% end %}
         </div>
         {% end %}
-        <small data-hint>Local preview only. No request is sent.</small>
-        {% if try_it and try_it.base_urls %}
-        <label data-server hidden>Server
-          <select>
-            {% for base in try_it.base_urls %}
-            {% if base.url %}<option value="{{ base.url }}">{{ base.label }}</option>{% end %}
-            {% end %}
-          </select>
-        </label>
+      </dl>
+    </section>
+    {% end %}
+    <details class="fura-api-reference__metadata" id="api-contract">
+      <summary>Operation details</summary>
+      <dl class="fura-contract">
+        {% if operation.tags %}
+        <div><dt>Tags</dt><dd>{% for tag in operation.tags %}<code>{{ tag }}</code> {% end %}</dd></div>
         {% end %}
-        <div class="fura-request__fields" data-fields></div>
-        <div class="fura-request__compose">
-          <label data-body hidden>Request body · JSON
-            <textarea rows="5" spellcheck="false" autocomplete="off" placeholder="{}"></textarea>
-          </label>
-          <pre><code class="language-http" data-preview>{{ operation.method }} {{ operation.path }}</code></pre>
-        </div>
-        {% if playground_url ?? '' %}
-        <label data-token hidden>Playground access token
-          <input type="password" autocomplete="off" spellcheck="false" aria-describedby="api-token-note">
-          <small id="api-token-note">Use the token issued by the site operator. Never enter upstream API credentials.</small>
-        </label>
-        <div class="fura-request__actions">
-          <button type="button" data-action="create" hidden>Create sandbox</button>
-          <button type="button" data-action="execute" hidden>Run in sandbox</button>
-          <button type="button" data-action="reset" hidden>Reset sandbox</button>
-        </div>
-        {% end %}
-        <small role="status" aria-live="polite" data-status></small>
-        {% if playground_url ?? '' %}
-        <div class="fura-request__result" hidden>
-          <strong data-response-status></strong>
-          <pre><code class="language-json" data-response></code></pre>
-        </div>
-        {% end %}
-      </div>
-      <dl id="api-contract" class="fura-contract">
         <div><dt>Operation ID</dt><dd><code>{{ operation.operation_id }}</code></dd></div>
         {% if operation.auth %}
         <div><dt>Authentication</dt><dd>{% for item in operation.auth %}<code>{{ item }}</code> {% end %}</dd></div>
@@ -95,7 +86,7 @@
         <div><dt>Named examples</dt><dd>{% for item in operation.examples %}<code>{{ item }}</code> {% end %}</dd></div>
         {% end %}
       </dl>
-    </section>
+    </details>
 
     {% if try_it %}
     <details class="fura-api-reference__try-it" id="api-try-it">
