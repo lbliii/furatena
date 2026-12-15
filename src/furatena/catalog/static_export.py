@@ -48,6 +48,7 @@ from furatena.catalog.packaging import (
     prefix_markdown_links,
     prefix_root_paths,
     prune_stale_files,
+    require_public_tree,
     validate_packaging_lifecycle,
 )
 from furatena.catalog.seo_cards import SocialCard, can_share, page_card, render_images, tool_card
@@ -1355,6 +1356,9 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
         ),
     ):
         target = options.output_dir.resolve()
+        require_public_tree(target, descendants=True)
+        if options.frozen_dir is not None:
+            require_public_tree(options.frozen_dir)
         transaction = AtomicDirectoryTransaction(target, operation="export")
         staging = transaction.prepare()
         try:

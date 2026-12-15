@@ -43,6 +43,43 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
 
     app_root = _app_root(args)
     roots = ApplicationRoots.from_environment(app_root)
+    if args.audience == "reader":
+        from furatena.catalog.exceptions import ExportError
+        from furatena.catalog.reader_export import export_reader
+
+        if (
+            args.output
+            or args.incremental
+            or args.frozen
+            or args.release_feed
+            or args.allow_lifecycle_errors
+            or args.no_index_txt
+            or base_path
+            or roots.managed
+            or roots.output != app_root
+            or os.environ.get("FURA_FROZEN_DIR")
+        ):
+            raise ExportError(
+                "Reader export requires a local, root-mounted application and fresh, "
+                "isolated output at APP_ROOT/protected. Remove public export options."
+            )
+        count = export_reader(_docs_yaml(args), site_url=site_url, state=roots.state)
+        output = app_root / "protected"
+        _finish_result(
+            CommandResult(
+                command=command_name(args),
+                ok=True,
+                summary=f"Exported {count} reader pages to {output}. Authentication required.",
+                data={
+                    "output_dir": output,
+                    "page_count": count,
+                    "audience": "reader",
+                    "requires_authentication": True,
+                },
+            ),
+            json_output=_json_output(args),
+        )
+        return
     if roots.managed:
         roots.ensure_writable_roots()
     repo_root = _repo_for_app(app_root)
@@ -57,6 +94,10 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
             else roots.output / "frozen"
         )
     )
+    from furatena.catalog.packaging import require_public_tree
+
+    require_public_tree(frozen)
+    require_public_tree(output, descendants=True)
     expected_build = None
     # Only attest an actual rebuild of a local application with standard inputs.
     if (
@@ -219,6 +260,12 @@ def _export(args: argparse.Namespace, *, site_url: str, base_path: str) -> None:
 
 def configure(sub: Any) -> None:
     export = sub.add_parser("export", help="Link frozen catalog into static HTML")
+    export.add_argument(
+        "--audience",
+        choices=("public", "reader"),
+        default="public",
+        help="Build public HTML or a protected reader snapshot requiring authenticated hosting",
+    )
     export.add_argument(
         "output",
         nargs="?",
