@@ -1072,12 +1072,17 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
                 await expect(tool.locator("svg")).to_be_visible()
                 await expect(tool.locator("span")).to_be_hidden()
                 await expect(tool).to_have_css("color", muted)
+                panel = page.locator("[data-reader-guide]")
+                metrics = "el => [el.clientHeight, el.scrollHeight, el.scrollTop]"
+                before = await panel.evaluate(metrics)
                 await tool.hover()
-                assert await tool.evaluate("el => getComputedStyle(el, '::after').content") == (
-                    f'"{name}"'
-                )
+                hint = page.locator("[data-reader-tooltip]")
+                await expect(hint).to_have_text(name)
+                await expect(hint).to_be_in_viewport(ratio=1)
+                assert await panel.evaluate(metrics) == before
                 await expect(tool).to_have_css("color", accent)
                 await tool.click()
+                await expect(hint).to_have_count(0)
                 await page.mouse.move(0, 0)
                 await expect(tool).to_have_css("color", accent)
                 await page.keyboard.press("Escape")
