@@ -42,7 +42,9 @@ def _run_reader(args: argparse.Namespace) -> None:
         app = create_app(
             args.snapshot_root,
             origin=os.getenv("GUIDE_ORIGIN", ""),
-            reader_hash=os.getenv("READER_HASH", ""),
+            reader_hash=os.getenv("READER_HASH"),
+            accounts_json=os.getenv("READER_ACCOUNTS_JSON"),
+            accounts_file=args.accounts_file,
             agent_hash=os.getenv("AGENT_HASH", ""),
             trust_proxy=args.trust_proxy,
             session_seconds=args.session_seconds,
@@ -66,6 +68,11 @@ def configure(sub: Any) -> None:
     )
     reader.add_argument(
         "snapshot_root", type=Path, help="Directory containing reader-manifest.json"
+    )
+    reader.add_argument(
+        "--accounts-file",
+        type=Path,
+        help="Reload a private reader account directory at each request",
     )
     reader.add_argument("--host", default="127.0.0.1", help="Bind address for the local reader")
     reader.add_argument("--port", type=int, help="Listen port (default PORT or 8000)")
