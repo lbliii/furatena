@@ -213,13 +213,14 @@ def export_reader(docs_yaml: Path, *, site_url: str, state: Path) -> int:
             marker = target / READER_MANIFEST
             if marker.is_symlink() or not marker.is_file():
                 raise ExportError(
-                    "Refusing to replace an unmarked protected directory.", path=target
+                    "Refusing to replace a protected directory without a valid reader manifest.",
+                    path=target,
                 )
             try:
                 previous = json.loads(marker.read_text(encoding="utf-8"))
             except (OSError, ValueError) as error:
                 raise ExportError(
-                    "No valid reader manifest in protected directory.", path=target
+                    "The protected directory contains an invalid reader manifest.", path=target
                 ) from error
             if (
                 not isinstance(previous, dict)
@@ -228,7 +229,8 @@ def export_reader(docs_yaml: Path, *, site_url: str, state: Path) -> int:
                 or previous.get("requires_authentication") is not True
             ):
                 raise ExportError(
-                    "Refusing to replace an unmarked protected directory.", path=target
+                    "Refusing to replace a protected directory without a valid reader manifest.",
+                    path=target,
                 )
         try:
             transaction.staging.mkdir(mode=0o700)
