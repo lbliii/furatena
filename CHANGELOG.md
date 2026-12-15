@@ -27,11 +27,13 @@ command works with the published dependency in a standard installation.
 - CI workload comparisons now report individual job durations at the 50th and 95th percentiles alongside the total time per revision. ([#590](https://github.com/lbliii/furatena/issues/590))
 - Studio and MCP now load the shared catalog authoring operations without initializing the CLI command registry. The existing CLI authoring imports remain available. ([#630](https://github.com/lbliii/furatena/issues/630))
 - Layouts can use Furatena’s search and reading tools independently on different pages without installing the Docs layout or a skin. ([#803](https://github.com/lbliii/furatena/issues/803))
+- Furatena contributors can start each task in an isolated worktree from the latest GitHub main while preserving edits in the primary checkout. ([#807](https://github.com/lbliii/furatena/issues/807))
 
 ### Fixed
 
 - Documentation portals now lay out collection links in a responsive grid. Long breadcrumbs wrap, and dismissible notifications stay visible without moving the page. ([#673](https://github.com/lbliii/furatena/issues/673))
 - New sites use the Docs layout with Vanilla, the only bundled skin. Retired skin settings warn and resolve to Vanilla. The reader keeps its sidebar, search and controls across skin changes, and generated override packs inherit the active document view. Reader tooltips stay clear of the scrolling outline. Code copy buttons report success or failure without moving the code and keep keyboard focus for retry. Full-page navigation keeps Studio responsive when switching content profiles. Theme checks and previews work on a standard installation without developer test packages. Rechecking a theme ignores its generated preview and conformance reports while still detecting source edits. ([#804](https://github.com/lbliii/furatena/issues/804))
+- The Furatena homepage artwork now reaches both edges of the viewport, with the sample report centered below it. ([#807](https://github.com/lbliii/furatena/issues/807))
 
 
 ## [0.5.1] — 2026-12-14
