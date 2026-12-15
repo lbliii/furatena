@@ -399,6 +399,26 @@
   // on a restored panel, but never rebind a panel that survived a partial swap.
   const requestPanels = new WeakSet();
 
+  // A boosted guide link keeps the document alive. Transfer only public GET
+  // query fields, in memory, to the next matching editor. No URL or storage.
+  let pendingExplorer;
+  function cancelExplorer() {
+    clearTimeout(pendingExplorer?.timer);
+    pendingExplorer = undefined;
+  }
+  document.addEventListener('click', cancelExplorer, true);
+  window.addEventListener('pagehide', cancelExplorer);
+  window.addEventListener('popstate', cancelExplorer);
+
+  function takeExplorer(panel) {
+    const next = pendingExplorer;
+    if (!next || panel.id !== 'api-runtime') return;
+    cancelExplorer();
+    const {nodeId, operationId, method, path, playgroundUrl} = panel.dataset;
+    if (nodeId === next.nodeId && operationId === next.operationId && method === 'GET' &&
+        path === next.path && playgroundUrl === next.playgroundUrl) return next;
+  }
+
   // Format direct examples from public request fields. Never include a
   // gateway access token, sandbox session, or private proxy configuration.
   function requestExample(language, method, url, body) {
@@ -502,6 +522,91 @@
     });
   }
 
+  // Derive a read-only example from the documented shape. Never display a
+  // generated example as a gateway response or use it as a request payload.
+  function responseSchema(article, panel) {
+    const fields = article.querySelector('.fura-response-fields');
+    const example = panel.querySelector('[data-response-example]');
+    if (!fields || !example) return;
+    const groups = new Map();
+    const sample = row => {
+      if (row.dataset.sample) return JSON.parse(row.dataset.sample);
+      const props = Array.from(row.querySelectorAll(':scope > dd > details > dl > div'));
+      const nested = props.length ? Object.fromEntries(props.map(pair)) : {};
+      switch (row.dataset.type) {
+        case 'integer': case 'number': return 0;
+        case 'boolean': return false;
+        case 'array': return props.length ? [nested] : [];
+        case 'object': return nested;
+        case 'string': return 'string';
+        default: return null;
+      }
+    };
+    const pair = row => [row.querySelector('dt code').textContent, sample(row)];
+    for (const row of fields.querySelectorAll(':scope > dl > [data-variant]')) {
+      const label = row.dataset.variant;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(row);
+    }
+    if (!groups.size) return;
+    fields.querySelector('.fura-response-switch')?.remove();
+    const controls = document.createElement('div');
+    controls.className = 'fura-response-switch';
+    controls.setAttribute('role', 'group');
+    controls.setAttribute('aria-label', 'Response shape');
+    function select(label) {
+      const active = groups.get(label);
+      for (const [name, rows] of groups) {
+        for (const row of rows) row.classList.toggle('is-inactive', name !== label);
+      }
+      for (const button of controls.children) button.setAttribute('aria-pressed', String(button.value === label));
+      panel.querySelector('[data-example-status]').textContent = active[0].dataset.code;
+      paintExample(example, JSON.stringify(Object.fromEntries(active.map(pair)), null, 2));
+      example.scrollTop = 0;
+    }
+    if (groups.size > 1) {
+      for (const label of groups.keys()) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.value = label;
+        button.textContent = label.replace(/([a-z])([A-Z])/g, '$1 $2');
+        button.addEventListener('click', () => select(label));
+        controls.append(button);
+      }
+      fields.querySelector('dl').before(controls);
+    }
+    select(groups.keys().next().value);
+    apiCopy(panel.querySelector('[data-api-copy="schema"]'), () => example.textContent);
+    example.parentElement.hidden = false;
+    fields.classList.add('has-preview');
+  }
+
+  function setupRequestLayout(panel, article, rail) {
+    const editor = panel.querySelector('.fura-request__editor');
+    if (!article) {
+      const code = rail.querySelector('.fura-request__example');
+      if (!code.closest('details.fura-request-code')) {
+        const details = document.createElement('details');
+        details.className = 'fura-request-code';
+        const label = document.createElement('summary');
+        label.textContent = 'Show request code';
+        details.append(label, code);
+        rail.append(details);
+      }
+      return;
+    }
+    if (!panel.querySelector('.fura-request__primary')) {
+      const section = panel.closest('.fura-api-reference__summary');
+      const main = document.createElement('div');
+      main.className = 'fura-request__primary';
+      main.append(article.querySelector('.fura-api-reference__source'),
+        section.querySelector('#api-operation-summary'), editor);
+      while (section.nextElementSibling) main.append(section.nextElementSibling);
+      panel.prepend(main);
+    }
+    responseSchema(article, panel);
+  }
+
   function requestPreview(panel) {
     if (requestPanels.has(panel) || !panel.isConnected) return;
     requestPanels.add(panel);
@@ -552,6 +657,7 @@
     const snippet = find('[data-snippet]');
     const rail = find('.fura-request__rail');
     let language = find('[data-lang][aria-pressed="true"]')?.dataset.lang || 'curl';
+    setupRequestLayout(panel, article, rail);
     rail.hidden = false;
     find('.fura-request__bar').hidden = false;
     snippet.hidden = false;
@@ -651,18 +757,45 @@
 
     inputs.replaceChildren();
     for (const [, key] of path.matchAll(/\{([^{}]+)\}/g)) addField(paths, key);
-    // Documentation fields and gateway-approved fields have separate values.
-    // No local edits or sample defaults can become inputs to another mode.
+    // Keep local edits separate from the fields authorized by the gateway.
     const more = document.createElement('details');
     const heading = document.createElement('summary');
     heading.textContent = 'Other query parameters';
     more.append(heading);
-    localFields.querySelectorAll('label, details').forEach(field => field.remove());
+    localFields.querySelectorAll('label, details, .fura-query-presets').forEach(field => field.remove());
+    const presets = new Map();
+    function offerExamples(key, input) {
+      const values = presets.get(key);
+      if (!values || values.length < 2) return;
+      const group = document.createElement('div');
+      group.className = 'fura-query-presets';
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', 'Examples for ' + key);
+      for (const value of values) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = value;
+        button.addEventListener('click', () => {
+          input.value = value;
+          input.dispatchEvent(new Event('input', {bubbles: true}));
+          input.focus();
+        });
+        group.append(button);
+      }
+      input.parentElement.after(group);
+    }
+    const authored = new Map(Array.from(panel.querySelectorAll('[data-demo-key]'),
+      entry => [entry.dataset.demoKey, entry.dataset.demoValue]));
     for (const item of localFields.querySelectorAll('[data-local-key]')) {
       const key = item.dataset.localKey;
       const required = queryInfo.get(key)?.required || false;
       const parent = required || !localQueries.size ? localFields : more;
       addField(localQueries, key, required, parent);
+      const samples = Array.from(item.querySelectorAll('[data-local-example]'), entry => entry.dataset.localExample);
+      presets.set(key, samples);
+      const initial = authored.get(key) ?? (parent === localFields ? samples[0] : undefined);
+      if (initial !== undefined) localQueries.get(key).value = initial;
+      offerExamples(key, localQueries.get(key));
     }
     if (more.childElementCount > 1) localFields.append(more);
     localFields.hidden = !localQueries.size;
@@ -671,6 +804,40 @@
     panel.addEventListener('input', update);
     panel.addEventListener('change', update);
     update();
+    let handoff = takeExplorer(panel);
+    const explorer = panel.closest('.fura-api-embed')?.querySelector(':scope > a[href$="#api-runtime"]');
+    if (explorer && method === 'GET') {
+      explorer.addEventListener('click', event => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+            explorer.origin !== location.origin || explorer.target || event.defaultPrevented) return;
+        const fields = mode === 'demo' ? queries : mode === 'local' ? localQueries : new Map();
+        pendingExplorer = {
+          nodeId, operationId, path, playgroundUrl, mode,
+          query: new Map(Array.from(fields, ([key, field]) => [key, field.value])),
+          timer: setTimeout(cancelExplorer, 15000),
+        };
+      }, true);
+    }
+
+    function restoreEditor(fields) {
+      const {query} = handoff;
+      handoff = undefined;
+      let first;
+      for (const [key, field] of fields) {
+        if (!query.has(key)) continue;
+        field.value = query.get(key);
+        if (field.value && field.closest('details')) field.closest('details').open = true;
+        if (!first || (!first.value && field.value)) first = field;
+      }
+      update();
+      requestAnimationFrame(() => {
+        if (!panel.isConnected) return;
+        const target = first || panel.querySelector('input:not([type=hidden]), select, button') || panel;
+        target.focus({preventScroll: true});
+        target.scrollIntoView({block: 'center'});
+      });
+    }
+    if (handoff && handoff.mode !== 'demo') restoreEditor(localQueries);
     const modes = find('[role="radiogroup"]');
     if (!playgroundUrl || !modes) return;
     const local = modes.querySelector('[value="local"]');
@@ -697,12 +864,18 @@
     const toggle = find('[data-full]');
     apiCopy(find('[data-api-copy="response"]'), () => response.textContent);
     apiCopy(find('[data-api-copy="id"]'), () => selectedId);
+    const firstMatch = find('[data-first-match]');
     let expanded = false;
     function displayResponse(full) {
       expanded = full;
       paintExample(response, full ? fullJSON : summaryJSON || fullJSON);
       toggle.textContent = full ? 'Summary' : 'Full JSON';
       selection.querySelector('span').textContent = full ? 'Complete response · first match' : 'First match · selected fields';
+      if (firstMatch) {
+        firstMatch.hidden = full || !selectedId;
+        response.hidden = !firstMatch.hidden;
+        if (!full && selectedId) toggle.textContent = 'Full JSON';
+      }
       response.scrollTop = 0;
     }
     toggle.addEventListener('click', () => displayResponse(!expanded));
@@ -713,6 +886,10 @@
       response.textContent = '';
       responseStatus.textContent = '';
       selectedId = summaryJSON = fullJSON = '';
+      if (firstMatch) {
+        firstMatch.querySelector('strong').textContent = '';
+        firstMatch.querySelector('code').textContent = '';
+      }
       notice('');
     }
 
@@ -723,6 +900,10 @@
         selectedId = first.node_id;
         const {query, count} = data.body;
         const {title, node_id} = first;
+        if (firstMatch) {
+          firstMatch.querySelector('strong').textContent = title || 'First match';
+          firstMatch.querySelector('code').textContent = node_id;
+        }
         summaryJSON = JSON.stringify({query, count, results: [{title, node_id}]}, null, 2);
       }
       toggle.hidden = selection.hidden = !selectedId;
@@ -755,6 +936,7 @@
       localFields.hidden = mode !== 'local' || !localQueries.size;
       if (server) server.parentElement.hidden = mode !== 'local' || !server.options.length;
       for (const field of queries.values()) field.parentElement.hidden = !isLive && !isDemo;
+      for (const group of inputs.querySelectorAll('.fura-query-presets')) group.hidden = !isDemo;
       token.parentElement.hidden = !isLive;
       create.hidden = !inSandbox || active;
       reset.hidden = !active;
@@ -906,6 +1088,7 @@
     panel.querySelectorAll('button[data-action]').forEach(button => {
       button.addEventListener('click', () => run(button.dataset.action));
     });
+    const initialRevision = revision;
     post('describe').then(data => {
       if (!panel.isConnected) return;
       ttl = data.ttl_seconds;
@@ -932,11 +1115,29 @@
         live.parentElement.hidden = false;
       }
       const required = new Set(data.required_query || []);
-      for (const key of data.query || []) addField(queries, key, required.has(key));
+      for (const key of data.query || []) {
+        addField(queries, key, required.has(key));
+        if (demoBase) offerExamples(key, queries.get(key));
+      }
+      showMode();
       modes.hidden = !demoBase && !liveBase && sandbox.parentElement.hidden;
       if (modes.hidden) notice(unavailable);
+      // Wait for fresh authorization and intersect with the destination's
+      // approved keys. Do not override a reader who already edited this form.
+      if (handoff?.mode === 'demo' && revision === initialRevision && !panel.contains(document.activeElement)) {
+        if (demoBase) {
+          demo.checked = true;
+          demo.dispatchEvent(new Event('change', {bubbles: true}));
+          restoreEditor(queries);
+        } else {
+          panel.scrollIntoView({block: 'center'});
+        }
+      }
       update();
-    }).catch(() => notice(unavailable, true));
+    }).catch(() => {
+      notice(unavailable, true);
+      if (handoff && panel.isConnected && revision === initialRevision) panel.scrollIntoView({block: 'center'});
+    }).finally(() => { handoff = undefined; });
   }
 
   window.addEventListener('pagehide', () => {

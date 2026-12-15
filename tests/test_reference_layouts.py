@@ -67,9 +67,42 @@ paths:
     get:
       operationId: listBooks
       parameters:
-        - {in: query, name: q, schema: {type: string}}
+        - in: query
+          name: q
+          schema: {type: string, examples: [novels, mysteries]}
+          example: novels
+        - in: query
+          name: available
+          examples:
+            yes: {value: true}
+            no: {value: false}
+            unsupported: {value: {password: never_render}}
       responses:
-        '200': {description: Success}
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - title: Books
+                    properties:
+                      books:
+                        type: array
+                        items: {$ref: '#/components/schemas/Book'}
+                  - title: Summary
+                    properties:
+                      count: {type: integer}
+components:
+  schemas:
+    Book:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, description: Book name}
+        related: {$ref: '#/components/schemas/Book'}
+        private_field: {type: string, writeOnly: true}
+        extra: {$ref: 'https://example.org/external.json'}
+        malformed: null
 """)
     gateway = "https://gateway.example.org/_api/try-it"
     monkeypatch.setenv("FURA_PLAYGROUND_URL", gateway)
@@ -77,9 +110,15 @@ paths:
     run_command([*args, "--fresh"])
     public = site / "public"
     assert 'data-reference-layout="cli"' in (public / "docs/tools/commands/index.html").read_text()
-    assert (
-        'data-reference-layout="api"' in (public / "rest/library/listbooks/index.html").read_text()
-    )
+    operation = (public / "rest/library/listbooks/index.html").read_text()
+    assert 'data-reference-layout="api"' in operation
+    assert operation.count('data-local-example="novels"') == 1
+    assert 'data-local-example="mysteries"' in operation
+    assert 'data-local-example="true"' in operation and 'data-local-example="false"' in operation
+    assert "never_render" not in operation
+    assert 'data-variant="Books"' in operation and 'data-variant="Summary"' in operation
+    assert "4 nested fields" in operation and "Book name" in operation
+    assert "private_field" not in operation and "external.json" not in operation
     guide = public / "docs/tools/guide/index.html"
     html = guide.read_text()
     assert html.count('id="guide"') == 1

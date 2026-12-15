@@ -40,8 +40,8 @@ input = true
     {% let try_it = request_node.meta.api_try_it ?? none %}
     {% let embed_id = part.panel_id %}
     {% let embed_query = part.query %}
-    <details class="fura-api-embed">
-      <summary><span class="fura-verb" data-method="{{ operation.method }}">{{ operation.method }}</span><code>{{ operation.path }}</code><span>Try this request</span></summary>
+    <details class="fura-api-embed" open>
+      <summary><span class="fura-verb" data-method="{{ operation.method }}">{{ operation.method }}</span><code>{{ operation.path }}</code><span>Request example</span></summary>
       {% block host_api_request %}{% end %}
       {{ doc_link(request_node.url ~ "#api-runtime", "Open in the API explorer →") }}
     </details>

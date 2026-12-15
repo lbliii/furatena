@@ -176,6 +176,36 @@
       item.section = item.heading.closest('.fura-py-member') ||
         memberSection(item.heading, item.member, types, data.source, module);
     }
+    // Keep type links navigable. Copy only text, never anchors or controls.
+    const classes = new Map(entries.filter(item => item.member[1] === 'class')
+      .map(item => [item.heading.id, item]));
+    for (const item of entries) {
+      const body = item.section.querySelector('.fura-py-body');
+      const params = body.querySelector(':scope > .fura-py-fields');
+      if (!params || item.member[1] === 'class' || body.querySelector('.fura-py-inspect')) continue;
+      const seen = new Set();
+      let previous = params;
+      for (const anchor of params.querySelectorAll('a[href^="#"]')) {
+        const record = classes.get(anchor.hash.slice(1));
+        const table = record?.section.querySelector('.fura-py-fields');
+        if (!table || seen.has(record)) continue;
+        const preview = element('details', 'fura-py-inspect');
+        preview.open = !seen.size;
+        seen.add(record);
+        const rows = table.tBodies[0].rows;
+        const summary = element('summary', '', record.name + ' · ' + rows.length + ' fields');
+        const list = element('dl');
+        for (const row of Array.from(rows).slice(0, 6)) {
+          const [field, type, value] = Array.from(row.cells, cell => cell.textContent.trim());
+          const pair = element('div');
+          pair.append(element('dt', '', field), element('dd', '', [type, value].filter(Boolean).join(' · ')));
+          list.append(pair);
+        }
+        preview.append(summary, list, link(anchor.hash, 'View class →'));
+        previous.after(preview);
+        previous = preview;
+      }
+    }
     const rail = element('aside', 'fura-py-rail');
     const nav = element('nav', 'fura-jump');
     const results = element('div');
@@ -207,7 +237,7 @@
         if (item === selected) item.target.setAttribute('aria-current', 'location');
         else item.target.removeAttribute('aria-current');
       }
-      if (selected.heading === fragment) selected.section.scrollIntoView({ block: 'nearest' });
+      if (selected.heading === fragment) selected.section.scrollIntoView({ block: 'start' });
       else if (selected.section.contains(fragment)) fragment.scrollIntoView({ block: 'nearest' });
     };
   }

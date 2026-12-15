@@ -44,7 +44,7 @@
       border: 1px solid var(--cli-rule); border-radius: .45rem;
       font: 14px/1.4 var(--mono, monospace);
     }
-    input[type="checkbox"] {
+    input:is([type=checkbox], [type=radio]) {
       margin: 0; width: 1.35rem; height: 1.35rem; flex: none;
       cursor: pointer; accent-color: var(--cli-accent);
     }
@@ -75,7 +75,7 @@
     .fura-cli-status:not(:empty) { margin-top: .5rem; font-size: 12px; }
     .fura-cli-crumb { color: var(--cli-soft); font-size: 13px; font-weight: 600; }
     .fura-cli-title {
-      margin: .9rem 0 .5rem; font: 700 clamp(1.8rem, 4.3cqi, 2.5rem)/1.2 var(--mono, monospace);
+      margin: .9rem 0 .5rem; font: 750 clamp(1.8rem, 4.3cqi, 2.5rem)/1.15 var(--interface, system-ui);
       letter-spacing: -.055em; scroll-margin-top: 9rem;
       a { color: inherit; font: inherit; }
     }
@@ -105,6 +105,11 @@
     }
     .fura-cli-note { border-top: 1px solid #ffffff25; padding: .8rem 1rem; color: #d8e4de; }
     .fura-cli-heading { margin: 1.35rem 0 .8rem; font-size: 1.3rem; letter-spacing: -.03em; }
+    .fura-cli-modes {
+      min-width: 0; border: 0; padding: 0; margin: .75rem 0 0;
+      legend { font-weight: 600; padding: 0 0 .5rem; }
+      > label { cursor: pointer; }
+    }
     .fura-cli-option {
       padding: 1rem 0; border-top: 1px solid var(--cli-rule);
       display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -114,7 +119,7 @@
       code { background: none; color: inherit; padding: 0; font: 600 14px/1.5 var(--mono, monospace); }
       small { font-size: 12px; color: var(--cli-soft); margin-left: .75rem; }
       a { padding: .45rem; }
-      input:not([type=checkbox]), select { flex: 0 0 38%; max-width: 38%; }
+      input:not([type=checkbox], [type=radio]), select { flex: 0 0 38%; max-width: 38%; }
     }
     .fura-cli-help { display: block; margin-top: .25rem; color: var(--cli-soft); }
     .fura-cli-details {
@@ -133,15 +138,81 @@
       .fura-cli-label { display: none; }
       .fura-cli-results { max-height: 14rem; }
       .fura-cli-nav:not(:focus-within) :is(.fura-cli-results, .fura-cli-status) { display: none; }
-      input[type=search], input:not([type=checkbox]), select { font-size: 16px; }
+      input[type=search], input:not([type=checkbox], [type=radio]), select { font-size: 16px; }
       .fura-cli-presets button { font-size: 12px; padding-inline: .45rem; }
       .fura-cli-line { font-size: 14px; padding: 1.1rem; }
     }
   }
   @container (max-width: 29rem) {
-    #page-root #page-content .docs-content .fura-cli .fura-cli-option:not(:has(input[type=checkbox])) {
+    #page-root #page-content .docs-content .fura-cli .fura-cli-option:not(:has(input:is([type=checkbox], [type=radio]))) {
       flex-direction: column; align-items: stretch; gap: .5rem;
-      input:not([type=checkbox]), select { flex: auto; max-width: none; }
+      input:not([type=checkbox], [type=radio]), select { flex: auto; max-width: none; }
+    }
+  }
+}
+
+@media screen {
+  #page-root #page-content .docs-content .fura-cli {
+    margin-top: .25rem;
+    .fura-cli-settings, .fura-cli-tools, .fura-cli-editor { min-width: 0; }
+    .fura-cli-settings > a { display: block; padding: .5rem 0; }
+    .fura-cli-tools { position: sticky; top: 6rem; }
+    .fura-cli-line { max-height: 28dvh; overflow: auto; }
+    .fura-cli-address {
+      display: grid; gap: .55rem; border: 1px solid var(--cli-rule);
+      border-radius: .75rem; padding: 1rem; margin-top: 1rem; background: var(--cli-panel);
+      code { font: 600 1rem var(--mono, monospace); color: inherit; background: none; }
+    }
+    .fura-cli-address strong, .fura-cli-related strong {
+      color: var(--cli-soft); font-size: .73rem; text-transform: uppercase; letter-spacing: .08em;
+    }
+    .fura-cli-related a {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; padding: .8rem 0;
+      font-family: var(--mono, monospace); border-bottom: 1px solid var(--cli-rule);
+    }
+    .fura-cli-tools small { color: var(--cli-soft); font: .82rem/1.5 var(--interface, system-ui); }
+    .fura-cli-related small { text-align: end; }
+    .fura-cli-server {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem,100%),1fr)); gap: 1rem;
+      margin: .8rem 0 1rem;
+      .fura-cli-option { flex-direction: column; align-items: stretch; border: 0; padding: 0; gap: .6rem; }
+      .fura-cli-option input:not([type=checkbox], [type=radio]) { flex: auto; max-width: 100%; }
+    }
+    .fura-cli-modes {
+      border: 1px solid var(--cli-rule); border-radius: .75rem; margin: 1rem 0;
+      .fura-cli-option { padding: .7rem 1rem; justify-content: flex-start; }
+      .fura-cli-option:first-child { border-top: 0; border-radius: .75rem .75rem 0 0; }
+      .fura-cli-option small { display: none; }
+      .fura-cli-option input { order: -1; }
+      .fura-cli-option:has(:checked) {
+        background: var(--cli-active); box-shadow: inset 3px 0 var(--cli-accent);
+      }
+      .fura-cli-option:last-child { border-radius: 0 0 .75rem .75rem; }
+    }
+  }
+  @container (min-width: 64rem) {
+    #page-root #page-content .docs-content .fura-cli {
+      grid-template-columns: clamp(13rem, 19%, 15rem) minmax(0, 1fr);
+      gap: 3.2cqi;
+      .fura-cli-editor {
+        display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+        gap: 3.2cqi; align-items: start;
+      }
+      .fura-cli-tools { max-height: calc(100dvh - 7rem); overflow: auto; scrollbar-width: thin; }
+    }
+  }
+  @container (max-width: 63.999rem) {
+    #page-root #page-content .docs-content .fura-cli {
+      .fura-cli-editor { display: flex; flex-direction: column; }
+      .fura-cli-tools { display: contents; }
+      .fura-cli-terminal {
+        order: 1; position: sticky; bottom: .5rem; z-index: 2;
+        box-shadow: 0 6px 20px #092b2920; margin-top: 1rem;
+      }
+      .fura-cli-address, .fura-cli-related { display: none; }
+      .fura-cli-line { max-height: 14dvh; padding-block: .75rem; }
+      .fura-cli-option { scroll-margin-bottom: 14rem; }
+      .fura-cli-note { padding-block: .4rem; }
     }
   }
 }

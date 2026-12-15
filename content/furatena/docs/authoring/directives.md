@@ -136,8 +136,9 @@ the checker warns and the reader omits the empty list.
 
 Use a generated OpenAPI operation ID to add a collapsible request editor to a
 guide. A reader can preview a request, try it if the publisher permits it, or
-open the full API explorer. For example, this snippet pre-fills a public search
-example when the reader chooses **Try API**.
+open the full API explorer. The editor opens with the suggested query. Expand
+**Show request code** to copy a request. Opening the explorer in the same tab
+keeps edited GET parameters in local preview or **Try API** without sending them.
 
 ```markdown
 :::{api-playground} searchDocuments
@@ -155,9 +156,10 @@ searchDocuments?q=installation
 ````
 
 Choose one public operation in the same mount, edition and language. Omit the
-query for a blank example. Use URL-encoded values and only documented query
-names. Keep credentials out of both forms. The publisher controls the gateway
-and permitted operations. Opening an example never executes a request.
+query to use examples from the operation when available. Use URL-encoded
+values and only documented query names. Keep credentials out of both forms.
+The publisher controls the gateway and permitted operations. Opening an
+example never executes a request.
 
 ### Try a ranked search
 

@@ -215,17 +215,35 @@
     });
     bar.append(element('span', '', '›_  Shell preview'), feedback, copy);
     terminal.append(bar, line, note);
-    article.append(presets, terminal);
+    const tools = element('aside', 'tools');
+    tools.setAttribute('aria-label', 'Command preview');
+    tools.append(terminal);
+    const address = element('div', 'address');
+    if (command.name === 'fura serve') tools.append(address);
+    article.append(presets);
 
     const fields = command.options.map(optionRow);
     const byKey = new Map(fields.map(item => [item.key, item.field]));
+    // The serving mode is optional. --frozen is the legacy spelling of --preview.
+    const modes = new Set(['--author', '--preview', '--hybrid', '--frozen']);
+    const modeFields = command.name === 'fura serve' ? fields.filter(item => modes.has(item.key)) : [];
+    const defaultMode = element('input');
+    if (modeFields.length) {
+      defaultMode.type = 'radio';
+      defaultMode.name = command.id + '-mode';
+      defaultMode.autocomplete = 'off';
+      for (const { field } of modeFields) {
+        field.type = 'radio';
+        field.name = defaultMode.name;
+      }
+    }
     const children = commands.filter(item => item.name.startsWith(command.name + ' '));
     const main = ['output', '--base-path', '--fresh', '--incremental', '--json'];
     const details = element('details', 'details');
     details.append(element('summary', '', 'More options'));
     if (fields.length) {
       const heading = element('div', 'heading');
-      heading.append(element('strong', '', 'Options'), button('Reset example', () => reset(active)));
+      heading.append(element('strong', '', modeFields.length ? 'Serving mode' : 'Options'), button('Reset example', () => reset(active)));
       article.append(heading);
       if (presets.childElementCount) {
         for (const key of main) {
@@ -234,16 +252,52 @@
         }
         for (const item of fields) if (!main.includes(item.key)) details.append(item.row);
         if (details.childElementCount > 1) article.append(details);
+      } else if (modeFields.length) {
+        const group = element('fieldset', 'modes');
+        group.setAttribute('aria-label', 'Serving mode');
+        const label = element('label', 'option', 'Use configured mode');
+        label.append(defaultMode);
+        group.append(label, ...modeFields.map(mode => mode.row));
+        const server = element('div', 'server');
+        for (const item of fields) {
+          if (modeFields.includes(item)) continue;
+          if (item.key === '--host' || item.key === '--port') {
+            item.field.placeholder = item.help.match(/\(default ([^)]+)\)/)?.[1] || item.field.placeholder;
+            server.append(item.row);
+          } else if (item.key !== '--json') {
+            details.append(item.row);
+          }
+        }
+        article.append(group, element('strong', 'heading', 'Server'), server);
+        if (byKey.has('--json')) article.append(byKey.get('--json').closest('.fura-cli-option'));
+        if (details.childElementCount > 1) article.append(details);
       } else {
-        article.append(...fields.map(item => item.row));
+        for (const item of fields) article.append(item.row);
       }
     }
     const help = element('div', 'help-command', 'Terminal help ');
     help.append(element('code', '', command.name + ' --help'));
-    article.append(help);
+    tools.append(help);
+    const related = commands.filter(other => other !== command && other.group === command.group &&
+      other.name.split(' ').length === 2);
+    if (related.length && command.group !== 'Other commands') {
+      const links = element('nav', 'related');
+      links.setAttribute('aria-label', 'Related commands');
+      links.append(element('strong', '', 'Related commands'));
+      for (const other of related.slice(0, 3)) {
+        const anchor = link(other.id, other.name);
+        anchor.append(element('small', '', other.summary));
+        links.append(anchor);
+      }
+      tools.append(links);
+    }
     if (children.length && !fields.length) {
       for (const child of children) article.append(link(child.id, child.name));
     }
+
+    const settings = element('div', 'settings');
+    settings.append(...article.childNodes);
+    article.append(settings, tools);
 
     function update(selected) {
       for (const preset of presets.children) {
@@ -255,7 +309,7 @@
       const missing = [];
       for (const { key, field } of fields) {
         if (!field.validity.valid) missing.push(key);
-        if (field.type === 'checkbox') {
+        if (field.type === 'checkbox' || field.type === 'radio') {
           if (field.checked) parts.push(' ', element('b', '', key));
         } else if (field.value) {
           if (key.startsWith('-')) {
@@ -273,6 +327,14 @@
       if (children.length && !byKey.get('--version')?.checked) parts.push(' --help');
       line.replaceChildren(...parts);
       copy.disabled = !!missing.length;
+      if (command.name === 'fura serve') {
+        const host = byKey.get('--host')?.value || '127.0.0.1';
+        const port = byKey.get('--port')?.value || '8001';
+        const selectedMode = modeFields.find(item => item.field.checked);
+        address.replaceChildren(element('strong', '', 'Bind address'),
+          element('code', '', host + ':' + port),
+          element('small', '', selectedMode?.help || 'Use the configured serving mode.'));
+      }
       if (missing.length) {
         note.textContent = 'Complete ' + missing.join(', ') + ' to copy.';
       } else if (presets.childElementCount) {
@@ -288,9 +350,10 @@
       active = name;
       const values = examples[name] || {};
       for (const { key, field } of fields) {
-        if (field.type === 'checkbox') field.checked = !!values[key];
+        if (field.type === 'checkbox' || field.type === 'radio') field.checked = !!values[key];
         else field.value = values[key] || '';
       }
+      if (modeFields.length) defaultMode.checked = true;
       update(name);
     }
     article.addEventListener('input', () => update());

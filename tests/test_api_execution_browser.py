@@ -303,3 +303,112 @@ async def test_edited_request_drops_previous_results_and_late_replies(tmp_path: 
                 await expect(snippet).not_to_contain_text("q=")
         finally:
             await browser.close()
+
+
+@pytest.mark.asyncio
+async def test_guide_opens_matching_public_query_in_explorer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from playwright.async_api import Route
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+    from tests.test_kida_shell_browser import ORIGIN, REPO, _launch_chromium, _serve_docs
+
+    endpoint = ORIGIN + ROUTE
+    monkeypatch.setenv("FURA_PLAYGROUND_URL", endpoint)
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        workers=2,
+        autodoc_config=REPO / "config/autodoc.yaml",
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    actions = []
+
+    async def gateway(route: Route) -> None:
+        actions.append(route.request.post_data_json["action"])
+        if actions[-1] == "execute":
+            await route.fulfill(
+                json={
+                    "status": 200,
+                    "body": {"results": [{"title": "Install", "node_id": "guide/install"}]},
+                }
+            )
+            return
+        await route.fulfill(
+            json={
+                "demo": True,
+                "demo_base_url": "https://demo.example.org",
+                "query": ["q"],
+                "query_defaults": {"q": "installation"},
+                "live": True,
+                "live_base_url": "https://live.example.org",
+            }
+        )
+
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 844})
+            await page.route("**/*", _serve_docs(docs))
+            await page.route(endpoint, gateway)
+            await page.goto(ORIGIN + "/docs/authoring/directives/#try-a-ranked-search")
+            guide = page.locator(".fura-api-embed")
+            await expect(guide.locator(".fura-request")).to_be_visible()
+            await guide.get_by_role("radio", name="Try API").check()
+            await guide.locator("[data-action=execute]").click()
+            match = guide.locator("[data-first-match]")
+            await expect(match).to_be_visible()
+            await expect(match).to_contain_text("guide/install")
+            await guide.locator("[data-full]").click()
+            await expect(match).not_to_be_visible()
+            await expect(guide.locator("[data-response]")).to_contain_text('"node_id"')
+            await guide.get_by_role("button", name="navigation", exact=True).click()
+            await expect(guide.locator("[data-query-field=q] input")).to_have_value("navigation")
+            await guide.locator("[data-query-field=q] input").fill("navigation & links")
+            await expect(match).to_have_text("")
+            await expect(guide.locator("[data-response]")).not_to_be_visible()
+            await guide.get_by_role("link", name="Open in the API explorer").click()
+            await expect(page).to_have_url(ORIGIN + "/http/furatena/searchdocuments/#api-runtime")
+            panel = page.locator("#api-runtime")
+            query = panel.locator("[data-query-field=q] input")
+            await expect(query).to_have_value("navigation & links")
+            await expect(query).to_be_focused()
+            await expect(query).to_be_in_viewport()
+            await expect(panel.locator("[data-snippet]")).to_contain_text("q=navigation+%26+links")
+            await panel.locator('[value="live"]').check()
+            await expect(query).to_have_value("")
+            await page.reload()
+            await panel.get_by_role("radio", name="Try API").check()
+            await expect(query).to_have_value("installation")
+            await page.goto(ORIGIN + "/docs/authoring/directives/#try-a-ranked-search")
+            await expect(guide.locator(".fura-request")).to_be_visible()
+            await guide.locator("[data-local-field=q] input").fill("offline")
+            await guide.get_by_role("link", name="Open in the API explorer").click()
+            local = panel.locator("[data-local-field=q] input")
+            await expect(local).to_have_value("offline")
+            await expect(local).to_be_focused()
+            await panel.get_by_role("radio", name="Try API").check()
+            await expect(query).to_have_value("installation")
+            example = panel.locator("[data-response-example]")
+            await expect(example).to_contain_text(
+                '"node_id": "furatena:latest:docs/get-started/installation"'
+            )
+            await panel.get_by_role("button", name="Search Index").click()
+            await expect(example).not_to_contain_text('"results"')
+            await panel.get_by_role("button", name="Ranked Results").click()
+            await expect(example).to_contain_text('"results"')
+            await panel.locator(".fura-response-fields summary").first.click()
+            await expect(panel.locator(".fura-response-fields details[open]")).to_contain_text(
+                "node_id"
+            )
+            index_field = panel.locator('[data-variant="SearchIndex"]').first
+            await expect(index_field).not_to_be_visible()
+            await page.emulate_media(media="print")
+            await expect(index_field).to_be_visible()
+            await expect(panel.locator(".fura-request__rail")).not_to_be_visible()
+            assert set(actions) == {"describe", "execute"}
+            assert actions.count("execute") == 1
+        finally:
+            await browser.close()

@@ -38,11 +38,6 @@ input = true
      data-playground-url="{{ playground_url ?? '' }}">
   <div class="fura-request__editor">
     {% if playground_url ?? '' %}
-    {% if embed_id and embed_query %}
-    {% for key in embed_query %}
-    <span hidden data-demo-key="{{ key }}" data-demo-value="{{ embed_query[key] }}"></span>
-    {% end %}
-    {% end %}
     <div class="fura-request__modes" role="radiogroup" aria-label="Request mode" hidden>
       <label><input type="radio" name="{{ mode_name }}" value="local" checked autocomplete="off">Local preview</label>
       <label hidden><input type="radio" name="{{ mode_name }}" value="demo" autocomplete="off">Try API</label>
@@ -63,7 +58,16 @@ input = true
     <div class="fura-request__fields" data-fields></div>
     <div class="fura-request__fields" data-local-fields hidden>
       {% for key in operation.query_names ?? [] %}
-      <span hidden data-local-key="{{ key }}"></span>
+      <span hidden data-local-key="{{ key }}">
+        {% if (operation.query_examples ?? none) and key in operation.query_examples %}
+        {% for sample in operation.query_examples[key] %}
+        <span data-local-example="{{ sample }}"></span>
+        {% end %}
+        {% end %}
+      </span>
+      {% if embed_id and embed_query and key in embed_query %}
+      <span hidden data-demo-key="{{ key }}" data-demo-value="{{ embed_query[key] }}"></span>
+      {% end %}
       {% end %}
     </div>
     <label data-body hidden>Request body · JSON
@@ -94,6 +98,17 @@ input = true
       <pre data-snippet hidden></pre>
       <small data-base-note hidden>Set API_BASE_URL to the server origin, without a trailing slash.</small>
     </div>
+    {% if (operation.response_fields ?? []) and not embed_id %}
+    <div class="fura-request__schema" hidden>
+      <div class="fura-request__bar">
+        <strong>Example response</strong>
+        <span data-example-status></span>
+        <button type="button" data-api-copy="schema" aria-label="Copy response example">Copy</button>
+      </div>
+      <pre data-response-example></pre>
+      <small>Illustrative values from the response schema</small>
+    </div>
+    {% end %}
     {% if playground_url ?? '' %}
     <div class="fura-request__result" hidden>
       <div class="fura-request__bar">
@@ -101,6 +116,7 @@ input = true
         <button type="button" data-full hidden>Full JSON</button>
         <button type="button" data-api-copy="response" aria-label="Copy response">Copy</button>
       </div>
+      {% if embed_id %}<div data-first-match hidden><strong></strong><code></code></div>{% end %}
       <pre data-response></pre>
       <div class="fura-request__bar" data-selection hidden>
         <span>First match · selected fields</span>

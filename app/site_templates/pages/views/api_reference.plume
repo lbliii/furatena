@@ -105,9 +105,24 @@ input = true
       <h2 id="api-response-fields">Response fields</h2>
       <dl>
         {% for field in operation.response_fields %}
-        <div>
-          <dt><code>{{ field.name }}</code> <small>{{ field.type }}{% if field.variant %} · {{ field.variant }}{% end %}</small></dt>
+        <div data-variant="{{ field.variant }}" data-type="{{ field.type }}" data-code="{{ field.status ?? '' }}"{% if field.example_json ?? '' %} data-sample="{{ field.example_json }}"{% end %}>
+          <dt><code>{{ field.name }}</code> <small>{{ field.type }}{% if field.required ?? false %} · required{% end %}</small>{% if field.variant %}<small data-variant-label>{{ field.variant }}</small>{% end %}</dt>
           {% if field.description %}<dd>{{ field.description }}</dd>{% end %}
+          {% if field.children ?? [] %}
+          <dd>
+            <details>
+              <summary>{{ field.children | length }} nested field{% if field.children | length != 1 %}s{% end %}</summary>
+              <dl>
+                {% for child in field.children %}
+                <div data-type="{{ child.type }}"{% if child.example_json ?? '' %} data-sample="{{ child.example_json }}"{% end %}>
+                  <dt><code>{{ child.name }}</code> <small>{{ child.type }}{% if child.required %} · required{% end %}</small></dt>
+                  {% if child.description %}<dd>{{ child.description }}</dd>{% end %}
+                </div>
+                {% end %}
+              </dl>
+            </details>
+          </dd>
+          {% end %}
         </div>
         {% end %}
       </dl>
@@ -127,7 +142,7 @@ input = true
         <div><dt>Request bodies</dt><dd>{% for item in operation.request_bodies %}<code>{{ item }}</code> {% end %}</dd></div>
         {% end %}
         {% if operation.responses %}
-        <div><dt>Responses</dt><dd>{% for item in operation.responses %}<span class="fura-response" data-status="{{ item }}"><code>{{ item }}</code></span> {% end %}</dd></div>
+        <div><dt>Responses</dt><dd>{% for item in operation.responses %}<span class="fura-response" data-response-code="{{ item }}"><code>{{ item }}</code></span> {% end %}</dd></div>
         {% end %}
         {% if operation.schemas %}
         <div><dt>Schemas</dt><dd>{% for item in operation.schemas %}<code>{{ item }}</code> {% end %}</dd></div>

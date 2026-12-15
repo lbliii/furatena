@@ -19,7 +19,7 @@ def _file_sig(path: Path) -> str:
 def autodoc_fingerprint(config_path: Path, *, repo_root: Path) -> str:
     """Version the rendered slice and hash portable input names and bytes."""
     config = load_autodoc_config(config_path)
-    parts = [("portable-autodoc-v6", _file_sig(config_path) if config_path.is_file() else "")]
+    parts = [("portable-autodoc-v7", _file_sig(config_path) if config_path.is_file() else "")]
     for name, path in autodoc_source_files(config, repo_root=repo_root):
         parts.append((name, _file_sig(path)))
 
