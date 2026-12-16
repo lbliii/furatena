@@ -1723,6 +1723,13 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
             await expect(page.locator(".recovery-title").first).to_have_attribute(
                 "href", "/elm/docs/first/#special-settings"
             )
+            match = page.locator(".recovery-match").first
+            await expect(match.locator(".recovery-section")).to_have_text("Special settings")
+            assert await match.evaluate("""row => {
+                const bounds = name => row.querySelector(".recovery-" + name).getBoundingClientRect();
+                return bounds("trail").bottom <= bounds("title").top
+                    && bounds("title").bottom <= bounds("section").top;
+            }""")
             await page.locator("#recovery-search").fill("next article")
             await expect(page.locator(".recovery-title").first).to_have_text("Next article")
             await expect(page.locator(".recovery-graph a").first).to_have_attribute(
@@ -1745,6 +1752,36 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             await home.click()
             await expect(page).to_have_url(ORIGIN + "/elm/")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_search_home_keeps_the_first_example_in_view(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    config.write_text(
+        "mounts: mounts.yaml\npresentation: {layout: docs, skin: vanilla}\n"
+        "site:\n  name: Elm\n  description: A short guide to growing your first tree.\n"
+    )
+    (tmp_path / "content/_index.md").write_text(
+        "---\ntitle: Elm\nlayout: home\n---\n**Install**\n\n```bash\npip install elm\n```\n"
+    )
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page()
+            await page.route("**/*", _serve_docs(docs))
+            for width, height in ((1440, 768), (390, 740)):
+                await page.set_viewport_size({"width": width, "height": height})
+                await page.goto(ORIGIN + "/")
+                await page.evaluate("document.fonts.ready")
+                home = page.locator('.fura-landing[data-home-layout="search"]')
+                await expect(home.get_by_role("searchbox")).to_be_visible()
+                await expect(home.locator(".landing-copy pre")).to_be_in_viewport(ratio=1)
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             await browser.close()
 
