@@ -1230,6 +1230,38 @@ def test_default_menus_announce_and_reverse_without_stale_focus(page: Page) -> N
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+@pytest.mark.browser_smoke
+@pytest.mark.parametrize("width", [390, 1200])
+def test_restored_home_binds_each_menu_once(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 810})
+    _visit(page)
+    selector = (
+        '[aria-controls="fura-shell-mobile-nav"]'
+        if width < 768
+        else "[data-fura-shell-mega] button"
+    )
+    trigger = page.locator(selector).first
+    trigger.click()
+    expect(trigger).to_have_attribute("aria-expanded", "true")
+    page.evaluate("""() => {
+        const root = document.querySelector('#page-root');
+        root.replaceWith(root.cloneNode(true));
+        document.body.dispatchEvent(new Event('htmx:historyRestore', {bubbles: true}));
+    }""")
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    assert page.evaluate("document.body.style.overflow") == ""
+    page.evaluate("""() => {
+        for (const name of ['htmx:afterSettle', 'htmx:after:settle'])
+            document.body.dispatchEvent(new Event(name));
+    }""")
+    trigger.click()
+    expect(trigger).to_have_attribute("aria-expanded", "true")
+    page.keyboard.press("Escape")
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 def test_default_card_and_tab_feedback(page: Page) -> None:
     page.emulate_media(reduced_motion="no-preference")
     _visit(page, "docs/choices/")

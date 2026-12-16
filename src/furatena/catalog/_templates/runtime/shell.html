@@ -811,11 +811,15 @@
   function setupAuthorReload() {}
   {% end %}
 
+  // History restores markup, including data attributes, without its listeners.
+  // Track live elements so repeated settle events are safe and old shells can go.
+  var boundNavigation = new WeakSet();
+
   function setupShellMobileNav() {
     var drawer = document.getElementById("fura-shell-mobile-nav");
     var toggle = document.querySelector(".chirp-theme-shell__mobile-toggle");
-    if (!drawer || !toggle || drawer.dataset.furaShellMobileBound) return;
-    drawer.dataset.furaShellMobileBound = "1";
+    if (!drawer || !toggle || boundNavigation.has(drawer)) return;
+    boundNavigation.add(drawer);
     var closeButtons = drawer.querySelectorAll(
       ".chirp-theme-shell__mobile-close, .chirp-theme-shell__mobile-backdrop"
     );
@@ -842,6 +846,10 @@
       }
     }
 
+    if (drawer.hasAttribute("data-open")) {
+      previousOverflow = "";
+      setOpen(false);
+    }
     toggle.addEventListener("click", function () {
       setOpen(!drawer.hasAttribute("data-open"));
     });
@@ -888,11 +896,13 @@
     }
 
     document.querySelectorAll("[data-fura-shell-mega]").forEach(function (menu) {
-      if (menu.dataset.furaShellMegaBound) return;
+      if (boundNavigation.has(menu)) return;
       var trigger = menu.querySelector(".fura-navbar-dropdown__trigger");
       var panel = menu.querySelector(".fura-dropdown__menu");
       if (!trigger || !panel) return;
+      boundNavigation.add(menu);
       menu.dataset.furaShellMegaBound = "1";
+      close(menu);
 
       function show() {
         closeOthers(menu);
@@ -926,8 +936,11 @@
 
     if (!document.body.dataset.furaShellMegaOutsideBound) {
       document.body.dataset.furaShellMegaOutsideBound = "1";
+      window.matchMedia("(min-width: 768px)").addEventListener("change", function (event) {
+        if (!event.matches) closeOthers(null);
+      });
       document.addEventListener("click", function (event) {
-        if (!event.target.closest("[data-fura-shell-mega]")) closeOthers(null);
+        if (!event.target.closest?.("[data-fura-shell-mega]")) closeOthers(null);
       });
       document.addEventListener("keydown", function (event) {
         if (event.key !== "Escape") return;
@@ -1012,6 +1025,7 @@
 
   document.body.addEventListener("htmx:afterSettle", syncDocsChrome);
   document.body.addEventListener(["htmx", "after", "settle"].join(":"), syncDocsChrome);
+  document.addEventListener("htmx:historyRestore", syncDocsChrome);
   syncDocsChrome();
 })();
 </script>
