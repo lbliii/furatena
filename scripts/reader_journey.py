@@ -127,6 +127,20 @@ def _recover(page: Page, name: str, base: str, capture: Path) -> None:
     expect(section).to_have_text(search.section)
     expect(title).to_have_text(search.title)
     expect(title).to_have_attribute("href", f"/{name}/{search.destination}")
+    # Inherited list colors can transition for one frame even under reduced
+    # motion. Measure the settled result, without suppressing the transition
+    # or retrying a failing contrast assertion.
+    page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    page.wait_for_function(
+        """() => {
+            const panel = document.querySelector("#recovery-results");
+            return panel && !panel.getAnimations({subtree: true}).some(animation =>
+                ["color", "background-color"].includes(animation.transitionProperty)
+                && (animation.pending || animation.playState === "running")
+            );
+        }""",
+        timeout=3000,
+    )
     expect(field).to_be_focused()
     check_viewport(page)
     check_stacked(trail, title, section)
