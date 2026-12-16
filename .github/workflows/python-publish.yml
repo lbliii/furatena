@@ -81,8 +81,14 @@ jobs:
         run: uvx twine check dist/*
       - name: Install reader test runtime
         run: uv run --locked playwright install --with-deps chromium webkit firefox
+      - name: Resolve successful Pages deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHON_GIL: "0"
+        run: uv run --no-project --python 3.14t python scripts/reader_baselines.py --write build/reader-baselines.json
       - name: Test the distribution against deployed library sites
         env:
+          FURA_READER_MANIFEST: build/reader-baselines.json
           FURA_READER_WHEEL_DIR: dist
           FURA_READER_BROWSERS: chromium,webkit,firefox
         run: make ci-migrated-readers

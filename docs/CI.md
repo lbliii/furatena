@@ -659,6 +659,11 @@ its old configuration locally, run
 
 ### Maintaining the reviewed pins
 
+In GitHub Actions the resolver uses the read-only workflow token for Pages
+history to avoid the shared anonymous API limit. The resolver omits credentials
+on redirects, raw publisher files and PyPI requests. Browser tests receive
+the resolved manifest without the token.
+
 Online runs write only `build/reader-baselines.json`. Failed lookups, conflicting
 publisher files, changed reviewed wheel hashes and missing or yanked wheels
 fail the run. The only automatic lock change allowed is the Furatena version.
