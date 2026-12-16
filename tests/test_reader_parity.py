@@ -1242,6 +1242,9 @@ def test_restored_home_binds_each_menu_once(page: Page, width: int) -> None:
     )
     trigger = page.locator(selector).first
     trigger.click()
+    # A replacement menu under the pointer receives a fresh pointerenter.
+    # Move away while it is pinned open so we measure history restoration alone.
+    page.mouse.move(0, 0)
     expect(trigger).to_have_attribute("aria-expanded", "true")
     page.evaluate("""() => {
         const root = document.querySelector('#page-root');
