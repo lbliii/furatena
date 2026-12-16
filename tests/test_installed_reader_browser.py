@@ -255,21 +255,33 @@ def test_nested_code_controls_leave_first_line_clear(page: Page) -> None:
 
 @pytest.mark.parametrize("page", ["default", "custom"], indirect=True)
 def test_docs_reader_survives_skin_changes(page: Page) -> None:
-    assert page.locator("[data-reader-focus]").is_visible()
+    page.locator("[data-reader-focus]").wait_for(state="visible", timeout=5000)
     page.locator(".docs-sidebar-toggle").click()
     assert page.locator("#docs-sidebar").evaluate("""el => el.getBoundingClientRect().top >=
         document.querySelector('[data-reader-bar]').getBoundingClientRect().bottom - 1""")
-    assert page.locator("#docs-sidebar .fura-filter-rail__label").first.is_visible()
-    page.keyboard.press("Escape")
-    for width in (1024, 1280):
+    card = page.locator(".docs-section-card button")
+    sheet = page.locator("#reader-sections")
+    for width in (390, 1024, 1280):
         page.set_viewport_size({"width": width, "height": 780})
-        sections = page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary")
-        tree = page.locator("#docs-sidebar .chirp-theme-doc-catalog__secondary")
-        assert sections.is_visible() and tree.is_visible()
-        assert sections.evaluate("""el => el.getBoundingClientRect().top >=
-            el.parentElement.querySelector('.chirp-theme-doc-catalog__secondary').getBoundingClientRect().bottom - 1""")
-        assert not sections.locator(".fura-filter-rail__mark").first.is_visible()
-        assert sections.locator(".fura-filter-rail__label:visible").count() > 0
+        assert card.is_visible()
+        assert not page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary").is_visible()
+        assert page.locator("#docs-sidebar .chirp-theme-docs-nav").is_visible()
+        assert page.locator("[data-reader-bar] a[href='/']").first.is_visible()
+        assert (
+            page.locator("[data-reader-bar]")
+            .get_by_role("button", name="Open appearance menu")
+            .is_visible()
+        )
+        card.click()
+        assert sheet.is_visible()
+        assert sheet.locator("a[aria-current]").is_visible()
+        assert sheet.locator("a:visible").count() > 1
+        page.keyboard.press("Escape")
+        assert not sheet.is_visible()
+        assert card.evaluate("el => el === document.activeElement")
+        if width == 390:
+            page.keyboard.press("Escape")
+            assert not card.is_visible()
 
 
 @pytest.mark.parametrize("page", ["default", "custom"], indirect=True)

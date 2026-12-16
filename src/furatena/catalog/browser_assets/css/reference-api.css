@@ -1,6 +1,11 @@
 /* Both standalone operations and embedded requests use the available article
    width. Keep examples next to the fields only when both columns fit. */
 @media screen {
+  /* A promoted heading leaves the generated summary first. Keep longer
+     summaries when the header contains only an excerpt. The contract
+     already presents the generated operation facts. */
+  .fura-api-reference__source[data-summary-in-header] > :is(p:first-child, h1:first-child + p),
+  .fura-api-reference__source > :is(p:first-child, h1:first-child + p) + ul { display:none; }
   .fura-api-reference__operation, .fura-request, .fura-api-links {
     --api-rule: var(--rule, var(--fura-border, #d6e0d9));
     --api-accent: var(--jade, var(--fura-accent, #006955));
