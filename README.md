@@ -1,18 +1,38 @@
-# Furatena
+# [![Furatena — documentation publishing](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://lbliii.github.io/furatena/)
 
-**Publish one documentation change for readers and AI tools.**
+**Edit a guide once. Publish a website, Markdown for tools and a searchable catalog.**
 
-Keep Markdown in your repository. Furatena builds a browsable site, a searchable
-catalog and a clean Markdown copy from the same source. Serve the site live or
-publish a static export.
+Furatena is a Python documentation publisher. Keep writing Markdown in Git.
+One build turns each guide into a page readers can browse, a clean Markdown
+file a tool can read and entries in search and the catalog. Run it live with
+[Chirp](https://github.com/lbliii/chirp) or export static files to a host
+such as GitHub Pages.
 
-[Try a guide](content/furatena/docs/get-started/one-edit.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Architecture](docs/DUAL_IR.md) · [Stack publishing guide](docs/STACK_PUBLISHING.md) · [Support](docs/COMPATIBILITY.md)
+See it in use on the [Kida](https://lbliii.github.io/kida/),
+[Rosettes](https://lbliii.github.io/rosettes/) and
+[Milo](https://lbliii.github.io/milo-cli/) sites. Each project owns its
+design, content and release schedule. They share the same
+[publishing workflow](docs/STACK_PUBLISHING.md).
 
-## Check a published edit
+[Get started](https://lbliii.github.io/furatena/docs/get-started/) · [Deploy to GitHub Pages](content/furatena/docs/get-started/first-github-pages-deploy.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-Use free-threaded Python 3.14 in a fresh virtual environment. This example uses the published
-package. Keep the publisher separate from the libraries you document so their
-dependency ranges can evolve independently.
+## When to choose Furatena
+
+If you use MkDocs or Sphinx, look at what happens after the site builds.
+Do you run a separate job to extract Markdown, index it for search or feed
+a support tool? Furatena builds those outputs from the same catalog, so
+you can check them together before publishing.
+
+| You need to | Start with |
+| --- | --- |
+| Give developers a browsable guide and tools a clean copy of each page | [Static publishing](content/furatena/docs/get-started/one-edit.md) |
+| Let a support tool find and retrieve relevant sections | [Catalog retrieval](docs/RETRIEVAL_ARCHITECTURE.md) and [MCP workflows](docs/AGENT_WORKFLOWS.md) |
+| Publish different guides to different teams | [Editions](docs/EDITIONS.md) and [protected snapshots](docs/RBAC.md) |
+
+## Follow one edit through a build
+
+Use free-threaded Python 3.14. Install the publisher in its own environment
+so you can upgrade it independently of the project you document.
 
 ```sh
 export PYTHON_GIL=0
@@ -27,13 +47,16 @@ fura export --fresh --base-path "" --base-url https://example.org
 grep -l 'Run the example in a clean environment' public/docs/get-started/index.html public/docs/get-started.md public/search.json public/catalog.json
 ```
 
-All four paths appear. One edit reached the HTML page, its Markdown copy, search
-and the catalog. Change the sentence, export again and check that the old wording
-is gone. Run `fura serve` to browse the guide locally.
+The last command prints four paths. Open `public/docs/get-started/index.html`
+to see the rendered page. The `.md` file contains the text a tool can read,
+`search.json` makes the edit discoverable and `catalog.json` records the
+updated guide. Run `fura serve` to browse locally.
 
 Replace the example URL before publishing. For a site under `/manual`, pass
 both `--base-path /manual` and `--base-url https://example.org/manual`.
 Keep the previous export for rollback.
+
+## Publish private guides
 
 For private guides, build a [protected reader snapshot](docs/RBAC.md#build-a-protected-reader-snapshot)
 and [serve it with native authentication](docs/RBAC.md#serve-a-protected-reader-snapshot).
@@ -134,13 +157,16 @@ tests/         Catalog and runtime tests
 - [CI lanes](docs/CI.md)
 - [Roadmap](docs/ROADMAP.md)
 
-## Auto-upgrade bot (upstream stack)
+<details>
+<summary>Maintainers · Upstream dependency updates</summary>
 
-A scheduled workflow (.github/workflows/auto-upgrade.yml, engine scripts/auto_upgrade.py, config .github/auto-upgrade.toml) polls PyPI for new releases of kida-templates, bengal-chirp, bengal-pounce and milo-cli and keeps ONE rolling draft PR (branch auto-upgrade/upstream-stack, label needs-approval). It never merges, tags or publishes. Design notes live in the studio box under code-factory/auto-upgrade/SPEC.md.
+A scheduled workflow (.github/workflows/auto-upgrade.yml, engine `scripts/auto_upgrade.py`, config `.github/auto-upgrade.toml`) polls PyPI for releases of kida-templates, bengal-chirp, bengal-pounce and milo-cli and keeps one rolling draft PR (branch auto-upgrade/upstream-stack, label needs-approval). It never merges, tags or publishes. Design notes live in the studio box under code-factory/auto-upgrade/SPEC.md.
 
 **Kill switch (fail-closed, three levels):**
 1. **Global:** set "enabled": false in auto-upgrade/enabled.json in the public repo lbliii/lbliii (unreadable or missing also means stop). "live": false keeps dry runs only.
-2. **Per repo:** repo variable AUTO_UPGRADE_ENABLED must be exactly true to run at all, and AUTO_UPGRADE_LIVE must be exactly true for any write (push, PR, issue). Unset means off. Stop with: gh variable set AUTO_UPGRADE_ENABLED --body false -R lbliii/<repo>
+2. **Per repo:** repo variable AUTO_UPGRADE_ENABLED must be exactly true to run at all, and AUTO_UPGRADE_LIVE must be exactly true for any write (push, PR, issue). Unset means off. Run `gh variable set AUTO_UPGRADE_ENABLED --body false -R lbliii/<repo>` to stop updates.
 3. **Hard:** gh workflow disable auto-upgrade.yml -R lbliii/<repo>, or suspend the GitHub App (kills all writes).
 
-Rehearse any time with: gh workflow run auto-upgrade.yml -R lbliii/<repo> -f dry_run=true
+Run a rehearsal with `gh workflow run auto-upgrade.yml -R lbliii/<repo> -f dry_run=true`.
+
+</details>
