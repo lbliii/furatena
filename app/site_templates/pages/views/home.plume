@@ -69,7 +69,7 @@ input = true
     {% call marketing_stack(gap="xl", extra_class="chirp-theme-home__flow") %}
 
       <section class="chirp-theme-home__hero" aria-label="{{ site_name }} landing">
-        <header class="chirp-theme-home__hero-copy">
+        <header class="chirp-theme-home__hero-copy" data-fura-part="home-intro">
           <p class="chirp-theme-home__hero-eyebrow">
             <span class="chirp-theme-home__mark" aria-hidden="true">{{ site_mark }}</span>
             {{ site_name }}
