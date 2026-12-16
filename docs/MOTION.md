@@ -5,6 +5,32 @@ The reader owns its surfaces. Product views opt into the Plume timeline runtime
 by including `runtime/motion.html` once. The standalone Plume gallery uses its
 own runtime. Never install another router or intercept history for a transition.
 
+## Default theme
+
+A fresh `fura init` site gets motion in the bundled stylesheet. On the
+homepage the site mark leads, the heading follows, the first paragraph
+and description settle together, and the links arrive last. The sequence
+takes 400 ms with the default settings. Text starts visible, links work
+immediately and the surrounding navigation stays put. A custom cover
+keeps its own entrance unless it uses `data-fura-part="home-intro"`.
+
+The desktop navigation responds to pointer and keyboard focus. Click to
+pin a menu, press Escape to dismiss it or Tab out to move on. Closing
+removes links from keyboard navigation immediately. On small screens
+the drawer follows the reading direction and returns focus to its opener.
+Browsers without discrete display transitions can close a panel instantly.
+
+Linked cards and primary actions lift on hover or keyboard focus and
+compress on press. Static cards stay still. The selected tab and expanded
+disclosure reveal their contents in place. The article keeps its own
+short fade so a long page never slides under the pointer.
+
+The entrance and interaction rules run on screen with
+`prefers-reduced-motion: no-preference`. The reduced-motion path preserves
+selection, focus and visibility. Printing uses the settled content.
+The starter requires no timeline script. See [theme overrides](THEMING.md#default-motion)
+for the timing variables.
+
 ## Timing and ownership
 
 | Event | Visual response | Owner |

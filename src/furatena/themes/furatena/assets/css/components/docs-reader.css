@@ -848,6 +848,44 @@
   }
 }
 
+/* A starter without an adjacent visual has a single reading column. Keep
+   Markdown headings on the same axis as the site mark and primary action. */
+@media screen {
+  .fura-root [data-fura-part="home-intro"] {
+    min-inline-size: 0;
+    & > .prose { margin: 0; min-inline-size: 0; }
+    & > .prose > h1:first-child {
+      margin: 0 0 clamp(1rem, 2vw, 1.5rem);
+      font-family: var(--font-display);
+      font-size: clamp(2.25rem, 5.4vw, 4.5rem);
+      line-height: 1.04;
+      letter-spacing: -.045em;
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+    & > .prose > p:last-child { margin-block-end: 0; }
+    &:only-child {
+      inline-size: min(100%, 46rem);
+      margin-inline: auto;
+      text-align: center;
+      & > :is(h1, p, .prose) { margin-inline: auto; }
+      & > .prose > p { text-wrap: balance; }
+      & > .fura-marketing-cluster { justify-content: center; }
+    }
+  }
+}
+
+/* Enhanced menus share a single source of truth with assistive technology.
+   The unbound CSS hover and focus fallback remains available without JS. */
+@media screen {
+  .fura-root [data-fura-shell-mega-bound]:not([data-open]) > button[aria-expanded=false] + .fura-dropdown__menu {
+    display: none;
+  }
+  .fura-root [data-fura-shell-mega-bound] > button[aria-expanded=true] + .fura-dropdown__menu {
+    display: block;
+  }
+}
+
 /* The surrounding shell stays still while its article or top layer changes. */
 /* Translating a long article changes browser scroll targets while it settles.
    Fade in place so focus and pointer destinations stay stable. */
@@ -863,14 +901,112 @@
   .fura-root {
     --fura-motion-respond: var(--duration-100, 100ms);
     --fura-motion-surface: 180ms;
+    --fura-motion-intro: 280ms;
+    --fura-motion-step: 40ms;
     --fura-motion-read: var(--duration-200, 200ms);
     --fura-motion-settle: cubic-bezier(.2,.72,.22,1);
   }
   .fura-root:not([data-plume-motion="none"]) {
+    /* Stagger the introduction, never the shell or a long block of authored text.
+       Backwards fill leaves the final layout and stacking contexts untouched. */
+    & [data-fura-part="home-intro"] {
+      & > p, & > h1, & > .prose > h1:first-child, & > .fura-marketing-cluster {
+        animation: fura-arrive var(--fura-motion-intro) var(--fura-motion-settle) backwards;
+      }
+      & > h1, & > .prose > h1:first-child {
+        --fura-motion-lift: 8px;
+        animation-delay: var(--fura-motion-step);
+      }
+      & > .prose > p:first-of-type {
+        animation: fura-read var(--fura-motion-intro) var(--fura-motion-settle) backwards;
+        animation-delay: calc(2 * var(--fura-motion-step));
+      }
+      & > p:not(:first-child) { animation-delay: calc(2 * var(--fura-motion-step)); }
+      & > .fura-marketing-cluster { animation-delay: calc(3 * var(--fura-motion-step)); }
+    }
+    & :is([data-fura-primary-nav], [data-reader-bar], [data-reader-guide], #docs-sidebar, #fura-shell-mobile-nav) :is(a, button),
+    & [data-reader-article] :is(.fura-tab, [data-fura-part="page-actions-trigger"]) {
+      transition: color var(--fura-motion-respond), background-color var(--fura-motion-respond),
+        border-color var(--fura-motion-respond), box-shadow var(--fura-motion-respond), scale var(--fura-motion-respond);
+    }
+    & :is([data-reader-guide], [data-reader-bar], [data-fura-primary-nav]) button:enabled:active,
+    & [data-reader-article] button.fura-tab:enabled:active {
+      scale: .97;
+    }
+    & :is(#page-content, [data-reader-article]) :is(.fura-marketing-button, a.fura-card--link) {
+      transition: translate var(--fura-motion-surface) var(--fura-motion-settle),
+        scale var(--fura-motion-respond), border-color var(--fura-motion-respond),
+        box-shadow var(--fura-motion-surface), background-color var(--fura-motion-respond),
+        color var(--fura-motion-respond);
+      /* Keep the lift on one axis even with a base card transform. */
+      transform: none;
+      &:focus-visible { translate: 0 -2px; }
+      @media (hover: hover) {
+        &:hover { translate: 0 -2px; }
+      }
+      &:active { translate: none; scale: .985; transition-duration: 70ms; }
+    }
+    & [data-reader-article] .fura-card--linked {
+      transition: transform var(--fura-motion-surface) var(--fura-motion-settle),
+        box-shadow var(--fura-motion-surface), border-color var(--fura-motion-respond);
+    }
+    & [data-reader-article] fura-doc-tabs [role="tabpanel"]:not([hidden]),
+    & [data-reader-article] .fura-collapse[open] > .fura-collapse__content {
+      animation: fura-read var(--fura-motion-surface) var(--fura-motion-settle);
+    }
+    & [data-reader-outline] summary::after {
+      transition: transform var(--fura-motion-surface) var(--fura-motion-settle);
+    }
+    & [data-reader-outline][open] nav {
+      animation: fura-arrive var(--fura-motion-surface) var(--fura-motion-settle);
+    }
+
+    /* Native display changes stay immediate on engines without discrete transitions. */
+    & [data-fura-shell-mega] > .fura-dropdown__menu {
+      transition: opacity var(--fura-motion-respond), translate var(--fura-motion-respond),
+        display var(--fura-motion-respond) allow-discrete;
+    }
+    & [data-fura-shell-mega] > button[aria-expanded=true] + .fura-dropdown__menu {
+      transition-duration: var(--fura-motion-surface);
+      transition-timing-function: var(--fura-motion-settle);
+      @starting-style { opacity: 0; translate: 0 -5px; }
+    }
+    & [data-fura-shell-mega-bound]:not([data-open]) > button[aria-expanded=false] + .fura-dropdown__menu {
+      opacity: 0;
+      translate: 0 -5px;
+      pointer-events: none;
+    }
+    & [data-fura-part="page-actions-menu"], & [data-fura-primary-nav] [popover] {
+      transition: opacity var(--fura-motion-respond), transform var(--fura-motion-respond),
+        display var(--fura-motion-respond) allow-discrete, overlay var(--fura-motion-respond) allow-discrete;
+      &:popover-open {
+        transition-duration: var(--fura-motion-surface);
+        transition-timing-function: var(--fura-motion-settle);
+        @starting-style { opacity: 0; transform: translateY(-5px); }
+      }
+      &:not(:popover-open) { pointer-events: none; }
+    }
+    & #fura-shell-mobile-nav {
+      --fura-drawer-offset: -104%;
+      &:dir(rtl) { --fura-drawer-offset: 104%; }
+      transition: display var(--fura-motion-respond) allow-discrete,
+        visibility var(--fura-motion-respond) allow-discrete;
+      &:not([data-open]) > [role="dialog"] { transform: translateX(var(--fura-drawer-offset)); }
+      & > [role="dialog"] {
+        transition: transform var(--fura-motion-respond) ease-in;
+      }
+      &[data-open] > [role="dialog"] {
+        transition: transform var(--fura-motion-surface) var(--fura-motion-settle);
+        @starting-style { transform: translateX(var(--fura-drawer-offset)); }
+      }
+      &[data-open] > button {
+        @starting-style { opacity: 0; }
+      }
+    }
     & [data-reader-article] > article.prose {
       animation: fura-read var(--fura-motion-read) var(--fura-motion-settle);
     }
-    & [data-reader-tools] button, & #search-modal .search-modal__result-link,
+    & #search-modal .search-modal__result-link,
     & [data-reader-article] :is(a, summary) {
       transition: color var(--fura-motion-respond), background-color var(--fura-motion-respond),
         text-decoration-color var(--fura-motion-respond);
@@ -898,7 +1034,13 @@
     }
   }
 }
+/* Suppress the older base hover transforms too, even if the pointer
+   remains over a link while the reader changes their motion preference. */
 @media (prefers-reduced-motion: reduce) {
+  .fura-root :is([data-reader-article], #page-content) :is(a.fura-card--link, .fura-card--linked, .fura-marketing-button) {
+    transform: none;
+    transition: none;
+  }
   .fura-root #search-modal :is(.search-modal__container,.search-modal__result,.search-modal__backdrop),
   .fura-root #search-modal .search-modal__container::before {
     animation: none;

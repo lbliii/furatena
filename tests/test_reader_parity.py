@@ -57,6 +57,12 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("comment", "Guide", "<!-- markdownlint-disable MD025 -->\n\n# Guide"),
         ("different", "Reference", "# Read the API\n\n## Details"),
         ("later", "Notes", "Read this first.\n\n# Notes"),
+        (
+            "samples",
+            "Examples",
+            ":::{tab-set}\n:::{tab-item} First\n\nOne\n:::{/tab-item}\n"
+            ":::{tab-item} Second\n\nTwo\n:::{/tab-item}\n:::{/tab-set}\n",
+        ),
         ("choices", "Choices", _cards("1-2-3")),
         ("fixed", "Fixed", _cards("3")),
         ("pair", "Pair", _cards("1-2")),
@@ -1120,6 +1126,130 @@ def test_only_reader_can_reserve_bottom_space(page: Page) -> None:
     page.locator("#page-root").evaluate("el => el.dataset.furaSurface = 'app'")
     with pytest.raises(ValueError, match="Unexpected space"):
         _edges(page)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+@pytest.mark.parametrize("width", [390, 1200])
+def test_default_home_motion_follows_reading_order(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 810})
+    page.emulate_media(reduced_motion="no-preference")
+    page.add_init_script("""window.intro = [];
+        document.addEventListener("animationstart", event => {
+            if (event.target.closest('[data-fura-part="home-intro"]'))
+                intro.push(event.target);
+        });
+    """)
+    _visit(page)
+    hero = page.locator('[data-fura-part="home-intro"]')
+    page.wait_for_function("intro.some(el => el.matches('.fura-marketing-cluster'))")
+    assert hero.evaluate("""el => {
+        const parts = [el.firstElementChild, el.querySelector('h1'),
+            el.querySelector('.prose p'), el.querySelector('.fura-marketing-cluster')];
+        return parts.every((part, i) => intro.includes(part) &&
+            parseFloat(getComputedStyle(part).animationDelay) === .04 * i);
+    }""")
+    hero.evaluate("el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished))")
+    assert hero.evaluate("""el => {
+        const center = item => {
+            const box = item.getBoundingClientRect();
+            return box.x + box.width / 2;
+        };
+        return Math.abs(center(el) - center(el.querySelector('h1'))) < 1 &&
+            document.documentElement.scrollWidth <= innerWidth &&
+            !window.PlumeMotion;
+    }""")
+    action = hero.locator(".fura-marketing-button")
+    action.hover()
+    expect(action).to_have_css("translate", "0px -2px")
+    page.mouse.down()
+    expect(action).to_have_css("scale", "0.985")
+    page.mouse.move(0, 0)
+    page.mouse.up()
+    page.emulate_media(reduced_motion="reduce")
+    _visit(page)
+    expect(hero.locator("h1")).to_have_css("animation-name", "none")
+    action.hover()
+    expect(action).to_have_css("translate", "none")
+    assert page.evaluate("intro.length") == 0
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_default_menus_announce_and_reverse_without_stale_focus(page: Page) -> None:
+    page.emulate_media(reduced_motion="no-preference")
+    page.set_viewport_size({"width": 1200, "height": 810})
+    _visit(page)
+    menu = page.locator("[data-fura-shell-mega]").first
+    trigger = menu.locator("button").first
+    panel = menu.locator(".fura-dropdown__menu")
+    panel.evaluate("""el => {
+        window.menuFades = [];
+        el.addEventListener('transitionrun', e => {
+            if (e.target === el && e.propertyName === 'opacity')
+                menuFades.push(el.previousElementSibling.getAttribute('aria-expanded'));
+        });
+    }""")
+    trigger.hover()
+    expect(trigger).to_have_attribute("aria-expanded", "true")
+    expect(panel).to_have_css("opacity", "1")
+    page.wait_for_function("menuFades.includes('true')")
+    panel.locator("a").first.focus()
+    page.keyboard.press("Escape")
+    expect(trigger).to_be_focused()
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    expect(panel).to_have_attribute("inert", "")
+    expect(panel).to_have_css("pointer-events", "none")
+    page.wait_for_function("menuFades.includes('false')")
+    page.keyboard.press("Enter")
+    expect(panel).to_have_css("opacity", "1")
+    expect(panel).not_to_have_attribute("inert", "")
+    page.locator("h1").click()
+    expect(panel).to_be_hidden()
+
+    page.set_viewport_size({"width": 390, "height": 810})
+    toggle = page.locator('[aria-controls="fura-shell-mobile-nav"]')
+    drawer = page.locator("#fura-shell-mobile-nav")
+    toggle.click()
+    expect(drawer).to_have_attribute("aria-hidden", "false")
+    page.keyboard.press("Escape")
+    expect(toggle).to_be_focused()
+    expect(drawer).to_have_attribute("inert", "")
+    page.keyboard.press("Enter")
+    expect(drawer.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden()
+    expect(toggle).to_be_focused()
+    toggle.click()
+    page.set_viewport_size({"width": 1200, "height": 810})
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    assert page.evaluate("document.body.style.overflow") == ""
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+def test_default_card_and_tab_feedback(page: Page) -> None:
+    page.emulate_media(reduced_motion="no-preference")
+    _visit(page, "docs/choices/")
+    card = page.locator("a.fura-card--link").first
+    card.hover()
+    expect(card).to_have_css("translate", "0px -2px")
+    page.emulate_media(reduced_motion="reduce")
+    expect(card).to_have_css("translate", "none")
+    expect(card).to_have_css("transform", "none")
+    page.emulate_media(reduced_motion="no-preference")
+    _visit(page, "docs/samples/")
+    tabs = page.get_by_role("tab")
+    tabs.first.focus()
+    page.keyboard.press("ArrowRight")
+    expect(tabs.nth(1)).to_have_attribute("aria-selected", "true")
+    panel = page.get_by_role("tabpanel")
+    expect(panel).to_have_css("animation-name", "fura-read")
+    page.emulate_media(reduced_motion="reduce")
+    expect(panel).to_have_css("animation-name", "none")
+    expect(tabs.nth(1)).to_be_focused()
 
 
 @pytest.mark.browser
