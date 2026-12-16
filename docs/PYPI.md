@@ -66,6 +66,10 @@ The PyPI project name `furatena` was unclaimed as of 2026-08-05.
    PYTHON_GIL=0 uvx --python 3.14t --from furatena==<version> fura --help
    ```
 
+The [library rollout](RELEASING.md#library-release-automation) runs after
+a stable release reaches PyPI. If that final job fails, retry the rollout
+without republishing the package.
+
 ## Install after publish
 
 ```bash

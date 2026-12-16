@@ -370,6 +370,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_theme_pack.py \
 		tests/test_theme_preset.py \
 		tests/test_reader_contract.py \
+		tests/test_reader_rollout.py \
 		tests/test_reader_upgrade.py \
 		tests/test_ty_diagnostic_ratchet.py \
 		tests/stewards

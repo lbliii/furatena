@@ -9,13 +9,71 @@ decision is recorded in
 Before upload, the package build tests the release wheel against each active
 library's deployed publisher and saves the exact inputs as `reader-baselines`.
 The [reader checks](CI.md#migrated-readers) pick up each library upgrade
-after its Pages deployment succeeds. Run **Reader upgrades** manually after a
-rollout for immediate verification, or let the daily run pick it up.
+after its Pages deployment succeeds. [Library release automation](#library-release-automation)
+updates the publishers and checks the live sites.
 
 An optional proprietary-era **GHCR private image** workflow remains for Railway
 experiments that still pin digests. It is not the license boundary and is not
 required for open-source adopters. Prefer PyPI installs in Railway templates
 going forward.
+
+## Library release automation
+
+After Trusted Publishing succeeds for a stable release, [Library rollout](../.github/workflows/reader-rollout.yml)
+waits for PyPI to list the version as latest and compares the wheel SHA-256
+with the tested distribution. A rollout failure does not undo publication.
+Do not publish the same version again to retry a library.
+
+The workflow uses the [active reader inventory](../scripts/reader_baselines.py).
+It changes only the Furatena requirement in `site/publisher.in` and
+`site/publisher.txt` on a separate branch in each library. It stops for
+review if another dependency changed, the publisher files disagree, the
+target is older or an existing upgrade branch has diverged. Libraries run
+independently. A failure in one leaves the others running.
+
+### Access and approval
+
+Install the upgrade GitHub App on the active libraries. In Furatena, use the
+repository variable `AUTO_UPGRADE_APP_ID` and secret
+`AUTO_UPGRADE_APP_PRIVATE_KEY`. Each token is restricted to one repository.
+Verification needs read access to Actions and Contents. Creating upgrade PRs
+needs write access to Contents and Pull requests. Automatic merges also need
+read access to Checks and Commit statuses. Leave repository protections in place.
+The browser runner receives the Pages archive and deployment metadata without
+the App credentials or PyPI publishing permissions.
+
+The repository variable `READER_ROLLOUT_MODE` selects the release behavior.
+
+| Mode | Release behavior |
+| --- | --- |
+| `draft` (default) | Open or reuse a draft PR. The maintainer reviews and merges. The scheduled check verifies the deployment. |
+| `merge` | Open a ready PR and wait for passing CI, a clean merge state and any required reviews. Squash only the tested revision, then wait for main CI and Pages. |
+| `plan` | Compare pins and report proposed changes without writing. |
+
+Writes also require both `AUTO_UPGRADE_ENABLED` and `AUTO_UPGRADE_LIVE` to
+be `true`, and the [global switches](https://github.com/lbliii/lbliii/blob/main/auto-upgrade/enabled.json)
+to allow Furatena and the library. Disabling either live switch stops new writes.
+The separate upstream dependency workflow keeps its existing draft-only policy.
+
+### Verification and recovery
+
+In Actions, run **Library rollout** on `main`. Choose `plan` for a dry run,
+`verify` to check the latest stable release, or `rollout` to retry the
+configured release behavior. Reusing an identical branch avoids duplicate PRs.
+Resolve competing changes manually and rerun verification after deployment.
+A pending draft is not proof that the library has deployed.
+
+Every six hours the read-only run checks the active library pins against PyPI
+and inspects main CI. It exercises deployments from the last 20 hours in
+Chromium while their one-day Pages artifacts are available. Older deployments
+get baseline and CI checks only. For an immediate full verification after an
+artifact expires, rerun the library's Pages workflow on main and choose
+`verify`. Missing or stale artifacts fail full verification.
+
+Inspect the job summaries and the `live-readers` artifact, retained for 30 days.
+Each result records the deployment and both publisher pins, file hashes,
+browser measurements and screenshots. For the independent release comparisons,
+see [Migrated readers](CI.md#migrated-readers).
 
 ## Private-image lifecycle (optional)
 

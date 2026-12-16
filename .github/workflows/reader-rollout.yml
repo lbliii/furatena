@@ -1,0 +1,143 @@
+name: Library rollout
+
+on:
+  workflow_call:
+    secrets:
+      AUTO_UPGRADE_APP_PRIVATE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check production, preview changes or retry the configured rollout
+        type: choice
+        options: [verify, plan, rollout]
+        default: verify
+  schedule:
+    - cron: "43 2,8,14,20 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: library-rollout-${{ github.event_name == 'schedule' && 'audit' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'lbliii/furatena' &&
+      (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      libraries: ${{ steps.plan.outputs.libraries }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          python-version: "3.14t"
+          enable-cache: false
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'release'
+        with:
+          name: release-dists
+          path: dist
+      - name: Verify the release and select active libraries
+        id: plan
+        env:
+          PYTHON_GIL: "0"
+          ROLLOUT_MODE: ${{ vars.READER_ROLLOUT_MODE || 'draft' }}
+          OPERATION: ${{ inputs.operation }}
+        run: uv run --no-project --python 3.14t python -m scripts.reader_rollout prepare
+
+  library:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        library: ${{ fromJSON(needs.prepare.outputs.libraries) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          python-version: "3.14t"
+          enable-cache: false
+      - name: Mint a token for one library
+        id: app
+        if: needs.prepare.outputs.mode != 'plan'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ vars.AUTO_UPGRADE_APP_ID }}
+          private-key: ${{ secrets.AUTO_UPGRADE_APP_PRIVATE_KEY }}
+          owner: lbliii
+          repositories: ${{ matrix.library }}
+          permission-actions: read
+          permission-contents: ${{ needs.prepare.outputs.mode == 'verify' && 'read' || 'write' }}
+          permission-pull-requests: ${{ needs.prepare.outputs.mode != 'verify' && 'write' || '' }}
+          permission-checks: ${{ needs.prepare.outputs.mode == 'merge' && 'read' || '' }}
+          permission-statuses: ${{ needs.prepare.outputs.mode == 'merge' && 'read' || '' }}
+      - name: Check the publisher, CI and deployed revision
+        env:
+          PYTHON_GIL: "0"
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          AUTO_UPGRADE_ENABLED: ${{ vars.AUTO_UPGRADE_ENABLED }}
+          AUTO_UPGRADE_LIVE: ${{ vars.AUTO_UPGRADE_LIVE }}
+          LIBRARY: ${{ matrix.library }}
+          MODE: ${{ needs.prepare.outputs.mode }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: uv run --no-project --python 3.14t python -m scripts.reader_rollout "$MODE" --library "$LIBRARY" --version "$VERSION"
+      - name: Pass only deployment evidence to the browser runner
+        if: hashFiles('reader-proof/deployment.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-input-${{ matrix.library }}
+          path: reader-proof/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  verify:
+    needs: [prepare, library]
+    if: always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.mode != 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pages-input-*
+          path: reader-inputs
+      - uses: astral-sh/setup-uv@v8.2.0
+        with:
+          python-version: "3.14t"
+          cache-dependency-glob: uv.lock
+      - name: Verify live reader and homepage behavior
+        env:
+          PYTHON_GIL: "0"
+          MODE: ${{ needs.prepare.outputs.mode }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          uv sync --locked --group dev
+          uv run --locked playwright install --with-deps chromium
+          uv run --locked python -m scripts.reader_live --inputs reader-inputs --mode "$MODE" --version "$VERSION"
+      - name: Save live comparisons
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-readers
+          path: |
+            reader-inputs/*/*.json
+            reader-inputs/*/*.png
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 30

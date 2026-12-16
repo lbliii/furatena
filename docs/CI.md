@@ -670,3 +670,13 @@ To compare the offline pins with live deployments, run
 `uv run python scripts/reader_baselines.py --check`. To refresh them explicitly,
 run `uv run python scripts/reader_baselines.py --write config/reader-baselines.json`
 and review the diff. Never derive the baseline from the candidate wheel.
+
+### Production verification
+
+[Library rollout](RELEASING.md#library-release-automation) checks the exact
+deployment revision against the current regression baseline. It verifies the
+GitHub Pages archive digest and compares the live homepage, Docs, getting
+started, available API index and theme stylesheet byte for byte. The browser
+then checks canonical URLs, headings, responsive layout, keyboard focus,
+backlinks, Actions menus, code examples and interactive homepage playback.
+A failed site leaves evidence and does not prevent the other checks.

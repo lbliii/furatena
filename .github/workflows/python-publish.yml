@@ -122,3 +122,12 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
+
+  reader-rollout:
+    needs: [pypi-publish]
+    if: github.repository == 'lbliii/furatena' && !github.event.release.prerelease
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reader-rollout.yml
+    secrets:
+      AUTO_UPGRADE_APP_PRIVATE_KEY: ${{ secrets.AUTO_UPGRADE_APP_PRIVATE_KEY }}
