@@ -65,8 +65,11 @@ input = true
 .fura-landing .landing-find:focus-within {outline:2px solid var(--accent);outline-offset:3px}
 .fura-landing .landing-find input:focus {outline:none}
 .fura-landing[data-home-layout="search"] .landing-lead {text-align:center;padding-block:clamp(2rem,10vh,8rem)}
+/* Keep search-only homes centered, but bring authored content into view. */
+.fura-landing[data-home-layout="search"]:has(> .landing-copy) {padding-block-start:clamp(2rem,6vh,5rem)}
+.fura-landing[data-home-layout="search"]:has(> .landing-copy) .landing-lead {padding-block:0}
 .fura-landing[data-home-layout="search"] :is(.landing-summary,.landing-find) {margin-inline:auto}
-.fura-landing[data-home-layout="search"] .landing-links {justify-content:center;font-size:.96rem}
+.fura-landing[data-home-layout="search"] .landing-links {justify-content:center;font-size:.96rem;column-gap:clamp(.75rem,3vw,1.6rem)}
 .fura-landing .landing-links {margin:1.5rem 0 0}
 .fura-landing .landing-links a {color:inherit;text-underline-offset:.22em}
 .fura-landing .landing-links a:hover {color:var(--accent)}

@@ -6,6 +6,17 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.10] — 2026-12-16
+
+### Changed
+
+- Live rollout checks now verify the packaged Vanilla homepage and appearance control on Zoomies. ([#834](https://github.com/lbliii/furatena/issues/834))
+
+### Fixed
+
+- Vanilla separates paths, titles and headings in missing-page search results and keeps links steady on narrow screens. Search homepages bring the first example into view. Both pages keep their text legible in dark mode. ([#835](https://github.com/lbliii/furatena/issues/835))
+
+
 ## [0.6.9] — 2026-12-16
 
 ### Added
