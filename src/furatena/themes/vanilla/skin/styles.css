@@ -3,6 +3,10 @@
   .fura-root :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 }
 
+@media screen {
+  .fura-root:has(.fura-landing, .fura-error) { background: var(--bg); }
+}
+
 #page-root .fura-error__status { color: var(--accent); }
 #page-root .fura-error__recovery a:first-child {
   background: var(--kit-button, var(--ink));
@@ -10,6 +14,28 @@
   padding: .75rem 1.25rem;
 }
 #page-root .fura-error__recovery a:hover { filter: none; text-decoration: underline; }
+
+/* Keep the button in place when a search field loses its clear control on blur. */
+.fura-error__search-form[data-static-recovery] { margin-block: 1.5rem; }
+.fura-error__search-form[data-static-recovery] .fura-error__controls {
+  display: flex;
+  gap: .5rem;
+  margin-top: .5rem;
+  max-width: 36rem;
+}
+.fura-error__controls #recovery-search {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: .4rem;
+  padding: .5rem .75rem;
+  background: var(--bg);
+  color: var(--ink);
+}
+#page-root .fura-error__search-form[data-static-recovery] button {
+  background: var(--kit-button, var(--ink));
+  color: var(--kit-label, var(--bg));
+}
 
 /* The static search index supplies the trail and section independently. */
 .recovery-results :is(.recovery-trail, .recovery-section, .recovery-graph small) {

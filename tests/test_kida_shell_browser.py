@@ -1723,6 +1723,23 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
             await expect(page.locator(".recovery-title").first).to_have_attribute(
                 "href", "/elm/docs/first/#special-settings"
             )
+            await page.set_viewport_size({"width": 320, "height": 740})
+            await page.emulate_media(color_scheme="dark")
+            await expect(page.locator("body")).to_have_css("background-image", "none")
+            controls = page.get_by_role("search", name="Find a replacement page")
+            button = controls.get_by_role("button")
+            assert await button.evaluate("""button => {
+                const style = getComputedStyle(button);
+                return style.color !== style.backgroundColor;
+            }""")
+            search = controls.get_by_role("searchbox")
+            await search.focus()
+            assert await controls.evaluate("""form => {
+                const input = form.querySelector("input").getBoundingClientRect();
+                const button = form.querySelector("button").getBoundingClientRect();
+                return input.right < button.left && input.top < button.bottom
+                    && button.top < input.bottom;
+            }""")
             match = page.locator(".recovery-match").first
             await expect(match.locator(".recovery-section")).to_have_text("Special settings")
             assert await match.evaluate("""row => {
@@ -1778,6 +1795,7 @@ async def test_search_home_keeps_the_first_example_in_view(tmp_path: Path) -> No
                 await page.set_viewport_size({"width": width, "height": height})
                 await page.goto(ORIGIN + "/")
                 await page.evaluate("document.fonts.ready")
+                await expect(page.locator("body")).to_have_css("background-image", "none")
                 home = page.locator('.fura-landing[data-home-layout="search"]')
                 await expect(home.get_by_role("searchbox")).to_be_visible()
                 await expect(home.locator(".landing-copy pre")).to_be_in_viewport(ratio=1)

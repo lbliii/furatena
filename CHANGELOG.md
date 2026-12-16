@@ -14,7 +14,7 @@ reviewed files in `changelog.d/`.
 
 ### Fixed
 
-- Vanilla separates page paths, titles and matching sections in missing-page search results, and search homepages bring the first example closer to the search box. ([#835](https://github.com/lbliii/furatena/issues/835))
+- Vanilla separates paths, titles and headings in missing-page search results and keeps links steady on narrow screens. Search homepages bring the first example into view. Both pages keep their text legible in dark mode. ([#835](https://github.com/lbliii/furatena/issues/835))
 
 
 ## [0.6.9] — 2026-12-16
