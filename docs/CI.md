@@ -643,9 +643,33 @@ keep the guide grid. Zoomies has authored reference guides and no generated API 
 Zoomies is the default reader test site. Its Pages build uses the released
 publisher, Docs layout and Vanilla skin with only site identity, mounts and
 content supplied by the library. Keep templates, navigation, recovery pages
-and reader styling in Furatena. The live rollout checks the packaged layout
-and skin, search landing page and visible mode icon instead of a product
-animation. Historical snapshots retain their original covers.
+and reader styling in Furatena. The [Zoomies journey](../scripts/zoomies_reader.py)
+runs against the candidate wheel on the current customer snapshot and again
+on the public site after deployment. Historical comparisons keep their
+original covers. The development group pins Plume's optional browser API.
+Neither the customer site nor its publisher needs that dependency.
+
+The checks start with fresh contexts at 1440 × 768 and 390 × 844 in light
+mode and 320 × 740 and 1366 × 768 in dark mode. They verify the packaged
+presentation, visible appearance icon, install example before scrolling,
+solid text contrast and document width. On an unknown URL the exported
+recovery page must return HTTP 404. Searching for “Handshake” must separate
+the trail, title and section. The first click from the focused field must
+reach the visible matching heading. A missing asset still fails. Gradients
+that prevent a reliable contrast measurement require attention.
+
+Inspect the stage, URL, engine and screenshot in the candidate or live report.
+Home and recovery run independently, so a broken home does not hide a second
+failure. To reproduce the candidate check locally after resolving the current
+manifest, run the following from a development checkout.
+
+```sh
+PYTHON_GIL=0 uv run python scripts/reader_baselines.py --write build/reader-baselines.json
+PYTHON_GIL=0 uv run playwright install chromium webkit
+PYTHON_GIL=0 FURA_READER_MANIFEST=build/reader-baselines.json \
+  FURA_READER_REPORT_DIR=build/readers FURA_READER_BROWSERS=chromium,webkit \
+  uv run python -m pytest scripts/migrated_readers.py -k zoomies
+```
 
 The read-only [Firefox workflow](../.github/workflows/reader-upgrades.yml) runs
 on Linux for relevant pull requests including drafts, merge groups, published

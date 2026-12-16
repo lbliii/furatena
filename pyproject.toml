@@ -77,8 +77,10 @@ Documentation = "https://github.com/lbliii/furatena/tree/main/docs"
 [tool.uv]
 python-preference = "only-managed"
 
+[tool.uv.sources]
+plume-pages = { git = "https://github.com/lbliii/plume.git", rev = "dd3b171e7a08f6a45110df58cd8a392120087c57" }
+
 # Optional: local Chirp co-development. Uncomment and set path on your machine.
-# [tool.uv.sources]
 # bengal-chirp = { path = "../chirp", editable = true }
 
 [tool.setuptools.packages.find]
@@ -207,4 +209,5 @@ dev = [
     "coverage[toml]>=7.10",
     "ty>=0.0.57",
     "towncrier>=25.8.0",
+    "plume-pages[browser]",
 ]

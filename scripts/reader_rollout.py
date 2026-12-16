@@ -71,6 +71,19 @@ def latest() -> str:
     return version
 
 
+def require_latest(version: str) -> None:
+    """Wait for older PyPI responses, never wait out a newer release."""
+    for attempt in range(20):
+        if attempt:
+            time.sleep(15)
+        current = latest()
+        if current == version:
+            return
+        if tuple(map(int, current.split("."))) > tuple(map(int, version.split("."))):
+            raise ValueError("Release superseded during rollout")
+    raise ValueError(f"PyPI still reports {current}, expected {version}")
+
+
 def target(dist: Path | None) -> str:
     """Bind the automatic rollout to the exact wheel accepted by Trusted Publishing."""
     if dist is None:
@@ -81,18 +94,14 @@ def target(dist: Path | None) -> str:
     if not re.fullmatch(VERSION, version) or os.environ["GITHUB_REF"] != f"refs/tags/v{version}":
         raise ValueError("Only stable vX.Y.Z release tags may roll out")
     wheel = dist / f"furatena-{version}-py3-none-any.whl"
-    for _ in range(20):
-        if latest() == version:
-            break
-        time.sleep(15)
-    else:
-        raise ValueError(f"{version} is not the latest stable release on PyPI")
+    require_latest(version)
     if hashlib.sha256(wheel.read_bytes()).hexdigest() != wheel_digest(version):
         raise ValueError(f"PyPI wheel differs from the tested distribution for {version}")
     return version
 
 
 def guard(name: str, version: str) -> None:
+    require_latest(version)
     flags = json.loads(fetch(FLAGS))
     for key in ("enabled", "live"):
         if os.environ.get(f"AUTO_UPGRADE_{key.upper()}") != "true" or flags.get(key) is not True:
@@ -100,8 +109,6 @@ def guard(name: str, version: str) -> None:
         for repo in ("furatena", name):
             if flags.get("repos", {}).get(repo, {}).get(key, True) is not True:
                 raise ValueError(f"{repo} has disabled {key}")
-    if latest() != version:
-        raise ValueError("Release superseded during rollout")
 
 
 def bump(pin: Pin, source: bytes, lock: bytes, version: str) -> dict[str, str]:
@@ -300,9 +307,20 @@ def deployed(name: str, revision: str, wait: bool) -> dict[str, Any]:
 
 def evidence(name: str, version: str, revision: str, out: Path, wait: bool) -> None:
     run = deployed(name, revision, wait)
-    current, previous = resolve_site(name, load())
-    if (current.revision, current.version) != (revision, version):
-        raise ValueError(f"{name}: regression baseline does not match deployment")
+    # The filtered successful-runs list can lag behind the exact main run.
+    # Only retry older pins. A different revision of the same or newer version
+    # cannot supply evidence for the requested deployment.
+    seed = load()
+    for attempt in range(10 if wait else 1):
+        if attempt:
+            time.sleep(15)
+        current, previous = resolve_site(name, seed)
+        if (current.revision, current.version) == (revision, version):
+            break
+        if tuple(map(int, current.version.split("."))) >= tuple(map(int, version.split("."))):
+            raise ValueError(f"{name}: regression baseline does not match deployment")
+    else:
+        raise TimeoutError(f"{name}: still seeing {current.version} after {version} deployed")
     summary(f"**{name}** [{previous.version} → {current.version}]({run['html_url']})")
     repo = f"repos/lbliii/{name}"
     out.mkdir(parents=True, exist_ok=True)

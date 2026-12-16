@@ -18,8 +18,10 @@ from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 from scripts.reader_baselines import DEFAULT, Pin, load
 from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
+from scripts.zoomies_reader import verify_zoomies
 
-SNAPSHOTS = load(Path(os.environ.get("FURA_READER_MANIFEST", DEFAULT)))
+MANIFEST = Path(os.environ.get("FURA_READER_MANIFEST", DEFAULT)).resolve()
+SNAPSHOTS = load(MANIFEST)
 SNAPSHOT = os.environ.get("FURA_READER_SNAPSHOT", "current")
 SITES = SNAPSHOTS[SNAPSHOT]
 PINS = {name: pin.revision for name, pin in SITES.items()}
@@ -118,10 +120,14 @@ def _serve(page: Page, public: Path, name: str) -> None:
         path = public / unquote(url.path.removeprefix(prefix))
         if path.is_dir():
             path /= "index.html"
-        if not path.resolve().is_relative_to(public.resolve()) or not path.is_file():
-            route.fulfill(status=404, body="")
-        else:
+        if not path.resolve().is_relative_to(public.resolve()):
+            route.abort()
+        elif path.is_file():
             route.fulfill(path=path)
+        elif route.request.resource_type == "document" and (public / "404.html").is_file():
+            route.fulfill(status=404, path=public / "404.html")
+        else:
+            route.fulfill(status=404, body="")
 
     page.route("**/*", handle)
 
@@ -284,6 +290,19 @@ def test_migrated_reader(library: Library, engine: str) -> None:
             if library.released:
                 _check_site(library, library.released, browser, report, baseline=True)
             _check_site(library, library.candidate, browser, report, baseline=False)
+            # The original historical replay predates Zoomies adopting Vanilla.
+            if (
+                library.name == "zoomies"
+                and SNAPSHOT == "current"
+                and MANIFEST != DEFAULT.with_name("reader-baselines-legacy.json")
+            ):
+                verify_zoomies(
+                    browser,
+                    "https://reader.test/zoomies/",
+                    library.report,
+                    report,
+                    serve=lambda page: _serve(page, library.candidate, library.name),
+                )
             report["passed"] = True
         finally:
             (library.report / f"{engine}.json").write_text(json.dumps(report, indent=2))

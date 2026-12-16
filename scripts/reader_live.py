@@ -19,6 +19,7 @@ from furatena.catalog.theme_audit import _code_blocks, _reader, _scenes
 from scripts.migrated_readers import _measure
 from scripts.reader_baselines import LIBRARIES, fetch
 from scripts.reader_rollout import summary
+from scripts.zoomies_reader import verify_zoomies
 
 SCENES = {
     "chirp": "fura-edition",
@@ -36,6 +37,13 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
     if name != "zoomies":
         routes.append("api/")
     paths = {route + "index.html": route for route in routes}
+    if name == "zoomies":
+        for asset in (
+            "404.html",
+            "docs-theme/local/styles.css",
+            "docs-theme/local/js/fura-static-search.js",
+        ):
+            paths[asset] = asset
     manifest = "docs-assets/manifest.json"
     files: dict[str, bytes] = {}
     with (
@@ -60,7 +68,11 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
     theme = "docs-assets/" + json.loads(files[manifest])["theme_css"]
     if not re.fullmatch(r"docs-assets/theme\.[a-f0-9]+\.css", theme):
         raise ValueError(f"{name}: invalid theme path")
-    if any(theme.encode() not in files[key] for key, route in paths.items() if route):
+    if any(
+        theme.encode() not in files[key]
+        for key, route in paths.items()
+        if route in routes and route
+    ):
         raise ValueError(f"{name}: unexpected reader stylesheet")
     paths[theme] = theme
     return {route: hashlib.sha256(files[key]).hexdigest() for key, route in paths.items()}
@@ -101,7 +113,7 @@ def exercise(browser: Browser, name: str, base: str, out: Path, report: dict[str
     )
     try:
         for path in report["files"]:
-            if path.endswith(".css"):
+            if path.endswith((".css", ".js", ".html")):
                 continue
             url = base + path
             response = page.goto(url, timeout=40000)
@@ -115,18 +127,7 @@ def exercise(browser: Browser, name: str, base: str, out: Path, report: dict[str
             page.evaluate("document.fonts.ready")
             if not path:
                 _code_blocks(page)
-                if name == "zoomies":
-                    for kind, pack in (("layout", "docs"), ("skin", "vanilla")):
-                        meta = page.locator(f'meta[name="furatena:presentation-{kind}"]')
-                        expect(meta).to_have_attribute(
-                            "content", re.compile(rf"^{pack}@.+:packaged$")
-                        )
-                    expect(page.locator("[data-plume-timeline]")).to_have_count(0)
-                    expect(page.locator('.fura-landing[data-home-layout="search"]')).to_be_visible()
-                    expect(
-                        page.locator(".docs-site [data-fura-theme-switch] svg:visible")
-                    ).to_have_count(1)
-                else:
+                if name != "zoomies":
                     _scenes(page, 2880, expected=SCENES[name])
                 page.emulate_media(reduced_motion="reduce")
                 continue
@@ -179,12 +180,17 @@ def verify(name: str, out: Path) -> None:
         report["files"] = expected_files(name, out / "pages.zip")
         wait_for_pages(base, report["files"])
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            try:
-                report["chromium"] = browser.version
-                exercise(browser, name, base, out, report)
-            finally:
-                browser.close()
+            engines = [pw.chromium, pw.webkit] if name == "zoomies" else [pw.chromium]
+            for engine in engines:
+                browser = engine.launch()
+                try:
+                    report[engine.name] = browser.version
+                    if name == "zoomies":
+                        verify_zoomies(browser, base, out, report, files=report["files"])
+                    if engine.name == "chromium":
+                        exercise(browser, name, base, out, report)
+                finally:
+                    browser.close()
         report["passed"] = True
     finally:
         (out / "verification.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -216,7 +216,16 @@ jobs:
         env:
           FURA_READER_MANIFEST: build/reader-baselines.json
           FURA_READER_WHEEL_DIR: dist
+          FURA_READER_REPORT_DIR: reader-reports
         run: make ci-migrated-readers
+      - name: Keep the Zoomies browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoomies-candidate
+          path: reader-reports/zoomies/
+          if-no-files-found: error
+          retention-days: 14
       - name: Save deployed reader baselines
         if: ${{ !cancelled() && hashFiles('build/reader-baselines.json') != '' }}
         uses: actions/upload-artifact@v4
