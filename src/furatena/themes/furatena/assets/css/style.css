@@ -239,7 +239,7 @@
   }
 
   /* A swapped page can own its edges without changing the persistent shell. */
-  .fura-main:has(> #page-root[data-fura-surface="app"] > :is([data-fura-full-bleed], .header-appshell)) {
+  .fura-main:has(> #page-root[data-fura-surface="app"] > :is([data-fura-full-bleed], .header-appshell, .docs-site)) {
     padding-block: 0;
   }
 }

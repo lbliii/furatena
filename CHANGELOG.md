@@ -6,6 +6,22 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.9] — 2026-12-16
+
+### Added
+
+- Stable releases can now prepare publisher upgrades across the active Docs libraries and verify deployed pages and reader behavior. ([#824](https://github.com/lbliii/furatena/issues/824))
+
+### Changed
+
+- The README shows how one guide reaches the website, Markdown, search and the catalog, with examples from sites using Furatena. ([#346](https://github.com/lbliii/furatena/issues/346))
+
+### Fixed
+
+- The default Docs header sits flush with the page and shows its appearance icon, static search separates Reset from the result count, and the exports and workspace pages use clearer labels. ([#824](https://github.com/lbliii/furatena/issues/824))
+- Reader upgrades and live checks use authenticated Pages history to avoid interruptions from GitHub’s shared anonymous API limit. ([#829](https://github.com/lbliii/furatena/issues/829))
+
+
 ## [0.6.8] — 2026-12-15
 
 ### Added

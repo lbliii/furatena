@@ -469,6 +469,20 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await expect(page.get_by_role("searchbox", name="Search documentation")).to_be_visible()
             await expect(page.locator(".fura-navbar-dropdown__trigger")).to_have_count(0)
 
+            await expect(page.locator("#main")).to_have_css("padding-block-start", "0px")
+            await expect(page.locator("#main")).to_have_css("padding-block-end", "0px")
+            switch = page.get_by_role("switch", name="Dark mode")
+            for checked in ("true", "false"):
+                await switch.click()
+                await expect(switch).to_have_attribute("aria-checked", checked)
+                await expect(switch.locator("svg:visible")).to_have_count(1)
+            await page.goto(ORIGIN + "/portal/")
+            workspace = page.locator("[data-reader-workspace]")
+            await expect(workspace).to_contain_text("pages")
+            await expect(workspace).not_to_contain_text("across 1 spaces")
+            await page.goto(ORIGIN + "/develop/")
+            await expect(page.locator("h1")).to_have_text("Developer exports")
+
             # Exercise the full shell with a site that supplies menu definitions.
             with config.open("a") as settings:
                 settings.write("site: {navigation: {documentation: {menu_label: Reference}}}\n")
@@ -1419,6 +1433,11 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
             await query.fill("<b>unused</b>")
             await expect(results).to_contain_text("<b>unused</b>")
             await expect(results.locator("b")).to_have_count(0)
+            summary = page.locator(".search-workspace-panel__summary")
+            await expect(summary).to_have_css("display", "flex")
+            await expect(summary.get_by_role("link", name="Reset")).to_have_css(
+                "text-decoration-line", "underline"
+            )
             assert requests.count("/search") == 1
             assert "/search/suggest" not in requests
         finally:

@@ -23,13 +23,13 @@ input = true
   <header>
     <p>Workspace</p>
     <h1 id="portal-title">Your spaces</h1>
-    <span>{{ page_count }} pages across {{ mounts | length }} spaces</span>
+    {% if mounts | length > 1 %}<span>{{ page_count }} pages across {{ mounts | length }} spaces</span>{% end %}
   </header>
   <div>
     {% for mount in mounts %}
     <a href="{{ mount.href }}"{{ route_link_attrs(mount.href) | html_attrs }}>
       <strong>{{ mount.label }}</strong>
-      <span>{{ mount.page_count }} pages{% if mount.default %} · Default{% end %}</span>
+      <span>{{ mount.page_count }} page{% if mount.page_count != 1 %}s{% end %}{% if mount.default and mounts | length > 1 %} · Default{% end %}</span>
     </a>
     {% end %}
   </div>
