@@ -1,0 +1,151 @@
+"""One Vanilla customer journey for the candidate wheel and the deployed site."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal
+
+from playwright.sync_api import Browser, Page, Response, expect
+from plume.browser import (
+    check_contrast,
+    check_in_view,
+    check_stacked,
+    check_viewport,
+    click_stable,
+)
+
+HEADING = "docs/concepts/connection-lifecycle/#handshake"
+MISSING = "missing-zoomies-page/"
+# A short laptop screen exercises the fold. On small screens the search field
+# used to wrap its submit button on focus and move the first result on blur.
+VIEWS: tuple[tuple[int, int, Literal["light", "dark"]], ...] = (
+    (1440, 768, "light"),
+    (390, 844, "light"),
+    (320, 740, "dark"),
+    (1366, 768, "dark"),
+)
+
+
+def _open(page: Page, url: str, status: int, digest: str | None) -> None:
+    response = page.goto(url, timeout=40000)
+    if response is None or response.status != status or page.url != url:
+        raise ValueError(f"Expected HTTP {status} at {url}, received {response}")
+    if digest and hashlib.sha256(response.body()).hexdigest() != digest:
+        raise ValueError(f"{url} does not match the deployment archive")
+    page.evaluate("document.fonts.ready")
+
+
+def _home(page: Page) -> None:
+    for kind, pack in (("layout", "docs"), ("skin", "vanilla")):
+        meta = page.locator(f'meta[name="furatena:presentation-{kind}"]')
+        expect(meta).to_have_attribute("content", re.compile(rf"^{pack}@.+:packaged$"))
+    expect(page.locator("[data-plume-timeline]")).to_have_count(0)
+    home = page.locator('.fura-landing[data-home-layout="search"]')
+    expect(home.get_by_role("searchbox")).to_be_visible()
+    expect(page.locator(".docs-site [data-fura-theme-switch] svg:visible")).to_have_count(1)
+    example = home.locator(".landing-copy pre").first
+    expect(example).to_contain_text("pip install bengal-zoomies")
+    check_viewport(page)
+    check_in_view(example)
+    check_contrast(home.locator(".landing-title"))
+    check_contrast(home.locator(".landing-find button"))
+
+
+def _recover(page: Page, base: str, capture: Path) -> None:
+    field = page.locator("#recovery-search")
+    field.fill("Handshake")
+    field.press("Enter")
+    row = page.locator(".recovery-match").first
+    trail = row.locator(".recovery-trail")
+    title = row.locator(".recovery-title")
+    section = row.locator(".recovery-section")
+    expect(section).to_have_text("Handshake")
+    expect(title).to_have_text("Connection Lifecycle")
+    expect(title).to_have_attribute("href", "/zoomies/" + HEADING)
+    expect(field).to_be_focused()
+    check_viewport(page)
+    check_stacked(trail, title, section)
+    for label in (trail, title, section, page.locator("[data-static-recovery] button")):
+        check_contrast(label)
+    page.screenshot(path=capture)
+    click_stable(title)
+    expect(page).to_have_url(base + HEADING)
+    expect(page.locator("#handshake")).to_be_in_viewport()
+
+
+def verify_zoomies(
+    browser: Browser,
+    base: str,
+    out: Path,
+    report: dict[str, Any],
+    *,
+    serve: Callable[[Page], None] | None = None,
+    files: dict[str, str] | None = None,
+) -> None:
+    """Use the same interactions under a local Pages mount or the real public origin."""
+    if (serve is None) == (files is None):
+        raise ValueError("Choose either a mounted export or verified deployment hashes")
+    engine = browser.browser_type.name
+    phase = "candidate" if serve else "live"
+    failures: list[Exception] = []
+    for width, height, scheme in VIEWS:
+        key = f"{phase}-{engine}-{width}-{scheme}"
+        for stage in ("home", "recovery"):
+            case = f"{key}-{stage}"
+            result = report.setdefault("zoomies", {})[case] = {
+                "passed": False,
+                "base": base,
+                "height": height,
+                "stage": stage,
+            }
+            page = browser.new_page(
+                viewport={"width": width, "height": height},
+                color_scheme=scheme,
+                reduced_motion="reduce",
+                service_workers="block",
+            )
+            try:
+                if serve:
+                    serve(page)
+                errors = _observe(page, base)
+                if stage == "home":
+                    _open(page, base, 200, files[""] if files is not None else None)
+                    _home(page)
+                    page.screenshot(path=out / f"{case}.png")
+                else:
+                    _open(
+                        page, base + MISSING, 404, files["404.html"] if files is not None else None
+                    )
+                    _recover(page, base, out / f"{case}.png")
+                if errors:
+                    raise ValueError(f"Browser errors: {errors[:4]}")
+                result.update(passed=True, url=page.url)
+            except Exception as exc:
+                result.update(url=page.url, error=str(exc))
+                exc.add_note(f"Zoomies {case} at {page.url}")
+                failures.append(exc)
+                if not page.is_closed():
+                    page.screenshot(path=out / f"{case}-failure.png", full_page=True)
+            finally:
+                page.close()
+    if failures:
+        raise ExceptionGroup(f"Zoomies {phase} checks failed in {engine}", failures)
+
+
+def _observe(page: Page, base: str) -> list[str]:
+    errors: list[str] = []
+
+    def observe(response: Response) -> None:
+        if response.status >= 400 and not (
+            response.url == base + MISSING
+            and response.status == 404
+            and response.request.resource_type == "document"
+        ):
+            errors.append(f"{response.status} {response.url}")
+
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("response", observe)
+    return errors

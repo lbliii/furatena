@@ -263,7 +263,7 @@
         "src/furatena/catalog/_scene_audit.py", "src/furatena/catalog/_scene_contracts.py",
         "src/furatena/catalog/_scene_probe.js",
         "src/furatena/catalog/reader_contract.py", "src/furatena/catalog/reader_review.py",
-        "scripts/reader_live.py", "scripts/reader_rollout.py", "tests/test_reader_rollout.py",
+        "scripts/zoomies_reader.py", "scripts/reader_live.py", "scripts/reader_rollout.py", "tests/test_reader_rollout.py",
         "config/reader-baselines*.json", "scripts/reader_baselines.py", "tests/test_reader_upgrade.py",
         "scripts/migrated_readers.py", "scripts/reader_upgrade.py", "tests/test_reader_review.py",
         "src/furatena/catalog/toc.py", "src/furatena/catalog/vendor_paths.py",

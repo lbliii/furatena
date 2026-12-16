@@ -81,6 +81,12 @@ def test_release_gates_use_live_manifest(workflow, job):
     steps = data["jobs"][job]["steps"]
     (check,) = [step for step in steps if step.get("run") == "make ci-migrated-readers"]
     assert check["env"]["FURA_READER_WHEEL_DIR"] == "dist"
+    assert check["env"]["FURA_READER_REPORT_DIR"] == "reader-reports"
+    assert any(
+        step.get("if") == "always()"
+        and step.get("with", {}).get("path") == "reader-reports/zoomies/"
+        for step in steps[steps.index(check) + 1 :]
+    )
     assert_authenticated_resolution(steps[: steps.index(check)])
     assert check["env"]["FURA_READER_MANIFEST"] == "build/reader-baselines.json"
     assert "GH_TOKEN" not in check["env"]
@@ -403,3 +409,63 @@ def test_current_reader_does_not_inherit_legacy_title_exception(pair, upgrade):
     (new / "api/demo.md").write_text("# demo\n\nbody")
     with pytest.raises(AssertionError, match="downloadable"):
         upgrade.compare_exports(old, new, version="0.6.5")
+
+
+def test_missing_document_uses_exported_recovery_but_missing_asset_does_not(tmp_path, upgrade):
+    from types import SimpleNamespace
+
+    from scripts.migrated_readers import _serve
+
+    (tmp_path / "404.html").write_text("Recovery")
+    callbacks = {}
+    _serve(SimpleNamespace(route=callbacks.__setitem__), tmp_path, "zoomies")
+
+    def request(kind):
+        result = {}
+        callbacks["**/*"](
+            SimpleNamespace(
+                request=SimpleNamespace(
+                    url="https://reader.test/zoomies/missing", resource_type=kind
+                ),
+                fulfill=result.update,
+            )
+        )
+        return result
+
+    assert request("document") == {"status": 404, "path": tmp_path / "404.html"}
+    assert request("script") == {"status": 404, "body": ""}
+
+
+def test_zoomies_live_verification_requires_both_browsers(upgrade, monkeypatch, tmp_path):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from scripts import reader_live
+
+    (tmp_path / "deployment.json").write_text('{"library":"zoomies"}')
+    browsers = {
+        name: SimpleNamespace(name=name, version=name, close=lambda: None)
+        for name in ("chromium", "webkit")
+    }
+    engines = SimpleNamespace(
+        **{name: SimpleNamespace(name=name, launch=lambda b=b: b) for name, b in browsers.items()}
+    )
+    monkeypatch.setattr(reader_live, "sync_playwright", lambda: nullcontext(engines))
+    files = {"": "abc", "404.html": "def"}
+    monkeypatch.setattr(reader_live, "expected_files", lambda *_: files)
+    monkeypatch.setattr(reader_live, "wait_for_pages", lambda *_: None)
+    monkeypatch.setattr(reader_live, "exercise", lambda *_: None)
+    seen = []
+
+    def verify(browser, base, out, report, **kwargs):
+        assert base == "https://lbliii.github.io/zoomies/"
+        assert kwargs == {"files": files}
+        seen.append(browser.name)
+        if browser.name == "webkit":
+            raise AssertionError("unstable click")
+
+    monkeypatch.setattr(reader_live, "verify_zoomies", verify)
+    with pytest.raises(AssertionError, match="unstable click"):
+        reader_live.verify("zoomies", tmp_path)
+    assert seen == ["chromium", "webkit"]
+    assert json.loads((tmp_path / "verification.json").read_text())["passed"] is False

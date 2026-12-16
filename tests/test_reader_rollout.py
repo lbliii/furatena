@@ -59,6 +59,7 @@ def test_workflow_isolates_automation_and_browser(rollout):
     assert "persist-credentials: false" in yaml.safe_dump(library)
     browser = yaml.safe_dump(jobs["verify"])
     assert "secrets." not in browser and "GH_TOKEN" not in browser
+    assert "playwright install --with-deps chromium webkit" in browser
     assert "scripts.reader_live" in browser
     assert "scripts.reader_live" not in yaml.safe_dump(library)
 
@@ -281,6 +282,9 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
         "docs-assets/manifest.json": b'{"theme_css":"theme.abcd.css"}',
         "docs-assets/theme.abcd.css": b"css",
         "index.html": b"home",
+        "404.html": b"recovery",
+        "docs-theme/local/styles.css": b"skin",
+        "docs-theme/local/js/fura-static-search.js": b"recovery script",
         "docs/index.html": b"/docs-assets/theme.abcd.css",
         "docs/get-started/index.html": b"/docs-assets/theme.abcd.css",
     }
@@ -294,14 +298,22 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
     with zipfile.ZipFile(archive, "w") as zipped:
         zipped.writestr("artifact.tar", stream.getvalue())
     expected = reader_live.expected_files("zoomies", archive)
-    assert set(expected) == {"", "docs/", "docs/get-started/", "docs-assets/theme.abcd.css"}
+    assert set(expected) == {
+        "",
+        "docs/",
+        "docs/get-started/",
+        "docs-assets/theme.abcd.css",
+        "404.html",
+        "docs-theme/local/styles.css",
+        "docs-theme/local/js/fura-static-search.js",
+    }
     monkeypatch.setattr(
         reader_live,
         "fetch",
-        lambda route: files[route if route.endswith(".css") else route + "index.html"],
+        lambda route: files[route if route in files else route + "index.html"],
     )
     reader_live.wait_for_pages("", expected)
-    files["index.html"] = b"old"
+    files["404.html"] = b"old"
     monkeypatch.setattr(reader_live.time, "sleep", lambda _: None)
     with pytest.raises(ValueError, match="differs"):
         reader_live.wait_for_pages("", expected)
@@ -353,3 +365,27 @@ def test_browser_collects_all_failures_without_silently_skipping_sites(
         reader_live.check_all(tmp_path, "verify", "0.6.7")
     assert tuple(seen) == rollout.LIBRARIES[:-1]
     assert len(caught.value.exceptions) == 2
+
+
+def test_pypi_lag_retries_only_older_versions(rollout, monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(rollout.time, "sleep", sleeps.append)
+    versions = iter(["0.6.9", "0.6.10", "0.6.11"])
+    monkeypatch.setattr(rollout, "latest", lambda: next(versions))
+    rollout.require_latest("0.6.10")
+    with pytest.raises(ValueError, match="superseded"):
+        rollout.require_latest("0.6.10")
+    assert sleeps == [15]
+
+
+def test_fresh_deployment_waits_for_successful_pages_index(rollout, pin, monkeypatch, tmp_path):
+    target = pin._replace(version="0.6.10", revision="c" * 40)
+    observations = iter([(pin, pin), (target, pin)])
+    sleeps = []
+    monkeypatch.setattr(rollout, "deployed", lambda *_: {"html_url": "run", "id": 7})
+    monkeypatch.setattr(rollout, "resolve_site", lambda *_: next(observations))
+    monkeypatch.setattr(rollout, "download", lambda *_: "verified")
+    monkeypatch.setattr(rollout.time, "sleep", sleeps.append)
+    rollout.evidence("zoomies", target.version, target.revision, tmp_path, True)
+    assert sleeps == [15]
+    assert json.loads((tmp_path / "deployment.json").read_text())["revision"] == target.revision

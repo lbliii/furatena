@@ -132,7 +132,7 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           uv sync --locked --group dev
-          uv run --locked playwright install --with-deps chromium
+          uv run --locked playwright install --with-deps chromium webkit
           uv run --locked python -m scripts.reader_live --inputs reader-inputs --mode "$MODE" --version "$VERSION"
       - name: Save live comparisons
         if: always()

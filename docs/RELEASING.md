@@ -17,6 +17,22 @@ experiments that still pin digests. It is not the license boundary and is not
 required for open-source adopters. Prefer PyPI installs in Railway templates
 going forward.
 
+## Zoomies release checks
+
+Before PyPI publication, the tested distribution must pass the
+[Vanilla reader journey](CI.md#migrated-readers) on the current Zoomies content
+in Chromium, WebKit and Firefox. Look in the `zoomies-candidate` artifact for
+screenshots and JSON, including on failure. After a stable release deploys,
+the rollout validates the archive, public HTML, recovery page, skin and search
+script, then repeats the journey in Chromium and WebKit. Inspect `live-readers`
+for the results. A failed live check marks the rollout failed and leaves
+the already published package intact. Draft upgrades still need deployment
+before they can supply live evidence.
+
+Older PyPI metadata and the Pages success index can lag a published release.
+The automation waits briefly for those views to catch up. It rejects a newer
+version, a different revision of the same version or a digest mismatch.
+
 ## Library release automation
 
 After Trusted Publishing succeeds for a stable release, [Library rollout](../.github/workflows/reader-rollout.yml)
