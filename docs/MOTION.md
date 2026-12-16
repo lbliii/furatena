@@ -56,10 +56,12 @@ Use CSS for reader feedback so a normal article does not download the scene bund
 | Patitas | Turn the sheet from Markdown to its tree or rendered HTML | fura-fold |
 | Rosettes | Pull the new ink across the printing plate and reveal its name | fura-press |
 | Chirp | Reprint only the changed lines of the front-page headline | fura-edition |
-| Zoomies | Follow a datagram through the event loop, protocol and outgoing queue | fura-relay |
+| Zoomies (historical fixture) | Follow a datagram through the event loop, protocol and outgoing queue | fura-relay |
 | Milo | Tune the selected signal before the teletype prints the ticket | milo-console |
 | Pounce | Scrub the response, compare buffered delivery with streaming | pounce-trace |
 | Plume | Follow an edit from changed copy to source to affected routes | plume-review |
+
+Zoomies now exercises the stock search landing page. Keep relay coverage in the historical fixture.
 
 For a new cover, put `data-plume-timeline` on the smallest stable scene root.
 Mark descendants with `data-plume-track`. The fold, press and edition recipes
@@ -194,7 +196,7 @@ stroke offset. The assertions run against the rendered controls and artwork.
 | Patitas | Leaf | Sheet opens before its imprint, selected representation is visible | 460 ms |
 | Rosettes | Print | Ink reveals before the matching image and caption settle | 530 ms |
 | Chirp | Headline | Lines arrive in order and agree with the spoken headline | 410 ms |
-| Zoomies | Packet | Packet follows the SVG path and stops match the caption | 1440 ms |
+| Zoomies (historical fixture) | Packet | Packet follows the SVG path and stops match the caption | 1440 ms |
 | Milo | Ticket | Signal tunes before printing the selected channel | 760 ms |
 | Pounce | Sweep | Cursor, time, line and buffered or streaming delivery agree | 1000 ms |
 | Plume | Route marks | Edit precedes source and routes, changed count matches links | 720 ms |
