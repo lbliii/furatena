@@ -30613,22 +30613,24 @@
       "url": "/api/furatena/catalog/theme_assets/"
     },
     {
-      "description": "Offline visual checks for a staged Furatena site. Requires Playwright + Chromium.",
+      "description": "Offline visual checks for a staged Furatena site. Requires Playwright and the selected browser.",
       "name": "furatena.catalog.theme_audit",
       "source_path": "src/furatena/catalog/theme_audit.py",
       "symbols": [
         {
           "annotations": {
+            "engine": "str",
             "expect_scene": "str | None",
             "prefix": "str",
             "return": "None",
             "root": "Path",
+            "seed": "int | None",
             "start": "str"
           },
           "description": "Exercise the staged site at its deployment prefix, starting at a relative route.",
           "kind": "function",
           "qualified_name": "furatena.catalog.theme_audit.audit",
-          "signature": "def audit(root: Path, prefix: str, start: str = '', *, expect_scene: str | None = None) -> None",
+          "signature": "def audit(root: Path, prefix: str, start: str = '', *, expect_scene: str | None = None, engine: str = 'chromium', seed: int | None = None) -> None",
           "url": "/api/furatena/catalog/theme_audit/#furatenacatalogtheme_auditaudit"
         }
       ],
