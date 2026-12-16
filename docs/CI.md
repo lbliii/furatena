@@ -638,7 +638,14 @@ checks enforce the candidate column and title sizes, alignment, overflow,
 link colors, open menu surface and keyboard focus. Generated Python
 directories use the wider reference grid and symbol search in place of the
 old outline. All original heading targets remain required. Authored indexes
-keep the guide grid. Zoomies has no API index.
+keep the guide grid. Zoomies has authored reference guides and no generated API index.
+
+Zoomies is the default reader test site. Its Pages build uses the released
+publisher, Docs layout and Vanilla skin with only site identity, mounts and
+content supplied by the library. Keep templates, navigation, recovery pages
+and reader styling in Furatena. The live rollout checks the packaged layout
+and skin, search landing page and visible mode icon instead of a product
+animation. Historical snapshots retain their original covers.
 
 The read-only [Firefox workflow](../.github/workflows/reader-upgrades.yml) runs
 on Linux for relevant pull requests including drafts, merge groups, published

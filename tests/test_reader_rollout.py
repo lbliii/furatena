@@ -31,7 +31,7 @@ def pin(rollout):
 def test_workflow_isolates_automation_and_browser(rollout):
     from scripts.reader_live import SCENES
 
-    assert set(SCENES) == set(rollout.LIBRARIES)
+    assert set(SCENES) == set(rollout.LIBRARIES) - {"zoomies"}
     data = yaml.safe_load((ROOT / ".github/workflows/reader-rollout.yml").read_text())
     assert set(data.get("on") or data[True]) == {"workflow_call", "schedule", "workflow_dispatch"}
     assert data["permissions"] == {"contents": "read"}

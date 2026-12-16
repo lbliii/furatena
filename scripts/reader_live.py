@@ -27,7 +27,6 @@ SCENES = {
     "patitas": "fura-fold",
     "pounce": "pounce-trace",
     "rosettes": "fura-press",
-    "zoomies": "fura-relay",
 }
 
 
@@ -116,7 +115,19 @@ def exercise(browser: Browser, name: str, base: str, out: Path, report: dict[str
             page.evaluate("document.fonts.ready")
             if not path:
                 _code_blocks(page)
-                _scenes(page, 2880, expected=SCENES[name])
+                if name == "zoomies":
+                    for kind, pack in (("layout", "docs"), ("skin", "vanilla")):
+                        meta = page.locator(f'meta[name="furatena:presentation-{kind}"]')
+                        expect(meta).to_have_attribute(
+                            "content", re.compile(rf"^{pack}@.+:packaged$")
+                        )
+                    expect(page.locator("[data-plume-timeline]")).to_have_count(0)
+                    expect(page.locator('.fura-landing[data-home-layout="search"]')).to_be_visible()
+                    expect(
+                        page.locator(".docs-site [data-fura-theme-switch] svg:visible")
+                    ).to_have_count(1)
+                else:
+                    _scenes(page, 2880, expected=SCENES[name])
                 page.emulate_media(reduced_motion="reduce")
                 continue
             expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", url)
