@@ -26,6 +26,7 @@
     "src/furatena/catalog/standards.py",
     "src/furatena/catalog/access.py", "src/furatena/catalog/capability_policy.py",
     "src/furatena/catalog/reader_teams.py",
+    "src/furatena/reader_retention.py", "src/furatena/cli/commands/reader_audit.py", "tests/test_reader_retention.py",
     "src/furatena/reader_audit.py", "src/furatena/cli/commands/reader_audit_ref.py",
     "src/furatena/reader_accounts.py", "src/furatena/cli/commands/reader_account.py",
     "src/furatena/reader.py", "src/furatena/cli/commands/reader.py", "tests/test_reader_auth.py",

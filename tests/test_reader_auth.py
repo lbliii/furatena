@@ -871,3 +871,31 @@ def test_account_auditing_uses_private_files_and_json_only_stdout(snapshot, caps
         ["reader-account", "revoke", "alex", *opts, "--audit-file", str(directory)]
     )
     assert result and not result.ok and before == directory.read_bytes()
+
+
+def test_retained_reader_records_survive_restart_and_never_serve_log_files(snapshot):
+    from furatena.reader_audit import JsonLinesAuditStream
+    from furatena.reader_retention import SQLiteReaderAuditStore
+
+    stream = io.StringIO()
+    path = snapshot.parent / "private" / "access.sqlite"
+    with SQLiteReaderAuditStore(path, mirror=JsonLinesAuditStream(stream)) as store:
+        app = create_app(snapshot, **_CONFIG, audit_store=store)
+        cookie = login(app)
+        for protected in ("/private/access.sqlite", "/access.sqlite", "/reader-audit"):
+            assert request(app, protected, cookie=cookie)[0] == 404
+        code, headers, _ = request(
+            app, "/docs/field.md", bearer=_AGENT, QUERY_STRING="key=leak-marker"
+        )
+        assert code == 200
+        identifier = headers["X-Furatena-Audit-Id"]
+        mirrored = json.loads(stream.getvalue().splitlines()[-1])
+        assert store.query(event_id=identifier) == [mirrored]
+        assert mirrored["actor"] == "agent"
+        assert "leak-marker" not in stream.getvalue()
+        assert _AGENT not in stream.getvalue() and _KEY not in stream.getvalue()
+        assert b"field-sentinel" not in path.read_bytes()
+    code, headers, body = request(app, "/docs/field.md", cookie=cookie)
+    assert code == 503 and not body and "X-Furatena-Audit-Id" not in headers
+    with SQLiteReaderAuditStore(path) as reopened:
+        assert reopened.query(event_id=identifier) == [mirrored]

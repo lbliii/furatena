@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Protocol, TextIO
 
-from furatena.catalog.audit_store import JsonLinesAuditStore, normalize_audit_event
+from furatena.catalog.audit_store import normalize_audit_event
 from furatena.catalog.reader_teams import matches_reader_audience, reader_teams
 
 
@@ -63,8 +63,9 @@ def check_audit_file(path: Path, *private: str | Path | None) -> None:
 
 
 def validate_sink(sink: ReaderAuditSink | None, *private: str | Path | None) -> None:
-    if isinstance(sink, JsonLinesAuditStore):
-        check_audit_file(sink.path, *private)
+    path = getattr(sink, "path", None)
+    if isinstance(path, Path):
+        check_audit_file(path, *private)
     elif sink is not None and not callable(getattr(sink, "append", None)):
         raise ValueError("Configure an audit sink with an append method.")
 

@@ -478,7 +478,9 @@ when source policies or available editions change.
 
 ## Audit protected reader access
 
-Auditing is opt-in. Use a private JSON Lines file for a local reader, or
+Auditing is opt-in. For bounded durable history, configure
+[SQLite retention](#retain-reader-decisions-across-restarts). For simple
+logging, use a private JSON Lines file for a local reader, or
 send structured decisions to a trusted logging service through stdout.
 Do not enable generic HTTP access logging alongside it. Check reverse
 proxies and application servers separately for path, query, body or header
@@ -590,3 +592,129 @@ The host discards any newly issued session. Existing revocations stay in
 effect. Account operations stop if the pre-write decision cannot be
 recorded. Monitor sink failures outside the reader. The health endpoint
 continues to report process liveness during an audit outage.
+
+## Retain reader decisions across restarts
+
+Use the opt-in SQLite sink when operators need a bounded local history.
+The default window is 90 days and the default cap is the 100,000 most
+recently received events. A record leaves the log when it reaches either
+limit. The retention clock starts at receipt by the store. The event's
+original decision timestamp and ID remain unchanged. The cap applies to
+all events together, including denied requests and operator changes.
+Heavy traffic can shorten the available history.
+
+### Choose storage and policy
+
+Mount persistent local disk at a path available to one serving worker.
+Use a POSIX filesystem with SQLite locking and a dedicated subdirectory
+owned by the runtime user. The store creates the directory with mode 0700
+if absent and the database with mode 0600. Keep both outside every site,
+reader snapshot, source tree and credential directory. Do not share a
+database over network storage or replace it under a running server.
+Provision enough space for the database, journals, exports and growth.
+The event cap bounds rows. SQLite can retain freed pages for reuse,
+so deletion does not guarantee a smaller file.
+
+For a local server with the required origin, agent key digest and TLS
+settings already configured, enable private storage and an optional
+secondary JSON Lines mirror.
+
+```sh
+fura reader protected --accounts-file private/readers.json \
+  --certfile localhost.pem --keyfile localhost-key.pem --port 8443 \
+  --audit-db private/audit/events.sqlite --audit-stdout \
+  --audit-retention-days 90 --audit-max-events 100000
+```
+
+Pass the same `--audit-db` on `fura reader-account` to retain local
+administration decisions. Omit the limit flags to use the persisted
+policy. They set limits on creation. A conflicting setting on reopen
+fails before modifying stored events. To change policy, plan a cutover
+to a fresh database with the intended limits. Manage the old file and
+any external copies separately. Existing JSON Lines history is not imported.
+
+### Run expiry in the serving worker
+
+The standalone reader CLI automatically starts hourly maintenance. In a
+WSGI service, create the store in the worker after any fork, start the
+maintenance loop once and call `close()` during worker shutdown. Use a
+single worker with threads and avoid server preload. This example assumes
+direct TLS and a writable persistent volume mounted at `/data`. Configure
+`trust_proxy=True` only with the trusted isolation described above.
+
+```python
+import atexit
+import os
+import sys
+from furatena.reader import create_app
+from furatena.reader_audit import JsonLinesAuditStream
+from furatena.reader_retention import SQLiteReaderAuditStore
+
+store = SQLiteReaderAuditStore(
+    "/data/private/events.sqlite",
+    retention_days=90,
+    max_events=100_000,
+    mirror=JsonLinesAuditStream(sys.stdout),
+)
+app = create_app(
+    "protected",
+    origin=os.environ["GUIDE_ORIGIN"],
+    accounts_json=os.environ["READER_ACCOUNTS_JSON"],
+    agent_hash=os.environ["AGENT_HASH"],
+    audit_store=store,
+)
+store.start_maintenance(interval_seconds=3600)
+atexit.register(store.close)
+```
+
+Server startup, every append and each operator read enforce expiry.
+During inactivity the maintenance loop removes expired rows on the next
+successful sweep. Use a positive interval no greater than one day.
+A stopped service cannot run sweeps. On restart the server purges expired
+records before serving. Use scheduled local `purge` invocations if the
+host can remain stopped. Set separate retention rules for stdout logs,
+database backups, volume snapshots and exported files.
+
+SQLite commits the event and enforces the row cap in one transaction.
+A required database failure denies protected requests with HTTP 503 and
+stops new audited account changes. The optional stdout mirror receives
+only committed events. A mirror exception cannot undo a commit or block
+a successful decision. The worker reports a fixed warning on stderr and
+increments `store.mirror_failures`. Idle cleanup failures also produce
+a fixed warning and increment `store.maintenance_failures`. These
+counters last only for the current worker. Monitor both warnings and
+database availability. A health probe alone cannot verify audit storage.
+
+### Review records privately
+
+Run operator commands locally as the volume owner. They require an
+existing valid database. The CLI neither creates one on a typo nor resets
+the stored limits. No reader or agent route exposes audit records.
+
+```sh
+DB=/data/private/events.sqlite
+fura reader-audit status --audit-db "$DB" --json
+fura reader-audit query --audit-db "$DB" --event-id "$EVENT_ID" --json
+fura reader-audit query --audit-db "$DB" --actor reader:alex --outcome deny --limit 25 --json
+fura reader-audit purge --audit-db "$DB" --json
+fura reader-audit export --audit-db "$DB" --output /data/private/review.jsonl --json
+```
+
+When a deployment only includes the native WSGI package, use
+`python -m furatena.reader_retention` with the same operation and flags.
+This entry point needs only the standard library and Furatena.
+The `--json` result includes an `ok` flag and a `data` object.
+
+- `status` reports active count, configured limits, oldest and newest
+  decision timestamps in receipt order and the newest event ID.
+- `query` returns the newest matching decisions first, 20 by default
+  and up to 1000. Combine exact actor, outcome and event ID filters.
+- `purge` removes only expired records and reports the number removed.
+- `export` writes retained events to a new private JSONL file in oldest
+  receipt order. Use an existing 0700 directory and a new filename.
+  A large export holds a database transaction while copying records.
+  Schedule it outside peak traffic and protect the result independently.
+
+Use the local `reader-audit-ref` lookup for canonical article routes.
+The privacy limits for opaque references and trusted account IDs above
+also apply to the database, operator terminal and exports.
