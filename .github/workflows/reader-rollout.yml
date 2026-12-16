@@ -56,6 +56,12 @@ jobs:
 
   library:
     needs: prepare
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      statuses: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -72,22 +78,20 @@ jobs:
           enable-cache: false
       - name: Mint a token for one library
         id: app
-        if: needs.prepare.outputs.mode != 'plan'
+        if: needs.prepare.outputs.mode == 'merge' || needs.prepare.outputs.mode == 'draft'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: ${{ vars.AUTO_UPGRADE_APP_ID }}
           private-key: ${{ secrets.AUTO_UPGRADE_APP_PRIVATE_KEY }}
           owner: lbliii
           repositories: ${{ matrix.library }}
-          permission-actions: read
-          permission-contents: ${{ needs.prepare.outputs.mode == 'verify' && 'read' || 'write' }}
-          permission-pull-requests: ${{ needs.prepare.outputs.mode != 'verify' && 'write' || '' }}
-          permission-checks: ${{ needs.prepare.outputs.mode == 'merge' && 'read' || '' }}
-          permission-statuses: ${{ needs.prepare.outputs.mode == 'merge' && 'read' || '' }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Check the publisher, CI and deployed revision
         env:
           PYTHON_GIL: "0"
-          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          GH_TOKEN: ${{ github.token }}
+          READER_WRITE_TOKEN: ${{ steps.app.outputs.token }}
           AUTO_UPGRADE_ENABLED: ${{ vars.AUTO_UPGRADE_ENABLED }}
           AUTO_UPGRADE_LIVE: ${{ vars.AUTO_UPGRADE_LIVE }}
           LIBRARY: ${{ matrix.library }}

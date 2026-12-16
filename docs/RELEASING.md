@@ -36,13 +36,16 @@ independently. A failure in one leaves the others running.
 Install the upgrade GitHub App on the active libraries. In Furatena, use the
 repository variable `AUTO_UPGRADE_APP_ID` and secret
 `AUTO_UPGRADE_APP_PRIVATE_KEY`. Each token is restricted to one repository.
-Verification needs read access to Actions and Contents. Creating upgrade PRs
-needs write access to Contents and Pull requests. Automatic merges also need
-read access to Checks and Commit statuses. Leave repository protections in place.
+The App needs write access to Contents and Pull requests only. The workflow
+uses its separate read-only GitHub token for public repository data, checks,
+commit statuses and Pages artifacts. Plan and verification runs never mint an
+App token. Leave repository protections in place.
 The browser runner receives the Pages archive and deployment metadata without
 the App credentials or PyPI publishing permissions.
 
 The repository variable `READER_ROLLOUT_MODE` selects the release behavior.
+Set it to `merge` to automate version-only upgrades. The merge gate also
+checks that the diff replaces exactly one line in each publisher file.
 
 | Mode | Release behavior |
 | --- | --- |

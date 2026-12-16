@@ -42,12 +42,46 @@ def test_workflow_isolates_automation_and_browser(rollout):
     assert "needs.prepare.outputs.libraries" in library["strategy"]["matrix"]["library"]
     app = next(step for step in library["steps"] if step.get("id") == "app")
     assert app["with"]["repositories"] == "${{ matrix.library }}"
-    assert app["with"]["permission-actions"] == "read"
+    assert {k: v for k, v in app["with"].items() if k.startswith("permission-")} == {
+        "permission-contents": "write",
+        "permission-pull-requests": "write",
+    }
+    assert (
+        app["if"]
+        == "needs.prepare.outputs.mode == 'merge' || needs.prepare.outputs.mode == 'draft'"
+    )
+    assert set(library["permissions"].values()) == {"read"}
+    credentials = next(
+        step["env"] for step in library["steps"] if "GH_TOKEN" in step.get("env", {})
+    )
+    assert credentials["GH_TOKEN"] == "${{ github.token }}"
+    assert credentials["READER_WRITE_TOKEN"] == "${{ steps.app.outputs.token }}"
     assert "persist-credentials: false" in yaml.safe_dump(library)
     browser = yaml.safe_dump(jobs["verify"])
     assert "secrets." not in browser and "GH_TOKEN" not in browser
     assert "scripts.reader_live" in browser
     assert "scripts.reader_live" not in yaml.safe_dump(library)
+
+
+def test_github_credentials_are_separated(rollout, monkeypatch):
+    monkeypatch.setenv("GH_TOKEN", "read-only")
+    monkeypatch.setenv("READER_WRITE_TOKEN", "app")
+    calls = []
+
+    def request(cmd, **kwargs):
+        env = kwargs["env"]
+        assert "READER_WRITE_TOKEN" not in env
+        calls.append(env["GH_TOKEN"])
+        return rollout.subprocess.CompletedProcess(cmd, 0, stdout="{}")
+
+    monkeypatch.setattr(rollout.subprocess, "run", request)
+    rollout.api("read")
+    rollout.api("pr", "POST", title="Upgrade")
+    rollout.api("merge", "PUT", sha="tested")
+    assert calls == ["read-only", "app", "app"]
+    monkeypatch.delenv("READER_WRITE_TOKEN")
+    with pytest.raises(ValueError, match="scoped App token"):
+        rollout.api("merge", "PUT", sha="tested")
 
 
 def test_no_writes_for_schedule_or_unsolicited_triggers(rollout):
@@ -173,10 +207,14 @@ def test_merge_requires_actual_checks_and_the_unchanged_head(rollout, monkeypatc
         "isDraft": False,
         "reviewDecision": "",
         "statusCheckRollup": checks,
+        "files": [
+            {"path": path, "additions": 1, "deletions": 1}
+            for path in (rollout.SOURCE, rollout.LOCK)
+        ],
         "mergeStateStatus": "CLEAN",
     }
     monkeypatch.setattr(rollout.time, "sleep", lambda _: None)
-    monkeypatch.setattr(rollout.subprocess, "check_output", lambda _: json.dumps(pr))
+    monkeypatch.setattr(rollout.subprocess, "check_output", lambda *args, **kwargs: json.dumps(pr))
     requests = []
     monkeypatch.setattr(rollout, "guard", lambda *args: requests.append(args))
 
@@ -195,6 +233,14 @@ def test_merge_requires_actual_checks_and_the_unchanged_head(rollout, monkeypatc
         ("repos/lbliii/kida/pulls/1/merge", "PUT", {"sha": "tested", "merge_method": "squash"}),
     ]
     requests.clear()
+    pr["files"][0]["additions"] = 2
+    with pytest.raises(ValueError, match="changed"):
+        run()
+    pr["files"][0]["additions"] = 1
+    pr["files"][0]["path"] = "site/other.txt"
+    with pytest.raises(ValueError, match="changed"):
+        run()
+    pr["files"][0]["path"] = rollout.SOURCE
     pr["reviewDecision"] = "CHANGES_REQUESTED"
     with pytest.raises(TimeoutError):
         run()

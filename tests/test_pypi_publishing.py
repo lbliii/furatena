@@ -21,7 +21,11 @@ def test_python_publish_workflow_matches_trusted_publishing_pattern() -> None:
     assert set(jobs) == {"release-gate", "release-build", "pypi-publish", "reader-rollout"}
     rollout = jobs["reader-rollout"]
     assert rollout["needs"] == ["pypi-publish"]
-    assert rollout["permissions"] == {"contents": "read"}
+    assert rollout["permissions"] == dict.fromkeys(
+        ("contents", "actions", "checks", "statuses", "pull-requests"), "read"
+    )
+    called = yaml.safe_load((WORKFLOW.parent / "reader-rollout.yml").read_text())
+    assert rollout["permissions"] == called["jobs"]["library"]["permissions"]
     assert rollout["uses"] == "./.github/workflows/reader-rollout.yml"
     assert "!github.event.release.prerelease" in rollout["if"]
 

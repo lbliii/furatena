@@ -37,12 +37,24 @@ def summary(message: str) -> None:
             print(file=stream)
 
 
+def gh_environment(*, write: bool = False) -> dict[str, str]:
+    """Use the read-only workflow token for public data. Only mutations need the App."""
+    env = os.environ.copy()
+    token = env.pop("READER_WRITE_TOKEN", None)
+    if write:
+        if not token:
+            raise ValueError("A scoped App token is required for publisher changes")
+        env["GH_TOKEN"] = token
+    return env
+
+
 def api(path: str, method: str = "GET", **data: Any) -> Any:
     command = ["gh", "api", path, "--method", method]
     if data:
         command += ["--input", "-"]
     result = subprocess.run(
         command,
+        env=gh_environment(write=method != "GET"),
         input=json.dumps(data) if data else None,
         stdout=subprocess.PIPE,
         text=True,
@@ -219,8 +231,10 @@ def merge_when_green(name: str, number: int, base: str, head: str, version: str)
                     "-R",
                     repo,
                     "--json",
-                    "state,isDraft,baseRefName,baseRefOid,headRefOid,mergeStateStatus,reviewDecision,statusCheckRollup",
-                ]
+                    "state,isDraft,baseRefName,baseRefOid,headRefOid,mergeStateStatus,reviewDecision,statusCheckRollup,files",
+                ],
+                env=gh_environment(),
+                timeout=90,
             )
         )
         if (
@@ -229,6 +243,9 @@ def merge_when_green(name: str, number: int, base: str, head: str, version: str)
             or pr["baseRefName"] != "main"
             or pr["headRefOid"] != head
             or pr["baseRefOid"] != base
+            or len(pr["files"]) != 2
+            or {file["path"] for file in pr["files"]} != {SOURCE, LOCK}
+            or any((file["additions"], file["deletions"]) != (1, 1) for file in pr["files"])
         ):
             raise ValueError(f"{name}: pull request changed during validation")
         ready = (
@@ -318,6 +335,7 @@ def download(repo: str, run_id: int, out: Path) -> str:
     with path.open("wb") as stream:
         subprocess.run(
             ["gh", "api", f"{repo}/actions/artifacts/{artifact['id']}/zip"],
+            env=gh_environment(),
             stdout=stream,
             check=True,
             timeout=180,
