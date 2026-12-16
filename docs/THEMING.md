@@ -195,6 +195,28 @@ Linked stylesheets (in order):
 
 Author mode bundles CSS on first serve (cached in `.docs-cache/`). Freeze copies hashed assets to `frozen/assets/` and writes `renderer.fingerprint` beside the catalog export.
 
+## Default motion
+
+The Vanilla starter uses [shared motion](MOTION.md#default-theme) for its
+home introduction, navigation, reading surfaces and interactive components.
+No configuration or Plume script is required. To adjust the rhythm in a
+site stylesheet, override the properties on the root.
+
+```css
+@media screen and (prefers-reduced-motion: no-preference) {
+  body.fura-root {
+    --fura-motion-intro: 240ms;
+    --fura-motion-step: 32ms;
+  }
+}
+```
+
+The introduction lasts 280 ms per element by default, with a 40 ms gap
+between starts. Use `--fura-motion-respond` for feedback and dismissal,
+`--fura-motion-surface` for a panel opening, `--fura-motion-read` for
+an article change and `--fura-motion-settle` for the easing curve.
+Keep focus and selected states legible with all durations set to zero.
+
 ## Effect presets
 
 Visual effects from the legacy Bengal bundle (glow, elevation, neumorphic shadows) are **opt-in**

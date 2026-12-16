@@ -6,6 +6,23 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.8] — 2026-12-15
+
+### Added
+
+- Readers can open the searchable section list from the sidebar card and switch sections with the keyboard. ([#827](https://github.com/lbliii/furatena/issues/827))
+
+### Changed
+
+- Operators can retain reader decisions in a private SQLite database, expire records by age and count, mirror committed decisions to stdout and review or export them locally. ([#191](https://github.com/lbliii/furatena/issues/191))
+- New documentation sites introduce the homepage in reading order and give menus, linked cards, buttons and tabs consistent feedback that respects reduced motion. ([#828](https://github.com/lbliii/furatena/issues/828))
+
+### Fixed
+
+- Short table labels stay readable on phones, and API pages show the operation summary once while preserving longer descriptions. ([#827](https://github.com/lbliii/furatena/issues/827))
+- Desktop and mobile menus keep working after restoring a cached documentation page, including when a menu was open before navigation. ([#828](https://github.com/lbliii/furatena/issues/828))
+
+
 ## [0.6.7] — 2026-12-15
 
 ### Changed
