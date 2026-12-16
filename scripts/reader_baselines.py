@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import time
 from collections.abc import Iterator
@@ -13,7 +14,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import NamedTuple
 from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 DEFAULT = Path(__file__).resolve().parents[1] / "config/reader-baselines.json"
 LIBRARIES = ("chirp", "kida", "milo-cli", "patitas", "pounce", "rosettes", "zoomies")
@@ -59,9 +60,18 @@ def load(path: Path = DEFAULT) -> Snapshots:
 
 
 def fetch(url: str) -> bytes:
+    request = Request(url)
+    # Only the workflow's read token may reach the Pages API. Redirects,
+    # publisher sources and PyPI downloads must stay unauthenticated.
+    if (
+        url.startswith("https://api.github.com/repos/lbliii/")
+        and os.getenv("GITHUB_ACTIONS") == "true"
+        and (token := os.getenv("GH_TOKEN"))
+    ):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     for delay in (1, 2, 0):
         try:
-            with urlopen(url, timeout=30) as response:
+            with urlopen(request, timeout=30) as response:
                 return response.read()
         except (URLError, TimeoutError) as exc:
             if not delay or (isinstance(exc, HTTPError) and 400 <= exc.code < 500):

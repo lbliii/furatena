@@ -3,6 +3,7 @@
 import hashlib
 import json
 import shutil
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,15 @@ def upgrade(monkeypatch: pytest.MonkeyPatch) -> Any:
     return reader_upgrade
 
 
+def assert_authenticated_resolution(steps):
+    (resolver,) = [
+        step
+        for step in steps
+        if "reader_baselines.py --write build/reader-baselines.json" in step.get("run", "")
+    ]
+    assert resolver["env"]["GH_TOKEN"] == "${{ github.token }}"
+
+
 def test_firefox_covers_every_library_once_per_snapshot(monkeypatch, upgrade) -> None:
     monkeypatch.delenv("FURA_INCLUDE_ARCHIVED_READERS", raising=False)
     from scripts.migrated_readers import PINS, SNAPSHOTS
@@ -29,10 +39,7 @@ def test_firefox_covers_every_library_once_per_snapshot(monkeypatch, upgrade) ->
     assert events["schedule"] and events["release"]["types"] == ["published"]
     assert "config/reader-baselines*.json" in events["pull_request"]["paths"]
     resolve = workflow["jobs"]["resolve"]["steps"]
-    assert any(
-        "reader_baselines.py --write build/reader-baselines.json" in step.get("run", "")
-        for step in resolve
-    )
+    assert_authenticated_resolution(resolve)
     assert resolve[-1]["with"]["path"] == "build/reader-baselines.json"
     assert workflow["permissions"] == {"contents": "read"}
     job = workflow["jobs"]["firefox"]
@@ -74,7 +81,9 @@ def test_release_gates_use_live_manifest(workflow, job):
     steps = data["jobs"][job]["steps"]
     (check,) = [step for step in steps if step.get("run") == "make ci-migrated-readers"]
     assert check["env"]["FURA_READER_WHEEL_DIR"] == "dist"
-    assert "FURA_READER_MANIFEST" not in check["env"]
+    assert_authenticated_resolution(steps[: steps.index(check)])
+    assert check["env"]["FURA_READER_MANIFEST"] == "build/reader-baselines.json"
+    assert "GH_TOKEN" not in check["env"]
     assert any(step.get("with", {}).get("path") == "build/reader-baselines.json" for step in steps)
     target = (
         (ROOT / "Makefile").read_text().split("ci-migrated-readers:\n", 1)[1].split("\n\n", 1)[0]
@@ -215,6 +224,34 @@ def baselines(monkeypatch):
     from scripts import reader_baselines
 
     return reader_baselines
+
+
+def test_deployment_reads_use_only_the_workflow_token(baselines, monkeypatch):
+    requests = []
+
+    def capture(request, timeout):
+        requests.append(request)
+        return BytesIO(b'{"workflow_runs": []}')
+
+    monkeypatch.setattr(baselines, "urlopen", capture)
+    monkeypatch.setenv("GH_TOKEN", "read-only")
+    monkeypatch.setenv("READER_WRITE_TOKEN", "app-secret")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    assert list(baselines.deployed_revisions("chirp")) == []
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert list(baselines.deployed_revisions("chirp")) == []
+    api = requests.pop()
+    assert api.get_header("Authorization") == "Bearer read-only"
+    assert "Authorization" not in api.headers  # Redirects copy only ordinary headers.
+    for url in (
+        "https://pypi.org/pypi/furatena/json",
+        "https://raw.githubusercontent.com/lbliii/chirp/main/site/publisher.in",
+        "https://api.github.com.example.org/repos/lbliii/chirp",
+    ):
+        baselines.fetch(url)
+    monkeypatch.delenv("GH_TOKEN")
+    assert list(baselines.deployed_revisions("chirp")) == []
+    assert all(not request.has_header("Authorization") for request in requests)
 
 
 def test_reviewed_and_historical_manifests(baselines, tmp_path):

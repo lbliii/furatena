@@ -40,7 +40,10 @@ jobs:
         with:
           python-version: "3.14t"
           enable-cache: false
-      - run: uv run --no-project --python 3.14t python scripts/reader_baselines.py --write build/reader-baselines.json
+      - name: Resolve successful Pages deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project --python 3.14t python scripts/reader_baselines.py --write build/reader-baselines.json
       - name: Save deployed reader baselines
         uses: actions/upload-artifact@v4
         with:
