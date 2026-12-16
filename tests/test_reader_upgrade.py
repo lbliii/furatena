@@ -33,6 +33,13 @@ def assert_authenticated_resolution(steps):
 def test_firefox_covers_every_library_once_per_snapshot(monkeypatch, upgrade) -> None:
     monkeypatch.delenv("FURA_INCLUDE_ARCHIVED_READERS", raising=False)
     from scripts.migrated_readers import PINS, SNAPSHOTS
+    from scripts.reader_baselines import LIBRARIES
+    from scripts.reader_journey import SEARCH
+
+    assert set(SEARCH) == set(LIBRARIES)
+    assert all(
+        case.destination.split("#")[-1] and "#" in case.destination for case in SEARCH.values()
+    )
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/reader-upgrades.yml").read_text())
     events = workflow.get("on") or workflow[True]
@@ -83,8 +90,7 @@ def test_release_gates_use_live_manifest(workflow, job):
     assert check["env"]["FURA_READER_WHEEL_DIR"] == "dist"
     assert check["env"]["FURA_READER_REPORT_DIR"] == "reader-reports"
     assert any(
-        step.get("if") == "always()"
-        and step.get("with", {}).get("path") == "reader-reports/zoomies/"
+        step.get("if") == "always()" and step.get("with", {}).get("path") == "reader-reports/"
         for step in steps[steps.index(check) + 1 :]
     )
     assert_authenticated_resolution(steps[: steps.index(check)])
@@ -436,13 +442,16 @@ def test_missing_document_uses_exported_recovery_but_missing_asset_does_not(tmp_
     assert request("script") == {"status": 404, "body": ""}
 
 
-def test_zoomies_live_verification_requires_both_browsers(upgrade, monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    "name", ["chirp", "kida", "milo-cli", "patitas", "pounce", "rosettes", "zoomies"]
+)
+def test_live_verification_requires_both_browsers(upgrade, monkeypatch, tmp_path, name):
     from contextlib import nullcontext
     from types import SimpleNamespace
 
     from scripts import reader_live
 
-    (tmp_path / "deployment.json").write_text('{"library":"zoomies"}')
+    (tmp_path / "deployment.json").write_text(json.dumps({"library": name}))
     browsers = {
         name: SimpleNamespace(name=name, version=name, close=lambda: None)
         for name in ("chromium", "webkit")
@@ -457,15 +466,16 @@ def test_zoomies_live_verification_requires_both_browsers(upgrade, monkeypatch, 
     monkeypatch.setattr(reader_live, "exercise", lambda *_: None)
     seen = []
 
-    def verify(browser, base, out, report, **kwargs):
-        assert base == "https://lbliii.github.io/zoomies/"
+    def verify(library, browser, base, out, report, **kwargs):
+        assert library == name
+        assert base == f"https://lbliii.github.io/{name}/"
         assert kwargs == {"files": files}
         seen.append(browser.name)
         if browser.name == "webkit":
             raise AssertionError("unstable click")
 
-    monkeypatch.setattr(reader_live, "verify_zoomies", verify)
+    monkeypatch.setattr(reader_live, "verify_journey", verify)
     with pytest.raises(AssertionError, match="unstable click"):
-        reader_live.verify("zoomies", tmp_path)
+        reader_live.verify(name, tmp_path)
     assert seen == ["chromium", "webkit"]
     assert json.loads((tmp_path / "verification.json").read_text())["passed"] is False

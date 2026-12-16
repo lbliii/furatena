@@ -65,7 +65,7 @@ def selected(paths: list[str]) -> set[str]:
         ("src/furatena/catalog/browser_assets/js/docs-enhance.js", RENDER_LANES),
         ("src/furatena/catalog/browser_assets/css/reader-tools.css", RENDER_LANES),
         ("src/furatena/catalog/graph.py", ALL_LANES),
-        ("scripts/zoomies_reader.py", RENDER_LANES),
+        ("scripts/reader_journey.py", RENDER_LANES),
         ("scripts/check_distributions.py", MANDATORY | {"release"}),
         ("scripts/verify-unprivileged-image.sh", MANDATORY | {"image"}),
         ("scripts/check_htmx4_candidate.sh", MANDATORY | {"release", "browser"}),

@@ -1726,6 +1726,10 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
             await page.set_viewport_size({"width": 320, "height": 740})
             await page.emulate_media(color_scheme="dark")
             await expect(page.locator("body")).to_have_css("background-image", "none")
+            # Product presentations can supply their own skin. The control geometry
+            # and result structure must still work with only the shared stylesheet.
+            skin = page.locator('link[href*="/docs-theme/local/styles.css"]')
+            await skin.evaluate("link => link.disabled = true")
             controls = page.get_by_role("search", name="Find a replacement page")
             button = controls.get_by_role("button")
             assert await button.evaluate("""button => {
@@ -1747,6 +1751,10 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
                 return bounds("trail").bottom <= bounds("title").top
                     && bounds("title").bottom <= bounds("section").top;
             }""")
+            section = match.locator(".recovery-section")
+            await section.evaluate("label => label.textContent = 'section'.repeat(30)")
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await skin.evaluate("link => link.disabled = false")
             await page.locator("#recovery-search").fill("next article")
             await expect(page.locator(".recovery-title").first).to_have_text("Next article")
             await expect(page.locator(".recovery-graph a").first).to_have_attribute(

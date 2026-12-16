@@ -1,4 +1,4 @@
-"""One Vanilla customer journey for the candidate wheel and the deployed site."""
+"""Shared Plume checks for the candidate wheel and the deployed site."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import hashlib
 import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from playwright.sync_api import Browser, Page, Response, expect
 from plume.browser import (
@@ -17,8 +17,38 @@ from plume.browser import (
     click_stable,
 )
 
-HEADING = "docs/concepts/connection-lifecycle/#handshake"
-MISSING = "missing-zoomies-page/"
+
+class Search(NamedTuple):
+    query: str
+    title: str
+    section: str
+    destination: str
+
+
+INSTALL = "docs/get-started/installation/#"
+VERIFY = Search("Verify", "Installation", "Verify Installation", INSTALL + "verify-installation")
+SEARCH = {
+    "chirp": Search(
+        "Optional extras", "Installation", "Optional extras", INSTALL + "optional-extras"
+    ),
+    "kida": VERIFY,
+    "milo-cli": Search(
+        "What gets installed",
+        "Install Milo",
+        "What gets installed",
+        INSTALL + "what-gets-installed",
+    ),
+    "patitas": VERIFY,
+    "pounce": Search("Verify", "Installation", "Verify", INSTALL + "verify"),
+    "rosettes": VERIFY,
+    "zoomies": Search(
+        "Handshake",
+        "Connection Lifecycle",
+        "Handshake",
+        "docs/concepts/connection-lifecycle/#handshake",
+    ),
+}
+MISSING = "missing-plume-audit/"
 # A short laptop screen exercises the fold. On small screens the search field
 # used to wrap its submit button on focus and move the first result on blur.
 VIEWS: tuple[tuple[int, int, Literal["light", "dark"]], ...] = (
@@ -38,7 +68,7 @@ def _open(page: Page, url: str, status: int, digest: str | None) -> None:
     page.evaluate("document.fonts.ready")
 
 
-def _home(page: Page) -> None:
+def _vanilla(page: Page) -> None:
     for kind, pack in (("layout", "docs"), ("skin", "vanilla")):
         meta = page.locator(f'meta[name="furatena:presentation-{kind}"]')
         expect(meta).to_have_attribute("content", re.compile(rf"^{pack}@.+:packaged$"))
@@ -54,29 +84,73 @@ def _home(page: Page) -> None:
     check_contrast(home.locator(".landing-find button"))
 
 
-def _recover(page: Page, base: str, capture: Path) -> None:
+def _custom_home(page: Page, name: str, base: str, capture: Path) -> None:
+    check_viewport(page)
+    for selector in (".nav-search-trigger:visible", "button.mode:visible, button.switch:visible"):
+        check_in_view(page.locator(selector).first)
+    if name == "chirp":
+        # The printed cover is textured. Its update button has a solid fill.
+        update = page.locator("button[data-update]")
+        check_in_view(update)
+        check_contrast(update)
+        check_in_view(page.locator(".lede").first)
+        action = page.locator(".actions a").first
+        destination = "docs/get-started/search/"
+    else:
+        title = "h1 + h2" if name in ("rosettes", "milo-cli") else "h1"
+        action = page.locator("h1 ~ div a.cta").first
+        destination = "product/components/" if name == "kida" else "docs/get-started/"
+        for target in (page.locator(title).first, page.locator(title + " + p").first):
+            check_in_view(target)
+            check_contrast(target)
+        check_contrast(action)
+    check_in_view(action)
+    expect(action).to_have_attribute("href", f"/{name}/{destination}")
+    page.screenshot(path=capture)
+    click_stable(action)
+    expect(page).to_have_url(base + destination)
+    expect(page.locator("h1:visible").first).to_be_visible()
+    page.evaluate("document.fonts.ready")
+    check_viewport(page)
+
+
+def _recover(page: Page, name: str, base: str, capture: Path) -> None:
+    search = SEARCH[name]
+    check_viewport(page)
     field = page.locator("#recovery-search")
-    field.fill("Handshake")
+    field.fill(search.query)
     field.press("Enter")
     row = page.locator(".recovery-match").first
     trail = row.locator(".recovery-trail")
     title = row.locator(".recovery-title")
     section = row.locator(".recovery-section")
-    expect(section).to_have_text("Handshake")
-    expect(title).to_have_text("Connection Lifecycle")
-    expect(title).to_have_attribute("href", "/zoomies/" + HEADING)
+    expect(section).to_have_text(search.section)
+    expect(title).to_have_text(search.title)
+    expect(title).to_have_attribute("href", f"/{name}/{search.destination}")
     expect(field).to_be_focused()
     check_viewport(page)
     check_stacked(trail, title, section)
-    for label in (trail, title, section, page.locator("[data-static-recovery] button")):
+    for label in (
+        page.locator(".recovery-matches h2"),
+        trail,
+        title,
+        section,
+        row.locator("p"),
+        page.locator("[data-static-recovery] button"),
+        *page.locator(".recovery-jump, .recovery-more").all(),
+    ):
         check_contrast(label)
+    title.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+    expect(field).to_be_focused()
     page.screenshot(path=capture)
     click_stable(title)
-    expect(page).to_have_url(base + HEADING)
-    expect(page.locator("#handshake")).to_be_in_viewport()
+    expect(page).to_have_url(base + search.destination)
+    expect(page.locator("#" + search.destination.split("#")[1])).to_be_in_viewport()
+    check_viewport(page)
 
 
-def verify_zoomies(
+def verify_journey(
+    name: str,
     browser: Browser,
     base: str,
     out: Path,
@@ -95,7 +169,7 @@ def verify_zoomies(
         key = f"{phase}-{engine}-{width}-{scheme}"
         for stage in ("home", "recovery"):
             case = f"{key}-{stage}"
-            result = report.setdefault("zoomies", {})[case] = {
+            result = report.setdefault(name, {})[case] = {
                 "passed": False,
                 "base": base,
                 "height": height,
@@ -105,7 +179,9 @@ def verify_zoomies(
                 viewport={"width": width, "height": height},
                 color_scheme=scheme,
                 reduced_motion="reduce",
-                service_workers="block",
+                # Playwright's worker-blocking shim throws inside Kida's sandboxed
+                # playground frame. Each view already has a fresh, isolated context.
+                service_workers="allow" if name == "kida" and stage == "home" else "block",
             )
             try:
                 if serve:
@@ -113,26 +189,30 @@ def verify_zoomies(
                 errors = _observe(page, base)
                 if stage == "home":
                     _open(page, base, 200, files[""] if files is not None else None)
-                    _home(page)
-                    page.screenshot(path=out / f"{case}.png")
+                    capture = out / f"{case}.png"
+                    if name == "zoomies":
+                        _vanilla(page)
+                        page.screenshot(path=capture)
+                    else:
+                        _custom_home(page, name, base, capture)
                 else:
                     _open(
                         page, base + MISSING, 404, files["404.html"] if files is not None else None
                     )
-                    _recover(page, base, out / f"{case}.png")
+                    _recover(page, name, base, out / f"{case}.png")
                 if errors:
                     raise ValueError(f"Browser errors: {errors[:4]}")
                 result.update(passed=True, url=page.url)
             except Exception as exc:
                 result.update(url=page.url, error=str(exc))
-                exc.add_note(f"Zoomies {case} at {page.url}")
+                exc.add_note(f"{name} {case} at {page.url}")
                 failures.append(exc)
                 if not page.is_closed():
                     page.screenshot(path=out / f"{case}-failure.png", full_page=True)
             finally:
                 page.close()
     if failures:
-        raise ExceptionGroup(f"Zoomies {phase} checks failed in {engine}", failures)
+        raise ExceptionGroup(f"{name} {phase} checks failed in {engine}", failures)
 
 
 def _observe(page: Page, base: str) -> list[str]:

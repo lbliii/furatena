@@ -93,12 +93,12 @@ jobs:
           FURA_READER_REPORT_DIR: reader-reports
           FURA_READER_BROWSERS: chromium,webkit,firefox
         run: make ci-migrated-readers
-      - name: Keep the Zoomies browser evidence
+      - name: Keep browser evidence for all libraries
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zoomies-candidate
-          path: reader-reports/zoomies/
+          name: reader-candidates
+          path: reader-reports/
           if-no-files-found: error
           retention-days: 14
       - name: Save deployed reader baselines

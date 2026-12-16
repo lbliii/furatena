@@ -147,3 +147,58 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
     .fura-hero__inner .fura-hero__eyebrow { min-width: 0; overflow-wrap: anywhere; }
   }
 }
+
+/* Keep the button in place when a search field loses its clear control on blur. */
+.fura-error__search-form[data-static-recovery] { margin-block: 1.5rem; }
+.fura-error__search-form[data-static-recovery] .fura-error__controls {
+  display: flex;
+  gap: .5rem;
+  margin-top: .5rem;
+  max-width: 36rem;
+}
+.fura-error__controls #recovery-search {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: .4rem;
+  padding: .5rem .75rem;
+  background: var(--bg, Canvas);
+  color: var(--ink, CanvasText);
+}
+#page-root .fura-error__search-form[data-static-recovery] button,
+#page-root .fura-error .recovery-more {
+  background: var(--kit-button, var(--ink, CanvasText));
+  color: var(--kit-label, var(--bg, Canvas));
+}
+
+/* Art-directed error pages may put a gradient behind the search panel. */
+.fura-error .recovery-results:not(:empty) {
+  background: var(--bg, Canvas);
+  color: var(--ink, CanvasText);
+  padding: 1rem;
+  border-radius: .5rem;
+  overflow-wrap: anywhere;
+}
+/* Reader headings and snippets must follow the panel, even on a fixed-color cover. */
+#page-root .recovery-results :is(h2, p, strong) { color: inherit; }
+#page-root .recovery-results a { color: var(--ink, CanvasText); text-decoration: underline; }
+.fura-error .recovery-results :is(ol, ul) { padding-inline-start: 1.5rem; }
+
+/* The static search index supplies the trail and section independently. */
+.fura-error .recovery-results :is(.recovery-trail, .recovery-section, .recovery-graph small) {
+  display: block;
+  font-size: .875rem;
+  color: var(--muted, currentColor);
+}
+.fura-error .recovery-results .recovery-title {
+  display: block;
+  width: fit-content;
+  margin-block: .2rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.fura-error .recovery-results li {
+  overflow-wrap: anywhere;
+  margin-block: 1.25rem;
+}
+.fura-error .recovery-results .recovery-match p { margin-block: .35rem 0; }
