@@ -17,13 +17,13 @@ experiments that still pin digests. It is not the license boundary and is not
 required for open-source adopters. Prefer PyPI installs in Railway templates
 going forward.
 
-## Zoomies release checks
+## Library browser checks
 
 Before PyPI publication, the tested distribution must pass the
-[Vanilla reader journey](CI.md#migrated-readers) on the current Zoomies content
-in Chromium, WebKit and Firefox. Look in the `zoomies-candidate` artifact for
+[Plume reader checks](CI.md#migrated-readers) on every active library’s current
+content in Chromium, WebKit and Firefox. Look in the `reader-candidates` artifact for
 screenshots and JSON, including on failure. After a stable release deploys,
-the rollout validates the archive, public HTML, recovery page, skin and search
+the rollout validates the archive, public HTML, recovery page, styles and search
 script, then repeats the journey in Chromium and WebKit. Inspect `live-readers`
 for the results. A failed live check marks the rollout failed and leaves
 the already published package intact. Draft upgrades still need deployment
@@ -84,7 +84,7 @@ A pending draft is not proof that the library has deployed.
 
 Every six hours the read-only run checks the active library pins against PyPI
 and inspects main CI. It exercises deployments from the last 20 hours in
-Chromium while their one-day Pages artifacts are available. Older deployments
+Chromium and WebKit while their one-day Pages artifacts are available. Older deployments
 get baseline and CI checks only. For an immediate full verification after an
 artifact expires, rerun the library's Pages workflow on main and choose
 `verify`. Missing or stale artifacts fail full verification.

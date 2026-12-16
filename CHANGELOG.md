@@ -6,6 +6,17 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.6.11] — 2026-12-16
+
+### Changed
+
+- Releases now check the Vanilla Zoomies homepage and 404 search before publication and after deployment, with browser screenshots and failure details. ([#836](https://github.com/lbliii/furatena/issues/836))
+
+### Fixed
+
+- Missing-page search now keeps results readable, wraps long section names and preserves the first click on small screens across custom themes and Vanilla. Plume checks each active library before publication and again after deployment. ([#838](https://github.com/lbliii/furatena/issues/838))
+
+
 ## [0.6.10] — 2026-12-16
 
 ### Changed

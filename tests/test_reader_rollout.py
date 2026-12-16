@@ -283,6 +283,7 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
         "docs-assets/theme.abcd.css": b"css",
         "index.html": b"home",
         "404.html": b"recovery",
+        "docs-theme/generated/theme-preset.css": b"shared",
         "docs-theme/local/styles.css": b"skin",
         "docs-theme/local/js/fura-static-search.js": b"recovery script",
         "docs/index.html": b"/docs-assets/theme.abcd.css",
@@ -304,6 +305,7 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
         "docs/get-started/",
         "docs-assets/theme.abcd.css",
         "404.html",
+        "docs-theme/generated/theme-preset.css",
         "docs-theme/local/styles.css",
         "docs-theme/local/js/fura-static-search.js",
     }

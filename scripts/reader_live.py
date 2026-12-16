@@ -18,8 +18,8 @@ from playwright.sync_api import Browser, expect, sync_playwright
 from furatena.catalog.theme_audit import _code_blocks, _reader, _scenes
 from scripts.migrated_readers import _measure
 from scripts.reader_baselines import LIBRARIES, fetch
+from scripts.reader_journey import verify_journey
 from scripts.reader_rollout import summary
-from scripts.zoomies_reader import verify_zoomies
 
 SCENES = {
     "chirp": "fura-edition",
@@ -37,13 +37,14 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
     if name != "zoomies":
         routes.append("api/")
     paths = {route + "index.html": route for route in routes}
+    for asset in (
+        "404.html",
+        "docs-theme/generated/theme-preset.css",
+        "docs-theme/local/js/fura-static-search.js",
+    ):
+        paths[asset] = asset
     if name == "zoomies":
-        for asset in (
-            "404.html",
-            "docs-theme/local/styles.css",
-            "docs-theme/local/js/fura-static-search.js",
-        ):
-            paths[asset] = asset
+        paths["docs-theme/local/styles.css"] = "docs-theme/local/styles.css"
     manifest = "docs-assets/manifest.json"
     files: dict[str, bytes] = {}
     with (
@@ -53,6 +54,8 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
     ):
         for member in tar:
             key = member.name.removeprefix("./")
+            if re.fullmatch(r"docs-presentation/[a-z0-9-]+/styles/product\.css", key):
+                paths[key] = key
             if (
                 key not in paths
                 and key != manifest
@@ -180,13 +183,11 @@ def verify(name: str, out: Path) -> None:
         report["files"] = expected_files(name, out / "pages.zip")
         wait_for_pages(base, report["files"])
         with sync_playwright() as pw:
-            engines = [pw.chromium, pw.webkit] if name == "zoomies" else [pw.chromium]
-            for engine in engines:
+            for engine in (pw.chromium, pw.webkit):
                 browser = engine.launch()
                 try:
                     report[engine.name] = browser.version
-                    if name == "zoomies":
-                        verify_zoomies(browser, base, out, report, files=report["files"])
+                    verify_journey(name, browser, base, out, report, files=report["files"])
                     if engine.name == "chromium":
                         exercise(browser, name, base, out, report)
                 finally:

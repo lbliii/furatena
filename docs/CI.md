@@ -643,7 +643,7 @@ keep the guide grid. Zoomies has authored reference guides and no generated API 
 Zoomies is the default reader test site. Its Pages build uses the released
 publisher, Docs layout and Vanilla skin with only site identity, mounts and
 content supplied by the library. Keep templates, navigation, recovery pages
-and reader styling in Furatena. The [Zoomies journey](../scripts/zoomies_reader.py)
+and reader styling in Furatena. The [Plume journey for each library](../scripts/reader_journey.py)
 runs against the candidate wheel on the current customer snapshot and again
 on the public site after deployment. Historical comparisons keep their
 original covers. The development group pins Plume's optional browser API.
@@ -652,8 +652,14 @@ Neither the customer site nor its publisher needs that dependency.
 The checks start with fresh contexts at 1440 × 768 and 390 × 844 in light
 mode and 320 × 740 and 1366 × 768 in dark mode. They verify the packaged
 presentation, visible appearance icon, install example before scrolling,
-solid text contrast and document width. On an unknown URL the exported
-recovery page must return HTTP 404. Searching for “Handshake” must separate
+solid text contrast and document width on Zoomies. Custom sites must keep
+their own main action in view, open its expected page on the first click
+and retain visible search and theme controls. Check solid text and button
+colors, including the update button on Chirp’s textured cover.
+
+On an unknown URL the exported
+recovery page must return HTTP 404. A library-specific query (such as
+“Handshake” for Zoomies or “Verify” for Kida) must separate
 the trail, title and section. The first click from the focused field must
 reach the visible matching heading. A missing asset still fails. Gradients
 that prevent a reliable contrast measurement require attention.

@@ -17,8 +17,8 @@ import pytest
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 from scripts.reader_baselines import DEFAULT, Pin, load
+from scripts.reader_journey import verify_journey
 from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
-from scripts.zoomies_reader import verify_zoomies
 
 MANIFEST = Path(os.environ.get("FURA_READER_MANIFEST", DEFAULT)).resolve()
 SNAPSHOTS = load(MANIFEST)
@@ -292,13 +292,14 @@ def test_migrated_reader(library: Library, engine: str) -> None:
             _check_site(library, library.candidate, browser, report, baseline=False)
             # The original historical replay predates Zoomies adopting Vanilla.
             if (
-                library.name == "zoomies"
+                library.name not in ARCHIVED
                 and SNAPSHOT == "current"
-                and MANIFEST != DEFAULT.with_name("reader-baselines-legacy.json")
+                and DEFAULT.with_name("reader-baselines-legacy.json") != MANIFEST
             ):
-                verify_zoomies(
+                verify_journey(
+                    library.name,
                     browser,
-                    "https://reader.test/zoomies/",
+                    f"https://reader.test/{library.name}/",
                     library.report,
                     report,
                     serve=lambda page: _serve(page, library.candidate, library.name),
