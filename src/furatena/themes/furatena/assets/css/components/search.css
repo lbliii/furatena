@@ -1997,6 +1997,18 @@
   color: var(--color-text-secondary);
 }
 
+.search-workspace-panel__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+}
+
+.search-workspace-panel__summary .search-workspace-panel__reset {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .search-workspace-panel__reset {
   font-size: var(--text-sm, 0.875rem);
   color: var(--color-primary);

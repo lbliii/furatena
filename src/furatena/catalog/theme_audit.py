@@ -182,6 +182,8 @@ def _controls(page: Page, theme: str) -> None:
             switch.click()
             expect(page.locator("html")).to_have_attribute("data-theme", mode)
             expect(switch).to_have_attribute("aria-checked", str(mode == "dark").lower())
+            if switch.evaluate("el => !!el.closest('.docs-site')"):
+                expect(switch.locator("svg:visible")).to_have_count(1)
     primary = ".fura-marketing-button--primary"
     _contrast(page, primary)
     button = page.locator(primary + ":visible").first
