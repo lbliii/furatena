@@ -46,6 +46,14 @@ def _run_reader(args: argparse.Namespace) -> None:
             if not sep or not path or key in team_snapshots:
                 raise ReaderError("Supply each team snapshot once using team,team=PATH syntax.")
             team_snapshots[key] = Path(path)
+        audit_store = _reader_audit_sink(
+            args,
+            args.snapshot_root,
+            args.accounts_file,
+            args.certfile,
+            args.keyfile,
+            *team_snapshots.values(),
+        )
         app = create_app(
             args.snapshot_root,
             origin=os.getenv("GUIDE_ORIGIN", ""),
@@ -56,14 +64,7 @@ def _run_reader(args: argparse.Namespace) -> None:
             agent_hash=os.getenv("AGENT_HASH", ""),
             trust_proxy=args.trust_proxy,
             session_seconds=args.session_seconds,
-            audit_store=_reader_audit_sink(
-                args,
-                args.snapshot_root,
-                args.accounts_file,
-                args.certfile,
-                args.keyfile,
-                *team_snapshots.values(),
-            ),
+            audit_store=audit_store,
         )
     except ReaderError as exc:
         raise CatalogConfigError(str(exc)) from exc
@@ -73,7 +74,13 @@ def _run_reader(args: argparse.Namespace) -> None:
                 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
                 context.load_cert_chain(args.certfile, args.keyfile)
                 server.socket = context.wrap_socket(server.socket, server_side=True)
-            server.serve_forever()
+            if args.audit_db is not None:
+                audit_store.start_maintenance()
+            try:
+                server.serve_forever()
+            finally:
+                if args.audit_db is not None:
+                    audit_store.close()
     except OSError as exc:
         raise CatalogConfigError("Check the reader bind address, port and TLS files.") from exc
 

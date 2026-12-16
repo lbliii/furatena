@@ -558,6 +558,9 @@ Serve a protected export with browser and agent authentication
 | `--trust-proxy` | no | false | — | `bool` | Require a trusted TLS terminator that overwrites X-Forwarded-Proto |
 | `--keyfile` | no | — | — | `Path` | Private TLS key for direct HTTPS |
 | `--audit-file` | no | — | — | `Path` | Append reader decisions to a private JSON Lines file |
+| `--audit-db` | no | — | — | `Path` | Retain reader events in a private SQLite database |
+| `--audit-retention-days` | no | — | — | `int` | Database retention window in days (new default 90) |
+| `--audit-max-events` | no | — | — | `int` | Most recent events to retain (new default 100000) |
 | `--audit-stdout` | no | false | — | `bool` | Write reader audit JSON Lines to stdout |
 
 ### `fura reader-account`
@@ -574,7 +577,25 @@ Manage individual reader credentials locally
 | `--team` | no | — | — | `str` | Reader team for add or set-teams (repeatable) |
 | `--clear-teams` | no | false | — | `bool` | Remove all memberships with set-teams |
 | `--audit-file` | no | — | — | `Path` | Append reader decisions to a private JSON Lines file |
+| `--audit-db` | no | — | — | `Path` | Retain reader events in a private SQLite database |
+| `--audit-retention-days` | no | — | — | `int` | Database retention window in days (new default 90) |
+| `--audit-max-events` | no | — | — | `int` | Most recent events to retain (new default 100000) |
 | `--audit-stdout` | no | false | — | `bool` | Write reader audit JSON Lines to stdout |
+
+### `fura reader-audit`
+
+Review or expire private reader audit records locally
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `operation` | yes | — | `status`, `query`, `purge`, `export` | `str` | Local audit operation |
+| `--audit-db` | yes | — | — | `Path` | Existing private SQLite reader audit database |
+| `--event-id` | no | — | — | `str` | Match one event ID for query |
+| `--actor` | no | — | — | `str` | Match a trusted audit actor for query |
+| `--outcome` | no | — | `allow`, `deny`, `error` | `str` | Match a decision outcome for query |
+| `--limit` | no | — | — | `int` | Maximum query rows (default 20, maximum 1000) |
+| `--output` | no | — | — | `Path` | New JSON Lines file for export |
+| `--json` | no | false | — | `bool` | Print the structured operator result |
 
 ### `fura reader-audit-ref`
 

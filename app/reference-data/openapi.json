@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Furatena",
-    "version": "0.6.6",
+    "version": "0.6.7",
     "description": "Public documentation search, retrieval, discovery and catalog reads. Use a live Furatena server for ranked search, retrieval, graph filters and edition comparisons."
   },
   "servers": [

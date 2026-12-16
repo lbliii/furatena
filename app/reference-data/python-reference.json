@@ -30613,22 +30613,24 @@
       "url": "/api/furatena/catalog/theme_assets/"
     },
     {
-      "description": "Offline visual checks for a staged Furatena site. Requires Playwright + Chromium.",
+      "description": "Offline visual checks for a staged Furatena site. Requires Playwright and the selected browser.",
       "name": "furatena.catalog.theme_audit",
       "source_path": "src/furatena/catalog/theme_audit.py",
       "symbols": [
         {
           "annotations": {
+            "engine": "str",
             "expect_scene": "str | None",
             "prefix": "str",
             "return": "None",
             "root": "Path",
+            "seed": "int | None",
             "start": "str"
           },
           "description": "Exercise the staged site at its deployment prefix, starting at a relative route.",
           "kind": "function",
           "qualified_name": "furatena.catalog.theme_audit.audit",
-          "signature": "def audit(root: Path, prefix: str, start: str = '', *, expect_scene: str | None = None) -> None",
+          "signature": "def audit(root: Path, prefix: str, start: str = '', *, expect_scene: str | None = None, engine: str = 'chromium', seed: int | None = None) -> None",
           "url": "/api/furatena/catalog/theme_audit/#furatenacatalogtheme_auditaudit"
         }
       ],
@@ -32207,6 +32209,25 @@
       "url": "/api/furatena/cli/commands/reader_account/"
     },
     {
+      "description": "Operator-only CLI for retained reader decisions.",
+      "name": "furatena.cli.commands.reader_audit",
+      "source_path": "src/furatena/cli/commands/reader_audit.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "None",
+            "sub": "Any"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.commands.reader_audit.configure",
+          "signature": "def configure(sub: Any) -> None",
+          "url": "/api/furatena/cli/commands/reader_audit/#furatenaclicommandsreader_auditconfigure"
+        }
+      ],
+      "url": "/api/furatena/cli/commands/reader_audit/"
+    },
+    {
       "description": "Resolve an opaque access reference against one trusted reader edition.",
       "name": "furatena.cli.commands.reader_audit_ref",
       "source_path": "src/furatena/cli/commands/reader_audit_ref.py",
@@ -32879,6 +32900,135 @@
         }
       ],
       "url": "/api/furatena/reader_audit/"
+    },
+    {
+      "description": "Private, bounded SQLite retention for native reader audit events.",
+      "name": "furatena.reader_retention",
+      "source_path": "src/furatena/reader_retention.py",
+      "symbols": [
+        {
+          "description": "An operator-safe diagnostic for a failed store or maintenance operation.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_retention.RetentionError",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionretentionerror"
+        },
+        {
+          "description": "Commit reader events to local disk before optionally mirroring them to a stream.",
+          "kind": "class",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstore"
+        },
+        {
+          "annotations": {
+            "event": "Mapping[str, Any]",
+            "return": "dict[str, Any]"
+          },
+          "description": "Persist exactly once per event ID, enforcing both limits in the same transaction.",
+          "kind": "method",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore.append",
+          "signature": "def append(self, event: Mapping[str, Any]) -> dict[str, Any]",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstoreappend"
+        },
+        {
+          "annotations": {
+            "return": "int"
+          },
+          "description": "Remove events whose receipt time is outside the stored policy.",
+          "kind": "method",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore.purge",
+          "signature": "def purge(self) -> int",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstorepurge"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "Return a compact liveness and retention summary without event content.",
+          "kind": "method",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore.status",
+          "signature": "def status(self) -> dict[str, Any]",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstorestatus"
+        },
+        {
+          "annotations": {
+            "actor": "str | None",
+            "event_id": "str | None",
+            "limit": "int",
+            "outcome": "str | None",
+            "return": "list[dict[str, Any]]"
+          },
+          "description": "Review a bounded set of recent records, newest first.",
+          "kind": "method",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore.query",
+          "signature": "def query(self, *, event_id: str | None = None, actor: str | None = None, outcome: str | None = None, limit: int = 20) -> list[dict[str, Any]]",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstorequery"
+        },
+        {
+          "annotations": {
+            "path": "Path",
+            "return": "int"
+          },
+          "description": "Atomically publish a new owner-only JSONL export, oldest event first.",
+          "kind": "method",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore.write_export",
+          "signature": "def write_export(self, path: Path) -> int",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstorewrite_export"
+        },
+        {
+          "annotations": {
+            "interval_seconds": "float",
+            "return": "None"
+          },
+          "description": "Start one idle expiry loop in the serving worker, after any server fork.",
+          "kind": "method",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore.start_maintenance",
+          "signature": "def start_maintenance(self, interval_seconds: float = 3600) -> None",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstorestart_maintenance"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "Stop idle retention and reject any subsequent writes.",
+          "kind": "method",
+          "qualified_name": "furatena.reader_retention.SQLiteReaderAuditStore.close",
+          "signature": "def close(self) -> None",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionsqlitereaderauditstoreclose"
+        },
+        {
+          "annotations": {
+            "parser": "argparse.ArgumentParser",
+            "return": "None"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.reader_retention.add_operator_arguments",
+          "signature": "def add_operator_arguments(parser: argparse.ArgumentParser) -> None",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionadd_operator_arguments"
+        },
+        {
+          "annotations": {
+            "args": "argparse.Namespace",
+            "return": "dict[str, Any]"
+          },
+          "description": "Open existing storage only and never replace its policy with operator defaults.",
+          "kind": "function",
+          "qualified_name": "furatena.reader_retention.operator_result",
+          "signature": "def operator_result(args: argparse.Namespace) -> dict[str, Any]",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionoperator_result"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "Standard-library operator CLI for installations that only ship the WSGI reader.",
+          "kind": "function",
+          "qualified_name": "furatena.reader_retention.main",
+          "signature": "def main() -> None",
+          "url": "/api/furatena/reader_retention/#furatenareader_retentionmain"
+        }
+      ],
+      "url": "/api/furatena/reader_retention/"
     },
     {
       "description": "Installable Furatena theme packs (``furatena.themes`` entry points).",

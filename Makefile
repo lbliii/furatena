@@ -284,6 +284,7 @@ ci-fast: format-check hygiene plume-check
 		tests/test_access_isolation.py \
 		tests/test_reader_export.py \
 		tests/test_reader_auth.py \
+		tests/test_reader_retention.py \
 		tests/test_support_policy.py \
 		tests/test_release_publishing.py \
 		tests/test_check_distributions.py \
@@ -509,6 +510,11 @@ ci-pdf-proof:
 
 .PHONY: ci-migrated-readers
 ci-migrated-readers:
+	@set -eu; \
+	if [ -z "$${FURA_READER_MANIFEST:-}" ] && [ -z "$${FURA_LIBRARY_REPOS:-}" ]; then \
+		export FURA_READER_MANIFEST=build/reader-baselines.json; \
+		$(UV_RUN) python scripts/reader_baselines.py --write "$$FURA_READER_MANIFEST"; \
+	fi; \
 	$(UV_RUN) python -m pytest -v --tb=short scripts/migrated_readers.py
 
 ci-release:
