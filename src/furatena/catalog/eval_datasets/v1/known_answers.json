@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "dataset_id": "furatena-known-answers",
-  "version": "1.1.26",
+  "version": "1.1.27",
   "description": "Representative prose, API, release, operations, negative, and access-boundary retrieval questions.",
   "corpora": [
     {
@@ -10,7 +10,7 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:2ce2abf09a5d4aeacb52500543d4646b62baff7e9dd53e15896e1127e5f16f72",
+      "revision": "sha256:c6cde4b6aa4c8ef520d3d625f66e6e0327f5fff307ad3a0f291635ba11e9dfea",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
@@ -18,23 +18,23 @@
         },
         {
           "path": "content/furatena/docs/get-started/quickstart.md",
-          "sha256": "c46a828e0d383da22a97c6602504b22f91aa99383acb3542bba1207f23d5ca2c"
+          "sha256": "ff8ba7d13a6cb8baf0dd7553bc04e1b6112ea2bf3d136ec0fb4b5870a402c97d"
         },
         {
           "path": "content/furatena/docs/get-started/first-github-pages-deploy.md",
-          "sha256": "9037b2bdcca7068f1b48ac46ac3fa8ed3122828aa15dd4eaa18f9b1e3e1d71bf"
+          "sha256": "4c66979b7c6ac9fac30d0c4cce80e79c535f3ecc6ca2bc49db2b15ffa71a90f1"
         },
         {
           "path": "content/furatena/docs/operations/consume-agent-outputs.md",
-          "sha256": "e423887a6be472389173145a78fe1d2a1cab93083ecef18d1cc2b57829be8803"
+          "sha256": "1c6e193f5c7fb72564f5f32e5ca38e02f492950cf93625645363ac6f0d7b5a0b"
         },
         {
-          "path": "content/furatena/docs/operations/freeze-and-export.md",
-          "sha256": "fa44be843f46efdc1e8bba832c0922242f9d673f44589203f0894e1738f84edd"
+          "path": "content/furatena/docs/operations/build.md",
+          "sha256": "6c979ecf25ce4d21ffc4ebc546af5d017232fe724edaddf4a9c2a34b3606f9cc"
         },
         {
           "path": "content/furatena/docs/reference/integrator-operations.md",
-          "sha256": "74c6f108f23a79cb8fd40c502176b56877f156c92cea29d839c383bc3d94a2d9"
+          "sha256": "60ab8d93d355ffe20263156283e6fa3a9f0c3cafacbcb87a339d5763a451bdc6"
         },
         {
           "path": "content/furatena/releases/_index.md",
@@ -121,12 +121,12 @@
       ],
       "acceptable_alternatives": [
         {
-          "node_id": "furatena:latest:docs/operations/freeze-and-export",
-          "url": "/docs/operations/freeze-and-export/",
+          "node_id": "furatena:latest:docs/operations/build",
+          "url": "/docs/operations/build/",
           "sections": [
-            "export"
+            "github-pages-workflow"
           ],
-          "source_path": "content/furatena/docs/operations/freeze-and-export.md"
+          "source_path": "content/furatena/docs/operations/build.md"
         }
       ]
     },

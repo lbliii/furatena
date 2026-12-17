@@ -78,7 +78,7 @@ def _source(name: str, root: Path) -> bytes:
     )
 
 
-def _export(name: str, root: Path, archive: bytes, python: Path) -> Path:
+def _export(name: str, root: Path, archive: bytes, python: Path, *, released: bool = False) -> Path:
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(root, filter="data")
     site = root / "site"
@@ -92,8 +92,8 @@ def _export(name: str, root: Path, archive: bytes, python: Path) -> Path:
         "raise SystemExit(main())",
         "--app-root",
         str(site),
-        "export",
-        "--fresh",
+        # Released Furatena versions predate `fura build`; only they still use the old command.
+        *(["export", "--fresh"] if released else ["build", "--full"]),
         "--base-path",
         f"/{name}",
         "--base-url",
@@ -247,7 +247,7 @@ def library(
     publishers = installed(lock, SITES.get(name))
     released = None
     if publishers.released:
-        released = _export(name, root / "released", archive, publishers.released)
+        released = _export(name, root / "released", archive, publishers.released, released=True)
     candidate = _export(name, root / "candidate", archive, publishers.candidate)
     report = Path(os.environ.get("FURA_READER_REPORT_DIR", root / "reports")) / name
     report.mkdir(parents=True, exist_ok=True)

@@ -250,7 +250,6 @@ def test_remote_author_serve_fails_closed_without_identity(
                 "--app-root",
                 str(app_root),
                 "serve",
-                "--author",
                 "--no-autodoc",
                 "--host",
                 "0.0.0.0",

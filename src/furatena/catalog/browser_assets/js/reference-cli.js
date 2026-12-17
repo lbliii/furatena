@@ -5,7 +5,7 @@
   const scope = '[data-reference-layout="cli"] .docs-content';
   const builders = new WeakMap();
   const tasks = {
-    'Build & publish': ['export', 'freeze', 'serve', 'check', 'pdf', 'pmd', 'init', 'stop', 'publish-shard'],
+    'Build & publish': ['build', 'serve', 'check', 'pdf', 'pmd', 'init', 'stop', 'publish-shard'],
     'Write & maintain': ['author', 'content', 'migrate', 'theme'],
     'Inspect & validate': ['docs-reference', 'docs-inventory', 'docs-quality', 'query', 'impact', 'api-diff', 'agent-diff', 'evals', 'scorecard'],
     'Operate & integrate': ['promotion', 'activation', 'mcp', 'recipes', 'upgrade'],
@@ -177,12 +177,12 @@
     return { ...option, field, row };
   }
 
-  function exportExamples(command) {
-    if (command.name !== 'fura export') return {};
+  function buildExamples(command) {
+    if (command.name !== 'fura build') return {};
     const prefix = window.FURA_STATIC?.basePath || '/manual';
     return {
-      'GitHub Pages': { output: './public', '--base-path': prefix, '--fresh': true },
-      'Domain root': { output: './public', '--base-path': '/', '--fresh': true },
+      'GitHub Pages': { output: './public', '--base-path': prefix, '--full': true },
+      'Domain root': { output: './public', '--base-path': '/', '--full': true },
       Incremental: { output: './public', '--base-path': prefix, '--incremental': true },
     };
   }
@@ -196,7 +196,7 @@
     article.append(element('span', 'crumb', 'CLI / ' + command.group), title,
       element('p', 'intro', command.summary));
 
-    const examples = exportExamples(command);
+    const examples = buildExamples(command);
     const presets = element('div', 'presets');
     for (const name of Object.keys(examples)) presets.append(button(name, () => reset(name)));
     const terminal = element('div', 'terminal');
@@ -224,8 +224,8 @@
 
     const fields = command.options.map(optionRow);
     const byKey = new Map(fields.map(item => [item.key, item.field]));
-    // The serving mode is optional. --frozen is the legacy spelling of --preview.
-    const modes = new Set(['--author', '--preview', '--hybrid', '--frozen']);
+    // Without --preview, serve runs in author mode.
+    const modes = new Set(['--preview']);
     const modeFields = command.name === 'fura serve' ? fields.filter(item => modes.has(item.key)) : [];
     const defaultMode = element('input');
     if (modeFields.length) {
@@ -238,7 +238,7 @@
       }
     }
     const children = commands.filter(item => item.name.startsWith(command.name + ' '));
-    const main = ['output', '--base-path', '--fresh', '--incremental', '--json'];
+    const main = ['output', '--base-path', '--full', '--incremental', '--json'];
     const details = element('details', 'details');
     details.append(element('summary', '', 'More options'));
     if (fields.length) {
@@ -379,7 +379,7 @@
     function show() {
       const id = location.hash.slice(1);
       const match = commands.find(item => item.id === id || item.options.some(option => option.id === id));
-      const command = match || (id && active) || commands.find(item => item.name === 'fura export') || commands[0];
+      const command = match || (id && active) || commands.find(item => item.name === 'fura build') || commands[0];
       if (active !== command) {
         frame.replaceChildren(navigation.nav, editorFor(command, commands));
         navigation.select(command);

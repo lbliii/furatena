@@ -150,8 +150,7 @@ def test_starter_export_ships_one_htmx_build_and_no_duplicate_vendor_assets(
 ) -> None:
     app = tmp_path / "starter"
     _fura("init", str(app), "--name", "Guard", cwd=tmp_path)
-    _fura("freeze", cwd=app)
-    _fura("export", cwd=app)
+    _fura("build", cwd=app)
     public = app / "public"
 
     vendor_files = [

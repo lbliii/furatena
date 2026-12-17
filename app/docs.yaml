@@ -66,7 +66,7 @@ catalog:
         - operations
         - operations/deploy
         - operations/deployment-profiles
-        - operations/freeze-and-export
+        - operations/build
         - operations/migrate-from-js-docs
         - platform/governed-pr-previews
     - id: operate

@@ -79,9 +79,9 @@ fura check                  # hypermedia + content lint
 ## Try it
 
 ```bash
-./app/run              # hybrid when frozen/ exists (default)
-./app/freeze           # export catalog + bundled assets
-fura serve --author              # force live index
+./app/run              # author mode (default)
+./app/build            # build the static site + catalog
+fura serve                       # live index
 fura serve --preview             # frozen only, prod-like
 
 # Legacy env vars still work:

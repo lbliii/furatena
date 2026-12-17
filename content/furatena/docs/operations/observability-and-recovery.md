@@ -101,7 +101,7 @@ artifacts, exports, audit events, or rate-limit counters.
 Treat the Git repository and external source providers as the source-of-truth
 backup for authored content and configuration. `app/frozen/` and `app/public/`
 are reproducible artifacts: retain a verified copy for fast rollback, but rebuild
-them with `fura freeze` and `fura export --fresh` after source recovery.
+them with `fura build --full` after source recovery.
 
 For governed deployments, back up these durable runtime stores:
 
@@ -129,7 +129,7 @@ read transactionally, and regenerated artifacts match the intended source ref.
    same correlation id. Confirm redaction before sharing evidence.
 5. For source failure, restore credentials/network access and resync. For index
    failure, rebuild the live shard or restore a verified frozen shard. For stale
-   freeze/export, run `fura freeze` then `fura export --fresh`.
+   build output, run `fura build --full`.
    If `source.sync_state.state` is `retry`, wait until `retry.next_at`; if it is
    `quarantine`, repair the root cause and explicitly clear quarantine before
    retrying. Continue serving `last_known_good` until state becomes `reconciled`.

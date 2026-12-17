@@ -106,8 +106,8 @@ components:
 """)
     gateway = "https://gateway.example.org/_api/try-it"
     monkeypatch.setenv("FURA_PLAYGROUND_URL", gateway)
-    args = ["--app-root", str(site), "export", "--base-path", "/manual"]
-    run_command([*args, "--fresh"])
+    args = ["--app-root", str(site), "build", "--base-path", "/manual"]
+    run_command([*args, "--full"])
     public = site / "public"
     assert 'data-reference-layout="cli"' in (public / "docs/tools/commands/index.html").read_text()
     operation = (public / "rest/library/listbooks/index.html").read_text()

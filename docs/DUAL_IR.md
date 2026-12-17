@@ -108,7 +108,7 @@ Wave 10 introduced the structural index. Later waves added AST persistence and i
 - `check_catalog()` + `fura check --content-only` run view template lint
 - `CatalogRegistry.invalidation_hints()` / `clear_invalidation_hints()` / `author_stale_entries()`
 - Selective author reload — `_render_author_reload()` uses Wave 12 hints (`page-root`, `toc-panel`, `docs-sidebar`, `head-meta`)
-- `GET /docs/_author/events` — SSE invalidation stream for dirty slugs in author/hybrid auto-reload mode
+- `GET /docs/_author/events` — SSE invalidation stream for dirty slugs in author auto-reload mode
 - `GET /docs/_author/stale` — JSON fallback for dirty slugs when SSE is unavailable
 - OOB partials — `toc_panel_oob.html`, `docs_sidebar_oob.html`; `#toc-panel` on catalog TOC asides
 - Author reload script in `docs_runtime_scripts.html` prefers htmx SSE and falls back to polling when needed

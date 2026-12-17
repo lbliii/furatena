@@ -102,7 +102,7 @@ def test_parameter_boundaries_reach_reader_and_agent_signatures(tmp_path: Path) 
     (tmp_path / "src/sample/cache.py").write_text(
         "".join(f"{signature}: ...\n" for signature in signatures)
     )
-    run_command(["--app-root", str(site), "export", "--fresh"])
+    run_command(["--app-root", str(site), "build", "--full"])
     module = site / "public/api/sample/cache"
     code = "".join(_Article((module / "index.html").read_text()).code)
     markdown = (module / "index.md").read_text()
@@ -121,7 +121,7 @@ def test_public_and_frozen_autodoc_are_portable(tmp_path: Path) -> None:
     shutil.copytree(first, second)
     for repo in (first, second):
         site = repo / "site"
-        run_command(["--app-root", str(site), "export", "--fresh", "--base-path", "/manual"])
+        run_command(["--app-root", str(site), "build", "--full", "--base-path", "/manual"])
         snapshot = {}
         for folder in (site / "public", site / "frozen"):
             shards = sorted((folder / "catalog/mounts").glob("*.json"))
@@ -264,7 +264,7 @@ Diagnostic::
 An unmatched ` leaves <script>inert()</script> as prose.
 """'''
     )
-    run_command(["--app-root", str(site), "export", "--fresh", "--base-path", "/manual"])
+    run_command(["--app-root", str(site), "build", "--full", "--base-path", "/manual"])
     folder = site / "public/api/sample/cache"
     md = (folder / "index.md").read_text()
     html = (folder / "index.html").read_text()

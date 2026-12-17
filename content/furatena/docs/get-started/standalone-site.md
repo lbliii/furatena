@@ -15,7 +15,7 @@ Choose the maintained repository profile that matches the team adopting it:
 
 | Starter | Audience | First path |
 |---------|----------|------------|
-| `minimal` | Solo maintainers and small product teams that want the shortest Markdown-to-static path | Edit `content/docs/get-started.md`, then check, freeze, and export |
+| `minimal` | Solo maintainers and small product teams that want the shortest Markdown-to-static path | Edit `content/docs/get-started.md`, then check and build |
 | `governed-preview` | Teams that run temporary review sites in their own Railway project | [Configure PR previews and the GitHub reporter](/platform/governed-pr-previews/) |
 | `api-portal` | DevRel and API teams combining guides with an OpenAPI reference | Edit the guide and `specs/openapi.yaml`; inspect `/api/rest/` |
 | `multi-mount` | Platform documentation teams federating separately owned product, SDK, and operations trees | Edit one mount, verify cross-mount navigation, then export the combined catalog |
@@ -40,7 +40,7 @@ The scaffold writes:
 | `.github/workflows/docs.yml` | GIL-disabled clone-to-check-to-export verification |
 
 The generated workflow installs CPython `3.14t`, sets `PYTHON_GIL=0`, proves
-the GIL is disabled, and runs check, freeze, and export before uploading the
+the GIL is disabled, and runs check and build before uploading the
 static artifact. The dependency is pinned to the same Furatena version that
 generated the repository.
 
@@ -51,8 +51,7 @@ fura init ./api-docs --name "Acme API" --starter api-portal
 cd api-docs
 uv sync
 PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
-PYTHON_GIL=0 uv run fura freeze
-PYTHON_GIL=0 uv run fura export --base-path ""
+PYTHON_GIL=0 uv run fura build --base-path ""
 ```
 
 `config/autodoc.yaml` projects `specs/openapi.yaml` into the API reference,
@@ -66,8 +65,7 @@ fura init ./platform-docs --name "Acme Platform" --starter multi-mount
 cd platform-docs
 uv sync
 PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
-PYTHON_GIL=0 uv run fura freeze
-PYTHON_GIL=0 uv run fura export --base-path ""
+PYTHON_GIL=0 uv run fura build --base-path ""
 ```
 
 The default product mount owns `/`; the SDK and operations mounts publish at

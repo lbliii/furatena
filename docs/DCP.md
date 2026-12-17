@@ -390,7 +390,7 @@ Keep the original `export.manifest.json` from the trusted build. Verify files
 before repackaging them. A hash detects a change relative to that manifest.
 It cannot establish which deployment is current or authenticate the manifest.
 
-For a local filesystem application, `fura export --fresh` also records
+For a local filesystem application, `fura build --full` also records
 `fingerprints.build` under schema `furatena.static-inputs.v1`. The fields
 cover mount contents, Python and OpenAPI autodoc inputs, site configuration,
 theme, templates, local data, configured inventory caches, dependency manifests,
@@ -420,7 +420,7 @@ catalog nodes from it must migrate to `source_node_count`. The CLI mirrors this
 split as `page_count` (physical sheets) and `node_count` (selected catalog nodes).
 
 Freeze, static export, and PDF export write through the shared interface so CI,
-deploy tooling, hybrid serve mode, publication channels, and PDF tooling can
+deploy tooling, preview serve mode, publication channels, and PDF tooling can
 discover outputs without target-specific JSON parsing.
 
 ## Adapter contract

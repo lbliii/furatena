@@ -117,7 +117,7 @@ catalog:
       pages:
         - operations
         - operations/deploy
-        - operations/freeze-and-export
+        - operations/build
 ```
 
 `catalog.append_unlisted` controls whether physical sections not claimed by an

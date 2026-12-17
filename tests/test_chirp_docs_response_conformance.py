@@ -544,7 +544,7 @@ def test_preview_public_reads_are_stateless_and_share_cacheable(
     app_root = tmp_path / "docs-site"
     main(["init", str(app_root), "--name", "Public Cache"])
     capsys.readouterr()
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
     frozen = app_root / "frozen"
@@ -584,7 +584,7 @@ def test_frozen_bulk_sidecars_serve_exact_bytes_in_preview_and_hybrid(
     app_root = tmp_path / "docs-site"
     main(["init", str(app_root), "--name", "Frozen Bytes"])
     capsys.readouterr()
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
     frozen = app_root / "frozen"
@@ -626,29 +626,28 @@ def test_frozen_bulk_sidecars_serve_exact_bytes_in_preview_and_hybrid(
         filtered = await client.get("/search.json?q=no-such-term")
         return responses, cached, filtered
 
-    for mode in (ServeMode.PREVIEW, ServeMode.HYBRID):
-        docs = DocsApp.from_paths(
-            app_root / "docs.yaml",
-            repo_root=app_root,
-            autodoc=False,
-            serve=ServeConfig(mode, frozen, True, False),
-        )
-        responses, cached, filtered = asyncio.run(_fetch(TestClient(docs.create_app())))
+    docs = DocsApp.from_paths(
+        app_root / "docs.yaml",
+        repo_root=app_root,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    responses, cached, filtered = asyncio.run(_fetch(TestClient(docs.create_app())))
 
-        for url, relative_path in sidecars.items():
-            expected = (frozen / relative_path).read_bytes()
-            response = responses[url]
-            assert response.status == 200
-            assert response.body == expected
-            assert response.header("ETag") == f'"{hashlib.sha256(expected).hexdigest()}"'
-            assert response.header("Last-Modified")
-            assert response.header("Cache-Control") == "public, max-age=0, must-revalidate"
+    for url, relative_path in sidecars.items():
+        expected = (frozen / relative_path).read_bytes()
+        response = responses[url]
+        assert response.status == 200
+        assert response.body == expected
+        assert response.header("ETag") == f'"{hashlib.sha256(expected).hexdigest()}"'
+        assert response.header("Last-Modified")
+        assert response.header("Cache-Control") == "public, max-age=0, must-revalidate"
 
-        assert cached.status == 304
-        assert not cached.body
-        assert filtered.status == 200
-        assert filtered.body != (frozen / "search.json").read_bytes()
-        assert json.loads(filtered.text)["count"] == 0
+    assert cached.status == 304
+    assert not cached.body
+    assert filtered.status == 200
+    assert filtered.body != (frozen / "search.json").read_bytes()
+    assert json.loads(filtered.text)["count"] == 0
 
     monkeypatch.undo()
     author = DocsApp.from_paths(

@@ -344,21 +344,6 @@ class DocCatalog:
         """Use a background watcher instead of stat-scanning on every request."""
         self._watcher = watcher
 
-    def enable_author_overlay(
-        self,
-        *,
-        autodoc_config: Path | None = None,
-        repo_root: Path | None = None,
-        cached_autodoc_nodes: list[DocNode] | None = None,
-    ) -> None:
-        """Hybrid mode: frozen baseline with live markdown overlay."""
-        self.auto_reload = True
-        self.autodoc_config = autodoc_config or self.autodoc_config
-        self.repo_root = repo_root or self.repo_root
-        self._cached_autodoc_nodes = cached_autodoc_nodes
-        if not self._raw_pages:
-            self._scan_sources()
-
     def refresh_if_stale(self) -> bool:
         """Reindex dirty source nodes when files change (dev helper)."""
         if not self.auto_reload:

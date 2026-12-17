@@ -332,7 +332,7 @@ def author_new(
         confirmed=confirmed,
         diff=diff,
         next_actions=(
-            "Preview locally with fura serve --author.",
+            "Preview locally with fura serve.",
             "Run fura author publish when the page is ready for public output.",
         ),
         source_revision=snapshot.revision,
@@ -568,7 +568,7 @@ def author_save_source(
         confirmed=confirmed,
         diff=diff,
         next_actions=(
-            "Preview locally with fura serve --author.",
+            "Preview locally with fura serve.",
             "Run fura check --content-only --json before publishing.",
         ),
         source_revision=resulting_snapshot.revision,
@@ -1179,11 +1179,11 @@ def _next_actions_for(operation: str) -> tuple[str, ...]:
     if operation == "publish":
         return (
             "Run fura check --content-only --json.",
-            "Run fura export --fresh --json to verify public output surfaces.",
+            "Run fura build --full --json to verify public output surfaces.",
         )
     if operation == "archive":
         return ("Run fura check --content-only --json to verify archived visibility.",)
-    return ("Preview locally with fura serve --author.",)
+    return ("Preview locally with fura serve.",)
 
 
 def _validation_message_applies(message: str, target: ResolvedAuthorTarget) -> bool:

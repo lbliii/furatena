@@ -37,7 +37,6 @@ from furatena.catalog.dev_reload import (
     stop_dev_server,
     write_dev_server_record,
 )
-from furatena.catalog.registry import load_mounts
 from furatena.catalog.runtime import ServeConfig, ServeMode, resolve_serve_config
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.watch import SourceWatcher
@@ -63,76 +62,24 @@ class TestCssBundle:
 
 
 class TestServeMode:
-    def test_author_when_freeze_is_stale(self) -> None:
-        if not FROZEN_DIR.is_dir():
-            pytest.skip("no frozen catalog")
-        import os
-
-        mounts = load_mounts(APP_ROOT / "mounts.yaml", repo_root=REPO)
-        # Ensure content is newer than frozen export (post-freeze edits or touched files).
-        content_roots = tuple(m.content_root for m in mounts)
-        for root in content_roots:
-            if not root.is_dir():
-                continue
-            for path in root.rglob("*.md"):
-                os.utime(path, None)
-                break
-        cfg = resolve_serve_config(
-            docs_root=APP_ROOT,
-            content_roots=content_roots,
-        )
-        assert cfg.mode == ServeMode.AUTHOR
-        assert cfg.frozen_dir is None
-        assert cfg.auto_reload is True
-        assert cfg.lazy_html is False
-
-    def test_hybrid_when_freeze_is_current(self, tmp_path: Path) -> None:
-        import os
-
+    def test_author_ignores_a_built_catalog_on_disk(self, tmp_path: Path) -> None:
         frozen = tmp_path / "frozen"
-        pages = frozen / "pages"
-        pages.mkdir(parents=True)
+        frozen.mkdir()
         (frozen / "catalog.json").write_text('{"pages":[]}', encoding="utf-8")
-        (pages / "index.html").write_text("<p>ok</p>", encoding="utf-8")
-        content = tmp_path / "content"
-        content.mkdir()
-        (content / "doc.md").write_text("---\ntitle: Doc\n---\n\nBody\n", encoding="utf-8")
-        docs_root = tmp_path / "docs"
-        (docs_root / "catalog").mkdir(parents=True)
-        (docs_root / "theme").mkdir(parents=True)
+        cfg = resolve_serve_config(ServeMode.AUTHOR, frozen_dir=frozen)
+        assert cfg == ServeConfig(ServeMode.AUTHOR, None, False, True)
 
-        freeze_time = time.time() + 60
-        content_time = time.time() - 60
-        for path in frozen.rglob("*"):
-            if path.is_file():
-                os.utime(path, (freeze_time, freeze_time))
-        for path in (content / "doc.md", docs_root / "catalog", docs_root / "theme"):
-            os.utime(path, (content_time, content_time))
+    def test_preview_serves_the_built_catalog(self, tmp_path: Path) -> None:
+        frozen = tmp_path / "frozen"
+        frozen.mkdir()
+        (frozen / "catalog.json").write_text('{"pages":[]}', encoding="utf-8")
+        cfg = resolve_serve_config(ServeMode.PREVIEW, frozen_dir=frozen)
+        assert cfg == ServeConfig(ServeMode.PREVIEW, frozen, True, False)
 
-        from furatena.catalog.renderer_fingerprint import (
-            renderer_fingerprint,
-            write_renderer_fingerprint,
-        )
-
-        write_renderer_fingerprint(frozen, renderer_fingerprint(docs_root))
-
-        cfg = resolve_serve_config(
-            docs_root=docs_root,
-            content_roots=(content,),
-            frozen_dir=frozen,
-        )
-        assert cfg.mode == ServeMode.HYBRID
-        assert cfg.frozen_dir == frozen
-        assert cfg.lazy_html is True
-
-    def test_preview_mode(self) -> None:
-        mounts = load_mounts(APP_ROOT / "mounts.yaml", repo_root=REPO)
-        cfg = resolve_serve_config(
-            docs_root=APP_ROOT,
-            content_roots=tuple(m.content_root for m in mounts),
-            mode=ServeMode.PREVIEW,
-        )
+    def test_preview_without_a_build(self, tmp_path: Path) -> None:
+        cfg = resolve_serve_config(ServeMode.PREVIEW, frozen_dir=tmp_path / "frozen")
         assert cfg.mode == ServeMode.PREVIEW
+        assert cfg.frozen_dir is None
         assert cfg.auto_reload is False
 
 
@@ -184,7 +131,6 @@ class TestDevReloadWiring:
                 page_count=10,
                 mount_count=2,
                 frozen_dir=None,
-                stale_freeze=serve.warn_stale_freeze,
                 reload=serve_reload_behavior(serve),
                 checks_skipped=True,
                 check_elapsed_ms=0.0,
@@ -205,7 +151,6 @@ class TestDevReloadWiring:
                 page_count=10,
                 mount_count=2,
                 frozen_dir=str(FROZEN_DIR),
-                stale_freeze=serve.warn_stale_freeze,
                 reload=serve_reload_behavior(serve),
                 checks_skipped=True,
                 check_elapsed_ms=0.0,
@@ -285,14 +230,12 @@ class TestServeDebugAndCache:
         assert docs.app.config.debug is False
         assert docs.app.config.skip_contract_checks is True
 
-    def test_hybrid_skips_contract_checks_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        if not FROZEN_DIR.is_dir():
-            pytest.skip("no frozen catalog")
+    def test_author_skips_contract_checks_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from furatena.catalog.docs_app import DocsApp
         from furatena.catalog.runtime import ServeConfig
 
         monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
-        serve = ServeConfig(ServeMode.HYBRID, FROZEN_DIR, True, True)
+        serve = ServeConfig(ServeMode.AUTHOR, None, False, True)
         docs = DocsApp.from_paths(
             APP_ROOT / "docs.yaml",
             repo_root=REPO,
@@ -302,9 +245,9 @@ class TestServeDebugAndCache:
         assert docs.app.config.debug is True
         assert docs.app.config.skip_contract_checks is True
 
-    def test_bundled_css_has_immutable_cache(self, docs_client_hybrid) -> None:
+    def test_bundled_css_has_immutable_cache(self, docs_client_author) -> None:
         async def _fetch() -> str | None:
-            resp = await docs_client_hybrid.get("/docs/get-started/installation/")
+            resp = await docs_client_author.get("/docs/get-started/installation/")
             css_path = None
             for part in resp.text.split('"'):
                 if part.startswith("/docs-assets/theme.") and part.endswith(".css"):
@@ -312,7 +255,7 @@ class TestServeDebugAndCache:
                     break
             if css_path is None:
                 return None
-            asset = await docs_client_hybrid.get(css_path)
+            asset = await docs_client_author.get(css_path)
             for name, value in asset.headers:
                 if name == "cache-control":
                     return value
@@ -321,9 +264,9 @@ class TestServeDebugAndCache:
         cache = asyncio.run(_fetch())
         assert cache == "public, max-age=31536000, immutable"
 
-    def test_unversioned_theme_revalidates_in_hybrid(self, docs_client_hybrid) -> None:
+    def test_unversioned_theme_revalidates_in_author(self, docs_client_author) -> None:
         async def _fetch() -> str | None:
-            resp = await docs_client_hybrid.get("/docs-theme/local/directives.css")
+            resp = await docs_client_author.get("/docs-theme/local/directives.css")
             if resp.status != 200:
                 return None
             for name, value in resp.headers:
@@ -378,15 +321,13 @@ class TestRendererFingerprint:
 
 
 @pytest.fixture(scope="module")
-def docs_client_hybrid():
-    if not FROZEN_DIR.is_dir():
-        pytest.skip("no frozen catalog")
+def docs_client_author():
     from chirp.testing import TestClient
 
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.runtime import ServeConfig
 
-    serve = ServeConfig(ServeMode.HYBRID, FROZEN_DIR, True, True)
+    serve = ServeConfig(ServeMode.AUTHOR, None, False, True)
     docs = DocsApp.from_paths(
         APP_ROOT / "docs.yaml",
         repo_root=REPO,
@@ -397,30 +338,12 @@ def docs_client_hybrid():
     return TestClient(docs.create_app())
 
 
-class TestHybridPerf:
-    def test_hybrid_startup_is_fast(self) -> None:
-        if not FROZEN_DIR.is_dir():
-            pytest.skip("no frozen catalog")
+class TestAuthorPerf:
+    def test_refresh_without_full_scan(self) -> None:
         from furatena.catalog.docs_app import DocsApp
         from furatena.catalog.runtime import ServeConfig
 
-        serve = ServeConfig(ServeMode.HYBRID, FROZEN_DIR, True, True)
-        t0 = time.perf_counter()
-        docs = DocsApp.from_paths(
-            APP_ROOT / "docs.yaml",
-            repo_root=REPO,
-            autodoc=False,
-            serve=serve,
-        )
-        elapsed = time.perf_counter() - t0
-        assert len(docs.catalog.nodes) > 100
-        assert elapsed < 3.5
-
-    def test_refresh_without_full_scan(self, docs_client_hybrid) -> None:
-        from furatena.catalog.docs_app import DocsApp
-        from furatena.catalog.runtime import ServeConfig
-
-        serve = ServeConfig(ServeMode.HYBRID, FROZEN_DIR, True, True)
+        serve = ServeConfig(ServeMode.AUTHOR, None, False, True)
         docs = DocsApp.from_paths(
             APP_ROOT / "docs.yaml",
             repo_root=REPO,
@@ -434,17 +357,17 @@ class TestHybridPerf:
         elapsed = (time.perf_counter() - t0) / 50
         assert elapsed < 0.001
 
-    def test_bundled_css_in_html(self, docs_client_hybrid) -> None:
+    def test_bundled_css_in_html(self, docs_client_author) -> None:
         async def _fetch() -> str:
-            resp = await docs_client_hybrid.get("/docs/get-started/installation/")
+            resp = await docs_client_author.get("/docs/get-started/installation/")
             return resp.text
 
         html = asyncio.run(_fetch())
         assert "/docs-assets/theme." in html
 
-    def test_branding_assets_in_hybrid_mode(self, docs_client_hybrid) -> None:
+    def test_branding_assets_in_author_mode(self, docs_client_author) -> None:
         async def _fetch(path: str) -> tuple[int, int]:
-            resp = await docs_client_hybrid.get(path)
+            resp = await docs_client_author.get(path)
             return resp.status, len(resp.body)
 
         status, size = asyncio.run(_fetch("/docs-theme/branding/favicon.svg"))

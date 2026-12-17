@@ -181,7 +181,7 @@ def test_portable_card_selection_after_freeze(tmp_path: Path) -> None:
     )
     _write(root, "docs/example/topic/_index.md", "---\ntitle: Topic\n---\nSection.")
     _write(root, "docs/example/intro.md", "---\ntitle: Intro\ndescription: Details\n---\nPage.")
-    run_command(["--app-root", str(site), "export", "--fresh", "--base-path", "/reader"])
+    run_command(["--app-root", str(site), "build", "--full", "--base-path", "/reader"])
     folder = site / "public/docs/example"
     for ext in ("md", "txt"):
         text = (folder / f"index.{ext}").read_text()

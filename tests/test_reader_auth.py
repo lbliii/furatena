@@ -43,7 +43,7 @@ def snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         [
             "--app-root",
             str(tmp_path),
-            "export",
+            "build",
             "--audience",
             "reader",
             "--base-url",
@@ -491,7 +491,7 @@ def team_editions(snapshot):
             [
                 "--app-root",
                 str(root),
-                "export",
+                "build",
                 "--audience",
                 "reader",
                 "--base-path",

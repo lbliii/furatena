@@ -139,7 +139,7 @@ def configure(sub: Any) -> None:
     publish.add_argument(
         "--repository-url",
         default=None,
-        help="Optional assertion against the repository URL recorded by the freeze",
+        help="Optional assertion against the repository URL recorded by the catalog build",
     )
     publish.add_argument(
         "--verification",
@@ -153,8 +153,8 @@ def configure(sub: Any) -> None:
         "--s3-region", default=os.environ.get("AWS_REGION", "us-east-1"), help="SigV4 region"
     )
     publish.add_argument("--frozen-dir", default=None, help="Freeze output directory")
-    publish.add_argument("--full", action="store_true", help="Force a full freeze")
-    publish.add_argument("--workers", type=int, default=None, help="Parallel freeze workers")
+    publish.add_argument("--full", action="store_true", help="Force a full catalog rebuild")
+    publish.add_argument("--workers", type=int, default=None, help="Parallel catalog build workers")
     publish.add_argument(
         "--lifecycle-status",
         choices=("legacy", "deprecated", "preview", "eol"),

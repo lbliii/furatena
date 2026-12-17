@@ -117,8 +117,8 @@ def test_toc_survives_freeze_and_nested_export(tmp_path: Path) -> None:
         [
             "--app-root",
             str(root),
-            "export",
-            "--fresh",
+            "build",
+            "--full",
             "--base-url",
             "https://example.org/teams/manual",
         ]

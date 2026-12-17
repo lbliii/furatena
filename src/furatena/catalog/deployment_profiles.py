@@ -75,12 +75,11 @@ DEPLOYMENT_PROFILES: tuple[DeploymentProfile, ...] = (
         services=("Python build runner", "static host or CDN"),
         storage="app/frozen for portable IR and app/public for deployable output.",
         auth="Public read-only output; protected or draft content is excluded from export.",
-        sync="CI or local build runs fura freeze and fura export from source control.",
+        sync="CI or local build runs fura build from source control.",
         publishing="Upload app/public, including channels.json and deployment-profiles.json.",
         happy_path=(
             "export FURA_BASE_URL=https://example.com/docs",
-            "uv run fura freeze",
-            "uv run fura export",
+            "uv run fura build",
         ),
         tradeoffs=(
             "Lowest operational burden and best cacheability.",
@@ -122,7 +121,7 @@ DEPLOYMENT_PROFILES: tuple[DeploymentProfile, ...] = (
         happy_path=(
             "configure mounts with tenant/site identity",
             "run fura check --agent --json in CI",
-            "run fura mcp --author --include-private only in trusted local or protected sessions",
+            "run fura mcp --include-private only in trusted local or protected sessions",
         ),
         tradeoffs=(
             "Best fit for governance, private content, and multi-team scale.",

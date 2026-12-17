@@ -426,7 +426,7 @@ class TestBodyMdFreeze:
         graph = json.loads((FROZEN_DIR / "catalog.json").read_text(encoding="utf-8"))
         sample = next((page for page in graph.get("pages", []) if page.get("body_md")), None)
         if sample is None:
-            pytest.skip("frozen catalog missing body_md — run fura freeze")
+            pytest.skip("frozen catalog missing body_md — run fura build")
         mount = sample.get("mount") or "chirp"
         shard_dir = FROZEN_DIR / "mounts" / mount
         if not shard_dir.is_dir():

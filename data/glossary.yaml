@@ -3,7 +3,7 @@ terms:
     definition: Live documentation from markdown — a searchable catalog that updates as you edit and exports for agents and static hosting.
     tags: [furatena, product]
   - term: Fura
-    definition: CLI shorthand for Furatena (`fura serve`, `fura check`, `fura freeze`, …).
+    definition: CLI shorthand for Furatena (`fura serve`, `fura check`, `fura build`, …).
     tags: [furatena, cli]
   - term: Itoco
     definition: Optional internal name for the Furatena catalog graph.

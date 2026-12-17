@@ -19,11 +19,10 @@ the smallest surface that answers the consumer's question.
 
 ```bash
 export PYTHON_GIL=0
-uv run fura freeze
-uv run fura export
+uv run fura build
 ```
 
-Use frozen/static output for release automation and repeatable ingestion. Use live
+Use built output for release automation and repeatable ingestion. Use live
 routes while authoring when a consumer needs the newest indexed source.
 
 ## 2. Choose an output
@@ -68,7 +67,7 @@ The response lists stable resources such as `fura://catalog/graph`,
 `list_api_operations`.
 
 For a local MCP client, configure the command as `uv run fura mcp --preview` for a
-frozen public snapshot or `uv run fura mcp --author` for current public source.
+frozen public snapshot or `uv run fura mcp` for current public source.
 Only a trusted local author workflow should add `--include-private`. Remote author
 sessions require explicit roles, actor/tenant/site metadata, rate/output bounds,
 and a privileged token before sensitive tools or private context are exposed.
