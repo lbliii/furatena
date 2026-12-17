@@ -18,9 +18,16 @@ def test_python_publish_workflow_matches_trusted_publishing_pattern() -> None:
 
     assert triggers == {"release": {"types": ["published"]}}
     assert workflow["permissions"] == {"contents": "read"}
-    assert set(jobs) == {"release-gate", "release-build", "pypi-publish", "reader-rollout"}
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    assert set(jobs) == {
+        "release-gate",
+        "release-build",
+        "pypi-publish",
+        "verify-pypi",
+        "reader-rollout",
+    }
     rollout = jobs["reader-rollout"]
-    assert rollout["needs"] == ["pypi-publish"]
+    assert rollout["needs"] == ["verify-pypi"]
     assert rollout["permissions"] == dict.fromkeys(
         ("contents", "actions", "checks", "statuses", "pull-requests"), "read"
     )
@@ -31,17 +38,19 @@ def test_python_publish_workflow_matches_trusted_publishing_pattern() -> None:
 
     assert jobs["release-build"]["needs"] == ["release-gate"]
     assert jobs["pypi-publish"]["needs"] == ["release-build"]
+    assert jobs["verify-pypi"]["needs"] == ["pypi-publish"]
     assert jobs["pypi-publish"]["permissions"] == {"id-token": "write"}
     assert jobs["pypi-publish"]["environment"] == {
         "name": "pypi",
         "url": "https://pypi.org/p/furatena",
     }
 
-    # Gate/build need free-threaded Python; publish must not inherit PYTHON_GIL=0
+    # Gate/build/verify need free-threaded Python; publish must not inherit PYTHON_GIL=0
     # (pypa/gh-action-pypi-publish runs a non-free-threaded interpreter).
     assert "env" not in workflow or "PYTHON_GIL" not in workflow.get("env", {})
     assert jobs["release-gate"]["env"]["PYTHON_GIL"] == "0"
     assert jobs["release-build"]["env"]["PYTHON_GIL"] == "0"
+    assert jobs["verify-pypi"]["env"]["PYTHON_GIL"] == "0"
     assert "PYTHON_GIL" not in jobs["pypi-publish"].get("env", {})
 
     assert "PYPI_TOKEN" not in source
@@ -50,6 +59,9 @@ def test_python_publish_workflow_matches_trusted_publishing_pattern() -> None:
     assert "uvx twine check dist/*" in source
     assert "furatena.__version__" in source
     assert 'tag="${GITHUB_REF_NAME#v}"' in source
+    assert "scripts/release.py check" in source
+    assert "--python 3.14t" in source
+    assert "fura --version" in source
 
 
 def test_pypi_runbook_documents_trusted_publisher_registration() -> None:
@@ -62,6 +74,10 @@ def test_pypi_runbook_documents_trusted_publisher_registration() -> None:
     assert "`pypi`" in docs
     assert "lbliii" in docs
     assert "furatena" in docs
+    assert "make release VERSION=" in docs
+    assert "make release-publish" in docs
+    assert "make gh-release" not in docs
+    assert "make changelog" not in docs
     assert "MIT" in decision
     assert "Railway" in decision
     assert "kickbacks" in decision.lower() or "marketplace" in decision.lower()
