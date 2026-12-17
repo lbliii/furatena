@@ -892,13 +892,12 @@
             "fonts_prefix": "str | None",
             "out_dir": "Path",
             "return": "Path",
-            "theme_href": "str",
-            "vendor_prefix": "str | None"
+            "theme_href": "str"
           },
           "description": "Write ``assets/manifest.json`` for preview/deploy serves.",
           "kind": "function",
           "qualified_name": "furatena.catalog.assets.write_assets_manifest",
-          "signature": "def write_assets_manifest(out_dir: Path, *, theme_href: str, fonts_prefix: str | None = None, branding_prefix: str | None = None, vendor_prefix: str | None = None) -> Path",
+          "signature": "def write_assets_manifest(out_dir: Path, *, theme_href: str, fonts_prefix: str | None = None, branding_prefix: str | None = None) -> Path",
           "url": "/api/furatena/catalog/assets/#furatenacatalogassetswrite_assets_manifest"
         },
         {
@@ -13097,13 +13096,12 @@
         },
         {
           "annotations": {
-            "htmx4": "bool",
             "return": "dict[str, object]"
           },
           "description": "Default htmx attrs for in-app doc navigation and hover preloading.",
           "kind": "function",
           "qualified_name": "furatena.catalog.links.shell_boost_attrs",
-          "signature": "def shell_boost_attrs(*, htmx4: bool = False) -> dict[str, object]",
+          "signature": "def shell_boost_attrs() -> dict[str, object]",
           "url": "/api/furatena/catalog/links/#furatenacataloglinksshell_boost_attrs"
         },
         {
@@ -13119,13 +13117,12 @@
         {
           "annotations": {
             "href": "str",
-            "htmx4": "bool",
             "return": "dict[str, object]"
           },
           "description": "Route-aware shell attrs for templates and ``boost_doc_links``.",
           "kind": "function",
           "qualified_name": "furatena.catalog.links.shell_link_attrs",
-          "signature": "def shell_link_attrs(href: str, *, htmx4: bool = False) -> dict[str, object]",
+          "signature": "def shell_link_attrs(href: str) -> dict[str, object]",
           "url": "/api/furatena/catalog/links/#furatenacataloglinksshell_link_attrs"
         },
         {
@@ -31026,7 +31023,7 @@
       "url": "/api/furatena/catalog/validation/"
     },
     {
-      "description": "Shipped vendor assets for the docs runtime (htmx, extensions).",
+      "description": "Shipped vendor assets for the docs runtime (htmx 4.0.2 and mermaid).",
       "name": "furatena.catalog.vendor_paths",
       "source_path": "src/furatena/catalog/vendor_paths.py",
       "symbols": [
@@ -31039,27 +31036,6 @@
           "qualified_name": "furatena.catalog.vendor_paths.vendor_dir",
           "signature": "def vendor_dir() -> str",
           "url": "/api/furatena/catalog/vendor_paths/#furatenacatalogvendor_pathsvendor_dir"
-        },
-        {
-          "annotations": {
-            "return": "str | None"
-          },
-          "description": "Return the htmx 4 bundle pin, or None for the 2.0.10 rollback.\n\nAn empty ``FURA_HTMX_PREVIEW`` selects self-hosted htmx 4.0.2, including\n``hx-preload``. Set the variable to ``2.0.10`` to serve the legacy core,\nSSE, and preload extensions for this release. ``4.0.0-beta5`` remains\navailable for the historical evaluation.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.vendor_paths.resolve_htmx_preview",
-          "signature": "def resolve_htmx_preview() -> str | None",
-          "url": "/api/furatena/catalog/vendor_paths/#furatenacatalogvendor_pathsresolve_htmx_preview"
-        },
-        {
-          "annotations": {
-            "pin": "str | None",
-            "return": "tuple[str, ...]"
-          },
-          "description": "Filenames for the selected runtime. None means the 2.0.10 rollback.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.vendor_paths.selected_htmx_files",
-          "signature": "def selected_htmx_files(pin: str | None = None) -> tuple[str, ...]",
-          "url": "/api/furatena/catalog/vendor_paths/#furatenacatalogvendor_pathsselected_htmx_files"
         }
       ],
       "url": "/api/furatena/catalog/vendor_paths/"
