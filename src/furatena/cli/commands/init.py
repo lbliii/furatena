@@ -13,7 +13,8 @@ from furatena import __version__
 from furatena.catalog.exceptions import CatalogConfigError
 from furatena.cli.commands._shared import CommandModule
 from furatena.cli.contracts import CommandResult, command_name
-from furatena.project.render import expand_commands, fill, template
+from furatena.project.blocks import expand_commands
+from furatena.project.render import fill, template
 from furatena.project.spec import DEFAULT_SPEC
 from furatena.project.targets import GITHUB_PAGES
 

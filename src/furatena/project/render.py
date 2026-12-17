@@ -13,7 +13,7 @@ a block is stale or a guarded document restates a command outside a block.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from importlib.resources import files
 from pathlib import Path
 
@@ -116,44 +116,6 @@ def starter_quickstart(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_L
 
 def install(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str:
     return fence([spec.install()])
-
-
-def pages_workflow_block(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str:
-    from furatena.project.targets import GITHUB_PAGES
-
-    workflow = GITHUB_PAGES.workflow(spec, layout).rstrip("\n")
-    return fence(workflow.split("\n"), "yaml")
-
-
-BLOCKS: Mapping[str, Callable[[ProjectSpec, Layout], str]] = {
-    "quickstart": quickstart,
-    "starter-quickstart": starter_quickstart,
-    "install": install,
-    "github-pages-workflow": pages_workflow_block,
-}
-
-
-def render_block(name: str, layout: Layout = ROOT_LAYOUT, spec: ProjectSpec = DEFAULT_SPEC) -> str:
-    block = BLOCKS.get(name)
-    if block is None:
-        known = ", ".join(sorted(BLOCKS))
-        raise CommandBlockError(f"Unknown command block {name!r}; the known blocks are {known}.")
-    return block(spec, layout)
-
-
-def expand_commands(text: str, spec: ProjectSpec = DEFAULT_SPEC) -> str:
-    """Return `text` with the body of every command block rendered from the model."""
-    if len(_OPEN_RE.findall(text)) != text.count(_CLOSE):
-        raise CommandBlockError(
-            "The document has an opening fura:commands block without a matching closing block."
-        )
-
-    def replace(match: re.Match[str]) -> str:
-        opening = match.group(0).split("\n", 1)[0]
-        layout = LAYOUTS[match.group("layout") or "root"]
-        return f"{opening}\n{render_block(match.group('name'), layout, spec)}\n{_CLOSE}"
-
-    return _BLOCK.sub(replace, text)
 
 
 def strip_command_blocks(text: str) -> str:

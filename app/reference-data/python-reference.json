@@ -32636,6 +32636,39 @@
       "url": "/api/furatena/project/"
     },
     {
+      "description": "Named command blocks. Blocks that describe a deploy target come from that target.",
+      "name": "furatena.project.blocks",
+      "source_path": "src/furatena/project/blocks.py",
+      "symbols": [
+        {
+          "annotations": {
+            "layout": "Layout",
+            "name": "str",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.blocks.render_block",
+          "signature": "def render_block(name: str, layout: Layout = ROOT_LAYOUT, spec: ProjectSpec = DEFAULT_SPEC) -> str",
+          "url": "/api/furatena/project/blocks/#furatenaprojectblocksrender_block"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "spec": "ProjectSpec",
+            "text": "str"
+          },
+          "description": "Return `text` with the body of every command block rendered from the model.",
+          "kind": "function",
+          "qualified_name": "furatena.project.blocks.expand_commands",
+          "signature": "def expand_commands(text: str, spec: ProjectSpec = DEFAULT_SPEC) -> str",
+          "url": "/api/furatena/project/blocks/#furatenaprojectblocksexpand_commands"
+        }
+      ],
+      "url": "/api/furatena/project/blocks/"
+    },
+    {
       "description": "Fill project templates and expand command blocks from the project model.\n\nMarkdown files never type a Furatena command by hand. They hold a block:\n\n    <!-- fura:commands quickstart -->\n    ...generated...\n    <!-- /fura:commands -->\n\n`fura project sync` rewrites every block from the model, and a test fails when\na block is stale or a guarded document restates a command outside a block.",
       "name": "furatena.project.render",
       "source_path": "src/furatena/project/render.py",
@@ -32728,43 +32761,6 @@
           "qualified_name": "furatena.project.render.install",
           "signature": "def install(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
           "url": "/api/furatena/project/render/#furatenaprojectrenderinstall"
-        },
-        {
-          "annotations": {
-            "layout": "Layout",
-            "return": "str",
-            "spec": "ProjectSpec"
-          },
-          "description": "",
-          "kind": "function",
-          "qualified_name": "furatena.project.render.pages_workflow_block",
-          "signature": "def pages_workflow_block(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
-          "url": "/api/furatena/project/render/#furatenaprojectrenderpages_workflow_block"
-        },
-        {
-          "annotations": {
-            "layout": "Layout",
-            "name": "str",
-            "return": "str",
-            "spec": "ProjectSpec"
-          },
-          "description": "",
-          "kind": "function",
-          "qualified_name": "furatena.project.render.render_block",
-          "signature": "def render_block(name: str, layout: Layout = ROOT_LAYOUT, spec: ProjectSpec = DEFAULT_SPEC) -> str",
-          "url": "/api/furatena/project/render/#furatenaprojectrenderrender_block"
-        },
-        {
-          "annotations": {
-            "return": "str",
-            "spec": "ProjectSpec",
-            "text": "str"
-          },
-          "description": "Return `text` with the body of every command block rendered from the model.",
-          "kind": "function",
-          "qualified_name": "furatena.project.render.expand_commands",
-          "signature": "def expand_commands(text: str, spec: ProjectSpec = DEFAULT_SPEC) -> str",
-          "url": "/api/furatena/project/render/#furatenaprojectrenderexpand_commands"
         },
         {
           "annotations": {
@@ -33112,6 +33108,18 @@
           "qualified_name": "furatena.project.targets.GitHubPages.steps",
           "signature": "def steps(self, spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> Sequence[str]",
           "url": "/api/furatena/project/targets/#furatenaprojecttargetsgithubpagessteps"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.targets.pages_workflow_block",
+          "signature": "def pages_workflow_block(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/targets/#furatenaprojecttargetspages_workflow_block"
         }
       ],
       "url": "/api/furatena/project/targets/"

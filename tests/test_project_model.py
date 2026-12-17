@@ -11,9 +11,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from furatena.project.blocks import BLOCKS, expand_commands
 from furatena.project.render import (
-    BLOCKS,
-    expand_commands,
     quickstart,
     starter_quickstart,
     strip_command_blocks,

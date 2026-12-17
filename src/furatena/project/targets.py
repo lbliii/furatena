@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from furatena.project.render import base_values, fill, template
+from furatena.project.render import base_values, fence, fill, template
 from furatena.project.spec import DEFAULT_SPEC, ROOT_LAYOUT, Layout, ProjectSpec
 
 WORKFLOW_PATH = Path(".github/workflows/docs.yml")
@@ -37,3 +37,8 @@ class GitHubPages:
 GITHUB_PAGES = GitHubPages()
 
 TARGETS: Mapping[str, GitHubPages] = {GITHUB_PAGES.id: GITHUB_PAGES}
+
+
+def pages_workflow_block(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str:
+    workflow = GITHUB_PAGES.workflow(spec, layout).rstrip("\n")
+    return fence(workflow.split("\n"), "yaml")
