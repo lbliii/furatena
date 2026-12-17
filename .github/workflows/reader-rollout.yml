@@ -50,6 +50,7 @@ jobs:
         id: plan
         env:
           PYTHON_GIL: "0"
+          PYTHONPATH: src
           ROLLOUT_MODE: ${{ vars.READER_ROLLOUT_MODE || 'draft' }}
           OPERATION: ${{ inputs.operation }}
         run: uv run --no-project --python 3.14t python -m scripts.reader_rollout prepare
@@ -90,6 +91,7 @@ jobs:
       - name: Check the publisher, CI and deployed revision
         env:
           PYTHON_GIL: "0"
+          PYTHONPATH: src
           GH_TOKEN: ${{ github.token }}
           READER_WRITE_TOKEN: ${{ steps.app.outputs.token }}
           AUTO_UPGRADE_ENABLED: ${{ vars.AUTO_UPGRADE_ENABLED }}

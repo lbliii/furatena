@@ -32949,6 +32949,103 @@
       "url": "/api/furatena/reader_retention/"
     },
     {
+      "description": "Typed process settings, loaded once from the environment at an entry point.\n\nThis is the only module allowed to read ``os.environ``. Everything else receives\na :class:`Settings` value, or the part of it it needs, as an argument, so its\nbehavior never depends on whatever environment happens to surround it.\n\nTo migrate another variable later, add a typed field to the group it belongs to\n(or a new group on :class:`Settings`) and read it in that group's ``from_env``.",
+      "name": "furatena.settings",
+      "source_path": "src/furatena/settings.py",
+      "symbols": [
+        {
+          "annotations": {
+            "event_name": "str | None",
+            "output": "Path | None",
+            "ref": "str | None",
+            "step_summary": "Path | None"
+          },
+          "description": "The GitHub Actions context of the current run, empty outside Actions.",
+          "kind": "class",
+          "qualified_name": "furatena.settings.GitHubActions",
+          "url": "/api/furatena/settings/#furatenasettingsgithubactions"
+        },
+        {
+          "annotations": {
+            "env": "Mapping[str, str]",
+            "return": "GitHubActions"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.settings.GitHubActions.from_env",
+          "signature": "def from_env(cls, env: Mapping[str, str]) -> GitHubActions",
+          "url": "/api/furatena/settings/#furatenasettingsgithubactionsfrom_env"
+        },
+        {
+          "annotations": {
+            "return": "bool"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.settings.GitHubActions.scheduled",
+          "signature": "def scheduled(self) -> bool",
+          "url": "/api/furatena/settings/#furatenasettingsgithubactionsscheduled"
+        },
+        {
+          "annotations": {
+            "mode": "str",
+            "operation": "str",
+            "upgrade_enabled": "bool",
+            "upgrade_live": "bool",
+            "write_token": "str | None"
+          },
+          "description": "Inputs of the library rollout workflow (``.github/workflows/reader-rollout.yml``).",
+          "kind": "class",
+          "qualified_name": "furatena.settings.LibraryRollout",
+          "url": "/api/furatena/settings/#furatenasettingslibraryrollout"
+        },
+        {
+          "annotations": {
+            "env": "Mapping[str, str]",
+            "return": "LibraryRollout"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.settings.LibraryRollout.from_env",
+          "signature": "def from_env(cls, env: Mapping[str, str]) -> LibraryRollout",
+          "url": "/api/furatena/settings/#furatenasettingslibraryrolloutfrom_env"
+        },
+        {
+          "annotations": {
+            "github": "GitHubActions",
+            "process_env": "Mapping[str, str]",
+            "rollout": "LibraryRollout"
+          },
+          "description": "Every setting a Furatena process reads from its environment.",
+          "kind": "class",
+          "qualified_name": "furatena.settings.Settings",
+          "url": "/api/furatena/settings/#furatenasettingssettings"
+        },
+        {
+          "annotations": {
+            "env": "Mapping[str, str]",
+            "return": "Settings"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.settings.Settings.from_env",
+          "signature": "def from_env(cls, env: Mapping[str, str]) -> Settings",
+          "url": "/api/furatena/settings/#furatenasettingssettingsfrom_env"
+        },
+        {
+          "annotations": {
+            "return": "Settings"
+          },
+          "description": "Read the process environment once. Call only from an entry point.",
+          "kind": "method",
+          "qualified_name": "furatena.settings.Settings.load",
+          "signature": "def load(cls) -> Settings",
+          "url": "/api/furatena/settings/#furatenasettingssettingsload"
+        }
+      ],
+      "url": "/api/furatena/settings/"
+    },
+    {
       "description": "Installable Furatena theme packs (``furatena.themes`` entry points).",
       "name": "furatena.themes",
       "source_path": "src/furatena/themes/__init__.py",
