@@ -630,6 +630,12 @@ version. Firefox CI checks both snapshots. To replay a run, download its
 `reader-baselines` artifact and set `FURA_READER_MANIFEST` to the extracted
 JSON file. This skips discovery. To replay the original historical comparisons
 use `FURA_READER_MANIFEST=config/reader-baselines-legacy.json` with either snapshot.
+A previous snapshot is skipped only when one of that library's site
+presentation packs declares a valid `runtime` bound that excludes the Furatena
+version under test, because that older site cannot build with the new runtime.
+Each skip is a pytest skip with its reason, a job log notice, a line in the job
+summary and a `skipped.txt` file in the uploaded reader reports. Current
+snapshots are never skipped, and malformed or unknown bounds never cause a skip.
 Both builds must run the Milo console and Pounce response trace on their homepages
 and keep Plume Motion assets out of the reader.
 
