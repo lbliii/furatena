@@ -9,6 +9,8 @@ from html import unescape
 from typing import Any
 from urllib.parse import parse_qsl
 
+from kida.template import Markup
+
 from furatena.catalog.access import AccessPermission, accessible_nodes
 from furatena.catalog.brand import SystemPage
 from furatena.catalog.check import check_catalog
@@ -20,6 +22,11 @@ from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
     active_language_override,
+)
+from furatena.catalog.page_assets import (
+    detect_node_features,
+    page_optional_assets_markup,
+    record_for_features,
 )
 from furatena.catalog.search_experience import search_nav_attrs
 from furatena.catalog.seo import (
@@ -158,6 +165,7 @@ class RenderContextService:
         return {
             "site": site,
             "site_name": site.name,
+            "page_optional_assets": "",
             "site_tagline": site.tagline,
             "site_description": site.description,
             "site_mark": site.mark,
@@ -398,6 +406,11 @@ class RenderContextService:
                 node, pages, body=context.get("catalog_body")
             )
             context["playground_url"] = self.playground_url
+        features = detect_node_features(node, context)
+        context["page_features"] = features
+        page_assets = record_for_features(node.url, features)
+        context["page_assets"] = page_assets
+        context["page_optional_assets"] = Markup(page_optional_assets_markup(page_assets))
         return context
 
     def _tool_metadata(self, request: Any) -> dict[str, Any]:

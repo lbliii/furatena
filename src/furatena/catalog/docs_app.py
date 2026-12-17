@@ -115,6 +115,14 @@ from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.incremental import is_partial_reload
 from furatena.catalog.links import boost_internal_links, shell_link_attrs
 from furatena.catalog.observability import OperationalEventEmitter
+from furatena.catalog.page_assets import (
+    PAGE_ASSET_MANIFEST_URL,
+    PageAssetManifest,
+    build_page_asset_manifest,
+    detect_node_features,
+    page_optional_assets_markup,
+    record_for_features,
+)
 from furatena.catalog.preview_grant_runtime import PreviewGrantRuntime
 from furatena.catalog.preview_security import (
     PreviewAccessCredentials,
@@ -501,6 +509,20 @@ class DocsApp:
                     self.asset_release = self._build_asset_release()
         return self.asset_release
 
+    def page_asset_manifest(self) -> PageAssetManifest:
+        """Build the per-page optional asset manifest for all catalog pages."""
+        records = []
+        for node in self.catalog.doc_nodes():
+            view_name = self.views.resolve(node, self.catalog)
+            ctx: dict[str, Any] = {}
+            if view_name in ("views/doc.html", "views/api_reference.html"):
+                layout = self.views.reference_layout(node, self.catalog)
+                if layout:
+                    ctx["reference_layout"] = layout
+            features = detect_node_features(node, ctx)
+            records.append(record_for_features(node.url, features))
+        return build_page_asset_manifest(records, asset_release=self.asset_release)
+
     def _owned_template_roots(self) -> tuple[Path, ...]:
         """Project directories whose templates and routes belong to the site author.
 
@@ -562,6 +584,15 @@ class DocsApp:
         app = App(app_config)
         app.add_middleware(AssetResponseMiddleware(self._current_assets), priority=-1)
         app.template_global("fura_asset_release")(lambda: self.asset_release.identity)
+
+        @app.route(PAGE_ASSET_MANIFEST_URL, referenced=True)
+        def page_asset_manifest_json() -> Response:
+            manifest = self.page_asset_manifest()
+            return Response(
+                body=manifest.to_json(asset_release=self.asset_release),
+                content_type="application/json",
+            ).with_header("Cache-Control", "no-store")
+
         if self.preview_environment is not None:
             preview_security = (
                 PreviewGrantSecurityMiddleware(self.preview_grant_runtime)
@@ -620,6 +651,9 @@ class DocsApp:
         reader = "docs" if presentation.layout.id == "docs" else ""
         app.template_global("fura_reader")(lambda: reader)
         app.template_global("fura_htmx_assets")(_htmx_assets_markup)
+        app.template_global("fura_page_optional_assets")(
+            lambda record=None: Markup(page_optional_assets_markup(record))
+        )
         app.template_global("fura_author_sse_markup")(
             lambda node: _author_sse_markup(
                 node,
