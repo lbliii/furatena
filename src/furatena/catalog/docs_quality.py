@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import shlex
 import subprocess
+from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import asdict, dataclass
 from datetime import date
@@ -15,6 +17,7 @@ from typing import Any
 from furatena.catalog.access import AccessPermission, accessible_nodes
 from furatena.catalog.check import check_broken_internal_links
 from furatena.catalog.docs_inventory import build_documentation_inventory
+from furatena.catalog.docs_reference import cli_reference_records
 from furatena.catalog.graph import build_federated_backlinks
 
 _DISPOSITIONS = {"deferred", "internal"}
@@ -265,28 +268,34 @@ def _logical_shell_lines(text: str) -> list[str]:
     return logical
 
 
-def _cli_contracts() -> tuple[set[str], dict[tuple[str, ...], set[str]]]:
-    from furatena.catalog.docs_reference import cli_reference_records
+@dataclass(frozen=True, slots=True)
+class CliContract:
+    """The long options the root parser and each fura command accept."""
 
-    root_options: set[str] = set()
-    commands: dict[tuple[str, ...], set[str]] = {}
-    for record in cli_reference_records():
-        path = tuple(str(record["command"]).split()[1:])
-        options = {
-            option
-            for item in record["options"]
-            for option in str(item["label"]).split(", ")
-            if option.startswith("--")
-        }
-        if not path:
-            root_options = options | {"--help"}
-        else:
-            commands[path] = options | root_options | {"--help"}
-    return root_options, commands
+    root_options: frozenset[str]
+    commands: Mapping[tuple[str, ...], frozenset[str]]
+
+    @classmethod
+    def from_parser(cls, cli_parser: argparse.ArgumentParser) -> CliContract:
+        root_options: frozenset[str] = frozenset()
+        commands: dict[tuple[str, ...], frozenset[str]] = {}
+        for record in cli_reference_records(cli_parser):
+            path = tuple(str(record["command"]).split()[1:])
+            options = {
+                option
+                for item in record["options"]
+                for option in str(item["label"]).split(", ")
+                if option.startswith("--")
+            }
+            if not path:
+                root_options = frozenset(options | {"--help"})
+            else:
+                commands[path] = frozenset(options | root_options | {"--help"})
+        return cls(root_options=root_options, commands=commands)
 
 
-def _snippet_semantic_errors(text: str, *, make_targets: set[str]) -> list[str]:
-    root_options, commands = _cli_contracts()
+def _snippet_semantic_errors(text: str, *, make_targets: set[str], cli: CliContract) -> list[str]:
+    root_options, commands = cli.root_options, cli.commands
     top_commands = {path[0] for path in commands}
     errors: list[str] = []
     for line in _logical_shell_lines(text):
@@ -327,7 +336,7 @@ def _snippet_semantic_errors(text: str, *, make_targets: set[str]) -> list[str]:
 
 
 def _snippet_findings(
-    documentation_roots: tuple[Path, ...],
+    documentation_roots: tuple[Path, ...], *, cli: CliContract
 ) -> tuple[list[DocsQualityFinding], dict[str, int]]:
     makefile = Path.cwd() / "Makefile"
     make_targets = (
@@ -359,7 +368,9 @@ def _snippet_findings(
                 errors = []
                 if syntax.returncode:
                     errors.append((syntax.stderr or "invalid shell syntax").strip())
-                errors.extend(_snippet_semantic_errors(normalized, make_targets=make_targets))
+                errors.extend(
+                    _snippet_semantic_errors(normalized, make_targets=make_targets, cli=cli)
+                )
                 for error in errors:
                     findings.append(
                         DocsQualityFinding(
@@ -418,6 +429,7 @@ def _freshness_findings(
 def build_docs_quality_report(
     docs_app: Any,
     *,
+    cli_parser: argparse.ArgumentParser,
     documentation_roots: tuple[Path, ...],
     exemptions: tuple[dict[str, str], ...] = (),
     previous_inventory: dict[str, object] | None = None,
@@ -428,10 +440,13 @@ def build_docs_quality_report(
 
     inventory = build_documentation_inventory(
         docs_app,
+        cli_parser=cli_parser,
         documentation_roots=documentation_roots,
         previous=previous_inventory,
     )
-    snippet_findings, snippet_summary = _snippet_findings(documentation_roots)
+    snippet_findings, snippet_summary = _snippet_findings(
+        documentation_roots, cli=CliContract.from_parser(cli_parser)
+    )
     findings = sorted(
         [
             *_broken_link_findings(docs_app.catalog),

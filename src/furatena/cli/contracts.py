@@ -12,6 +12,8 @@ from typing import Any
 from furatena.catalog.diagnostics import Diagnostic
 from furatena.catalog.exceptions import CatalogError
 
+__all__ = ["CommandResult", "Diagnostic", "ExitCode"]
+
 
 class ExitCode(IntEnum):
     """Documented exit codes for ``fura`` automation."""

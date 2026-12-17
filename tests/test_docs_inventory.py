@@ -14,6 +14,7 @@ from furatena.catalog.docs_inventory import (
     collect_public_surfaces,
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
+from furatena.cli.main import build_parser
 
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
@@ -30,7 +31,7 @@ def inventory_docs() -> DocsApp:
 
 
 def test_inventory_collects_every_public_surface_kind(inventory_docs: DocsApp) -> None:
-    surfaces = collect_public_surfaces(inventory_docs)
+    surfaces = collect_public_surfaces(inventory_docs, cli_parser=build_parser())
     by_id = {surface.id: surface for surface in surfaces}
 
     assert {surface.kind for surface in surfaces} == {
@@ -66,6 +67,7 @@ def test_inventory_links_docs_and_detects_stale_coverage(
     )
     initial = build_documentation_inventory(
         inventory_docs,
+        cli_parser=build_parser(),
         documentation_roots=(docs_root,),
     )
     by_id = {record["id"]: record for record in initial["surfaces"]}
@@ -82,6 +84,7 @@ def test_inventory_links_docs_and_detects_stale_coverage(
     prior["implementation_fingerprint"] = "prior-contract"
     refreshed = build_documentation_inventory(
         inventory_docs,
+        cli_parser=build_parser(),
         documentation_roots=(docs_root,),
         previous=previous,
     )

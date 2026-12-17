@@ -8,11 +8,11 @@ import inspect
 
 from furatena.cli.commands import COMMANDS
 from furatena.cli.commands._shared import CommandModule
-from furatena.cli.main import _build_parser
+from furatena.cli.main import build_parser
 
 
 def test_every_top_level_command_is_owned_by_a_command_module() -> None:
-    parser = _build_parser()
+    parser = build_parser()
     subparsers = next(
         action for action in parser._actions if isinstance(action, argparse._SubParsersAction)
     )

@@ -20,7 +20,7 @@ from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.sources import MountSourceConfig
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
 from furatena.catalog.watch import SourceWatcher
-from furatena.cli import run_command
+from furatena.cli.main import run_command
 
 
 def init_site(root: Path) -> None:

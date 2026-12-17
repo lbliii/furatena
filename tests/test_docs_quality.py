@@ -12,6 +12,7 @@ import pytest
 from furatena.catalog import docs_quality
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.docs_quality import (
+    CliContract,
     _broken_link_findings,
     _freshness_findings,
     _orphan_findings,
@@ -22,7 +23,7 @@ from furatena.catalog.docs_quality import (
     load_docs_quality_exemptions,
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from furatena.cli.main import run_command
+from furatena.cli.main import build_parser, run_command
 
 REPO = Path(__file__).resolve().parents[1]
 EXEMPTIONS = REPO / "docs" / "docs-quality-exemptions.json"
@@ -43,6 +44,7 @@ def test_repository_docs_quality_gate_is_clean(docs_app: DocsApp) -> None:
     previous = json.loads((REPO / "docs" / "public-surface-inventory.json").read_text())
     report = build_docs_quality_report(
         docs_app,
+        cli_parser=build_parser(),
         documentation_roots=DOC_ROOTS,
         exemptions=load_docs_quality_exemptions(EXEMPTIONS),
         previous_inventory=previous,
@@ -66,7 +68,9 @@ def test_repository_docs_quality_gate_is_clean(docs_app: DocsApp) -> None:
 
 
 def test_unexempted_report_names_owner_and_page_type(docs_app: DocsApp) -> None:
-    report = build_docs_quality_report(docs_app, documentation_roots=DOC_ROOTS)
+    report = build_docs_quality_report(
+        docs_app, cli_parser=build_parser(), documentation_roots=DOC_ROOTS
+    )
 
     assert report["ok"] is False
     assert {item["rule_id"] for item in report["findings"]} == {
@@ -161,7 +165,8 @@ def test_snippet_gate_checks_shell_syntax_cli_options_and_make_targets(tmp_path:
     root.mkdir()
     (root / "bad.md").write_text("```bash\nif true; then\n```\n", encoding="utf-8")
 
-    findings, summary = _snippet_findings((root,))
+    cli = CliContract.from_parser(build_parser())
+    findings, summary = _snippet_findings((root,), cli=cli)
     assert summary == {"file_count": 1, "block_count": 1}
     assert findings[0].rule_id == "fura.docs_quality.snippet"
     assert "unexpected end of file" in findings[0].message
@@ -169,6 +174,7 @@ def test_snippet_gate_checks_shell_syntax_cli_options_and_make_targets(tmp_path:
     errors = _snippet_semantic_errors(
         "fura build --removed-option\nmake removed-target",
         make_targets={"export"},
+        cli=cli,
     )
     assert errors == [
         "unknown option --removed-option for fura build",

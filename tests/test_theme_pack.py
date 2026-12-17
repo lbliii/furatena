@@ -14,7 +14,8 @@ sys.path.insert(0, str(REPO / "src"))
 
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.theme import DocsTheme
-from furatena.catalog.theme_pack import list_theme_packs, load_theme_pack, resolve_theme_paths
+from furatena.catalog.theme_pack import list_theme_packs, load_theme_pack
+from furatena.catalog.theme_paths import resolve_theme_paths
 
 
 @pytest.fixture(scope="module")

@@ -60,15 +60,17 @@
       "source_provider_for_config",
       "sync_git_source"
     ],
-    "furatena.cli": [
+    "furatena.catalog.theme_pack": [
+      "ThemePack"
+    ],
+    "furatena.cli.contracts": [
       "CommandResult",
       "Diagnostic",
-      "ExitCode",
+      "ExitCode"
+    ],
+    "furatena.cli.main": [
       "main",
       "run_command"
-    ],
-    "furatena.themes": [
-      "ThemePack"
     ]
   },
   "contract_documents": {

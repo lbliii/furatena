@@ -43,6 +43,7 @@ def _run_docs_inventory(args: argparse.Namespace) -> CommandResult:
     )
     report = build_documentation_inventory(
         docs,
+        cli_parser=args.cli_parser,
         documentation_roots=roots,
         previous=previous,
     )

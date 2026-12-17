@@ -9,6 +9,7 @@ import pytest
 
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.docs_reference import cli_reference_records, render_docs_reference
+from furatena.cli.main import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "app/reference-data"
@@ -38,12 +39,12 @@ def test_published_references_match_source_even_with_environment_defaults(
 def test_cli_reference_links_to_the_generated_command_tables() -> None:
     cli = json.loads((OUTPUT / "cli-reference.json").read_text())
     records = {row["command"]: row for row in cli["commands"]}
-    assert list(records) == [row["command"] for row in cli_reference_records()]
+    assert list(records) == [row["command"] for row in cli_reference_records(build_parser())]
     assert cli["guide_url"] == "/docs/reference/cli/"
     reader = (ROOT / "content/furatena/docs/reference/generated-cli-config.md").read_text()
     assert (
         reader.partition("## Configuration fields")[0]
-        == render_docs_reference().partition("## Configuration fields")[0]
+        == render_docs_reference(build_parser()).partition("## Configuration fields")[0]
     )
     for command, row in records.items():
         assert f"### `{command}`" in reader

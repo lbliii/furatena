@@ -67,7 +67,7 @@ dev = [
 fura = "furatena.cli.entry:main"
 
 [project.entry-points."furatena.themes"]
-vanilla = "furatena.themes.vanilla:PACK"
+vanilla = "furatena.catalog.theme_pack:VANILLA"
 
 [project.urls]
 Homepage = "https://github.com/lbliii/furatena"
@@ -143,6 +143,62 @@ ignore = ["E501"]
 "tests/**/*.py" = ["ANN201", "E402", "RUF012", "S101"]
 "app/**/*.py" = ["E402", "T20"]
 
+[tool.importlinter]
+root_package = "furatena"
+contract_types = ["acyclic_modules: scripts.import_contracts.AcyclicModulesContract"]
+
+[[tool.importlinter.contracts]]
+name = "Top-level packages import only downward; the CLI sits on top and nothing imports it"
+type = "layers"
+layers = [
+    "furatena.cli",
+    "furatena.reader",
+    "furatena.reader_accounts | furatena.reader_retention",
+    "furatena.reader_audit",
+    "furatena.catalog",
+    "furatena.themes",
+]
+
+[[tool.importlinter.contracts]]
+name = "No import cycles between modules"
+type = "acyclic_modules"
+containers = ["furatena"]
+# Each entry closes a cycle that exists today. Remove an entry when its cycle
+# is gone; the contract fails on entries that no longer match an import.
+ignored_imports = [
+    "furatena.catalog.access -> furatena.catalog.lifecycle",
+    "furatena.catalog.assets -> furatena.catalog.theme",
+    "furatena.catalog.ast_store -> furatena.catalog.directives.registry",
+    "furatena.catalog.author_review -> furatena.catalog.author_github",
+    "furatena.catalog.catalog_nav -> furatena.catalog.config",
+    "furatena.catalog.content_ir -> furatena.catalog.graph",
+    "furatena.catalog.content_ir -> furatena.catalog.render",
+    "furatena.catalog.content_profiles -> furatena.catalog.lifecycle",
+    "furatena.catalog.context -> furatena.catalog.lifecycle",
+    "furatena.catalog.dev_reload -> furatena.catalog.docs_app",
+    "furatena.catalog.docs_app -> furatena.catalog.route_registrars",
+    "furatena.catalog.edition_projection -> furatena.catalog.registry",
+    "furatena.catalog.error_experience -> furatena.catalog.docs_app",
+    "furatena.catalog.export -> furatena.catalog.federated_scopes",
+    "furatena.catalog.export -> furatena.catalog.loader",
+    "furatena.catalog.export -> furatena.catalog.registry",
+    "furatena.catalog.export -> furatena.catalog.render_context",
+    "furatena.catalog.federated_scopes -> furatena.catalog.registry",
+    "furatena.catalog.freeze_documents -> furatena.catalog.loader",
+    "furatena.catalog.graph_schema -> furatena.catalog.loader",
+    "furatena.catalog.homepage -> furatena.catalog.config",
+    "furatena.catalog.lifecycle -> furatena.catalog.sources.scanner",
+    "furatena.catalog.link_lint -> furatena.catalog.check",
+    "furatena.catalog.models -> furatena.catalog.graph_schema",
+    "furatena.catalog.references.context -> furatena.catalog.registry",
+    "furatena.catalog.patitas_bridge -> furatena.catalog.directives.cards",
+    "furatena.catalog.patitas_bridge -> furatena.catalog.render",
+    "furatena.catalog.semantic -> furatena.catalog.federated_scopes",
+    "furatena.catalog.semantic -> furatena.catalog.registry",
+    "furatena.catalog.static_export -> furatena.catalog.docs_app",
+    "furatena.catalog.template_env -> furatena.catalog.docs_app",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "app"]
@@ -211,4 +267,5 @@ dev = [
     "ty>=0.0.57",
     "towncrier>=25.8.0",
     "plume-pages[browser]",
+    "import-linter>=2.18",
 ]

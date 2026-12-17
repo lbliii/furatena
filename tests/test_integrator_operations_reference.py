@@ -11,6 +11,7 @@ from furatena.catalog.deployment_profiles import DEPLOYMENT_PROFILES
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.docs_inventory import collect_public_surfaces
 from furatena.catalog.runtime import ServeConfig, ServeMode
+from furatena.cli.main import build_parser
 
 REPO = Path(__file__).resolve().parents[1]
 REFERENCE = REPO / "content" / "furatena" / "docs" / "reference" / "integrator-operations.md"
@@ -24,7 +25,7 @@ def public_surfaces() -> tuple[object, ...]:
         autodoc=False,
         serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
     )
-    return collect_public_surfaces(docs)
+    return collect_public_surfaces(docs, cli_parser=build_parser())
 
 
 def _row(text: str, name: str) -> str:

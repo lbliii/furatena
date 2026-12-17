@@ -855,9 +855,9 @@ def test_cli_exposes_only_display_current_history_and_status(tmp_path: Path) -> 
 
 
 def _promotion_cli_actions() -> tuple[str, ...]:
-    from furatena.cli.main import _build_parser
+    from furatena.cli.main import build_parser
 
-    parser = _build_parser()
+    parser = build_parser()
     top = next(
         action
         for action in parser._actions

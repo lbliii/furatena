@@ -29,3 +29,4 @@ browser-results/
 pdf-proof/
 htmlcov/
 .DS_Store
+.import_linter_cache/

@@ -7,7 +7,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from furatena.project.render import expand_commands
+from furatena.project.blocks import expand_commands
 
 OPENING = "<!-- fura:commands "
 DOC_SUFFIXES = (".md", ".markdown")
