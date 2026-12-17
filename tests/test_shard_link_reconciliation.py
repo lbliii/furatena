@@ -323,8 +323,8 @@ def test_on_demand_remote_backlinks_publish_to_future_read_generations(tmp_path:
 
     registry._reconcile_remote_link_snapshot(remote)
 
-    with registry.read_snapshot():
-        assert registry.backlinks_for(target) == [{"title": "Remote", "href": "/remote/"}]
+    snap = registry.snapshot()
+    assert snap.backlinks_for(target) == [{"title": "Remote", "href": "/remote/"}]
 
 
 def test_pending_remote_link_status_has_synchronized_ownership(tmp_path: Path) -> None:

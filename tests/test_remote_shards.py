@@ -1614,22 +1614,24 @@ def test_read_only_http_request_pins_search_to_one_composed_generation(
     nodes_read = threading.Event()
     continue_read = threading.Event()
     generations: list[tuple[str, int]] = []
-    original_all_doc_nodes = catalog.all_doc_nodes
-    original_ast_documents = catalog.ast_documents
+    from furatena.catalog.snapshot import CatalogSnapshot
 
-    def paused_all_doc_nodes() -> list[Any]:
-        generations.append(("nodes", catalog.generation))
-        nodes = original_all_doc_nodes()
+    original_all_doc_nodes = CatalogSnapshot.all_doc_nodes
+    original_ast_documents = CatalogSnapshot.ast_documents
+
+    def paused_all_doc_nodes(self: CatalogSnapshot) -> list[Any]:
+        generations.append(("nodes", self.generation))
+        nodes = original_all_doc_nodes(self)
         nodes_read.set()
         assert continue_read.wait(timeout=10)
         return nodes
 
-    def observed_ast_documents() -> dict[str, Any]:
-        generations.append(("ast", catalog.generation))
-        return original_ast_documents()
+    def observed_ast_documents(self: CatalogSnapshot) -> dict[str, Any]:
+        generations.append(("ast", self.generation))
+        return original_ast_documents(self)
 
-    monkeypatch.setattr(catalog, "all_doc_nodes", paused_all_doc_nodes)
-    monkeypatch.setattr(catalog, "ast_documents", observed_ast_documents)
+    monkeypatch.setattr(CatalogSnapshot, "all_doc_nodes", paused_all_doc_nodes)
+    monkeypatch.setattr(CatalogSnapshot, "ast_documents", observed_ast_documents)
 
     def fetch_search() -> dict[str, Any]:
         async def request() -> dict[str, Any]:
@@ -1667,14 +1669,14 @@ def test_pinned_remote_catalog_fetches_presentation_from_its_own_generation(
     registry.refresh()
     docs = _remote_docs_app(tmp_path, registry, "alpha", app_name="bound-loader-app")
 
-    with docs.catalog.read_snapshot():
-        node = docs.catalog.get("/alpha/guide/")
-        assert node is not None
-        manifest_v2, objects_v2 = _artifact(tmp_path, "alpha", "v2")
-        transport.objects.update(objects_v2)
-        _install_hub(transport, _hub([manifest_v2]))
-        docs.refresh_remote_shards()
-        assert "v1" in docs.catalog.body_html(node)
+    snap = docs.catalog.snapshot(include_remote=True)
+    node = snap.get("/alpha/guide/")
+    assert node is not None
+    manifest_v2, objects_v2 = _artifact(tmp_path, "alpha", "v2")
+    transport.objects.update(objects_v2)
+    _install_hub(transport, _hub([manifest_v2]))
+    docs.refresh_remote_shards()
+    assert "v1" in snap.body_html(node)
 
     current = docs.catalog.get("/alpha/guide/")
     assert current is not None
@@ -1699,10 +1701,11 @@ def test_mcp_resource_and_read_tool_pin_one_composed_generation(
     original_resource_payload = server._resource_payload
 
     def paused_resource_payload(uri: str) -> dict[str, Any]:
-        resource_generations.append(docs.catalog.generation)
+        snap = docs.catalog.snapshot()
+        resource_generations.append(snap.generation)
         resource_started.set()
         assert continue_resource.wait(timeout=10)
-        resource_generations.append(docs.catalog.generation)
+        resource_generations.append(snap.generation)
         return original_resource_payload(uri)
 
     monkeypatch.setattr(server, "_resource_payload", paused_resource_payload)
@@ -1725,10 +1728,11 @@ def test_mcp_resource_and_read_tool_pin_one_composed_generation(
 
     def paused_semantic_search(arguments: dict[str, Any]) -> dict[str, Any]:
         _ = arguments
-        tool_generations.append(docs.catalog.generation)
+        snap = docs.catalog.snapshot()
+        tool_generations.append(snap.generation)
         tool_started.set()
         assert continue_tool.wait(timeout=10)
-        tool_generations.append(docs.catalog.generation)
+        tool_generations.append(snap.generation)
         return {"schema_version": 1, "query": "guide", "count": 0, "results": []}
 
     monkeypatch.setattr(server, "_semantic_search", paused_semantic_search)

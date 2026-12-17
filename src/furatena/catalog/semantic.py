@@ -20,9 +20,8 @@ if TYPE_CHECKING:
 
     from patitas.nodes import Document
 
-    from furatena.catalog.federated_scopes import ScopedResult
     from furatena.catalog.models import DocNode
-    from furatena.catalog.registry import CatalogRegistry
+    from furatena.catalog.snapshot import CatalogReadable
 
 
 class CatalogLike(Protocol):
@@ -466,7 +465,7 @@ def retrieve_node(
 
 
 def semantic_search_json(
-    catalog: CatalogRegistry,
+    catalog: CatalogReadable,
     index: EmbeddingSearchIndex,
     query: str,
     *,
@@ -514,7 +513,7 @@ def semantic_search_json(
 
 
 def _search_response(
-    catalog: CatalogRegistry,
+    catalog: CatalogReadable,
     result: HybridSearchResult,
     query: str,
     *,
@@ -527,7 +526,7 @@ def _search_response(
     status: str | None,
     include_preview: bool,
     include_eol: bool,
-    scoped: ScopedResult | None = None,
+    scoped: Any | None = None,
 ) -> dict[str, Any]:
     hits = result.hits
     return {
