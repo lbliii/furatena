@@ -6777,23 +6777,10 @@
         },
         {
           "annotations": {
-            "message": "str",
-            "next_action": "str",
-            "rule_id": "str",
-            "severity": "str",
-            "source_path": "str | None"
-          },
-          "description": "Actionable startup diagnostic independent of terminal rendering.",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.dev_banner.ServeStartupDiagnostic",
-          "url": "/api/furatena/catalog/dev_banner/#furatenacatalogdev_bannerservestartupdiagnostic"
-        },
-        {
-          "annotations": {
             "check_elapsed_ms": "float",
             "checks_skipped": "bool",
             "configured_url": "str",
-            "diagnostics": "tuple[ServeStartupDiagnostic, ...]",
+            "diagnostics": "tuple[Diagnostic, ...]",
             "frozen_dir": "str | None",
             "mode": "ServeMode",
             "mount_count": "int",
@@ -7068,6 +7055,74 @@
         }
       ],
       "url": "/api/furatena/catalog/develop_exports/"
+    },
+    {
+      "description": "One diagnostic type and one adapter for Chirp contract issues.\n\nEvery diagnostic carries an owner, taken from Chirp's origin-based\nownership. User-facing commands show what the site author can act on\n(for_site_author); framework-owned findings belong to Furatena's own\nchecks.",
+      "name": "furatena.catalog.diagnostics",
+      "source_path": "src/furatena/catalog/diagnostics.py",
+      "symbols": [
+        {
+          "annotations": {
+            "line": "int | None",
+            "message": "str",
+            "mount": "str | None",
+            "next_action": "str | None",
+            "node_id": "str | None",
+            "owner": "Owner",
+            "rule_id": "str | None",
+            "severity": "str",
+            "source_path": "str | None"
+          },
+          "description": "Machine-readable diagnostic emitted by a fura command.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.diagnostics.Diagnostic",
+          "url": "/api/furatena/catalog/diagnostics/#furatenacatalogdiagnosticsdiagnostic"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.diagnostics.Diagnostic.to_dict",
+          "signature": "def to_dict(self) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/diagnostics/#furatenacatalogdiagnosticsdiagnosticto_dict"
+        },
+        {
+          "annotations": {
+            "issue": "Any",
+            "return": "Diagnostic"
+          },
+          "description": "Adapt one Chirp contract issue, keeping the owner Chirp assigned.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.diagnostics.from_chirp_issue",
+          "signature": "def from_chirp_issue(issue: Any) -> Diagnostic",
+          "url": "/api/furatena/catalog/diagnostics/#furatenacatalogdiagnosticsfrom_chirp_issue"
+        },
+        {
+          "annotations": {
+            "diagnostic": "Diagnostic",
+            "return": "bool"
+          },
+          "description": "Whether a site author should see *diagnostic*.\n\nApp-owned findings, and every error whatever its owner, because a broken\nframework template still breaks the site.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.diagnostics.visible_to_site_author",
+          "signature": "def visible_to_site_author(diagnostic: Diagnostic) -> bool",
+          "url": "/api/furatena/catalog/diagnostics/#furatenacatalogdiagnosticsvisible_to_site_author"
+        },
+        {
+          "annotations": {
+            "diagnostics": "Iterable[Diagnostic]",
+            "return": "tuple[Diagnostic, ...]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.diagnostics.for_site_author",
+          "signature": "def for_site_author(diagnostics: Iterable[Diagnostic]) -> tuple[Diagnostic, ...]",
+          "url": "/api/furatena/catalog/diagnostics/#furatenacatalogdiagnosticsfor_site_author"
+        }
+      ],
+      "url": "/api/furatena/catalog/diagnostics/"
     },
     {
       "description": "Diagram fences — mermaid blocks for client-side rendering.",
@@ -32429,32 +32484,6 @@
           "kind": "attribute",
           "qualified_name": "furatena.cli.contracts.ExitCode.INTERNAL_ERROR",
           "url": "/api/furatena/cli/contracts/#furatenaclicontractsexitcodeinternal_error"
-        },
-        {
-          "annotations": {
-            "line": "int | None",
-            "message": "str",
-            "mount": "str | None",
-            "next_action": "str | None",
-            "node_id": "str | None",
-            "rule_id": "str | None",
-            "severity": "str",
-            "source_path": "str | None"
-          },
-          "description": "Machine-readable diagnostic emitted by a CLI command.",
-          "kind": "class",
-          "qualified_name": "furatena.cli.contracts.Diagnostic",
-          "url": "/api/furatena/cli/contracts/#furatenaclicontractsdiagnostic"
-        },
-        {
-          "annotations": {
-            "return": "dict[str, Any]"
-          },
-          "description": "",
-          "kind": "method",
-          "qualified_name": "furatena.cli.contracts.Diagnostic.to_dict",
-          "signature": "def to_dict(self) -> dict[str, Any]",
-          "url": "/api/furatena/cli/contracts/#furatenaclicontractsdiagnosticto_dict"
         },
         {
           "annotations": {

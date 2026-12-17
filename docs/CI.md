@@ -609,7 +609,9 @@ unless a manifest is supplied. Local edits and current branches are ignored.
 
 The [upgrade check](../scripts/reader_upgrade.py) verifies the consumer's
 `site/publisher.txt` digest and the PyPI wheel hash. It installs two isolated
-environments with the same locked dependencies. Each publisher exports a
+environments with the same locked dependencies, except that the candidate
+also upgrades any locked dependency that no longer satisfies its requirements.
+Each publisher exports a
 separate copy of the same Git archive, including autodoc sources, under the
 real deployment prefix. Missing sources, wheels, browser runtimes or required
 routes fail the job. The archived fixture runs on the candidate only.

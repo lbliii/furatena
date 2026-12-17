@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from furatena.catalog.diagnostics import Diagnostic, for_site_author, from_chirp_issue
 from furatena.cli.commands._shared import (
     CommandModule,
     _app_root,
@@ -16,7 +17,6 @@ from furatena.cli.commands._shared import (
 )
 from furatena.cli.contracts import (
     CommandResult,
-    Diagnostic,
     ExitCode,
     command_name,
     diagnostic_from_message,
@@ -133,20 +133,6 @@ def _run_chirp_app_check(args: argparse.Namespace):
     return check_hypermedia_surface(app, deploy=args.deploy)
 
 
-def _chirp_diagnostic(issue) -> Diagnostic:
-    category = str(issue.category or "contract")
-    return Diagnostic(
-        severity=issue.severity.value,
-        message=issue.message,
-        source_path=issue.template or issue.route,
-        rule_id=f"chirp.{category}",
-        next_action=(
-            issue.details
-            or f"Fix the Chirp {category.replace('_', ' ')} contract and rerun fura check."
-        ),
-    )
-
-
 def _run_dcp_file_checks(args: argparse.Namespace) -> tuple[list[str], int]:
     from furatena.catalog.dcp_validate import dcp_fixture_paths, validate_catalog_json_file
 
@@ -258,11 +244,18 @@ def _run_check(args: argparse.Namespace) -> CommandResult:
             stale_public_outputs=stale_public_outputs,
         )
     diagnostics: list[Diagnostic] = []
-    chirp_issues = tuple(chirp_result.issues) if chirp_result is not None else ()
-    chirp_errors = tuple(issue for issue in chirp_issues if issue.severity.value == "error")
-    chirp_warnings = tuple(issue for issue in chirp_issues if issue.severity.value == "warning")
-    chirp_infos = tuple(issue for issue in chirp_issues if issue.severity.value == "info")
-    diagnostics.extend(_chirp_diagnostic(issue) for issue in chirp_issues)
+    chirp_diagnostics = tuple(
+        from_chirp_issue(issue) for issue in (chirp_result.issues if chirp_result else ())
+    )
+    if not args.all_owners:
+        chirp_diagnostics = for_site_author(chirp_diagnostics)
+    framework_hidden = (
+        len(chirp_result.issues) - len(chirp_diagnostics) if chirp_result is not None else 0
+    )
+    chirp_errors = tuple(d for d in chirp_diagnostics if d.severity == "error")
+    chirp_warnings = tuple(d for d in chirp_diagnostics if d.severity == "warning")
+    chirp_infos = tuple(d for d in chirp_diagnostics if d.severity == "info")
+    diagnostics.extend(chirp_diagnostics)
     diagnostics.extend(
         diagnostic_from_message(
             message,
@@ -330,6 +323,8 @@ def _run_check(args: argparse.Namespace) -> CommandResult:
                 chirp_result.templates_scanned if chirp_result is not None else 0
             ),
             "content_only": bool(args.content_only),
+            "all_owners": bool(args.all_owners),
+            "framework_finding_count": framework_hidden,
             "agent": bool(args.agent or args.agent_only),
             "agent_only": bool(args.agent_only),
             "agent_error_count": len(agent_errors),
@@ -361,6 +356,11 @@ def configure(sub: Any) -> None:
     check = sub.add_parser("check", help="Run Chirp contract + content checks")
     check.add_argument("app", nargs="?", default=None, help="Optional app import string")
     check.add_argument("--content-only", action="store_true")
+    check.add_argument(
+        "--all-owners",
+        action="store_true",
+        help="Also report findings owned by Furatena, its themes, or Chirp",
+    )
     check.add_argument(
         "--agent", action="store_true", help="Include agent MCP/resource contract lint"
     )

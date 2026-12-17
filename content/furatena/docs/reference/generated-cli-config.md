@@ -250,6 +250,7 @@ Run Chirp contract + content checks
 |---|---:|---|---|---|---|
 | `app` | no | — | — | `str` | Optional app import string |
 | `--content-only` | no | false | — | `bool` | — |
+| `--all-owners` | no | false | — | `bool` | Also report findings owned by Furatena, its themes, or Chirp |
 | `--agent` | no | false | — | `bool` | Include agent MCP/resource contract lint |
 | `--agent-only` | no | false | — | `bool` | Run only agent MCP/resource contract lint |
 | `--warnings-as-errors` | no | false | — | `bool` | — |
@@ -1040,11 +1041,11 @@ implementation treats absence as significant or supplies behavior elsewhere.
 |---|---|---|---|
 | `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:265` |
 | `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:271` |
-| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:512`, `furatena/cli/commands/serve.py:102`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:95` |
+| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:524`, `furatena/cli/commands/serve.py:102`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:95` |
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:43`, `furatena/cli/commands/upgrade.py:29` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2197`, `furatena/cli/commands/serve.py:41` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2210`, `furatena/cli/commands/serve.py:41` |
 | `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1994`, `furatena/catalog/route_registrars.py:2013`, `furatena/catalog/static_export.py:160`, `furatena/catalog/static_export.py:386`, `furatena/catalog/static_export.py:394` |
 | `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:164`, `furatena/catalog/static_export.py:385`, `furatena/catalog/static_export.py:392`, `furatena/catalog/static_export.py:900`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:45` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
@@ -1086,11 +1087,11 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PREVIEW_REVIEW_URL` | read | '' | `furatena/catalog/preview_security.py:142` |
 | `FURA_PREVIEW_SHA` | read | '' | `furatena/catalog/preview_security.py:140` |
 | `FURA_PR_PREVIEW` | read | '' | `furatena/catalog/preview_security.py:138` |
-| `FURA_RELOAD_SRC` | read | '' | `furatena/catalog/dev_banner.py:127`, `furatena/catalog/dev_reload.py:177` |
+| `FURA_RELOAD_SRC` | read | '' | `furatena/catalog/dev_banner.py:117`, `furatena/catalog/dev_reload.py:177` |
 | `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:298` |
 | `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:271` |
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:342`, `furatena/catalog/signin_provider.py:154` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:697`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:710`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:581` |
 | `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:588` |

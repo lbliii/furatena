@@ -26,7 +26,13 @@ class Publishers:
 
 
 def install(root: Path, lock: bytes | None, wheel: Path, baseline: Pin | None = None) -> Publishers:
-    """Install two independent venvs, swapping only Furatena in the reviewed lock."""
+    """Install two independent venvs from the reviewed lock.
+
+    The released publisher keeps the lock as deployed. The candidate keeps the
+    lock's dependencies too, except that installing the candidate wheel resolves
+    Furatena's declared dependencies, so a dependency the candidate requires at a
+    newer version (for example Chirp) is upgraded with it.
+    """
     info = {"candidate": wheel.name, "candidate_sha256": digest(wheel.read_bytes())}
     root.mkdir()
     dependencies = root / "dependencies.txt"
@@ -56,18 +62,26 @@ def install(root: Path, lock: bytes | None, wheel: Path, baseline: Pin | None = 
             ],
             check=True,
         )
-    candidate = _venv(root / "candidate", dependencies, [str(wheel)])
+    candidate = _venv(root / "candidate", dependencies, [str(wheel)], upgrade_requirements=True)
     return Publishers(released, candidate, info)
 
 
-def _venv(path: Path, dependencies: Path, requirement: list[str]) -> Path:
+def _venv(
+    path: Path,
+    dependencies: Path,
+    requirement: list[str],
+    *,
+    upgrade_requirements: bool = False,
+) -> Path:
     subprocess.run(["uv", "venv", "--python", sys.executable, path], check=True)
     python = path / "bin/python"
     command = ["uv", "pip", "install", "--python", str(python), "--only-binary", ":all:"]
+    locked = ["--no-deps"] if dependencies.exists() else []
     if dependencies.exists():
-        command.append("--no-deps")
-        subprocess.run([*command, "-r", dependencies], check=True)
-    subprocess.run([*command, *requirement], check=True)
+        subprocess.run([*command, *locked, "-r", str(dependencies)], check=True)
+    # Resolving the requirement upgrades locked packages that no longer satisfy it;
+    # packages it does not depend on stay at their locked versions.
+    subprocess.run([*command, *([] if upgrade_requirements else locked), *requirement], check=True)
     subprocess.run(["uv", "pip", "check", "--python", python], check=True)
     return python
 

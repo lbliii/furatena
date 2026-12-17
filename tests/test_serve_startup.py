@@ -15,13 +15,13 @@ from chirp.contracts import CheckResult, ContractIssue, Severity
 
 from furatena.catalog.dev_banner import (
     ServeReloadBehavior,
-    ServeStartupDiagnostic,
     ServeStartupPhase,
     ServeStartupResult,
     compose_serve_preflight,
     format_serve_preflight,
 )
 from furatena.catalog.dev_reload import run_docs_dev_server
+from furatena.catalog.diagnostics import Diagnostic
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.cli.commands import serve as serve_command
 
@@ -45,7 +45,7 @@ class _Terminal(io.StringIO):
 
 def _startup_result(
     *,
-    diagnostics: tuple[ServeStartupDiagnostic, ...] = (),
+    diagnostics: tuple[Diagnostic, ...] = (),
     checks_skipped: bool = False,
 ) -> ServeStartupResult:
     return ServeStartupResult(
@@ -126,7 +126,7 @@ def test_preflight_skip_does_not_run_chirp_contracts(monkeypatch: pytest.MonkeyP
 
 
 def test_warning_preflight_is_compact_and_never_claims_readiness() -> None:
-    warning = ServeStartupDiagnostic(
+    warning = Diagnostic(
         severity="warning",
         message="Optional target is absent.",
         rule_id="chirp.fragment_target",
@@ -145,14 +145,14 @@ def test_warning_preflight_is_compact_and_never_claims_readiness() -> None:
 
 def test_fatal_preflight_shows_every_origin_and_remediation() -> None:
     diagnostics = (
-        ServeStartupDiagnostic(
+        Diagnostic(
             severity="error",
             message="Required target is absent.",
             rule_id="chirp.fragment_target",
             source_path="pages/index.kida",
             next_action="Register #results in the page shell.",
         ),
-        ServeStartupDiagnostic(
+        Diagnostic(
             severity="error",
             message="Unknown route contract.",
             rule_id="chirp.route_contract",
