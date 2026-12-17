@@ -45,7 +45,7 @@ migration decision in CI before an accepted break can merge.
 
 ## Supported Python runtime
 
-The supported 0.6 release runtime is exactly:
+The supported 0.7 release runtime is exactly:
 
 - CPython 3.14 (`>=3.14,<3.15`);
 - the free-threaded (`3.14t`) build;
@@ -78,7 +78,7 @@ actionable remediation. A revoked digest cannot be promoted again. Release
 discovery and record validation are documented in [RELEASING.md](RELEASING.md).
 
 GIL-enabled CPython, CPython 3.15+, PyPy, and other implementations are not in
-the 0.6 support matrix. Packaging may not prevent every unsupported
+the 0.7 support matrix. Packaging may not prevent every unsupported
 combination from installing, but a defect is release-blocking only when it
 reproduces on the supported free-threaded runtime. A new runtime variant becomes
 supported only after it has an explicit CI lane and packaged-artifact smoke.
