@@ -55,9 +55,9 @@ class TestMaturityAssets:
 
         async def _fetch() -> None:
             for path in (
-                "/docs-vendor/htmx.min.js",
-                "/docs-vendor/htmx-ext-sse.js",
-                "/docs-vendor/htmx-ext-preload.js",
+                "/docs-vendor/htmx-4.0.2.min.js",
+                "/docs-vendor/hx-sse-4.0.2.min.js",
+                "/docs-vendor/hx-preload-4.0.2.min.js",
             ):
                 resp = await docs_client.get(path)
                 assert resp.status == 200, path
@@ -109,50 +109,24 @@ class TestMaturityNav:
 
 
 class TestMaturityPreviewParity:
-    def test_assets_manifest_supports_vendor_prefix(self, tmp_path: Path) -> None:
-        from furatena.catalog.assets import load_assets_manifest, write_assets_manifest
-
-        frozen = tmp_path / "frozen"
-        write_assets_manifest(
-            frozen,
-            theme_href="theme.abc123.css",
-            branding_prefix="branding",
-            vendor_prefix="vendor",
-        )
-        manifest = load_assets_manifest(frozen)
-        assert manifest is not None
-        assert manifest.get("vendor_prefix") == "vendor"
-        assert manifest.get("branding_prefix") == "branding"
-
-    def test_preview_theme_mounts_frozen_vendor(self, tmp_path: Path) -> None:
+    def test_frozen_theme_serves_packaged_vendor_once(self, tmp_path: Path) -> None:
         from furatena.catalog.assets import write_assets_manifest
         from furatena.catalog.config import load_docs_config
         from furatena.catalog.theme import DocsTheme
-        from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
+        from furatena.catalog.vendor_paths import vendor_dir
 
         frozen = tmp_path / "frozen"
         assets = frozen / "assets"
-        vendor_dest = assets / "vendor"
-        vendor_dest.mkdir(parents=True)
-        vendor_src = Path(vendor_dir())
-        for name in VENDOR_FILES:
-            (vendor_dest / name).write_text(
-                (vendor_src / name).read_text(encoding="utf-8"), encoding="utf-8"
-            )
-        write_assets_manifest(
-            frozen,
-            theme_href="theme.test.css",
-            branding_prefix="branding",
-            vendor_prefix="vendor",
-        )
+        assets.mkdir(parents=True)
+        write_assets_manifest(frozen, theme_href="theme.test.css", branding_prefix="branding")
         (assets / "branding").mkdir(parents=True, exist_ok=True)
         (assets / "theme.test.css").write_text("/* test */", encoding="utf-8")
 
         docs = load_docs_config(APP_ROOT / "docs.yaml")
         theme = DocsTheme.from_docs_config(docs, frozen_dir=frozen)
-        prefixes = {mount.url_prefix for mount in theme.static_mounts}
-        assert "/docs-vendor" in prefixes
-        assert "/docs-theme/branding" in prefixes
+        vendor_mounts = [m for m in theme.static_mounts if m.url_prefix == "/docs-vendor"]
+        assert [m.directory for m in vendor_mounts] == [Path(vendor_dir())]
+        assert "/docs-theme/branding" in {mount.url_prefix for mount in theme.static_mounts}
 
 
 class TestMaturityErrorPage:
