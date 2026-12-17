@@ -297,7 +297,7 @@ class TestNativeShell:
         assert 'data-fura-slug="docs/get-started/installation"' in body
         assert 'data-chirp="htmx"' in html
         assert 'id="main"' in html
-        assert "htmx:configRequest" in html
+        assert "htmx:config:request" in html
         assert "__chirpuiShellRuntimeInitialized" not in html
 
 

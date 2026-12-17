@@ -357,10 +357,8 @@
     setupSearchPageSync();
   }
 
-  document.body.addEventListener("htmx:afterSwap", syncSearchAfterSwap);
-  document.body.addEventListener(["htmx", "after", "swap"].join(":"), syncSearchAfterSwap);
-  document.body.addEventListener("htmx:afterSettle", syncSearch);
-  document.body.addEventListener(["htmx", "after", "settle"].join(":"), syncSearch);
+  document.body.addEventListener("htmx:after:swap", syncSearchAfterSwap);
+  document.body.addEventListener("htmx:after:settle", syncSearch);
   syncSearch();
 })();
 </script>

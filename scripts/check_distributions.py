@@ -181,18 +181,8 @@ for identity in ("docs", "vanilla"):
 """
 
 
-def _preview_pin() -> str:
-    return os.environ.get("FURA_HTMX_PREVIEW", "").strip()
-
-
 def _smoke_vendor_files() -> tuple[str, ...]:
-    pin = _preview_pin()
-    if pin == "2.0.10":
-        return ("htmx.min.js", "htmx-ext-sse.js", "htmx-ext-preload.js")
-    selected = pin or "4.0.2"
-    return tuple(
-        f"{role}-{selected}.min.js" for role in ("htmx", "htmx-2-compat", "hx-sse", "hx-preload")
-    )
+    return ("htmx-4.0.2.min.js", "hx-sse-4.0.2.min.js", "hx-preload-4.0.2.min.js")
 
 
 def _live_smoke_code() -> str:
@@ -260,8 +250,7 @@ async def check():
     vendor = files("furatena.catalog") / "vendor"
     for name in VENDOR_FILES:
         route = "/docs-vendor/" + name
-        ending = "?v=" if os.environ.get("FURA_HTMX_PREVIEW", "").strip() == "2.0.10" else '"'
-        assert document.count('src="' + route + ending) == 1, route
+        assert document.count('src="' + route + '"') == (0 if name == "mermaid.min.js" else 1), route
         assert await fetch(route) == (vendor / name).read_bytes(), route
 
 asyncio.run(check())
@@ -293,7 +282,7 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         "public/docs-theme/local/js/docs-enhance.js",
         "public/docs-theme/local/js/fura-static-search.js",
         "public/docs-theme/local/js/catalog-explorer.js",
-        "public/docs-vendor/htmx.min.js",
+        "public/docs-vendor/htmx-4.0.2.min.js",
     }
     missing = sorted(relative for relative in required if not (app_root / relative).is_file())
     if missing:
@@ -311,9 +300,11 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
     vendor = repo_root / "src" / "furatena" / "catalog" / "vendor"
     for name in _smoke_vendor_files():
         expected = (vendor / name).read_bytes()
-        for folder in ("frozen/assets/vendor", "public/docs-vendor"):
-            if (app_root / folder / name).read_bytes() != expected:
-                raise RuntimeError(f"installed workflow changed {folder}/{name}")
+        if (app_root / "public/docs-vendor" / name).read_bytes() != expected:
+            raise RuntimeError(f"installed workflow changed public/docs-vendor/{name}")
+    for folder in ("frozen/assets/vendor", "public/docs-assets/vendor"):
+        if (app_root / folder).exists():
+            raise RuntimeError(f"installed workflow exported a duplicate vendor folder: {folder}")
 
     home = (app_root / "public" / "index.html").read_text(encoding="utf-8")
     if 'class="fura-marketing-button fura-marketing-button--primary"' not in home:
@@ -326,10 +317,6 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
         or (app_root / "public/static/chirpui.css").exists()
     ):
         raise RuntimeError("The native site export included legacy Chirp UI styles.")
-    if os.environ.get("FURA_HTMX_PREVIEW", "").strip() not in {"", "2.0.10"}:
-        for name in _smoke_vendor_files():
-            if f'src="/handbook/docs-vendor/{name}"' not in page:
-                raise RuntimeError(f"subpath export did not select {name}")
     if "Get started" not in page:
         raise RuntimeError("packaged workflow generated an unexpected get-started page")
     for root in (app_root / "frozen", app_root / "public"):
@@ -432,9 +419,7 @@ def _check_isolated_install(
                 str(app_root),
                 "build",
                 "--base-path",
-                "/handbook"
-                if child_env.get("FURA_HTMX_PREVIEW", "").strip() not in {"", "2.0.10"}
-                else "",
+                "",
                 "--json",
             ],
             cwd=workspace,

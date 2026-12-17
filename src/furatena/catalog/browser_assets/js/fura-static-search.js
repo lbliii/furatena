@@ -502,6 +502,5 @@
   }
 
   bindSearchPage();
-  document.body.addEventListener("htmx:afterSettle", bindSearchPage);
   document.body.addEventListener("htmx:after:settle", bindSearchPage);
 })();
