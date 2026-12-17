@@ -64,7 +64,7 @@ dev = [
 ]
 
 [project.scripts]
-fura = "furatena.cli.main:main"
+fura = "furatena.cli.entry:main"
 
 [project.entry-points."furatena.themes"]
 vanilla = "furatena.catalog.theme_pack:VANILLA"
@@ -87,6 +87,7 @@ plume-pages = { git = "https://github.com/lbliii/plume.git", rev = "dd3b171e7a08
 where = ["src"]
 
 [tool.setuptools.package-data]
+"furatena.project" = ["py.typed", "templates/*", "templates/*.tmpl"]
 "furatena.catalog" = [
   "py.typed",
   "schemas/*.json",

@@ -80,7 +80,6 @@ from furatena.catalog.shard_discovery import (
 )
 from furatena.catalog.sitemap import sitemap_xml
 from furatena.catalog.structure_index import build_structure_index
-from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
 from furatena.catalog.version_artifacts import (
     public_versioned_mounts,
     versions_for_mount,
@@ -316,18 +315,12 @@ def _freeze_assets(
             ),
         )
         branding_prefix = "branding"
-    vendor_prefix = None
-    vendor_src = Path(vendor_dir())
-    if vendor_src.is_dir() and all((vendor_src / name).is_file() for name in VENDOR_FILES):
-        copy_tree_files(vendor_src, assets_dir / "vendor", names=VENDOR_FILES)
-        vendor_prefix = "vendor"
     _ = skin_pack
     write_assets_manifest(
         out_dir,
         theme_href=f"theme.{digest}.css",
         fonts_prefix=fonts_prefix,
         branding_prefix=branding_prefix,
-        vendor_prefix=vendor_prefix,
     )
 
 

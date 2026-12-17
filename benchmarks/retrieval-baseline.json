@@ -191,7 +191,7 @@
   },
   "dataset": {
     "id": "furatena-known-answers",
-    "version": "1.1.27"
+    "version": "1.1.28"
   },
   "default_algorithm": "reranked_hybrid",
   "environment": {

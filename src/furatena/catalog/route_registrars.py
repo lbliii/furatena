@@ -120,7 +120,6 @@ from furatena.catalog.shard_discovery import (
 )
 from furatena.catalog.sitemap import sitemap_xml
 from furatena.catalog.structure_index import build_structure_index
-from furatena.catalog.vendor_paths import HTMX4_STABLE_VERSION
 from furatena.catalog.version_artifacts import versions_for_mount, versions_manifest
 
 _CATALOG_QUERY_FILTERS = frozenset(
@@ -796,10 +795,8 @@ def register_author_routes(docs: Any, app: App) -> None:
         if request.is_htmx:
             # The stable v4 policy swaps validation errors into the form. Older
             # clients need a successful transport status to display diagnostics.
-            fragment = Fragment("views/author_studio.html", "author_studio_workspace", **ctx)
-            if self.htmx_preview_version == HTMX4_STABLE_VERSION:
-                return fragment, status
-            return fragment
+            # htmx 4 swaps 4xx validation errors into the form, so keep the status.
+            return Fragment("views/author_studio.html", "author_studio_workspace", **ctx), status
         if result.ok and node is not None:
             return Page.mounted("views/author_studio.html", **ctx)
         return _json_response({"ok": False, "data": result.to_dict()}, status=status)
@@ -1230,10 +1227,7 @@ def register_search_routes(docs: Any, app: App) -> None:
         lang = (request.query.get("lang") or "").strip() or None
         global_search = (request.query.get("global") or "").strip() in {"1", "true", "yes"}
         target = (request.htmx_target_id or "").strip() if request.headers.get("HX-Request") else ""
-        stable = self.htmx_preview_version == HTMX4_STABLE_VERSION
-        partial = target == "search-results-panel" and not (
-            stable and request.htmx_request_type == "full"
-        )
+        partial = target == "search-results-panel" and request.htmx_request_type != "full"
         scoped = _request_scope(self, request, query)
         if isinstance(scoped, Response):
             return scoped
@@ -1275,14 +1269,12 @@ def register_search_routes(docs: Any, app: App) -> None:
                     **ctx,
                 ),
             )
-        elif stable and request.htmx_request_type == "full":
+        elif request.htmx_request_type == "full":
             result = Template("search.html", **ctx)
         else:
             result = Page.mounted("search.html", **ctx)
-        if stable:
-            # Targeted search and full navigation share the query URL.
-            return result, 200, {"Vary": "HX-Request, HX-Request-Type, HX-Target"}
-        return result
+        # Targeted search and full navigation share the query URL.
+        return result, 200, {"Vary": "HX-Request, HX-Request-Type, HX-Target"}
 
     @app.route("/errors/suggest", template="partials/error_suggest_panel.html")
     def error_suggest(request: Request):
@@ -2049,10 +2041,8 @@ def _studio_review_response(docs: Any, request: Request, node: Any, receipt: Rev
     status = 200 if receipt.ok else 409 if receipt.failure == "conflict" else 422
     ctx = docs._author_studio_context(request, node=node, review_receipt=receipt)
     if request.is_htmx:
-        fragment = Fragment("views/author_studio.html", "author_studio_workspace", **ctx)
-        if docs.htmx_preview_version == HTMX4_STABLE_VERSION:
-            return fragment, status
-        return fragment
+        # htmx 4 swaps 4xx validation errors into the form, so keep the status.
+        return Fragment("views/author_studio.html", "author_studio_workspace", **ctx), status
     if receipt.ok:
         return Page.mounted("views/author_studio.html", **ctx)
     if "text/html" in request.headers.get("accept", ""):

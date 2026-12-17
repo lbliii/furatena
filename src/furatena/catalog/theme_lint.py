@@ -197,8 +197,8 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         shell_source = shell_template.read_text(encoding="utf-8")
         if "unpkg.com" in shell_source:
             errors.append("fura_shell.html still references unpkg CDN scripts")
-        if "/docs-vendor/htmx.min.js" not in shell_source:
-            warnings.append("fura_shell.html does not reference vendored htmx script")
+        if "fura_htmx_assets()" not in shell_source:
+            warnings.append("fura_shell.html does not load the vendored htmx runtime")
 
     if (
         not minimal_vanilla

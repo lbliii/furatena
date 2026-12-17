@@ -13,7 +13,6 @@ from typing import Protocol
 from urllib.parse import quote, unquote
 
 from furatena.catalog.presentation_pack import PresentationRecord
-from furatena.catalog.vendor_paths import HTMX2_VERSION
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,7 +122,6 @@ def write_assets_manifest(
     theme_href: str,
     fonts_prefix: str | None = None,
     branding_prefix: str | None = None,
-    vendor_prefix: str | None = None,
 ) -> Path:
     """Write ``assets/manifest.json`` for preview/deploy serves."""
     assets_dir = out_dir / "assets"
@@ -133,7 +131,6 @@ def write_assets_manifest(
         "theme_css": theme_href,
         "fonts_prefix": fonts_prefix,
         "branding_prefix": branding_prefix,
-        "vendor_prefix": vendor_prefix,
     }
     path = assets_dir / "manifest.json"
     path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -199,12 +196,8 @@ _HTML_LINK = re.compile(
     r"""(?P<start>\s(?:href|src|poster)\s*=\s*)(?P<q>["'])(?P<url>/(?:docs-(?:theme|assets|presentation|vendor)|static)/[^'"]+)(?P=q)""",
     re.I,
 )
-_LEGACY_PINS = {
-    "/docs-vendor/htmx.min.js": HTMX2_VERSION,
-    "/docs-vendor/htmx-ext-sse.js": "2.2.4",
-    "/docs-vendor/htmx-ext-preload.js": "2.1.2",
-}
-_PINNED = re.compile(r"/docs-vendor/(?:htmx(?:-2-compat)?|hx-sse|hx-preload)-\d+\..+\.min\.js$")
+# Vendor files carry their version in the filename, so their URLs stay unversioned.
+_PINNED = re.compile(r"/docs-vendor/(?:htmx|hx-sse|hx-preload)-\d+\..+\.min\.js$")
 
 
 def _web_files(theme: PublishedTheme) -> dict[str, Path]:
@@ -255,7 +248,7 @@ class AssetRelease:
                 ".js",
                 ".mjs",
                 ".webmanifest",
-            } and not url.startswith(("/docs-vendor/", "/docs-assets/vendor/")):
+            } and not url.startswith("/docs-vendor/"):
                 contents = file.read_bytes()
                 digest = hashlib.sha256(contents).hexdigest()
                 sources[url] = contents.decode("utf-8")
@@ -342,7 +335,7 @@ class AssetRelease:
 
     def is_pinned(self, path: str, version: str | None) -> bool:
         if version:
-            return version in {self.versions.get(path), _LEGACY_PINS.get(path)}
+            return version == self.versions.get(path)
         return self.url(path) == path and path in self.versions
 
     def url(self, ref: str, path: str | None = None) -> str:
@@ -353,8 +346,6 @@ class AssetRelease:
         if not digest or _PINNED.fullmatch(path):
             return ref
         if path.startswith("/docs-assets/theme.") and path.endswith(f".{digest}.css"):
-            return ref
-        if path in _LEGACY_PINS and query == "v=" + _LEGACY_PINS[path]:
             return ref
         parts = [part for part in query.split("&") if part and not part.startswith("v=")]
         return f"{name}?{'&'.join([*parts, 'v=' + digest])}{sep}{fragment}"

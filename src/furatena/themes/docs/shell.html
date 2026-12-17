@@ -42,7 +42,7 @@
 {% end %}
 <main id="main" class="fura-main"
       data-chirp-scroll="auto" tabindex="-1"
-      hx-boost="true" hx-target="#main" hx-swap="innerHTML" hx-select="#page-root" hx-sync="#main:replace">
+      hx-boost:inherited="true" hx-target:inherited="#main" hx-swap:inherited="innerHTML" hx-select:inherited="#page-root" hx-sync:inherited="#main:replace">
   {% block content %}
   {% block page_root %}{% end %}
   {% end %}
@@ -53,10 +53,10 @@
 <div id="head_meta_oob" hidden></div>
 <div id="error_meta_oob" hidden></div>
 <script nonce="{{ csp_nonce() }}">
-document.body.addEventListener("htmx:configRequest", function(event) {
+document.body.addEventListener("htmx:config:request", function(event) {
   var meta = document.querySelector('meta[name="csrf-token"]');
-  var detail = event.detail || {};
-  var headers = detail.headers || (detail.ctx && detail.ctx.request && detail.ctx.request.headers);
+  var ctx = event.detail && event.detail.ctx;
+  var headers = ctx && ctx.request && ctx.request.headers;
   if (meta && headers) { headers["X-CSRF-Token"] = meta.content; }
 });
 </script>

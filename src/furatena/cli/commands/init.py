@@ -13,6 +13,10 @@ from furatena import __version__
 from furatena.catalog.exceptions import CatalogConfigError
 from furatena.cli.commands._shared import CommandModule
 from furatena.cli.contracts import CommandResult, command_name
+from furatena.project.blocks import expand_commands
+from furatena.project.render import fill, template
+from furatena.project.spec import DEFAULT_SPEC
+from furatena.project.targets import GITHUB_PAGES
 
 STARTERS = ("minimal", "api-portal", "multi-mount", "governed-preview")
 SKINS = ("none", "vanilla")
@@ -59,12 +63,6 @@ def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:
         "multi-mount": "A platform documentation hub with independently mounted product, SDK, and operations sources.",
         "governed-preview": "A protected, commit-bound Railway preview with human and agent review surfaces.",
     }
-    first_edits = {
-        "minimal": "content/docs/get-started.md",
-        "api-portal": "content/docs/get-started.md and specs/openapi.yaml",
-        "multi-mount": "content/product/docs/get-started.md, content/sdk/docs/sdk-quickstart.md, or content/operations/docs/runbook.md",
-        "governed-preview": "content/docs/get-started.md and the preview policy in README.md",
-    }
     theme_note = """
 
 ## Choose your design
@@ -76,18 +74,15 @@ colors, fonts and components. To start a separate layout, run
 `layout: my-layout` without a skin. See the generated pack README.
 """
     files = {
-        "pyproject.toml": dedent(
-            f"""\
-            [project]
-            name = {json.dumps(f"{project_slug}-docs")}
-            version = "0.1.0"
-            requires-python = ">=3.14,<3.15"
-            dependencies = ["{dependency}"]
-
-            [tool.uv]
-            python-preference = "only-managed"
-            """
+        "pyproject.toml": fill(
+            template("pyproject.toml.tmpl"),
+            {
+                "PROJECT_NAME": json.dumps(f"{project_slug}-docs"),
+                "REQUIRES_PYTHON": DEFAULT_SPEC.runtime.requires_python,
+                "DEPENDENCY": json.dumps(dependency),
+            },
         ),
+        ".python-version": f"{DEFAULT_SPEC.uv_python}\n",
         ".gitignore": dedent(
             """\
             .venv/
@@ -96,93 +91,20 @@ colors, fonts and components. To start a separate layout, run
             public/
             """
         ),
-        ".github/workflows/docs.yml": dedent(
-            """\
-            name: docs
-
-            on:
-              push:
-              pull_request:
-
-            permissions:
-              contents: read
-
-            jobs:
-              validate-and-export:
-                runs-on: ubuntu-latest
-                env:
-                  PYTHON_GIL: "0"
-                steps:
-                  - uses: actions/checkout@v4
-                  - uses: astral-sh/setup-uv@v8.2.0
-                  - run: uv python install 3.14t
-                  - run: uv sync --python 3.14t
-                  - name: Prove free-threading
-                    run: uv run python -c 'import sys; assert not sys._is_gil_enabled()'
-                  - run: uv run fura check --content-only --warnings-as-errors
-                  - name: Export for GitHub Pages
-                    env:
-                      FURA_BASE_URL: ${{ vars.FURA_BASE_URL }}
-                    run: |
-                      if [[ -z "$FURA_BASE_URL" ]]; then
-                        host="${GITHUB_REPOSITORY_OWNER,,}.github.io"
-                        repo="${GITHUB_REPOSITORY#*/}"
-                        export FURA_BASE_URL="https://$host"
-                        if [[ "${repo,,}" != "$host" ]]; then
-                          export FURA_BASE_URL="$FURA_BASE_URL/$repo"
-                        fi
-                      fi
-                      uv run fura build
-                  - uses: actions/upload-pages-artifact@v3
-                    with:
-                      path: public
-            """
+        **{str(path): body for path, body in GITHUB_PAGES.files(DEFAULT_SPEC).items()},
+        "README.md": expand_commands(
+            fill(
+                template("starter-readme.md"),
+                {
+                    "NAME": name,
+                    "STARTER": starter,
+                    "DEPENDENCY": dependency,
+                    "AUDIENCE": audiences[starter],
+                    "UV_PYTHON": DEFAULT_SPEC.uv_python,
+                    "THEME_NOTE": theme_note,
+                },
+            )
         ),
-        "README.md": dedent(
-            f"""\
-            # {name}
-
-            Furatena `{starter}` starter pinned to `{dependency}`.
-
-            **Audience:** {audiences[starter]}
-
-            ## Edit and preview
-
-            ```bash
-            uv python install 3.14t
-            uv sync --python 3.14t
-            PYTHON_GIL=0 uv run fura serve
-            ```
-
-            Open the printed URL, then edit `{first_edits[starter]}`.
-
-            ## Updates
-
-            Run `uvx --isolated --refresh --python 3.14t --from furatena fura upgrade --enable` to opt in.
-            Commit the generated files. GitHub checks daily and opens a PR with
-            light and dark previews. Allow Actions to create PRs. Set a repository
-            secret named `FURA_UPGRADE_TOKEN` with repository contents and pull
-            request write access to allow compatible patch merges and trigger
-            your normal deployment. Otherwise, review and merge updates yourself.
-            Use `--enable review` for manual approval, or `--disable` to pause.
-
-            ## Check and build
-
-            ```bash
-            PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
-            PYTHON_GIL=0 uv run fura build --base-url https://example.org/manual
-            ```
-
-            Replace `https://example.org/manual` with your public URL, including any
-            project path. The workflow derives it from the GitHub Pages repository.
-            For a custom domain, set the `FURA_BASE_URL` repository variable.
-
-            Export checks public link previews automatically. Keep the generated
-            `og/` images when publishing `public/`. The `frozen/` directory contains
-            the portable catalog and agent sidecars.
-            """
-        )
-        + theme_note,
     }
     if starter == "governed-preview":
         files.update(_governed_preview_repository_files())
@@ -519,7 +441,7 @@ def _friendly_content(name: str) -> dict[str, str]:
             """
         ),
         "content/docs/get-started.md": dedent(
-            """\
+            f"""\
             ---
             title: Get started
             description: From empty folder to a live docs page.
@@ -539,7 +461,7 @@ def _friendly_content(name: str) -> dict[str, str]:
 
             1. Replace the home page copy in `content/_index.md`
             2. Add a guide under `content/docs/guides/`
-            3. Run `fura check`, then `fura build` when you are ready to publish
+            3. Run `{DEFAULT_SPEC.run("check")}`, then `{DEFAULT_SPEC.run("build")}` when you are ready to publish
             """
         ),
         "content/docs/guides/_index.md": dedent(

@@ -3,41 +3,6 @@
   var docEl = document.documentElement;
   if (docEl.hasAttribute("data-fura-shell-runtime")) return;
   docEl.setAttribute("data-fura-shell-runtime", "");
-  // htmx 4 keeps the swap target on detail.ctx and renames events with
-  // colons. Copy the htmx 2 fields onto the same detail before any shell
-  // listener, including ones registered later, reads them. htmx 2.0.10
-  // already provides those fields and has no ctx, so this is a no-op there.
-  function htmxEvent(parts) {
-    return ["htmx"].concat(parts).join(":");
-  }
-  function adoptHtmx2Detail(event) {
-    var detail = event.detail;
-    if (!detail || typeof detail !== "object") return;
-    var ctx = detail.ctx;
-    if (!ctx || typeof ctx !== "object") return;
-    if (!detail.target && ctx.target && ctx.target.nodeType === 1) detail.target = ctx.target;
-    if (!detail.elt && ctx.sourceElement && ctx.sourceElement.nodeType === 1) {
-      detail.elt = ctx.sourceElement;
-    }
-    if (!detail.requestConfig && detail.elt) detail.requestConfig = {elt: detail.elt};
-    var action = ctx.request && typeof ctx.request.action === "string" ? ctx.request.action : "";
-    if (!detail.pathInfo && action) {
-      detail.pathInfo = {requestPath: action, finalRequestPath: action, path: action};
-    }
-  }
-  [
-    "htmx:beforeRequest", htmxEvent(["before", "request"]),
-    "htmx:beforeSwap", htmxEvent(["before", "swap"]),
-    "htmx:afterSwap", htmxEvent(["after", "swap"]),
-    "htmx:beforeSettle", htmxEvent(["before", "settle"]),
-    "htmx:afterSettle", htmxEvent(["after", "settle"]),
-    "htmx:historyRestore", htmxEvent(["before", "history", "restore"]),
-    "htmx:configRequest", htmxEvent(["config", "request"]),
-    "htmx:afterRequest", htmxEvent(["after", "request"]),
-    "htmx:responseError", htmxEvent(["response", "error"])
-  ].forEach(function (name) {
-    document.addEventListener(name, adoptHtmx2Detail, true);
-  });
   var main = document.getElementById("main");
   var pending = null;
   var historyRestore = false;
@@ -48,14 +13,15 @@
     catch (error) { return null; }
   }
   function mainOf(event) {
-    var fromDetail = event && event.detail && event.detail.target;
+    var ctx = event && event.detail && event.detail.ctx;
+    var fromDetail = ctx && ctx.target;
     var fromEvent = event && event.target;
     if (fromDetail && fromDetail.id === "main") return fromDetail;
     if (fromEvent && fromEvent.id === "main") return fromEvent;
     return null;
   }
   function triggerOf(detail) {
-    return detail && (detail.elt || (detail.requestConfig && detail.requestConfig.elt));
+    return detail && detail.ctx && detail.ctx.sourceElement;
   }
   function skip(detail) {
     var el = triggerOf(detail);
@@ -67,9 +33,9 @@
   }
   function requested(detail) {
     var el = triggerOf(detail);
-    var path = detail && detail.pathInfo;
+    var ctx = detail && detail.ctx;
     var href = el && el.getAttribute && (el.getAttribute("href") || el.getAttribute("hx-get") || el.getAttribute("data-hx-get"));
-    return urlOf(href) || urlOf(path && (path.requestPath || path.finalRequestPath || path.path)) || urlOf(detail && detail.xhr && detail.xhr.responseURL);
+    return urlOf(href) || urlOf(ctx && ctx.request && ctx.request.action) || urlOf(ctx && ctx.response && ctx.response.raw && ctx.response.raw.url);
   }
   function modeFor(detail, next) {
     var el = triggerOf(detail);
@@ -97,25 +63,20 @@
     if (node) later(function () { node.scrollIntoView({ block: "start" }); });
   }
   if (main) {
-    function onHtmx(names, listener) {
-      names.forEach(function (name) {
-        document.body.addEventListener(name, listener, true);
-      });
-    }
-    onHtmx(["htmx:historyRestore", htmxEvent(["before", "history", "restore"])], function () {
+    document.body.addEventListener("htmx:before:history:restore", function () {
       historyRestore = true;
       window.setTimeout(function () { historyRestore = false; }, 0);
     });
-    onHtmx(["htmx:beforeRequest", htmxEvent(["before", "request"])], function (event) {
+    document.body.addEventListener("htmx:before:request", function (event) {
       if (!mainOf(event) || skip(event.detail)) return;
       var next = requested(event.detail) || urlOf(window.location.href);
       pending = { mode: modeFor(event.detail, next), hash: (next && next.hash) || "", y: window.scrollY || window.pageYOffset || 0 };
       historyRestore = false;
     });
-    onHtmx(["htmx:afterSwap", htmxEvent(["after", "swap"])], function (event) {
+    document.body.addEventListener("htmx:after:swap", function (event) {
       if (mainOf(event) && !skip(event.detail) && pending && pending.mode === "top") window.scrollTo(0, 0);
     });
-    onHtmx(["htmx:afterSettle", htmxEvent(["after", "settle"])], function (event) {
+    document.body.addEventListener("htmx:after:settle", function (event) {
       var host = mainOf(event);
       if (!host || skip(event.detail)) return;
       var state = pending;
@@ -256,19 +217,17 @@
     function beforeSwap(event) {
       const detail = event.detail;
       const ctx = detail.ctx;
-      const target = ctx?.target || detail.target;
+      const target = ctx?.target;
       if (target !== document.body && target?.id !== "main") return;
-      const xhr = detail.xhr;
       const response = ctx?.response;
-      const method = ctx?.request?.method || detail.requestConfig?.verb || "GET";
+      const method = ctx?.request?.method || "GET";
       if (method.toUpperCase() !== "GET") return;
-      const text = ctx?.text || xhr?.responseText || "";
+      const text = ctx?.text || "";
       const version = response?.headers?.get("X-Furatena-Release") ||
-        xhr?.getResponseHeader("X-Furatena-Release") ||
         text.match(/\x3cmeta name="furatena:release" content="([a-f0-9]{24})">/)?.[1];
-      const destination = urlOf(response?.raw?.url || xhr?.responseURL || ctx?.request?.action);
+      const destination = urlOf(response?.raw?.url || ctx?.request?.action);
       if (!destination || destination.origin !== location.origin) return;
-      const link = urlOf((ctx?.sourceElement || detail.elt)?.href);
+      const link = urlOf(ctx?.sourceElement?.href);
       if (link && link.origin === destination.origin && link.pathname === destination.pathname) {
         destination.hash = link.hash;
       }
@@ -279,12 +238,8 @@
         }
       }
     }
-    for (const name of ["htmx:beforeSwap", htmxEvent(["before", "swap"])]) {
-      document.addEventListener(name, beforeSwap, true);
-    }
-    for (const name of ["htmx:afterSettle", htmxEvent(["after", "settle"])]) {
-      document.addEventListener(name, () => { previousURL = location.href; });
-    }
+    document.addEventListener("htmx:before:swap", beforeSwap, true);
+    document.addEventListener("htmx:after:settle", () => { previousURL = location.href; });
     window.addEventListener("pageshow", event => {
       if (event.persisted) {
         navigating = false;

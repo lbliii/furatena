@@ -18,15 +18,23 @@ Choose the maintained repository profile that matches the team adopting it:
 | `minimal` | Solo maintainers and small product teams that want the shortest Markdown-to-static path | Edit `content/docs/get-started.md`, then check and build |
 | `governed-preview` | Teams that run temporary review sites in their own Railway project | [Configure PR previews and the GitHub reporter](/platform/governed-pr-previews/) |
 | `api-portal` | DevRel and API teams combining guides with an OpenAPI reference | Edit the guide and `specs/openapi.yaml`; inspect `/api/rest/` |
-| `multi-mount` | Platform documentation teams federating separately owned product, SDK, and operations trees | Edit one mount, verify cross-mount navigation, then export the combined catalog |
+| `multi-mount` | Platform documentation teams federating separately owned product, SDK, and operations trees | Edit one mount, verify cross-mount navigation, then build the combined catalog |
 
-```bash
-mkdir docs-site
-cd docs-site
-fura init --name "Acme Docs" --starter minimal
-fura check --content-only --warnings-as-errors
-fura serve
+<!-- fura:commands quickstart -->
+```sh
+uvx --python 3.14t --from furatena fura init my-docs
+cd my-docs
+uv run fura serve
 ```
+
+Open the printed URL and edit a page under `content/`.
+
+Build the static site into `public/`:
+
+```sh
+uv run fura build
+```
+<!-- /fura:commands -->
 
 The scaffold writes:
 
@@ -36,22 +44,21 @@ The scaffold writes:
 | `mounts.yaml` | Content mount definitions |
 | `content/` | Markdown corpus |
 | `theme/` | Minimal shell, views, search page, and branding |
-| `pyproject.toml` | CPython 3.14 and exact Furatena release dependency |
-| `.github/workflows/docs.yml` | GIL-disabled clone-to-check-to-export verification |
+| `pyproject.toml` | Free-threaded Python 3.14 and exact Furatena release dependency |
+| `.python-version` | Pins uv to free-threaded Python 3.14 |
+| `.github/workflows/docs.yml` | Builds every push and deploys the default branch to GitHub Pages |
 
-The generated workflow installs CPython `3.14t`, sets `PYTHON_GIL=0`, proves
-the GIL is disabled, and runs check and build before uploading the
-static artifact. The dependency is pinned to the same Furatena version that
+The generated workflow installs free-threaded CPython `3.14t`, runs check and
+build, and deploys the result to GitHub Pages. The dependency is pinned to the same Furatena version that
 generated the repository.
 
 ## API portal starter
 
 ```bash
-fura init ./api-docs --name "Acme API" --starter api-portal
+uvx --python 3.14t --from furatena fura init api-docs --name "Acme API" --starter api-portal
 cd api-docs
-uv sync
-PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
-PYTHON_GIL=0 uv run fura build --base-path ""
+uv run fura check --content-only --warnings-as-errors
+uv run fura build
 ```
 
 `config/autodoc.yaml` projects `specs/openapi.yaml` into the API reference,
@@ -61,11 +68,10 @@ complete, lint-clean example rather than placeholder prose.
 ## Multi-mount starter
 
 ```bash
-fura init ./platform-docs --name "Acme Platform" --starter multi-mount
+uvx --python 3.14t --from furatena fura init platform-docs --name "Acme Platform" --starter multi-mount
 cd platform-docs
-uv sync
-PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
-PYTHON_GIL=0 uv run fura build --base-path ""
+uv run fura check --content-only --warnings-as-errors
+uv run fura build
 ```
 
 The default product mount owns `/`; the SDK and operations mounts publish at
