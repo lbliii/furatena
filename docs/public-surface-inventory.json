@@ -537,7 +537,7 @@
       ],
       "documentation_fingerprint": "cefd2e7f6f985991",
       "id": "cli_command:export",
-      "implementation": "furatena.cli:fura export",
+      "implementation": "furatena.cli:fura build",
       "implementation_fingerprint": "75c7334e5568e3b9",
       "kind": "cli_command",
       "name": "export"
@@ -573,7 +573,7 @@
       ],
       "documentation_fingerprint": "08dce3d4fe962f9f",
       "id": "cli_command:freeze",
-      "implementation": "furatena.cli:fura freeze",
+      "implementation": "furatena.cli:fura build",
       "implementation_fingerprint": "f6ce513146364ba9",
       "kind": "cli_command",
       "name": "freeze"

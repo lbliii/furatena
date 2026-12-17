@@ -48,10 +48,10 @@ Focus a tab and press the Left or Right arrow to switch. Home and End select the
 
 ::::{tabs}
 :::{tab} Live preview
-Run `fura serve --author` to inspect edits as you make them.
+Run `fura serve` to inspect edits as you make them.
 :::{/tab}
 :::{tab} Static export
-Run `fura freeze`, then `fura export` to see what readers receive.
+Run `fura build` to see what readers receive.
 :::{/tab}
 ::::{/tabs}
 
@@ -106,10 +106,10 @@ A color-only status can disappear in print. Give each status a text label.
 ```markdown
 ::::{tabs}
 :::{tab} Live preview
-Run `fura serve --author` to inspect edits as you make them.
+Run `fura serve` to inspect edits as you make them.
 :::{/tab}
 :::{tab} Static export
-Run `fura freeze`, then `fura export` to see what readers receive.
+Run `fura build` to see what readers receive.
 :::{/tab}
 ::::{/tabs}
 ```

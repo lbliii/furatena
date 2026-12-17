@@ -49,10 +49,10 @@ def _export(site):
         [
             "--app-root",
             str(site),
-            "export",
+            "build",
             "--audience",
             "reader",
-            "--fresh",
+            "--full",
             "--base-url",
             "https://example.test",
             "--base-path",
@@ -115,11 +115,10 @@ def test_rebuild_removes_stale_files_and_failed_build_preserves_last_good(site):
 def test_public_workflows_refuse_reader_files(site):
     output = _export(site)
     for action in [
-        ["export", str(output)],
-        ["export", str(output / "docs")],
-        ["export", str(site)],
-        ["export", "--frozen", str(output)],
-        ["freeze", str(output)],
+        ["build", str(output)],
+        ["build", str(output / "docs")],
+        ["build", str(site)],
+        ["build", "--frozen", str(output)],
     ]:
         result = run_command(["--app-root", str(site), *action])
         assert result and not result.ok and "protected reader" in result.summary
@@ -133,7 +132,7 @@ def test_public_workflows_refuse_reader_files(site):
     [["public/snap"], ["--incremental"], ["--frozen", "frozen"], ["--allow-lifecycle-errors"]],
 )
 def test_reader_cannot_reuse_public_workflow(site, extra):
-    result = run_command(["--app-root", str(site), "export", "--audience", "reader", *extra])
+    result = run_command(["--app-root", str(site), "build", "--audience", "reader", *extra])
     assert result and not result.ok
     assert not (site / "protected").exists()
 
@@ -202,7 +201,7 @@ def test_symlink_to_external_document_fails_before_reading(site):
     secret = site.parent / "external.md"
     secret.write_text("external document")
     (site / "content/docs/copied.md").symlink_to(secret)
-    result = run_command(["--app-root", str(site), "export", "--audience", "reader"])
+    result = run_command(["--app-root", str(site), "build", "--audience", "reader"])
     assert result and not result.ok and "symlink" in result.summary
     assert not (site / "protected").exists()
 
@@ -212,7 +211,7 @@ def _edition(site, *teams):
         [
             "--app-root",
             str(site),
-            "export",
+            "build",
             "--audience",
             "reader",
             "--base-path",
@@ -299,12 +298,12 @@ def test_team_destinations_and_flags_fail_closed(site):
         assert marker.read_bytes() == before
     marker.write_bytes(original)
     with pytest.raises(SystemExit):
-        main(["--app-root", str(site), "export", str(root)])
+        main(["--app-root", str(site), "build", str(root)])
     assert marker.read_bytes() == original
     for bad in (("alpha", "alpha"), ("../lab",), ("A",), ("",), ("alpha+lab",), ("alpha,lab",)):
         with pytest.raises(SystemExit):
             _edition(site, *bad)
-    result = run_command(["--app-root", str(site), "export", "--team", "lab"])
+    result = run_command(["--app-root", str(site), "build", "--team", "lab"])
     assert result and not result.ok
     assert not (site / "public").exists()
 

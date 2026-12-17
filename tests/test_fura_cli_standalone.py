@@ -155,8 +155,8 @@ def test_init_skin_none_selects_vanilla_layout(tmp_path: Path) -> None:
 def test_init_home_uses_packaged_docs_layout(tmp_path: Path) -> None:
     app_root = tmp_path / "docs-site"
     main(["init", str(app_root), "--name", "Acme Docs"])
-    main(["--app-root", str(app_root), "freeze", "--workers", "1"])
-    main(["--app-root", str(app_root), "export", "--base-path", ""])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--workers", "1"])
+    main(["--app-root", str(app_root), "build", "--base-path", ""])
 
     home = (app_root / "public" / "index.html").read_text(encoding="utf-8")
     assert "chirp-theme-home" in home
@@ -695,7 +695,7 @@ def test_check_reports_stale_public_output_and_deploy_fails(tmp_path: Path, caps
 
     main(["init", str(app_root), "--name", "Acme Docs"])
     capsys.readouterr()
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
     target = app_root / "content" / "docs" / "get-started.md"
@@ -737,7 +737,7 @@ def test_check_reports_stale_public_output_and_deploy_fails(tmp_path: Path, caps
     assert deploy_payload["ok"] is False
     assert deploy_stale
     assert deploy_stale[0]["severity"] == "error"
-    assert "fura freeze" in deploy_stale[0]["next_action"]
+    assert "fura build" in deploy_stale[0]["next_action"]
 
     main(["--app-root", str(app_root), "impact", "--slug", "docs/get-started", "--json"])
     impact_payload = json.loads(capsys.readouterr().out)
@@ -1076,16 +1076,16 @@ def test_freeze_and_export_json_report_outputs(tmp_path: Path, capsys, monkeypat
 
     main(["init", str(app_root), "--name", "Acme Docs"])
     capsys.readouterr()
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     freeze_payload = json.loads(capsys.readouterr().out)
-    main(["--app-root", str(app_root), "export", "--fresh", "--base-path", "", "--json"])
+    main(["--app-root", str(app_root), "build", "--full", "--base-path", "", "--json"])
     export_payload = json.loads(capsys.readouterr().out)
 
     assert freeze_payload["ok"] is True
-    assert freeze_payload["command"] == "freeze"
-    assert freeze_payload["data"]["page_count"] >= 1
+    assert freeze_payload["command"] == "build"
+    assert freeze_payload["data"]["catalog"]["page_count"] >= 1
     assert export_payload["ok"] is True
-    assert export_payload["command"] == "export"
+    assert export_payload["command"] == "build"
     assert export_payload["data"]["base_path"] == "/"
     assert os.environ["FURA_BASE_PATH"] == "/parent"
     assert os.environ["FURA_BASE_URL"] == "https://parent.example/parent"
@@ -1228,7 +1228,7 @@ def test_freeze_records_source_sync_state_and_drift_reasons(tmp_path: Path, caps
 
     main(["init", str(app_root), "--name", "Acme Docs"])
     capsys.readouterr()
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     initial_payload = json.loads(capsys.readouterr().out)
     assert initial_payload["ok"] is True
 
@@ -1252,13 +1252,13 @@ def test_freeze_records_source_sync_state_and_drift_reasons(tmp_path: Path, caps
     assert "source_root" not in manifest_status
     assert manifest["renderer"]["fingerprint"] == status["renderer_fingerprint"]
 
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     skipped_payload = json.loads(capsys.readouterr().out)
     skipped_manifest = json.loads(
         (app_root / "frozen" / "freeze.manifest.json").read_text(encoding="utf-8")
     )
     skipped_status = skipped_manifest["mount_status"][0]
-    assert skipped_payload["data"]["status"] == "up_to_date"
+    assert skipped_payload["data"]["catalog"]["status"] == "up_to_date"
     assert skipped_manifest["dirty_mounts"] == []
     assert skipped_status["status"] == "skipped"
     assert skipped_status["drift_reasons"] == []
@@ -1268,24 +1268,24 @@ def test_freeze_records_source_sync_state_and_drift_reasons(tmp_path: Path, caps
         source.read_text(encoding="utf-8") + "\n\nNew source-sync state.\n",
         encoding="utf-8",
     )
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     content_payload = json.loads(capsys.readouterr().out)
     content_manifest = json.loads(
         (app_root / "frozen" / "freeze.manifest.json").read_text(encoding="utf-8")
     )
     content_status = content_manifest["mount_status"][0]
-    assert content_payload["data"]["status"] == "updated"
+    assert content_payload["data"]["catalog"]["status"] == "updated"
     assert content_status["status"] == "frozen"
     assert content_status["drift_reasons"] == ["content"]
 
     (app_root / "frozen" / "renderer.fingerprint").write_text("stale-renderer\n", encoding="utf-8")
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     renderer_payload = json.loads(capsys.readouterr().out)
     renderer_manifest = json.loads(
         (app_root / "frozen" / "freeze.manifest.json").read_text(encoding="utf-8")
     )
     renderer_status = renderer_manifest["mount_status"][0]
-    assert renderer_payload["data"]["status"] == "updated"
+    assert renderer_payload["data"]["catalog"]["status"] == "updated"
     assert renderer_status["status"] == "frozen"
     assert renderer_status["drift_reasons"] == ["renderer"]
 
@@ -1308,7 +1308,7 @@ def test_freeze_records_failed_mount_status_without_refreshing_renderer(
     monkeypatch.setattr(freeze_module, "_freeze_shard", fail_shard)
 
     with pytest.raises(SystemExit) as exit_info:
-        main(["--app-root", str(app_root), "freeze", "--json"])
+        main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     assert int(exit_info.value.code) == 4
     failure = json.loads(capsys.readouterr().out)
     assert failure["diagnostics"][0]["rule_id"] == "fura.export"
@@ -1346,7 +1346,7 @@ def test_export_json_blocks_lifecycle_errors_without_override(tmp_path: Path, ca
     capsys.readouterr()
 
     try:
-        main(["--app-root", str(app_root), "export", "--fresh", "--base-path", "", "--json"])
+        main(["--app-root", str(app_root), "build", "--full", "--base-path", "", "--json"])
     except SystemExit as exc:
         assert exc.code == 2
     else:  # pragma: no cover - defensive assertion
@@ -1354,7 +1354,7 @@ def test_export_json_blocks_lifecycle_errors_without_override(tmp_path: Path, ca
     payload = json.loads(capsys.readouterr().out)
 
     assert payload["ok"] is False
-    assert payload["command"] == "export"
+    assert payload["command"] == "build"
     assert payload["exit_code"] == 2
     assert all(diagnostic["rule_id"] == "fura.lifecycle" for diagnostic in payload["diagnostics"])
     assert any(
@@ -1372,8 +1372,8 @@ def test_export_json_blocks_lifecycle_errors_without_override(tmp_path: Path, ca
         [
             "--app-root",
             str(app_root),
-            "export",
-            "--fresh",
+            "build",
+            "--full",
             "--base-path",
             "",
             "--allow-lifecycle-errors",
@@ -1410,7 +1410,7 @@ def test_export_excludes_unlinked_draft_pages(tmp_path: Path, capsys) -> None:
     for name, source in protected_sources.items():
         (secret.parent / name).write_text(source, encoding="utf-8")
     capsys.readouterr()
-    main(["--app-root", str(app_root), "export", "--fresh", "--base-path", "", "--json"])
+    main(["--app-root", str(app_root), "build", "--full", "--base-path", "", "--json"])
     payload = json.loads(capsys.readouterr().out)
 
     assert payload["ok"] is True
@@ -1490,7 +1490,7 @@ def test_export_json_reports_public_visibility_leak(
     monkeypatch.setattr(visibility_audit, "scan_visibility_leaks", leaked_report)
 
     try:
-        main(["--app-root", str(app_root), "export", "--fresh", "--json"])
+        main(["--app-root", str(app_root), "build", "--full", "--json"])
     except SystemExit as exc:
         assert exc.code == 2
     else:  # pragma: no cover - defensive assertion
@@ -1499,7 +1499,7 @@ def test_export_json_reports_public_visibility_leak(
 
     assert "FURA_BASE_PATH" not in os.environ
     assert "FURA_BASE_URL" not in os.environ
-    assert payload["summary"] == "static export blocked by public visibility leak"
+    assert payload["summary"] == "build blocked by public visibility leak"
     assert payload["data"]["leak_count"] == 1
     assert payload["diagnostics"][0]["rule_id"] == "fura.visibility_leak"
     assert payload["diagnostics"][0]["source_path"] == "tools.json"
@@ -1540,8 +1540,8 @@ def test_concurrent_cli_exports_isolate_urls_through_freeze_and_render(
         args = [
             "--app-root",
             str(root),
-            "export",
-            "--fresh",
+            "build",
+            "--full",
             "--base-url",
             f"https://{root.name}.example",
         ]
@@ -1586,7 +1586,7 @@ def test_freeze_excludes_draft_pages_from_frozen_ir_and_preview(tmp_path: Path, 
         encoding="utf-8",
     )
     capsys.readouterr()
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
     frozen = app_root / "frozen"
@@ -1598,7 +1598,7 @@ def test_freeze_excludes_draft_pages_from_frozen_ir_and_preview(tmp_path: Path, 
         encoding="utf-8",
     )
     capsys.readouterr()
-    main(["--app-root", str(app_root), "freeze", "--json"])
+    main(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
     payload = json.loads(capsys.readouterr().out)
 
     frozen_text = "\n".join(
@@ -3103,7 +3103,7 @@ def test_recipe_returns_single_workflow_in_process() -> None:
     assert result.ok is True
     assert result.data["count"] == 1
     assert recipe["id"] == "publish"
-    assert [step["id"] for step in recipe["steps"]] == ["freeze", "export", "verify-preview"]
+    assert [step["id"] for step in recipe["steps"]] == ["build", "verify-preview"]
 
     validate_result = _run_result(["recipes", "validate"])
     validate_recipe = validate_result.data["recipes"][0]
@@ -4009,8 +4009,8 @@ def test_init_app_freezes_and_exports_static_site(tmp_path: Path) -> None:
     app_root = tmp_path / "docs-site"
 
     main(["init", str(app_root), "--name", "Acme Docs"])
-    main(["--app-root", str(app_root), "freeze"])
-    main(["--app-root", str(app_root), "export", "--fresh", "--base-path", ""])
+    main(["--app-root", str(app_root), "build", "--catalog-only"])
+    main(["--app-root", str(app_root), "build", "--full", "--base-path", ""])
 
     assert (app_root / "frozen" / "catalog.json").is_file()
     assert (app_root / "frozen" / "search.json").is_file()
@@ -4104,7 +4104,7 @@ def test_ejected_template_keeps_check_and_export_working(tmp_path: Path) -> None
             "--warnings-as-errors",
         ]
     )
-    main(["--app-root", str(app_root), "export", "--fresh", "--base-path", ""])
+    main(["--app-root", str(app_root), "build", "--full", "--base-path", ""])
 
     assert (app_root / "public" / "docs" / "get-started" / "index.html").is_file()
 
@@ -4120,11 +4120,11 @@ def test_fresh_export_reproducible_after_relocation(tmp_path: Path, monkeypatch)
         os.utime(file, (1800000000, 1800000000))
 
     def export(root, *flags):
-        main(["--app-root", str(root), "export", "--base-path", "/docs", *flags])
+        main(["--app-root", str(root), "build", "--base-path", "/docs", *flags])
         return json.loads((root / "public/export.manifest.json").read_text())
 
-    left = export(first, "--fresh")
-    right = export(second, "--fresh")
+    left = export(first, "--full")
+    right = export(second, "--full")
     build = left["fingerprints"]["build"]
     assert build == right["fingerprints"]["build"]
     assert str(tmp_path) not in json.dumps(build)
@@ -4150,7 +4150,7 @@ def test_export_refuses_to_attest_inputs_changed_during_freeze(tmp_path: Path, m
         return result
 
     monkeypatch.setattr(freeze, "freeze_catalog", change_after_freeze)
-    result = _run_result(["--app-root", str(app), "export", "--fresh", "--json"])
+    result = _run_result(["--app-root", str(app), "build", "--full", "--json"])
     assert not result.ok
     assert "changed" in str(result).lower()
     assert not (app / "public").exists()

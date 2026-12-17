@@ -271,7 +271,7 @@ def _run_check(args: argparse.Namespace) -> CommandResult:
             next_action=(
                 "Update the sample export or schema version and rerun fura check."
                 if message in dcp_errors
-                else "Refresh frozen public output with fura freeze or fura export --fresh."
+                else "Refresh frozen public output with fura build --full."
                 if "public output is stale" in message
                 else "Fix the content validation error and rerun fura check."
             ),
@@ -284,7 +284,7 @@ def _run_check(args: argparse.Namespace) -> CommandResult:
             severity="warning",
             rule_id=_content_rule_id(message, dcp_errors=dcp_errors),
             next_action=(
-                "Refresh frozen public output with fura freeze or fura export --fresh."
+                "Refresh frozen public output with fura build --full."
                 if "public output is stale" in message
                 else "Review the warning or run without --warnings-as-errors."
             ),

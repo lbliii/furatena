@@ -36,39 +36,36 @@ Content and theme changes use the normal Chirp browser/content SSE path and do n
 restart the Pounce process. Python process restart is opt-in: `FURA_RELOAD_SRC=1`
 enables watching only when the checkout contains a validated `src/furatena/` directory.
 
-**Serve modes** (auto-selected unless you pass a flag):
+**Serve modes** (always an explicit choice, never picked from what is on disk):
 
 | Mode | Boot | Live edits |
 |------|------|------------|
-| `hybrid` | Fast — loads `frozen/` catalog | Content overlay + all reload layers |
-| `author` | Full live index from source | Same |
-| `preview` | Frozen only, prod-like | None |
+| `author` (default) | Full live index from source | Content + all reload layers |
+| `preview` | Reads what `fura build` wrote, prod-like | None |
 
 ```bash
-./app/run                 # hybrid when frozen/ is current (default)
-fura serve --hybrid                 # frozen baseline + live overlay
-fura serve --author                 # always live index (slowest boot, always fresh)
-fura serve --preview                # no live reload
+./app/run                 # author mode (default)
+fura serve                # live index from source, always fresh
+fura serve --preview      # serve the built catalog, no live reload
 
 # Optional: also restart on edits under src/furatena/ (framework co-dev)
 FURA_RELOAD_SRC=1 ./app/run
 ```
 
-Startup prints the active mode and reload layers. If content is newer than `frozen/`, the server switches to author mode and suggests `fura freeze`.
+Startup prints the active mode and reload layers.
 
 Theme-specific behavior: see [THEMING.md](THEMING.md#dev-reload).
 
 ## Static export (GitHub Pages eval)
 
-Compile (freeze) then link into static HTML:
+Build the static site in one step:
 
 ```bash
-fura freeze                    # catalog IR + body HTML + assets
-fura export                    # writes app/public/
-make export                    # export through the project environment
-python -m http.server --directory app/public 8080  # preview exported files
-make pages-build               # freeze + export (CI / upload)
-fura export --incremental      # skip unchanged pages (~1s)
+fura build                     # writes app/public/ (and the catalog in app/frozen/)
+make build                     # build through the project environment
+python -m http.server --directory app/public 8080  # preview built files
+make pages-build               # full GitHub Pages build (CI / upload)
+fura build --incremental       # rewrite only changed site files
 fura query --directive tabs      # Wave 14 content IR query
 ```
 
@@ -76,7 +73,7 @@ Defaults target GitHub Pages project-site layout (`--base-path /chirp`,
 `--base-url https://lbliii.github.io/chirp`). For a flat local preview:
 
 ```bash
-fura export /tmp/public --base-path '' --base-url http://127.0.0.1:8080
+fura build /tmp/public --base-path '' --base-url http://127.0.0.1:8080
 cd /tmp/public && python -m http.server 8080
 ```
 
@@ -103,8 +100,8 @@ repo venv from `make install` does.
 - **Search v2** — snippets, heading boost, sidebar **`/search/suggest`** (htmx)
 - **SEO** — per-page title, meta description, Open Graph (with OOB updates on boosted nav)
 - **Glossary, youtube, gist, figure** directives; data in `data/glossary.yaml`
-- **Production fast start:** `FURA_FROZEN=1 ./app/run` after `./app/freeze`
-- **Wave 6:** `/search.json`, `/tools.json`, `/catalog/api-operations.json`, Python/OpenAPI autodoc (`/api/…`), OpenAPI governance checks/diffs, `fura serve|freeze|check|export`
+- **Production fast start:** `FURA_FROZEN=1 ./app/run` after `./app/build`
+- **Wave 6:** `/search.json`, `/tools.json`, `/catalog/api-operations.json`, Python/OpenAPI autodoc (`/api/…`), OpenAPI governance checks/diffs, `fura serve|check|build`
 - **Wave 7:** incremental reindex, directive template registry for `chirp check`, JSON-LD + OG images + `FURA_BASE_URL`
 - **Wave 8:** federated `mounts.yaml`, `/portal/`, `/catalog.json` v2 edges + namespaces, lazy frozen HTML
 - **Wave 9:** `/search/semantic`, `/catalog/retrieve`, `semantic.json` chunk index at freeze

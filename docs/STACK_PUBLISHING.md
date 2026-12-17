@@ -50,7 +50,7 @@ bin="$work/provider/.venv/bin"
 export PYTHON_GIL=0 FURA_OUTPUT_ROOT="$work/build"
 cd "$work/source"
 "$bin/fura" --app-root site check --content-only --warnings-as-errors
-"$bin/fura" --app-root site export --fresh --base-path "$prefix" --base-url "$origin$prefix"
+"$bin/fura" --app-root site build --full --base-path "$prefix" --base-url "$origin$prefix"
 "$bin/python" site/verify_pages.py
 ```
 

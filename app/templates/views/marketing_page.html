@@ -46,7 +46,7 @@
 <article class="gilded">
 <div class="valley-story {% if node.url in ["/platform/", "/agents/", "/product/editions/", "/product/studio/"] %}product{% elif node.url != "/enterprise/" %}case{% end %}{% if node.url == "/start/" %} setup{% end %}">
   {% if node.url == "/platform/" %}
-  {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Reach every reader.", node.description ?? "", "Compare outputs", "/docs/operations/freeze-and-export/") }}
+  {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Reach every reader.", node.description ?? "", "Compare outputs", "/docs/operations/build/") }}
   {% elif node.url == "/agents/" %}
   {{ story_header("agents", "Product", "Agent readiness", "What did the", "agent actually find?", node.description ?? "", "Inspect the report", "/docs/operations/consume-agent-outputs/") }}
   {% elif node.url == "/product/editions/" %}

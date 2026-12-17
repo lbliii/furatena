@@ -44,7 +44,7 @@ Pair interviews with a timed import exercise so answers are anchored in behavior
 Core tasks:
 
 1. Start from an existing docs repo and run `fura migrate --report --json`.
-2. Open `fura serve --author` and use `/docs/_author/dashboard` to find blockers.
+2. Open `fura serve` and use `/docs/_author/dashboard` to find blockers.
 3. Freeze/export static output and inspect `/channels.json`, `/deployment-profiles.json`, and `/tools.json`.
 4. Run one search task and one agent retrieval task against a known answer.
 5. Ask the user which output channel they would ship first and what would block approval.

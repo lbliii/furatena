@@ -90,11 +90,11 @@ Run checks after a template override:
 
 ```bash
 fura check --content-only --warnings-as-errors
-fura export --fresh
+fura build --full
 ```
 
 `fura check` validates registered view templates against Furatena's view contracts, and
-`fura export --fresh` proves the override still renders in the static path.
+`fura build --full` proves the override still renders in the static path.
 
 ## Related
 

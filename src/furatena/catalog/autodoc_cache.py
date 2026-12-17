@@ -34,17 +34,10 @@ def autodoc_fingerprint(config_path: Path, *, repo_root: Path) -> str:
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:16]
 
 
-def autodoc_needs_refresh(frozen_dir: Path, *, config_path: Path | None, repo_root: Path) -> bool:
-    """Check a local freeze, including autodoc being added or removed."""
-    stored = read_autodoc_fingerprint(frozen_dir)
-    if config_path is None:
-        return stored is not None
-    return stored != autodoc_fingerprint(config_path, repo_root=repo_root)
-
-
 def write_autodoc_fingerprint(frozen_dir: Path, fingerprint: str) -> None:
-    path = frozen_dir / "autodoc.fingerprint"
-    path.write_text(fingerprint + "\n", encoding="utf-8")
+    if read_autodoc_fingerprint(frozen_dir) == fingerprint:
+        return
+    (frozen_dir / "autodoc.fingerprint").write_text(fingerprint + "\n", encoding="utf-8")
 
 
 def read_autodoc_fingerprint(frozen_dir: Path) -> str | None:

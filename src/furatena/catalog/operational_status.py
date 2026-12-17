@@ -47,7 +47,7 @@ def operational_status(docs: Any, *, now: float | None = None) -> dict[str, Any]
         frozen_root / "freeze.manifest.json",
         observed_at,
         upstream_mtime=source_mtime,
-        required=docs.serve.mode in {ServeMode.PREVIEW, ServeMode.HYBRID},
+        required=docs.serve.mode == ServeMode.PREVIEW,
     )
     export = _artifact(
         "export",
@@ -121,13 +121,13 @@ def _readiness(
                 ),
             ]
         )
-    if docs.serve.mode in {ServeMode.PREVIEW, ServeMode.HYBRID}:
+    if docs.serve.mode == ServeMode.PREVIEW:
         checks.append(
             _check(
                 "freeze:required",
                 bool(freeze["ok"]),
                 "Required frozen catalog artifact is available and current.",
-                "Run `fura freeze` and restart with the refreshed frozen directory.",
+                "Run `fura build` and restart with the refreshed frozen directory.",
             )
         )
     managed_content_check = _managed_content_readiness()
@@ -314,9 +314,9 @@ def _freshness_remediation(signals: list[dict[str, Any]]) -> list[str]:
     if any(item["id"].startswith("source:") and item["status"] != "fresh" for item in signals):
         actions.append("Repair source sync/index failures before serving the affected mount.")
     if any(item["id"] == "freeze" and item["status"] == "stale" for item in signals):
-        actions.append("Run `fura freeze` to refresh the catalog artifact.")
+        actions.append("Run `fura build` to refresh the catalog artifact.")
     if any(item["id"] == "export" and item["status"] == "stale" for item in signals):
-        actions.append("Run `fura export --fresh` to refresh deployable output.")
+        actions.append("Run `fura build --full` to refresh deployable output.")
     return actions
 
 

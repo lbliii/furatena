@@ -89,7 +89,7 @@ refresh rebuilds all mounts and reached frozen/static/agent artifacts for that
 site. Webhook, scheduler, private-repository, multi-site, and multi-replica
 transports require separate approved trust and coordination contracts.
 
-Git-backed author and hybrid mounts remain a different mechanism: they can sync
+Git-backed author mounts remain a different mechanism: they can sync
 during catalog construction and reindex local file changes, but they are not the
 managed production publication authority.
 

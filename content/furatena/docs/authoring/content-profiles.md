@@ -128,7 +128,7 @@ workspace. Use the check command for a failing CI exit code.
 ## Next steps
 
 Restart the server after changing configuration and refresh the export with
-`fura export --fresh`. Search for the page topic plus *prerequisites*.
+`fura build --full`. Search for the page topic plus *prerequisites*.
 The result can link to *Requirements* using its existing fragment. Names,
 roles and aliases on indexed sections are public search vocabulary. Keep
 private instructions out of them.

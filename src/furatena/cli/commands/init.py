@@ -132,8 +132,7 @@ colors, fonts and components. To start a separate layout, run
                           export FURA_BASE_URL="$FURA_BASE_URL/$repo"
                         fi
                       fi
-                      uv run fura freeze
-                      uv run fura export
+                      uv run fura build
                   - uses: actions/upload-pages-artifact@v3
                     with:
                       path: public
@@ -167,12 +166,11 @@ colors, fonts and components. To start a separate layout, run
             your normal deployment. Otherwise, review and merge updates yourself.
             Use `--enable review` for manual approval, or `--disable` to pause.
 
-            ## Check, freeze, and export
+            ## Check and build
 
             ```bash
             PYTHON_GIL=0 uv run fura check --content-only --warnings-as-errors
-            PYTHON_GIL=0 uv run fura freeze
-            PYTHON_GIL=0 uv run fura export --base-url https://example.org/manual
+            PYTHON_GIL=0 uv run fura build --base-url https://example.org/manual
             ```
 
             Replace `https://example.org/manual` with your public URL, including any
@@ -258,7 +256,7 @@ def _governed_preview_repository_files() -> dict[str, str]:
                 FURA_BUILD_GIT_SHA=$RAILWAY_GIT_COMMIT_SHA
             COPY . .
             RUN uv sync --no-dev --python 3.14t \\
-                && fura --app-root /app freeze --full --workers 1
+                && fura --app-root /app build --catalog-only --full --workers 1
             EXPOSE 8000
             CMD ["sh", "/app/scripts/railway-start.sh"]
             """
@@ -541,7 +539,7 @@ def _friendly_content(name: str) -> dict[str, str]:
 
             1. Replace the home page copy in `content/_index.md`
             2. Add a guide under `content/docs/guides/`
-            3. Run `fura check`, then `fura freeze` and `fura export` when you are ready to publish
+            3. Run `fura check`, then `fura build` when you are ready to publish
             """
         ),
         "content/docs/guides/_index.md": dedent(

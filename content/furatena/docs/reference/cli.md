@@ -50,20 +50,18 @@ patches, local scheduling and rollback.
 ## Serve
 
 ```bash
-fura serve [--author] [--preview] [--workers N] [--port PORT]
+fura serve [--preview] [--workers N] [--port PORT]
 ```
 
 | Flag | Effect |
 |------|--------|
-| `--author` | Force live catalog index |
-| `--preview` | Serve frozen catalog only |
+| `--preview` | Serve the catalog `fura build` wrote instead of live source |
 | `--workers N` | Parallel indexing pool size |
 
 ## Build
 
 ```bash
-fura freeze [--workers N]
-fura export
+fura build [--full] [--incremental] [--workers N] [--catalog-only]
 fura pdf [--page /docs/get-started/ | --collection docs] [--paper letter|a4]
 ```
 

@@ -167,11 +167,11 @@ def test_snippet_gate_checks_shell_syntax_cli_options_and_make_targets(tmp_path:
     assert "unexpected end of file" in findings[0].message
 
     errors = _snippet_semantic_errors(
-        "fura export --removed-option\nmake removed-target",
+        "fura build --removed-option\nmake removed-target",
         make_targets={"export"},
     )
     assert errors == [
-        "unknown option --removed-option for fura export",
+        "unknown option --removed-option for fura build",
         "unknown make target removed-target",
     ]
 

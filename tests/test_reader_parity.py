@@ -95,8 +95,8 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
         [
             "--app-root",
             str(root),
-            "export",
-            "--fresh",
+            "build",
+            "--full",
             "--base-path",
             "/manual",
             "--base-url",
@@ -814,7 +814,7 @@ paths:
         "## Other\n\n### `unrelated`\n"
     )
     # Playwright can already own the event loop on the module fixture thread.
-    args = ["--app-root", str(root), "export", "--fresh", "--base-path", "/manual"]
+    args = ["--app-root", str(root), "build", "--full", "--base-path", "/manual"]
     with pytest.MonkeyPatch.context() as env, ThreadPoolExecutor(max_workers=1) as worker:
         env.delenv("FURA_PLAYGROUND_URL", raising=False)
         result = worker.submit(run_command, args).result()

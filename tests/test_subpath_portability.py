@@ -24,7 +24,7 @@ def _starter(tmp_path: Path) -> Path:
 
 
 def _export(root: Path, *args: str) -> Path:
-    run_command(["--app-root", str(root), "export", *args])
+    run_command(["--app-root", str(root), "build", *args])
     return root / "public"
 
 
@@ -56,7 +56,7 @@ def _assert_public_urls(public: Path, base: str, prefix: str) -> None:
 )
 def test_public_urls(tmp_path: Path, url: str, path: str | None, expected: str) -> None:
     root = _starter(tmp_path)
-    args = ["--base-url", url, "--fresh"]
+    args = ["--base-url", url, "--full"]
     if path is not None:
         args.extend(["--base-path", path])
     public = _export(root, *args)
@@ -72,7 +72,7 @@ def test_starter_uses_pages_url_and_incremental_relocation(
     assert "vars.FURA_BASE_URL" in workflow
     monkeypatch.delenv("FURA_BASE_PATH", raising=False)
     monkeypatch.setenv("FURA_BASE_URL", "https://owner.github.io/manual")
-    public = _export(root, "--fresh")
+    public = _export(root, "--full")
     _assert_public_urls(public, "https://owner.github.io/manual", "/manual")
     _export(root, "--incremental", "--base-url", "https://example.org/books/new")
     _assert_public_urls(public, "https://example.org/books/new", "/books/new")
@@ -105,7 +105,7 @@ def test_incremental_preserves_only_deployable_assets(tmp_path: Path) -> None:
         '{"icons":[{"src":"/docs-theme/branding/favicon.svg"},{"src":"favicon.svg"}]}'
     )
     args = ["--base-url", "https://example.org/manual"]
-    public = _export(root, "--fresh", *args)
+    public = _export(root, "--full", *args)
     assets = {
         p.relative_to(public) for p in public.rglob("*") if p.suffix in {".css", ".js", ".woff2"}
     }
@@ -186,7 +186,7 @@ def test_project_and_section_with_the_same_name(tmp_path: Path) -> None:
 
     root = _starter(tmp_path)
     base = "https://example.org/docs"
-    public = _export(root, "--base-url", base, "--fresh")
+    public = _export(root, "--base-url", base, "--full")
     _assert_public_urls(public, base, "/docs")
     paths = [page["url"] for page in json.loads((public / "catalog.json").read_text())["pages"]]
     assert paths.count("/docs/") == paths.count("/docs/docs/") == 1

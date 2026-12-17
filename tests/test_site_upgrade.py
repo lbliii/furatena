@@ -182,8 +182,8 @@ def runner(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             (root / "uv.lock").write_text("new lock")
         if step == "fura --version":
             return "Furatena 1.4.3"
-        if step == "fura export --fresh":
-            assert cmd[-1] == "--fresh"
+        if step == "fura build --full":
+            assert cmd[-1] == "--full"
             for directory in ("public", "frozen"):
                 output = Path(cmd[cmd.index("--app-root") + 1]) / directory
                 output.mkdir()
@@ -201,7 +201,7 @@ def test_automatic_patch_exact_pin_lock_and_outputs(site: Path, runner: list[str
     assert cli(site, "--enable", "--local").ok
     assert cli(site, "--prepare-pr").data["action"] == "pinned"
     assert cli(site, "--scheduled").data["applied"]
-    assert runner == ["uv lock", "fura --version", "fura check", "fura export --fresh"]
+    assert runner == ["uv lock", "fura --version", "fura check", "fura build --full"]
     assert project.read_text() == old.replace(", 'furatena==1.4.2'", ", 'furatena==1.4.3'")
     assert (site / "uv.lock").read_text() == "new lock"
     assert (site / "public/catalog.json").read_text() == "new"

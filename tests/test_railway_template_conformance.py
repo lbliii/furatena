@@ -202,7 +202,7 @@ def test_public_content_starter_checks_freezes_serves_exports_and_keeps_agent_ou
 ) -> None:
     source = ROOT / "examples" / "railway-content-starter" / "app"
     app_root = tmp_path / "app"
-    frozen = tmp_path / "frozen"
+    frozen = app_root / "frozen"
     public = tmp_path / "public"
     shutil.copytree(source, app_root)
 
@@ -216,15 +216,12 @@ def test_public_content_starter_checks_freezes_serves_exports_and_keeps_agent_ou
             "--json",
         ]
     )
-    run_command(["--app-root", str(app_root), "freeze", str(frozen), "--json"])
     run_command(
         [
             "--app-root",
             str(app_root),
-            "export",
+            "build",
             str(public),
-            "--frozen",
-            str(frozen),
             "--base-path",
             "",
             "--json",

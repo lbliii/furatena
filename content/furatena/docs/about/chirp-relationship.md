@@ -43,7 +43,7 @@ but it is no longer mounted in the default production app.
 
 Furatena replaced Bengal as the sole GitHub Pages builder for Chirp documentation:
 
-- `.github/workflows/pages.yml` runs `fura freeze` + `fura export`
+- `.github/workflows/pages.yml` runs `fura build`
 - No Bengal build loop in CI
 
 Furatena can deploy **its own docs** the same way — this site is the reference implementation.
