@@ -60,6 +60,8 @@ from furatena.catalog.versions import (
 )
 from furatena.catalog.workers import resolve_workers
 
+__all__ = ["DocCatalog"]
+
 _FULL_AUTHOR_RELOAD_HINTS = ("page-root", "toc-panel", "head-meta", "docs-sidebar")
 _DEPENDENCY_DIRECTIVES = frozenset({"include", "literalinclude", "related", "child-cards"})
 _REMOTE_PRESENTATION_CACHE_ENTRIES = 256

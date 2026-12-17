@@ -69,6 +69,8 @@ from furatena.catalog.versions import DocChannel, active_channel_id
 from furatena.catalog.watch import SourceWatcher
 from furatena.catalog.workers import resolve_workers
 
+__all__ = ["CatalogRegistry", "MountConfig", "load_mounts"]
+
 _REMOTE_RESIDENT_SHARD_ENTRIES = 32
 _REMOTE_RESIDENT_SHARD_BYTES = 256 * 1024 * 1024
 

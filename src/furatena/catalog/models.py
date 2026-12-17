@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+__all__ = ["DocNode", "TocEntry"]
+
 
 @dataclass(frozen=True, slots=True)
 class TocEntry:

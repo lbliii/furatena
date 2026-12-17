@@ -252,7 +252,7 @@
         "src/furatena/catalog/csp.py", "src/furatena/catalog/playground*.py",
         "src/furatena/catalog/diagrams.py", "src/furatena/catalog/docs_app.py",
         "src/furatena/catalog/develop_exports.py", "src/furatena/catalog/glossary_data.py",
-        "src/furatena/catalog/homepage.py",
+        "src/furatena/catalog/homepage.py", "src/furatena/catalog/home_landing.py",
         "src/furatena/catalog/docs_core.py", "src/furatena/catalog/error_experience.py",
         "src/furatena/catalog/highlight.py", "src/furatena/catalog/i18n.py",
         "src/furatena/catalog/loader.py", "src/furatena/catalog/models.py",
@@ -333,7 +333,7 @@
       "paths": [
         "src/furatena/catalog/workers.py", "src/furatena/catalog/catalog_shards.py",
         "src/furatena/catalog/shard_*.py", "src/furatena/catalog/federat*.py",
-        "src/furatena/catalog/inventories/**", "src/furatena/catalog/text.py",
+        "src/furatena/catalog/inventories/**", "src/furatena/catalog/text.py", "src/furatena/catalog/node_text.py",
         "src/furatena/catalog/structure_index.py", "src/furatena/catalog/docs_inventory.py",
         "src/furatena/catalog/query.py", "src/furatena/catalog/record_types.py",
         "tests/test_chirp_docs_workers.py", "tests/test_chirp_docs_static_export.py",
@@ -398,7 +398,7 @@
         "src/furatena/catalog/retrieval_*.py", "src/furatena/catalog/rewrites.py",
         "src/furatena/catalog/runtime.py", "src/furatena/catalog/semantic.py",
         "src/furatena/catalog/shard_*.py", "src/furatena/catalog/source_sync_state.py",
-        "src/furatena/catalog/structure_index.py", "src/furatena/catalog/text.py",
+        "src/furatena/catalog/structure_index.py", "src/furatena/catalog/text.py", "src/furatena/catalog/node_text.py",
         "src/furatena/catalog/validation.py", "src/furatena/catalog/version*.py",
         "src/furatena/catalog/watch.py", "src/furatena/catalog/workers.py"
       ],

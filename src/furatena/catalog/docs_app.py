@@ -151,6 +151,8 @@ from furatena.catalog.versions import channel_context
 from furatena.catalog.views import ViewRegistry
 from furatena.catalog.workers import resolve_workers
 
+__all__ = ["DocsApp"]
+
 
 class _CatalogReadSnapshotMiddleware:
     """Pin one composed catalog generation across every read-only HTTP request."""
