@@ -43,20 +43,19 @@ jobs:
           # Classify before setup-uv, on the runner's stock interpreter.
           PYTHON_GIL: "1"
         run: python scripts/ci_event_plan.py
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Fast lane
         run: make ci-fast
       - name: Import boundaries
         run: uv run python scripts/check_dependency_imports.py
       - name: Internal-import ratchet
         run: uv run python scripts/check_internal_imports.py
+      - name: Steward network maps and evidence
+        run: |
+          uv run python .stewards/project.py --check
+          uv run python .stewards/verify.py --coverage
 
   contract:
     name: Hypermedia and diagnostic contracts
@@ -64,14 +63,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Contract lane
         run: make ci-contract
 
@@ -81,14 +75,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Public-safety lane
         run: make ci-public-safety
 
@@ -99,14 +88,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Coverage lane
         run: make ci-coverage
 
@@ -117,14 +101,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Install browser for exported page layouts
         run: uv run playwright install --with-deps chromium
       - name: Export lane
@@ -143,14 +122,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Install browser runtime
         run: uv run playwright install --with-deps chromium
       - name: Browser smoke lane
@@ -177,14 +151,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Agent lane
         run: make ci-agent
 
@@ -195,14 +164,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
-      - name: Install
-        run: uv sync --group dev
       - name: Release lane
         run: make ci-release
       - name: Install reader test runtime
@@ -246,9 +210,30 @@ jobs:
     name: PDF
     needs: fast
     if: fromJSON(needs.fast.outputs.plan).pdf
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
-    uses: ./.github/workflows/pdf-proof.yml
+    steps:
+      - uses: actions/checkout@v7.0.0
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          cache-suffix: ${{ github.job }}
+          playwright-browsers: chromium
+      - name: Install PDF raster runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes poppler-utils
+      - name: Generate and verify proof artifacts
+        run: make ci-pdf-proof
+      - name: Upload PDFs, rasters, and verifier reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-proof-${{ github.event_name }}-${{ github.sha }}
+          path: pdf-proof/artifacts
+          if-no-files-found: error
+          retention-days: 14
 
   image:
     name: Image
@@ -258,9 +243,141 @@ jobs:
       (github.event_name != 'pull_request' ||
        (github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.draft == false))
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      PROPRIETARY_BASE_IMAGE: python:3.14-slim-trixie
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-    uses: ./.github/workflows/pr-image-proof.yml
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Configure BuildKit
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+
+      - name: Derive immutable pull-request metadata
+        id: metadata
+        uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6.0.0
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=pull-request-,format=long
+          labels: |
+            org.opencontainers.image.title=Furatena
+            org.opencontainers.image.description=Furatena documentation platform runtime
+            org.opencontainers.image.revision=${{ github.sha }}
+            com.furatena.image.channel=pull-request
+
+      - name: Build the pull-request image without publishing authority
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: linux/amd64
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+          build-args: |
+            FURA_BUILD_GIT_SHA=${{ github.sha }}
+            FURA_IMAGE_VERSION=pull-request-${{ github.sha }}
+            FURA_IMAGE_CHANNEL=pull-request
+          provenance: false
+          sbom: false
+
+      - name: Prepare pull-request evidence
+        run: mkdir -p release
+
+      # Pin the audited 0.35.0 commit. Mutable Trivy action tags were involved in
+      # a March 2026 supply-chain incident and must not be used here.
+      - name: Scan the pull-request image
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: ${{ steps.metadata.outputs.tags }}
+          format: json
+          output: release/trivy.json
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Verify the pull-request runtime
+        env:
+          SUBJECT: ${{ steps.metadata.outputs.tags }}
+        run: docker run --rm "$SUBJECT" python -c 'import sys; assert sys.version_info[:2] == (3, 14); assert not sys._is_gil_enabled()'
+
+      - name: Check the runtime image boundaries used by path routing
+        env:
+          SUBJECT: ${{ steps.metadata.outputs.tags }}
+        run: |
+          docker run --rm "$SUBJECT" python -c '
+          from pathlib import Path
+          root = Path("/app")
+          required = ("README.md", "pyproject.toml", "uv.lock", "app/docs.yaml", "content/furatena", "scripts/railway-start.sh", "scripts/verify-live-artifacts.py")
+          excluded = ("docs/CI.md", "tests", "benchmarks", "scripts/check_distributions.py")
+          for path in required:
+              assert (root / path).exists(), f"missing runtime input: {path}"
+          for path in excluded:
+              assert not (root / path).exists(), f"unexpected image input: {path}"
+          '
+
+      - name: Boot the pull-request image and require readiness
+        env:
+          SUBJECT: ${{ steps.metadata.outputs.tags }}
+        run: |
+          docker run --detach --name furatena-pr-smoke --publish 18000:8000 "$SUBJECT"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18000/readyz >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs furatena-pr-smoke
+          exit 1
+
+      - name: Smoke pull-request reader, search, catalog, and agent surfaces
+        run: |
+          curl --fail --silent --show-error --header 'Accept: text/markdown' \
+            http://127.0.0.1:18000/docs/get-started/ > /tmp/furatena-reader.md
+          curl --fail --silent --show-error \
+            'http://127.0.0.1:18000/search/semantic?q=deployment' > /tmp/furatena-search.json
+          curl --fail --silent --show-error \
+            http://127.0.0.1:18000/catalog/query.json > /tmp/furatena-catalog.json
+          curl --fail --silent --show-error \
+            http://127.0.0.1:18000/tools.json > /tmp/furatena-tools.json
+          curl --fail --silent --show-error \
+            http://127.0.0.1:18000/llms.txt > /tmp/furatena-llms.txt
+          test -s /tmp/furatena-reader.md
+          test -s /tmp/furatena-search.json
+          test -s /tmp/furatena-catalog.json
+          test -s /tmp/furatena-tools.json
+          test -s /tmp/furatena-llms.txt
+
+      - name: Stop the pull-request smoke container
+        if: always()
+        run: docker rm --force furatena-pr-smoke 2>/dev/null || true
+
+      - name: Prove pull-request managed-content diagnostics
+        env:
+          SUBJECT: ${{ steps.metadata.outputs.tags }}
+        run: scripts/verify-content-diagnostics.sh "$SUBJECT"
+
+      - name: Prove pull-request unprivileged managed-content lifecycle
+        env:
+          SUBJECT: ${{ steps.metadata.outputs.tags }}
+        run: scripts/verify-unprivileged-image.sh "$SUBJECT"
+
+      - name: Retain pull-request evidence
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: private-image-${{ github.sha }}
+          path: |
+            release/
+            diagnostic-evidence/
+            runtime-evidence/
+          if-no-files-found: error
+          retention-days: 90
+
 
   ci-gate:
     name: Furatena CI
@@ -302,13 +419,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: ./.github/actions/setup-python-uv
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - name: Install
-        run: uv sync --group dev
+          cache-suffix: ${{ github.job }}
       - name: Install browser and PDF runtimes
         run: |
           uv run playwright install --with-deps chromium

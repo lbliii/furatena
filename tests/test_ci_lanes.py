@@ -130,7 +130,7 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
         else:
             assert f"make ci-{lane}" in commands
         setup = next(
-            step for step in job["steps"] if step.get("uses") == "astral-sh/setup-uv@v8.2.0"
+            step for step in job["steps"] if step.get("uses") == "./.github/actions/setup-python-uv"
         )
         assert setup["with"]["cache-suffix"] == "${{ github.job }}"
         assert any(step.get("uses") == "actions/checkout@v7.0.0" for step in job["steps"])
@@ -177,27 +177,18 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
     assert all("--reruns" not in str(step.get("run") or "") for step in jobs["browser"]["steps"])
 
 
-def test_pdf_and_image_use_read_only_reusable_workflows_after_fast() -> None:
+def test_pdf_and_image_run_as_read_only_jobs_in_pages_after_fast() -> None:
     workflows = REPO / ".github" / "workflows"
     jobs = yaml.safe_load((workflows / "pages.yml").read_text())["jobs"]
-    for lane, filename in (("pdf", "pdf-proof.yml"), ("image", "pr-image-proof.yml")):
-        caller = jobs[lane]
-        assert caller["needs"] == "fast"
-        assert f"fromJSON(needs.fast.outputs.plan).{lane}" in caller["if"]
+    for lane in ("pdf", "image"):
+        job = jobs[lane]
+        assert job["needs"] == "fast"
+        assert f"fromJSON(needs.fast.outputs.plan).{lane}" in job["if"]
         if lane == "image":
-            assert (
-                "github.event.pull_request.head.repo.full_name == github.repository" in caller["if"]
-            )
-            assert "github.event.pull_request.draft == false" in caller["if"]
-        assert caller["uses"] == f"./.github/workflows/{filename}"
-        assert caller["permissions"] == {"contents": "read"}
-        assert "secrets" not in caller
-        workflow = yaml.safe_load((workflows / filename).read_text())
-        triggers = workflow.get("on") or workflow[True]
-        assert set(triggers) == (
-            {"workflow_call", "workflow_dispatch"} if lane == "pdf" else {"workflow_call"}
-        )
-        assert workflow["permissions"] == {"contents": "read"}
+            assert "github.event.pull_request.head.repo.full_name == github.repository" in job["if"]
+            assert "github.event.pull_request.draft == false" in job["if"]
+        assert job["permissions"] == {"contents": "read"}
+        assert "secrets" not in job
 
 
 def test_runtime_image_keeps_the_inputs_that_path_routing_promises() -> None:
@@ -217,10 +208,10 @@ def test_runtime_image_keeps_the_inputs_that_path_routing_promises() -> None:
         }
         & ignored
     )
-    proof = yaml.safe_load((REPO / ".github/workflows/pr-image-proof.yml").read_text())
+    proof = yaml.safe_load((REPO / ".github/workflows/pages.yml").read_text())
     check = next(
         step
-        for step in proof["jobs"]["proof"]["steps"]
+        for step in proof["jobs"]["image"]["steps"]
         if step.get("name") == "Check the runtime image boundaries used by path routing"
     )
     for artifact in (

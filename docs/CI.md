@@ -359,8 +359,7 @@ existing `repository_dispatch` and `workflow_dispatch` events. The privileged
 jobs run trusted default-branch code. [Reporter policy and verification](GITHUB_PREVIEW_REPORTING.md#when-the-reporter-fails-before-any-job-starts)
 
 **Rollback:** Revert the workflow commits on `.github/workflows/pages.yml`,
-`.github/workflows/private-image.yml`, `.github/workflows/pr-image-proof.yml`,
-`.github/workflows/pdf-proof.yml`, and `.github/workflows/preview-report.yml`
+`.github/workflows/private-image.yml`, and `.github/workflows/preview-report.yml`
 together with their path manifest, event planner, and matched tests. No product runtime or schema migrations are involved.
 
 ## CI fan-out and measured runner occupancy
