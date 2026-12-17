@@ -246,6 +246,8 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       PROPRIETARY_BASE_IMAGE: python:3.14-slim-trixie
+      # The image proof scripts run the runner's stock python3, which rejects PYTHON_GIL=0.
+      PYTHON_GIL: "1"
     runs-on: ubuntu-latest
     permissions:
       contents: read

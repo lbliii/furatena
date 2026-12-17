@@ -191,6 +191,12 @@ def test_pdf_and_image_run_as_read_only_jobs_in_pages_after_fast() -> None:
         assert "secrets" not in job
 
 
+def test_image_proof_job_runs_stock_python_without_the_free_threaded_gil_flag() -> None:
+    workflow = yaml.safe_load((REPO / ".github/workflows/pages.yml").read_text())
+    assert workflow["env"]["PYTHON_GIL"] == "0"
+    assert workflow["jobs"]["image"]["env"]["PYTHON_GIL"] == "1"
+
+
 def test_runtime_image_keeps_the_inputs_that_path_routing_promises() -> None:
     ignored = set((REPO / ".dockerignore").read_text().splitlines())
     assert {"docs", "tests", "benchmarks", "scripts/check_distributions.py"} <= ignored
