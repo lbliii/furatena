@@ -53,7 +53,7 @@ def _run_impact(args: argparse.Namespace) -> None:
             message,
             severity="warning",
             rule_id="fura.impact.stale_public_output",
-            next_action="Refresh frozen public output with fura freeze or fura export --fresh.",
+            next_action="Refresh frozen public output with fura build --full.",
         )
         for message in stale_public_outputs
     )

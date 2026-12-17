@@ -509,7 +509,6 @@ def _live_server(app_root: Path, output: Path) -> Iterator[str]:
                 str(app_root),
                 "serve",
                 # Match pages-build.sh so guide embeds resolve their OpenAPI operations.
-                "--author",
                 "--workers",
                 "1",
                 "--host",

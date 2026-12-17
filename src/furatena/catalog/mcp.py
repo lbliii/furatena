@@ -1360,7 +1360,7 @@ class FuraMCPServer:
                         "severity": "error",
                         "message": "authoring tools require an include-private author MCP session",
                         "rule_id": "fura.mcp.author",
-                        "next_action": "Start fura mcp --author --include-private for local authoring.",
+                        "next_action": "Start fura mcp --include-private for local authoring.",
                     }
                 ],
                 "audit": self._audit_record(command, arguments, None),

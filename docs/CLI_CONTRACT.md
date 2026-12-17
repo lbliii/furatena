@@ -15,9 +15,9 @@ subprocess smoke suite verifies the installed `fura` entry point itself.
 
 ## Export audiences
 
-`fura export` defaults to `--audience public`. For a single authenticated
+`fura build` defaults to `--audience public`. For a single authenticated
 audience, use [the protected reader snapshot](RBAC.md#build-a-protected-reader-snapshot).
-`fura export --audience reader --base-path "" --json` reports `output_dir`,
+`fura build --audience reader --base-path "" --json` reports `output_dir`,
 `page_count`, `audience` and `requires_authentication`. This export always
 rebuilds from local sources at the application root. Omit positional output,
 frozen and incremental options, feed and lifecycle overrides, and output
@@ -141,7 +141,7 @@ posture. Terminal, JSON, and CI report formats render this one composed result,
 so no finding is counted or printed twice.
 
 `fura serve` is a blocking server command with a phase-aware startup result. Normal
-author and hybrid startup run the Chirp contract suite exactly once; successful warnings
+author startup runs the Chirp contract suite exactly once; successful warnings
 are summarized while fatal findings retain their `chirp.<category>` rule, template or
 route origin, and remediation. Human preflight output uses stderr. Pounce owns readiness,
 so Furatena never renders an early `Ready` line. Released Pounce 0.9.2 still emits two
@@ -172,8 +172,7 @@ exit codes in both terminal and JSON modes.
 - `fura api-diff OLD.yaml NEW.yaml --json`
 - `fura agent-diff OLD.json NEW.json --json [--decision TEXT]`
 - `fura query --json`
-- `fura freeze --json`
-- `fura export --json`
+- `fura build --json`
 - `fura pdf --json`
 - `fura pmd --json`
 - `fura promotion current|history|status --state-root PATH --json`
@@ -290,7 +289,7 @@ an existing destination or a selection with no exportable pages exits with 3.
 
 `fura impact --json` emits a CI-friendly stale-content impact report without requiring an MCP session. The payload includes stale entries, affected chunks, graph context, changed graph edges touching each DCP node, provenance, owner/source/channel groupings, recommended remediation, and GitHub-issue-ready `repair_tasks` plus `task_markdown`. It combines live author invalidations with frozen public-output freshness checks so local, static, and deployed workflows can route repair work from the same structured contract.
 
-Operational HTTP contracts separate process liveness from serving safety. `/healthz` returns HTTP 200 whenever the process can answer and does not inspect catalogs or artifacts. `/readyz` returns 200 only when mount source/index checks and any preview/hybrid freeze requirement pass; otherwise it returns 503 with failed checks and remediation. `/catalog/freshness.json` reports source-to-freeze-to-export drift, `/catalog/artifacts.json` reports manifests, paths, generation timestamps and ages, and `/catalog/operational-status.json` combines all four versioned contracts.
+Operational HTTP contracts separate process liveness from serving safety. `/healthz` returns HTTP 200 whenever the process can answer and does not inspect catalogs or artifacts. `/readyz` returns 200 only when mount source/index checks and any preview catalog requirement passes; otherwise it returns 503 with failed checks and remediation. `/catalog/freshness.json` reports source-to-freeze-to-export drift, `/catalog/artifacts.json` reports manifests, paths, generation timestamps and ages, and `/catalog/operational-status.json` combines all four versioned contracts.
 
 `FURA_STRUCTURED_LOGS=1` emits privacy-safe JSON operational events with stable name, event/correlation identity, UTC timestamp, severity, status, and attributes. `FURA_TELEMETRY=opentelemetry` optionally maps the same envelope to spans and the `furatena.operational.events` counter when the OpenTelemetry API plus an operator-configured SDK/exporter are installed; `none` is the default. Telemetry never changes the canonical event names or redaction boundary.
 

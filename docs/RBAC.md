@@ -174,7 +174,7 @@ Run this from the trusted application root on the build machine. Replace
 the origin with the authenticated host's origin.
 
 ```sh
-fura export --audience reader --base-url https://guide.example.org --base-path "" --json
+fura build --audience reader --base-url https://guide.example.org --base-path "" --json
 ```
 
 This opt-in export writes sensitive files to `protected/`. Keep the entire
@@ -217,7 +217,7 @@ A guide at `/docs/terrain/` produces the following files.
 - Entries in the catalog, search and agent indexes for indexed documents,
   including `llms.txt`, `llms-full.txt` and the mount's `llms/<mount>.txt`
 
-Use a separate ordinary `fura export` for the anonymous edition. Public
+Use a separate ordinary `fura build` for the anonymous edition. Public
 export, freeze and deployment checks reject marked reader trees. Those
 checks do not protect copied files after the marker has been removed.
 
@@ -395,10 +395,10 @@ read, search, retrieve and export. With two teams and readers in both,
 build these four editions from the same reviewed source revision.
 
 ```sh
-fura export --audience reader --base-path "" --base-url https://guide.example.org
-fura export --audience reader --base-path "" --base-url https://guide.example.org --team design
-fura export --audience reader --base-path "" --base-url https://guide.example.org --team research
-fura export --audience reader --base-path "" --base-url https://guide.example.org --team design --team research
+fura build --audience reader --base-path "" --base-url https://guide.example.org
+fura build --audience reader --base-path "" --base-url https://guide.example.org --team design
+fura build --audience reader --base-path "" --base-url https://guide.example.org --team research
+fura build --audience reader --base-path "" --base-url https://guide.example.org --team design --team research
 ```
 
 The output directories are `protected`, `protected-design`,

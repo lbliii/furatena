@@ -43,7 +43,7 @@ Exports are validated against a JSON Schema at freeze and in
 
 ```bash
 fura check --content-only
-fura freeze --full
+fura build --full
 ```
 
 The schema ships with the runtime (`catalog/schemas/catalog-v3.schema.json`).

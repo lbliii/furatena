@@ -39,7 +39,7 @@ site. Origin checks limit browsers, so only expose data safe for anyone
 to read. Non-browser clients can supply an Origin header themselves.
 
 1. Build Furatena's own example with `python scripts/generate_furatena_openapi.py --write`
-   and `python scripts/generate_furatena_references.py`. Run `fura freeze --full`.
+   and `python scripts/generate_furatena_references.py`. Run `fura build --full`.
    The example publishes the generated files from `app/reference-data/` at
    `/reference-data/`. Keep only the public `openapi.json`, `cli-reference.json`
    and `python-reference.json` files there. Copying a theme does not copy these
@@ -118,7 +118,7 @@ fura serve --preview --host 0.0.0.0 --port "$PORT"
 Allow the service origin in the static host's `connect-src` policy.
 
 ```sh
-FURA_PLAYGROUND_URL=https://service.example.org/_api/try-it fura export
+FURA_PLAYGROUND_URL=https://service.example.org/_api/try-it fura build
 ```
 
 Use this Railway start command. The service listens on `0.0.0.0`, reads

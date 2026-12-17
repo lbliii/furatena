@@ -61,7 +61,7 @@ Choose `layout: docs` with `skin: vanilla` for the full default reader.
 
 Run `fura theme list` to list installed skins and `fura theme inspect` to see
 the active layers. Run `fura check --content-only --warnings-as-errors` and
-`fura export --fresh`. Check a deep link, search, light and dark mode, keyboard
+`fura build --full`. Check a deep link, search, light and dark mode, keyboard
 focus and the mobile drawer under the deployment base path.
 
 A retired skin setting emits a warning and resolves to Vanilla. Update the

@@ -478,7 +478,7 @@ guardrails = [
   "`app/content/`, `app/templates/`, `app/theme/`, and runtime scripts are source; generated cache, preview, frozen, and public trees are not.",
   "Live and exported routes use the same catalog identity, visibility, base-path, asset, and response contracts.",
 ]
-owns.code = ["app/run", "app/export", "app/preview", "app/templates/", "app/theme/", "app/locales/"]
+owns.code = ["app/run", "app/build", "app/preview", "app/templates/", "app/theme/", "app/locales/"]
 owns.tests = ["tests/test_chirp_docs_runtime.py", "tests/test_chirp_docs_response_conformance.py"]
 owns.docs = ["docs/APP-README.md", "docs/RAILWAY.md"]
 edges = [{ to = "catalog", type = "hosts", what = "live catalog runtime" }, { to = "content", type = "mounts", what = "documentation sources" }, { to = "furatena_theme", type = "develops", what = "source theme" }]

@@ -185,7 +185,6 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
         [
             str(Path(sys.executable).with_name("fura")),
             "serve",
-            "--author",
             "--no-autodoc",
             "--host",
             "127.0.0.1",
@@ -235,7 +234,6 @@ def htmx4_author_server(
         [
             str(Path(sys.executable).with_name("fura")),
             "serve",
-            "--author",
             "--no-autodoc",
             "--host",
             "127.0.0.1",
@@ -271,7 +269,6 @@ def journey_server(tmp_path: Path) -> Iterator[str]:
         [
             str(Path(sys.executable).with_name("fura")),
             "serve",
-            "--author",
             "--no-autodoc",
             "--host",
             "127.0.0.1",

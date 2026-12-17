@@ -37,13 +37,12 @@ Example:
 ```bash
 export FURA_BASE_URL=https://lbliii.github.io/furatena
 export FURA_CHANNEL=latest
-uv run fura freeze --workers 8
-uv run fura export
+uv run fura build --workers 8
 ```
 
 ## Keep release dates and subscribers
 
-For an existing release feed, add `--release-feed` to `fura export`. This
+For an existing release feed, add `--release-feed` to `fura build`. This
 writes `rss.xml` at the project root and advertises it in the HTML head. Leave
 the flag off for sites without a feed. For example, save this release as
 `releases/1.2.0.md` in the content directory.
@@ -60,7 +59,7 @@ Incremental builds now reuse unchanged pages.
 ```
 
 A valid calendar `date` becomes `datePublished` in the page's TechArticle
-metadata, even without a feed. Rebuild old frozen catalogs with `--fresh`
+metadata, even without a feed. Rebuild old catalogs with `fura build --full`
 to capture the dates. The feed includes dated public pages under `releases/`
 in the active edition. It uses midnight UTC and orders the newest days first.
 The item link includes the full origin. The item ID is the project-prefixed
@@ -202,7 +201,7 @@ Branding assets (favicon, web manifest) live in **`app/theme/assets/branding/`**
 
 | Approach | Best for |
 |----------|----------|
-| **Static export** (`fura export`) | GitHub Pages, CDN, immutable hosting |
+| **Static export** (`fura build`) | GitHub Pages, CDN, immutable hosting |
 | **Live Chirp app** (`fura serve` behind Pounce) | Author mode, dynamic search, always-fresh index |
 
 This repository dogfoods both: CI exports static Pages; local dev runs author mode.

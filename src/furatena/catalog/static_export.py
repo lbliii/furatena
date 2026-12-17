@@ -1282,7 +1282,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 release_feed=options.release_feed,
             )
             if current is None or not options.expected_build.items() <= current.items():
-                raise ExportError("Build inputs changed during export. Retry fura export --fresh.")
+                raise ExportError("Build inputs changed during export. Retry fura build --full.")
             if "inventories" in current:
                 fingerprints["build"] = current
         write_deployment_manifest(
@@ -1346,7 +1346,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         except (OSError, ValueError) as exc:
             raise ExportError(
                 f"Link preview check failed: {exc} Check the public URL, head metadata and "
-                "card files, then retry fura export --fresh.",
+                "card files, then retry fura build --full.",
                 path=output_dir,
                 operation="export_previews",
             ) from exc

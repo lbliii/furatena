@@ -8,7 +8,7 @@ brand: true
 standards: true
 ```
 
-Run `fura serve --author` on loopback. Open **Brand and documentation
+Run `fura serve` on loopback. Open **Brand and documentation
 standards** on the author dashboard or visit `/docs/_author/settings`.
 The local author is an administrator by default. Never expose that identity
 on a shared network. For shared authoring, use trusted, site-bound sessions
@@ -76,7 +76,7 @@ out of the public repository.
 | `empty` | Searches with no matches |
 | `archived` | The configured `archived.html` file and the edition banner on public legacy and end-of-life pages |
 
-Rebuild with `fura export --fresh`. Follow the [static hosting instructions](THEMING.md#missing-pages-on-a-static-host)
+Rebuild with `fura build --full`. Follow the [static hosting instructions](THEMING.md#missing-pages-on-a-static-host)
 to connect each file to its response. Custom layouts need to render the
 corresponding template fields.
 
@@ -323,7 +323,7 @@ the publication gate.
 Launch the local stdio server with a trusted role and team.
 
 ```sh
-fura mcp --author --standards --role reader --team field --tenant example --site manual
+fura mcp --standards --role reader --team field --tenant example --site manual
 ```
 
 The standards switch grants no private page access. Public previews and
@@ -393,7 +393,7 @@ existing `--remote` policy supports a credentialed read tool. Set a unique
 following arguments from the authenticated session.
 
 ```sh
-fura mcp --author --remote --standards --actor editor --role reader \
+fura mcp --remote --standards --actor editor --role reader \
   --tenant example --workspace field --site manual --team field
 ```
 

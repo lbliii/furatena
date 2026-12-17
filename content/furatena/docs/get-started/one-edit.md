@@ -14,7 +14,7 @@ fura init manual --name "Release guide"
 cd manual
 printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
 fura check --content-only
-fura export --fresh --base-path "" --base-url https://example.org
+fura build --full --base-path "" --base-url https://example.org
 grep -l 'Run the example in a clean environment' public/docs/get-started/index.html public/docs/get-started.md public/search.json public/catalog.json
 ```
 

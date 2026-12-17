@@ -224,7 +224,7 @@ def _graph_context(catalog: Any, node: Any | None, *, include_private: bool) -> 
 def _recommended_remediation(refresh_targets: list[object]) -> str:
     targets = {str(target) for target in refresh_targets}
     if "export" in targets:
-        return "Refresh frozen/public output with fura freeze or fura export --fresh, then rerun fura impact --json."
+        return "Refresh frozen/public output with fura build --full, then rerun fura impact --json."
     if "graph" in targets:
         return "Re-index the catalog graph and rerun semantic impact checks before publishing."
     if "search" in targets or "agent" in targets:

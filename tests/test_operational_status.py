@@ -119,7 +119,7 @@ def test_freshness_and_artifact_age_track_source_freeze_export_order(tmp_path: P
     assert stale["freshness"]["status"] == "stale"
     assert stale["artifacts"]["freeze"]["freshness"] == "stale"
     assert stale["freshness"]["remediation"] == [
-        "Run `fura freeze` to refresh the catalog artifact."
+        "Run `fura build` to refresh the catalog artifact."
     ]
 
 

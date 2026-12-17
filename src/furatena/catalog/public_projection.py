@@ -1073,7 +1073,7 @@ def _clone_docs_runtime(docs_app: Any, catalog: Any, root: Path) -> Any:
         managed=False,
     )
     runtime.roots.ensure_writable_roots()
-    runtime.serve = ServeConfig(ServeMode.HYBRID, None, False, False)
+    runtime.serve = ServeConfig(ServeMode.PREVIEW, None, False, False)
     runtime.author_subject = AccessSubject.anonymous()
     runtime.validation = ValidationSnapshotService(
         catalog,
