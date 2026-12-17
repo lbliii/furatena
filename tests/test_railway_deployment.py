@@ -64,9 +64,11 @@ def test_container_installs_and_enforces_free_threaded_python() -> None:
     assert 'chown -R -h "$RUNTIME_UID:$RUNTIME_GID" "$CONTENT_STATE_ROOT"' in start
     assert 'exec "$privilege_drop" "$RUNTIME_UID:$RUNTIME_GID"' in start
     assert "os.getuid() == expected != 0" in start
-    assert "freeze --full --workers 1" in dockerfile
+    assert "build --catalog-only --full --workers 1" in dockerfile
     # Frozen kit files are created owner-only during the root build.
-    after_freeze = dockerfile.split("freeze --full --workers 1", 1)[1].split("USER ", 1)[0]
+    after_freeze = dockerfile.split("build --catalog-only --full --workers 1", 1)[1].split(
+        "USER ", 1
+    )[0]
     assert 'chgrp -R "$FURA_RUNTIME_GID" /app/app/frozen/brand-kit' in after_freeze
     assert "chmod -R g+rX /app/app/frozen/brand-kit" in after_freeze
     assert "ARG FURA_BUILD_GIT_SHA=$RAILWAY_GIT_COMMIT_SHA" in dockerfile

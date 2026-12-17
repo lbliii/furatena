@@ -421,7 +421,7 @@ def _check_isolated_install(
             env=child_env,
         )
         _run(
-            [fura, "--app-root", str(app_root), "freeze", "--json"],
+            [fura, "--app-root", str(app_root), "build", "--catalog-only", "--json"],
             cwd=workspace,
             env=child_env,
         )
@@ -430,7 +430,7 @@ def _check_isolated_install(
                 fura,
                 "--app-root",
                 str(app_root),
-                "export",
+                "build",
                 "--base-path",
                 "/handbook"
                 if child_env.get("FURA_HTMX_PREVIEW", "").strip() not in {"", "2.0.10"}

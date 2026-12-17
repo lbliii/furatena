@@ -499,15 +499,15 @@ Freeze and publish one public federation shard
 | `--mount` | yes | — | — | `str` | Public mount id |
 | `--edition` | yes | — | — | `str` | Frozen release edition id |
 | `--public-base-url` | yes | — | — | `str` | Public HTTPS prefix immediately above the sha256 object-set directory |
-| `--repository-url` | no | — | — | `str` | Optional assertion against the repository URL recorded by the freeze |
+| `--repository-url` | no | — | — | `str` | Optional assertion against the repository URL recorded by the catalog build |
 | `--verification` | yes | — | — | `str` | JSON containing signature and attestation references for the shard fingerprint |
 | `--s3-endpoint` | yes | — | — | `str` | S3-compatible HTTPS endpoint |
 | `--s3-bucket` | yes | — | — | `str` | S3 bucket |
 | `--s3-prefix` | no | `shards` | — | `str` | Object key prefix |
 | `--s3-region` | no | `AWS_REGION or us-east-1` | — | `str` | SigV4 region |
 | `--frozen-dir` | no | — | — | `str` | Freeze output directory |
-| `--full` | no | false | — | `bool` | Force a full freeze |
-| `--workers` | no | — | — | `int` | Parallel freeze workers |
+| `--full` | no | false | — | `bool` | Force a full catalog rebuild |
+| `--workers` | no | — | — | `int` | Parallel catalog build workers |
 | `--lifecycle-status` | no | `legacy` | `legacy`, `deprecated`, `preview`, `eol` | `str` | Immutable release lifecycle status |
 | `--release-date` | no | — | — | `str` | ISO release date |
 | `--end-of-life` | no | — | — | `str` | ISO end-of-life date |

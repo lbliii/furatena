@@ -230,7 +230,7 @@
     },
     {
       "paths": [
-        "src/furatena/cli/commands/export.py", "src/furatena/cli/commands/freeze.py"
+        "src/furatena/cli/commands/build.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "export"]
     },

@@ -45,8 +45,7 @@ def iter_files(base: Path):
             "Makefile",
             "LICENSE",
             "run",
-            "freeze",
-            "export",
+            "build",
             "preview",
         }:
             yield path

@@ -224,8 +224,8 @@
 
     const fields = command.options.map(optionRow);
     const byKey = new Map(fields.map(item => [item.key, item.field]));
-    // The serving mode is optional. --frozen is the legacy spelling of --preview.
-    const modes = new Set(['--author', '--preview', '--hybrid', '--frozen']);
+    // Without --preview, serve runs in author mode.
+    const modes = new Set(['--preview']);
     const modeFields = command.name === 'fura serve' ? fields.filter(item => modes.has(item.key)) : [];
     const defaultMode = element('input');
     if (modeFields.length) {

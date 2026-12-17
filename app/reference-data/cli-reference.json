@@ -2134,7 +2134,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Optional assertion against the repository URL recorded by the freeze",
+          "help": "Optional assertion against the repository URL recorded by the catalog build",
           "label": "--repository-url",
           "nargs": null,
           "required": false,
@@ -2198,7 +2198,7 @@
         {
           "choices": [],
           "default": false,
-          "help": "Force a full freeze",
+          "help": "Force a full catalog rebuild",
           "label": "--full",
           "nargs": 0,
           "required": false,
@@ -2207,7 +2207,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Parallel freeze workers",
+          "help": "Parallel catalog build workers",
           "label": "--workers",
           "nargs": null,
           "required": false,
