@@ -43,7 +43,7 @@ fura init manual --name "Release guide"
 cd manual
 printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
 fura check --content-only
-fura export --fresh --base-path "" --base-url https://example.org
+fura build --full --base-path "" --base-url https://example.org
 grep -l 'Run the example in a clean environment' public/docs/get-started/index.html public/docs/get-started.md public/search.json public/catalog.json
 ```
 
@@ -97,11 +97,10 @@ Use the checkout's lockfile for development. The PyPI release has its own depend
 ## Commands
 
 ```bash
-uv run fura serve              # hybrid when app/frozen/ exists
 uv run fura init ./docs-site   # scaffold a standalone docs app
-uv run fura serve --author     # force live index
-uv run fura freeze             # catalog IR + HTML + assets → app/frozen/
-uv run fura export             # static HTML → app/public/
+uv run fura serve              # live site from source; edits reload in place
+uv run fura build              # deployable site → app/public/
+uv run fura serve --preview    # serve what fura build wrote, prod-like
 uv run fura pmd ./guide-pmd --page /docs/get-started/  # experimental
 uv run fura check              # Chirp contracts + corpus lint
 uv run fura query --directive tabs

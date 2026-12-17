@@ -256,7 +256,6 @@ def _build_shard(
     with inert_code_blocks.set(True):
         shard = registry._build_live_shard(
             edition_mount,
-            cached_autodoc=None,
             edition=snapshot.id,
         )
     view = _EditionCatalogView(registry, shard, snapshot.id)

@@ -120,25 +120,3 @@ def read_renderer_fingerprint(frozen_dir: Path) -> str | None:
             if isinstance(stored, str) and stored.strip():
                 return stored.strip()
     return None
-
-
-def renderer_is_stale(
-    docs_root: Path,
-    frozen_dir: Path,
-    *,
-    theme_id: str = "chirp",
-    skin_pack_root: Path | None = None,
-    platform_root: Path | None = None,
-    presentation_digest: str | None = None,
-) -> bool:
-    """True when live renderer differs from the frozen export."""
-    stored = read_renderer_fingerprint(frozen_dir)
-    if stored is None:
-        return True
-    return stored != renderer_fingerprint(
-        docs_root,
-        theme_id=theme_id,
-        skin_pack_root=skin_pack_root,
-        platform_root=platform_root,
-        presentation_digest=presentation_digest,
-    )

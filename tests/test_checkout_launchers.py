@@ -63,7 +63,7 @@ def _run_wrapper(
 
 
 def test_app_run_forwards_flags_defaults_environment_and_exit_status(tmp_path: Path) -> None:
-    flags = ("--author", "--preview", "--port", "8123", "--json")
+    flags = ("--no-autodoc", "--preview", "--port", "8123", "--json")
 
     completed, arguments, contract_checks = _run_wrapper(tmp_path, *flags, exit_code=23)
 

@@ -45,8 +45,7 @@ The default instance dogfoods this documentation corpus under `content/furatena/
 ```bash
 uv run fura check              # broken links + content lint + theme lint
 uv run fura check --content-only
-uv run fura freeze             # write catalog IR + HTML → app/frozen/
-uv run fura export             # static HTML → app/public/
+uv run fura build              # deployable static site → app/public/
 ```
 
 ## Serve modes
@@ -54,8 +53,7 @@ uv run fura export             # static HTML → app/public/
 | Mode | Command | Use when |
 |------|---------|----------|
 | Author (default) | `uv run fura serve` | Editing content — live index + reload |
-| Author forced | `uv run fura serve --author` | Ignore frozen cache |
-| Preview | `uv run fura serve --preview` | Prod-like — frozen only |
+| Preview | `uv run fura serve --preview` | Prod-like — serves what `fura build` wrote |
 
 ## Next
 

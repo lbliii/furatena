@@ -145,7 +145,7 @@ from furatena.catalog.shard_discovery import (
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.toc import build_toc_tree, collection_toc_items, node_toc_items
 from furatena.catalog.validation import ValidationSnapshotService
-from furatena.catalog.vendor_paths import HTMX2_VERSION, HTMX4_STABLE_VERSION, resolve_htmx_preview
+from furatena.catalog.vendor_paths import HTMX_FILES, HTMX_VERSION
 from furatena.catalog.versions import channel_context
 from furatena.catalog.views import ViewRegistry
 from furatena.catalog.workers import resolve_workers
@@ -215,76 +215,44 @@ _AUTHOR_SSE_EVENT = "author-invalidate"
 _DEPLOYMENT_ENVS = frozenset({"staging", "production"})
 
 
-def _htmx_assets_markup(preview_version: str | None) -> Markup:
-    if preview_version is None:
-        return Markup(
-            f'<script src="/docs-vendor/htmx.min.js?v={HTMX2_VERSION}" data-chirp="htmx" '
-            f'data-chirp-htmx-version="{HTMX2_VERSION}"></script>\n'
-            '<script src="/docs-vendor/htmx-ext-sse.js?v=2.2.4"></script>\n'
-            '<script src="/docs-vendor/htmx-ext-preload.js?v=2.1.2"></script>'
-        )
-    version = html.escape(preview_version, quote=True)
+def _htmx_assets_markup() -> Markup:
+    """Head markup for the self-hosted htmx runtime: config, core, SSE, preload."""
+    version = HTMX_VERSION
     policy = html.escape(
         json.dumps(
-            {
-                "noSwap": [204, 304, "5xx"],
-                "defaultTimeout": 60_000,
-                "compat": {
-                    "swapErrorResponseCodes": True,
-                    "suppressInheritanceLogs": True,
-                },
-            },
+            {"noSwap": [204, 304, "5xx"], "defaultTimeout": 60_000},
             separators=(",", ":"),
         ),
         quote=True,
     )
+    core, sse, preload = HTMX_FILES
     return Markup(
         f'<meta name="htmx-config" content="{policy}" data-chirp="htmx-config" '
-        f'data-chirp-htmx-tier="4-preview" data-chirp-htmx-version="{version}">\n'
-        f'<script src="/docs-vendor/htmx-{version}.min.js" data-chirp="htmx" '
-        f'data-chirp-htmx-role="core" data-chirp-htmx-tier="4-preview" '
-        f'data-chirp-htmx-version="{version}" data-fura-htmx-preview="{version}"></script>\n'
-        f'<script src="/docs-vendor/htmx-2-compat-{version}.min.js" '
-        f'data-chirp="htmx-extension" data-chirp-htmx-extension="compat" '
-        f'data-chirp-htmx-tier="4-preview" data-chirp-htmx-version="{version}"></script>\n'
-        f'<script src="/docs-vendor/hx-sse-{version}.min.js" '
+        f'data-chirp-htmx-version="{version}">\n'
+        f'<script src="/docs-vendor/{core}" data-chirp="htmx" '
+        f'data-chirp-htmx-role="core" data-chirp-htmx-version="{version}"></script>\n'
+        "<script>"
+        'window.addEventListener("error",function(e){'
+        'var t=e.target;if(t&&t.tagName==="SCRIPT"&&'
+        't.getAttribute("data-chirp-htmx-extension")==="sse")'
+        "window.__furaSseExtensionFailed=true},true)"
+        "</script>\n"
+        f'<script src="/docs-vendor/{sse}" '
         f'data-chirp="htmx-extension" data-chirp-htmx-extension="sse" '
-        f'data-chirp-htmx-tier="4-preview" data-chirp-htmx-version="{version}"></script>\n'
-        f'<script src="/docs-vendor/hx-preload-{version}.min.js" '
+        f'data-chirp-htmx-version="{version}"></script>\n'
+        f'<script src="/docs-vendor/{preload}" '
         f'data-chirp="htmx-extension" data-chirp-htmx-extension="preload" '
-        f'data-chirp-htmx-tier="4-preview" data-chirp-htmx-version="{version}"></script>'
+        f'data-chirp-htmx-version="{version}"></script>'
     )
 
 
-def _author_sse_markup(
-    node: Any,
-    preview_version: str | None,
-    include_reload_trigger: bool = True,
-    revision: str = "",
-) -> Markup:
+def _author_sse_markup(node: Any, revision: str = "") -> Markup:
     slug = html.escape(str(node.slug), quote=True)
-    if preview_version is not None:
-        return Markup(
-            '<div id="fura-author-sse" hidden '
-            f'data-fura-revision="{revision}" hx-sse:connect="/docs/_author/events?slug={slug}" '
-            'data-fura-sse-extension-active="1" '
-            'hx-target="this"></div>'
-        )
-    url = html.escape(str(node.url), quote=True)
-    reload_trigger = ""
-    if include_reload_trigger:
-        reload_trigger = (
-            f'<button type="button" hidden hx-get="{url}" '
-            'hx-trigger="sse:author-invalidate" hx-target="#page-root" '
-            'hx-select="#page-root" hx-swap="outerHTML" '
-            'hx-headers=\'{"HX-Docs-Author-Reload":"1"}\'></button>'
-        )
     return Markup(
-        '<div id="fura-author-sse" hidden hx-ext="sse" '
-        f'data-fura-revision="{revision}" sse-connect="/docs/_author/events?slug={slug}" '
-        'hx-disinherit="hx-target hx-swap" hx-target="this">'
-        '<div hidden sse-swap="author-invalidate" hx-target="this" hx-swap="none"></div>'
-        f"{reload_trigger}</div>"
+        '<div id="fura-author-sse" hidden '
+        f'data-fura-revision="{revision}" hx-sse:connect="/docs/_author/events?slug={slug}" '
+        'data-fura-sse-extension-active="1" '
+        'hx-target="this"></div>'
     )
 
 
@@ -386,7 +354,6 @@ class DocsApp:
             ):
                 if path is not None:
                     self.roots.require_site_path(path, label=label)
-        self.htmx_preview_version = resolve_htmx_preview()
         self.locale_service = LocaleResolutionService(config.i18n)
         self.repo_root = repo_root
         self.serve = serve or ServeConfig(ServeMode.AUTHOR, None, False, True)
@@ -519,7 +486,7 @@ class DocsApp:
     def _build_asset_release(self) -> AssetRelease:
         return AssetRelease(
             self.theme,
-            self.htmx_preview_version or HTMX2_VERSION,
+            HTMX_VERSION,
             self.config.framework_templates_dir,
             watch=self.serve.auto_reload,
         )
@@ -573,7 +540,7 @@ class DocsApp:
             safe_target=enhanced,
             sse_lifecycle=enhanced,
             csp_nonce_enabled=True,
-            htmx_version=self.htmx_preview_version or "2.0.10",
+            htmx_version=HTMX_VERSION,
             reload_dirs=browser_reload_dirs(self.theme),
             # Markdown changes are delivered by the catalog's per-page stream.
             # A second browser reload loses focus and in-progress author drafts.
@@ -649,16 +616,10 @@ class DocsApp:
         # Reader features belong to the layout, independent of brand and skin.
         reader = "docs" if presentation.layout.id == "docs" else ""
         app.template_global("fura_reader")(lambda: reader)
-        app.template_global("fura_htmx4_preview")(lambda: self.htmx_preview_version is not None)
-        app.template_global("fura_htmx_version")(lambda: self.htmx_preview_version or HTMX2_VERSION)
-        app.template_global("fura_htmx_assets")(
-            lambda: _htmx_assets_markup(self.htmx_preview_version)
-        )
+        app.template_global("fura_htmx_assets")(_htmx_assets_markup)
         app.template_global("fura_author_sse_markup")(
-            lambda node, include_reload_trigger=True: _author_sse_markup(
+            lambda node: _author_sse_markup(
                 node,
-                self.htmx_preview_version,
-                include_reload_trigger,
                 self.catalog._author_update(node.slug)[0],
             )
         )
@@ -724,10 +685,10 @@ class DocsApp:
     ) -> dict[str, object]:
         if href is None or disabled or not boost or external:
             return {}
-        return shell_link_attrs(href, htmx4=self.htmx_preview_version is not None)
+        return shell_link_attrs(href)
 
     def _route_link_attrs(self, href: str) -> dict[str, object]:
-        return shell_link_attrs(href, htmx4=self.htmx_preview_version is not None)
+        return shell_link_attrs(href)
 
     def _ensure_catalog(self) -> None:
         self.catalog.refresh_if_stale()
@@ -2052,10 +2013,7 @@ class DocsApp:
             return self._render_author_reload(view_name, request, **context)
 
         # hx-select needs the full document, including its title and shell regions.
-        if (
-            self.htmx_preview_version == HTMX4_STABLE_VERSION
-            and request.htmx_request_type == "full"
-        ):
+        if request.htmx_request_type == "full":
             return Template(view_name, **context), 200, {"Vary": "HX-Request, HX-Request-Type"}
 
         main = Page.mounted(view_name, **context)

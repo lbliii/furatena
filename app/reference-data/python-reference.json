@@ -892,13 +892,12 @@
             "fonts_prefix": "str | None",
             "out_dir": "Path",
             "return": "Path",
-            "theme_href": "str",
-            "vendor_prefix": "str | None"
+            "theme_href": "str"
           },
           "description": "Write ``assets/manifest.json`` for preview/deploy serves.",
           "kind": "function",
           "qualified_name": "furatena.catalog.assets.write_assets_manifest",
-          "signature": "def write_assets_manifest(out_dir: Path, *, theme_href: str, fonts_prefix: str | None = None, branding_prefix: str | None = None, vendor_prefix: str | None = None) -> Path",
+          "signature": "def write_assets_manifest(out_dir: Path, *, theme_href: str, fonts_prefix: str | None = None, branding_prefix: str | None = None) -> Path",
           "url": "/api/furatena/catalog/assets/#furatenacatalogassetswrite_assets_manifest"
         },
         {
@@ -3004,19 +3003,6 @@
           "qualified_name": "furatena.catalog.autodoc_cache.autodoc_fingerprint",
           "signature": "def autodoc_fingerprint(config_path: Path, *, repo_root: Path) -> str",
           "url": "/api/furatena/catalog/autodoc_cache/#furatenacatalogautodoc_cacheautodoc_fingerprint"
-        },
-        {
-          "annotations": {
-            "config_path": "Path | None",
-            "frozen_dir": "Path",
-            "repo_root": "Path",
-            "return": "bool"
-          },
-          "description": "Check a local freeze, including autodoc being added or removed.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.autodoc_cache.autodoc_needs_refresh",
-          "signature": "def autodoc_needs_refresh(frozen_dir: Path, *, config_path: Path | None, repo_root: Path) -> bool",
-          "url": "/api/furatena/catalog/autodoc_cache/#furatenacatalogautodoc_cacheautodoc_needs_refresh"
         },
         {
           "annotations": {
@@ -6741,7 +6727,6 @@
         {
           "annotations": {
             "content": "str",
-            "frozen_baseline": "bool",
             "python": "str",
             "theme": "str"
           },
@@ -6752,12 +6737,12 @@
         },
         {
           "annotations": {
-            "return": "dict[str, str | bool]"
+            "return": "dict[str, str]"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.dev_banner.ServeReloadBehavior.to_dict",
-          "signature": "def to_dict(self) -> dict[str, str | bool]",
+          "signature": "def to_dict(self) -> dict[str, str]",
           "url": "/api/furatena/catalog/dev_banner/#furatenacatalogdev_bannerservereloadbehaviorto_dict"
         },
         {
@@ -6771,8 +6756,7 @@
             "mount_count": "int",
             "page_count": "int",
             "phase": "ServeStartupPhase",
-            "reload": "ServeReloadBehavior",
-            "stale_freeze": "bool"
+            "reload": "ServeReloadBehavior"
           },
           "description": "Immutable result of configuration and the fail-fast contract preflight.",
           "kind": "class",
@@ -13167,13 +13151,12 @@
         },
         {
           "annotations": {
-            "htmx4": "bool",
             "return": "dict[str, object]"
           },
           "description": "Default htmx attrs for in-app doc navigation and hover preloading.",
           "kind": "function",
           "qualified_name": "furatena.catalog.links.shell_boost_attrs",
-          "signature": "def shell_boost_attrs(*, htmx4: bool = False) -> dict[str, object]",
+          "signature": "def shell_boost_attrs() -> dict[str, object]",
           "url": "/api/furatena/catalog/links/#furatenacataloglinksshell_boost_attrs"
         },
         {
@@ -13189,13 +13172,12 @@
         {
           "annotations": {
             "href": "str",
-            "htmx4": "bool",
             "return": "dict[str, object]"
           },
           "description": "Route-aware shell attrs for templates and ``boost_doc_links``.",
           "kind": "function",
           "qualified_name": "furatena.catalog.links.shell_link_attrs",
-          "signature": "def shell_link_attrs(href: str, *, htmx4: bool = False) -> dict[str, object]",
+          "signature": "def shell_link_attrs(href: str) -> dict[str, object]",
           "url": "/api/furatena/catalog/links/#furatenacataloglinksshell_link_attrs"
         },
         {
@@ -13233,19 +13215,6 @@
           "qualified_name": "furatena.catalog.loader.DocCatalog.attach_watcher",
           "signature": "def attach_watcher(self, watcher) -> None",
           "url": "/api/furatena/catalog/loader/#furatenacatalogloaderdoccatalogattach_watcher"
-        },
-        {
-          "annotations": {
-            "autodoc_config": "Path | None",
-            "cached_autodoc_nodes": "list[DocNode] | None",
-            "repo_root": "Path | None",
-            "return": "None"
-          },
-          "description": "Hybrid mode: frozen baseline with live markdown overlay.",
-          "kind": "method",
-          "qualified_name": "furatena.catalog.loader.DocCatalog.enable_author_overlay",
-          "signature": "def enable_author_overlay(self, *, autodoc_config: Path | None = None, repo_root: Path | None = None, cached_autodoc_nodes: list[DocNode] | None = None) -> None",
-          "url": "/api/furatena/catalog/loader/#furatenacatalogloaderdoccatalogenable_author_overlay"
         },
         {
           "annotations": {
@@ -24784,7 +24753,7 @@
             "paths": "Iterable[Path]",
             "return": "bool"
           },
-          "description": "Publish one generation for an author edit or a batch of filesystem events.",
+          "description": "Publish one generation for an author edit or a batch of filesystem events.\n\nA mount whose rebuild fails keeps serving its last good generation and\nreports the failure through ``source_health``; the next edit retries it.",
           "kind": "method",
           "qualified_name": "furatena.catalog.registry.CatalogRegistry.apply_source_changes",
           "signature": "def apply_source_changes(self, paths: Iterable[Path]) -> bool",
@@ -25985,22 +25954,6 @@
           "qualified_name": "furatena.catalog.renderer_fingerprint.read_renderer_fingerprint",
           "signature": "def read_renderer_fingerprint(frozen_dir: Path) -> str | None",
           "url": "/api/furatena/catalog/renderer_fingerprint/#furatenacatalogrenderer_fingerprintread_renderer_fingerprint"
-        },
-        {
-          "annotations": {
-            "docs_root": "Path",
-            "frozen_dir": "Path",
-            "platform_root": "Path | None",
-            "presentation_digest": "str | None",
-            "return": "bool",
-            "skin_pack_root": "Path | None",
-            "theme_id": "str"
-          },
-          "description": "True when live renderer differs from the frozen export.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.renderer_fingerprint.renderer_is_stale",
-          "signature": "def renderer_is_stale(docs_root: Path, frozen_dir: Path, *, theme_id: str = 'chirp', skin_pack_root: Path | None = None, platform_root: Path | None = None, presentation_digest: str | None = None) -> bool",
-          "url": "/api/furatena/catalog/renderer_fingerprint/#furatenacatalogrenderer_fingerprintrenderer_is_stale"
         }
       ],
       "url": "/api/furatena/catalog/renderer_fingerprint/"
@@ -27012,7 +26965,7 @@
       "url": "/api/furatena/catalog/route_registrars/"
     },
     {
-      "description": "Serve-mode resolution — author, hybrid, preview.",
+      "description": "Serve modes: author serves live source, preview serves the built catalog.",
       "name": "furatena.catalog.runtime",
       "source_path": "src/furatena/catalog/runtime.py",
       "symbols": [
@@ -27031,12 +26984,6 @@
         {
           "description": "",
           "kind": "attribute",
-          "qualified_name": "furatena.catalog.runtime.ServeMode.HYBRID",
-          "url": "/api/furatena/catalog/runtime/#furatenacatalogruntimeservemodehybrid"
-        },
-        {
-          "description": "",
-          "kind": "attribute",
           "qualified_name": "furatena.catalog.runtime.ServeMode.PREVIEW",
           "url": "/api/furatena/catalog/runtime/#furatenacatalogruntimeservemodepreview"
         },
@@ -27046,8 +26993,7 @@
             "frozen_dir": "Path | None",
             "lazy_html": "bool",
             "mode": "ServeMode",
-            "skip_contract_checks": "bool",
-            "warn_stale_freeze": "bool"
+            "skip_contract_checks": "bool"
           },
           "description": "",
           "kind": "class",
@@ -27056,31 +27002,14 @@
         },
         {
           "annotations": {
-            "config_path": "Path | None",
-            "docs_root": "Path",
             "frozen_dir": "Path",
-            "return": "bool",
-            "theme_id": "str"
-          },
-          "description": "True when live renderer differs from the frozen export.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.runtime.renderer_is_stale",
-          "signature": "def renderer_is_stale(docs_root: Path, frozen_dir: Path, *, theme_id: str = 'chirp', config_path: Path | None = None) -> bool",
-          "url": "/api/furatena/catalog/runtime/#furatenacatalogruntimerenderer_is_stale"
-        },
-        {
-          "annotations": {
-            "content_roots": "tuple[Path, ...]",
-            "docs_root": "Path",
-            "env_frozen": "bool",
-            "frozen_dir": "Path | None",
-            "mode": "ServeMode | None",
+            "mode": "ServeMode",
             "return": "ServeConfig"
           },
-          "description": "Pick author / hybrid / preview from flags and filesystem state.",
+          "description": "Author always indexes live source; only preview reads what `fura build` wrote.\n\nThe mode is an explicit choice. It never depends on what happens to be on disk.",
           "kind": "function",
           "qualified_name": "furatena.catalog.runtime.resolve_serve_config",
-          "signature": "def resolve_serve_config(*, docs_root: Path, content_roots: tuple[Path, ...], mode: ServeMode | None = None, frozen_dir: Path | None = None, env_frozen: bool = False) -> ServeConfig",
+          "signature": "def resolve_serve_config(mode: ServeMode, *, frozen_dir: Path) -> ServeConfig",
           "url": "/api/furatena/catalog/runtime/#furatenacatalogruntimeresolve_serve_config"
         }
       ],
@@ -31149,7 +31078,7 @@
       "url": "/api/furatena/catalog/validation/"
     },
     {
-      "description": "Shipped vendor assets for the docs runtime (htmx, extensions).",
+      "description": "Shipped vendor assets for the docs runtime (htmx 4.0.2 and mermaid).",
       "name": "furatena.catalog.vendor_paths",
       "source_path": "src/furatena/catalog/vendor_paths.py",
       "symbols": [
@@ -31162,27 +31091,6 @@
           "qualified_name": "furatena.catalog.vendor_paths.vendor_dir",
           "signature": "def vendor_dir() -> str",
           "url": "/api/furatena/catalog/vendor_paths/#furatenacatalogvendor_pathsvendor_dir"
-        },
-        {
-          "annotations": {
-            "return": "str | None"
-          },
-          "description": "Return the htmx 4 bundle pin, or None for the 2.0.10 rollback.\n\nAn empty ``FURA_HTMX_PREVIEW`` selects self-hosted htmx 4.0.2, including\n``hx-preload``. Set the variable to ``2.0.10`` to serve the legacy core,\nSSE, and preload extensions for this release. ``4.0.0-beta5`` remains\navailable for the historical evaluation.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.vendor_paths.resolve_htmx_preview",
-          "signature": "def resolve_htmx_preview() -> str | None",
-          "url": "/api/furatena/catalog/vendor_paths/#furatenacatalogvendor_pathsresolve_htmx_preview"
-        },
-        {
-          "annotations": {
-            "pin": "str | None",
-            "return": "tuple[str, ...]"
-          },
-          "description": "Filenames for the selected runtime. None means the 2.0.10 rollback.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.vendor_paths.selected_htmx_files",
-          "signature": "def selected_htmx_files(pin: str | None = None) -> tuple[str, ...]",
-          "url": "/api/furatena/catalog/vendor_paths/#furatenacatalogvendor_pathsselected_htmx_files"
         }
       ],
       "url": "/api/furatena/catalog/vendor_paths/"
@@ -31903,6 +31811,25 @@
       "url": "/api/furatena/cli/commands/author/"
     },
     {
+      "description": "build command: one step from source to a deployable site.\n\n`fura build` brings the catalog artifact up to date (incrementally, unless\n``--full``) and renders the static site from it. The catalog is an internal\nartifact that ``fura serve --preview`` and hosted images read; it is never a\nseparate user step.",
+      "name": "furatena.cli.commands.build",
+      "source_path": "src/furatena/cli/commands/build.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "None",
+            "sub": "Any"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.commands.build.configure",
+          "signature": "def configure(sub: Any) -> None",
+          "url": "/api/furatena/cli/commands/build/#furatenaclicommandsbuildconfigure"
+        }
+      ],
+      "url": "/api/furatena/cli/commands/build/"
+    },
+    {
       "description": "check command parser and execution.",
       "name": "furatena.cli.commands.check",
       "source_path": "src/furatena/cli/commands/check.py",
@@ -32015,44 +31942,6 @@
         }
       ],
       "url": "/api/furatena/cli/commands/evals/"
-    },
-    {
-      "description": "export command parser and execution.",
-      "name": "furatena.cli.commands.export",
-      "source_path": "src/furatena/cli/commands/export.py",
-      "symbols": [
-        {
-          "annotations": {
-            "return": "None",
-            "sub": "Any"
-          },
-          "description": "",
-          "kind": "function",
-          "qualified_name": "furatena.cli.commands.export.configure",
-          "signature": "def configure(sub: Any) -> None",
-          "url": "/api/furatena/cli/commands/export/#furatenaclicommandsexportconfigure"
-        }
-      ],
-      "url": "/api/furatena/cli/commands/export/"
-    },
-    {
-      "description": "freeze command parser and execution.",
-      "name": "furatena.cli.commands.freeze",
-      "source_path": "src/furatena/cli/commands/freeze.py",
-      "symbols": [
-        {
-          "annotations": {
-            "return": "None",
-            "sub": "Any"
-          },
-          "description": "",
-          "kind": "function",
-          "qualified_name": "furatena.cli.commands.freeze.configure",
-          "signature": "def configure(sub: Any) -> None",
-          "url": "/api/furatena/cli/commands/freeze/#furatenaclicommandsfreezeconfigure"
-        }
-      ],
-      "url": "/api/furatena/cli/commands/freeze/"
     },
     {
       "description": "impact command parser and execution.",

@@ -96,8 +96,7 @@ Happy path:
 
 ```bash
 export FURA_BASE_URL=https://example.com/docs
-uv run fura freeze
-uv run fura export
+uv run fura build
 ```
 
 Tradeoff: static output has the lowest operational burden, but no live authoring
@@ -111,7 +110,7 @@ the server, find your changed page and try search.
 
 ```bash
 export PYTHON_GIL=0
-uv run fura freeze --full
+uv run fura build --full
 uv run fura serve --preview
 ```
 
@@ -133,7 +132,7 @@ HTTPS proxy. Keep the author server on a trusted network.
 ```bash
 export PYTHON_GIL=0
 export FURA_BASE_URL=https://docs.example.com
-uv run fura freeze --full
+uv run fura build --full
 uv run fura serve --preview
 ```
 
@@ -156,7 +155,7 @@ Happy path:
 
 ```bash
 uv run fura check --agent --json
-uv run fura mcp --author --include-private
+uv run fura mcp --include-private
 ```
 
 Tradeoff: this profile supports private content, governance, and multi-team scale,

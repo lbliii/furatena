@@ -250,7 +250,7 @@ cases assert their exact region and rebuild behavior.
 
 ## Frozen bulk artifacts
 
-Preview and hybrid servers return the frozen bytes for `/catalog.json`, the unfiltered
+Preview servers return the frozen bytes for `/catalog.json`, the unfiltered
 `/search.json`, `/semantic.json`, `/structure.json`, `/tools.json`,
 `/catalog/api-operations.json`, `/llms.txt`, and `/llms-full.txt`. Freeze writes the JSON
 sidecars compactly, and the runtime reads the files without rebuilding page records,

@@ -820,6 +820,142 @@
       "url": "/docs/reference/generated-cli-config/#fura-author-validate"
     },
     {
+      "command": "fura build",
+      "description": "Build the deployable site (catalog + static HTML)",
+      "options": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "Site output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public)",
+          "label": "output",
+          "nargs": "?",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Rebuild everything instead of reusing unchanged pages",
+          "label": "--full",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Write only the catalog that `fura serve --preview` reads (hosted images)",
+          "label": "--catalog-only",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Render this existing catalog as-is instead of rebuilding one (default FURA_FROZEN_DIR)",
+          "label": "--frozen",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [
+            "public",
+            "reader"
+          ],
+          "default": "public",
+          "help": "Build public HTML or a protected reader snapshot requiring authenticated hosting",
+          "label": "--audience",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": [],
+          "help": "Reader membership to include in this exact edition (repeatable)",
+          "label": "--team",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Public path prefix (defaults to the base URL path)",
+          "label": "--base-path",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Public site URL or origin (defaults to FURA_BASE_URL or local preview)",
+          "label": "--base-url",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Publish rss.xml for dated public release notes",
+          "label": "--release-feed",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "",
+          "label": "--no-index-txt",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Rewrite only changed site files",
+          "label": "--incremental",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Parallel workers",
+          "label": "--workers",
+          "nargs": null,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Build even when lifecycle safety checks find draft/private leaks",
+          "label": "--allow-lifecycle-errors",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Emit the standard command result JSON",
+          "label": "--json",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "url": "/docs/reference/generated-cli-config/#fura-build"
+    },
+    {
       "command": "fura check",
       "description": "Run Chirp contract + content checks",
       "options": [
@@ -1207,167 +1343,6 @@
       "url": "/docs/reference/generated-cli-config/#fura-evals"
     },
     {
-      "command": "fura export",
-      "description": "Link frozen catalog into static HTML",
-      "options": [
-        {
-          "choices": [
-            "public",
-            "reader"
-          ],
-          "default": "public",
-          "help": "Build public HTML or a protected reader snapshot requiring authenticated hosting",
-          "label": "--audience",
-          "nargs": null,
-          "required": false,
-          "type": "str"
-        },
-        {
-          "choices": [],
-          "default": [],
-          "help": "Reader membership to include in this exact edition (repeatable)",
-          "label": "--team",
-          "nargs": null,
-          "required": false,
-          "type": "str"
-        },
-        {
-          "choices": [],
-          "default": null,
-          "help": "Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public)",
-          "label": "output",
-          "nargs": "?",
-          "required": false,
-          "type": "str"
-        },
-        {
-          "choices": [],
-          "default": null,
-          "help": "Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen)",
-          "label": "--frozen",
-          "nargs": null,
-          "required": false,
-          "type": "str"
-        },
-        {
-          "choices": [],
-          "default": null,
-          "help": "Public path prefix (defaults to the base URL path)",
-          "label": "--base-path",
-          "nargs": null,
-          "required": false,
-          "type": "str"
-        },
-        {
-          "choices": [],
-          "default": null,
-          "help": "Public site URL or origin (defaults to FURA_BASE_URL or local preview)",
-          "label": "--base-url",
-          "nargs": null,
-          "required": false,
-          "type": "str"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Publish rss.xml for dated public release notes",
-          "label": "--release-feed",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "",
-          "label": "--no-index-txt",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "",
-          "label": "--incremental",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Run freeze before export",
-          "label": "--fresh",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Export even when lifecycle safety checks find draft/private leaks",
-          "label": "--allow-lifecycle-errors",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Emit the standard command result JSON",
-          "label": "--json",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        }
-      ],
-      "url": "/docs/reference/generated-cli-config/#fura-export"
-    },
-    {
-      "command": "fura freeze",
-      "description": "Export catalog JSON + HTML fragments",
-      "options": [
-        {
-          "choices": [],
-          "default": false,
-          "help": "Force full rebuild",
-          "label": "--full",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": null,
-          "help": "Parallel workers",
-          "label": "--workers",
-          "nargs": null,
-          "required": false,
-          "type": "int"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Emit the standard command result JSON",
-          "label": "--json",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": null,
-          "help": "Output directory (default FURA_OUTPUT_ROOT/frozen or APP_ROOT/frozen)",
-          "label": "output",
-          "nargs": "?",
-          "required": false,
-          "type": "str"
-        }
-      ],
-      "url": "/docs/reference/generated-cli-config/#fura-freeze"
-    },
-    {
       "command": "fura impact",
       "description": "Report stale content impact for agents and CI",
       "options": [
@@ -1508,26 +1483,8 @@
         {
           "choices": [],
           "default": false,
-          "help": "Serve live source catalog data",
-          "label": "--author",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Serve frozen catalog data",
+          "help": "Serve the catalog written by `fura build` instead of live source",
           "label": "--preview",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Serve frozen baseline with live overlay",
-          "label": "--hybrid",
           "nargs": 0,
           "required": false,
           "type": "bool"
@@ -2186,7 +2143,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Optional assertion against the repository URL recorded by the freeze",
+          "help": "Optional assertion against the repository URL recorded by the catalog build",
           "label": "--repository-url",
           "nargs": null,
           "required": false,
@@ -2250,7 +2207,7 @@
         {
           "choices": [],
           "default": false,
-          "help": "Force a full freeze",
+          "help": "Force a full catalog rebuild",
           "label": "--full",
           "nargs": 0,
           "required": false,
@@ -2259,7 +2216,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Parallel freeze workers",
+          "help": "Parallel catalog build workers",
           "label": "--workers",
           "nargs": null,
           "required": false,
@@ -2876,35 +2833,8 @@
         {
           "choices": [],
           "default": false,
-          "help": "Live index from source",
-          "label": "--author",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Frozen catalog only",
+          "help": "Serve the catalog written by `fura build` instead of live source",
           "label": "--preview",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Frozen baseline + live overlay",
-          "label": "--hybrid",
-          "nargs": 0,
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "choices": [],
-          "default": false,
-          "help": "Alias for --preview",
-          "label": "--frozen",
           "nargs": 0,
           "required": false,
           "type": "bool"

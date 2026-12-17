@@ -35,15 +35,15 @@ async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
             )
             cli = page.locator(".fura-cli")
             line = cli.locator("samp")
-            await expect(line).to_contain_text("fura export ./public --base-path")
+            await expect(line).to_contain_text("fura build ./public --full --base-path")
             await cli.get_by_role("button", name="Domain root").click()
-            await expect(line).to_have_text("fura export ./public --base-path / --fresh")
+            await expect(line).to_have_text("fura build ./public --full --base-path /")
             search = cli.get_by_role("searchbox")
             await search.fill("--base-path")
             await search.press("Enter")
             prefix = cli.get_by_label("--base-path", exact=True)
             await expect(prefix).to_be_focused()
-            await expect(page).to_have_url(url + "#fura-export-base-path")
+            await expect(page).to_have_url(url + "#fura-build-base-path")
             value = "/a friend's $(pwd); <tag>"
             await prefix.fill(value)
             await cli.get_by_label("--json", exact=True).check()
@@ -53,16 +53,16 @@ async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
             await cli.get_by_role("button", name="Copy command").click()
             assert shlex.split(await page.evaluate("window.copied")) == [
                 "fura",
-                "export",
+                "build",
                 "./public",
+                "--full",
                 "--base-path",
                 value,
-                "--fresh",
                 "--json",
             ]
             await cli.get_by_role("button", name="Incremental").click()
             await expect(line).to_contain_text("--incremental")
-            await expect(line).not_to_contain_text("--fresh")
+            await expect(line).not_to_contain_text("--full")
             await prefix.fill("custom")
             await cli.get_by_role("button", name="Reset example").click()
             await expect(line).not_to_contain_text("custom")
@@ -91,13 +91,11 @@ async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
             )
             await search.fill("fura serve")
             await search.press("Enter")
-            for name in ("--preview", "--hybrid", "--author", "--frozen"):
-                await cli.get_by_label(name, exact=True).check()
-                await expect(line).to_have_text("fura serve " + name)
-            await cli.get_by_role("button", name="Copy command").click()
-            assert await page.evaluate("window.copied") == "fura serve --frozen"
-            await cli.get_by_label("--json", exact=True).check()
             await cli.get_by_label("--preview", exact=True).check()
+            await expect(line).to_have_text("fura serve --preview")
+            await cli.get_by_role("button", name="Copy command").click()
+            assert await page.evaluate("window.copied") == "fura serve --preview"
+            await cli.get_by_label("--json", exact=True).check()
             await expect(line).to_have_text("fura serve --preview --json")
             await cli.get_by_role("button", name="Reset example").click()
             await expect(line).to_have_text("fura serve")

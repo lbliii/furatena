@@ -1,22 +1,5 @@
 <script nonce="{{ csp_nonce() }}">
 (function () {
-  // In htmx 2, hx-sync runs before the preload extension intercepts its XHR.
-  // Keep speculative traffic out of the main navigation replacement group.
-  document.addEventListener("htmx:confirm", function (event) {
-    var request = event.detail;
-    var headers = request.etc && request.etc.headers;
-    var link = request.elt;
-    if (!headers || headers["HX-Preloaded"] !== "true" ||
-        !link.matches("a[preload]") || link.getAttribute("hx-sync") !== "#main:replace") return;
-    event.preventDefault();
-    link.setAttribute("hx-sync", "this:drop");
-    try {
-      request.issueRequest(false);
-    } finally {
-      link.setAttribute("hx-sync", "#main:replace");
-    }
-  });
-
   function setupDocsMobileSidebar() {
     if (document.body.dataset.furaDocsSidebarOutsideBound) return;
     document.body.dataset.furaDocsSidebarOutsideBound = "1";
@@ -89,8 +72,7 @@
       var openMenu = document.querySelector('.chirp-theme-shell__mobile-toggle[aria-expanded="true"]');
       if (openMenu) openMenu.click();
     });
-    document.body.addEventListener("htmx:beforeSwap", closeSidebarBeforeSwap);
-    document.body.addEventListener(["htmx", "before", "swap"].join(":"), closeSidebarBeforeSwap);
+    document.body.addEventListener("htmx:before:swap", closeSidebarBeforeSwap);
   }
 
   function setupVersionSelector() {
@@ -157,7 +139,7 @@
     var form = document.getElementById("author-studio-review");
     if (!form) return;
     // Keep edits from racing a review response that replaces the workspace.
-    var disable = window.htmx && htmx.version && htmx.version.startsWith("4.") ? "hx-disable" : "hx-disabled-elt";
+    var disable = "hx-disable";
     form.setAttribute(disable, "#author-studio-source");
     syncStudioReview();
   }
@@ -318,7 +300,8 @@
       if (document.body.dataset.furaAuthorTruthBound) return;
       document.body.dataset.furaAuthorTruthBound = "1";
       function markAuthorRequestLoading(event) {
-        var trigger = event.detail && event.detail.elt;
+        var ctx = event.detail && event.detail.ctx;
+        var trigger = ctx && ctx.sourceElement;
         var step = trigger && trigger.closest && trigger.closest("[data-author-action]");
         var chrome = step && step.closest("#fura-author-chrome");
         if (!step || !chrome) return;
@@ -328,30 +311,22 @@
         var job = step.querySelector(".fura-author-truth__job");
         if (job) job.textContent = "loading";
       }
-      document.body.addEventListener("htmx:beforeRequest", markAuthorRequestLoading);
-      document.body.addEventListener(
-        ["htmx", "before", "request"].join(":"),
-        markAuthorRequestLoading,
-      );
+      document.body.addEventListener("htmx:before:request", markAuthorRequestLoading);
       function refreshAuthorChromeAfterSwap(event) {
-        var target = event.detail && event.detail.target;
+        var ctx = event.detail && event.detail.ctx;
+        var target = ctx && ctx.target;
         if (target && target.id === "fura-author-chrome") {
           setupAuthorViewToggle(null, { openFeedback: true });
         }
       }
-      document.body.addEventListener("htmx:afterSwap", refreshAuthorChromeAfterSwap);
-      document.body.addEventListener(
-        ["htmx", "after", "swap"].join(":"),
-        refreshAuthorChromeAfterSwap,
-      );
+      document.body.addEventListener("htmx:after:swap", refreshAuthorChromeAfterSwap);
       function handleAuthorResponseError(event) {
         var detail = event.detail || {};
         var ctx = detail.ctx || null;
-        var xhr = detail.xhr;
         var rawResponse = ctx && ctx.response && ctx.response.raw;
-        var target = detail.target || (ctx && ctx.target);
-        var status = xhr ? xhr.status : rawResponse && rawResponse.status;
-        var responseText = xhr ? xhr.responseText : ctx && ctx.text;
+        var target = ctx && ctx.target;
+        var status = rawResponse && rawResponse.status;
+        var responseText = ctx && ctx.text;
         if (!target || target.id !== "fura-author-chrome") return;
         if (status !== 409 && status !== 422) return;
         var template = document.createElement("template");
@@ -365,11 +340,7 @@
         setAuthorView("workflow", { openFeedback: true });
         window.requestAnimationFrame(focusAuthorFeedback);
       }
-      document.body.addEventListener("htmx:responseError", handleAuthorResponseError);
-      document.body.addEventListener(
-        ["htmx", "response", "error"].join(":"),
-        handleAuthorResponseError,
-      );
+      document.body.addEventListener("htmx:response:error", handleAuthorResponseError);
     }
 
     bindAuthorTruthSurface();
@@ -383,7 +354,7 @@
     function currentSlug() {
       var marker = authorMarker();
       var connect = marker && (
-        marker.getAttribute("hx-" + "sse:connect") || marker.getAttribute("sse-connect")
+        marker.getAttribute("hx-sse:connect")
       );
       if (connect) {
         try {
@@ -663,7 +634,7 @@
         marker &&
         window.htmx &&
         (
-          marker.dataset.furaSseExtensionActive === "1" ||
+          (marker.dataset.furaSseExtensionActive === "1" && !window.__furaSseExtensionFailed) ||
           Boolean(marker._htmx && marker._htmx.sse) ||
           (
             !markerUsesHtmx4Sse(marker) &&
@@ -677,12 +648,12 @@
     function markerDeclaresHtmxSse(marker) {
       if (!marker || !window.htmx) return false;
       var extensions = marker.getAttribute("hx-ext") || marker.getAttribute("data-hx-ext") || "";
-      return Boolean(marker.getAttribute("hx-" + "sse:connect")) ||
+      return Boolean(marker.getAttribute("hx-sse:connect")) ||
         extensions.split(/\s*,\s*|\s+/).indexOf("sse") >= 0;
     }
 
     function markerUsesHtmx4Sse(marker) {
-      return Boolean(marker && marker.getAttribute("hx-" + "sse:connect"));
+      return Boolean(marker && marker.getAttribute("hx-sse:connect"));
     }
 
     function clearSseOwnershipProbe() {
@@ -722,15 +693,9 @@
           if (document.body.contains(marker)) startPollingFallback();
         }, 500);
       };
-      if (markerUsesHtmx4Sse(marker)) {
-        marker.addEventListener("author-invalidate", handleMessage);
-        marker.addEventListener(["htmx", "after", "sse", "connection"].join(":"), handleOpen);
-        marker.addEventListener(["htmx", "sse", "error"].join(":"), handleError);
-      } else {
-        marker.addEventListener("htmx:" + "sseMessage", handleMessage);
-        marker.addEventListener("htmx:" + "sseOpen", handleOpen);
-        marker.addEventListener("htmx:" + "sseError", handleError);
-      }
+      marker.addEventListener("author-invalidate", handleMessage);
+      marker.addEventListener("htmx:sse:after:connection", handleOpen);
+      marker.addEventListener("htmx:sse:error", handleError);
     }
 
     function startSseReload(allowCompatibilityFallback) {
@@ -763,6 +728,8 @@
         return true;
       }
       closeCustomEventSource();
+      // The marker claims the SSE extension owns the stream; the native fallback means it does not.
+      if (marker) marker.removeAttribute("data-fura-sse-extension-active");
       try {
         var source = new EventSource("/docs/_author/events?slug=" + encodeURIComponent(slug));
         state.eventSource = source;
@@ -793,8 +760,7 @@
           }
         }
         if (marker) {
-          marker.addEventListener("htmx:beforeCleanupElement", cleanupSource, { once: true });
-          marker.addEventListener(["htmx", "before", "cleanup"].join(":"), cleanupSource, { once: true });
+          marker.addEventListener("htmx:before:cleanup", cleanupSource, { once: true });
         }
         window.addEventListener("pagehide", cleanupSource, { once: true });
         return true;
@@ -1023,9 +989,8 @@
     setupPageActionCopies();
   }
 
-  document.body.addEventListener("htmx:afterSettle", syncDocsChrome);
-  document.body.addEventListener(["htmx", "after", "settle"].join(":"), syncDocsChrome);
-  document.addEventListener("htmx:historyRestore", syncDocsChrome);
+  document.body.addEventListener("htmx:after:settle", syncDocsChrome);
+  document.addEventListener("htmx:before:history:restore", syncDocsChrome);
   syncDocsChrome();
 })();
 </script>

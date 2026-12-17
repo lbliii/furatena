@@ -11,8 +11,7 @@
   function refreshReader() {
     window.FuraDocs?.enhance?.refresh(document.getElementById("page-root") || document);
   }
-  document.body.addEventListener("htmx:afterSettle", refreshReader);
-  document.body.addEventListener(["htmx", "after", "settle"].join(":"), refreshReader);
+  document.body.addEventListener("htmx:after:settle", refreshReader);
 })();
 </script>
 {% include "runtime/search.html" %}

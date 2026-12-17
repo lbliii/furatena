@@ -38,7 +38,7 @@ When you run `./app/run` or `fura serve`, the app watches your work and refreshe
 - **HTML / Kida templates** — full browser refresh (template env is rebuilt on reload).
 - **Markdown** — handled by the docs author pipeline (htmx partial swaps on the open page, not a full reload). See [Quick start](../README.md#quick-start).
 
-Edit CSS or templates and save — you should see changes within a second or two without running `fura export`.
+Edit CSS or templates and save — you should see changes within a second or two without running `fura build`.
 
 ## Four tiers of customization
 
@@ -413,13 +413,11 @@ The collection view stitches member pages inline from the live catalog.
 ## Commands
 
 ```bash
-./app/run              # auto: hybrid when freeze is fresh, else author
-FURA_MODE=author ./app/run   # force live index
-FURA_MODE=preview ./app/run  # frozen only (prod-like)
-fura serve                       # same auto resolution as ./run
-fura serve --author              # live index
-fura serve --preview             # frozen only
-fura freeze                      # export catalog + HTML + assets + renderer.fingerprint
+./app/run                    # author mode: live index
+FURA_MODE=preview ./app/run  # built catalog only (prod-like)
+fura serve                   # live index
+fura serve --preview         # built catalog only
+fura build                   # static site + catalog + assets + renderer.fingerprint
 fura check                       # shell contract + theme HTML contract (CI)
 ```
 
@@ -427,11 +425,11 @@ fura check                       # shell contract + theme HTML contract (CI)
 
 | Mode | When | Startup | Edits |
 |------|------|---------|-------|
-| **Hybrid** | Default for `./run` when freeze is current | ~200ms | Watcher overlays dirty markdown |
-| **Author** | Stale/missing freeze, or `FURA_MODE=author` | ~2–4s | Full live index + watcher |
-| **Preview** | `FURA_MODE=preview` or `--preview` | ~100ms | None (prod-like; `debug=False`) |
+| **Author** | Default | ~4–6s on this site | Full live index + watcher |
+| **Preview** | `FURA_MODE=preview` or `--preview` | ~2–3s on this site | None (prod-like; `debug=False`) |
 
-Stale detection: content newer than freeze **or** `renderer.fingerprint` mismatch → author mode automatically.
+The mode never depends on what is on disk. Preview serves exactly what the last
+`fura build` wrote.
 
 Local `./run` sets `CHIRP_SKIP_CONTRACT_CHECKS=1` so first request is fast; contract checks run in CI via `fura check`.
 

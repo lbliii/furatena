@@ -34,14 +34,12 @@ class ServeReloadBehavior:
     content: str
     theme: str
     python: str
-    frozen_baseline: bool
 
-    def to_dict(self) -> dict[str, str | bool]:
+    def to_dict(self) -> dict[str, str]:
         return {
             "content": self.content,
             "theme": self.theme,
             "python": self.python,
-            "frozen_baseline": self.frozen_baseline,
         }
 
 
@@ -55,7 +53,6 @@ class ServeStartupResult:
     page_count: int
     mount_count: int
     frozen_dir: str | None
-    stale_freeze: bool
     reload: ServeReloadBehavior
     checks_skipped: bool
     check_elapsed_ms: float
@@ -87,7 +84,6 @@ class ServeStartupResult:
             "page_count": self.page_count,
             "mount_count": self.mount_count,
             "frozen_dir": self.frozen_dir,
-            "stale_freeze": self.stale_freeze,
             "reload": self.reload.to_dict(),
             "checks_skipped": self.checks_skipped,
             "check_elapsed_ms": round(self.check_elapsed_ms, 3),
@@ -115,7 +111,6 @@ def serve_reload_behavior(serve: ServeConfig) -> ServeReloadBehavior:
             content="frozen",
             theme="frozen",
             python="frozen",
-            frozen_baseline=serve.frozen_dir is not None,
         )
     python_reload = (
         "restart"
@@ -126,7 +121,6 @@ def serve_reload_behavior(serve: ServeConfig) -> ServeReloadBehavior:
         content="htmx",
         theme="browser",
         python=python_reload,
-        frozen_baseline=serve.mode == ServeMode.HYBRID,
     )
 
 
@@ -158,7 +152,6 @@ def compose_serve_preflight(
         page_count=page_count,
         mount_count=mount_count,
         frozen_dir=str(serve.frozen_dir) if serve.frozen_dir is not None else None,
-        stale_freeze=serve.warn_stale_freeze,
         reload=serve_reload_behavior(serve),
         checks_skipped=not run_contract_checks,
         check_elapsed_ms=elapsed_ms,
@@ -171,8 +164,6 @@ def format_serve_preflight(result: ServeStartupResult) -> tuple[str, ...]:
     lines = [
         (f"Catalog   {result.page_count} pages · {result.mount_count} mounts · {result.mode.value}")
     ]
-    if result.stale_freeze:
-        lines.append("Freeze    stale · run `fura freeze` for a fresh export")
     if result.checks_skipped:
         lines.append("Checks    skipped · CHIRP_SKIP_CONTRACT_CHECKS=1")
     elif result.ok:
@@ -196,10 +187,8 @@ def format_serve_preflight(result: ServeStartupResult) -> tuple[str, ...]:
     if reload.content == "frozen":
         lines.append("Reload    frozen catalog · live reload off")
     else:
-        baseline = "frozen baseline · " if reload.frozen_baseline else ""
         lines.append(
-            f"Reload    {baseline}content: {reload.content} · theme: {reload.theme} "
-            f"· Python: {reload.python}"
+            f"Reload    content: {reload.content} · theme: {reload.theme} · Python: {reload.python}"
         )
     return tuple(lines)
 

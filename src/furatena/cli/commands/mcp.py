@@ -45,8 +45,6 @@ def _run_mcp(args: argparse.Namespace) -> None:
     )
     if args.preview:
         serve = ServeConfig(ServeMode.PREVIEW, frozen_dir, True, False)
-    elif args.hybrid:
-        serve = ServeConfig(ServeMode.HYBRID, frozen_dir, True, False)
     else:
         serve = ServeConfig(ServeMode.AUTHOR, None, False, False)
     docs = DocsApp.from_paths(
@@ -151,11 +149,10 @@ def _run_mcp(args: argparse.Namespace) -> None:
 
 def configure(sub: Any) -> None:
     mcp = sub.add_parser("mcp", help="Run a local MCP server over stdio")
-    mcp_mode = mcp.add_mutually_exclusive_group()
-    mcp_mode.add_argument("--author", action="store_true", help="Serve live source catalog data")
-    mcp_mode.add_argument("--preview", action="store_true", help="Serve frozen catalog data")
-    mcp_mode.add_argument(
-        "--hybrid", action="store_true", help="Serve frozen baseline with live overlay"
+    mcp.add_argument(
+        "--preview",
+        action="store_true",
+        help="Serve the catalog written by `fura build` instead of live source",
     )
     mcp.add_argument(
         "--frozen-dir", default=None, help="Frozen catalog directory (default app/frozen)"

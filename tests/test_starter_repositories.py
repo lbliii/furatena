@@ -44,8 +44,8 @@ def test_starter_runs_from_init_through_static_export(
             "--json",
         ]
     )
-    run_command(["--app-root", str(app_root), "freeze", "--json"])
-    run_command(["--app-root", str(app_root), "export", "--base-path", "", "--json"])
+    run_command(["--app-root", str(app_root), "build", "--catalog-only", "--json"])
+    run_command(["--app-root", str(app_root), "build", "--base-path", "", "--json"])
 
     assert initialized is not None and initialized.ok
     assert initialized.data["starter"] == starter
@@ -76,8 +76,8 @@ def test_starter_dependencies_ci_and_audience_stay_release_aligned(
     assert 'PYTHON_GIL: "0"' in workflow
     assert "assert not sys._is_gil_enabled()" in workflow
     assert "fura check --content-only --warnings-as-errors" in workflow
-    assert "fura freeze" in workflow
-    assert "fura export" in workflow
+    assert "fura build" in workflow
+    assert "fura build" in workflow
     readme = (app_root / "README.md").read_text(encoding="utf-8")
     assert f"`{starter}` starter" in readme
     assert "**Audience:**" in readme
@@ -161,7 +161,7 @@ def test_governed_preview_guide_does_not_advertise_unavailable_hosted_access() -
 def test_api_portal_openapi_fixture_is_valid_json_projection(tmp_path: Path) -> None:
     app_root = tmp_path / "api"
     run_command(["init", str(app_root), "--starter", "api-portal"])
-    run_command(["--app-root", str(app_root), "freeze"])
+    run_command(["--app-root", str(app_root), "build", "--catalog-only"])
 
     payload = json.loads((app_root / "frozen/catalog.json").read_text(encoding="utf-8"))
     serialized = json.dumps(payload, sort_keys=True)

@@ -121,7 +121,7 @@ If an older generated override reports that `layouts/base.html` is missing, chec
 whether you edited its `templates/views/doc.html`. For an untouched starter,
 remove the `doc` mapping from the manifest and move that template outside
 `templates/`. Keep any custom work and port it to the active layout's blocks.
-Re-run `fura export --fresh` and open a guide to verify the change.
+Re-run `fura build --full` and open a guide to verify the change.
 
 Run the developer loop from the app root:
 
@@ -339,7 +339,7 @@ To try your own palette, run `fura theme init presentation/product-brand --type 
 from your site root. Set `presentation.skin` to `product-brand` and review the
 generated scripts before adding `presentation.trusted_capabilities: [scripts]`.
 Edit `--pack-accent` in `tokens.css`. Use `fura theme inspect` to see the selection
-and `fura export` to preview it. To revert, select `skin: vanilla` and remove
+and `fura build` to preview it. To revert, select `skin: vanilla` and remove
 unused trust grants. Keep scripts required by other reviewed packs.
 
 ### Use a custom site header with Docs

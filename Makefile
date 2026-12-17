@@ -5,7 +5,7 @@ COVERAGE = $(FREE_THREADED) $(VENV_DIR)/bin/coverage
 PYTHON = $(FREE_THREADED) $(VENV_DIR)/bin/python
 PYTEST = $(UV_RUN) pytest -q --tb=short
 
-.PHONY: help install test lint format format-check hygiene changelog changelog-draft ty-audit ty-ratchet preflight graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop freeze export pages-build pdf-proof check clean \
+.PHONY: help install test lint format format-check hygiene changelog changelog-draft ty-audit ty-ratchet preflight graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop build pages-build pdf-proof check clean \
 	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent release gh-release \
 	ci-fast ci-contract ci-coverage ci-export ci-layout ci-browser ci-browser-smoke \
 	ci-browser-authoring ci-browser-responsive ci-browser-full ci-browser-htmx4-preview \
@@ -40,9 +40,8 @@ help:
 	@echo "  make install      uv sync"
 	@echo "  make serve        fura serve"
 	@echo "  make stop         fura stop"
-	@echo "  make freeze       fura freeze"
-	@echo "  make export       fura export"
-	@echo "  make pages-build  freeze + export for GitHub Pages"
+	@echo "  make build        fura build"
+	@echo "  make pages-build  fura build for GitHub Pages"
 	@echo "  make pdf-proof    build and verify browser/native PDF proof artifacts"
 	@echo "  make check        fura check"
 	@echo "  make test         pytest"
@@ -86,11 +85,8 @@ serve:
 stop:
 	$(UV_RUN) fura stop
 
-freeze:
-	$(UV_RUN) fura freeze
-
-export:
-	$(UV_RUN) fura export
+build:
+	$(UV_RUN) fura build
 
 pages-build:
 	$(FREE_THREADED) ./scripts/pages-build.sh
@@ -474,7 +470,7 @@ ci-browser-full:
 
 ci-browser-htmx4-preview:
 	mkdir -p $(BROWSER_RESULTS)
-	FURA_HTMX_PREVIEW=4.0.0-beta5 $(PYTEST) \
+	$(PYTEST) \
 		--junitxml=$(BROWSER_RESULTS)/htmx4-preview.xml \
 		-m "browser and browser_htmx4" $(BROWSER_TESTS)
 
@@ -500,7 +496,7 @@ ci-public-safety:
 ci-pdf-proof:
 	mkdir -p $(PDF_PROOF_RESULTS)
 	FURA_BASE_URL=http://127.0.0.1 FURA_BASE_PATH=/ \
-		FURA_FROZEN_DIR="$(PWD)/$(PDF_PROOF_RESULTS)/frozen" \
+		FURA_OUTPUT_ROOT="$(PWD)/$(PDF_PROOF_RESULTS)" \
 		./scripts/pages-build.sh "$(PWD)/$(PDF_PROOF_RESULTS)/site"
 	FURA_FROZEN_DIR="$(PWD)/$(PDF_PROOF_RESULTS)/frozen" \
 		$(UV_RUN) python scripts/pdf_proof.py \

@@ -95,8 +95,8 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
         [
             "--app-root",
             str(root),
-            "export",
-            "--fresh",
+            "build",
+            "--full",
             "--base-path",
             "/manual",
             "--base-url",
@@ -814,7 +814,7 @@ paths:
         "## Other\n\n### `unrelated`\n"
     )
     # Playwright can already own the event loop on the module fixture thread.
-    args = ["--app-root", str(root), "export", "--fresh", "--base-path", "/manual"]
+    args = ["--app-root", str(root), "build", "--full", "--base-path", "/manual"]
     with pytest.MonkeyPatch.context() as env, ThreadPoolExecutor(max_workers=1) as worker:
         env.delenv("FURA_PLAYGROUND_URL", raising=False)
         result = worker.submit(run_command, args).result()
@@ -1249,12 +1249,12 @@ def test_restored_home_binds_each_menu_once(page: Page, width: int) -> None:
     page.evaluate("""() => {
         const root = document.querySelector('#page-root');
         root.replaceWith(root.cloneNode(true));
-        document.body.dispatchEvent(new Event('htmx:historyRestore', {bubbles: true}));
+        document.body.dispatchEvent(new Event('htmx:before:history:restore', {bubbles: true}));
     }""")
     expect(trigger).to_have_attribute("aria-expanded", "false")
     assert page.evaluate("document.body.style.overflow") == ""
     page.evaluate("""() => {
-        for (const name of ['htmx:afterSettle', 'htmx:after:settle'])
+        for (const name of ['htmx:after:settle'])
             document.body.dispatchEvent(new Event(name));
     }""")
     trigger.click()

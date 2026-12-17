@@ -37,12 +37,6 @@ def _is_loopback_host(host: str) -> bool:
 
 def _run_serve(args: argparse.Namespace) -> None:
     _ensure_pythonpath()
-    if args.author:
-        os.environ["FURA_MODE"] = "author"
-    elif args.preview or args.frozen:
-        os.environ["FURA_MODE"] = "preview"
-    elif args.hybrid:
-        os.environ["FURA_MODE"] = "hybrid"
     if args.no_autodoc:
         os.environ["FURA_AUTODOC"] = "0"
     if args.channel:
@@ -54,9 +48,7 @@ def _run_serve(args: argparse.Namespace) -> None:
     if args.workers is not None:
         os.environ["FURA_WORKERS"] = str(args.workers)
 
-    from furatena.catalog.config import load_docs_config
     from furatena.catalog.docs_app import DocsApp
-    from furatena.catalog.registry import load_mounts
     from furatena.catalog.runtime import ServeMode, resolve_serve_config
 
     app_root = _app_root(args)
@@ -64,16 +56,10 @@ def _run_serve(args: argparse.Namespace) -> None:
     docs_yaml = _docs_yaml(args)
     if not docs_yaml.is_file():
         raise SystemExit(f"docs config not found: {docs_yaml}")
-    config = load_docs_config(docs_yaml)
-    mounts = load_mounts(config.mounts_path or app_root / "mounts.yaml", repo_root=repo_root)
-    mode = None
-    if args.author:
-        mode = ServeMode.AUTHOR
-    elif args.preview or args.frozen:
-        mode = ServeMode.PREVIEW
-    elif args.hybrid:
-        mode = ServeMode.HYBRID
     configured_frozen = os.environ.get("FURA_FROZEN_DIR", "").strip()
+    preview = args.preview or bool(configured_frozen or os.environ.get("FURA_FROZEN"))
+    mode = ServeMode.PREVIEW if preview else ServeMode.AUTHOR
+    os.environ["FURA_MODE"] = mode.value
     frozen_dir = (
         Path(configured_frozen).expanduser().resolve() if configured_frozen else app_root / "frozen"
     )
@@ -100,13 +86,7 @@ def _run_serve(args: argparse.Namespace) -> None:
             )
         except ContentDeploymentError as exc:
             raise CatalogConfigError(str(exc), operation="select managed generation") from exc
-    serve = resolve_serve_config(
-        docs_root=app_root,
-        content_roots=tuple(mount.content_root for mount in mounts),
-        mode=mode,
-        frozen_dir=frozen_dir,
-        env_frozen=bool(configured_frozen or os.environ.get("FURA_FROZEN")),
-    )
+    serve = resolve_serve_config(mode, frozen_dir=frozen_dir)
     host = args.host or "127.0.0.1"
     if serve.mode == ServeMode.AUTHOR and not _is_loopback_host(host):
         raise SystemExit(
@@ -243,11 +223,11 @@ def configure(sub: Any) -> None:
     serve = sub.add_parser("serve", help="Run the Furatena app")
     serve.add_argument("--host", default=None, help="Bind host (default 127.0.0.1)")
     serve.add_argument("--port", type=int, default=None, help="Bind port (default 8001)")
-    mode = serve.add_mutually_exclusive_group()
-    mode.add_argument("--author", action="store_true", help="Live index from source")
-    mode.add_argument("--preview", action="store_true", help="Frozen catalog only")
-    mode.add_argument("--hybrid", action="store_true", help="Frozen baseline + live overlay")
-    serve.add_argument("--frozen", action="store_true", help="Alias for --preview")
+    serve.add_argument(
+        "--preview",
+        action="store_true",
+        help="Serve the catalog written by `fura build` instead of live source",
+    )
     serve.add_argument("--no-autodoc", action="store_true", help="Skip autodoc slice")
     serve.add_argument("--channel", default=None, help="Version channel (FURA_CHANNEL)")
     serve.add_argument("--base-url", default=None, help="Public origin (FURA_BASE_URL)")

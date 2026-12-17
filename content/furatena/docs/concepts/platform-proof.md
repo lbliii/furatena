@@ -32,8 +32,8 @@ directives, plain text, sections, backlinks, and mount metadata.
 
 | Surface | Command or URL | Why it matters |
 |---------|----------------|----------------|
-| Live authoring | `fura serve --author` | Edit content and refresh only affected page regions |
-| Static hosting | `fura freeze` then `fura export` | Ship HTML to GitHub Pages or any static host |
+| Live authoring | `fura serve` | Edit content and refresh only affected page regions |
+| Static hosting | `fura build` | Ship HTML to GitHub Pages or any static host |
 | Human search | `/search` and `/search.json` | Query the same graph, not a separately generated Lunr build |
 | Agent access | `/catalog.json`, `/tools.json`, `/llms-full.txt` | Give agents structure, retrieval, and source context |
 

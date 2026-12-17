@@ -38,7 +38,6 @@ _require_deps()
 from chirp.app import App
 
 from furatena.catalog.docs_app import DocsApp
-from furatena.catalog.registry import load_mounts
 from furatena.catalog.runtime import ServeMode, resolve_serve_config
 
 DOCS_CONFIG = ROOT / "docs.yaml"
@@ -46,25 +45,15 @@ FROZEN_DIR = ROOT / "frozen"
 AUTODOC_CONFIG = REPO / "config" / "autodoc.yaml"
 
 
-def _env_serve_mode() -> ServeMode | None:
-    raw = os.environ.get("FURA_MODE", "").strip().lower()
-    if raw in {"author", "hybrid", "preview"}:
-        return ServeMode(raw)
+def _env_serve_mode() -> ServeMode:
     if os.environ.get("FURA_FROZEN"):
         return ServeMode.PREVIEW
-    return None
+    raw = os.environ.get("FURA_MODE", "").strip().lower()
+    return ServeMode(raw) if raw else ServeMode.AUTHOR
 
 
 def build_docs_app() -> DocsApp:
-    mounts = load_mounts(ROOT / "mounts.yaml", repo_root=REPO)
-    content_roots = tuple(m.content_root for m in mounts)
-    serve = resolve_serve_config(
-        docs_root=ROOT,
-        content_roots=content_roots,
-        mode=_env_serve_mode(),
-        frozen_dir=FROZEN_DIR,
-        env_frozen=bool(os.environ.get("FURA_FROZEN")),
-    )
+    serve = resolve_serve_config(_env_serve_mode(), frozen_dir=FROZEN_DIR)
     return DocsApp.from_paths(
         DOCS_CONFIG,
         repo_root=REPO,

@@ -38,7 +38,7 @@ def _replace(path: Path, old: str, new: str) -> None:
 
 
 def _export(site: Path, *options: str) -> None:
-    run_command(["--app-root", str(site), "export", *options])
+    run_command(["--app-root", str(site), "build", *options])
 
 
 def test_frozen_inputs_follow_extraction(site: Path) -> None:
@@ -75,7 +75,7 @@ def test_clean_exports_are_identical_across_roots(site: Path, tmp_path: Path) ->
     shutil.copytree(site.parent, second.parent)
     snapshots = []
     for root in (site, second):
-        _export(root, "--fresh")
+        _export(root, "--full")
         snapshots.append(
             {
                 file.relative_to(root): file.read_bytes()
@@ -88,8 +88,8 @@ def test_clean_exports_are_identical_across_roots(site: Path, tmp_path: Path) ->
     assert snapshots[0] == snapshots[1]
 
 
-def test_stale_sources_refresh_hybrid_and_incremental_export(site: Path) -> None:
-    _export(site, "--fresh")
+def test_stale_sources_refresh_author_and_incremental_build(site: Path) -> None:
+    _export(site, "--full")
     config = site / "config/autodoc.yaml"
     frozen = site / "frozen"
     mount = next((frozen / "mounts").iterdir()).name
@@ -113,8 +113,7 @@ def test_stale_sources_refresh_hybrid_and_incremental_export(site: Path) -> None
         site / "mounts.yaml",
         repo_root=site,
         autodoc_config=config,
-        frozen_dir=frozen,
-        serve_mode=ServeMode.HYBRID,
+        serve_mode=ServeMode.AUTHOR,
     )
     node = registry.get("/api/sample/cache/")
     assert node and "Modified example" in node.body_md
@@ -139,7 +138,7 @@ def test_catalog_sorts_links_without_reordering_authored_text(site: Path) -> Non
         (source / f"{name}.py").write_text(f'"""{name}."""')
         links.append(f"[{name}](/api/sample/{name}/)")
     (source / "cache.py").write_text('"""Cache.\n\n' + " ".join(links) + '"""')
-    _export(site, "--fresh")
+    _export(site, "--full")
     catalog = json.loads((site / "public/catalog.json").read_bytes())
     page = next(p for p in catalog["pages"] if p["slug"] == "api/sample/cache")
     targets = [

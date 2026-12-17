@@ -745,7 +745,7 @@ class CatalogRegistry:
 
     def _validate_sync_candidate(self, mount: MountConfig, content_root: Path) -> None:
         """Build a staged shard completely before promoting a synced snapshot."""
-        self._build_live_shard(replace(mount, content_root=content_root), cached_autodoc=None)
+        self._build_live_shard(replace(mount, content_root=content_root))
 
     def _record_source_sync(
         self,
@@ -801,7 +801,6 @@ class CatalogRegistry:
         self,
         mount: MountConfig,
         *,
-        cached_autodoc: list[DocNode] | None,
         edition: str | None = None,
     ) -> DocCatalog:
         shard = DocCatalog(
@@ -814,7 +813,6 @@ class CatalogRegistry:
             mount=mount.id,
             url_prefix=mount.url_prefix,
             edition=edition or self.active_channel,
-            cached_autodoc_nodes=cached_autodoc if mount.default else None,
             source_config=mount.source,
             federated_slug_urls=self._federated_slug_urls,
             workers=self._workers,
@@ -824,9 +822,6 @@ class CatalogRegistry:
             include_private=self.include_private,
             identity_meta=self.catalog_identity,
         )
-        if cached_autodoc is not None and mount.default and self.frozen_dir is not None:
-            assert self.frozen_root is not None
-            shard._frozen_shard_dir = self.frozen_root / "mounts" / mount.id
         shard._federated_slug_urls = self._federated_slug_urls
         return shard
 
@@ -907,40 +902,11 @@ class CatalogRegistry:
         return shard
 
     def _load_shards(self) -> None:
-        from furatena.catalog.autodoc_cache import (
-            load_cached_autodoc_nodes,
-            read_autodoc_fingerprint,
-        )
-
         self._shards = {}
         self._mount_for_url = []
         self._mount_for_route_segment = {}
         self._ambiguous_route_segments = set()
-        use_frozen = (
-            self.serve_mode in {ServeMode.HYBRID, ServeMode.PREVIEW}
-            and self.frozen_root is not None
-        )
-        cached_autodoc = None
-        refresh_autodoc = False
-        if (
-            self.serve_mode == ServeMode.HYBRID
-            and self.frozen_root is not None
-            and self.autodoc_enabled
-        ):
-            default_mount_id = next(
-                (mount.id for mount in self.mounts if mount.default), self.mounts[0].id
-            )
-            cached_autodoc = load_cached_autodoc_nodes(
-                config_path=self.autodoc_config,
-                repo_root=self.repo_root,
-                frozen_dir=self.frozen_root,
-                mount=default_mount_id,
-            )
-            # Loading the whole shard must not reintroduce rejected API nodes.
-            refresh_autodoc = cached_autodoc is None and (
-                self.autodoc_config is not None
-                or read_autodoc_fingerprint(self.frozen_root) is not None
-            )
+        use_frozen = self.serve_mode == ServeMode.PREVIEW and self.frozen_root is not None
 
         live_mount_jobs: list[tuple[MountConfig, Path | None]] = []
         for mount in self.mounts:
@@ -968,52 +934,11 @@ class CatalogRegistry:
                     )
                 continue
             shard_frozen = None
-            if (
-                use_frozen
-                and self.frozen_root is not None
-                and not (mount.default and refresh_autodoc)
-            ):
+            if use_frozen and self.frozen_root is not None:
                 candidate = self.frozen_root / "mounts" / mount.id
                 if (candidate / "catalog.json").is_file():
                     shard_frozen = candidate
-            if shard_frozen is not None and self.serve_mode == ServeMode.HYBRID:
-                try:
-                    shard = DocCatalog.from_frozen(
-                        shard_frozen,
-                        content_root=mount.content_root,
-                        mount=mount.id,
-                        lazy_html=self.lazy_html,
-                        catalog_nav=self.catalog_nav if mount.default else None,
-                        rewrite_table=self.rewrite_table,
-                    )
-                except Exception as exc:
-                    self._record_shard_status(mount, "failed", stage="frozen_load", error=exc)
-                    live_mount_jobs.append((mount, shard_frozen))
-                    continue
-                try:
-                    shard.enable_author_overlay(
-                        autodoc_config=self.autodoc_config if mount.default else None,
-                        repo_root=self.repo_root,
-                        cached_autodoc_nodes=cached_autodoc if mount.default else None,
-                    )
-                except Exception as exc:
-                    self._record_shard_status(
-                        mount,
-                        "ok",
-                        stage="hybrid_overlay",
-                        loaded_from="frozen",
-                        error=exc,
-                    )
-                else:
-                    self._record_shard_status(
-                        mount,
-                        "ok",
-                        stage="hybrid_overlay",
-                        loaded_from="frozen+overlay",
-                    )
-                shard._federated_slug_urls = self._federated_slug_urls
-                self._shards[mount.id] = shard
-            elif shard_frozen is not None:
+            if shard_frozen is not None:
                 try:
                     shard = DocCatalog.from_frozen(
                         shard_frozen,
@@ -1036,11 +961,7 @@ class CatalogRegistry:
             if self._workers > 1 and len(live_mount_jobs) > 1:
                 with ThreadPoolExecutor(max_workers=self._workers) as pool:
                     futures = {
-                        pool.submit(
-                            self._build_live_shard,
-                            mount,
-                            cached_autodoc=cached_autodoc,
-                        ): mount
+                        pool.submit(self._build_live_shard, mount): mount
                         for mount, shard_frozen in live_mount_jobs
                     }
                     for future in as_completed(futures):
@@ -1058,10 +979,7 @@ class CatalogRegistry:
             else:
                 for mount, _shard_frozen in live_mount_jobs:
                     try:
-                        self._shards[mount.id] = self._build_live_shard(
-                            mount,
-                            cached_autodoc=cached_autodoc,
-                        )
+                        self._shards[mount.id] = self._build_live_shard(mount)
                     except Exception as exc:
                         self._record_shard_status(mount, "failed", stage="live_index", error=exc)
                     else:
@@ -1759,7 +1677,6 @@ class CatalogRegistry:
                 )
                 shard = self._build_live_shard(
                     edition_mount,
-                    cached_autodoc=None,
                     edition=edition,
                 )
             shard._renderer.attach_reference_context(
@@ -2114,7 +2031,11 @@ class CatalogRegistry:
             raise
 
     def apply_source_changes(self, paths: Iterable[Path]) -> bool:
-        """Publish one generation for an author edit or a batch of filesystem events."""
+        """Publish one generation for an author edit or a batch of filesystem events.
+
+        A mount whose rebuild fails keeps serving its last good generation and
+        reports the failure through ``source_health``; the next edit retries it.
+        """
         changed = {path.resolve() for path in paths}
         if not changed:
             return False
@@ -2130,8 +2051,18 @@ class CatalogRegistry:
                     path.is_relative_to(root) and path.suffix.lower() in extensions
                     for path in changed
                 )
-                if owns_changes and (candidate := shard.with_refreshed_sources()) is not None:
+                if not owns_changes:
+                    continue
+                try:
+                    candidate = shard.with_refreshed_sources()
+                except Exception as exc:
+                    self._record_shard_status(
+                        mount, "ok", stage="live_refresh", loaded_from="live", error=exc
+                    )
+                    continue
+                if candidate is not None:
                     updated[mount.id] = candidate
+                    self._record_shard_status(mount, "ok", stage="live_refresh", loaded_from="live")
             if not updated:
                 return False
             self._finalize_federated(updated)

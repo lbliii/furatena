@@ -311,7 +311,7 @@ def _stage(site: Site, target: str, stage: Path) -> None:
         )
     command.extend(["--app-root", str(candidate)])
     _run([*command, "check", "--content-only", "--warnings-as-errors"], stage, env, "fura check")
-    _run([*command, "export", "--fresh"], stage, env, "fura export --fresh")
+    _run([*command, "build", "--full"], stage, env, "fura build --full")
     if (
         _path(stage, "pyproject.toml").read_bytes() != site.updated(target)
         or not _path(stage, "uv.lock").is_file()

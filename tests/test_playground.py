@@ -207,13 +207,13 @@ def test_incremental_export_retires_previous_gateway(tmp_path: Path, monkeypatch
     site = tmp_path / "portal"
     main(["init", str(site), "--name", "Atlas", "--starter", "api-portal"])
     args = ["--app-root", str(site)]
-    main([*args, "freeze", "--workers", "1"])
+    main([*args, "build", "--catalog-only", "--workers", "1"])
     page = site / "public/api/rest/atlas-api/listwidgets/index.html"
     # A private runtime policy is never needed to publish or withdraw a URL.
     monkeypatch.setenv("FURA_PLAYGROUND_CONFIG", str(tmp_path / "absent.json"))
     for endpoint in (_ORIGIN + ROUTE, "https://new.example.org" + ROUTE, ""):
         monkeypatch.setenv("FURA_PLAYGROUND_URL", endpoint)
-        main([*args, "export", "--incremental"])
+        main([*args, "build", "--incremental"])
         html = page.read_text(encoding="utf-8")
         assert f'data-playground-url="{endpoint}"' in html
         assert ('name="api-mode"' in html) == bool(endpoint)

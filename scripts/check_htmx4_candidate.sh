@@ -6,7 +6,6 @@ repo=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export PYTHON_GIL=0
-unset FURA_HTMX_PREVIEW
 
 mkdir "$work/furatena"
 git -C "$repo" archive HEAD | tar -x -C "$work/furatena"
@@ -21,7 +20,5 @@ uv export --locked --no-dev --no-emit-project --no-hashes --no-header --no-annot
 
 "$python" -m playwright install chromium
 export CI=1
-"$python" -m pytest -q tests/test_htmx4_preview.py
+"$python" -m pytest -q tests/test_htmx_runtime.py
 "$python" -m pytest -q tests/test_author_sse_browser.py -k htmx4_stable
-FURA_HTMX_PREVIEW=4.0.2 "$python" -m pytest -q tests/test_builtin_layouts.py tests/test_csp.py tests/test_public_projection.py
-FURA_HTMX_PREVIEW=4.0.2 UV_CONSTRAINT="$work/constraints.txt" "$python" scripts/check_distributions.py --dist-dir "$work/dist"

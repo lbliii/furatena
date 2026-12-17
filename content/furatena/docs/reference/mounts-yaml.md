@@ -85,7 +85,7 @@ Or use absolute paths: `/shared/reference/reference-inventories/`
 
 ## Freeze federation
 
-`fura freeze` writes per-mount shards under `frozen/mounts/<id>/` plus a top-level
+`fura build` writes per-mount shards under `frozen/mounts/<id>/` plus a top-level
 `registry.json` describing the federated graph.
 
 ## Related

@@ -240,7 +240,9 @@ def build(output: Path, pins: dict[str, str]) -> None:
         prepare(root, pins)
         fura = [str(Path(sys.executable).with_name("fura")), "--app-root", str(root)]
         subprocess.run([*fura, "check", "--content-only"], check=True, timeout=600)
-        subprocess.run([*fura, "freeze", "--full", "--workers", "1"], check=True, timeout=600)
+        subprocess.run(
+            [*fura, "build", "--catalog-only", "--full", "--workers", "1"], check=True, timeout=600
+        )
         (root / ".docs-cache").rename(temp / "sources")
         report = asyncio.run(verify(root, pins))
         (root / "evidence.json").write_text(

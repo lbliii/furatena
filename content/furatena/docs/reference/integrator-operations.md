@@ -222,7 +222,7 @@ load-balancer admission and rollout gates.
 | Contract | HTTP | Stable fields | Meaning |
 |---|---:|---|---|
 | `/healthz` | 200 | `kind=health`, `ok`, `status`, `observed_at`, `process.pid`, `process.responsive` | Process liveness; no source, index, freeze, or export checks. |
-| `/readyz` ready | 200 | `kind=readiness`, `ok=true`, `status=ready`, `checks`, `remediation=[]` | Every mount source and index passes; preview/hybrid also has a valid current freeze. |
+| `/readyz` ready | 200 | `kind=readiness`, `ok=true`, `status=ready`, `checks`, `remediation=[]` | Every mount source and index passes; preview also has a valid current catalog. |
 | `/readyz` not ready | 503 | `kind=readiness`, `ok=false`, `status=not_ready`, failed `checks`, `remediation` | Do not admit traffic; perform the named source, index, or freeze repair. |
 | `/catalog/freshness.json` | 200 | `status`, `signals`, `remediation` | Reports `fresh`, `stale`, `degraded`, or `unknown` without treating staleness as process death. |
 | `/catalog/artifacts.json` | 200 | `freeze`, `export`; each has `exists`, `valid`, `required`, `freshness`, `generated_at`, `age_seconds`, counts, and paths | Artifact inventory and age; freeze compares with source mtimes, export compares with freeze. |
@@ -230,9 +230,9 @@ load-balancer admission and rollout gates.
 All payloads use `schema_version: 1`, include `kind`, `http_status`, and an UTC
 `observed_at`, and are combined at `/catalog/operational-status.json`. A failed
 source sync instructs operators to restore source access; a failed index directs
-an index or frozen-shard rebuild; stale freeze/export signals direct `fura freeze`
-or `fura export --fresh`. Author mode does not require deployment artifacts for
-readiness. Preview and hybrid modes require a valid non-stale freeze because it
+an index or frozen-shard rebuild; stale catalog or site signals direct
+`fura build --full`. Author mode does not require deployment artifacts for
+readiness. Preview mode requires a valid non-stale freeze because it
 is part of their safe serving path.
 
 ### Structured events and optional telemetry

@@ -17,8 +17,8 @@ for scheduling, not as enforced performance thresholds.
 | Release | `make ci-release` | Clean wheel/sdist build, archive audit, and isolated install smoke | None beyond `make install` | ~3 minutes |
 
 Short aliases are available for `make fast`, `make contract`, `make coverage`, `make browser`,
-`make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make release`. The existing `make export` command remains a
-direct product export. Use `make ci-export` for the complete export CI lane.
+`make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make release`. The existing `make build` command remains a
+direct product build. Use `make ci-export` for the complete export CI lane.
 
 The Furatena Pages build in `make ci-export` sets `FURA_PLAYGROUND_URL` only
 for the export and checks that the search operation points to the read-only
@@ -609,7 +609,9 @@ unless a manifest is supplied. Local edits and current branches are ignored.
 
 The [upgrade check](../scripts/reader_upgrade.py) verifies the consumer's
 `site/publisher.txt` digest and the PyPI wheel hash. It installs two isolated
-environments with the same locked dependencies. Each publisher exports a
+environments with the same locked dependencies, except that the candidate
+also upgrades any locked dependency that no longer satisfies its requirements.
+Each publisher exports a
 separate copy of the same Git archive, including autodoc sources, under the
 real deployment prefix. Missing sources, wheels, browser runtimes or required
 routes fail the job. The archived fixture runs on the candidate only.

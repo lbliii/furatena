@@ -71,5 +71,5 @@ def test_command_builder_exposes_parser_help_and_value_types(
     assert "==SUPPRESS==" not in commands
     assert "Create a draft page" in commands
     assert "| `--base-path` | no | — | — | `str` |" in commands
-    assert "| `--fresh` | no | false | — | `bool` |" in commands
+    assert "| `--full` | no | false | — | `bool` |" in commands
     assert "| `--port` | no |" in commands

@@ -27,7 +27,7 @@ Default URL: http://127.0.0.1:8001/
 The checkout command is canonical: both convenience launchers delegate to
 `uv run fura serve` and preserve every flag and the CLI exit status. `./app/run`
 defaults `CHIRP_SKIP_CONTRACT_CHECKS` to `1` for fast local dogfooding while preserving
-an explicit caller value, for example `CHIRP_SKIP_CONTRACT_CHECKS=0 ./app/run --author`.
+an explicit caller value, for example `CHIRP_SKIP_CONTRACT_CHECKS=0 ./app/run`.
 
 The app reads `app/docs.yaml`, loads mounts from `app/mounts.yaml`, and indexes markdown
 under `content/`.
@@ -37,11 +37,10 @@ under `content/`.
 | Mode | How | Use when |
 |------|-----|----------|
 | **Author** (default) | `uv run fura serve` | Editing content — live index + partial reload |
-| **Author forced** | `uv run fura serve --author` | Ignore `app/frozen/` cache |
-| **Preview** | `uv run fura serve --preview` | Prod-like — serve frozen shards only |
-| **Hybrid** | `uv run fura serve` when `frozen/` exists | Fast startup with frozen assets, live content |
+| **Preview** | `uv run fura serve --preview` | Prod-like — serve what `fura build` wrote |
 
-Legacy env aliases still work: `FURA_MODE=author`, `FURA_FROZEN=1` (preview).
+The mode is always an explicit choice; it never depends on what is on disk.
+`FURA_MODE=preview` and `FURA_FROZEN=1` also select preview.
 
 ## Server identity
 
@@ -53,7 +52,7 @@ defaults. Furatena preserves values supplied by the caller.
 
 ## Startup lifecycle
 
-Normal author and hybrid startup freezes the Chirp application and runs its contract
+Normal author startup freezes the Chirp application and runs its contract
 suite exactly once. A successful preflight writes a compact catalog, check-count, elapsed
 time, and effective reload summary to stderr. Warning details remain available through
 `uv run fura check`; contract errors include their template or route origin and a recovery
@@ -94,7 +93,7 @@ Invalidation regions come from Content IR diffs — body-only edits skip full gr
 
 ## Author dashboard
 
-Open **`/docs/_author/dashboard`** while running author or hybrid mode to inspect
+Open **`/docs/_author/dashboard`** while running author mode to inspect
 mounts, source formats, page counts, freshness, and lint blockers in the browser.
 The dashboard is local-only author chrome; preview mode and static exports return 404
 for author routes and do not include the dashboard.
@@ -126,4 +125,4 @@ The docs rail shows a version selector when multiple channels exist for the acti
 
 ## Next
 
-→ [[docs/operations/freeze-and-export|Freeze and export]] — snapshot the catalog for preview and static hosting.
+→ [[docs/operations/build|Build]] — build the deployable site for preview and static hosting.

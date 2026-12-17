@@ -18,7 +18,7 @@ from furatena.catalog.presentation_pack import (
 from furatena.catalog.theme_assets import packaged_theme_assets_from_root
 from furatena.catalog.theme_pack import resolve_theme_paths
 from furatena.catalog.theme_preset import write_reader_css, write_theme_preset
-from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
+from furatena.catalog.vendor_paths import MERMAID_FILE, VENDOR_FILES, vendor_dir
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,13 +98,6 @@ class DocsTheme:
                 if branding_dir.is_dir():
                     static_mounts.append(
                         ThemeAssets(url_prefix="/docs-theme/branding", directory=branding_dir)
-                    )
-            vendor_prefix = manifest.get("vendor_prefix")
-            if vendor_prefix:
-                frozen_vendor = assets_dir / vendor_prefix
-                if frozen_vendor.is_dir():
-                    static_mounts.append(
-                        ThemeAssets(url_prefix="/docs-vendor", directory=frozen_vendor)
                     )
         elif packaged is not None:
             css_dir, fonts_dir, branding_dir = packaged
@@ -260,13 +253,12 @@ class DocsTheme:
             not search_only
             and vendor_root.is_dir()
             and all((vendor_root / name).is_file() for name in VENDOR_FILES)
-            and not any(mount.url_prefix == "/docs-vendor" for mount in static_mounts)
         ):
             static_mounts.append(
                 ThemeAssets(
                     url_prefix="/docs-vendor",
                     directory=vendor_root,
-                    export_file="mermaid.min.js" if minimal_vanilla else None,
+                    export_file=MERMAID_FILE if minimal_vanilla else None,
                 )
             )
 

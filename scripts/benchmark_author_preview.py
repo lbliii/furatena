@@ -84,7 +84,6 @@ def _serve(root: Path, port: int, baseline: bool) -> None:
                 cli_main(
                     [
                         "serve",
-                        "--author",
                         "--no-autodoc",
                         "--host",
                         "127.0.0.1",

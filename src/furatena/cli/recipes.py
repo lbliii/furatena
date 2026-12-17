@@ -74,7 +74,7 @@ RECIPES: tuple[Recipe, ...] = (
             RecipeStep(
                 id="preview",
                 title="Start author preview",
-                command="fura --app-root <APP_ROOT> serve --author --json",
+                command="fura --app-root <APP_ROOT> serve --json",
                 purpose="Emit startup metadata, then run the live authoring server.",
             ),
         ),
@@ -204,20 +204,14 @@ RECIPES: tuple[Recipe, ...] = (
     Recipe(
         id="publish",
         title="Build publishable static artifacts",
-        summary="Freeze the graph, export static HTML, and verify the output before external deployment.",
+        summary="Build the static site and verify the output before external deployment.",
         applies_to=("Codex", "Claude Code", "Cursor", "CI", "local shell"),
         steps=(
             RecipeStep(
-                id="freeze",
-                title="Freeze catalog IR",
-                command="fura --app-root <APP_ROOT> freeze --json",
-                purpose="Write catalog.json, search.json, tools.json, structure.json, semantic.json, and frozen pages.",
-            ),
-            RecipeStep(
-                id="export",
-                title="Export static site",
-                command='fura --app-root <APP_ROOT> export --fresh --base-path "<BASE_PATH>" --base-url "<BASE_URL>" --json',
-                purpose="Render frozen graph data into static HTML and sidecar files.",
+                id="build",
+                title="Build static site",
+                command='fura --app-root <APP_ROOT> build --full --base-path "<BASE_PATH>" --base-url "<BASE_URL>" --json',
+                purpose="Write the catalog, then render static HTML and sidecar files from it.",
             ),
             RecipeStep(
                 id="verify-preview",
@@ -227,11 +221,10 @@ RECIPES: tuple[Recipe, ...] = (
             ),
         ),
         verifies=(
-            "freeze writes catalog IR",
-            "export writes public HTML",
-            "preview serves frozen output",
+            "build writes the catalog and public HTML",
+            "preview serves the built catalog",
         ),
-        related_commands=("freeze", "export", "serve"),
+        related_commands=("build", "serve"),
     ),
     Recipe(
         id="repair",
@@ -308,7 +301,7 @@ RECIPES: tuple[Recipe, ...] = (
             "draft source written only after approval",
             "status is draft",
         ),
-        related_commands=("author new", "author status", "mcp --author --include-private"),
+        related_commands=("author new", "author status", "mcp --include-private"),
     ),
     Recipe(
         id="author-edit-publish",
@@ -365,7 +358,7 @@ RECIPES: tuple[Recipe, ...] = (
             "edit diff reviewed",
             "publish is approval-gated",
         ),
-        related_commands=("author status", "author publish", "mcp --author --include-private"),
+        related_commands=("author status", "author publish", "mcp --include-private"),
     ),
     Recipe(
         id="author-stale-repair",
@@ -408,7 +401,7 @@ RECIPES: tuple[Recipe, ...] = (
             "repair is diff-first",
             "validation passes after the edit",
         ),
-        related_commands=("check", "mcp --author --include-private"),
+        related_commands=("check", "mcp --include-private"),
     ),
     Recipe(
         id="author-publish-remediation",
@@ -459,7 +452,7 @@ RECIPES: tuple[Recipe, ...] = (
             "diagnostics drive repair",
             "retry is approval-gated",
         ),
-        related_commands=("author publish", "check", "mcp --author --include-private"),
+        related_commands=("author publish", "check", "mcp --include-private"),
     ),
     Recipe(
         id="author-archive",
@@ -499,7 +492,7 @@ RECIPES: tuple[Recipe, ...] = (
             "archive dry-run precedes writes",
             "archived content stays out of public retrieval",
         ),
-        related_commands=("author archive", "mcp --author --include-private", "check"),
+        related_commands=("author archive", "mcp --include-private", "check"),
     ),
     Recipe(
         id="source-sync",
@@ -521,18 +514,18 @@ RECIPES: tuple[Recipe, ...] = (
                 purpose="Catch broken links, view issues, and source diagnostics before freezing.",
             ),
             RecipeStep(
-                id="freeze",
-                title="Rebuild frozen graph outputs",
-                command="fura --app-root <APP_ROOT> freeze --json",
+                id="build-catalog",
+                title="Rebuild the catalog",
+                command="fura --app-root <APP_ROOT> build --catalog-only --json",
                 purpose="Persist refreshed registry, mount shards, search, semantic, and structure outputs.",
             ),
         ),
         verifies=(
             "source sync is explicit",
             "validation runs after sync",
-            "freeze records refreshed outputs",
+            "the catalog records refreshed outputs",
         ),
-        related_commands=("check", "freeze"),
+        related_commands=("check", "build"),
     ),
 )
 
