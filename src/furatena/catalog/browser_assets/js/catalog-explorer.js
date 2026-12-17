@@ -442,7 +442,7 @@ export function openExplorer(link) {
     opener?.focus({ preventScroll: true });
   }, { once: true });
   window.addEventListener('pagehide', () => dialog.close(), { signal: controller.signal });
-  document.addEventListener('htmx:beforeCleanupElement', event => {
+  document.addEventListener('htmx:before:cleanup', event => {
     if (event.target.contains(dialog)) dialog.close();
   }, { signal: controller.signal });
   dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
