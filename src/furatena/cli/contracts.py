@@ -9,6 +9,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import Any
 
+from furatena.catalog.diagnostics import Diagnostic
 from furatena.catalog.exceptions import CatalogError
 
 
@@ -25,31 +26,6 @@ class ExitCode(IntEnum):
 
 _SOURCE_LINE_RE = re.compile(r"^(?P<source>[^:\n]+):(?P<line>\d+):\s*(?P<message>.*)$")
 _SOURCE_RE = re.compile(r"^(?P<source>[^:\n]+):\s*(?P<message>.*)$")
-
-
-@dataclass(frozen=True, slots=True)
-class Diagnostic:
-    """Machine-readable diagnostic emitted by a CLI command."""
-
-    severity: str
-    message: str
-    source_path: str | None = None
-    line: int | None = None
-    mount: str | None = None
-    node_id: str | None = None
-    rule_id: str | None = None
-    next_action: str | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        payload: dict[str, Any] = {
-            "severity": self.severity,
-            "message": self.message,
-        }
-        for key in ("source_path", "line", "mount", "node_id", "rule_id", "next_action"):
-            value = getattr(self, key)
-            if value is not None:
-                payload[key] = value
-        return payload
 
 
 @dataclass(frozen=True, slots=True)

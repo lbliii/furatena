@@ -9,6 +9,7 @@ from enum import Enum
 from typing import Any
 
 from furatena import __version__
+from furatena.catalog.diagnostics import Diagnostic, for_site_author, from_chirp_issue
 from furatena.catalog.runtime import ServeConfig, ServeMode
 
 _POUNCE_DISPLAY_DEFAULTS = (
@@ -45,17 +46,6 @@ class ServeReloadBehavior:
 
 
 @dataclass(frozen=True, slots=True)
-class ServeStartupDiagnostic:
-    """Actionable startup diagnostic independent of terminal rendering."""
-
-    severity: str
-    message: str
-    rule_id: str
-    source_path: str | None
-    next_action: str
-
-
-@dataclass(frozen=True, slots=True)
 class ServeStartupResult:
     """Immutable result of configuration and the fail-fast contract preflight."""
 
@@ -69,7 +59,7 @@ class ServeStartupResult:
     reload: ServeReloadBehavior
     checks_skipped: bool
     check_elapsed_ms: float
-    diagnostics: tuple[ServeStartupDiagnostic, ...]
+    diagnostics: tuple[Diagnostic, ...]
 
     @property
     def error_count(self) -> int:
@@ -151,7 +141,7 @@ def compose_serve_preflight(
 ) -> ServeStartupResult:
     """Freeze once, run one explicit contract pass, and return typed startup state."""
     app.freeze()
-    diagnostics: tuple[ServeStartupDiagnostic, ...] = ()
+    diagnostics: tuple[Diagnostic, ...] = ()
     elapsed_ms = 0.0
     if run_contract_checks:
         from chirp.contracts import check_hypermedia_surface
@@ -160,7 +150,7 @@ def compose_serve_preflight(
         check_result = check_hypermedia_surface(app)
         elapsed_ms = (time.perf_counter() - started) * 1000
         check_result.elapsed_ms = elapsed_ms
-        diagnostics = tuple(_startup_diagnostic(issue) for issue in check_result.issues)
+        diagnostics = for_site_author(from_chirp_issue(issue) for issue in check_result.issues)
     return ServeStartupResult(
         phase=ServeStartupPhase.PREFLIGHT,
         mode=serve.mode,
@@ -212,20 +202,6 @@ def format_serve_preflight(result: ServeStartupResult) -> tuple[str, ...]:
             f"· Python: {reload.python}"
         )
     return tuple(lines)
-
-
-def _startup_diagnostic(issue: Any) -> ServeStartupDiagnostic:
-    category = str(issue.category or "contract")
-    return ServeStartupDiagnostic(
-        severity=issue.severity.value,
-        message=issue.message,
-        source_path=issue.template or issue.route,
-        rule_id=f"chirp.{category}",
-        next_action=(
-            issue.details
-            or f"Fix the Chirp {category.replace('_', ' ')} contract and rerun fura check."
-        ),
-    )
 
 
 def _format_elapsed(elapsed_ms: float) -> str:

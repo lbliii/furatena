@@ -844,6 +844,15 @@
         {
           "choices": [],
           "default": false,
+          "help": "Also report findings owned by Furatena, its themes, or Chirp",
+          "label": "--all-owners",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
           "help": "Include agent MCP/resource contract lint",
           "label": "--agent",
           "nargs": 0,
