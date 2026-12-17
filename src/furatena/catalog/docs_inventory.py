@@ -6,6 +6,7 @@ import argparse
 import ast
 import hashlib
 import json
+from collections.abc import Iterator
 from dataclasses import MISSING, asdict, dataclass, fields, is_dataclass
 from pathlib import Path
 from typing import Any, get_args, get_origin, get_type_hints
@@ -77,34 +78,41 @@ def _parser_contract(parser: argparse.ArgumentParser) -> dict[str, object]:
     return {"description": parser.description or "", "options": options}
 
 
-def _cli_surfaces() -> list[PublicSurface]:
-    from furatena.cli.main import _build_parser
+def iter_cli_commands(
+    parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()
+) -> Iterator[tuple[tuple[str, ...], argparse.ArgumentParser, str]]:
+    """Yield every subcommand once: parents first, then siblings by name.
 
-    surfaces: list[PublicSurface] = []
-
-    def walk(parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()) -> None:
-        for action in parser._actions:
-            if not isinstance(action, argparse._SubParsersAction):
+    Each item is the command path below the root parser, its parser, and its
+    one-line help. Aliases share one parser and appear only under one name.
+    """
+    for action in parser._actions:
+        if not isinstance(action, argparse._SubParsersAction):
+            continue
+        summaries = {choice.dest: choice.help for choice in action._choices_actions}
+        seen: set[int] = set()
+        for name, child in sorted(action.choices.items()):
+            if id(child) in seen:
                 continue
-            seen: set[int] = set()
-            for name, child in sorted(action.choices.items()):
-                if id(child) in seen:
-                    continue
-                seen.add(id(child))
-                path = (*prefix, name)
-                command = " ".join(path)
-                surfaces.append(
-                    PublicSurface(
-                        kind="cli_command",
-                        name=command,
-                        implementation=f"furatena.cli:fura {command}",
-                        aliases=(f"fura {command}",),
-                        contract=_parser_contract(child),
-                    )
-                )
-                walk(child, path)
+            seen.add(id(child))
+            path = (*prefix, name)
+            yield path, child, summaries.get(name) or ""
+            yield from iter_cli_commands(child, path)
 
-    walk(_build_parser())
+
+def _cli_surfaces(cli_parser: argparse.ArgumentParser) -> list[PublicSurface]:
+    surfaces: list[PublicSurface] = []
+    for path, child, _summary in iter_cli_commands(cli_parser):
+        command = " ".join(path)
+        surfaces.append(
+            PublicSurface(
+                kind="cli_command",
+                name=command,
+                implementation=f"furatena.cli:fura {command}",
+                aliases=(f"fura {command}",),
+                contract=_parser_contract(child),
+            )
+        )
     return surfaces
 
 
@@ -298,13 +306,18 @@ def _deployment_surfaces() -> list[PublicSurface]:
     ]
 
 
-def collect_public_surfaces(docs_app: Any) -> tuple[PublicSurface, ...]:
-    """Collect stable public contracts from their implementation metadata."""
+def collect_public_surfaces(
+    docs_app: Any, *, cli_parser: argparse.ArgumentParser
+) -> tuple[PublicSurface, ...]:
+    """Collect stable public contracts from their implementation metadata.
+
+    The CLI layer passes its own parser, so the catalog never imports the CLI.
+    """
 
     routes, sidecars = _route_surfaces(docs_app)
     package_root = Path(__file__).resolve().parents[1]
     surfaces = [
-        *_cli_surfaces(),
+        *_cli_surfaces(cli_parser),
         *routes,
         *_config_surfaces(),
         *_mcp_surfaces(docs_app),
@@ -337,6 +350,7 @@ def _documentation_files(roots: tuple[Path, ...]) -> dict[str, str]:
 def build_documentation_inventory(
     docs_app: Any,
     *,
+    cli_parser: argparse.ArgumentParser,
     documentation_roots: tuple[Path, ...],
     previous: dict[str, object] | None = None,
 ) -> dict[str, object]:
@@ -349,7 +363,7 @@ def build_documentation_inventory(
         if isinstance(item, dict) and item.get("id")
     }
     records: list[dict[str, object]] = []
-    for surface in collect_public_surfaces(docs_app):
+    for surface in collect_public_surfaces(docs_app, cli_parser=cli_parser):
         aliases = tuple(alias.lower() for alias in surface.aliases if len(alias.strip()) >= 3)
         matched = sorted(
             path for path, text in documents.items() if any(alias in text for alias in aliases)

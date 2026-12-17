@@ -15,7 +15,9 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 from jsonschema import Draft202012Validator
 
 from furatena import __version__
+from furatena.catalog import theme_pack
 from furatena.catalog.application_roots import ApplicationRoots
+from furatena.catalog.paths import PACKAGED_THEMES
 from furatena.catalog.reader_contract import ReaderVariant, load_variant
 from furatena.catalog.view_kinds import VIEW_KINDS
 
@@ -286,23 +288,20 @@ def _discover_packs(
             _reject_symlink_components(manifest, boundary=docs.root)
             candidates.append(load_presentation_manifest(manifest, source="local"))
 
-    packaged_root = Path(__file__).resolve().parents[1] / "themes"
-    for manifest in sorted(packaged_root.glob(f"*/{PRESENTATION_MANIFEST_NAME}")):
+    for manifest in sorted(PACKAGED_THEMES.glob(f"*/{PRESENTATION_MANIFEST_NAME}")):
         candidates.append(load_presentation_manifest(manifest, source="packaged"))
 
     for entry in _presentation_entry_points():
         loaded = entry.load()
         pack = _entry_point_pack(entry.name, loaded)
         candidates.append(pack)
-    from furatena.catalog.theme_pack import _theme_entry_points
-
     # Legacy skin entry points are keyed by name. A site need not import or
     # fingerprint unrelated skins. Full discovery still checks every identity.
     known = {pack.id for pack in candidates}
-    for entry in sorted(_theme_entry_points(), key=lambda item: (item.name, item.value)):
+    for entry in sorted(theme_pack._theme_entry_points(), key=lambda item: (item.name, item.value)):
         # The packaged Vanilla layout already owns the name in this registry.
         # Its optional palette is resolved in the skin slot, never as a layout.
-        if entry.name == "vanilla" and entry.value == "furatena.themes.vanilla:PACK":
+        if entry.name == theme_pack.VANILLA.name and entry.value == theme_pack.VANILLA_ENTRY_POINT:
             continue
         if all_skins or entry.name == docs.presentation.skin or entry.name in known:
             candidates.append(_entry_point_pack(entry.name, entry.load()))
@@ -580,32 +579,29 @@ def _compatibility_layout(docs: DocsConfig, roots: ApplicationRoots) -> Presenta
 
 def _vanilla_skin() -> PresentationPack:
     """Pure CSS for the complete Docs layout, independent of the minimal layout."""
-    from furatena.themes.vanilla import PACK
-
+    pack = theme_pack.VANILLA
     return PresentationPack(
-        id=PACK.name,
+        id=pack.name,
         version="1.0.0",
         kind="skin",
         render_context_api_version=PRESENTATION_RENDER_CONTEXT_API_VERSION,
         runtime="*",
-        root=PACK.root.resolve(),
+        root=pack.root.resolve(),
         source="packaged",
         templates=(),
         assets=(
-            PresentationAsset("tokens", PACK.tokens),
-            PresentationAsset("styles", PACK.styles),
-            PresentationAsset("directives", PACK.directives),
+            PresentationAsset("tokens", pack.tokens),
+            PresentationAsset("styles", pack.styles),
+            PresentationAsset("directives", pack.directives),
         ),
         capabilities=frozenset({"styles"}),
         requires_trust=frozenset(),
-        content_digest=_tree_digest(PACK.root),
+        content_digest=_tree_digest(pack.root),
     )
 
 
 def _legacy_skin(name: str) -> PresentationPack:
-    from furatena.catalog.theme_pack import load_theme_pack
-
-    legacy = load_theme_pack(name)
+    legacy = theme_pack.load_theme_pack(name)
     assets = (
         PresentationAsset("tokens", legacy.tokens),
         PresentationAsset("styles", legacy.styles),
@@ -632,11 +628,9 @@ def _legacy_skin(name: str) -> PresentationPack:
 
 
 def _entry_point_pack(name: str, loaded: object) -> PresentationPack:
-    from furatena.catalog.theme_pack import ThemePack
-
     if isinstance(loaded, PresentationPack):
         return loaded
-    if isinstance(loaded, ThemePack):
+    if isinstance(loaded, theme_pack.ThemePack):
         assets = (
             PresentationAsset("tokens", loaded.tokens),
             PresentationAsset("styles", loaded.styles),

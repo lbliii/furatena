@@ -150,7 +150,7 @@ assert not missing, f"installed distribution is missing package data: {{missing}
 scripts = {{entry.name: entry.value for entry in importlib.metadata.entry_points(group="console_scripts")}}
 themes = {{entry.name: entry.value for entry in importlib.metadata.entry_points(group="furatena.themes")}}
 assert scripts.get("fura") == "furatena.cli.main:main"
-assert themes == {{"vanilla": "furatena.themes.vanilla:PACK"}}
+assert themes == {{"vanilla": "furatena.catalog.theme_pack:VANILLA"}}
 assert not (package_file.parent / "themes/lagoon").exists()
 
 from furatena.catalog.directives.manifest import validate_directive_manifest

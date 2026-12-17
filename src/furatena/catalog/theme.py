@@ -16,7 +16,7 @@ from furatena.catalog.presentation_pack import (
     resolve_presentation,
 )
 from furatena.catalog.theme_assets import packaged_theme_assets_from_root
-from furatena.catalog.theme_pack import resolve_theme_paths
+from furatena.catalog.theme_paths import resolve_theme_paths
 from furatena.catalog.theme_preset import write_reader_css, write_theme_preset
 from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
 

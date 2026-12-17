@@ -54,6 +54,7 @@ def _run_docs_quality(args: argparse.Namespace) -> CommandResult:
     )
     report = build_docs_quality_report(
         docs,
+        cli_parser=args.cli_parser,
         documentation_roots=roots,
         exemptions=load_docs_quality_exemptions(exemptions_path),
         previous_inventory=previous,
