@@ -8,9 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from furatena.catalog.access import AccessPolicy, AccessRole
+from furatena.catalog.access import AccessPolicy, AccessRole, visibility_state
 from furatena.catalog.docs_app import DocsApp
-from furatena.catalog.lifecycle import visibility_state
 from furatena.catalog.retrieval_dataset import (
     load_known_answer_dataset,
     validate_dataset_against_catalog,
@@ -30,7 +29,7 @@ def dataset():
 def test_known_answer_dataset_covers_required_query_and_content_classes(dataset) -> None:
     assert dataset.schema_version == 1
     assert dataset.dataset_id == "furatena-known-answers"
-    assert dataset.version == "1.1.28"
+    assert dataset.version == "1.1.29"
     assert validate_known_answer_dataset(dataset) == ()
     assert {case.query_class for case in dataset.cases} >= {
         "navigational",

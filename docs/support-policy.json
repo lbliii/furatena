@@ -28,17 +28,27 @@
     "furatena": [
       "__version__"
     ],
-    "furatena.catalog": [
-      "VIEW_KINDS",
-      "CatalogRegistry",
-      "DocCatalog",
+    "furatena.catalog.docs_app": [
+      "DocsApp"
+    ],
+    "furatena.catalog.loader": [
+      "DocCatalog"
+    ],
+    "furatena.catalog.models": [
       "DocNode",
-      "DocsApp",
+      "TocEntry"
+    ],
+    "furatena.catalog.registry": [
+      "CatalogRegistry",
       "MountConfig",
-      "TocEntry",
-      "ViewKindSpec",
-      "ViewRegistry",
       "load_mounts"
+    ],
+    "furatena.catalog.view_kinds": [
+      "VIEW_KINDS",
+      "ViewKindSpec"
+    ],
+    "furatena.catalog.views": [
+      "ViewRegistry"
     ],
     "furatena.catalog.sources": [
       "AdaptedContent",

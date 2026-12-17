@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from furatena.catalog.lifecycle import is_public_node
+from furatena.catalog.access import is_public_node
 from furatena.catalog.retrieval_dataset import load_known_answer_dataset
 from furatena.catalog.retrieval_metrics import run_retrieval_evaluation
 

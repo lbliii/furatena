@@ -21,6 +21,8 @@ from furatena.catalog.view_kinds import (
     ViewKindSpec,
 )
 
+__all__ = ["ViewRegistry"]
+
 if TYPE_CHECKING:
     from furatena.catalog.models import DocNode
 

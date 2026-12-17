@@ -18,7 +18,6 @@ AUTODOC_CONFIG = REPO / "config" / "autodoc.yaml"
 
 sys.path.insert(0, str(REPO / "src"))
 
-from furatena.catalog import DocCatalog
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.embeddings import EmbeddingIndex
@@ -31,6 +30,7 @@ from furatena.catalog.export import (
     tools_manifest,
 )
 from furatena.catalog.graph_schema import EdgeKind, build_graph_edges, edge_record
+from furatena.catalog.loader import DocCatalog
 from furatena.catalog.mcp import FuraMCPServer
 from furatena.catalog.models import ContentDirective, ContentIR, DocNode
 from furatena.catalog.rendering_heads import check_rendering_head_contracts

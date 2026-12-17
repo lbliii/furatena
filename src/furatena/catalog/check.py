@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 from furatena.catalog.ast_store import ast_roundtrip_error
 from furatena.catalog.content_lint import lint_page_ast
@@ -24,9 +24,15 @@ from furatena.catalog.format_compat import (
     warning_messages,
 )
 from furatena.catalog.frontmatter_lint import lint_front_matter
-from furatena.catalog.graph import normalize_internal_url
 from furatena.catalog.lifecycle import check_lifecycle_sources
+from furatena.catalog.link_lint import (
+    CatalogLike,
+    check_body_link_boost,
+    check_directive_template_hrefs,
+    should_validate_catalog_link,
+)
 from furatena.catalog.render import DocsRenderer
+from furatena.catalog.rewrites import normalize_internal_url
 from furatena.catalog.view_lint import check_view_templates
 
 if TYPE_CHECKING:
@@ -39,36 +45,9 @@ if TYPE_CHECKING:
     from furatena.catalog.theme import DocsTheme
     from furatena.catalog.views import ViewRegistry
 
-_CATALOG_PREFIXES = ("/docs/", "/shared/")
 
 _renderer: DocsRenderer | None = None
 _registry = None
-
-
-class CatalogLike(Protocol):
-    def get(self, url: str) -> DocNode | None: ...
-
-    @property
-    def nodes(self) -> tuple[DocNode, ...]: ...
-
-
-def catalog_url_prefixes(catalog: CatalogLike) -> frozenset[str]:
-    """Return internal URL prefixes that should resolve in the federated catalog."""
-    prefixes: set[str] = set(_CATALOG_PREFIXES)
-    for node in catalog.nodes:
-        url = node.url
-        if not url or url == "/":
-            continue
-        parts = url.strip("/").split("/", 1)
-        if parts and parts[0]:
-            prefixes.add(f"/{parts[0]}/")
-    return frozenset(sorted(prefixes))
-
-
-def should_validate_catalog_link(href: str, catalog: CatalogLike | None = None) -> bool:
-    """Return whether a normalized internal href must resolve in the catalog."""
-    prefixes = catalog_url_prefixes(catalog) if catalog is not None else _CATALOG_PREFIXES
-    return any(href.startswith(prefix) for prefix in prefixes)
 
 
 def check_broken_internal_links(catalog: CatalogLike) -> list[str]:
@@ -379,7 +358,6 @@ def check_catalog_content(
     )
     errors.extend(cross_errors)
     warnings.extend(cross_warnings)
-    from furatena.catalog.link_lint import check_body_link_boost
 
     boost_errors, boost_warnings = check_body_link_boost(
         catalog,
@@ -408,7 +386,6 @@ def check_catalog_configuration(
     template_env: Environment | None = None,
 ) -> tuple[list[str], list[str]]:
     """Run checks keyed by docs, theme, and template configuration."""
-    from furatena.catalog.link_lint import check_directive_template_hrefs
 
     errors, warnings = check_directive_manifest()
     template_errors, template_warnings = check_directive_template_hrefs(

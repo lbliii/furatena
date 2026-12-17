@@ -175,7 +175,7 @@ class GitHubReviewTransport:
     def _check_visibility(self, submission: ReviewSubmission) -> None:
         if not self.public_path:
             return
-        from furatena.catalog.lifecycle import is_public_meta
+        from furatena.catalog.access import is_public_meta
         from furatena.catalog.patitas_bridge import split_frontmatter
 
         meta, _ = split_frontmatter(submission.source_text)

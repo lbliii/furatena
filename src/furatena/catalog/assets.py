@@ -7,12 +7,35 @@ import json
 import posixpath
 import re
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Protocol
 from urllib.parse import quote, unquote
 
-if TYPE_CHECKING:
-    from furatena.catalog.theme import DocsTheme
+from furatena.catalog.presentation_pack import PresentationRecord
+
+
+@dataclass(frozen=True, slots=True)
+class ThemeAssets:
+    """Static asset mounts for a docs theme."""
+
+    url_prefix: str
+    directory: Path
+    # Cache-backed mounts share storage across builds. Export only the selected file.
+    export_file: str | None = None
+
+
+class PublishedTheme(Protocol):
+    """The parts of a resolved theme that the asset release publishes."""
+
+    @property
+    def template_roots(self) -> tuple[Path, ...]: ...
+
+    @property
+    def static_mounts(self) -> tuple[ThemeAssets, ...]: ...
+
+    @property
+    def presentation(self) -> PresentationRecord: ...
 
 
 _IMPORT_RE = re.compile(
@@ -177,7 +200,7 @@ _HTML_LINK = re.compile(
 _PINNED = re.compile(r"/docs-vendor/(?:htmx|hx-sse|hx-preload)-\d+\..+\.min\.js$")
 
 
-def _web_files(theme: DocsTheme) -> dict[str, Path]:
+def _web_files(theme: PublishedTheme) -> dict[str, Path]:
     files: dict[str, Path] = {}
     for mount in theme.static_mounts:
         root = mount.directory
@@ -201,7 +224,7 @@ class AssetRelease:
     """Snapshot one app's public presentation at startup, shared by HTTP and export."""
 
     def __init__(
-        self, theme: DocsTheme, runtime: str, templates: Path, *, watch: bool = False
+        self, theme: PublishedTheme, runtime: str, templates: Path, *, watch: bool = False
     ) -> None:
         self.files = _web_files(theme)
         self.transformed: dict[str, str] = {}

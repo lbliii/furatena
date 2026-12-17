@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from furatena.catalog.content_profiles import ContentProfile, normalize, search_rules, starters
 from furatena.catalog.edition_lifecycle import lifecycle_rank_multiplier, lifecycle_statuses
 from furatena.catalog.models import DocNode
-from furatena.catalog.patitas_bridge import excerpt_text, plain_text
+from furatena.catalog.node_text import excerpt_text, plain_text
 
 if TYPE_CHECKING:
     from patitas.nodes import Document

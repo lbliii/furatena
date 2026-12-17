@@ -12,7 +12,6 @@ APP_ROOT = REPO / "app"
 
 sys.path.insert(0, str(REPO / "src"))
 
-from furatena.catalog import DocCatalog
 from furatena.catalog.ast_store import document_from_json, document_to_json
 from furatena.catalog.export import catalog_graph
 from furatena.catalog.incremental import (
@@ -21,6 +20,7 @@ from furatena.catalog.incremental import (
     is_partial_reload,
     needs_graph_rebuild,
 )
+from furatena.catalog.loader import DocCatalog
 from furatena.catalog.render import DocsRenderer
 
 

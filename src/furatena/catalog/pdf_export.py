@@ -72,7 +72,7 @@ from furatena.catalog.deployment_manifest import (
     write_deployment_manifest,
 )
 from furatena.catalog.export_selection import select_export_nodes
-from furatena.catalog.patitas_bridge import document_for_node
+from furatena.catalog.node_text import document_for_node
 from furatena.catalog.pdf_fonts import PrintFonts, print_fonts
 from furatena.catalog.render import DocsRenderer
 

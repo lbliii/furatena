@@ -89,8 +89,8 @@ def test_asset_release_tracks_nested_dependencies_without_rekeying_siblings(
 ) -> None:
     from dataclasses import replace
 
-    from furatena.catalog.assets import AssetRelease
-    from furatena.catalog.theme import DocsTheme, ThemeAssets
+    from furatena.catalog.assets import AssetRelease, ThemeAssets
+    from furatena.catalog.theme import DocsTheme
 
     prefix = "/docs-theme/local"
     theme = replace(

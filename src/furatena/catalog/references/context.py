@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from furatena.catalog.inventories.store import InventoryStore
-    from furatena.catalog.registry import CatalogRegistry
+    from furatena.catalog.references.resolver import CatalogLookup
 
 
 @dataclass(frozen=True, slots=True)
 class ReferenceContext:
-    catalog: CatalogRegistry | None = None
+    catalog: CatalogLookup | None = None
     inventory_store: InventoryStore | None = None
     source_mount: str | None = None
 

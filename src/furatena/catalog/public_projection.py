@@ -16,11 +16,15 @@ from threading import Event, Lock, RLock
 from types import MappingProxyType
 from typing import Any
 
-from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
+from furatena.catalog.access import (
+    AccessPermission,
+    AccessSubject,
+    accessible_nodes,
+    visibility_state,
+)
 from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.author_store import source_revision
 from furatena.catalog.author_truth import AuthorFreshness, AuthorPublicationTruth
-from furatena.catalog.lifecycle import visibility_state
 from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
 from furatena.catalog.publication_contracts import PublicationPlan, canonical_json_bytes
 from furatena.catalog.render import DocsRenderer

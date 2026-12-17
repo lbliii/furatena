@@ -96,7 +96,7 @@ def test_native_groups_or_actionable_error_on_old_parser(source: str) -> None:
 
 @pytest.mark.parametrize("source", [EXPLICIT, CARDS])
 def test_source_to_search_at_card_boundaries(tmp_path: Path, source: str) -> None:
-    from furatena.catalog import DocCatalog
+    from furatena.catalog.loader import DocCatalog
 
     if not hasattr(DirectiveRegistry, "compact_groups"):
         if source == CARDS:
@@ -131,8 +131,7 @@ def test_source_to_search_at_card_boundaries(tmp_path: Path, source: str) -> Non
 
 
 def test_headingless_cards_use_readable_labels_after_an_edit() -> None:
-    from furatena.catalog.patitas_bridge import search_text
-    from furatena.catalog.text import derive_sections
+    from furatena.catalog.text import derive_sections, search_text
 
     source = (
         EXPLICIT.split("\n\n", 1)[1]

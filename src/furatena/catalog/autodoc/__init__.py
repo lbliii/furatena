@@ -23,7 +23,7 @@ from furatena.catalog.content_ir import (
     with_rendered_headings,
 )
 from furatena.catalog.models import ContentIR, DocNode
-from furatena.catalog.patitas_bridge import search_text
+from furatena.catalog.text import search_text
 
 
 def load_autodoc_config(config_path: Path) -> dict[str, Any]:

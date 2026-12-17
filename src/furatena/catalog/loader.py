@@ -16,6 +16,7 @@ from uuid import uuid4
 if TYPE_CHECKING:
     from patitas.nodes import Document
 
+from furatena.catalog.access import is_public_meta
 from furatena.catalog.ast_store import document_from_json
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.catalog_nav import CatalogNavConfig, resolve_doc_sections, section_index_slug
@@ -39,7 +40,6 @@ from furatena.catalog.incremental import (
     metadata_invalidation_regions,
     needs_graph_rebuild,
 )
-from furatena.catalog.lifecycle import is_public_meta
 from furatena.catalog.models import DocNode, SectionChunk, TocEntry
 from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
 from furatena.catalog.render import DocsRenderer
@@ -59,6 +59,8 @@ from furatena.catalog.versions import (
     node_matches_channel,
 )
 from furatena.catalog.workers import resolve_workers
+
+__all__ = ["DocCatalog"]
 
 _FULL_AUTHOR_RELOAD_HINTS = ("page-root", "toc-panel", "head-meta", "docs-sidebar")
 _DEPENDENCY_DIRECTIVES = frozenset({"include", "literalinclude", "related", "child-cards"})

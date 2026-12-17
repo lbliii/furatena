@@ -15,6 +15,8 @@ from furatena.catalog.access import (
     AccessPolicy,
     AccessSubject,
     evaluate_author_access,
+    is_public_meta,
+    visibility_state,
 )
 from furatena.catalog.author_store import (
     DEFAULT_AUTHOR_MUTATION_STORE,
@@ -25,7 +27,6 @@ from furatena.catalog.author_store import (
     source_revision,
 )
 from furatena.catalog.content_profiles import ContentProfile
-from furatena.catalog.lifecycle import is_public_meta, visibility_state
 from furatena.catalog.sources.parse import parse_source_text
 
 

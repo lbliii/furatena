@@ -2,38 +2,12 @@
 
 from __future__ import annotations
 
+from furatena.catalog.access import is_public_node
+from furatena.catalog.content_ir import collect_content_ir_urls
+from furatena.catalog.context import catalog_children
 from furatena.catalog.models import DocNode
-from furatena.catalog.rewrites import RewriteTable, get_rewrite_table
-
-
-def resolve_page_href(href: str, source_url: str) -> str:
-    """Resolve a path against its page, leaving external URLs and fragments intact."""
-    from urllib.parse import urljoin
-
-    if not source_url or href.startswith(("/", "#", "?")) or ":" in href.split("/", 1)[0]:
-        return href
-    return urljoin(source_url.rstrip("/") + "/", href)
-
-
-def normalize_internal_url(href: str, rewrite_table: RewriteTable | None = None) -> str | None:
-    """Normalize an internal docs href, or return None when external/invalid."""
-    from html import unescape
-
-    if not href or not href.startswith("/") or href.startswith("//"):
-        return None
-    cleaned = (rewrite_table or get_rewrite_table()).rewrite(
-        unescape(href.split("#", 1)[0].split("?", 1)[0].strip())
-    )
-    if not cleaned:
-        return None
-    return cleaned if cleaned.endswith("/") or cleaned == "/" else f"{cleaned}/"
-
-
-def extract_page_links(node: DocNode, catalog=None) -> set[str]:
-    """Collect internal links from Content IR (no HTML regex)."""
-    from furatena.catalog.content_ir import collect_node_link_urls
-
-    return collect_node_link_urls(node, catalog=catalog)
+from furatena.catalog.render import DocsRenderer
+from furatena.catalog.rewrites import normalize_internal_url
 
 
 def build_backlinks(nodes: list[DocNode], catalog=None) -> dict[str, list[dict[str, str]]]:
@@ -45,15 +19,13 @@ def build_federated_backlinks(
     nodes: list[DocNode], catalog=None
 ) -> dict[str, list[dict[str, str]]]:
     """Map target URL → referring pages across federated mounts (same edition)."""
-    from furatena.catalog.content_ir import collect_node_link_urls
-    from furatena.catalog.lifecycle import is_public_node
 
     by_url = {node.url: node for node in nodes}
     incoming: dict[str, list[dict[str, str]]] = {}
     for node in nodes:
         if not is_public_node(node):
             continue
-        targets = collect_node_link_urls(node, catalog=catalog, generated=False)
+        targets = extract_page_links(node, catalog=catalog, generated=False)
         for target in targets:
             if target == node.url:
                 continue
@@ -75,3 +47,44 @@ def build_federated_backlinks(
             deduped.append(ref)
         incoming[target] = sorted(deduped, key=lambda r: r["title"].lower())
     return incoming
+
+
+def extract_page_links(node: DocNode, catalog=None, *, generated: bool = True) -> set[str]:
+    """Collect internal URLs for a page from Content IR and catalog-aware directives.
+
+    With generated=False, links that directives derive from the catalog (child
+    cards, related pages) are left out, so backlinks only count authored links.
+    """
+
+    urls: set[str] = set()
+    content_ir = node.content_ir
+    if content_ir is None and node.body_md:
+        _document, content_ir = DocsRenderer().parse(node.body_md)
+    if content_ir is not None:
+        urls.update(
+            collect_content_ir_urls(
+                content_ir, getattr(catalog, "rewrite_table", None), source_url=node.url
+            )
+        )
+        if generated and catalog is not None:
+            for directive in content_ir.directives:
+                if directive.name == "child-cards":
+                    include = (directive.options or {}).get("include", "all")
+                    urls.update(child.url for child in catalog_children(node, catalog, include))
+                elif directive.name == "related":
+                    urls.update(_related_directive_urls(node, catalog))
+    return urls
+
+
+def _related_directive_urls(node: DocNode, catalog) -> set[str]:
+    urls: set[str] = set()
+    if not hasattr(catalog, "backlinks_for"):
+        return urls
+    for ref in catalog.backlinks_for(node):
+        href = ref.get("href")
+        if not href:
+            continue
+        normalized = normalize_internal_url(str(href), getattr(catalog, "rewrite_table", None))
+        if normalized is not None:
+            urls.add(normalized)
+    return urls

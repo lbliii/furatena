@@ -90,9 +90,14 @@ supported only after it has an explicit CI lane and packaged-artifact smoke.
 The public Python API is the union of `__all__` from these modules:
 
 - `furatena`
-- `furatena.catalog`
+- `furatena.catalog.docs_app`
+- `furatena.catalog.loader`
+- `furatena.catalog.models`
+- `furatena.catalog.registry`
 - `furatena.catalog.sources`
 - `furatena.catalog.theme_pack`
+- `furatena.catalog.view_kinds`
+- `furatena.catalog.views`
 - `furatena.cli.contracts`
 - `furatena.cli.main`
 

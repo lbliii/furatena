@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
+from html import unescape
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 _DEFAULT_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/chirp/docs/", "/docs/"),
@@ -75,3 +77,22 @@ def load_rewrite_table_from_dict(raw: dict[str, Any] | None) -> RewriteTable:
         return RewriteTable()
     rules.sort(key=lambda pair: len(pair[0]), reverse=True)
     return RewriteTable(rules=tuple(rules))
+
+
+def resolve_page_href(href: str, source_url: str) -> str:
+    """Resolve a path against its page, leaving external URLs and fragments intact."""
+    if not source_url or href.startswith(("/", "#", "?")) or ":" in href.split("/", 1)[0]:
+        return href
+    return urljoin(source_url.rstrip("/") + "/", href)
+
+
+def normalize_internal_url(href: str, rewrite_table: RewriteTable | None = None) -> str | None:
+    """Normalize an internal docs href, or return None when external/invalid."""
+    if not href or not href.startswith("/") or href.startswith("//"):
+        return None
+    cleaned = (rewrite_table or get_rewrite_table()).rewrite(
+        unescape(href.split("#", 1)[0].split("?", 1)[0].strip())
+    )
+    if not cleaned:
+        return None
+    return cleaned if cleaned.endswith("/") or cleaned == "/" else f"{cleaned}/"

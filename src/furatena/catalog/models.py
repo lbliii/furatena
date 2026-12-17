@@ -1,7 +1,10 @@
 """Doc catalog data models."""
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
+
+__all__ = ["DocNode", "TocEntry"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +109,24 @@ class DocNode:
 
     @property
     def node_id(self) -> str:
-        from furatena.catalog.graph_schema import make_node_id
-
         return make_node_id(self.mount, self.edition, self.slug)
+
+
+@dataclass(frozen=True, slots=True)
+class SourceLifecycleRecord:
+    """Lifecycle-relevant metadata for one source file."""
+
+    path: Path
+    source_path: str
+    url: str
+    slug: str
+    mount: str
+    meta: dict[str, Any]
+    body: str
+    body_offset: int = 0
+
+
+def make_node_id(mount: str, edition: str, slug: str) -> str:
+    """Stable node identifier across mounts and editions."""
+    normalized = slug.strip("/") or "index"
+    return f"{mount}:{edition}:{normalized}"

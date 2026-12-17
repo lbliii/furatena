@@ -19,7 +19,7 @@ from typing import Any, Protocol
 
 import yaml
 
-from furatena.catalog.lifecycle import is_public_meta
+from furatena.catalog.access import is_public_meta
 from furatena.catalog.operation_lease import (
     OperationLease,
     operation_lease_seconds,

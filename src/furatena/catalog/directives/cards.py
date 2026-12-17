@@ -123,7 +123,7 @@ class CardHandler:
             from urllib.parse import urlsplit
 
             from furatena.catalog.context import get_render_context
-            from furatena.catalog.graph import resolve_page_href
+            from furatena.catalog.rewrites import resolve_page_href
 
             href = opts.link
             ctx = get_render_context()

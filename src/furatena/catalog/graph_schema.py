@@ -4,13 +4,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
+from furatena.catalog import graph
+from furatena.catalog.models import DocNode
 from furatena.catalog.record_types import EdgeRecord, GraphNodeRecord, NamespaceRecord
 
-if TYPE_CHECKING:
-    from furatena.catalog.loader import DocCatalog
-    from furatena.catalog.models import DocNode
+
+class CatalogShard(Protocol):
+    """The part of a catalog shard that the edge builder reads."""
+
+    @property
+    def nodes(self) -> tuple[DocNode, ...]: ...
+
+    def get_by_slug(self, slug: str, *, mount: str | None = None) -> DocNode | None: ...
+
+    def prev_next(self, node: DocNode) -> tuple[DocNode | None, DocNode | None]: ...
 
 
 class EdgeKind(StrEnum):
@@ -63,12 +72,6 @@ _GRAPH_NODE_PREFIXES: dict[str, str] = {
     "schema": "api_schema",
     "source": "source_file",
 }
-
-
-def make_node_id(mount: str, edition: str, slug: str) -> str:
-    """Stable node identifier across mounts and editions."""
-    normalized = slug.strip("/") or "index"
-    return f"{mount}:{edition}:{normalized}"
 
 
 def parse_node_id(node_id: str) -> tuple[str, str, str]:
@@ -185,7 +188,7 @@ def _external_target(value: str, *, default_prefix: str) -> str:
     return f"{default_prefix}:{value}"
 
 
-def _semantic_target(value: str, catalog: DocCatalog, id_by_url: dict[str, str]) -> str:
+def _semantic_target(value: str, catalog: CatalogShard, id_by_url: dict[str, str]) -> str:
     if value.startswith("/"):
         return id_by_url.get(value if value.endswith("/") else f"{value}/", value)
     node = catalog.get_by_slug(value.strip("/"))
@@ -224,7 +227,7 @@ def _append_edge(
 
 
 def build_graph_edges(
-    catalog: DocCatalog,
+    catalog: CatalogShard,
     *,
     url_index: dict[str, str] | None = None,
     nodes_by_id: dict[str, DocNode] | None = None,
@@ -266,9 +269,7 @@ def build_graph_edges(
                 ),
             )
 
-        from furatena.catalog.graph import extract_page_links
-
-        link_urls = extract_page_links(node, catalog=catalog)
+        link_urls = graph.extract_page_links(node, catalog=catalog)
         for target_url in sorted(link_urls):
             target_id = id_by_url.get(target_url)
             if target_id is None:

@@ -15,14 +15,7 @@ from furatena.catalog.access import (
 )
 from furatena.catalog.content_ir import content_ir_record
 from furatena.catalog.graph_schema import graph_node_records
-from furatena.catalog.patitas_bridge import (
-    excerpt_text,
-    intro_titles,
-    llm_text,
-    plain_text,
-    search_excerpt,
-    section_texts,
-)
+from furatena.catalog.node_text import excerpt_text, llm_text, plain_text
 from furatena.catalog.record_types import (
     CatalogGraphRecord,
     EdgeRecord,
@@ -34,7 +27,7 @@ from furatena.catalog.record_types import (
     SearchSectionRecord,
 )
 from furatena.catalog.search import search_nodes
-from furatena.catalog.text import sections_record
+from furatena.catalog.text import intro_titles, search_excerpt, section_texts, sections_record
 
 if TYPE_CHECKING:
     from furatena.catalog.federated_scopes import ScopedResult

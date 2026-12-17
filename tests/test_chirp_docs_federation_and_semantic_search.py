@@ -14,10 +14,12 @@ CONTENT_ROOT = REPO / "content" / "chirp"
 
 sys.path.insert(0, str(REPO / "src"))
 
-from furatena.catalog import CatalogRegistry, DocCatalog, MountConfig
 from furatena.catalog.embeddings import EmbeddingIndex
 from furatena.catalog.export import catalog_graph, tools_manifest
-from furatena.catalog.graph_schema import EdgeKind, make_node_id
+from furatena.catalog.graph_schema import EdgeKind
+from furatena.catalog.loader import DocCatalog
+from furatena.catalog.models import make_node_id
+from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.semantic import hybrid_search, retrieve_node
 
 

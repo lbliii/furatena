@@ -36,7 +36,6 @@ from furatena.catalog.access import (
 )
 from furatena.catalog.catalog_nav import CatalogNavConfig
 from furatena.catalog.edition_lifecycle import EditionLifecycle
-from furatena.catalog.graph import normalize_internal_url
 from furatena.catalog.graph_schema import build_graph_edges
 from furatena.catalog.i18n import DocsI18nConfig, build_translation_index
 from furatena.catalog.identity import (
@@ -56,6 +55,7 @@ from furatena.catalog.link_reconciliation import (
 from furatena.catalog.loader import DocCatalog
 from furatena.catalog.models import DocNode
 from furatena.catalog.record_types import CatalogGraphRecord, EdgeRecord, NamespaceRecord
+from furatena.catalog.rewrites import normalize_internal_url
 from furatena.catalog.runtime import ServeMode
 from furatena.catalog.search import SearchHit, search_nodes
 from furatena.catalog.source_sync_state import SourceSyncStateStore
@@ -68,6 +68,8 @@ from furatena.catalog.sources.types import (
 from furatena.catalog.versions import DocChannel, active_channel_id
 from furatena.catalog.watch import SourceWatcher
 from furatena.catalog.workers import resolve_workers
+
+__all__ = ["CatalogRegistry", "MountConfig", "load_mounts"]
 
 _REMOTE_RESIDENT_SHARD_ENTRIES = 32
 _REMOTE_RESIDENT_SHARD_BYTES = 256 * 1024 * 1024

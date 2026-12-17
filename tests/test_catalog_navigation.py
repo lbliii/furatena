@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from furatena.catalog import DocCatalog
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.check import check_content_lint
 from furatena.catalog.graph import extract_page_links
+from furatena.catalog.loader import DocCatalog
 
 
 def _write(root: Path, name: str, text: str) -> None:
