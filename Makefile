@@ -273,7 +273,6 @@ ci-fast: format-check hygiene plume-check import-contracts
 		src/furatena/catalog/authoring.py \
 		src/furatena/catalog/lifecycle.py \
 		src/furatena/catalog/models.py \
-		src/furatena/cli/authoring.py \
 		src/furatena/cli/commands/publish_shard.py \
 		src/furatena/cli/contracts.py \
 		src/furatena/catalog/validation.py
