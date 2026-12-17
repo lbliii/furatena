@@ -273,7 +273,7 @@
     },
     {
       "paths": [
-        "src/furatena/catalog/dev_*.py", "src/furatena/catalog/author_*.py",
+        "src/furatena/catalog/dev_*.py", "src/furatena/catalog/diagnostics.py", "src/furatena/catalog/author_*.py",
         "src/furatena/catalog/authoring.py",
         "src/furatena/catalog/conditional_response.py",
         "src/furatena/catalog/incremental.py", "src/furatena/catalog/watch.py",
