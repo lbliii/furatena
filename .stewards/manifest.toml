@@ -5,6 +5,7 @@ coverage_roots = [
   "src/furatena",
   "src/furatena/catalog",
   "src/furatena/cli",
+  "src/furatena/project",
   "src/furatena/themes",
 ]
 
@@ -154,6 +155,10 @@ location = "tests/test_chirp_docs_sources.py"
 [check.schema-suite]
 invoke = "uv run pytest tests/test_capability_schemas.py tests/test_preview_schemas.py tests/test_publication_schemas.py tests/test_validation_snapshots.py -q"
 location = "tests/test_validation_snapshots.py"
+
+[check.project-suite]
+invoke = "uv run pytest tests/test_project_model.py tests/test_starter_repositories.py -q"
+location = "tests/test_project_model.py"
 
 [check.cli-suite]
 invoke = "uv run pytest tests/test_cli_entrypoint_smoke.py tests/test_fura_cli_standalone.py -q"
@@ -387,6 +392,19 @@ owns.code = ["src/furatena/catalog/_templates/"]
 owns.tests = ["tests/test_chirp_docs_template_stack.py", "tests/test_chirp_docs_views.py", "tests/test_kida_component_seams.py"]
 owns.docs = ["docs/THEMING.md", "docs/VIEWS.md"]
 edges = [{ to = "themes", type = "styled-by", what = "theme packs" }, { to = "catalog", type = "renders", what = "view models" }]
+
+[[steward]]
+id = "project"
+path = "src/furatena/project/AGENTS.md"
+point_of_view = "Keep one project model as the source of the commands, starter files, deploy workflows, and runtime checks a Furatena user sees."
+guardrails = [
+  "User-facing commands come from the project model; guarded docs and templates hold generated command blocks instead of hand-written commands.",
+  "Deploy targets own their workflow files, and generated workflows deploy as well as build.",
+]
+owns.code = ["src/furatena/project/"]
+owns.tests = ["tests/test_project_model.py", "tests/test_starter_repositories.py"]
+owns.docs = ["README.md", "content/furatena/docs/get-started/"]
+edges = [{ to = "cli", type = "used-by", what = "init and startup checks" }]
 
 [[steward]]
 id = "cli"
@@ -915,3 +933,11 @@ do_not = [
   "Bless regressions by weakening assertions, snapshots, thresholds, exemptions, or baselines.",
   "Depend on incidental ordering, generated IDs, whitespace, or local generated artifacts.",
 ]
+
+[[invariant]]
+id = "project-model-source"
+steward = "project"
+statement = "The scaffolded Pages workflow and the quickstart are generated from the project model, and fura refuses to start without free-threaded Python."
+severity = "P1"
+verification = "machine"
+enforced_by = "project-suite"

@@ -10,13 +10,22 @@ keywords: [install, uv, pip, fura]
 category: onboarding
 ---
 
-For a new site, run `pip install furatena` in a separate Python 3.14 environment.
-[Publish one guide](/docs/get-started/one-edit/) to verify the installed package.
-Use the checkout steps below for development.
+For a new site, start with the one-line install. It downloads free-threaded Python
+3.14 itself, so it works even when your system Python is older:
+
+<!-- fura:commands install -->
+```sh
+uvx --python 3.14t --from furatena fura init my-docs
+```
+<!-- /fura:commands -->
+
+Then follow the [quickstart](/docs/get-started/quickstart/) or
+[publish one guide](/docs/get-started/one-edit/). Use the checkout steps below for
+development.
 
 ## Prerequisites
 
-- **Python 3.14**
+- **[uv](https://docs.astral.sh/uv/)** (it provides free-threaded Python 3.14)
 
 ## Clone and sync
 

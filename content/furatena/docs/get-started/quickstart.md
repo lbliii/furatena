@@ -10,6 +10,26 @@ keywords: [fura serve, author mode, htmx]
 category: onboarding
 ---
 
+Create a new site with one command, preview it, and build it.
+
+<!-- fura:commands quickstart -->
+```sh
+uvx --python 3.14t --from furatena fura init my-docs
+cd my-docs
+uv run fura serve
+```
+
+Open the printed URL and edit a page under `content/`.
+
+Build the static site into `public/`:
+
+```sh
+uv run fura build
+```
+<!-- /fura:commands -->
+
+## Work in this repository
+
 Run the default Furatena app and edit markdown with live author reload.
 
 ## Start the server
