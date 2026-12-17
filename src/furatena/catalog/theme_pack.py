@@ -8,6 +8,8 @@ from pathlib import Path
 
 from furatena.catalog.paths import PACKAGED_THEMES
 
+__all__ = ["ThemePack"]
+
 _ENTRY_GROUP = "furatena.themes"
 
 

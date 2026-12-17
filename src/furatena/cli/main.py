@@ -9,6 +9,8 @@ from furatena.cli.commands import COMMANDS
 from furatena.cli.commands._shared import _finish_result, _json_output
 from furatena.cli.contracts import CommandResult, command_result_from_catalog_error
 
+__all__ = ["main", "run_command"]
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -25,9 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Furatena app root containing docs.yaml (default: cwd, ./app, or packaged dogfood app)",
     )
     parser.add_argument(
-        "--config",
-        default=None,
-        help="Path to docs.yaml (default: APP_ROOT/docs.yaml)",
+        "--config", default=None, help="Path to docs.yaml (default: APP_ROOT/docs.yaml)"
     )
     parser.add_argument(
         "--autodoc-config",
