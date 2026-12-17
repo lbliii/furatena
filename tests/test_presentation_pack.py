@@ -88,7 +88,7 @@ def _manifest(
         "version": "1.2.3",
         "type": kind,
         "render_context_api_version": "1",
-        "runtime": ">=0.1.0,<0.7.0",
+        "runtime": ">=0.1.0,<0.8.0",
         "templates": declared_templates,
         "assets": assets,
         "capabilities": capabilities,

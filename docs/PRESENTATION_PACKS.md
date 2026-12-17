@@ -175,6 +175,15 @@ the same pack root through `furatena.presentation_packs`; identity, version, com
 trust rules do not change. Upgrade the manifest runtime range deliberately, rerun all three
 commands, and review generated drift before publishing a new pack version.
 
+## Upgrading to Furatena 0.7
+
+The bundled Docs, Vanilla and showcase packs support Furatena 0.7 and declare
+a runtime upper bound of `<0.8.0`. A custom pack with a runtime upper bound of
+`<0.7.0` will be rejected. Keep your existing site pinned while testing a copy.
+In the copy, set the pack's upper bound to `<0.8.0`, retain the minimum version
+you support, and run the checks above. Test a fresh build at the deployment base
+path before updating the live site. The render-context API stays at version 1.
+
 ## Upgrading to Furatena 0.6
 
 New sites use the Docs layout and Vanilla, the only bundled skin. A retired
@@ -201,7 +210,7 @@ API version, and compatible Furatena runtime range are independent fields.
   "version": "1.2.3",
   "type": "layout",
   "render_context_api_version": "1",
-  "runtime": ">=0.1.0,<0.7.0",
+  "runtime": ">=0.1.0,<0.8.0",
   "templates": {
     "doc": "views/doc.html",
     "doc_list": "views/doc_list.html",

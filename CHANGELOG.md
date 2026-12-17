@@ -6,6 +6,54 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.7.0] — 2026-12-17
+
+### Breaking changes
+
+`fura freeze`, `fura export`, `fura serve --hybrid`, `fura serve --author`,
+`fura serve --frozen`, and `fura mcp --hybrid`/`--author` are removed. Run
+`fura build` to produce a deployable site, and use `fura serve` for live source
+or `fura serve --preview` for the last build. `FURA_MODE=hybrid` now fails at
+startup. Replace these commands in scripts, workflows and container images.
+
+The htmx 2.0.10 rollback, the 4.0.0-beta5 preview, the htmx 2 compatibility
+extension and the `FURA_HTMX_PREVIEW` switch are removed. Furatena ships only
+htmx 4.0.2. Move pages that relied on htmx 2 events or extensions to native
+htmx 4 behavior.
+
+`furatena.catalog` no longer re-exports `DocsApp`, `DocCatalog` or the registry
+types. Import them from `furatena.catalog.docs_app`, `furatena.catalog.loader`
+and `furatena.catalog.registry`.
+
+The bundled Docs, Vanilla and showcase presentation packs now declare a runtime
+range below 0.8.0. A custom pack whose runtime upper bound excludes 0.7.0 is
+rejected. Keep your site pinned while testing a copy, widen the upper bound to
+`<0.8.0`, and rerun the pack checks before upgrading. See the
+[pack upgrade guide](https://github.com/lbliii/furatena/blob/v0.7.0/docs/PRESENTATION_PACKS.md#upgrading-to-furatena-07).
+
+### Changed
+
+- The starter GitHub workflow now deploys to GitHub Pages, the README and starter share one quickstart generated from a single project model, new sites install with one uvx command that brings free-threaded Python 3.14, and fura stops with a clear message when free-threading is missing. ([#841](https://github.com/lbliii/furatena/issues/841))
+- Import-linter contracts now keep Furatena's packages layered: the CLI sits on top, nothing imports it, and modules may not import each other in a cycle. Packaged themes are plain data, and the Vanilla palette is registered as `furatena.catalog.theme_pack:VANILLA`.
+
+  The content core no longer reaches back into the web app: visibility rules live in `furatena.catalog.access`, page text helpers in `furatena.catalog.node_text` and `furatena.catalog.text`, link resolution in `furatena.catalog.rewrites` and `furatena.catalog.graph`, and homepage landing in `furatena.catalog.home_landing`. `furatena.catalog` no longer re-exports `DocsApp`, `DocCatalog` or the registry types; import them from their own modules.
+
+  The command block registry moved into furatena.project.blocks, and the GitHub Pages workflow block into furatena.project.targets, so the project modules no longer import each other in a cycle. ([#843](https://github.com/lbliii/furatena/issues/843))
+- Point the cross-repository export check at the merged Patitas commit that builds stack sites with `fura build`. ([#853](https://github.com/lbliii/furatena/issues/853))
+
+### Removed
+
+- Furatena now ships only htmx 4.0.2, without the htmx 2.0.10 rollback, the 4.0.0-beta5 preview, the htmx 2 compatibility extension, or the FURA_HTMX_PREVIEW switch, and exports each vendor asset, including mermaid, only once. ([#842](https://github.com/lbliii/furatena/issues/842))
+- `fura freeze`, `fura export`, `fura serve --hybrid`, `fura serve --author`, `fura serve --frozen`, and `fura mcp --hybrid`/`--author` are gone. Use `fura build` to produce a deployable site (add `--full` to rebuild everything, or `--catalog-only` for images that run `fura serve --preview`). `fura serve` always serves live source; `fura serve --preview` serves exactly what the last build wrote. `FURA_MODE=hybrid` now fails at startup. ([#844](https://github.com/lbliii/furatena/issues/844))
+
+### Fixed
+
+- Live and candidate browser checks wait for search result colors to finish changing before testing contrast. Persistent low contrast still fails the release check. ([#839](https://github.com/lbliii/furatena/issues/839))
+- Scheduled library rollout checks no longer fail the test suite, because rollout code now receives its GitHub event settings instead of reading the environment. ([#840](https://github.com/lbliii/furatena/issues/840))
+- Editing a page after building no longer returns a 500 from `fura serve`. If a live rebuild fails, the server keeps the last good version of that mount, reports the error in source health, and still answers missing pages with 404. ([#844](https://github.com/lbliii/furatena/issues/844))
+- `fura check` and `fura serve` show only findings the site author can act on, so a fresh site no longer reports warnings about Furatena's packaged templates; `fura check --all-owners` shows them. ([#845](https://github.com/lbliii/furatena/issues/845))
+
+
 ## [0.6.11] — 2026-12-16
 
 ### Changed
