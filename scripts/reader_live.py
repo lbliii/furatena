@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import tarfile
 import time
@@ -16,6 +15,7 @@ from typing import Any
 from playwright.sync_api import Browser, expect, sync_playwright
 
 from furatena.catalog.theme_audit import _code_blocks, _reader, _scenes
+from furatena.settings import GitHubActions, Settings
 from scripts.migrated_readers import _measure
 from scripts.reader_baselines import LIBRARIES, fetch
 from scripts.reader_journey import verify_journey
@@ -197,30 +197,38 @@ def verify(name: str, out: Path) -> None:
         (out / "verification.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
-def check_all(inputs: Path, mode: str, version: str) -> None:
+def check_all(inputs: Path, mode: str, version: str, github: GitHubActions) -> None:
     errors: list[Exception] = []
     for name in LIBRARIES:
         out = inputs / f"pages-input-{name}"
         try:
             if not (out / "deployment.json").is_file():
                 if mode == "draft":
-                    summary(f"**{name}** awaiting deployment. No live check claimed.")
+                    summary(
+                        f"**{name}** awaiting deployment. No live check claimed.",
+                        github.step_summary,
+                    )
                     continue
                 raise ValueError(f"{name}: missing deployment evidence")
             record = json.loads((out / "deployment.json").read_bytes())
             if record["version"] != version or record["library"] != name:
                 raise ValueError("Unexpected release or site")
-            if record.get("baseline_only") and os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+            if record.get("baseline_only") and github.scheduled:
                 summary(
-                    f"**{name}** deployment unchanged outside the live check window. Verified pins and CI only."
+                    f"**{name}** deployment unchanged outside the live check window. Verified pins and CI only.",
+                    github.step_summary,
                 )
                 continue
             verify(name, out)
             summary(
-                f"**[{name}](https://lbliii.github.io/{name}/docs/)** verified {version} with [Pages]({record['run']})."
+                f"**[{name}](https://lbliii.github.io/{name}/docs/)** verified {version} with [Pages]({record['run']}).",
+                github.step_summary,
             )
         except Exception as exc:
-            summary(f"**{name}** live verification failed. See the job log and saved comparisons.")
+            summary(
+                f"**{name}** live verification failed. See the job log and saved comparisons.",
+                github.step_summary,
+            )
             exc.add_note(name)
             errors.append(exc)
     if errors:
@@ -233,4 +241,4 @@ if __name__ == "__main__":
     parser.add_argument("--mode", choices=("merge", "verify", "draft"), required=True)
     parser.add_argument("--version", required=True)
     args = parser.parse_args()
-    check_all(args.inputs, args.mode, args.version)
+    check_all(args.inputs, args.mode, args.version, Settings.load().github)
