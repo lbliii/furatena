@@ -72,8 +72,8 @@
 
   darkScheme.addEventListener('change', syncQuickModes);
   window.addEventListener('themechange', syncQuickModes);
-  document.addEventListener('htmx:afterSwap', syncQuickModes);
-  document.addEventListener('htmx:historyRestore', syncQuickModes);
+  document.addEventListener('htmx:after:swap', syncQuickModes);
+  document.addEventListener('htmx:before:history:restore', syncQuickModes);
 
   function setTheme(theme) {
     if (THEMES.indexOf(theme) < 0) {

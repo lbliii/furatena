@@ -179,7 +179,6 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
-    env["FURA_HTMX_PREVIEW"] = "2.0.10"
     env["PYTHONUNBUFFERED"] = "1"
     proc = subprocess.Popen(
         [
@@ -214,9 +213,9 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
 def htmx4_author_server(
     tmp_path: Path, request: pytest.FixtureRequest
 ) -> Iterator[tuple[str, Path]]:
-    configured = getattr(request, "param", ("4.0.0-beta5", "docs"))
-    pin, layout = configured[0], configured[1]
-    review = len(configured) > 2 and configured[2] == "review"
+    configured = getattr(request, "param", ("docs",))
+    layout = configured[0]
+    review = "review" in configured[1:]
     page = _write_author_fixture(tmp_path, project_theme=layout == "docs")
     if layout == "vanilla":
         with (tmp_path / "docs.yaml").open("a", encoding="utf-8") as config:
@@ -224,7 +223,6 @@ def htmx4_author_server(
     port = _free_port()
     env = os.environ.copy()
     env["FURA_APP_ROOT"] = str(tmp_path)
-    env["FURA_HTMX_PREVIEW"] = pin
     env["PYTHONUNBUFFERED"] = "1"
     env.pop("FURA_STUDIO_REVIEW_TOKEN", None)
     if review:
@@ -483,7 +481,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
     try:
         response = await page.goto(f"{base_url}/docs/_author/studio?slug=docs/page")
         assert response and response.ok
-        assert await page.evaluate("htmx.version") == "2.0.10"
+        assert await page.evaluate("htmx.version") == "4.0.2"
         assert await page.locator('script[data-chirp="htmx"]').count() == 1
         await _wait_for_request_count(streams)
         await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
@@ -507,7 +505,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
         assert len(streams) == len(reloads) == 1
         async with page.expect_response(lambda r: r.request.method == "POST") as stale_save:
             await page.get_by_role("button", name="Save source").click()
-        assert (await stale_save.value).status == 200
+        assert (await stale_save.value).status == 409
         await page.locator('[data-author-studio-ok="false"]').wait_for()
         assert await revision.input_value() == original_revision
         assert "New source from another editor." in page_path.read_text()
@@ -596,8 +594,8 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
     page.on("request", record_request)
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
-        assert await page.evaluate("htmx.version") == "4.0.0-beta5"
-        assert await page.locator('script[data-fura-htmx-preview="4.0.0-beta5"]').count() == 1
+        assert await page.evaluate("htmx.version") == "4.0.2"
+        assert await page.locator('script[src*="/docs-vendor/htmx-4.0.2.min.js"]').count() == 1
         await page.locator("#page-root").get_by_text("Hello from browser SSE.").wait_for()
 
         target = page.locator('#page-content a[href="/docs/target/"]').first
@@ -750,7 +748,7 @@ async def test_author_eventsource_fallback_owns_one_stream_without_htmx_sse(
             event_requests.append(request.url)
 
     page.on("request", record_request)
-    await page.route("**/htmx-ext-sse.js*", lambda route: route.abort())
+    await page.route("**/hx-sse-4.0.2.min.js*", lambda route: route.abort())
 
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
@@ -1103,7 +1101,7 @@ async def test_author_studio_save_and_create_refresh_preview(
     draft_path = page_path.parent / "studio-draft.md"
     await page.add_init_script(
         """
-        document.addEventListener("htmx:load", () => {
+        document.addEventListener("htmx:after:process", () => {
           window.__furaHtmxReady = true;
         });
         """
@@ -1185,7 +1183,7 @@ async def test_search_result_navigates_to_document(
 @pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
-async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
+async def test_hover_preloads_boosted_link_and_click_reuses_preloaded_response(
     browser: Browser,
     author_server: tuple[str, Path],
 ) -> None:
@@ -1194,55 +1192,39 @@ async def test_hover_preloads_boosted_link_and_click_uses_cached_response(
     page = await context.new_page()
     target_url = f"{base_url}/docs/target/"
     target_requests: list[Any] = []
-    devtools = await context.new_cdp_session(page)
-    await devtools.send("Network.enable")
-    target_response_sources: list[dict[str, Any]] = []
 
     def record_request(request: Any) -> None:
         if request.url == target_url:
             target_requests.append(request)
 
-    def record_response(event: dict[str, Any]) -> None:
-        if event["response"]["url"] == target_url:
-            target_response_sources.append(
-                {
-                    "fromDiskCache": event["response"].get("fromDiskCache"),
-                    "fromPrefetchCache": event["response"].get("fromPrefetchCache"),
-                    "fromServiceWorker": event["response"].get("fromServiceWorker"),
-                }
-            )
-
     page.on("request", record_request)
-    devtools.on("Network.responseReceived", record_response)
     try:
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
         await target.wait_for()
-        await expect(target).to_have_js_property("preloadState", "READY")
         assert await target.get_attribute("hx-boost") == "true"
-        assert await target.get_attribute("preload") == "mouseover"
+        assert await target.get_attribute("hx-preload") == "mouseover"
+        assert await target.evaluate("link => link._htmx?.preload ?? null") is None
 
         async with page.expect_response(
-            lambda response: (
-                response.url == target_url
-                and response.request.headers.get("hx-preloaded") == "true"
-            ),
-            timeout=10_000,
-        ) as response_info:
+            lambda response: response.url == target_url
+        ) as preload_info:
             await target.hover()
-        preload_response = await response_info.value
+        preload_response = await preload_info.value
         assert preload_response.ok
-        assert preload_response.headers.get("cache-control") == "private, max-age=60"
-        await expect(target).to_have_js_property("preloadState", "DONE")
+        assert preload_response.request.headers.get("hx-request-type") == "full"
+        await page.wait_for_function(
+            "selector => Boolean(document.querySelector(selector)?._htmx?.preload)",
+            arg='#page-content a[href="/docs/target/"]',
+        )
         assert len(target_requests) == 1
 
         await target.click()
         await page.wait_for_url(target_url)
         await page.locator("#page-root").get_by_text("Preloaded target response.").wait_for()
-        assert len(target_requests) == 2
-        # Playwright emits a request event for the cache read; Chromium confirms
-        # that the click response was served from disk without a second network fetch.
-        assert [source["fromDiskCache"] for source in target_response_sources] == [False, True]
+        # htmx 4 keeps the hover fetch and hands it to the click, so no second request is sent.
+        await page.wait_for_timeout(250)
+        assert len(target_requests) == 1
     finally:
         await context.close()
 
@@ -1303,7 +1285,7 @@ async def test_directive_tabs_keyboard_sync_and_readable_fallback(
 @pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
-async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
+async def test_hover_preload_started_just_before_click_still_navigates(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:
     base_url, _ = author_server
@@ -1311,23 +1293,19 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
     page = await context.new_page()
     allow_navigation = asyncio.Event()
     navigation_started = asyncio.Event()
-    preload_started = asyncio.Event()
     target_url = f"{base_url}/docs/target/"
 
     async def delay_navigation(route):
-        if route.request.headers.get("hx-preloaded") == "true":
-            preload_started.set()
-        elif route.request.headers.get("hx-boosted") == "true":
-            navigation_started.set()
-            await allow_navigation.wait()
+        navigation_started.set()
+        await allow_navigation.wait()
         await route.continue_()
 
     try:
         await page.route(target_url, delay_navigation)
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
-        await expect(target).to_have_js_property("preloadState", "READY")
-        # Click during the extension's 100 ms hover delay, before the preload is issued.
+        await target.wait_for()
+        # Start the hover preload and click before its response arrives.
         await target.evaluate(
             """link => {
                 link.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
@@ -1335,7 +1313,6 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
             }"""
         )
         await asyncio.wait_for(navigation_started.wait(), 5)
-        await asyncio.wait_for(preload_started.wait(), 5)
         allow_navigation.set()
         await page.wait_for_url(target_url, timeout=5_000)
         await page.get_by_text("Preloaded target response.").wait_for()
@@ -1348,7 +1325,7 @@ async def test_legacy_hover_timer_cannot_cancel_an_inflight_click(
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
+@pytest.mark.parametrize("htmx4_author_server", [("docs",)], indirect=True)
 async def test_htmx4_stable_hover_click_and_history(
     browser: Browser, htmx4_author_server: tuple[str, Path]
 ) -> None:
@@ -1414,7 +1391,7 @@ async def test_htmx4_stable_hover_click_and_history(
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs")], indirect=True)
+@pytest.mark.parametrize("htmx4_author_server", [("docs",)], indirect=True)
 async def test_htmx4_stable_studio_draft_save_and_teardown(
     browser: Browser, htmx4_author_server: tuple[str, Path]
 ) -> None:
@@ -1573,7 +1550,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
 @pytest.mark.browser_responsive
 @pytest.mark.parametrize(
     "htmx4_author_server",
-    [("4.0.2", "docs", "review"), ("2.0.10", "docs", "review")],
+    [("docs", "review")],
     indirect=True,
 )
 async def test_studio_review_keeps_unsaved_edits(
@@ -1668,9 +1645,7 @@ async def test_studio_review_keeps_unsaved_edits(
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_authoring
-@pytest.mark.parametrize(
-    "htmx4_author_server", [("4.0.2", "docs", "review"), ("4.0.2", "docs")], indirect=True
-)
+@pytest.mark.parametrize("htmx4_author_server", [("docs", "review"), ("docs",)], indirect=True)
 async def test_studio_defers_metadata_reload_with_unsaved_edits(
     browser: Browser, htmx4_author_server: tuple[str, Path]
 ) -> None:
@@ -1708,7 +1683,7 @@ async def test_studio_defers_metadata_reload_with_unsaved_edits(
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_authoring
-@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
+@pytest.mark.parametrize("htmx4_author_server", [("docs", "review")], indirect=True)
 async def test_studio_review_without_script_preserves_editor(
     browser: Browser, htmx4_author_server: tuple[str, Path]
 ) -> None:
@@ -1733,7 +1708,7 @@ async def test_studio_review_without_script_preserves_editor(
 @pytest.mark.browser_full
 @pytest.mark.browser_authoring
 @pytest.mark.browser_htmx4
-@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "docs", "review")], indirect=True)
+@pytest.mark.parametrize("htmx4_author_server", [("docs", "review")], indirect=True)
 async def test_htmx4_stable_studio_submit_for_review_swaps_workspace(
     browser: Browser, htmx4_author_server: tuple[str, Path]
 ) -> None:
@@ -1801,7 +1776,7 @@ async def test_htmx4_stable_studio_submit_for_review_swaps_workspace(
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
-@pytest.mark.parametrize("htmx4_author_server", [("4.0.2", "vanilla")], indirect=True)
+@pytest.mark.parametrize("htmx4_author_server", [("vanilla",)], indirect=True)
 async def test_htmx4_stable_vanilla_navigation_without_javascript(
     browser: Browser, htmx4_author_server: tuple[str, Path]
 ) -> None:

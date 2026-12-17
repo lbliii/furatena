@@ -76,7 +76,6 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
 async def test_open_reader_across_asset_releases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
 
     def build(name: str) -> DocsApp:
         site = tmp_path / name
@@ -172,7 +171,6 @@ async def test_open_reader_across_asset_releases(
 async def test_stable_docs_shell_keyboard_and_navigation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str
 ) -> None:
-    monkeypatch.delenv("FURA_HTMX_PREVIEW", raising=False)
     if source == "packaged":
         docs_yaml = _packaged_site(tmp_path)
         with docs_yaml.open("a") as settings:
@@ -236,15 +234,15 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             # visual enhancements run. Exercise that interval on the real swap.
             await page.evaluate("""(() => {
                 function activate(event) {
-                    if (event.detail.target?.id !== 'main') return;
-                    document.body.removeEventListener('htmx:afterSwap', activate, true);
+                    if (event.detail.ctx?.target?.id !== 'main') return;
+                    document.body.removeEventListener('htmx:after:swap', activate, true);
                     document.body.removeEventListener('htmx:after:swap', activate, true);
                     const menu = document.querySelector('#docs-sidebar [data-chirp-theme-menu] [popover]');
                     menu.showPopover();
                     menu.querySelector('[data-appearance="oled"]').click();
                     window.appearanceDuringSwap = document.documentElement.dataset.theme;
                 }
-                document.body.addEventListener('htmx:afterSwap', activate, true);
+                document.body.addEventListener('htmx:after:swap', activate, true);
                 document.body.addEventListener('htmx:after:swap', activate, true);
             })()""")
             await link.focus()
@@ -878,7 +876,6 @@ async def test_gilded_mobile_partial_styles() -> None:
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
 async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FURA_HTMX_PREVIEW", "4.0.2")
     docs = DocsApp.from_paths(
         REPO / "app/docs.yaml",
         repo_root=REPO,
@@ -921,7 +918,7 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
             await check_sections("rgb(12, 36, 36)")
             # Click the incoming header before deferred enhancements can update its ARIA state.
             await page.evaluate("""() => {
-                document.addEventListener('htmx:afterSwap', () => {
+                document.addEventListener('htmx:after:swap', () => {
                     document.querySelector('[data-fura-theme-switch]').click();
                 }, {once: true, capture: true});
             }""")
@@ -1981,7 +1978,6 @@ async def test_vanilla_guide_can_opt_into_reader_and_search(tmp_path: Path) -> N
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
 async def test_http_reference_swap_respects_document_csp(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FURA_HTMX_PREVIEW", "4.0.2")
     docs = DocsApp.from_paths(
         REPO / "app/docs.yaml",
         repo_root=REPO,

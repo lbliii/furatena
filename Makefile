@@ -474,7 +474,7 @@ ci-browser-full:
 
 ci-browser-htmx4-preview:
 	mkdir -p $(BROWSER_RESULTS)
-	FURA_HTMX_PREVIEW=4.0.0-beta5 $(PYTEST) \
+	$(PYTEST) \
 		--junitxml=$(BROWSER_RESULTS)/htmx4-preview.xml \
 		-m "browser and browser_htmx4" $(BROWSER_TESTS)
 
