@@ -61,7 +61,7 @@ help:
 	@echo "  make retrieval-benchmark  known-answer ranking quality/cost report"
 	@echo ""
 	@echo "CI lanes (see docs/CI.md)"
-	@echo "  make preflight    format, ruff, ty ratchet, import gates (no tests)"
+	@echo "  make preflight    format, ruff, ty ratchet, import gates and layer contracts (no tests)"
 	@echo "  make ci-fast      lint + ty ratchets + core unit tests (~30s)"
 	@echo "  make ci-contract  hypermedia/content contract tests (~60s)"
 	@echo "  make ci-coverage  core per-module coverage ratchets (~60s)"
@@ -162,14 +162,17 @@ gh-release:
 		-F -; \
 	echo "✓ GitHub release $$TAG created (PyPI publish will run via workflow)"
 
+import-contracts:
+	$(UV_RUN) lint-imports --no-cache
+
 ty-audit:
 	$(UV_RUN) python scripts/check_ty_diagnostics.py --report-only --json
 
 ty-ratchet:
 	$(UV_RUN) python scripts/check_ty_diagnostics.py
 
-preflight: format-check
-	$(UV_RUN) ruff check src tests app scripts/check_dependency_imports.py scripts/check_internal_imports.py
+preflight: format-check import-contracts
+	$(UV_RUN) ruff check src tests app scripts/check_dependency_imports.py scripts/check_internal_imports.py scripts/import_contracts.py
 	$(MAKE) ty-ratchet
 	$(UV_RUN) python scripts/check_dependency_imports.py
 	$(UV_RUN) python scripts/check_internal_imports.py
@@ -218,7 +221,7 @@ plume-check:
 	sh app/site_templates/render.sh --check
 	$(PYTHON) app/site_templates/verify.py
 
-ci-fast: format-check hygiene plume-check
+ci-fast: format-check hygiene plume-check import-contracts
 	$(UV_RUN) ruff check src tests app
 	$(MAKE) ty-ratchet
 	$(UV_RUN) ty check \
@@ -270,7 +273,6 @@ ci-fast: format-check hygiene plume-check
 		src/furatena/catalog/authoring.py \
 		src/furatena/catalog/lifecycle.py \
 		src/furatena/catalog/models.py \
-		src/furatena/cli/authoring.py \
 		src/furatena/cli/commands/publish_shard.py \
 		src/furatena/cli/contracts.py \
 		src/furatena/catalog/validation.py

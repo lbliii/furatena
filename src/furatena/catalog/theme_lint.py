@@ -9,7 +9,7 @@ from furatena.catalog.config import DocsConfig
 from furatena.catalog.docs_core import load_docs_core
 from furatena.catalog.paths import BROWSER_ASSETS
 from furatena.catalog.presentation_pack import PresentationPackError, resolve_presentation
-from furatena.catalog.theme_pack import resolve_theme_paths
+from furatena.catalog.theme_paths import resolve_theme_paths
 from furatena.catalog.theme_preset import (
     validate_font_name,
     validate_measure_value,

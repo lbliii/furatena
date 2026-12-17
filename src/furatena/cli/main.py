@@ -9,11 +9,12 @@ from furatena.cli.commands import COMMANDS
 from furatena.cli.commands._shared import _finish_result, _json_output
 from furatena.cli.contracts import CommandResult, command_result_from_catalog_error
 
+__all__ = ["main", "run_command"]
 
-def _build_parser() -> argparse.ArgumentParser:
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="fura",
-        description="Fura — CLI for Furatena (hypermedia docs catalog)",
+        prog="fura", description="Fura — CLI for Furatena (hypermedia docs catalog)"
     )
     parser.add_argument(
         "--version",
@@ -26,15 +27,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Furatena app root containing docs.yaml (default: cwd, ./app, or packaged dogfood app)",
     )
     parser.add_argument(
-        "--config",
-        default=None,
-        help="Path to docs.yaml (default: APP_ROOT/docs.yaml)",
+        "--config", default=None, help="Path to docs.yaml (default: APP_ROOT/docs.yaml)"
     )
     parser.add_argument(
         "--autodoc-config",
         default=None,
         help="Path to autodoc.yaml (default: REPO/config/autodoc.yaml when present)",
     )
+    parser.set_defaults(cli_parser=parser)
     subparsers = parser.add_subparsers(dest="command", required=True)
     for command in COMMANDS:
         command.configure(subparsers)
@@ -42,7 +42,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _invoke(argv: list[str] | None = None) -> tuple[argparse.Namespace, CommandResult | None]:
-    args = _build_parser().parse_args(argv)
+    args = build_parser().parse_args(argv)
     try:
         return args, args.handler(args)
     except CatalogError as exc:

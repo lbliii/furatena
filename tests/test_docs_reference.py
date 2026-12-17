@@ -12,17 +12,17 @@ from furatena.catalog.docs_reference import (
     environment_reference_records,
     render_docs_reference,
 )
-from furatena.cli.main import run_command
+from furatena.cli.main import build_parser, run_command
 
 REPO = Path(__file__).resolve().parents[1]
 REFERENCE = REPO / "content" / "furatena" / "docs" / "reference" / "generated-cli-config.md"
 
 
 def test_committed_reference_matches_active_implementation() -> None:
-    rendered = render_docs_reference()
+    rendered = render_docs_reference(build_parser())
 
     assert REFERENCE.read_text(encoding="utf-8") == rendered
-    assert len(cli_reference_records()) >= 30
+    assert len(cli_reference_records(build_parser())) >= 30
     assert len(config_reference_records()) >= 90
     environment = {record["name"]: record for record in environment_reference_records()}
     assert {
@@ -63,7 +63,7 @@ def test_command_builder_exposes_parser_help_and_value_types(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("AWS_REGION", "private-region-sentinel")
-    commands = render_docs_reference().partition("## Configuration fields")[0]
+    commands = render_docs_reference(build_parser()).partition("## Configuration fields")[0]
     assert "reference_layout: cli" in commands
     assert "Command parser contract." not in commands
     assert "private-region-sentinel" not in commands

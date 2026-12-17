@@ -14,6 +14,7 @@ from furatena.catalog.autodoc import load_autodoc_config, python_modules
 from furatena.catalog.autodoc.elements import DocElement
 from furatena.catalog.content_ir import reserve_anchor
 from furatena.catalog.docs_reference import cli_reference_records
+from furatena.cli.main import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,7 +23,7 @@ def cli_reference() -> dict[str, Any]:
     """Project the same command and flag records used in the reader's tables."""
     url = "/docs/reference/generated-cli-config/"
     commands = []
-    for record in cli_reference_records():
+    for record in cli_reference_records(build_parser()):
         command = str(record["command"])
         options = []
         for option in cast(list[dict[str, Any]], record["options"]):

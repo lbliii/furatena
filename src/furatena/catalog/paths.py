@@ -11,6 +11,8 @@ def catalog_root() -> Path:
 
 
 BROWSER_ASSETS = catalog_root() / "browser_assets"
+# Packaged themes are data: CSS, templates, and manifests with no Python of their own.
+PACKAGED_THEMES = catalog_root().parent / "themes"
 
 
 def schemas_root() -> Path:

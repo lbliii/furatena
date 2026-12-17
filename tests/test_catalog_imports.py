@@ -28,25 +28,6 @@ assert not loaded, sorted(loaded)
     subprocess.run([sys.executable, "-I", "-X", "gil=0", "-c", code], timeout=15, check=True)
 
 
-def test_legacy_authoring_imports_resolve_to_catalog_operations() -> None:
-    from furatena.catalog import authoring
-    from furatena.cli import authoring as legacy
-
-    for name in (
-        "AuthorDiagnostic",
-        "AuthorOperationResult",
-        "ResolvedAuthorTarget",
-        "author_apply_edit",
-        "author_new",
-        "author_read_source",
-        "author_save_source",
-        "author_status",
-        "author_transition",
-        "author_validate",
-    ):
-        assert getattr(legacy, name) is getattr(authoring, name)
-
-
 def test_model_import_leaves_web_app_and_cli_unloaded() -> None:
     code = """
 import sys

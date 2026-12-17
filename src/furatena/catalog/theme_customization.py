@@ -11,7 +11,7 @@ from pathlib import Path
 from furatena.catalog.config import DocsConfig
 from furatena.catalog.presentation_pack import resolve_presentation
 from furatena.catalog.theme import DocsTheme
-from furatena.catalog.theme_pack import resolve_theme_paths
+from furatena.catalog.theme_paths import resolve_theme_paths
 
 _TEXT_SUFFIXES = {
     ".css",

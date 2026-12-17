@@ -14,7 +14,7 @@ def _run_docs_reference(args: argparse.Namespace) -> CommandResult:
     from furatena.catalog.docs_reference import render_docs_reference
 
     output = Path(args.output).expanduser().resolve()
-    rendered = render_docs_reference()
+    rendered = render_docs_reference(args.cli_parser)
     if args.check:
         actual = output.read_text(encoding="utf-8") if output.is_file() else ""
         matches = actual == rendered

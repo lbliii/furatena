@@ -7,7 +7,7 @@ import ast
 from pathlib import Path
 from typing import Any
 
-from furatena.catalog.docs_inventory import _config_surfaces
+from furatena.catalog.docs_inventory import _config_surfaces, iter_cli_commands
 
 
 def _display(value: object) -> str:
@@ -52,44 +52,33 @@ def _action_record(action: argparse.Action) -> dict[str, object]:
     }
 
 
-def cli_reference_records() -> tuple[dict[str, object], ...]:
-    """Return every parser command and option, including global options."""
-
-    # Import lazily so catalog consumers do not initialize the CLI command graph.
-    from furatena.cli.main import _build_parser
-
-    parser = _build_parser()
-    records: list[dict[str, object]] = []
-
-    def record(current: argparse.ArgumentParser, command: str, summary: str = "") -> None:
-        options = [
+def _command_record(
+    parser: argparse.ArgumentParser, command: str, summary: str
+) -> dict[str, object]:
+    return {
+        "command": command,
+        "description": parser.description or "",
+        "help": summary,
+        "options": [
             _action_record(action)
-            for action in current._actions
+            for action in parser._actions
             if not isinstance(action, argparse._SubParsersAction)
             and action.dest != "help"
             and action.help != argparse.SUPPRESS
-        ]
-        records.append(
-            {
-                "command": command,
-                "description": current.description or "",
-                "help": summary,
-                "options": options,
-            }
-        )
-        for action in current._actions:
-            if not isinstance(action, argparse._SubParsersAction):
-                continue
-            summaries = {choice.dest: choice.help for choice in action._choices_actions}
-            seen: set[int] = set()
-            for name, child in sorted(action.choices.items()):
-                if id(child) in seen:
-                    continue
-                seen.add(id(child))
-                record(child, f"{command} {name}", summaries.get(name) or "")
+        ],
+    }
 
-    record(parser, "fura")
-    return tuple(records)
+
+def cli_reference_records(cli_parser: argparse.ArgumentParser) -> tuple[dict[str, object], ...]:
+    """Return every parser command and option, including global options."""
+
+    return (
+        _command_record(cli_parser, "fura", ""),
+        *(
+            _command_record(child, " ".join(("fura", *path)), summary)
+            for path, child, summary in iter_cli_commands(cli_parser)
+        ),
+    )
 
 
 def config_reference_records() -> tuple[dict[str, object], ...]:
@@ -178,7 +167,7 @@ def environment_reference_records(
     )
 
 
-def render_docs_reference() -> str:
+def render_docs_reference(cli_parser: argparse.ArgumentParser) -> str:
     """Render the committed generated reference."""
 
     lines = [
@@ -204,7 +193,7 @@ def render_docs_reference() -> str:
         "## CLI commands and options",
         "",
     ]
-    for record in cli_reference_records():
+    for record in cli_reference_records(cli_parser):
         lines.extend(
             [
                 f"### `{record['command']}`",

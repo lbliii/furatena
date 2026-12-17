@@ -92,8 +92,9 @@ The public Python API is the union of `__all__` from these modules:
 - `furatena`
 - `furatena.catalog`
 - `furatena.catalog.sources`
-- `furatena.cli`
-- `furatena.themes`
+- `furatena.catalog.theme_pack`
+- `furatena.cli.contracts`
+- `furatena.cli.main`
 
 The exact symbol lists are recorded in `support-policy.json` and checked in CI.
 Other modules, attributes prefixed with `_`, and imports not re-exported by one
@@ -104,7 +105,7 @@ for contributors without making it public.
 input/output records are the supported source-adapter extension boundary.
 Adapters must be safe when called concurrently under CPython free-threading.
 
-`furatena.themes.ThemePack` and the `furatena.themes` package entry-point group
+`furatena.catalog.theme_pack.ThemePack` and the `furatena.themes` package entry-point group
 are the supported installable-theme boundary. The pack fields and asset paths
 documented in [THEMING.md](THEMING.md) are stable; private template context or
 undocumented CSS implementation details are not.

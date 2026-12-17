@@ -8,7 +8,7 @@ from pathlib import Path
 from furatena.catalog.benchmarks import assert_free_threading
 from furatena.catalog.presentation_pack import load_presentation_manifest
 from furatena.catalog.theme_init import init_theme_pack
-from furatena.cli.main import _build_parser, main
+from furatena.cli.main import build_parser, main
 
 EXPECTED_SPARSE_SKIN_FILES = {
     "README.md",
@@ -111,7 +111,7 @@ def test_theme_init_relative_directory_stays_beneath_selected_app_root(
 def test_theme_init_parser_keeps_default_relative_to_selected_app_root(tmp_path: Path) -> None:
     app_root = tmp_path / "other"
 
-    args = _build_parser().parse_args(["--app-root", str(app_root), "theme", "init"])
+    args = build_parser().parse_args(["--app-root", str(app_root), "theme", "init"])
 
     assert args.directory == "theme-skin"
     assert Path(args.app_root) == app_root

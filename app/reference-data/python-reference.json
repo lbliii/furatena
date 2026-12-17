@@ -8687,17 +8687,31 @@
         },
         {
           "annotations": {
+            "parser": "argparse.ArgumentParser",
+            "prefix": "tuple[str, ...]",
+            "return": "Iterator[tuple[tuple[str, ...], argparse.ArgumentParser, str]]"
+          },
+          "description": "Yield every subcommand once: parents first, then siblings by name.\n\nEach item is the command path below the root parser, its parser, and its\none-line help. Aliases share one parser and appear only under one name.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.docs_inventory.iter_cli_commands",
+          "signature": "def iter_cli_commands(parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()) -> Iterator[tuple[tuple[str, ...], argparse.ArgumentParser, str]]",
+          "url": "/api/furatena/catalog/docs_inventory/#furatenacatalogdocs_inventoryiter_cli_commands"
+        },
+        {
+          "annotations": {
+            "cli_parser": "argparse.ArgumentParser",
             "docs_app": "Any",
             "return": "tuple[PublicSurface, ...]"
           },
-          "description": "Collect stable public contracts from their implementation metadata.",
+          "description": "Collect stable public contracts from their implementation metadata.\n\nThe CLI layer passes its own parser, so the catalog never imports the CLI.",
           "kind": "function",
           "qualified_name": "furatena.catalog.docs_inventory.collect_public_surfaces",
-          "signature": "def collect_public_surfaces(docs_app: Any) -> tuple[PublicSurface, ...]",
+          "signature": "def collect_public_surfaces(docs_app: Any, *, cli_parser: argparse.ArgumentParser) -> tuple[PublicSurface, ...]",
           "url": "/api/furatena/catalog/docs_inventory/#furatenacatalogdocs_inventorycollect_public_surfaces"
         },
         {
           "annotations": {
+            "cli_parser": "argparse.ArgumentParser",
             "docs_app": "Any",
             "documentation_roots": "tuple[Path, ...]",
             "previous": "dict[str, object] | None",
@@ -8706,7 +8720,7 @@
           "description": "Link public surfaces to docs and identify missing or stale coverage.",
           "kind": "function",
           "qualified_name": "furatena.catalog.docs_inventory.build_documentation_inventory",
-          "signature": "def build_documentation_inventory(docs_app: Any, *, documentation_roots: tuple[Path, ...], previous: dict[str, object] | None = None) -> dict[str, object]",
+          "signature": "def build_documentation_inventory(docs_app: Any, *, cli_parser: argparse.ArgumentParser, documentation_roots: tuple[Path, ...], previous: dict[str, object] | None = None) -> dict[str, object]",
           "url": "/api/furatena/catalog/docs_inventory/#furatenacatalogdocs_inventorybuild_documentation_inventory"
         }
       ],
@@ -8775,6 +8789,28 @@
         },
         {
           "annotations": {
+            "commands": "Mapping[tuple[str, ...], frozenset[str]]",
+            "root_options": "frozenset[str]"
+          },
+          "description": "The long options the root parser and each fura command accept.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.docs_quality.CliContract",
+          "url": "/api/furatena/catalog/docs_quality/#furatenacatalogdocs_qualityclicontract"
+        },
+        {
+          "annotations": {
+            "cli_parser": "argparse.ArgumentParser",
+            "return": "CliContract"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.docs_quality.CliContract.from_parser",
+          "signature": "def from_parser(cls, cli_parser: argparse.ArgumentParser) -> CliContract",
+          "url": "/api/furatena/catalog/docs_quality/#furatenacatalogdocs_qualityclicontractfrom_parser"
+        },
+        {
+          "annotations": {
+            "cli_parser": "argparse.ArgumentParser",
             "docs_app": "Any",
             "documentation_roots": "tuple[Path, ...]",
             "exemptions": "tuple[dict[str, str], ...]",
@@ -8786,7 +8822,7 @@
           "description": "Build the unified docs-quality report.",
           "kind": "function",
           "qualified_name": "furatena.catalog.docs_quality.build_docs_quality_report",
-          "signature": "def build_docs_quality_report(docs_app: Any, *, documentation_roots: tuple[Path, ...], exemptions: tuple[dict[str, str], ...] = (), previous_inventory: dict[str, object] | None = None, freshness_days: int = 180, today: date | None = None) -> dict[str, object]",
+          "signature": "def build_docs_quality_report(docs_app: Any, *, cli_parser: argparse.ArgumentParser, documentation_roots: tuple[Path, ...], exemptions: tuple[dict[str, str], ...] = (), previous_inventory: dict[str, object] | None = None, freshness_days: int = 180, today: date | None = None) -> dict[str, object]",
           "url": "/api/furatena/catalog/docs_quality/#furatenacatalogdocs_qualitybuild_docs_quality_report"
         }
       ],
@@ -8799,12 +8835,13 @@
       "symbols": [
         {
           "annotations": {
+            "cli_parser": "argparse.ArgumentParser",
             "return": "tuple[dict[str, object], ...]"
           },
           "description": "Return every parser command and option, including global options.",
           "kind": "function",
           "qualified_name": "furatena.catalog.docs_reference.cli_reference_records",
-          "signature": "def cli_reference_records() -> tuple[dict[str, object], ...]",
+          "signature": "def cli_reference_records(cli_parser: argparse.ArgumentParser) -> tuple[dict[str, object], ...]",
           "url": "/api/furatena/catalog/docs_reference/#furatenacatalogdocs_referencecli_reference_records"
         },
         {
@@ -8830,12 +8867,13 @@
         },
         {
           "annotations": {
+            "cli_parser": "argparse.ArgumentParser",
             "return": "str"
           },
           "description": "Render the committed generated reference.",
           "kind": "function",
           "qualified_name": "furatena.catalog.docs_reference.render_docs_reference",
-          "signature": "def render_docs_reference() -> str",
+          "signature": "def render_docs_reference(cli_parser: argparse.ArgumentParser) -> str",
           "url": "/api/furatena/catalog/docs_reference/#furatenacatalogdocs_referencerender_docs_reference"
         }
       ],
@@ -24183,6 +24221,13 @@
       "url": "/api/furatena/catalog/record_types/"
     },
     {
+      "description": "Cross-reference resolution for Patitas roles.",
+      "name": "furatena.catalog.references",
+      "source_path": "src/furatena/catalog/references/__init__.py",
+      "symbols": [],
+      "url": "/api/furatena/catalog/references/"
+    },
+    {
       "description": "Reference resolution context for Patitas roles.",
       "name": "furatena.catalog.references.context",
       "source_path": "src/furatena/catalog/references/context.py",
@@ -26575,6 +26620,13 @@
         }
       ],
       "url": "/api/furatena/catalog/rewrites/"
+    },
+    {
+      "description": "Patitas inline roles that Furatena registers.",
+      "name": "furatena.catalog.roles",
+      "source_path": "src/furatena/catalog/roles/__init__.py",
+      "symbols": [],
+      "url": "/api/furatena/catalog/roles/"
     },
     {
       "description": "Inline glossary term role — {gterm}`Term`.",
@@ -30756,7 +30808,7 @@
       "url": "/api/furatena/catalog/theme_lint/"
     },
     {
-      "description": "Theme pack discovery and path resolution.",
+      "description": "Theme pack type and entry-point discovery.",
       "name": "furatena.catalog.theme_pack",
       "source_path": "src/furatena/catalog/theme_pack.py",
       "symbols": [
@@ -30789,23 +30841,6 @@
         },
         {
           "annotations": {
-            "app_assets_root": "Path",
-            "directives": "Path | None",
-            "docs_core": "DocsCorePack | None",
-            "fonts_dir": "Path | None",
-            "js_dir": "Path | None",
-            "pack": "ThemePack | PresentationPack | None",
-            "styles": "Path | None",
-            "templates": "Path | None",
-            "tokens": "Path | None"
-          },
-          "description": "Absolute paths for skin assets after applying ``theme.use`` + overrides.",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.theme_pack.ResolvedThemePaths",
-          "url": "/api/furatena/catalog/theme_pack/#furatenacatalogtheme_packresolvedthemepaths"
-        },
-        {
-          "annotations": {
             "name": "str",
             "return": "ThemePack"
           },
@@ -30824,6 +30859,31 @@
           "qualified_name": "furatena.catalog.theme_pack.list_theme_packs",
           "signature": "def list_theme_packs() -> tuple[str, ...]",
           "url": "/api/furatena/catalog/theme_pack/#furatenacatalogtheme_packlist_theme_packs"
+        }
+      ],
+      "url": "/api/furatena/catalog/theme_pack/"
+    },
+    {
+      "description": "Resolve skin asset paths from theme.use, presentation packs, and app overrides.",
+      "name": "furatena.catalog.theme_paths",
+      "source_path": "src/furatena/catalog/theme_paths.py",
+      "symbols": [
+        {
+          "annotations": {
+            "app_assets_root": "Path",
+            "directives": "Path | None",
+            "docs_core": "DocsCorePack | None",
+            "fonts_dir": "Path | None",
+            "js_dir": "Path | None",
+            "pack": "ThemePack | PresentationPack | None",
+            "styles": "Path | None",
+            "templates": "Path | None",
+            "tokens": "Path | None"
+          },
+          "description": "Absolute paths for skin assets after applying ``theme.use`` + overrides.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.theme_paths.ResolvedThemePaths",
+          "url": "/api/furatena/catalog/theme_paths/#furatenacatalogtheme_pathsresolvedthemepaths"
         },
         {
           "annotations": {
@@ -30833,12 +30893,12 @@
           },
           "description": "Merge ``theme.use`` pack defaults with per-app overrides.",
           "kind": "function",
-          "qualified_name": "furatena.catalog.theme_pack.resolve_theme_paths",
+          "qualified_name": "furatena.catalog.theme_paths.resolve_theme_paths",
           "signature": "def resolve_theme_paths(docs: DocsConfig, *, presentation: ResolvedPresentation | None = None) -> ResolvedThemePaths",
-          "url": "/api/furatena/catalog/theme_pack/#furatenacatalogtheme_packresolve_theme_paths"
+          "url": "/api/furatena/catalog/theme_paths/#furatenacatalogtheme_pathsresolve_theme_paths"
         }
       ],
-      "url": "/api/furatena/catalog/theme_pack/"
+      "url": "/api/furatena/catalog/theme_paths/"
     },
     {
       "description": "Generate preset CSS from ``docs.yaml`` theme measure and font config.",
@@ -31659,18 +31719,11 @@
       "url": "/api/furatena/catalog/workers/"
     },
     {
-      "description": "Fura CLI entry point.",
+      "description": "Fura command-line interface: thin adapters over the catalog.",
       "name": "furatena.cli",
       "source_path": "src/furatena/cli/__init__.py",
       "symbols": [],
       "url": "/api/furatena/cli/"
-    },
-    {
-      "description": "Compatibility imports for the catalog authoring operations.",
-      "name": "furatena.cli.authoring",
-      "source_path": "src/furatena/cli/authoring.py",
-      "symbols": [],
-      "url": "/api/furatena/cli/authoring/"
     },
     {
       "description": "Per-command parser and execution modules for the Fura CLI.",
@@ -32434,6 +32487,16 @@
       "symbols": [
         {
           "annotations": {
+            "return": "argparse.ArgumentParser"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.main.build_parser",
+          "signature": "def build_parser() -> argparse.ArgumentParser",
+          "url": "/api/furatena/cli/main/#furatenaclimainbuild_parser"
+        },
+        {
+          "annotations": {
             "argv": "list[str]",
             "return": "CommandResult | None"
           },
@@ -32573,6 +32636,39 @@
       "url": "/api/furatena/project/"
     },
     {
+      "description": "Named command blocks. Blocks that describe a deploy target come from that target.",
+      "name": "furatena.project.blocks",
+      "source_path": "src/furatena/project/blocks.py",
+      "symbols": [
+        {
+          "annotations": {
+            "layout": "Layout",
+            "name": "str",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.blocks.render_block",
+          "signature": "def render_block(name: str, layout: Layout = ROOT_LAYOUT, spec: ProjectSpec = DEFAULT_SPEC) -> str",
+          "url": "/api/furatena/project/blocks/#furatenaprojectblocksrender_block"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "spec": "ProjectSpec",
+            "text": "str"
+          },
+          "description": "Return `text` with the body of every command block rendered from the model.",
+          "kind": "function",
+          "qualified_name": "furatena.project.blocks.expand_commands",
+          "signature": "def expand_commands(text: str, spec: ProjectSpec = DEFAULT_SPEC) -> str",
+          "url": "/api/furatena/project/blocks/#furatenaprojectblocksexpand_commands"
+        }
+      ],
+      "url": "/api/furatena/project/blocks/"
+    },
+    {
       "description": "Fill project templates and expand command blocks from the project model.\n\nMarkdown files never type a Furatena command by hand. They hold a block:\n\n    <!-- fura:commands quickstart -->\n    ...generated...\n    <!-- /fura:commands -->\n\n`fura project sync` rewrites every block from the model, and a test fails when\na block is stale or a guarded document restates a command outside a block.",
       "name": "furatena.project.render",
       "source_path": "src/furatena/project/render.py",
@@ -32665,43 +32761,6 @@
           "qualified_name": "furatena.project.render.install",
           "signature": "def install(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
           "url": "/api/furatena/project/render/#furatenaprojectrenderinstall"
-        },
-        {
-          "annotations": {
-            "layout": "Layout",
-            "return": "str",
-            "spec": "ProjectSpec"
-          },
-          "description": "",
-          "kind": "function",
-          "qualified_name": "furatena.project.render.pages_workflow_block",
-          "signature": "def pages_workflow_block(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
-          "url": "/api/furatena/project/render/#furatenaprojectrenderpages_workflow_block"
-        },
-        {
-          "annotations": {
-            "layout": "Layout",
-            "name": "str",
-            "return": "str",
-            "spec": "ProjectSpec"
-          },
-          "description": "",
-          "kind": "function",
-          "qualified_name": "furatena.project.render.render_block",
-          "signature": "def render_block(name: str, layout: Layout = ROOT_LAYOUT, spec: ProjectSpec = DEFAULT_SPEC) -> str",
-          "url": "/api/furatena/project/render/#furatenaprojectrenderrender_block"
-        },
-        {
-          "annotations": {
-            "return": "str",
-            "spec": "ProjectSpec",
-            "text": "str"
-          },
-          "description": "Return `text` with the body of every command block rendered from the model.",
-          "kind": "function",
-          "qualified_name": "furatena.project.render.expand_commands",
-          "signature": "def expand_commands(text: str, spec: ProjectSpec = DEFAULT_SPEC) -> str",
-          "url": "/api/furatena/project/render/#furatenaprojectrenderexpand_commands"
         },
         {
           "annotations": {
@@ -33049,6 +33108,18 @@
           "qualified_name": "furatena.project.targets.GitHubPages.steps",
           "signature": "def steps(self, spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> Sequence[str]",
           "url": "/api/furatena/project/targets/#furatenaprojecttargetsgithubpagessteps"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.targets.pages_workflow_block",
+          "signature": "def pages_workflow_block(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/targets/#furatenaprojecttargetspages_workflow_block"
         }
       ],
       "url": "/api/furatena/project/targets/"
@@ -33524,7 +33595,7 @@
       "url": "/api/furatena/settings/"
     },
     {
-      "description": "Installable Furatena theme packs (``furatena.themes`` entry points).",
+      "description": "Packaged Furatena themes: CSS, templates, and presentation manifests.",
       "name": "furatena.themes",
       "source_path": "src/furatena/themes/__init__.py",
       "symbols": [],
@@ -33545,7 +33616,7 @@
       "url": "/api/furatena/themes/furatena/"
     },
     {
-      "description": "Vanilla's neutral Docs palette and standalone semantic layout.",
+      "description": "Vanilla palette and layout data. The catalog registers the palette as theme_pack.VANILLA.",
       "name": "furatena.themes.vanilla",
       "source_path": "src/furatena/themes/vanilla/__init__.py",
       "symbols": [],

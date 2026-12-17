@@ -147,7 +147,6 @@ def test_makefile_keeps_ty_audit_ratchet_and_first_wave_in_fast_ci() -> None:
         "src/furatena/catalog/authoring.py",
         "src/furatena/catalog/lifecycle.py",
         "src/furatena/catalog/models.py",
-        "src/furatena/cli/authoring.py",
         "src/furatena/cli/contracts.py",
     ):
         assert path in makefile
