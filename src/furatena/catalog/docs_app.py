@@ -116,7 +116,6 @@ from furatena.catalog.incremental import is_partial_reload
 from furatena.catalog.links import boost_internal_links, shell_link_attrs
 from furatena.catalog.observability import OperationalEventEmitter
 from furatena.catalog.page_assets import (
-    PAGE_ASSET_MANIFEST_URL,
     PageAssetManifest,
     build_page_asset_manifest,
     detect_node_features,
@@ -582,16 +581,16 @@ class DocsApp:
             workers=_server_workers(),
         )
         app = App(app_config)
-        app.add_middleware(AssetResponseMiddleware(self._current_assets), priority=-1)
+        app.add_middleware(
+            AssetResponseMiddleware(
+                self._current_assets,
+                page_manifest=lambda: self.page_asset_manifest().to_json(
+                    asset_release=self.asset_release
+                ),
+            ),
+            priority=-1,
+        )
         app.template_global("fura_asset_release")(lambda: self.asset_release.identity)
-
-        @app.route(PAGE_ASSET_MANIFEST_URL, referenced=True)
-        def page_asset_manifest_json() -> Response:
-            manifest = self.page_asset_manifest()
-            return Response(
-                body=manifest.to_json(asset_release=self.asset_release),
-                content_type="application/json",
-            ).with_header("Cache-Control", "no-store")
 
         if self.preview_environment is not None:
             preview_security = (
