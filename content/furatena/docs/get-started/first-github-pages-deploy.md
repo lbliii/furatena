@@ -12,16 +12,15 @@ category: onboarding
 
 This tutorial takes a Furatena app in `app/` to a verified GitHub Pages project
 site at `https://OWNER.github.io/REPOSITORY/`. If your app lives at the repository
-root, change `FURA_APP_ROOT` to `.` and use `frozen/` and `public/` below.
+root, as in a site made with `fura init`, use `frozen/` and `public/` below and drop
+`--app-root app` from the commands.
 
 ## 1. Verify the source locally
 
-Use free-threaded Python for the same runtime posture as CI:
+`fura` checks for free-threaded Python when it starts:
 
 ```bash
-export PYTHON_GIL=0
-export FURA_APP_ROOT=app
-uv run fura check --content-only --warnings-as-errors
+uv run fura --app-root app check --content-only --warnings-as-errors
 ```
 
 Fix source diagnostics before building. A successful source check does not prove
@@ -75,68 +74,72 @@ current project's base path. The crawler makes no network requests.
 
 ## 5. Add the Pages workflow
 
-Create `.github/workflows/pages.yml`:
+This is the workflow `fura init` writes, shown for an app in `app/`.
+Sites made with `fura init` already have it as `.github/workflows/docs.yml`.
 
+<!-- fura:commands github-pages-workflow layout=app -->
 ```yaml
-name: Deploy docs
+name: docs
 
 on:
   push:
-    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
-
-env:
-  PYTHON_GIL: "0"
-  FURA_APP_ROOT: app
-  FURA_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-  FURA_BASE_PATH: /${{ github.event.repository.name }}
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v8.2.0
         with:
           python-version: "3.14t"
-      - run: uv sync
-      - run: uv run fura check --content-only --warnings-as-errors
-      - run: >-
-          uv run fura build app/public
-          --full
-          --base-url "$FURA_BASE_URL"
-          --base-path "$FURA_BASE_PATH"
-      - run: >-
-          uv run python -m furatena.catalog.artifact_audit app/public
-          --site-url "$FURA_BASE_URL"
-          --base-path "$FURA_BASE_PATH"
-      - uses: actions/upload-pages-artifact@v3
+      - run: uv sync --python 3.14t
+      - run: uv run fura --app-root app check --content-only --warnings-as-errors
+      - name: Build for GitHub Pages
+        env:
+          FURA_BASE_URL: ${{ vars.FURA_BASE_URL }}
+        run: |
+          if [ -z "$FURA_BASE_URL" ]; then
+            host="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]').github.io"
+            repo="${GITHUB_REPOSITORY#*/}"
+            export FURA_BASE_URL="https://$host"
+            if [ "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')" != "$host" ]; then
+              export FURA_BASE_URL="$FURA_BASE_URL/$repo"
+            fi
+          fi
+          uv run fura --app-root app build
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: app/public
 
   deploy:
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy
+      - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 ```
+<!-- /fura:commands -->
+
 
 In repository **Settings → Pages**, choose **GitHub Actions** as the source. Push
-to `main`, wait for both jobs, then open the environment URL from the deploy job.
+to the default branch, wait for both jobs, then open the environment URL from the deploy job.
 
 ## Troubleshooting
 

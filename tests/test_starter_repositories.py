@@ -71,17 +71,15 @@ def test_starter_dependencies_ci_and_audience_stay_release_aligned(
     assert project["dependencies"] == [f"furatena=={__version__}"]
     workflow = (app_root / ".github/workflows/docs.yml").read_text(encoding="utf-8")
     assert "astral-sh/setup-uv@v8.2.0" in workflow
-    assert "uv python install 3.14t" in workflow
     assert "uv sync --python 3.14t" in workflow
-    assert 'PYTHON_GIL: "0"' in workflow
-    assert "assert not sys._is_gil_enabled()" in workflow
+    assert "uv run fura build" in workflow
+    assert "actions/deploy-pages@v5" in workflow
     assert "fura check --content-only --warnings-as-errors" in workflow
-    assert "fura build" in workflow
-    assert "fura build" in workflow
     readme = (app_root / "README.md").read_text(encoding="utf-8")
     assert f"`{starter}` starter" in readme
     assert "**Audience:**" in readme
-    assert "uv sync --python 3.14t" in readme
+    assert "uv run fura serve" in readme
+    assert "uv run fura build" in readme
 
 
 def test_starter_generation_is_safe_under_free_threading(tmp_path: Path) -> None:
