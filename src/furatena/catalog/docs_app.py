@@ -498,6 +498,18 @@ class DocsApp:
                     self.asset_release = self._build_asset_release()
         return self.asset_release
 
+    def _owned_template_roots(self) -> tuple[Path, ...]:
+        """Project directories whose templates and routes belong to the site author.
+
+        Everything else the template loader reaches (Furatena's packaged
+        templates and themes, Chirp's macros) is framework- or Chirp-owned, so
+        contract diagnostics about it are not the site author's to fix.
+        """
+        roots = [self.roots.site]
+        if self.roots.platform != self.roots.site:
+            roots.append(self.roots.platform)
+        return tuple(roots)
+
     def _build_app(self) -> App:
         component_dirs = tuple(
             str(path) for path in (*self.theme.template_roots, self.config.framework_templates_dir)
@@ -521,6 +533,7 @@ class DocsApp:
         app_config = AppConfig(
             template_dir=self.config.templates_dir,
             component_dirs=component_dirs,
+            owned_roots=self._owned_template_roots(),
             debug=not preview,
             skip_contract_checks=skip_checks,
             htmx=enhanced,

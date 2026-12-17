@@ -19,7 +19,7 @@ _RESOLUTION_ERRORS = (ModuleNotFoundError, AttributeError, TypeError)
 
 
 def check_imported_app(app_root: Path, spec: str, *, deploy: bool) -> CheckResult:
-    from chirp.contracts import CheckResult, ContractIssue, Severity
+    from chirp.contracts import CheckResult, ContractIssue, Owner, Severity
 
     # Preserve caller-supplied import locations for the app and its lazy imports.
     env = os.environ | {"PYTHONPATH": os.pathsep.join(sys.path), "CHIRP_SKIP_CONTRACT_CHECKS": "1"}
@@ -52,7 +52,15 @@ def check_imported_app(app_root: Path, spec: str, *, deploy: bool) -> CheckResul
         routes_checked=payload["routes_checked"],
         templates_scanned=payload["templates_scanned"],
         issues=[
-            ContractIssue(**(issue | {"severity": Severity(issue["severity"])}))
+            ContractIssue(
+                **(
+                    issue
+                    | {
+                        "severity": Severity(issue["severity"]),
+                        "owner": Owner(issue["owner"]) if issue.get("owner") else None,
+                    }
+                )
+            )
             for issue in payload["issues"]
         ],
     )
