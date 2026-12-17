@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.14.*"
 
 [[package]]
@@ -26,7 +26,7 @@ wheels = [
 
 [[package]]
 name = "bengal-chirp"
-version = "0.15.0"
+version = "0.15.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -34,9 +34,9 @@ dependencies = [
     { name = "kida-templates" },
     { name = "milo-cli" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c7/a7/c174251cfa65ad572f150b22a8ca98533f3d0de811176aa03f7aa75313b5/bengal_chirp-0.15.0.tar.gz", hash = "sha256:91ebd6e327c94d06344cbdde9196ef08d84227048218e66c385627d6ae30b7c7", size = 1518542, upload-time = "2026-12-15T19:04:17.307Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/28/eb/5bd02d51401c6aea01f9a3efd233ca33601c0a0c0b0bfac6360c0e233b53/bengal_chirp-0.15.2.tar.gz", hash = "sha256:ed4746b2f5b4cdbee65d3c247d11b2f93fff4f43e9ac164afa40cdc474cd85db", size = 1542886, upload-time = "2026-12-17T16:54:56.232Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d4/0c/951282ff017be4231a63cb044af6f68f558e22ebec79594991249a3bf6b2/bengal_chirp-0.15.0-py3-none-any.whl", hash = "sha256:743f85b8291173ee81e9f1a46fdecf2e130ef541c88c3de7e452a9dfd53a292d", size = 1233085, upload-time = "2026-12-15T19:04:15.729Z" },
+    { url = "https://files.pythonhosted.org/packages/05/53/fd3753755e409fd34d39ed3a3d19c3894a3af1cdecf048d0f41dbc620e0c/bengal_chirp-0.15.2-py3-none-any.whl", hash = "sha256:8c98628c1758b82cfb1500127a72f1e6325e5aa52977d1cd39914465ebdb321c", size = 1249095, upload-time = "2026-12-17T16:54:54.213Z" },
 ]
 
 [package.optional-dependencies]
@@ -49,15 +49,15 @@ sessions = [
 
 [[package]]
 name = "bengal-pounce"
-version = "0.11.0"
+version = "0.11.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h11" },
     { name = "milo-cli" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d0/1c/02b0bb1bf7b1d9cfcc926a0295c5e3b9bf5e652a8ddf98b52e980c436e28/bengal_pounce-0.11.0.tar.gz", hash = "sha256:c7dc32b52d6fa18cbdc9dc36da8d78cfa63f0587fecc12a45b2911ceaead0bc5", size = 272804, upload-time = "2026-12-11T21:38:32.313Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/d7/875829e504f08f3461756eb4ab9258080928759953eaa99040003a06969d/bengal_pounce-0.11.1.tar.gz", hash = "sha256:2eeb0c5718b62b7858aba32361ce0ffcb883bf34eb0583641da79c7231f8ad5b", size = 279679, upload-time = "2026-12-15T23:08:16.095Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/30/1ebb481db1425ed7b0188641bc30cb47457415eef0e33da1e83428e1a4d0/bengal_pounce-0.11.0-py3-none-any.whl", hash = "sha256:04e5d1cf4cccbc6d8661bde465c09489dc901d182c22d65f74f507cec14a34c3", size = 308081, upload-time = "2026-12-11T21:38:30.73Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/57/c679a403df6c6aac5f6dd705ef4e4ad7b4f6c33410e6f4c27e66415a5a54/bengal_pounce-0.11.1-py3-none-any.whl", hash = "sha256:c55796fb44f66c28b43bc12f736e481c2d27a293a91589d9710854338dcff486", size = 322967, upload-time = "2026-12-15T23:08:14.593Z" },
 ]
 
 [[package]]
