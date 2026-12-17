@@ -5,31 +5,20 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from furatena.catalog.access import PRIVATE_VISIBILITIES, is_public_meta, visibility_state
 from furatena.catalog.content_profiles import ContentProfile, assess
+from furatena.catalog.models import SourceLifecycleRecord
+from furatena.catalog.sources.parse import frontmatter_parse_error, parse_source_text
+from furatena.catalog.sources.scanner import file_to_url
 
 _ALLOWED_VISIBILITY = frozenset({"public", "private", "internal", "draft", "unlisted", "archived"})
 _DATE_FIELDS = ("published_at", "updated_at", "expires_at", "archived_at")
 _MD_LINK_RE = re.compile(r"\]\((/[^)#?]+)(?:[)#?][^)]*)?\)")
 _WIKILINK_RE = re.compile(r"\[\[(?:([^:\]|]+):)?([^|\]]+)(?:\|[^\]]+)?\]\]")
 _LOG = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True, slots=True)
-class SourceLifecycleRecord:
-    """Lifecycle-relevant metadata for one source file."""
-
-    path: Path
-    source_path: str
-    url: str
-    slug: str
-    mount: str
-    meta: dict[str, Any]
-    body: str
-    body_offset: int = 0
 
 
 def check_lifecycle_sources(
@@ -74,9 +63,6 @@ def check_stale_public_outputs(catalog: Any, frozen_dir: Path) -> list[str]:
     mounts = getattr(catalog, "mounts", None)
     if not mounts:
         return []
-
-    from furatena.catalog.sources.parse import parse_source_text
-    from furatena.catalog.sources.scanner import file_to_url
 
     warnings: list[str] = []
     for mount in mounts:
@@ -125,48 +111,13 @@ def check_stale_public_outputs(catalog: Any, frozen_dir: Path) -> list[str]:
     return sorted(warnings)
 
 
-def visibility_state(meta: dict[str, Any]) -> str:
-    """Return normalized lifecycle visibility for front matter."""
-    return _visibility(meta)
-
-
-def is_public_meta(meta: dict[str, Any]) -> bool:
-    """Return whether front matter is safe for public output surfaces."""
-    if _is_private(meta):
-        return False
-    from furatena.catalog.access import (
-        AccessPermission,
-        AccessPolicy,
-        AccessRole,
-        required_role_for,
-    )
-
-    policy = AccessPolicy.from_page_meta(meta)
-    return (
-        not policy.admin_only
-        and not policy.roles
-        and not policy.teams
-        and required_role_for(policy, AccessPermission.READ) == AccessRole.ANONYMOUS
-    )
-
-
-def is_public_node(node: Any) -> bool:
-    """Return whether a catalog node is safe for public output surfaces."""
-    return is_public_meta(getattr(node, "meta", {}) or {})
-
-
-def public_nodes(nodes: Any) -> list[Any]:
-    """Filter catalog nodes down to public lifecycle state."""
-    return [node for node in nodes if is_public_node(node)]
-
-
 def lint_lifecycle_record(record: SourceLifecycleRecord) -> tuple[list[str], list[str]]:
     """Validate lifecycle field combinations for one source record."""
     errors: list[str] = []
     warnings: list[str] = []
     source = record.source_path
     meta = record.meta
-    visibility = _visibility(meta)
+    visibility = visibility_state(meta)
     draft = _truthy(meta.get("draft"))
     archived = bool(meta.get("archived_at")) or visibility == "archived"
 
@@ -237,9 +188,6 @@ def _scan_root(
     mount_id: str,
     url_prefix: str = "",
 ) -> tuple[list[SourceLifecycleRecord], list[str]]:
-    from furatena.catalog.sources.parse import frontmatter_parse_error, parse_source_text
-    from furatena.catalog.sources.scanner import file_to_url
-
     if not content_root.is_dir():
         return [], []
     files: set[Path] = set()
@@ -293,7 +241,7 @@ def check_projection_links(
 
     def excluded(record: SourceLifecycleRecord) -> bool:
         if reader_sources is None:
-            return _is_private(record.meta)
+            return visibility_state(record.meta) in PRIVATE_VISIBILITIES
         return (record.mount, record.source_path) not in reader_sources
 
     private_by_url = {_normalize_url(record.url): record for record in records if excluded(record)}
@@ -347,24 +295,9 @@ def _source_links(body: str, slug_to_url: dict[str, str]) -> set[str]:
     return links
 
 
-def _visibility(meta: dict[str, Any]) -> str:
-    raw = str(meta.get("visibility") or "").strip().lower()
-    if raw:
-        return raw
-    if _truthy(meta.get("draft")):
-        return "draft"
-    if meta.get("archived_at"):
-        return "archived"
-    return "public"
-
-
 def _explicit_public(meta: dict[str, Any]) -> bool:
     visibility = str(meta.get("visibility") or "").strip().lower()
     return visibility == "public" or bool(meta.get("published_at"))
-
-
-def _is_private(meta: dict[str, Any]) -> bool:
-    return _visibility(meta) in {"private", "internal", "draft", "unlisted", "archived"}
 
 
 def _truthy(value: Any) -> bool:

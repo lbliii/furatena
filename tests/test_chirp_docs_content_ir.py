@@ -13,7 +13,6 @@ CONTENT_ROOT = REPO / "content" / "chirp"
 
 sys.path.insert(0, str(REPO / "src"))
 
-from furatena.catalog import DocCatalog
 from furatena.catalog.check import check_broken_internal_links, check_catalog
 from furatena.catalog.content_ir import (
     content_ir_from_record,
@@ -21,8 +20,10 @@ from furatena.catalog.content_ir import (
     extract_content_ir,
 )
 from furatena.catalog.export import catalog_graph
-from furatena.catalog.graph import extract_page_links, normalize_internal_url
+from furatena.catalog.graph import extract_page_links
+from furatena.catalog.loader import DocCatalog
 from furatena.catalog.render import DocsRenderer
+from furatena.catalog.rewrites import normalize_internal_url
 
 
 @pytest.fixture(scope="module")
@@ -158,7 +159,7 @@ class TestContentIRLinks:
 
 def test_markdown_anchor_parity_across_html_toc_and_sections():
     from furatena.catalog.content_ir import content_ir_to_toc
-    from furatena.catalog.patitas_bridge import section_texts
+    from furatena.catalog.text import section_texts
 
     source = (
         "## `auth_spec` & **roles**\n\nFirst.\n\n"

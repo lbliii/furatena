@@ -6,12 +6,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from furatena.catalog.models import SectionChunk
-from furatena.catalog.patitas_bridge import (
-    document_for_node,
-    excerpt_text,
-    intro_titles,
-    meta_description,
-)
+from furatena.catalog.node_text import excerpt_text, meta_description, node_document
+from furatena.catalog.text import derive_sections, intro_titles, section_texts
 
 if TYPE_CHECKING:
     from patitas.nodes import Document
@@ -33,26 +29,13 @@ class DocChunk:
     edition: str
 
 
-def _document_for_chunks(
-    node: DocNode,
-    documents: dict[str, Document] | None,
-) -> Document | None:
-    document = document_for_node(node, documents)
-    if document is not None or not node.body_md:
-        return document
-    from furatena.catalog.render import DocsRenderer
-
-    document, _ = DocsRenderer().parse(node.body_md)
-    return document
-
-
 def chunk_node(
     node: DocNode,
     *,
     documents: dict[str, Document] | None = None,
 ) -> tuple[DocChunk, ...]:
     """Split a page into stable chunks (page summary + heading sections)."""
-    document = _document_for_chunks(node, documents)
+    document = node_document(node, documents)
     chunks: list[DocChunk] = []
     base_text = node.description.strip() or meta_description(
         node,
@@ -83,12 +66,8 @@ def chunk_node(
 
     sections = list(node.sections)
     if not sections and node.content_ir is not None:
-        from furatena.catalog.text import derive_sections
-
         sections = list(derive_sections(node.content_ir, document, source=node.body_md))
     if not sections and document is not None:
-        from furatena.catalog.patitas_bridge import section_texts
-
         sections = [
             SectionChunk(id=anchor, heading=heading, depth=2, text=text)
             for anchor, heading, text in section_texts(document, source=node.body_md)  # type: ignore[arg-type]

@@ -20,12 +20,11 @@ from furatena.catalog.models import (
     ContentLink,
     TocEntry,
 )
+from furatena.catalog.rewrites import RewriteTable, normalize_internal_url, resolve_page_href
 
 if TYPE_CHECKING:
     from patitas.renderers.html import HeadingInfo
 
-    from furatena.catalog.models import DocNode
-    from furatena.catalog.rewrites import RewriteTable
 
 _SLUGIFY_RE = re.compile(r"[^\w\s-]")
 _WHITESPACE_RE = re.compile(r"[\s_]+")
@@ -233,8 +232,6 @@ def collect_content_ir_urls(
     content_ir: ContentIR, rewrite_table: RewriteTable | None = None, *, source_url: str = ""
 ) -> set[str]:
     """Collect internal page URLs from markdown links and directive options."""
-    from furatena.catalog.graph import normalize_internal_url, resolve_page_href
-
     urls: set[str] = set()
     for link in content_ir.links:
         normalized = normalize_internal_url(resolve_page_href(link.href, source_url), rewrite_table)
@@ -251,8 +248,6 @@ _LINK_OPTION_KEYS = frozenset({"link", "href", "url", "target", "to"})
 def _directive_option_urls(
     directive: ContentDirective, rewrite_table: RewriteTable | None, source_url: str
 ) -> set[str]:
-    from furatena.catalog.graph import normalize_internal_url, resolve_page_href
-
     urls: set[str] = set()
     options = directive.options or {}
     for key, value in options.items():
@@ -264,54 +259,6 @@ def _directive_option_urls(
         if directive.name == "card" and key == "link":
             href = resolve_page_href(href, source_url)
         normalized = normalize_internal_url(href, rewrite_table)
-        if normalized is not None:
-            urls.add(normalized)
-    return urls
-
-
-def collect_node_link_urls(
-    node,
-    catalog=None,
-    *,
-    generated: bool = True,
-) -> set[str]:
-    """Collect internal URLs for a page from Content IR and catalog-aware directives."""
-
-    urls: set[str] = set()
-    content_ir = node.content_ir
-    if content_ir is None and node.body_md:
-        from furatena.catalog.render import DocsRenderer
-
-        _document, content_ir = DocsRenderer().parse(node.body_md)
-    if content_ir is not None:
-        urls.update(
-            collect_content_ir_urls(
-                content_ir, getattr(catalog, "rewrite_table", None), source_url=node.url
-            )
-        )
-        if generated and catalog is not None:
-            for directive in content_ir.directives:
-                if directive.name == "child-cards":
-                    from furatena.catalog.context import catalog_children
-
-                    include = (directive.options or {}).get("include", "all")
-                    urls.update(child.url for child in catalog_children(node, catalog, include))
-                elif directive.name == "related":
-                    urls.update(_related_directive_urls(node, catalog))
-    return urls
-
-
-def _related_directive_urls(node: DocNode, catalog) -> set[str]:
-    from furatena.catalog.graph import normalize_internal_url
-
-    urls: set[str] = set()
-    if not hasattr(catalog, "backlinks_for"):
-        return urls
-    for ref in catalog.backlinks_for(node):
-        href = ref.get("href")
-        if not href:
-            continue
-        normalized = normalize_internal_url(str(href), getattr(catalog, "rewrite_table", None))
         if normalized is not None:
             urls.add(normalized)
     return urls

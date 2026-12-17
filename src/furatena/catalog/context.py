@@ -28,7 +28,7 @@ class NodeStub:
 
     @classmethod
     def from_node(cls, node: DocNode) -> NodeStub:
-        from furatena.catalog.lifecycle import is_public_node
+        from furatena.catalog.access import is_public_node
 
         return cls(
             node.slug,

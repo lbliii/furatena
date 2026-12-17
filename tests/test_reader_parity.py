@@ -359,8 +359,8 @@ def test_literal_heading_is_not_a_title(manual: Path) -> None:
 
 @pytest.mark.parametrize("name", ["cards", "child-cards"])
 def test_invalid_columns_report_source_and_choices(tmp_path: Path, name: str) -> None:
-    from furatena.catalog import DocCatalog
     from furatena.catalog.check import check_content_lint
+    from furatena.catalog.loader import DocCatalog
 
     grid = (
         _cards("1-foo")

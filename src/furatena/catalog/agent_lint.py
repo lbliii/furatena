@@ -462,6 +462,7 @@ def check_agent_safety(
     """Validate public agent surfaces do not leak private or stale context."""
     import json
 
+    from furatena.catalog.access import public_nodes
     from furatena.catalog.export import (
         catalog_graph,
         llms_full_txt,
@@ -470,7 +471,6 @@ def check_agent_safety(
         tools_manifest,
     )
     from furatena.catalog.impact import stale_impact_report
-    from furatena.catalog.lifecycle import public_nodes
 
     catalog = server.catalog
     errors: list[AgentLintFinding] = []

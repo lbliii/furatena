@@ -15,7 +15,7 @@ from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
-from furatena.catalog.homepage import Landing, resolve_home, search_available
+from furatena.catalog.home_landing import Landing, resolve_home, search_available
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,

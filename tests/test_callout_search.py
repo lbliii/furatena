@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from patitas import extract_text
 
-from furatena.catalog import DocCatalog
 from furatena.catalog.chunks import chunk_node
 from furatena.catalog.export import search_json
-from furatena.catalog.patitas_bridge import plain_text
+from furatena.catalog.loader import DocCatalog
+from furatena.catalog.node_text import plain_text
 
 
 def _catalog(root: Path, source: str) -> DocCatalog:

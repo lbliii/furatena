@@ -867,7 +867,7 @@ def register_author_routes(docs: Any, app: App) -> None:
                     ),
                 ),
             )
-        from furatena.catalog.lifecycle import is_public_node
+        from furatena.catalog.access import is_public_node
 
         resolved = Path(str(source_info["path"])).resolve()
         root = self.repo_root.resolve()

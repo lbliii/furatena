@@ -175,7 +175,7 @@ def test_raw_html_preserves_explicit_ids_and_assigns_unique_missing_ones(tmp_pat
 
 
 def test_step_markers_cannot_shadow_heading_targets(tmp_path: Path) -> None:
-    from furatena.catalog import DocCatalog
+    from furatena.catalog.loader import DocCatalog
 
     (tmp_path / "page.md").write_text(
         "::::{steps}\n:::{step} SessionMiddleware\n\nFirst.\n:::{/step}\n"
@@ -193,7 +193,7 @@ def test_step_markers_cannot_shadow_heading_targets(tmp_path: Path) -> None:
 
 
 def test_shadowed_source_cannot_supply_another_api_toc(tmp_path: Path) -> None:
-    from furatena.catalog import DocCatalog
+    from furatena.catalog.loader import DocCatalog
 
     (tmp_path / "api").mkdir()
     (tmp_path / "api/_index.md").write_text("# Old heading\n\nOld content.\n")

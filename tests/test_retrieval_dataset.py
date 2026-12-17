@@ -8,9 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from furatena.catalog.access import AccessPolicy, AccessRole
+from furatena.catalog.access import AccessPolicy, AccessRole, visibility_state
 from furatena.catalog.docs_app import DocsApp
-from furatena.catalog.lifecycle import visibility_state
 from furatena.catalog.retrieval_dataset import (
     load_known_answer_dataset,
     validate_dataset_against_catalog,

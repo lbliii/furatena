@@ -10,11 +10,11 @@ APP_ROOT = REPO / "app"
 
 sys.path.insert(0, str(REPO / "src"))
 
-from furatena.catalog import DocCatalog
 from furatena.catalog.check import check_catalog, check_content_lint, check_front_matter
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.content_lint import lint_page_ast
 from furatena.catalog.directives.registry import create_directive_registry
+from furatena.catalog.loader import DocCatalog
 from furatena.catalog.render import DocsRenderer
 from furatena.catalog.views import ViewRegistry
 

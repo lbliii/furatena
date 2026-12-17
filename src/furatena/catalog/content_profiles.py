@@ -11,8 +11,7 @@ from furatena.catalog.exceptions import CatalogConfigError
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from furatena.catalog.lifecycle import SourceLifecycleRecord
-    from furatena.catalog.models import DocNode
+    from furatena.catalog.models import DocNode, SourceLifecycleRecord
 
 _NAME = re.compile(r"[a-z][a-z0-9_-]*")
 

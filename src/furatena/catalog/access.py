@@ -281,8 +281,6 @@ class AccessEvaluationService:
                 for node in items
                 if catalog.can_access_node(node, subject, permission=permission)
             ]
-        from furatena.catalog.lifecycle import public_nodes
-
         return public_nodes(items)
 
 
@@ -468,3 +466,46 @@ def _truthy(value: object) -> bool:
     if isinstance(value, str):
         return value.strip().lower() in {"1", "true", "yes", "on"}
     return bool(value)
+
+
+# Lifecycle states that keep a page out of every public surface.
+PRIVATE_VISIBILITIES = frozenset({"private", "internal", "draft", "unlisted", "archived"})
+
+
+def is_public_meta(meta: dict[str, Any]) -> bool:
+    """Return whether front matter is safe for public output surfaces."""
+    if _is_private(meta):
+        return False
+    policy = AccessPolicy.from_page_meta(meta)
+    return (
+        not policy.admin_only
+        and not policy.roles
+        and not policy.teams
+        and required_role_for(policy, AccessPermission.READ) == AccessRole.ANONYMOUS
+    )
+
+
+def is_public_node(node: Any) -> bool:
+    """Return whether a catalog node is safe for public output surfaces."""
+    return is_public_meta(getattr(node, "meta", {}) or {})
+
+
+def public_nodes(nodes: Any) -> list[Any]:
+    """Filter catalog nodes down to public lifecycle state."""
+    return [node for node in nodes if is_public_node(node)]
+
+
+def visibility_state(meta: dict[str, Any]) -> str:
+    """Return normalized lifecycle visibility for front matter."""
+    raw = str(meta.get("visibility") or "").strip().lower()
+    if raw:
+        return raw
+    if _truthy(meta.get("draft")):
+        return "draft"
+    if meta.get("archived_at"):
+        return "archived"
+    return "public"
+
+
+def _is_private(meta: dict[str, Any]) -> bool:
+    return visibility_state(meta) in PRIVATE_VISIBILITIES

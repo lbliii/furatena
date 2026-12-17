@@ -14,8 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from furatena.catalog.graph import normalize_internal_url
-from furatena.catalog.rewrites import RewriteTable
+from furatena.catalog.rewrites import RewriteTable, normalize_internal_url
 
 _SCHEMA_VERSION = 1
 _HEALTH_LINK_LIMIT = 100

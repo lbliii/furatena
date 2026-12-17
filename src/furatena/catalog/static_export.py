@@ -34,7 +34,7 @@ from furatena.catalog.deployment_manifest import (
 )
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.freeze_documents import publication_date
-from furatena.catalog.homepage import search_available
+from furatena.catalog.home_landing import search_available
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.operation_lease import (
     OperationLease,

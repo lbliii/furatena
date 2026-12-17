@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from furatena.catalog import DocCatalog
 from furatena.catalog.agent_contract_diff import diff_agent_contract_fixtures
 from furatena.catalog.author_review import (
     AuthorReviewService,
@@ -24,6 +23,7 @@ from furatena.catalog.author_store import source_revision
 from furatena.catalog.content_ir_diff import diff_content_ir
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.export import catalog_graph, llms_full_txt, search_json
+from furatena.catalog.loader import DocCatalog
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from tests.support import copy_app_theme, parse_html, write_minimal_docs_yaml
 from tests.test_edition_routing import _git

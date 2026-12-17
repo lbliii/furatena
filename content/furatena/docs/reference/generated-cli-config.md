@@ -221,27 +221,6 @@ Validate a source page
 | `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
-### `fura build`
-
-Build the deployable site (catalog + static HTML)
-
-| Argument or option | Required | Default | Choices | Type | Purpose |
-|---|---:|---|---|---|---|
-| `output` | no | — | — | `str` | Site output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public) |
-| `--full` | no | false | — | `bool` | Rebuild everything instead of reusing unchanged pages |
-| `--catalog-only` | no | false | — | `bool` | Write only the catalog that `fura serve --preview` reads (hosted images) |
-| `--frozen` | no | — | — | `str` | Render this existing catalog as-is instead of rebuilding one (default FURA_FROZEN_DIR) |
-| `--audience` | no | `public` | `public`, `reader` | `str` | Build public HTML or a protected reader snapshot requiring authenticated hosting |
-| `--team` | no | — | — | `str` | Reader membership to include in this exact edition (repeatable) |
-| `--base-path` | no | — | — | `str` | Public path prefix (defaults to the base URL path) |
-| `--base-url` | no | — | — | `str` | Public site URL or origin (defaults to FURA_BASE_URL or local preview) |
-| `--release-feed` | no | false | — | `bool` | Publish rss.xml for dated public release notes |
-| `--no-index-txt` | no | false | — | `bool` | — |
-| `--incremental` | no | false | — | `bool` | Rewrite only changed site files |
-| `--workers` | no | — | — | `int` | Parallel workers |
-| `--allow-lifecycle-errors` | no | false | — | `bool` | Build even when lifecycle safety checks find draft/private leaks |
-| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
-
 ### `fura check`
 
 Run Chirp contract + content checks
@@ -346,6 +325,36 @@ Run deterministic agent retrieval and tool-selection evals
 | `--approve-retrieval-regression` | no | — | — | `str` | Explicitly approve threshold regressions with a recorded reason |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
+### `fura export`
+
+Link frozen catalog into static HTML
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `--audience` | no | `public` | `public`, `reader` | `str` | Build public HTML or a protected reader snapshot requiring authenticated hosting |
+| `--team` | no | — | — | `str` | Reader membership to include in this exact edition (repeatable) |
+| `output` | no | — | — | `str` | Output directory (default FURA_OUTPUT_ROOT/public or APP_ROOT/public) |
+| `--frozen` | no | — | — | `str` | Frozen catalog directory (default FURA_FROZEN_DIR or FURA_OUTPUT_ROOT/frozen) |
+| `--base-path` | no | — | — | `str` | Public path prefix (defaults to the base URL path) |
+| `--base-url` | no | — | — | `str` | Public site URL or origin (defaults to FURA_BASE_URL or local preview) |
+| `--release-feed` | no | false | — | `bool` | Publish rss.xml for dated public release notes |
+| `--no-index-txt` | no | false | — | `bool` | — |
+| `--incremental` | no | false | — | `bool` | — |
+| `--fresh` | no | false | — | `bool` | Run freeze before export |
+| `--allow-lifecycle-errors` | no | false | — | `bool` | Export even when lifecycle safety checks find draft/private leaks |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
+
+### `fura freeze`
+
+Export catalog JSON + HTML fragments
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `--full` | no | false | — | `bool` | Force full rebuild |
+| `--workers` | no | — | — | `int` | Parallel workers |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
+| `output` | no | — | — | `str` | Output directory (default FURA_OUTPUT_ROOT/frozen or APP_ROOT/frozen) |
+
 ### `fura impact`
 
 Report stale content impact for agents and CI
@@ -378,7 +387,9 @@ Run a local MCP server over stdio
 
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
-| `--preview` | no | false | — | `bool` | Serve the catalog written by `fura build` instead of live source |
+| `--author` | no | false | — | `bool` | Serve live source catalog data |
+| `--preview` | no | false | — | `bool` | Serve frozen catalog data |
+| `--hybrid` | no | false | — | `bool` | Serve frozen baseline with live overlay |
 | `--frozen-dir` | no | — | — | `str` | Frozen catalog directory (default app/frozen) |
 | `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
 | `--base-url` | no | — | — | `str` | Public origin for absolute search URLs |
@@ -499,15 +510,15 @@ Freeze and publish one public federation shard
 | `--mount` | yes | — | — | `str` | Public mount id |
 | `--edition` | yes | — | — | `str` | Frozen release edition id |
 | `--public-base-url` | yes | — | — | `str` | Public HTTPS prefix immediately above the sha256 object-set directory |
-| `--repository-url` | no | — | — | `str` | Optional assertion against the repository URL recorded by the catalog build |
+| `--repository-url` | no | — | — | `str` | Optional assertion against the repository URL recorded by the freeze |
 | `--verification` | yes | — | — | `str` | JSON containing signature and attestation references for the shard fingerprint |
 | `--s3-endpoint` | yes | — | — | `str` | S3-compatible HTTPS endpoint |
 | `--s3-bucket` | yes | — | — | `str` | S3 bucket |
 | `--s3-prefix` | no | `shards` | — | `str` | Object key prefix |
 | `--s3-region` | no | `AWS_REGION or us-east-1` | — | `str` | SigV4 region |
 | `--frozen-dir` | no | — | — | `str` | Freeze output directory |
-| `--full` | no | false | — | `bool` | Force a full catalog rebuild |
-| `--workers` | no | — | — | `int` | Parallel catalog build workers |
+| `--full` | no | false | — | `bool` | Force a full freeze |
+| `--workers` | no | — | — | `int` | Parallel freeze workers |
 | `--lifecycle-status` | no | `legacy` | `legacy`, `deprecated`, `preview`, `eol` | `str` | Immutable release lifecycle status |
 | `--release-date` | no | — | — | `str` | ISO release date |
 | `--end-of-life` | no | — | — | `str` | ISO end-of-life date |
@@ -623,7 +634,10 @@ Run the Furatena app
 |---|---:|---|---|---|---|
 | `--host` | no | — | — | `str` | Bind host (default 127.0.0.1) |
 | `--port` | no | — | — | `int` | Bind port (default 8001) |
-| `--preview` | no | false | — | `bool` | Serve the catalog written by `fura build` instead of live source |
+| `--author` | no | false | — | `bool` | Live index from source |
+| `--preview` | no | false | — | `bool` | Frozen catalog only |
+| `--hybrid` | no | false | — | `bool` | Frozen baseline + live overlay |
+| `--frozen` | no | false | — | `bool` | Alias for --preview |
 | `--no-autodoc` | no | false | — | `bool` | Skip autodoc slice |
 | `--channel` | no | — | — | `str` | Version channel (FURA_CHANNEL) |
 | `--base-url` | no | — | — | `str` | Public origin (FURA_BASE_URL) |
@@ -1038,34 +1052,34 @@ implementation treats absence as significant or supplies behavior elsewhere.
 
 | Variable | Modes | Observed defaults | Implementation sources |
 |---|---|---|---|
-| `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:294` |
-| `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:300` |
-| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:542`, `furatena/cli/commands/serve.py:102`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:95` |
+| `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:295` |
+| `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:301` |
+| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:543`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:122`, `furatena/cli/commands/serve.py:135` |
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:43`, `furatena/cli/commands/upgrade.py:29` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2236`, `furatena/cli/commands/serve.py:41` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2237`, `furatena/cli/commands/serve.py:47` |
 | `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:2002`, `furatena/catalog/route_registrars.py:2021`, `furatena/catalog/static_export.py:160`, `furatena/catalog/static_export.py:386`, `furatena/catalog/static_export.py:394` |
-| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:164`, `furatena/catalog/static_export.py:385`, `furatena/catalog/static_export.py:392`, `furatena/catalog/static_export.py:900`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:45` |
+| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:164`, `furatena/catalog/static_export.py:385`, `furatena/catalog/static_export.py:392`, `furatena/catalog/static_export.py:900`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:51` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
-| `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:43` |
-| `FURA_CONTENT_REPOSITORY` | read | '', None | `furatena/catalog/build_identity.py:45`, `furatena/catalog/operational_status.py:150`, `furatena/catalog/site_upgrade.py:385`, `furatena/cli/commands/serve.py:66` |
+| `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:49` |
+| `FURA_CONTENT_REPOSITORY` | read | '', None | `furatena/catalog/build_identity.py:45`, `furatena/catalog/operational_status.py:150`, `furatena/catalog/site_upgrade.py:385`, `furatena/cli/commands/serve.py:80` |
 | `FURA_CONTENT_RESTART_AFTER_PROMOTION` | read | '1' | `furatena/catalog/route_registrars.py:176` |
 | `FURA_CONTENT_STATE_ROOT` | read | '/data/furatena' | `furatena/catalog/build_identity.py:35`, `furatena/cli/commands/content.py:124` |
-| `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:97`, `furatena/catalog/docs_app.py:329` |
-| `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:294` |
-| `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:60` |
-| `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/build.py:316`, `furatena/cli/commands/build.py:65`, `furatena/cli/commands/serve.py:59` |
+| `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:97`, `furatena/catalog/docs_app.py:330` |
+| `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:295` |
+| `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:108` |
+| `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/export.py:63`, `furatena/cli/commands/export.py:95`, `furatena/cli/commands/serve.py:76` |
 | `FURA_GITHUB_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:156` |
 | `FURA_GITHUB_CLIENT_SECRET` | read | '' | `furatena/catalog/signin_provider.py:157` |
 | `FURA_HTMX_PREVIEW` | read | '' | `furatena/catalog/vendor_paths.py:47` |
 | `FURA_IMAGE_CHANNEL` | read | 'development' | `furatena/catalog/build_identity.py:100` |
 | `FURA_IMAGE_DIGEST` | read | '', 'unknown' | `furatena/catalog/build_identity.py:101`, `furatena/catalog/content_deployment.py:311`, `furatena/catalog/content_deployment.py:564`, `furatena/catalog/content_deployment.py:676`, `furatena/catalog/content_refresh.py:513`, `furatena/catalog/operational_status.py:168` |
 | `FURA_IMAGE_VERSION` | read | 'development' | `furatena/catalog/build_identity.py:102` |
-| `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:310` |
+| `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:311` |
 | `FURA_LANG` | read | '' | `furatena/catalog/i18n.py:112` |
-| `FURA_MCP_STANDARDS_TOKEN` | read | '' | `furatena/cli/commands/mcp.py:70` |
-| `FURA_MODE` | write | None | `furatena/cli/commands/serve.py:62` |
+| `FURA_MCP_STANDARDS_TOKEN` | read | '' | `furatena/cli/commands/mcp.py:72` |
+| `FURA_MODE` | write | None | `furatena/cli/commands/serve.py:41`, `furatena/cli/commands/serve.py:43`, `furatena/cli/commands/serve.py:45` |
 | `FURA_OIDC_AUTHORIZE_URL` | read | '' | `furatena/catalog/signin_provider.py:159` |
 | `FURA_OIDC_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:162` |
 | `FURA_OIDC_CLIENT_SECRET` | read | '' | `furatena/catalog/signin_provider.py:163` |
@@ -1077,21 +1091,21 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_OPERATION_LOCK_TIMEOUT` | read | '30' | `furatena/catalog/operation_lease.py:216` |
 | `FURA_OUTPUT_ROOT` | read | None | `furatena/catalog/site_upgrade.py:386` |
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
-| `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:117` |
+| `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:137` |
 | `FURA_PLAYGROUND_HOST` | read | '0.0.0.0' | `furatena/catalog/playground.py:245` |
 | `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:86` |
-| `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:152`, `furatena/cli/commands/serve.py:131`, `furatena/cli/commands/serve.py:47`, `furatena/cli/commands/stop.py:17` |
+| `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:152`, `furatena/cli/commands/serve.py:151`, `furatena/cli/commands/serve.py:53`, `furatena/cli/commands/stop.py:17` |
 | `FURA_PREVIEW_AUTH_TOKEN` | read | '' | `furatena/catalog/preview_security.py:197` |
 | `FURA_PREVIEW_ORIGIN` | read | '' | `furatena/catalog/preview_security.py:143` |
 | `FURA_PREVIEW_PR_NUMBER` | read | '' | `furatena/catalog/preview_security.py:139` |
 | `FURA_PREVIEW_REVIEW_URL` | read | '' | `furatena/catalog/preview_security.py:142` |
 | `FURA_PREVIEW_SHA` | read | '' | `furatena/catalog/preview_security.py:140` |
 | `FURA_PR_PREVIEW` | read | '' | `furatena/catalog/preview_security.py:138` |
-| `FURA_RELOAD_SRC` | read | '' | `furatena/catalog/dev_banner.py:127`, `furatena/catalog/dev_reload.py:177` |
-| `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:327` |
-| `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:300` |
+| `FURA_RELOAD_SRC` | read | '' | `furatena/catalog/dev_banner.py:132`, `furatena/catalog/dev_reload.py:177` |
+| `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:328` |
+| `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:301` |
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:343`, `furatena/catalog/signin_provider.py:154` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:733`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:734`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:581` |
 | `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:588` |
@@ -1104,7 +1118,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_STUDIO_REVIEW_TRANSPORT` | read | '' | `furatena/catalog/author_review.py:582` |
 | `FURA_TEAM_DB` | read | '' | `furatena/catalog/route_registrars.py:322` |
 | `FURA_TELEMETRY` | read | 'none' | `furatena/catalog/observability.py:142` |
-| `FURA_WORKERS` | read, write | '', None | `furatena/catalog/workers.py:20`, `furatena/cli/commands/build.py:40`, `furatena/cli/commands/serve.py:49` |
+| `FURA_WORKERS` | read, write | '', None | `furatena/catalog/workers.py:20`, `furatena/cli/commands/freeze.py:26`, `furatena/cli/commands/serve.py:55` |
 
 ## Error and remediation examples
 

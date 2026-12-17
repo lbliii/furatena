@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from furatena.catalog.application_roots import ApplicationRoots
-from furatena.catalog.assets import bundle_css, load_assets_manifest
+from furatena.catalog.assets import ThemeAssets, bundle_css, load_assets_manifest
 from furatena.catalog.brand import PREFIX
 from furatena.catalog.config import DocsConfig, ThemeConfig
 from furatena.catalog.paths import BROWSER_ASSETS
@@ -19,16 +19,6 @@ from furatena.catalog.theme_assets import packaged_theme_assets_from_root
 from furatena.catalog.theme_paths import resolve_theme_paths
 from furatena.catalog.theme_preset import write_reader_css, write_theme_preset
 from furatena.catalog.vendor_paths import VENDOR_FILES, vendor_dir
-
-
-@dataclass(frozen=True, slots=True)
-class ThemeAssets:
-    """Static asset mounts for a docs theme."""
-
-    url_prefix: str
-    directory: Path
-    # Cache-backed mounts share storage across builds. Export only the selected file.
-    export_file: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

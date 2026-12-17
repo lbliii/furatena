@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import yaml
 
-from furatena.catalog.lifecycle import is_public_meta
+from furatena.catalog.access import is_public_meta
 from furatena.catalog.renderer_fingerprint import read_renderer_fingerprint
 from furatena.catalog.visibility_audit import (
     VisibilityCanary,

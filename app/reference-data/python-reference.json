@@ -347,6 +347,50 @@
           "qualified_name": "furatena.catalog.access.accessible_nodes",
           "signature": "def accessible_nodes(catalog: Any, nodes: Any, *, subject: AccessSubject | None = None, permission: AccessPermission | str = AccessPermission.READ, include_private: bool = False) -> list[Any]",
           "url": "/api/furatena/catalog/access/#furatenacatalogaccessaccessible_nodes"
+        },
+        {
+          "annotations": {
+            "meta": "dict[str, Any]",
+            "return": "bool"
+          },
+          "description": "Return whether front matter is safe for public output surfaces.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.access.is_public_meta",
+          "signature": "def is_public_meta(meta: dict[str, Any]) -> bool",
+          "url": "/api/furatena/catalog/access/#furatenacatalogaccessis_public_meta"
+        },
+        {
+          "annotations": {
+            "node": "Any",
+            "return": "bool"
+          },
+          "description": "Return whether a catalog node is safe for public output surfaces.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.access.is_public_node",
+          "signature": "def is_public_node(node: Any) -> bool",
+          "url": "/api/furatena/catalog/access/#furatenacatalogaccessis_public_node"
+        },
+        {
+          "annotations": {
+            "nodes": "Any",
+            "return": "list[Any]"
+          },
+          "description": "Filter catalog nodes down to public lifecycle state.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.access.public_nodes",
+          "signature": "def public_nodes(nodes: Any) -> list[Any]",
+          "url": "/api/furatena/catalog/access/#furatenacatalogaccesspublic_nodes"
+        },
+        {
+          "annotations": {
+            "meta": "dict[str, Any]",
+            "return": "str"
+          },
+          "description": "Return normalized lifecycle visibility for front matter.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.access.visibility_state",
+          "signature": "def visibility_state(meta: dict[str, Any]) -> str",
+          "url": "/api/furatena/catalog/access/#furatenacatalogaccessvisibility_state"
         }
       ],
       "url": "/api/furatena/catalog/access/"
@@ -849,6 +893,53 @@
       "name": "furatena.catalog.assets",
       "source_path": "src/furatena/catalog/assets.py",
       "symbols": [
+        {
+          "annotations": {
+            "directory": "Path",
+            "export_file": "str | None",
+            "url_prefix": "str"
+          },
+          "description": "Static asset mounts for a docs theme.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.assets.ThemeAssets",
+          "url": "/api/furatena/catalog/assets/#furatenacatalogassetsthemeassets"
+        },
+        {
+          "description": "The parts of a resolved theme that the asset release publishes.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.assets.PublishedTheme",
+          "url": "/api/furatena/catalog/assets/#furatenacatalogassetspublishedtheme"
+        },
+        {
+          "annotations": {
+            "return": "tuple[Path, ...]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.assets.PublishedTheme.template_roots",
+          "signature": "def template_roots(self) -> tuple[Path, ...]",
+          "url": "/api/furatena/catalog/assets/#furatenacatalogassetspublishedthemetemplate_roots"
+        },
+        {
+          "annotations": {
+            "return": "tuple[ThemeAssets, ...]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.assets.PublishedTheme.static_mounts",
+          "signature": "def static_mounts(self) -> tuple[ThemeAssets, ...]",
+          "url": "/api/furatena/catalog/assets/#furatenacatalogassetspublishedthemestatic_mounts"
+        },
+        {
+          "annotations": {
+            "return": "PresentationRecord"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.assets.PublishedTheme.presentation",
+          "signature": "def presentation(self) -> PresentationRecord",
+          "url": "/api/furatena/catalog/assets/#furatenacatalogassetspublishedthemepresentation"
+        },
         {
           "annotations": {
             "cache_dir": "Path",
@@ -4151,56 +4242,6 @@
       "source_path": "src/furatena/catalog/check.py",
       "symbols": [
         {
-          "description": "",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.check.CatalogLike",
-          "url": "/api/furatena/catalog/check/#furatenacatalogcheckcataloglike"
-        },
-        {
-          "annotations": {
-            "return": "DocNode | None",
-            "url": "str"
-          },
-          "description": "",
-          "kind": "method",
-          "qualified_name": "furatena.catalog.check.CatalogLike.get",
-          "signature": "def get(self, url: str) -> DocNode | None",
-          "url": "/api/furatena/catalog/check/#furatenacatalogcheckcataloglikeget"
-        },
-        {
-          "annotations": {
-            "return": "tuple[DocNode, ...]"
-          },
-          "description": "",
-          "kind": "method",
-          "qualified_name": "furatena.catalog.check.CatalogLike.nodes",
-          "signature": "def nodes(self) -> tuple[DocNode, ...]",
-          "url": "/api/furatena/catalog/check/#furatenacatalogcheckcataloglikenodes"
-        },
-        {
-          "annotations": {
-            "catalog": "CatalogLike",
-            "return": "frozenset[str]"
-          },
-          "description": "Return internal URL prefixes that should resolve in the federated catalog.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.check.catalog_url_prefixes",
-          "signature": "def catalog_url_prefixes(catalog: CatalogLike) -> frozenset[str]",
-          "url": "/api/furatena/catalog/check/#furatenacatalogcheckcatalog_url_prefixes"
-        },
-        {
-          "annotations": {
-            "catalog": "CatalogLike | None",
-            "href": "str",
-            "return": "bool"
-          },
-          "description": "Return whether a normalized internal href must resolve in the catalog.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.check.should_validate_catalog_link",
-          "signature": "def should_validate_catalog_link(href: str, catalog: CatalogLike | None = None) -> bool",
-          "url": "/api/furatena/catalog/check/#furatenacatalogcheckshould_validate_catalog_link"
-        },
-        {
           "annotations": {
             "catalog": "CatalogLike",
             "return": "list[str]"
@@ -5487,17 +5528,6 @@
           "qualified_name": "furatena.catalog.content_ir.collect_content_ir_urls",
           "signature": "def collect_content_ir_urls(content_ir: ContentIR, rewrite_table: RewriteTable | None = None, *, source_url: str = '') -> set[str]",
           "url": "/api/furatena/catalog/content_ir/#furatenacatalogcontent_ircollect_content_ir_urls"
-        },
-        {
-          "annotations": {
-            "generated": "bool",
-            "return": "set[str]"
-          },
-          "description": "Collect internal URLs for a page from Content IR and catalog-aware directives.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.content_ir.collect_node_link_urls",
-          "signature": "def collect_node_link_urls(node, catalog = None, *, generated: bool = True) -> set[str]",
-          "url": "/api/furatena/catalog/content_ir/#furatenacatalogcontent_ircollect_node_link_urls"
         },
         {
           "annotations": {
@@ -11440,41 +11470,6 @@
       "symbols": [
         {
           "annotations": {
-            "href": "str",
-            "return": "str",
-            "source_url": "str"
-          },
-          "description": "Resolve a path against its page, leaving external URLs and fragments intact.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.graph.resolve_page_href",
-          "signature": "def resolve_page_href(href: str, source_url: str) -> str",
-          "url": "/api/furatena/catalog/graph/#furatenacataloggraphresolve_page_href"
-        },
-        {
-          "annotations": {
-            "href": "str",
-            "return": "str | None",
-            "rewrite_table": "RewriteTable | None"
-          },
-          "description": "Normalize an internal docs href, or return None when external/invalid.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.graph.normalize_internal_url",
-          "signature": "def normalize_internal_url(href: str, rewrite_table: RewriteTable | None = None) -> str | None",
-          "url": "/api/furatena/catalog/graph/#furatenacataloggraphnormalize_internal_url"
-        },
-        {
-          "annotations": {
-            "node": "DocNode",
-            "return": "set[str]"
-          },
-          "description": "Collect internal links from Content IR (no HTML regex).",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.graph.extract_page_links",
-          "signature": "def extract_page_links(node: DocNode, catalog = None) -> set[str]",
-          "url": "/api/furatena/catalog/graph/#furatenacataloggraphextract_page_links"
-        },
-        {
-          "annotations": {
             "nodes": "list[DocNode]",
             "return": "dict[str, list[dict[str, str]]]"
           },
@@ -11494,6 +11489,18 @@
           "qualified_name": "furatena.catalog.graph.build_federated_backlinks",
           "signature": "def build_federated_backlinks(nodes: list[DocNode], catalog = None) -> dict[str, list[dict[str, str]]]",
           "url": "/api/furatena/catalog/graph/#furatenacataloggraphbuild_federated_backlinks"
+        },
+        {
+          "annotations": {
+            "generated": "bool",
+            "node": "DocNode",
+            "return": "set[str]"
+          },
+          "description": "Collect internal URLs for a page from Content IR and catalog-aware directives.\n\nWith generated=False, links that directives derive from the catalog (child\ncards, related pages) are left out, so backlinks only count authored links.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.graph.extract_page_links",
+          "signature": "def extract_page_links(node: DocNode, catalog = None, *, generated: bool = True) -> set[str]",
+          "url": "/api/furatena/catalog/graph/#furatenacataloggraphextract_page_links"
         }
       ],
       "url": "/api/furatena/catalog/graph/"
@@ -11503,6 +11510,45 @@
       "name": "furatena.catalog.graph_schema",
       "source_path": "src/furatena/catalog/graph_schema.py",
       "symbols": [
+        {
+          "description": "The part of a catalog shard that the edge builder reads.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.graph_schema.CatalogShard",
+          "url": "/api/furatena/catalog/graph_schema/#furatenacataloggraph_schemacatalogshard"
+        },
+        {
+          "annotations": {
+            "return": "tuple[DocNode, ...]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.graph_schema.CatalogShard.nodes",
+          "signature": "def nodes(self) -> tuple[DocNode, ...]",
+          "url": "/api/furatena/catalog/graph_schema/#furatenacataloggraph_schemacatalogshardnodes"
+        },
+        {
+          "annotations": {
+            "mount": "str | None",
+            "return": "DocNode | None",
+            "slug": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.graph_schema.CatalogShard.get_by_slug",
+          "signature": "def get_by_slug(self, slug: str, *, mount: str | None = None) -> DocNode | None",
+          "url": "/api/furatena/catalog/graph_schema/#furatenacataloggraph_schemacatalogshardget_by_slug"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "tuple[DocNode | None, DocNode | None]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.graph_schema.CatalogShard.prev_next",
+          "signature": "def prev_next(self, node: DocNode) -> tuple[DocNode | None, DocNode | None]",
+          "url": "/api/furatena/catalog/graph_schema/#furatenacataloggraph_schemacatalogshardprev_next"
+        },
         {
           "description": "Relationship kinds in the documentation graph.",
           "kind": "class",
@@ -11656,19 +11702,6 @@
         },
         {
           "annotations": {
-            "edition": "str",
-            "mount": "str",
-            "return": "str",
-            "slug": "str"
-          },
-          "description": "Stable node identifier across mounts and editions.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.graph_schema.make_node_id",
-          "signature": "def make_node_id(mount: str, edition: str, slug: str) -> str",
-          "url": "/api/furatena/catalog/graph_schema/#furatenacataloggraph_schemamake_node_id"
-        },
-        {
-          "annotations": {
             "node_id": "str",
             "return": "tuple[str, str, str]"
           },
@@ -11704,7 +11737,7 @@
         },
         {
           "annotations": {
-            "catalog": "DocCatalog",
+            "catalog": "CatalogShard",
             "nodes_by_id": "dict[str, DocNode] | None",
             "return": "list[GraphEdge]",
             "url_index": "dict[str, str] | None"
@@ -11712,7 +11745,7 @@
           "description": "Build typed edges for all nodes in a catalog shard.",
           "kind": "function",
           "qualified_name": "furatena.catalog.graph_schema.build_graph_edges",
-          "signature": "def build_graph_edges(catalog: DocCatalog, *, url_index: dict[str, str] | None = None, nodes_by_id: dict[str, DocNode] | None = None) -> list[GraphEdge]",
+          "signature": "def build_graph_edges(catalog: CatalogShard, *, url_index: dict[str, str] | None = None, nodes_by_id: dict[str, DocNode] | None = None) -> list[GraphEdge]",
           "url": "/api/furatena/catalog/graph_schema/#furatenacataloggraph_schemabuild_graph_edges"
         },
         {
@@ -11794,6 +11827,55 @@
       "url": "/api/furatena/catalog/highlight/"
     },
     {
+      "description": "Resolve a page's homepage landing. Only link to pages the reader can already see.",
+      "name": "furatena.catalog.home_landing",
+      "source_path": "src/furatena/catalog/home_landing.py",
+      "symbols": [
+        {
+          "annotations": {
+            "description": "str",
+            "href": "str",
+            "label": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.home_landing.Destination",
+          "url": "/api/furatena/catalog/home_landing/#furatenacataloghome_landingdestination"
+        },
+        {
+          "annotations": {
+            "actions": "tuple[Destination, ...]",
+            "description": "str",
+            "emphasis": "str",
+            "example": "tuple[Sample, ...]",
+            "layout": "str",
+            "links": "tuple[Destination, ...]",
+            "search": "bool",
+            "title": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.home_landing.Landing",
+          "url": "/api/furatena/catalog/home_landing/#furatenacataloghome_landinglanding"
+        },
+        {
+          "annotations": {
+            "members": "tuple[str, ...] | None",
+            "node": "DocNode",
+            "pages": "Iterable[DocNode]",
+            "return": "Landing | None",
+            "site": "SiteConfig"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.home_landing.resolve_home",
+          "signature": "def resolve_home(site: SiteConfig, node: DocNode, pages: Iterable[DocNode], members: tuple[str, ...] | None) -> Landing | None",
+          "url": "/api/furatena/catalog/home_landing/#furatenacataloghome_landingresolve_home"
+        }
+      ],
+      "url": "/api/furatena/catalog/home_landing/"
+    },
+    {
       "description": "Portable homepage presets. Resolve only links already visible to the reader.",
       "name": "furatena.catalog.homepage",
       "source_path": "src/furatena/catalog/homepage.py",
@@ -11852,47 +11934,6 @@
           "qualified_name": "furatena.catalog.homepage.parse_options",
           "signature": "def parse_options(home: Mapping[str, object]) -> tuple[str | None, HomeHero, tuple[Sample, ...], bool]",
           "url": "/api/furatena/catalog/homepage/#furatenacataloghomepageparse_options"
-        },
-        {
-          "annotations": {
-            "description": "str",
-            "href": "str",
-            "label": "str"
-          },
-          "description": "",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.homepage.Destination",
-          "url": "/api/furatena/catalog/homepage/#furatenacataloghomepagedestination"
-        },
-        {
-          "annotations": {
-            "actions": "tuple[Destination, ...]",
-            "description": "str",
-            "emphasis": "str",
-            "example": "tuple[Sample, ...]",
-            "layout": "str",
-            "links": "tuple[Destination, ...]",
-            "search": "bool",
-            "title": "str"
-          },
-          "description": "",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.homepage.Landing",
-          "url": "/api/furatena/catalog/homepage/#furatenacataloghomepagelanding"
-        },
-        {
-          "annotations": {
-            "members": "tuple[str, ...] | None",
-            "node": "DocNode",
-            "pages": "Iterable[DocNode]",
-            "return": "Landing | None",
-            "site": "SiteConfig"
-          },
-          "description": "",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.homepage.resolve_home",
-          "signature": "def resolve_home(site: SiteConfig, node: DocNode, pages: Iterable[DocNode], members: tuple[str, ...] | None) -> Landing | None",
-          "url": "/api/furatena/catalog/homepage/#furatenacataloghomepageresolve_home"
         }
       ],
       "url": "/api/furatena/catalog/homepage/"
@@ -12749,22 +12790,6 @@
       "symbols": [
         {
           "annotations": {
-            "body": "str",
-            "body_offset": "int",
-            "meta": "dict[str, Any]",
-            "mount": "str",
-            "path": "Path",
-            "slug": "str",
-            "source_path": "str",
-            "url": "str"
-          },
-          "description": "Lifecycle-relevant metadata for one source file.",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.lifecycle.SourceLifecycleRecord",
-          "url": "/api/furatena/catalog/lifecycle/#furatenacataloglifecyclesourcelifecyclerecord"
-        },
-        {
-          "annotations": {
             "catalog": "Any",
             "profiles": "dict[str, ContentProfile] | None",
             "public_only": "bool",
@@ -12801,50 +12826,6 @@
         },
         {
           "annotations": {
-            "meta": "dict[str, Any]",
-            "return": "str"
-          },
-          "description": "Return normalized lifecycle visibility for front matter.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.lifecycle.visibility_state",
-          "signature": "def visibility_state(meta: dict[str, Any]) -> str",
-          "url": "/api/furatena/catalog/lifecycle/#furatenacataloglifecyclevisibility_state"
-        },
-        {
-          "annotations": {
-            "meta": "dict[str, Any]",
-            "return": "bool"
-          },
-          "description": "Return whether front matter is safe for public output surfaces.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.lifecycle.is_public_meta",
-          "signature": "def is_public_meta(meta: dict[str, Any]) -> bool",
-          "url": "/api/furatena/catalog/lifecycle/#furatenacataloglifecycleis_public_meta"
-        },
-        {
-          "annotations": {
-            "node": "Any",
-            "return": "bool"
-          },
-          "description": "Return whether a catalog node is safe for public output surfaces.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.lifecycle.is_public_node",
-          "signature": "def is_public_node(node: Any) -> bool",
-          "url": "/api/furatena/catalog/lifecycle/#furatenacataloglifecycleis_public_node"
-        },
-        {
-          "annotations": {
-            "nodes": "Any",
-            "return": "list[Any]"
-          },
-          "description": "Filter catalog nodes down to public lifecycle state.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.lifecycle.public_nodes",
-          "signature": "def public_nodes(nodes: Any) -> list[Any]",
-          "url": "/api/furatena/catalog/lifecycle/#furatenacataloglifecyclepublic_nodes"
-        },
-        {
-          "annotations": {
             "record": "SourceLifecycleRecord",
             "return": "tuple[list[str], list[str]]"
           },
@@ -12874,6 +12855,56 @@
       "name": "furatena.catalog.link_lint",
       "source_path": "src/furatena/catalog/link_lint.py",
       "symbols": [
+        {
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.link_lint.CatalogLike",
+          "url": "/api/furatena/catalog/link_lint/#furatenacataloglink_lintcataloglike"
+        },
+        {
+          "annotations": {
+            "return": "DocNode | None",
+            "url": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.link_lint.CatalogLike.get",
+          "signature": "def get(self, url: str) -> DocNode | None",
+          "url": "/api/furatena/catalog/link_lint/#furatenacataloglink_lintcataloglikeget"
+        },
+        {
+          "annotations": {
+            "return": "tuple[DocNode, ...]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.link_lint.CatalogLike.nodes",
+          "signature": "def nodes(self) -> tuple[DocNode, ...]",
+          "url": "/api/furatena/catalog/link_lint/#furatenacataloglink_lintcataloglikenodes"
+        },
+        {
+          "annotations": {
+            "catalog": "CatalogLike",
+            "return": "frozenset[str]"
+          },
+          "description": "Return internal URL prefixes that should resolve in the federated catalog.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.link_lint.catalog_url_prefixes",
+          "signature": "def catalog_url_prefixes(catalog: CatalogLike) -> frozenset[str]",
+          "url": "/api/furatena/catalog/link_lint/#furatenacataloglink_lintcatalog_url_prefixes"
+        },
+        {
+          "annotations": {
+            "catalog": "CatalogLike | None",
+            "href": "str",
+            "return": "bool"
+          },
+          "description": "Return whether a normalized internal href must resolve in the catalog.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.link_lint.should_validate_catalog_link",
+          "signature": "def should_validate_catalog_link(href: str, catalog: CatalogLike | None = None) -> bool",
+          "url": "/api/furatena/catalog/link_lint/#furatenacataloglink_lintshould_validate_catalog_link"
+        },
         {
           "annotations": {
             "return": "tuple[list[str], list[str]]",
@@ -14295,9 +14326,124 @@
           "qualified_name": "furatena.catalog.models.DocNode.node_id",
           "signature": "def node_id(self) -> str",
           "url": "/api/furatena/catalog/models/#furatenacatalogmodelsdocnodenode_id"
+        },
+        {
+          "annotations": {
+            "body": "str",
+            "body_offset": "int",
+            "meta": "dict[str, Any]",
+            "mount": "str",
+            "path": "Path",
+            "slug": "str",
+            "source_path": "str",
+            "url": "str"
+          },
+          "description": "Lifecycle-relevant metadata for one source file.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.models.SourceLifecycleRecord",
+          "url": "/api/furatena/catalog/models/#furatenacatalogmodelssourcelifecyclerecord"
+        },
+        {
+          "annotations": {
+            "edition": "str",
+            "mount": "str",
+            "return": "str",
+            "slug": "str"
+          },
+          "description": "Stable node identifier across mounts and editions.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.models.make_node_id",
+          "signature": "def make_node_id(mount: str, edition: str, slug: str) -> str",
+          "url": "/api/furatena/catalog/models/#furatenacatalogmodelsmake_node_id"
         }
       ],
       "url": "/api/furatena/catalog/models/"
+    },
+    {
+      "description": "Plain text, excerpts, and descriptions for catalog nodes.\n\nEach function uses the node's stored AST when it has one and parses the body\notherwise, so callers never need to know which form a node carries.",
+      "name": "furatena.catalog.node_text",
+      "source_path": "src/furatena/catalog/node_text.py",
+      "symbols": [
+        {
+          "annotations": {
+            "documents": "dict[str, Document] | None",
+            "node": "DocNode",
+            "return": "Document | None"
+          },
+          "description": "Resolve a Patitas document for a catalog node.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.node_text.document_for_node",
+          "signature": "def document_for_node(node: DocNode, documents: dict[str, Document] | None = None) -> Document | None",
+          "url": "/api/furatena/catalog/node_text/#furatenacatalognode_textdocument_for_node"
+        },
+        {
+          "annotations": {
+            "document": "Document | None",
+            "node": "DocNode",
+            "return": "str",
+            "source": "str"
+          },
+          "description": "Extract searchable plain text from a node via Patitas ``extract_text``.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.node_text.plain_text",
+          "signature": "def plain_text(node: DocNode, document: Document | None = None, *, source: str = '') -> str",
+          "url": "/api/furatena/catalog/node_text/#furatenacatalognode_textplain_text"
+        },
+        {
+          "annotations": {
+            "document": "Document | None",
+            "max_chars": "int",
+            "node": "DocNode",
+            "return": "str",
+            "source": "str"
+          },
+          "description": "Return a structurally correct excerpt using Patitas ``extract_excerpt``.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.node_text.excerpt_text",
+          "signature": "def excerpt_text(node: DocNode, document: Document | None = None, *, source: str = '', max_chars: int = 750) -> str",
+          "url": "/api/furatena/catalog/node_text/#furatenacatalognode_textexcerpt_text"
+        },
+        {
+          "annotations": {
+            "document": "Document | None",
+            "max_chars": "int",
+            "node": "DocNode",
+            "return": "str",
+            "source": "str"
+          },
+          "description": "Return a short description using Patitas ``extract_meta_description``.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.node_text.meta_description",
+          "signature": "def meta_description(node: DocNode, document: Document | None = None, *, source: str = '', max_chars: int = 160) -> str",
+          "url": "/api/furatena/catalog/node_text/#furatenacatalognode_textmeta_description"
+        },
+        {
+          "annotations": {
+            "document": "Document | None",
+            "node": "DocNode",
+            "return": "str",
+            "source": "str"
+          },
+          "description": "Render LLM-safe corpus text via Patitas ``render_llm``.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.node_text.llm_text",
+          "signature": "def llm_text(node: DocNode, document: Document | None = None, *, source: str = '') -> str",
+          "url": "/api/furatena/catalog/node_text/#furatenacatalognode_textllm_text"
+        },
+        {
+          "annotations": {
+            "documents": "dict[str, Document] | None",
+            "node": "DocNode",
+            "return": "Document | None"
+          },
+          "description": "Return the node's cached or stored AST, parsing its body when it has neither.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.node_text.node_document",
+          "signature": "def node_document(node: DocNode, documents: dict[str, Document] | None = None) -> Document | None",
+          "url": "/api/furatena/catalog/node_text/#furatenacatalognode_textnode_document"
+        }
+      ],
+      "url": "/api/furatena/catalog/node_text/"
     },
     {
       "description": "Vendor-neutral structured events with an optional OpenTelemetry adapter.",
@@ -14730,7 +14876,7 @@
       "url": "/api/furatena/catalog/paths/"
     },
     {
-      "description": "Shared Patitas helpers for Furatena (frontmatter, text, incremental edits).",
+      "description": "Front matter splitting through Patitas' parser.",
       "name": "furatena.catalog.patitas_bridge",
       "source_path": "src/furatena/catalog/patitas_bridge.py",
       "symbols": [
@@ -14744,137 +14890,6 @@
           "qualified_name": "furatena.catalog.patitas_bridge.split_frontmatter",
           "signature": "def split_frontmatter(source: str) -> tuple[dict[str, Any], str]",
           "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgesplit_frontmatter"
-        },
-        {
-          "annotations": {
-            "new": "str",
-            "old": "str",
-            "return": "tuple[int, int, int] | None"
-          },
-          "description": "Return one contiguous edit region when ``old`` became ``new``, else ``None``.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.single_edit_region",
-          "signature": "def single_edit_region(old: str, new: str) -> tuple[int, int, int] | None",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgesingle_edit_region"
-        },
-        {
-          "annotations": {
-            "documents": "dict[str, Document] | None",
-            "node": "DocNode",
-            "return": "Document | None"
-          },
-          "description": "Resolve a Patitas document for a catalog node.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.document_for_node",
-          "signature": "def document_for_node(node: DocNode, documents: dict[str, Document] | None = None) -> Document | None",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgedocument_for_node"
-        },
-        {
-          "annotations": {
-            "node": "Node",
-            "return": "str",
-            "source": "str",
-            "titles": "list[str] | None"
-          },
-          "description": "Include callout titles and card labels without changing heading IDs.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.search_text",
-          "signature": "def search_text(node: Node, source: str, titles: list[str] | None = None) -> str",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgesearch_text"
-        },
-        {
-          "annotations": {
-            "document": "Document | None",
-            "return": "list[str]",
-            "source": "str"
-          },
-          "description": "Labels before the first heading belong to the page, not its first section.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.intro_titles",
-          "signature": "def intro_titles(document: Document | None, source: str) -> list[str]",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgeintro_titles"
-        },
-        {
-          "annotations": {
-            "limit": "int",
-            "return": "str",
-            "text": "str",
-            "titles": "list[str]"
-          },
-          "description": "Reserve space for titles that would otherwise fall outside a bounded excerpt.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.search_excerpt",
-          "signature": "def search_excerpt(text: str, titles: list[str], limit: int) -> str",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgesearch_excerpt"
-        },
-        {
-          "annotations": {
-            "document": "Document | None",
-            "node": "DocNode",
-            "return": "str",
-            "source": "str"
-          },
-          "description": "Extract searchable plain text from a node via Patitas ``extract_text``.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.plain_text",
-          "signature": "def plain_text(node: DocNode, document: Document | None = None, *, source: str = '') -> str",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgeplain_text"
-        },
-        {
-          "annotations": {
-            "document": "Document | None",
-            "max_chars": "int",
-            "node": "DocNode",
-            "return": "str",
-            "source": "str"
-          },
-          "description": "Return a structurally correct excerpt using Patitas ``extract_excerpt``.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.excerpt_text",
-          "signature": "def excerpt_text(node: DocNode, document: Document | None = None, *, source: str = '', max_chars: int = 750) -> str",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgeexcerpt_text"
-        },
-        {
-          "annotations": {
-            "document": "Document | None",
-            "max_chars": "int",
-            "node": "DocNode",
-            "return": "str",
-            "source": "str"
-          },
-          "description": "Return a short description using Patitas ``extract_meta_description``.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.meta_description",
-          "signature": "def meta_description(node: DocNode, document: Document | None = None, *, source: str = '', max_chars: int = 160) -> str",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgemeta_description"
-        },
-        {
-          "annotations": {
-            "document": "Document | None",
-            "node": "DocNode",
-            "return": "str",
-            "source": "str"
-          },
-          "description": "Render LLM-safe corpus text via Patitas ``render_llm``.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.llm_text",
-          "signature": "def llm_text(node: DocNode, document: Document | None = None, *, source: str = '') -> str",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgellm_text"
-        },
-        {
-          "annotations": {
-            "content_ir": "ContentIR | None",
-            "document": "Document",
-            "max_chars": "int",
-            "max_level": "int",
-            "return": "list[tuple[str, str, str]]",
-            "source": "str"
-          },
-          "description": "Split a document into heading sections as plain text ``(anchor, heading, text)``.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.patitas_bridge.section_texts",
-          "signature": "def section_texts(document: Document, *, source: str = '', content_ir: ContentIR | None = None, max_level: int = 4, max_chars: int = 4000) -> list[tuple[str, str, str]]",
-          "url": "/api/furatena/catalog/patitas_bridge/#furatenacatalogpatitas_bridgesection_texts"
         }
       ],
       "url": "/api/furatena/catalog/patitas_bridge/"
@@ -24237,7 +24252,7 @@
       "symbols": [
         {
           "annotations": {
-            "catalog": "CatalogRegistry | None",
+            "catalog": "CatalogLookup | None",
             "inventory_store": "InventoryStore | None",
             "source_mount": "str | None"
           },
@@ -26620,6 +26635,30 @@
           "qualified_name": "furatena.catalog.rewrites.load_rewrite_table_from_dict",
           "signature": "def load_rewrite_table_from_dict(raw: dict[str, Any] | None) -> RewriteTable",
           "url": "/api/furatena/catalog/rewrites/#furatenacatalogrewritesload_rewrite_table_from_dict"
+        },
+        {
+          "annotations": {
+            "href": "str",
+            "return": "str",
+            "source_url": "str"
+          },
+          "description": "Resolve a path against its page, leaving external URLs and fragments intact.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.rewrites.resolve_page_href",
+          "signature": "def resolve_page_href(href: str, source_url: str) -> str",
+          "url": "/api/furatena/catalog/rewrites/#furatenacatalogrewritesresolve_page_href"
+        },
+        {
+          "annotations": {
+            "href": "str",
+            "return": "str | None",
+            "rewrite_table": "RewriteTable | None"
+          },
+          "description": "Normalize an internal docs href, or return None when external/invalid.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.rewrites.normalize_internal_url",
+          "signature": "def normalize_internal_url(href: str, rewrite_table: RewriteTable | None = None) -> str | None",
+          "url": "/api/furatena/catalog/rewrites/#furatenacatalogrewritesnormalize_internal_url"
         }
       ],
       "url": "/api/furatena/catalog/rewrites/"
@@ -30466,6 +30505,59 @@
           "qualified_name": "furatena.catalog.text.sections_record",
           "signature": "def sections_record(sections: tuple[SectionChunk, ...]) -> list[dict[str, object]]",
           "url": "/api/furatena/catalog/text/#furatenacatalogtextsections_record"
+        },
+        {
+          "annotations": {
+            "node": "Node",
+            "return": "str",
+            "source": "str",
+            "titles": "list[str] | None"
+          },
+          "description": "Include callout titles and card labels without changing heading IDs.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.text.search_text",
+          "signature": "def search_text(node: Node, source: str, titles: list[str] | None = None) -> str",
+          "url": "/api/furatena/catalog/text/#furatenacatalogtextsearch_text"
+        },
+        {
+          "annotations": {
+            "document": "Document | None",
+            "return": "list[str]",
+            "source": "str"
+          },
+          "description": "Labels before the first heading belong to the page, not its first section.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.text.intro_titles",
+          "signature": "def intro_titles(document: Document | None, source: str) -> list[str]",
+          "url": "/api/furatena/catalog/text/#furatenacatalogtextintro_titles"
+        },
+        {
+          "annotations": {
+            "limit": "int",
+            "return": "str",
+            "text": "str",
+            "titles": "list[str]"
+          },
+          "description": "Reserve space for titles that would otherwise fall outside a bounded excerpt.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.text.search_excerpt",
+          "signature": "def search_excerpt(text: str, titles: list[str], limit: int) -> str",
+          "url": "/api/furatena/catalog/text/#furatenacatalogtextsearch_excerpt"
+        },
+        {
+          "annotations": {
+            "content_ir": "ContentIR | None",
+            "document": "Document",
+            "max_chars": "int",
+            "max_level": "int",
+            "return": "list[tuple[str, str, str]]",
+            "source": "str"
+          },
+          "description": "Split a document into heading sections as plain text ``(anchor, heading, text)``.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.text.section_texts",
+          "signature": "def section_texts(document: Document, *, source: str = '', content_ir: ContentIR | None = None, max_level: int = 4, max_chars: int = 4000) -> list[tuple[str, str, str]]",
+          "url": "/api/furatena/catalog/text/#furatenacatalogtextsection_texts"
         }
       ],
       "url": "/api/furatena/catalog/text/"
@@ -30475,17 +30567,6 @@
       "name": "furatena.catalog.theme",
       "source_path": "src/furatena/catalog/theme.py",
       "symbols": [
-        {
-          "annotations": {
-            "directory": "Path",
-            "export_file": "str | None",
-            "url_prefix": "str"
-          },
-          "description": "Static asset mounts for a docs theme.",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.theme.ThemeAssets",
-          "url": "/api/furatena/catalog/theme/#furatenacatalogthemethemeassets"
-        },
         {
           "annotations": {
             "browser_reload_dirs": "tuple[Path, ...]",

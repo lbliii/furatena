@@ -29,7 +29,7 @@ class TestAstRoundtrip:
         assert message is not None
 
     def test_check_warns_on_incompatible_frozen_ast(self, tmp_path: Path) -> None:
-        from furatena.catalog import DocCatalog
+        from furatena.catalog.loader import DocCatalog
 
         content = tmp_path / "content"
         docs = content / "docs"

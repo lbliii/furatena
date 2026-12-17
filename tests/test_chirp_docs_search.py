@@ -315,8 +315,8 @@ class TestHybridSearchRoutes:
 
 
 def test_live_search_uses_page_url_for_headingless_body(tmp_path: Path) -> None:
-    from furatena.catalog import DocCatalog
     from furatena.catalog.chunks import chunk_node
+    from furatena.catalog.loader import DocCatalog
     from furatena.catalog.semantic import HybridHit
 
     (tmp_path / "plain.md").write_text("---\ntitle: Plain\n---\nJust text.")

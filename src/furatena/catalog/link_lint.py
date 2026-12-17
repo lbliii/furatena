@@ -4,9 +4,42 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING, Protocol
 
-from furatena.catalog.graph import normalize_internal_url
 from furatena.catalog.links import _OPENING_A_RE, boost_internal_links, shell_link_attrs
+from furatena.catalog.rewrites import normalize_internal_url
+
+if TYPE_CHECKING:
+    from furatena.catalog.models import DocNode
+
+_CATALOG_PREFIXES = ("/docs/", "/shared/")
+
+
+class CatalogLike(Protocol):
+    def get(self, url: str) -> DocNode | None: ...
+
+    @property
+    def nodes(self) -> tuple[DocNode, ...]: ...
+
+
+def catalog_url_prefixes(catalog: CatalogLike) -> frozenset[str]:
+    """Return internal URL prefixes that should resolve in the federated catalog."""
+    prefixes: set[str] = set(_CATALOG_PREFIXES)
+    for node in catalog.nodes:
+        url = node.url
+        if not url or url == "/":
+            continue
+        parts = url.strip("/").split("/", 1)
+        if parts and parts[0]:
+            prefixes.add(f"/{parts[0]}/")
+    return frozenset(sorted(prefixes))
+
+
+def should_validate_catalog_link(href: str, catalog: CatalogLike | None = None) -> bool:
+    """Return whether a normalized internal href must resolve in the catalog."""
+    prefixes = catalog_url_prefixes(catalog) if catalog is not None else _CATALOG_PREFIXES
+    return any(href.startswith(prefix) for prefix in prefixes)
+
 
 _DOCS_DIRECTIVES = Path(__file__).resolve().parent / "_templates" / "directives"
 _LITERAL_A_TAG_RE = re.compile(r"<a\s+([^>]*?)>", re.IGNORECASE | re.DOTALL)
@@ -19,8 +52,6 @@ def check_body_link_boost(
     strict: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Verify indexed body HTML internal links survive ``boost_doc_links``."""
-    from furatena.catalog.check import should_validate_catalog_link
-
     errors: list[str] = []
     warnings: list[str] = []
     for node in catalog.nodes:

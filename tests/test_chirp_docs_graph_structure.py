@@ -11,7 +11,7 @@ APP_ROOT = REPO / "app"
 
 sys.path.insert(0, str(REPO / "src"))
 
-from furatena.catalog.content_ir import ContentDirective, ContentIR, collect_node_link_urls
+from furatena.catalog.content_ir import ContentDirective, ContentIR
 from furatena.catalog.export import catalog_graph
 from furatena.catalog.graph import extract_page_links
 from furatena.catalog.graph_schema import (
@@ -72,7 +72,7 @@ class TestAstLinkExtraction:
         catalog = DocCatalog.__new__(DocCatalog)
         catalog._nodes = [parent, child]
 
-        urls = collect_node_link_urls(parent, catalog=catalog)
+        urls = extract_page_links(parent, catalog=catalog)
         assert "/docs/guide/intro/" in urls
 
     def test_card_link_option_is_collected(self) -> None:

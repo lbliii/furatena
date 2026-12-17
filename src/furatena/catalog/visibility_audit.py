@@ -70,7 +70,7 @@ class StaticExportVisibilityError(ExportError):
 
 
 def _boundary(meta: dict[str, Any]) -> str:
-    from furatena.catalog.lifecycle import visibility_state
+    from furatena.catalog.access import visibility_state
 
     visibility = visibility_state(meta)
     if visibility == "draft" or bool(meta.get("draft")):
@@ -94,7 +94,8 @@ def _candidate_tokens(record: Any) -> list[str]:
 
 def visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]:
     """Derive unique canaries for every source excluded by public policy."""
-    from furatena.catalog.lifecycle import is_public_meta, lifecycle_records
+    from furatena.catalog.access import is_public_meta
+    from furatena.catalog.lifecycle import lifecycle_records
 
     records, _errors = lifecycle_records(catalog)
     # Only the export-authorized projection can establish that another

@@ -45,6 +45,8 @@ from furatena.catalog.access import (
     AccessSubject,
     author_permission_for,
     evaluate_author_access,
+    is_public_node,
+    visibility_state,
 )
 from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.assets import AssetRelease
@@ -111,7 +113,6 @@ from furatena.catalog.i18n import (
 )
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.incremental import is_partial_reload
-from furatena.catalog.lifecycle import is_public_node, visibility_state
 from furatena.catalog.links import boost_internal_links, shell_link_attrs
 from furatena.catalog.observability import OperationalEventEmitter
 from furatena.catalog.preview_grant_runtime import PreviewGrantRuntime
