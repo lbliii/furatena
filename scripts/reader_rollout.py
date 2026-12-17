@@ -6,7 +6,6 @@ import argparse
 import datetime as dt
 import hashlib
 import json
-import os
 import re
 import subprocess
 import time
@@ -14,6 +13,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from furatena.settings import GitHubActions, LibraryRollout, Settings
 from scripts.reader_baselines import (
     LIBRARIES,
     VERSION,
@@ -27,20 +27,24 @@ from scripts.reader_baselines import (
 FLAGS = "https://raw.githubusercontent.com/lbliii/lbliii/main/auto-upgrade/enabled.json"
 SOURCE = "site/publisher.in"
 LOCK = "site/publisher.txt"
+# The default Pages artifact expires after one day. Scheduled audits of older
+# deployments verify pins and CI without claiming a new browser result.
+ARTIFACT_AUDIT_WINDOW = dt.timedelta(hours=20)
 
 
-def summary(message: str) -> None:
+def summary(message: str, step_summary: Path | None) -> None:
     print(message, flush=True)
-    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+    if path := step_summary:
         with Path(path).open("a") as stream:
             print(message, file=stream)
             print(file=stream)
 
 
-def gh_environment(*, write: bool = False) -> dict[str, str]:
+def gh_environment(settings: Settings, *, write: bool = False) -> dict[str, str]:
     """Use the read-only workflow token for public data. Only mutations need the App."""
-    env = os.environ.copy()
-    token = env.pop("READER_WRITE_TOKEN", None)
+    env = dict(settings.process_env)
+    env.pop("READER_WRITE_TOKEN", None)
+    token = settings.rollout.write_token
     if write:
         if not token:
             raise ValueError("A scoped App token is required for publisher changes")
@@ -48,13 +52,13 @@ def gh_environment(*, write: bool = False) -> dict[str, str]:
     return env
 
 
-def api(path: str, method: str = "GET", **data: Any) -> Any:
+def api(settings: Settings, path: str, method: str = "GET", **data: Any) -> Any:
     command = ["gh", "api", path, "--method", method]
     if data:
         command += ["--input", "-"]
     result = subprocess.run(
         command,
-        env=gh_environment(write=method != "GET"),
+        env=gh_environment(settings, write=method != "GET"),
         input=json.dumps(data) if data else None,
         stdout=subprocess.PIPE,
         text=True,
@@ -84,14 +88,14 @@ def require_latest(version: str) -> None:
     raise ValueError(f"PyPI still reports {current}, expected {version}")
 
 
-def target(dist: Path | None) -> str:
+def target(dist: Path | None, github: GitHubActions) -> str:
     """Bind the automatic rollout to the exact wheel accepted by Trusted Publishing."""
     if dist is None:
         version = latest()
         wheel_digest(version)
         return version
     version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-    if not re.fullmatch(VERSION, version) or os.environ["GITHUB_REF"] != f"refs/tags/v{version}":
+    if not re.fullmatch(VERSION, version) or github.ref != f"refs/tags/v{version}":
         raise ValueError("Only stable vX.Y.Z release tags may roll out")
     wheel = dist / f"furatena-{version}-py3-none-any.whl"
     require_latest(version)
@@ -100,11 +104,12 @@ def target(dist: Path | None) -> str:
     return version
 
 
-def guard(name: str, version: str) -> None:
+def guard(name: str, version: str, rollout: LibraryRollout) -> None:
     require_latest(version)
     flags = json.loads(fetch(FLAGS))
     for key in ("enabled", "live"):
-        if os.environ.get(f"AUTO_UPGRADE_{key.upper()}") != "true" or flags.get(key) is not True:
+        switch = rollout.upgrade_enabled if key == "enabled" else rollout.upgrade_live
+        if not switch or flags.get(key) is not True:
             raise ValueError(f"Upgrade switch {key} is off")
         for repo in ("furatena", name):
             if flags.get("repos", {}).get(repo, {}).get(key, True) is not True:
@@ -132,26 +137,28 @@ def bump(pin: Pin, source: bytes, lock: bytes, version: str) -> dict[str, str]:
     }
 
 
-def open_upgrade(name: str, pin: Pin, version: str, mode: str) -> str | None:
+def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: str) -> str | None:
     repo = f"repos/lbliii/{name}"
-    base = api(f"{repo}/commits/main")
+    base = api(settings, f"{repo}/commits/main")
     sha = base["sha"]
     raw = f"https://raw.githubusercontent.com/lbliii/{name}/{sha}"
     changes = bump(pin, fetch(f"{raw}/{SOURCE}"), fetch(f"{raw}/{LOCK}"), version)
+    step_summary = settings.github.step_summary
     if not changes:
-        summary(f"**{name}** already uses Furatena {version}.")
+        summary(f"**{name}** already uses Furatena {version}.", step_summary)
         return None
     if mode == "plan":
-        summary(f"**{name}** would upgrade {pin.version} → {version}.")
+        summary(f"**{name}** would upgrade {pin.version} → {version}.", step_summary)
         return None
-    guard(name, version)
+    guard(name, version, settings.rollout)
     branch = f"codex/furatena-{version}"
     title = f"Publish Docs with Furatena {version}"
-    refs = api(f"{repo}/git/matching-refs/heads/{branch}")
+    refs = api(settings, f"{repo}/git/matching-refs/heads/{branch}")
     existing = next((ref for ref in refs if ref["ref"] == f"refs/heads/{branch}"), None)
     # Construct a tree from the two files only. Never run code from a library
     # or check it out on the credentialed runner.
     tree = api(
+        settings,
         f"{repo}/git/trees",
         "POST",
         base_tree=base["commit"]["tree"]["sha"],
@@ -162,13 +169,15 @@ def open_upgrade(name: str, pin: Pin, version: str, mode: str) -> str | None:
     )["sha"]
     if existing:
         head = existing["object"]["sha"]
-        commit = api(f"{repo}/git/commits/{head}")
+        commit = api(settings, f"{repo}/git/commits/{head}")
         if commit["tree"]["sha"] != tree or [p["sha"] for p in commit["parents"]] != [sha]:
             raise ValueError(f"{branch} changed or main advanced. Review the existing branch.")
     else:
-        head = api(f"{repo}/git/commits", "POST", message=title, tree=tree, parents=[sha])["sha"]
-        api(f"{repo}/git/refs", "POST", ref=f"refs/heads/{branch}", sha=head)
-    pulls = api(f"{repo}/pulls?head=lbliii:{branch}&base=main&state=all")
+        head = api(
+            settings, f"{repo}/git/commits", "POST", message=title, tree=tree, parents=[sha]
+        )["sha"]
+        api(settings, f"{repo}/git/refs", "POST", ref=f"refs/heads/{branch}", sha=head)
+    pulls = api(settings, f"{repo}/pulls?head=lbliii:{branch}&base=main&state=all")
     if pulls:
         pr = pulls[0]
         if (
@@ -179,6 +188,7 @@ def open_upgrade(name: str, pin: Pin, version: str, mode: str) -> str | None:
             raise ValueError(f"Review the existing {branch} pull request")
     else:
         pr = api(
+            settings,
             f"{repo}/pulls",
             "POST",
             title=title,
@@ -187,10 +197,10 @@ def open_upgrade(name: str, pin: Pin, version: str, mode: str) -> str | None:
             draft=mode == "draft",
             body=f"Update only the Docs publisher pins from {pin.version} to [{version}](https://pypi.org/project/furatena/{version}/). Furatena checks the deployed Pages build after merge.",
         )
-    summary(f"**{name}** [{title}]({pr['html_url']})")
+    summary(f"**{name}** [{title}]({pr['html_url']})", step_summary)
     if mode == "draft":
         return None
-    return merge_when_green(name, pr["number"], sha, head, version)
+    return merge_when_green(settings, name, pr["number"], sha, head, version)
 
 
 def primary_workflow(name: str) -> str:
@@ -222,7 +232,9 @@ def checks_ready(name: str, checks: list[dict[str, Any]]) -> bool:
     return required <= passed
 
 
-def merge_when_green(name: str, number: int, base: str, head: str, version: str) -> str:
+def merge_when_green(
+    settings: Settings, name: str, number: int, base: str, head: str, version: str
+) -> str:
     repo = f"lbliii/{name}"
     # Wait for check registration as well as completion, including optional jobs.
     stable = False
@@ -240,7 +252,7 @@ def merge_when_green(name: str, number: int, base: str, head: str, version: str)
                     "--json",
                     "state,isDraft,baseRefName,baseRefOid,headRefOid,mergeStateStatus,reviewDecision,statusCheckRollup,files",
                 ],
-                env=gh_environment(),
+                env=gh_environment(settings),
                 timeout=90,
             )
         )
@@ -261,9 +273,13 @@ def merge_when_green(name: str, number: int, base: str, head: str, version: str)
             and pr["reviewDecision"] in ("", None, "APPROVED")
         )
         if ready and stable:
-            guard(name, version)
+            guard(name, version, settings.rollout)
             result = api(
-                f"repos/{repo}/pulls/{number}/merge", "PUT", sha=head, merge_method="squash"
+                settings,
+                f"repos/{repo}/pulls/{number}/merge",
+                "PUT",
+                sha=head,
+                merge_method="squash",
             )
             if not result["merged"]:
                 raise ValueError(f"{name}: merge rejected")
@@ -272,12 +288,12 @@ def merge_when_green(name: str, number: int, base: str, head: str, version: str)
     raise TimeoutError(f"{name}: checks or required reviews pending")
 
 
-def deployed(name: str, revision: str, wait: bool) -> dict[str, Any]:
+def deployed(settings: Settings, name: str, revision: str, wait: bool) -> dict[str, Any]:
     repo = f"repos/lbliii/{name}"
     for attempt in range(55 if wait else 1):
         if attempt:
             time.sleep(20)
-        runs = api(f"{repo}/actions/runs?head_sha={revision}&branch=main&per_page=100")[
+        runs = api(settings, f"{repo}/actions/runs?head_sha={revision}&branch=main&per_page=100")[
             "workflow_runs"
         ]
         pushes = [
@@ -305,8 +321,17 @@ def deployed(name: str, revision: str, wait: bool) -> dict[str, Any]:
     raise TimeoutError(f"{name}: missing main CI or Pages success for {revision}")
 
 
-def evidence(name: str, version: str, revision: str, out: Path, wait: bool) -> None:
-    run = deployed(name, revision, wait)
+def evidence(
+    settings: Settings,
+    name: str,
+    version: str,
+    revision: str,
+    out: Path,
+    wait: bool,
+    *,
+    now: dt.datetime | None = None,
+) -> None:
+    run = deployed(settings, name, revision, wait)
     # The filtered successful-runs list can lag behind the exact main run.
     # Only retry older pins. A different revision of the same or newer version
     # cannot supply evidence for the requested deployment.
@@ -321,7 +346,10 @@ def evidence(name: str, version: str, revision: str, out: Path, wait: bool) -> N
             raise ValueError(f"{name}: regression baseline does not match deployment")
     else:
         raise TimeoutError(f"{name}: still seeing {current.version} after {version} deployed")
-    summary(f"**{name}** [{previous.version} → {current.version}]({run['html_url']})")
+    summary(
+        f"**{name}** [{previous.version} → {current.version}]({run['html_url']})",
+        settings.github.step_summary,
+    )
     repo = f"repos/lbliii/{name}"
     out.mkdir(parents=True, exist_ok=True)
     report = {
@@ -330,19 +358,18 @@ def evidence(name: str, version: str, revision: str, out: Path, wait: bool) -> N
         "previous": previous._asdict(),
         "run": run["html_url"],
     }
-    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and dt.datetime.now(
-        dt.UTC
-    ) - dt.datetime.fromisoformat(run["updated_at"]) > dt.timedelta(hours=20):
+    age = (now or dt.datetime.now(dt.UTC)) - dt.datetime.fromisoformat(run["updated_at"])
+    if settings.github.scheduled and age > ARTIFACT_AUDIT_WINDOW:
         # The default Pages artifact expires after one day. Scheduled checks
         # audit older publisher pins without claiming a new browser result.
         report["baseline_only"] = True
     else:
-        report["artifact"] = download(repo, run["id"], out)
+        report["artifact"] = download(settings, repo, run["id"], out)
     (out / "deployment.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
-def download(repo: str, run_id: int, out: Path) -> str:
-    artifacts = api(f"{repo}/actions/runs/{run_id}/artifacts")["artifacts"]
+def download(settings: Settings, repo: str, run_id: int, out: Path) -> str:
+    artifacts = api(settings, f"{repo}/actions/runs/{run_id}/artifacts")["artifacts"]
     matches = [a for a in artifacts if a["name"] == "github-pages" and not a["expired"]]
     if len(matches) != 1:
         raise ValueError(
@@ -353,7 +380,7 @@ def download(repo: str, run_id: int, out: Path) -> str:
     with path.open("wb") as stream:
         subprocess.run(
             ["gh", "api", f"{repo}/actions/artifacts/{artifact['id']}/zip"],
-            env=gh_environment(),
+            env=gh_environment(settings),
             stdout=stream,
             check=True,
             timeout=180,
@@ -377,7 +404,8 @@ def operation(event: str, dispatch: str, configured: str) -> str:
     return configured
 
 
-def main() -> None:
+def main(settings: Settings | None = None) -> None:
+    settings = settings or Settings.load()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["prepare", "draft", "merge", "plan", "verify"])
     parser.add_argument("--library", choices=LIBRARIES)
@@ -385,13 +413,15 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("reader-proof"))
     args = parser.parse_args()
     if args.mode == "prepare":
-        event = os.environ["GITHUB_EVENT_NAME"]
-        mode = operation(
-            event, os.environ.get("OPERATION", ""), os.environ.get("ROLLOUT_MODE", "draft")
-        )
-        version = target(Path("dist") if event == "release" else None)
-        summary(f"Published Furatena **{version}**")
-        with Path(os.environ["GITHUB_OUTPUT"]).open("a") as stream:
+        event = settings.github.event_name
+        if event is None:
+            raise ValueError("The rollout must run inside GitHub Actions")
+        mode = operation(event, settings.rollout.operation, settings.rollout.mode)
+        version = target(Path("dist") if event == "release" else None, settings.github)
+        summary(f"Published Furatena **{version}**", settings.github.step_summary)
+        if settings.github.output is None:
+            raise ValueError("GITHUB_OUTPUT is required to publish the rollout plan")
+        with settings.github.output.open("a") as stream:
             print(f"mode={mode}", file=stream)
             print(f"version={version}", file=stream)
             print("libraries=" + json.dumps(LIBRARIES), file=stream)
@@ -404,12 +434,12 @@ def main() -> None:
         raise ValueError(f"{name} still serves {pin.version}, expected {args.version}")
     revision = pin.revision
     if args.mode != "verify":
-        merged = open_upgrade(name, pin, args.version, args.mode)
+        merged = open_upgrade(settings, name, pin, args.version, args.mode)
         if args.mode == "plan" or (args.mode == "draft" and pin.version != args.version):
             return
         if merged:
             revision = merged
-    evidence(name, args.version, revision, args.out, revision != pin.revision)
+    evidence(settings, name, args.version, revision, args.out, revision != pin.revision)
 
 
 if __name__ == "__main__":
