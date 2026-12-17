@@ -21,7 +21,7 @@ Run Furatena locally, build static HTML, publish it, and validate docs in CI.
 | Page | Covers |
 |------|--------|
 | [[docs/operations/serve-and-author|Serve and author]] | Live index, reload, serve modes |
-| [[docs/operations/freeze-and-export|Freeze and export]] | `fura freeze`, `fura export`, GitHub Pages |
+| [[docs/operations/build|Build]] | `fura build`, GitHub Pages |
 | [[docs/operations/check-and-lint|Check and lint]] | `fura check`, content lint, theme lint |
 | [[docs/operations/docs-quality|Gate documentation completeness]] | Orphans, navigation, links, public coverage, and reasoned exemptions |
 | [[docs/operations/migrate-from-js-docs|Migrate from JS docs]] | MDX lowering and platform migration path |
@@ -35,14 +35,12 @@ Run Furatena locally, build static HTML, publish it, and validate docs in CI.
 ## Command cheat sheet
 
 ```bash
-uv run fura serve              # author mode (hybrid when app/frozen/ exists)
-uv run fura serve --author     # force live index
-uv run fura serve --preview    # frozen only — prod-like
-uv run fura freeze             # catalog IR + HTML → app/frozen/
-uv run fura export             # static HTML → app/public/
+uv run fura serve              # author mode — live index from source
+uv run fura serve --preview    # serve what fura build wrote — prod-like
+uv run fura build              # deployable static site → app/public/
 uv run fura check              # hypermedia + content + theme lint
 fura check --content-only      # skip Chirp app.check — corpus lint only
 ```
 
-Set **`FURA_BASE_URL`** before freeze or export so canonical and Open Graph URLs point at
+Set **`FURA_BASE_URL`** before `fura build` so canonical and Open Graph URLs point at
 your public origin.

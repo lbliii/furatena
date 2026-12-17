@@ -40,14 +40,16 @@ export FURA_BASE_PATH="/REPOSITORY"
 `FURA_BASE_PATH` is the path prefix used by links and assets. For a user/organization
 site at `https://OWNER.github.io/`, use an empty base path and that root URL instead.
 
-## 3. Build from clean output directories
+## 3. Build the site from scratch
 
 ```bash
-rm -rf app/frozen app/public
-uv run fura --app-root app build
+uv run fura build app/public \
+  --full \
+  --base-url "$FURA_BASE_URL" \
+  --base-path "$FURA_BASE_PATH"
 ```
 
-The export includes `.nojekyll`, HTML, hashed assets, search/catalog/agent sidecars,
+The build includes `.nojekyll`, HTML, hashed assets, search/catalog/agent sidecars,
 `sitemap.xml`, and `channels.json`.
 
 ## 4. Crawl the exact production artifact
@@ -164,7 +166,7 @@ must use a complete `https://` URL. Rebuild and rerun the crawler before pushing
 
 ### Canonical URLs point at localhost or the wrong repository
 
-Set `FURA_BASE_URL` before freeze/export and pass the same value to the artifact
+Set `FURA_BASE_URL` before `fura build` and pass the same value to the artifact
 audit. Clear stale output and rebuild; canonical, Open Graph, sitemap, and JSON
 URLs are generated from that value.
 

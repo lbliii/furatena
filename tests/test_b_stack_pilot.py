@@ -160,5 +160,4 @@ def test_runtime_proof_covers_every_configured_edition_context() -> None:
     assert preview["health_http_status"] == 200
     assert preview["mount_count"] == len(EXPECTED_IDS)
     assert preview["page_count"] == freeze["current_page_count"]
-    assert preview["stale_freeze"] is False
     assert preview["rss_kib"] > 0

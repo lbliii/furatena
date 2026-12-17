@@ -50,8 +50,8 @@ For graph traversal, the query recipe includes both HTTP DCP calls such as `/cat
 Agents that support MCP can connect to the local catalog server over stdio:
 
 ```bash
-fura mcp --author
-fura mcp --author --include-private --role reader --team platform
+fura mcp
+fura mcp --include-private --role reader --team platform
 fura mcp --preview --frozen-dir app/frozen
 fura mcp --remote --tenant acme --site docs --privileged-token <TOKEN>
 fura mcp --describe --json
@@ -124,7 +124,7 @@ export PYTHON_GIL=0
 pilot="$(mktemp -d)"
 cp config/pilots/bengal/*.yaml config/pilots/bengal/search-scopes.json "$pilot/"
 uv run fura --app-root "$pilot" check --content-only --json
-uv run fura --app-root "$pilot" serve --author --no-autodoc
+uv run fura --app-root "$pilot" serve --no-autodoc
 ```
 
 | Search page | What to verify |
@@ -138,7 +138,7 @@ The pilot uses the public documentation trees of Chirp, Pounce, Patitas
 and Rosettes, plus Plume's public design notes. These branches move.
 Record the Git revisions before comparing results across runs.
 
-In the same shell environment, use `uv run fura --app-root "$pilot" mcp --author`
+In the same shell environment, use `uv run fura --app-root "$pilot" mcp`
 as a local MCP launch command. Call `semantic_search` with
 `{"scope":"build-a-site","query":"components"}`. Compare the ordered
 `results[].node_id` and `coverage` with
@@ -242,7 +242,7 @@ set -e
 export PYTHON_GIL=0
 work="$(mktemp -d)"
 uv run python scripts/check_mcp_evidence.py > "$work/live.json"
-uv run fura freeze "$work/frozen"
+FURA_OUTPUT_ROOT="$work" uv run fura build --catalog-only
 uv run python - "$work" <<'PY'
 import json
 import sys
@@ -391,7 +391,7 @@ MCP tools return both text content and `structuredContent` payloads:
 
 CI and local automation can use `fura impact --json` for the same stale-impact contract without opening MCP. The report includes affected chunks, graph context, changed graph edges touching each DCP node, provenance, output channels, recommended remediation, and GitHub-issue-ready repair task markdown.
 
-Authoring MCP tools require `fura mcp --author --include-private`. Mutating tools default to dry-run behavior and return `isError: true` if a write is requested without `confirmed: true`.
+Authoring MCP tools require `fura mcp --include-private`. Mutating tools default to dry-run behavior and return `isError: true` if a write is requested without `confirmed: true`.
 
 ## Author Lifecycle
 

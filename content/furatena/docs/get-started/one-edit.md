@@ -13,7 +13,7 @@ uvx --python 3.14t --from furatena fura init manual --name "Release guide"
 cd manual
 printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
 uv run fura check --content-only
-FURA_BASE_PATH="" FURA_BASE_URL=https://example.org uv run fura build
+uv run fura build --full --base-path "" --base-url https://example.org
 grep -l 'Run the example in a clean environment' public/docs/get-started/index.html public/docs/get-started.md public/search.json public/catalog.json
 ```
 

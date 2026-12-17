@@ -16,7 +16,7 @@ therefore cannot alter the production catalog. Run it explicitly:
 
 ```console
 PYTHON_GIL=0 fura --app-root config/pilots/b-stack check --content-only --json
-PYTHON_GIL=0 fura --app-root config/pilots/b-stack freeze --json
+PYTHON_GIL=0 fura --app-root config/pilots/b-stack build --catalog-only --json
 PYTHON_GIL=0 fura --app-root config/pilots/b-stack serve --preview --json
 ```
 

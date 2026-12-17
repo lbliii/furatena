@@ -15,7 +15,6 @@ SITE_URL = "https://example.github.io/example-docs"
 
 def test_tutorial_commands_build_and_verify_pages_artifact(tmp_path: Path, monkeypatch) -> None:
     app_root = tmp_path / "app"
-    frozen = app_root / "frozen"
     public = app_root / "public"
     monkeypatch.setenv("PYTHON_GIL", "0")
     monkeypatch.setenv("FURA_APP_ROOT", str(app_root))
@@ -24,15 +23,15 @@ def test_tutorial_commands_build_and_verify_pages_artifact(tmp_path: Path, monke
 
     main(["init", str(app_root), "--name", "Pages Tutorial"])
     main(["--app-root", str(app_root), "check", "--content-only", "--warnings-as-errors"])
-    main(["--app-root", str(app_root), "freeze", str(frozen), "--workers", "2"])
     main(
         [
             "--app-root",
             str(app_root),
-            "export",
+            "build",
             str(public),
-            "--frozen",
-            str(frozen),
+            "--full",
+            "--workers",
+            "2",
             "--base-url",
             SITE_URL,
             "--base-path",
@@ -55,7 +54,7 @@ def test_tutorial_contains_tested_workflow_and_recovery_contracts() -> None:
 
     for command in (
         "uv run fura --app-root app check --content-only --warnings-as-errors",
-        "uv run fura --app-root app build",
+        "uv run fura build app/public",
         "python -m furatena.catalog.artifact_audit app/public",
     ):
         assert command in text

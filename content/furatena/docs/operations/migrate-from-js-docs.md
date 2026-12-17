@@ -119,7 +119,7 @@ diagnostic tells you which constructs are not yet native Furatena contracts.
 ```bash
 fura check --content-only --warnings-as-errors
 fura query --directive cards
-fura serve --author
+fura serve
 ```
 
 The goal is not one-shot magic. The goal is to make the first conversion mechanical,
@@ -174,8 +174,7 @@ Run:
 ```bash
 fura check --content-only --warnings-as-errors
 fura api-diff previous-openapi.yaml specs/openapi.yaml --json
-fura freeze
-fura export
+fura build
 ```
 
 The check blocks invalid specs, missing operation metadata, broken examples,

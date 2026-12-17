@@ -17,7 +17,7 @@ normal release workflow.
 
 **You run this integration.** You need a GitHub repository, an administrator
 for its Actions settings and a Railway project you control. Railway charges for
-usage. For a review without a hosted runtime, run `uv run fura freeze` and
+usage. For a review without a hosted runtime, run `uv run fura build` and
 `uv run fura serve --preview` locally on a trusted branch.
 
 ## What runs where
@@ -54,7 +54,7 @@ cd review-site
 export PYTHON_GIL=0
 uv sync --python 3.14t
 uv run fura check --content-only --warnings-as-errors
-uv run fura freeze --full --workers 1
+uv run fura build --full --workers 1
 ```
 
 Check the existing PR block in `railway.toml` **before enabling PR deployments**.

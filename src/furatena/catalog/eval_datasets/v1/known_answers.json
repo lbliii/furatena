@@ -10,7 +10,7 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:ebfe84c155e6927c03962bfd1d65bfa9b55581ee14b6a342b6395978b97b0d88",
+      "revision": "sha256:2619341b83a900f4a10c6b36542a57f1635d70f82bdaaa26ceec21be93188b62",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
@@ -18,23 +18,23 @@
         },
         {
           "path": "content/furatena/docs/get-started/quickstart.md",
-          "sha256": "39bceabf64506a64e21c1f35082b08bd50c6e26dbf8d8640d5c483169c89ecd1"
+          "sha256": "ff70f36945bea8f6a8b11b7222b1af4f6a5e92e7e0b4fc7b1660397349d4820a"
         },
         {
           "path": "content/furatena/docs/get-started/first-github-pages-deploy.md",
-          "sha256": "539fc74b498656bfae053ea1b6c85ee1c63bb671f0560c27c907fd314a202e92"
+          "sha256": "7b1e0ebe7ce950eb46a25426686912f8bea3b61b29af790de8395353bc478bda"
         },
         {
           "path": "content/furatena/docs/operations/consume-agent-outputs.md",
-          "sha256": "e423887a6be472389173145a78fe1d2a1cab93083ecef18d1cc2b57829be8803"
+          "sha256": "1c6e193f5c7fb72564f5f32e5ca38e02f492950cf93625645363ac6f0d7b5a0b"
         },
         {
-          "path": "content/furatena/docs/operations/freeze-and-export.md",
-          "sha256": "fa44be843f46efdc1e8bba832c0922242f9d673f44589203f0894e1738f84edd"
+          "path": "content/furatena/docs/operations/build.md",
+          "sha256": "6c979ecf25ce4d21ffc4ebc546af5d017232fe724edaddf4a9c2a34b3606f9cc"
         },
         {
           "path": "content/furatena/docs/reference/integrator-operations.md",
-          "sha256": "74c6f108f23a79cb8fd40c502176b56877f156c92cea29d839c383bc3d94a2d9"
+          "sha256": "60ab8d93d355ffe20263156283e6fa3a9f0c3cafacbcb87a339d5763a451bdc6"
         },
         {
           "path": "content/furatena/releases/_index.md",
@@ -121,12 +121,12 @@
       ],
       "acceptable_alternatives": [
         {
-          "node_id": "furatena:latest:docs/operations/freeze-and-export",
-          "url": "/docs/operations/freeze-and-export/",
+          "node_id": "furatena:latest:docs/operations/build",
+          "url": "/docs/operations/build/",
           "sections": [
-            "export"
+            "github-pages-workflow"
           ],
-          "source_path": "content/furatena/docs/operations/freeze-and-export.md"
+          "source_path": "content/furatena/docs/operations/build.md"
         }
       ]
     },

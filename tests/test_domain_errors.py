@@ -80,7 +80,7 @@ def test_cli_converts_domain_errors_to_stable_diagnostics(
     parser = argparse.Namespace(parse_args=lambda argv: args)
     monkeypatch.setattr(cli_main, "_build_parser", lambda: parser)
 
-    _args, result = cli_main._invoke(["export", "--json"])
+    _args, result = cli_main._invoke(["build", "--json"])
     assert result is not None
     assert result.ok is False
     assert int(result.exit_code) == 4

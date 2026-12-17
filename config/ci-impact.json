@@ -210,7 +210,8 @@
     {
       "paths": [
         "src/furatena/__init__.py", "src/furatena/AGENTS.md", "src/furatena/cli/**",
-        "src/furatena/catalog/AGENTS.md", "src/furatena/catalog/py.typed"
+        "src/furatena/catalog/AGENTS.md", "src/furatena/catalog/py.typed",
+        "src/furatena/project/**"
       ],
       "lanes": ["fast", "contract", "public-safety", "release", "image"]
     },
@@ -230,7 +231,7 @@
     },
     {
       "paths": [
-        "src/furatena/cli/commands/export.py", "src/furatena/cli/commands/freeze.py"
+        "src/furatena/cli/commands/build.py"
       ],
       "lanes": ["fast", "contract", "public-safety", "export"]
     },

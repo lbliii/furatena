@@ -99,10 +99,10 @@ Use the checkout's lockfile for development. The PyPI release has its own depend
 ## Commands
 
 ```bash
-uv run fura serve              # hybrid when app/frozen/ exists
 uv run fura init ./docs-site   # scaffold a standalone docs app
-uv run fura serve --author     # force live index
-uv run fura build              # static site + catalog artifact
+uv run fura serve              # live site from source; edits reload in place
+uv run fura build              # deployable site → app/public/
+uv run fura serve --preview    # serve what fura build wrote, prod-like
 uv run fura pmd ./guide-pmd --page /docs/get-started/  # experimental
 uv run fura check              # Chirp contracts + corpus lint
 uv run fura query --directive tabs

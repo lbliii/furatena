@@ -104,7 +104,7 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     (manual / "content/docs/reader.md").write_text(
         "---\ntitle: Reader\n---\n" + _BODY + "\nMore details.\n" * 90
     )
-    run(*cli, "--app-root", "manual", "export", "--fresh")
+    run(*cli, "--app-root", "manual", "build", "--full")
     custom = work / "custom"
     run(*cli, "init", "custom", "--name", "Independent manual")
     for kind in ("skin", "override"):
@@ -128,7 +128,7 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     guide = custom / "public/docs/get-started/index.html"
     for index, config in enumerate((independent, default, independent)):
         settings.write_text(config)
-        run(*cli, "--app-root", "custom", "export", *(["--fresh"] if index == 0 else []))
+        run(*cli, "--app-root", "custom", "build", *(["--full"] if index == 0 else []))
         html = guide.read_text()
         assert "data-reader-guide" in html
         assert "stories.css" not in html and "/lagoon.js" not in html

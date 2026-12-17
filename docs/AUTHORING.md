@@ -37,7 +37,7 @@ descendants stay out of the API index and generated pages. Set
 names. Names like `__main__` use `include_special` independently.
 A package's `__init__.py` documents the package itself.
 
-Run `fura export --fresh` to replace an old export. Explicitly pinned frozen
+Run `fura build --full` to replace an old export. Explicitly pinned frozen
 catalogs keep their original contents until you rebuild them.
 
 ## Compact cards, steps and tabs
@@ -135,9 +135,9 @@ non-public for default public outputs even when their lifecycle visibility is
 frozen exports, or agent retrieval while the broader permission-aware output
 filters are applied.
 
-`fura check --deploy` treats stale public output as an error. Refresh the public output with `fura freeze` or `fura export --fresh` before deploying.
+`fura check --deploy` treats stale public output as an error. Refresh the public output with `fura build --full` before deploying.
 
-`fura export` fails when lifecycle errors are present. Use `--allow-lifecycle-errors` only for local debugging or intentionally unsafe previews; publishing workflows should not set it.
+`fura build` fails when lifecycle errors are present. Use `--allow-lifecycle-errors` only for local debugging or intentionally unsafe previews; publishing workflows should not set it.
 
 Author-mode JSON routes such as `/catalog.json`, `/search.json`, `/catalog/retrieve`, and `/llms.txt` exclude non-public pages by default. Add `include_private=1` only for trusted local authoring tools; results remain constrained by the server-signed subject's role, team, and mount policy.
 
@@ -256,7 +256,7 @@ configured secret.
 
 ## MCP Authoring Tools
 
-Local agents can use `fura mcp --author --include-private` for source-aware authoring. Authoring tools are disabled unless the MCP session explicitly includes private content.
+Local agents can use `fura mcp --include-private` for source-aware authoring. Authoring tools are disabled unless the MCP session explicitly includes private content.
 
 - `author_create_draft` creates a draft source file and defaults to dry-run.
 - `author_read_source` reads source for review and edit planning.

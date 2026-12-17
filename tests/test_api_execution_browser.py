@@ -70,7 +70,9 @@ def _reader(root: Path, embedded: bool) -> Iterator[tuple[str, str]]:
         env=env,
         check=True,
     )
-    subprocess.run([FURA, "freeze", "--workers", "1"], cwd=root, env=env, check=True)
+    subprocess.run(
+        [FURA, "build", "--catalog-only", "--workers", "1"], cwd=root, env=env, check=True
+    )
     policy = root / "policy.json"
     port = str(_port())
     service = f"http://{HOST}:{port}"
@@ -109,7 +111,7 @@ def _reader(root: Path, embedded: bool) -> Iterator[tuple[str, str]]:
     # A project site on GitHub Pages is mounted below the account origin.
     public = root / "public" / "project"
     subprocess.run(
-        [FURA, "export", str(public), "--base-path", "/project"],
+        [FURA, "build", str(public), "--base-path", "/project"],
         cwd=root,
         env={**env, "FURA_PLAYGROUND_URL": service + ROUTE},
         check=True,

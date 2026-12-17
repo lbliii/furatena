@@ -32,7 +32,7 @@ def test_release_feed_is_opt_in_and_respects_the_public_projection(tmp_path: Pat
     (site / "docs.yaml").write_text(
         "site:\n  name: Manual\ntheme:\n  id: furatena\nmounts: mounts.yaml\n"
     )
-    command = ["--app-root", str(site), "export", "--base-url", URL, "--fresh"]
+    command = ["--app-root", str(site), "build", "--base-url", URL, "--full"]
     run_command(command)
     out = site / "public"
     feed = out / "rss.xml"

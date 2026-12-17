@@ -88,7 +88,7 @@ def test_pmd_live_and_frozen_match(app: Path, capsys: pytest.CaptureFixture[str]
     translator = pytest.importorskip("patitas.export")
     if not hasattr(translator, "export_pmd"):
         pytest.skip("requires the experimental Patitas PMD exporter")
-    main(["--app-root", str(app), "freeze"])
+    main(["--app-root", str(app), "build", "--catalog-only"])
     capsys.readouterr()
     contents = []
     for label, options in (("live", []), ("snapshot", ["--frozen", str(app / "frozen")])):

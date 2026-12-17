@@ -17,7 +17,7 @@ It uses the browser studio for editing and the CLI for reviewable state changes.
 
 ```bash
 export PYTHON_GIL=0
-uv run fura serve --author
+uv run fura serve
 ```
 
 Open `/docs/_author/dashboard` to review mount health and validation counts. Open an
@@ -111,7 +111,7 @@ server-owned capabilities.
 
 ```bash
 uv run fura author inspect-public docs/proposed-page --operation publish --json
-uv run fura export --fresh --base-path ""
+uv run fura build --full --base-path ""
 uv run fura query --json --url-prefix /docs/proposed-page
 ```
 

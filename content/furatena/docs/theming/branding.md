@@ -156,12 +156,12 @@ reuse these fields.
 
 ### Verify link previews
 
-Every `fura export` checks public documents before replacing the previous
+Every `fura build` checks public documents before replacing the previous
 export, including pages reused by an incremental build. No setup is required.
 Furatena checks sitemap coverage, canonical URLs and the Open Graph and X tags
 in the initial HTML. It decodes both images for each page and checks their
 format, dimensions, file size and distinct URLs. If a check fails, correct
-the reported page or template and run `fura export --fresh` again.
+the reported page or template and run `fura build --full` again.
 
 If your deployment changes files after export, check the final directory
 before uploading it. Keep `catalog.json`, the homepage, the sitemap index

@@ -177,7 +177,7 @@ def _governed_preview_repository_files() -> dict[str, str]:
                 FURA_BUILD_GIT_SHA=$RAILWAY_GIT_COMMIT_SHA
             COPY . .
             RUN uv sync --no-dev --python 3.14t \\
-                && fura --app-root /app freeze --full --workers 1
+                && fura --app-root /app build --catalog-only --full --workers 1
             EXPOSE 8000
             CMD ["sh", "/app/scripts/railway-start.sh"]
             """
