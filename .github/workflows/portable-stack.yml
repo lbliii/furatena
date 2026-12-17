@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: lbliii/patitas
-          ref: 108da4b18580c735928e1759510dafc704fe21a2
+          ref: b5d5bc1015c202285e220331e4f599e0c389923a
           path: patitas
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7

@@ -1249,12 +1249,12 @@ def test_restored_home_binds_each_menu_once(page: Page, width: int) -> None:
     page.evaluate("""() => {
         const root = document.querySelector('#page-root');
         root.replaceWith(root.cloneNode(true));
-        document.body.dispatchEvent(new Event('htmx:historyRestore', {bubbles: true}));
+        document.body.dispatchEvent(new Event('htmx:before:history:restore', {bubbles: true}));
     }""")
     expect(trigger).to_have_attribute("aria-expanded", "false")
     assert page.evaluate("document.body.style.overflow") == ""
     page.evaluate("""() => {
-        for (const name of ['htmx:afterSettle', 'htmx:after:settle'])
+        for (const name of ['htmx:after:settle'])
             document.body.dispatchEvent(new Event(name));
     }""")
     trigger.click()

@@ -470,10 +470,12 @@ class TestAuthorStaleRoute:
         assert "window.__furaDocsAuthorReloadState" in response.text
         assert "if (window.__furaDocsAuthorReload) return;" not in response.text
         assert 'marker.dataset.furaAuthorSseBound === "1"' in response.text
-        assert 'marker.addEventListener("htmx:" + "sseMessage"' in response.text
-        assert '["htmx", "after", "sse", "connection"].join(":")' in response.text
-        assert '["htmx", "sse", "error"].join(":")' in response.text
-        assert 'marker.dataset.furaSseExtensionActive === "1"' in response.text
+        assert 'marker.addEventListener("htmx:sse:after:connection"' in response.text
+        assert 'marker.addEventListener("htmx:sse:error"' in response.text
+        assert (
+            'marker.dataset.furaSseExtensionActive === "1" && !window.__furaSseExtensionFailed'
+            in response.text
+        )
         assert "if (htmxOwnsAuthorSse(marker))" in response.text
         assert "if (!allowCompatibilityFallback && markerDeclaresHtmxSse(marker))" in response.text
         probe_start = response.text.index("function deferSseOwnershipProbe")
@@ -779,8 +781,7 @@ class TestAuthorStaleRoute:
         scripts = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
             encoding="utf-8"
         )
-        assert 'addEventListener("htmx:responseError"' in scripts
-        assert '["htmx", "response", "error"].join(":")' in scripts
+        assert 'addEventListener("htmx:response:error"' in scripts
         assert "status !== 409 && status !== 422" in scripts
 
     def test_public_inspection_of_draft_is_exact_read_only_projection(self, tmp_path: Path) -> None:
