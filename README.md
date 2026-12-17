@@ -29,32 +29,34 @@ you can check them together before publishing.
 | Let a support tool find and retrieve relevant sections | [Catalog retrieval](docs/RETRIEVAL_ARCHITECTURE.md) and [MCP workflows](docs/AGENT_WORKFLOWS.md) |
 | Publish different guides to different teams | [Editions](docs/EDITIONS.md) and [protected snapshots](docs/RBAC.md) |
 
-## Follow one edit through a build
+## Quickstart
 
-Use free-threaded Python 3.14. Install the publisher in its own environment
-so you can upgrade it independently of the project you document.
+Install [uv](https://docs.astral.sh/uv/) if you don't have it. The first command
+downloads free-threaded Python 3.14 and Furatena, so nothing else is needed first.
 
+<!-- fura:commands quickstart -->
 ```sh
-export PYTHON_GIL=0
-uv venv --python 3.14t
-source .venv/bin/activate
-uv pip install furatena
-fura init manual --name "Release guide"
-cd manual
-printf '\nRun the example in a clean environment.\n' >> content/docs/get-started.md
-fura check --content-only
-fura export --fresh --base-path "" --base-url https://example.org
-grep -l 'Run the example in a clean environment' public/docs/get-started/index.html public/docs/get-started.md public/search.json public/catalog.json
+uvx --python 3.14t --from furatena fura init my-docs
+cd my-docs
+uv run fura serve
 ```
 
-The last command prints four paths. Open `public/docs/get-started/index.html`
-to see the rendered page. The `.md` file contains the text a tool can read,
-`search.json` makes the edit discoverable and `catalog.json` records the
-updated guide. Run `fura serve` to browse locally.
+Open the printed URL and edit a page under `content/`.
 
-Replace the example URL before publishing. For a site under `/manual`, pass
-both `--base-path /manual` and `--base-url https://example.org/manual`.
-Keep the previous export for rollback.
+Build the static site into `public/`:
+
+```sh
+uv run fura build
+```
+<!-- /fura:commands -->
+
+To publish, push the project to GitHub. The included workflow builds every push
+and publishes the default branch to GitHub Pages once **Settings → Pages** uses
+**GitHub Actions** as the source.
+
+One build writes the page readers browse, the Markdown copy a tool can read,
+`search.json` and `catalog.json` from the same guide. Replace the example
+content with your own.
 
 ## Publish private guides
 
@@ -100,8 +102,7 @@ Use the checkout's lockfile for development. The PyPI release has its own depend
 uv run fura serve              # hybrid when app/frozen/ exists
 uv run fura init ./docs-site   # scaffold a standalone docs app
 uv run fura serve --author     # force live index
-uv run fura freeze             # catalog IR + HTML + assets → app/frozen/
-uv run fura export             # static HTML → app/public/
+uv run fura build              # static site + catalog artifact
 uv run fura pmd ./guide-pmd --page /docs/get-started/  # experimental
 uv run fura check              # Chirp contracts + corpus lint
 uv run fura query --directive tabs

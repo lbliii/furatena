@@ -125,7 +125,7 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert "You already ran `fura serve`" in get_started
     assert "```bash\nfura serve\n```" not in get_started
     readme = (app_root / "README.md").read_text(encoding="utf-8")
-    assert "## Edit and preview" in readme
+    assert "## Preview, edit, and build" in readme
     assert "## Choose your design" in readme
 
 
@@ -991,7 +991,7 @@ def test_agent_evals_json_reports_golden_path_categories(tmp_path: Path, capsys)
     )
     assert payload["data"]["known_answer_dataset"] == {
         "id": "furatena-known-answers",
-        "version": "1.1.26",
+        "version": "1.1.28",
         "case_count": 8,
         "corpora": ["furatena-dogfood", "access-boundary-fixture"],
         "query_classes": [

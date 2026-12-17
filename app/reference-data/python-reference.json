@@ -32520,6 +32520,25 @@
       "url": "/api/furatena/cli/contracts/"
     },
     {
+      "description": "Console entry point for ``fura``: check the runtime, then dispatch.",
+      "name": "furatena.cli.entry",
+      "source_path": "src/furatena/cli/entry.py",
+      "symbols": [
+        {
+          "annotations": {
+            "argv": "list[str] | None",
+            "return": "None"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.entry.main",
+          "signature": "def main(argv: list[str] | None = None) -> None",
+          "url": "/api/furatena/cli/entry/#furatenaclientrymain"
+        }
+      ],
+      "url": "/api/furatena/cli/entry/"
+    },
+    {
       "description": "Fura CLI parser wiring and command dispatch.",
       "name": "furatena.cli.main",
       "source_path": "src/furatena/cli/main.py",
@@ -32656,6 +32675,494 @@
         }
       ],
       "url": "/api/furatena/cli/reports/"
+    },
+    {
+      "description": "The project model: one source for the commands and files a Furatena project shows.",
+      "name": "furatena.project",
+      "source_path": "src/furatena/project/__init__.py",
+      "symbols": [],
+      "url": "/api/furatena/project/"
+    },
+    {
+      "description": "Fill project templates and expand command blocks from the project model.\n\nMarkdown files never type a Furatena command by hand. They hold a block:\n\n    <!-- fura:commands quickstart -->\n    ...generated...\n    <!-- /fura:commands -->\n\n`fura project sync` rewrites every block from the model, and a test fails when\na block is stale or a guarded document restates a command outside a block.",
+      "name": "furatena.project.render",
+      "source_path": "src/furatena/project/render.py",
+      "symbols": [
+        {
+          "description": "A command block is malformed or names an unknown block.",
+          "kind": "class",
+          "qualified_name": "furatena.project.render.CommandBlockError",
+          "url": "/api/furatena/project/render/#furatenaprojectrendercommandblockerror"
+        },
+        {
+          "annotations": {
+            "name": "str",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.template",
+          "signature": "def template(name: str) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrendertemplate"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "text": "str",
+            "values": "Mapping[str, str]"
+          },
+          "description": "Replace every ``@@NAME@@`` token; an unknown or leftover token is an error.",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.fill",
+          "signature": "def fill(text: str, values: Mapping[str, str]) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderfill"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "dict[str, str]",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.base_values",
+          "signature": "def base_values(spec: ProjectSpec, layout: Layout) -> dict[str, str]",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderbase_values"
+        },
+        {
+          "annotations": {
+            "language": "str",
+            "lines": "Sequence[str]",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.fence",
+          "signature": "def fence(lines: Sequence[str], language: str = 'sh') -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderfence"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "The one quickstart: create a site, preview it, then build it.",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.quickstart",
+          "signature": "def quickstart(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderquickstart"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "The same quickstart for a site that `fura init` already created.",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.starter_quickstart",
+          "signature": "def starter_quickstart(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderstarter_quickstart"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.install",
+          "signature": "def install(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderinstall"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.pages_workflow_block",
+          "signature": "def pages_workflow_block(spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderpages_workflow_block"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "name": "str",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.render_block",
+          "signature": "def render_block(name: str, layout: Layout = ROOT_LAYOUT, spec: ProjectSpec = DEFAULT_SPEC) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderrender_block"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "spec": "ProjectSpec",
+            "text": "str"
+          },
+          "description": "Return `text` with the body of every command block rendered from the model.",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.expand_commands",
+          "signature": "def expand_commands(text: str, spec: ProjectSpec = DEFAULT_SPEC) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderexpand_commands"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "text": "str"
+          },
+          "description": "Return `text` with every command block removed, to inspect hand-written commands.",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.strip_command_blocks",
+          "signature": "def strip_command_blocks(text: str) -> str",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderstrip_command_blocks"
+        },
+        {
+          "annotations": {
+            "return": "Path"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.render.repository_root",
+          "signature": "def repository_root() -> Path",
+          "url": "/api/furatena/project/render/#furatenaprojectrenderrepository_root"
+        }
+      ],
+      "url": "/api/furatena/project/render/"
+    },
+    {
+      "description": "Check that ``fura`` runs on the free-threaded interpreter the project model names.",
+      "name": "furatena.project.runtime",
+      "source_path": "src/furatena/project/runtime.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "str | None"
+          },
+          "description": "Return why this interpreter cannot run Furatena, or None when it can.",
+          "kind": "function",
+          "qualified_name": "furatena.project.runtime.free_threading_problem",
+          "signature": "def free_threading_problem() -> str | None",
+          "url": "/api/furatena/project/runtime/#furatenaprojectruntimefree_threading_problem"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "Exit with a clear message when the interpreter is not free-threaded.",
+          "kind": "function",
+          "qualified_name": "furatena.project.runtime.require_free_threading",
+          "signature": "def require_free_threading() -> None",
+          "url": "/api/furatena/project/runtime/#furatenaprojectruntimerequire_free_threading"
+        }
+      ],
+      "url": "/api/furatena/project/runtime/"
+    },
+    {
+      "description": "Describe how a Furatena project is installed, run, built and deployed.\n\nEvery command a user reads in the README, the starter README, the docs or a\ngenerated workflow comes from here, so those surfaces cannot drift apart.",
+      "name": "furatena.project.spec",
+      "source_path": "src/furatena/project/spec.py",
+      "symbols": [
+        {
+          "description": "The everyday steps of a Furatena project, in the order a newcomer meets them.",
+          "kind": "class",
+          "qualified_name": "furatena.project.spec.Step",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecstep"
+        },
+        {
+          "description": "",
+          "kind": "attribute",
+          "qualified_name": "furatena.project.spec.Step.INSTALL",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecstepinstall"
+        },
+        {
+          "description": "",
+          "kind": "attribute",
+          "qualified_name": "furatena.project.spec.Step.INIT",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecstepinit"
+        },
+        {
+          "description": "",
+          "kind": "attribute",
+          "qualified_name": "furatena.project.spec.Step.SERVE",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecstepserve"
+        },
+        {
+          "description": "",
+          "kind": "attribute",
+          "qualified_name": "furatena.project.spec.Step.CHECK",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecstepcheck"
+        },
+        {
+          "description": "",
+          "kind": "attribute",
+          "qualified_name": "furatena.project.spec.Step.BUILD",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecstepbuild"
+        },
+        {
+          "description": "",
+          "kind": "attribute",
+          "qualified_name": "furatena.project.spec.Step.DEPLOY",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecstepdeploy"
+        },
+        {
+          "annotations": {
+            "free_threaded": "bool",
+            "python": "str"
+          },
+          "description": "The interpreter Furatena runs on.",
+          "kind": "class",
+          "qualified_name": "furatena.project.spec.Runtime",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecruntime"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "The uv Python request, such as ``3.14t``.",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.Runtime.uv_python",
+          "signature": "def uv_python(self) -> str",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecruntimeuv_python"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.Runtime.requires_python",
+          "signature": "def requires_python(self) -> str",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecruntimerequires_python"
+        },
+        {
+          "annotations": {
+            "app_root": "PurePosixPath"
+          },
+          "description": "Where the Furatena app lives inside its Git repository.",
+          "kind": "class",
+          "qualified_name": "furatena.project.spec.Layout",
+          "url": "/api/furatena/project/spec/#furatenaprojectspeclayout"
+        },
+        {
+          "annotations": {
+            "return": "bool"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.Layout.in_subdirectory",
+          "signature": "def in_subdirectory(self) -> bool",
+          "url": "/api/furatena/project/spec/#furatenaprojectspeclayoutin_subdirectory"
+        },
+        {
+          "annotations": {
+            "name": "str",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.Layout.output",
+          "signature": "def output(self, name: str) -> str",
+          "url": "/api/furatena/project/spec/#furatenaprojectspeclayoutoutput"
+        },
+        {
+          "annotations": {
+            "cli": "str",
+            "distribution": "str",
+            "runtime": "Runtime",
+            "starter_directory": "str"
+          },
+          "description": "The runtime and commands shared by every generated file and document.",
+          "kind": "class",
+          "qualified_name": "furatena.project.spec.ProjectSpec",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecprojectspec"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.ProjectSpec.uv_python",
+          "signature": "def uv_python(self) -> str",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecprojectspecuv_python"
+        },
+        {
+          "annotations": {
+            "directory": "str | None",
+            "return": "str"
+          },
+          "description": "Create a new site with a runtime uv downloads; nothing else is installed first.",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.ProjectSpec.install",
+          "signature": "def install(self, directory: str | None = None) -> str",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecprojectspecinstall"
+        },
+        {
+          "annotations": {
+            "arguments": "str",
+            "layout": "Layout",
+            "return": "str"
+          },
+          "description": "Run a ``fura`` command inside a project.",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.ProjectSpec.run",
+          "signature": "def run(self, arguments: str, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecprojectspecrun"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "step": "Step"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.ProjectSpec.command",
+          "signature": "def command(self, step: Step, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecprojectspeccommand"
+        },
+        {
+          "annotations": {
+            "id": "str"
+          },
+          "description": "A place a built site is published, owning its workflow file and its docs steps.",
+          "kind": "class",
+          "qualified_name": "furatena.project.spec.DeployTarget",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecdeploytarget"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "Mapping[Path, str]",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.DeployTarget.files",
+          "signature": "def files(self, spec: ProjectSpec, layout: Layout = ROOT_LAYOUT) -> Mapping[Path, str]",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecdeploytargetfiles"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "Sequence[str]",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.spec.DeployTarget.steps",
+          "signature": "def steps(self, spec: ProjectSpec, layout: Layout = ROOT_LAYOUT) -> Sequence[str]",
+          "url": "/api/furatena/project/spec/#furatenaprojectspecdeploytargetsteps"
+        }
+      ],
+      "url": "/api/furatena/project/spec/"
+    },
+    {
+      "description": "Rewrite every generated command block from the project model.",
+      "name": "furatena.project.sync",
+      "source_path": "src/furatena/project/sync.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "Iterator[Path]",
+            "root": "Path"
+          },
+          "description": "Yield every Markdown or template file under root that can hold a command block.",
+          "kind": "function",
+          "qualified_name": "furatena.project.sync.documents",
+          "signature": "def documents(root: Path) -> Iterator[Path]",
+          "url": "/api/furatena/project/sync/#furatenaprojectsyncdocuments"
+        },
+        {
+          "annotations": {
+            "check": "bool",
+            "return": "list[Path]",
+            "root": "Path"
+          },
+          "description": "Expand command blocks under root; return the files that were (or would be) changed.",
+          "kind": "function",
+          "qualified_name": "furatena.project.sync.sync",
+          "signature": "def sync(root: Path, *, check: bool) -> list[Path]",
+          "url": "/api/furatena/project/sync/#furatenaprojectsyncsync"
+        },
+        {
+          "annotations": {
+            "argv": "list[str] | None",
+            "return": "int"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.project.sync.main",
+          "signature": "def main(argv: list[str] | None = None) -> int",
+          "url": "/api/furatena/project/sync/#furatenaprojectsyncmain"
+        }
+      ],
+      "url": "/api/furatena/project/sync/"
+    },
+    {
+      "description": "Deploy targets. Each target renders its workflow file and its publish steps.",
+      "name": "furatena.project.targets",
+      "source_path": "src/furatena/project/targets.py",
+      "symbols": [
+        {
+          "description": "Publish the built site to GitHub Pages with actions/deploy-pages.",
+          "kind": "class",
+          "qualified_name": "furatena.project.targets.GitHubPages",
+          "url": "/api/furatena/project/targets/#furatenaprojecttargetsgithubpages"
+        },
+        {
+          "description": "",
+          "kind": "attribute",
+          "qualified_name": "furatena.project.targets.GitHubPages.id",
+          "url": "/api/furatena/project/targets/#furatenaprojecttargetsgithubpagesid"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "str",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.targets.GitHubPages.workflow",
+          "signature": "def workflow(self, spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> str",
+          "url": "/api/furatena/project/targets/#furatenaprojecttargetsgithubpagesworkflow"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "Mapping[Path, str]",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.targets.GitHubPages.files",
+          "signature": "def files(self, spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> Mapping[Path, str]",
+          "url": "/api/furatena/project/targets/#furatenaprojecttargetsgithubpagesfiles"
+        },
+        {
+          "annotations": {
+            "layout": "Layout",
+            "return": "Sequence[str]",
+            "spec": "ProjectSpec"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.project.targets.GitHubPages.steps",
+          "signature": "def steps(self, spec: ProjectSpec = DEFAULT_SPEC, layout: Layout = ROOT_LAYOUT) -> Sequence[str]",
+          "url": "/api/furatena/project/targets/#furatenaprojecttargetsgithubpagessteps"
+        }
+      ],
+      "url": "/api/furatena/project/targets/"
     },
     {
       "description": "Read-only WSGI host for immutable reader snapshots selected by account membership.",
