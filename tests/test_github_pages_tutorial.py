@@ -53,12 +53,13 @@ def test_tutorial_contains_tested_workflow_and_recovery_contracts() -> None:
     text = TUTORIAL.read_text(encoding="utf-8")
 
     for command in (
-        "uv run fura check --content-only --warnings-as-errors",
+        "uv run fura --app-root app check --content-only --warnings-as-errors",
         "uv run fura build app/public",
         "python -m furatena.catalog.artifact_audit app/public",
     ):
         assert command in text
-    assert 'PYTHON_GIL: "0"' in text
+    assert "actions/deploy-pages@v5" in text
+    assert "pages: write" in text
     assert 'python-version: "3.14t"' in text
     assert "FURA_BASE_URL" in text
     assert "FURA_BASE_PATH" in text
