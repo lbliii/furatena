@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -238,4 +239,4 @@ def configure(sub: Any) -> None:
     serve.set_defaults(handler=_run_serve)
 
 
-COMMAND = CommandModule("serve", configure)
+COMMAND = CommandModule("serve", configure, CommandCategory.START)

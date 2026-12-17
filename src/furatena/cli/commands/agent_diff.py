@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, Diagnostic, ExitCode, command_name
 
 
@@ -92,4 +92,4 @@ def configure(sub: Any) -> None:
     parser.set_defaults(handler=_run_agent_diff)
 
 
-COMMAND = CommandModule("agent-diff", configure)
+COMMAND = CommandModule("agent-diff", configure, CommandCategory.AGENTS)

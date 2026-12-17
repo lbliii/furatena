@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, Diagnostic, ExitCode, command_name
 
 
@@ -78,4 +78,4 @@ def configure(sub: Any) -> None:
     recipes.set_defaults(handler=_run_recipes)
 
 
-COMMAND = CommandModule("recipes", configure)
+COMMAND = CommandModule("recipes", configure, CommandCategory.AGENTS)

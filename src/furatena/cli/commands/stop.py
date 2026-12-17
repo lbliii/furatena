@@ -6,7 +6,7 @@ import argparse
 import os
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule, _repo_root
+from furatena.cli.commands._shared import CommandCategory, CommandModule, _repo_root
 from furatena.cli.contracts import CommandResult, command_name
 
 
@@ -37,4 +37,4 @@ def configure(sub: Any) -> None:
     stop.set_defaults(handler=_run_stop)
 
 
-COMMAND = CommandModule("stop", configure)
+COMMAND = CommandModule("stop", configure, CommandCategory.START)

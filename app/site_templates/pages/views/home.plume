@@ -310,7 +310,7 @@ input = true
       </section>
       {% end %}
 
-      {% if home.exports %}
+      {% if home.exports and develop_exports %}
       <section class="chirp-theme-home__section chirp-theme-home__exports" aria-labelledby="home-exports-title">
         <header class="chirp-theme-home__section-head chirp-theme-home__exports-head">
           <p class="chirp-theme-home__section-eyebrow">Structured outputs</p>

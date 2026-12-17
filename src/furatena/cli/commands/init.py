@@ -11,7 +11,7 @@ from typing import Any
 
 from furatena import __version__
 from furatena.catalog.exceptions import CatalogConfigError
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, command_name
 from furatena.project.blocks import expand_commands
 from furatena.project.render import fill, template
@@ -320,6 +320,17 @@ def _presentation_block(*, skin: str) -> str:
     )
 
 
+def _extras_block(*, og_images: bool, develop: bool, pdf: bool) -> str:
+    enabled = [
+        f"  {key}: true"
+        for key, flag in (("og_images", og_images), ("develop", develop), ("pdf", pdf))
+        if flag
+    ]
+    if not enabled:
+        return ""
+    return "\nextras:\n" + "\n".join(enabled) + "\n"
+
+
 def _docs_yaml(
     name: str,
     *,
@@ -327,6 +338,9 @@ def _docs_yaml(
     get_started_href: str,
     docs_href: str,
     nav_links: tuple[tuple[str, str, str, str], ...],
+    og_images: bool = False,
+    develop: bool = False,
+    pdf: bool = False,
 ) -> str:
     link_yaml = "\n".join(
         (
@@ -338,6 +352,23 @@ def _docs_yaml(
         for href, label, blurb, icon in nav_links
     )
     site_name = json.dumps(name)
+    develop_nav = (
+        "    develop:\n"
+        "      menu_label: Develop\n"
+        "      dropdown_href: /develop/\n"
+        "      overview:\n"
+        "        href: /develop/\n"
+        "        kicker: Build\n"
+        "        title: Developer tools\n"
+        "        blurb: Structured outputs for search, references, and AI tools.\n"
+        "      links:\n"
+        "        - href: /develop/\n"
+        "          label: Develop overview\n"
+        "          blurb: Browse catalog exports and agent-readable sidecars.\n"
+        "          icon: code\n"
+        if develop
+        else ""
+    )
     return (
         _presentation_block(skin=skin) + "\n" + f"site:\n"
         f"  name: {site_name}\n"
@@ -359,19 +390,8 @@ def _docs_yaml(
         f"        blurb: Guides and reference for {site_name[1:-1]}.\n"
         f"      links:\n"
         f"{link_yaml}\n"
-        f"    develop:\n"
-        f"      menu_label: Develop\n"
-        f"      dropdown_href: /develop/\n"
-        f"      overview:\n"
-        f"        href: /develop/\n"
-        f"        kicker: Build\n"
-        f"        title: Developer tools\n"
-        f"        blurb: Structured outputs for search, references, and AI tools.\n"
-        f"      links:\n"
-        f"        - href: /develop/\n"
-        f"          label: Develop overview\n"
-        f"          blurb: Browse catalog exports and agent-readable sidecars.\n"
-        f"          icon: code\n"
+        f"{develop_nav}"
+        f"{_extras_block(og_images=og_images, develop=develop, pdf=pdf)}"
         f"\n"
         f"mounts: mounts.yaml\n"
     )
@@ -772,6 +792,10 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
     app_root = Path(args.directory).expanduser().resolve()
     force = args.force
     skin = str(args.skin)
+    non_minimal = args.starter != "minimal"
+    og_images = bool(getattr(args, "with_og_images", False) or non_minimal)
+    develop = bool(getattr(args, "with_develop", False) or non_minimal)
+    pdf = bool(getattr(args, "with_pdf", False))
 
     if args.starter == "multi-mount":
         files = {
@@ -781,6 +805,9 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
                 get_started_href="/docs/get-started/",
                 docs_href="/docs/",
                 nav_links=_multi_mount_nav_links(),
+                og_images=og_images,
+                develop=develop,
+                pdf=pdf,
             ),
             **_multi_mount_files(args.name),
             **_branding_files(args.name),
@@ -793,6 +820,9 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
                 get_started_href="/docs/get-started/",
                 docs_href="/docs/",
                 nav_links=_shared_nav_links(),
+                og_images=og_images,
+                develop=develop,
+                pdf=pdf,
             ),
             **_friendly_content(args.name),
             **_branding_files(args.name),
@@ -883,9 +913,24 @@ def configure(sub: Any) -> None:
         default="pinned",
         help="Opt into scheduled GitHub update PRs (default: pinned)",
     )
+    init.add_argument(
+        "--with-og-images",
+        action="store_true",
+        help="Opt into generated Open Graph social cards in docs.yaml",
+    )
+    init.add_argument(
+        "--with-develop",
+        action="store_true",
+        help="Opt into the /develop/ catalog export preview pages in docs.yaml",
+    )
+    init.add_argument(
+        "--with-pdf",
+        action="store_true",
+        help="Opt into PDF export in docs.yaml",
+    )
     init.add_argument("--force", action="store_true", help="Overwrite scaffold files")
     init.add_argument("--json", action="store_true", help="Emit the standard command result JSON")
     init.set_defaults(handler=_run_init)
 
 
-COMMAND = CommandModule("init", configure)
+COMMAND = CommandModule("init", configure, CommandCategory.START)

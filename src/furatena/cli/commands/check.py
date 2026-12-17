@@ -9,6 +9,7 @@ from typing import Any
 
 from furatena.catalog.diagnostics import Diagnostic, for_site_author, from_chirp_issue
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -393,4 +394,4 @@ def configure(sub: Any) -> None:
     check.set_defaults(handler=_run_check)
 
 
-COMMAND = CommandModule("check", configure)
+COMMAND = CommandModule("check", configure, CommandCategory.CHECK)

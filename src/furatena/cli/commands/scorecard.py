@@ -11,7 +11,7 @@ from furatena.catalog.adoption_scorecard import (
     load_adoption_evidence,
     write_adoption_scorecard,
 )
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, Diagnostic, ExitCode, command_name
 
 
@@ -65,4 +65,4 @@ def configure(sub: Any) -> None:
     scorecard.set_defaults(handler=_run_scorecard)
 
 
-COMMAND = CommandModule("scorecard", configure)
+COMMAND = CommandModule("scorecard", configure, CommandCategory.OPERATE)

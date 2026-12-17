@@ -21,7 +21,7 @@ from furatena.catalog.content_refresh import (
     cli_content_actor,
 )
 from furatena.catalog.exceptions import CatalogError
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 
 
 class _ContentCommandError(CatalogError):
@@ -154,4 +154,4 @@ def configure(sub: Any) -> None:
     content.set_defaults(handler=_run_content)
 
 
-COMMAND = CommandModule("content", configure)
+COMMAND = CommandModule("content", configure, CommandCategory.AUTHOR)

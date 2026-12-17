@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -130,4 +131,4 @@ def configure(sub: Any) -> None:
     evals.set_defaults(handler=_run_evals)
 
 
-COMMAND = CommandModule("evals", configure)
+COMMAND = CommandModule("evals", configure, CommandCategory.AGENTS)

@@ -626,10 +626,11 @@ def _collect_routes(
     if options.include_search:
         for path in ("/search", "/search/"):
             routes.add(path)
-    from furatena.catalog.develop_exports import DEVELOP_EXPORTS
+    if docs_app.config.extras.develop:
+        from furatena.catalog.develop_exports import DEVELOP_EXPORTS
 
-    routes.add("/develop/")
-    routes.update(item.preview_href for item in DEVELOP_EXPORTS)
+        routes.add("/develop/")
+        routes.update(item.preview_href for item in DEVELOP_EXPORTS)
     for path in options.extra_routes:
         routes.add(path)
     return sorted(routes)
@@ -952,11 +953,15 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     frozen_dir=frozen_dir,
                 )
                 node = pages.get(url_path)
-                card = (
-                    page_card(docs_app.config, node, docs_app.render_context.card_theme)
-                    if node
-                    else tool_card(docs_app.config, url_path, docs_app.render_context.card_theme)
-                )
+                card = None
+                if docs_app.config.extras.og_images:
+                    card = (
+                        page_card(docs_app.config, node, docs_app.render_context.card_theme)
+                        if node
+                        else tool_card(
+                            docs_app.config, url_path, docs_app.render_context.card_theme
+                        )
+                    )
                 if card is not None:
                     _write_card(output_dir, card, manifest_fps, route_fps, written_paths)
                     fp = hashlib.sha256(
@@ -1330,26 +1335,29 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         if not visibility_report.ok:
             raise StaticExportVisibilityError(visibility_report)
 
-        from furatena.catalog.preview_audit import verify_previews
+        if docs_app.config.extras.og_images:
+            from furatena.catalog.preview_audit import verify_previews
 
-        try:
-            verify_previews(
-                output_dir,
-                site_url,
-                {
-                    route: "website" if node.url == "/" or node.layout == "home" else "article"
-                    for route, node in pages.items()
-                },
-                scope=docs_app.catalog.scoped_url("/").rstrip("/"),
-                indexes=tuple(route for route in sidecar_routes if route.endswith("/sitemap.xml")),
-            )
-        except (OSError, ValueError) as exc:
-            raise ExportError(
-                f"Link preview check failed: {exc} Check the public URL, head metadata and "
-                "card files, then retry fura build --full.",
-                path=output_dir,
-                operation="export_previews",
-            ) from exc
+            try:
+                verify_previews(
+                    output_dir,
+                    site_url,
+                    {
+                        route: "website" if node.url == "/" or node.layout == "home" else "article"
+                        for route, node in pages.items()
+                    },
+                    scope=docs_app.catalog.scoped_url("/").rstrip("/"),
+                    indexes=tuple(
+                        route for route in sidecar_routes if route.endswith("/sitemap.xml")
+                    ),
+                )
+            except (OSError, ValueError) as exc:
+                raise ExportError(
+                    f"Link preview check failed: {exc} Check the public URL, head metadata and "
+                    "card files, then retry fura build --full.",
+                    path=output_dir,
+                    operation="export_previews",
+                ) from exc
 
     return StaticExportResult(
         output_dir=output_dir,
