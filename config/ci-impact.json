@@ -209,7 +209,7 @@
     },
     {
       "paths": [
-        "src/furatena/__init__.py", "src/furatena/AGENTS.md", "src/furatena/cli/**",
+        "src/furatena/__init__.py", "src/furatena/settings.py", "src/furatena/AGENTS.md", "src/furatena/cli/**",
         "src/furatena/catalog/AGENTS.md", "src/furatena/catalog/py.typed",
         "src/furatena/project/**"
       ],
