@@ -613,3 +613,82 @@ mounts:
     guides_html = (out / "docs" / "guides" / "index.html").read_text(encoding="utf-8")
     assert "docs-section-children" in guides_html
     assert "/docs/guides/start/" in guides_html
+
+
+def test_locale_overlay_node_order_is_stable_across_hash_seeds(tmp_path: Path) -> None:
+    """Locale overlay pages are scanned in configured order, not frozenset hash order, so catalog order and fingerprints do not change between builds."""
+    import os
+    import subprocess
+    import sys
+
+    from furatena.catalog.i18n import DocsI18nConfig, DocsLanguage
+    from furatena.catalog.loader import DocCatalog
+
+    content = tmp_path / "content"
+    files = {
+        "docs/_index.md": "---\ntitle: Documentation\nlang: en\n---\nDocs.\n",
+        "docs/concepts/_index.md": "---\ntitle: Concepts\nlang: en\nweight: 10\n---\nConcepts.\n",
+    }
+    for lang in ("zh-cn", "ja", "ko", "fa"):
+        files[f"_locale/{lang}/docs/_index.md"] = (
+            f"---\ntitle: Docs {lang}\nlang: {lang}\n---\nDocs.\n"
+        )
+        files[f"_locale/{lang}/docs/concepts/_index.md"] = (
+            f"---\ntitle: Concepts {lang}\nlang: {lang}\nweight: 10\n---\nConcepts.\n"
+        )
+    for rel, body in files.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    i18n = DocsI18nConfig(
+        default_language="en",
+        fallback_to_default=True,
+        strategy="subdir",
+        locale_content_dir="_locale",
+        languages=(
+            DocsLanguage(code="en", name="English", hreflang="en", weight=1),
+            DocsLanguage(code="zh-cn", name="Chinese", hreflang="zh-cn", weight=3),
+            DocsLanguage(code="ja", name="Japanese", hreflang="ja", weight=9),
+            DocsLanguage(code="ko", name="Korean", hreflang="ko", weight=10),
+            DocsLanguage(code="fa", name="Persian", hreflang="fa", rtl=True, weight=11),
+        ),
+    )
+    expected = ["en", "zh-cn", "ja", "ko", "fa"]
+
+    def locale_blocks(nodes: list) -> list[str]:
+        blocks: list[str] = []
+        for node in nodes:
+            if not blocks or blocks[-1] != node.lang:
+                blocks.append(node.lang)
+        return blocks
+
+    catalog = DocCatalog(content, i18n_config=i18n)
+    assert locale_blocks(list(catalog.nodes)) == expected
+
+    script = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from furatena.catalog.i18n import DocsI18nConfig, DocsLanguage\n"
+        "from furatena.catalog.loader import DocCatalog\n"
+        "langs = [('en', 1), ('zh-cn', 3), ('ja', 9), ('ko', 10), ('fa', 11)]\n"
+        "i18n = DocsI18nConfig(default_language='en', fallback_to_default=True, strategy='subdir',\n"
+        "    locale_content_dir='_locale',\n"
+        "    languages=tuple(DocsLanguage(code=c, name=c, hreflang=c, weight=w) for c, w in langs))\n"
+        "catalog = DocCatalog(Path(sys.argv[1]), i18n_config=i18n)\n"
+        "blocks = []\n"
+        "for node in catalog.nodes:\n"
+        "    if not blocks or blocks[-1] != node.lang:\n"
+        "        blocks.append(node.lang)\n"
+        "print(','.join(blocks))\n"
+    )
+    for seed in ("1", "2", "3", "4", "5"):
+        env = {**os.environ, "PYTHONHASHSEED": seed, "PYTHON_GIL": "0"}
+        proc = subprocess.run(
+            [sys.executable, "-c", script, str(content)],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert proc.stdout.strip() == ",".join(expected), (seed, proc.stdout, proc.stderr[-500:])

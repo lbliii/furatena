@@ -507,7 +507,12 @@ class DocCatalog:
             return []
 
         overlay_pages: list[PageSource] = []
-        for lang in self.i18n_config.language_codes():
+        # language_codes() is a frozenset, whose iteration order changes with
+        # each process's hash seed. Scan locales in configured order so node,
+        # page, and edge order (and catalog fingerprints) stay build-stable.
+        locale_order = [lang.code for lang in self.i18n_config.languages]
+        locale_order.extend(sorted(self.i18n_config.language_codes() - set(locale_order)))
+        for lang in locale_order:
             if lang == self.i18n_config.default_language:
                 continue
             lang_dir = locale_root / lang
