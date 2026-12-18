@@ -24,10 +24,6 @@ def test_coerce_weight_treats_zero_as_default() -> None:
 
 def test_prev_next_order_with_zero_weight_matches_default(tmp_path: Path) -> None:
     """A section index with weight: 00 sorts at default 100, not ahead of weight 10."""
-    (tmp_path / "mounts.yaml").write_text(
-        "mounts:\n  - id: main\n    title: Docs\n    content_dir: content\n    url_prefix: /\n",
-        encoding="utf-8",
-    )
     content = tmp_path / "content"
     (content / "docs" / "about").mkdir(parents=True)
     (content / "docs" / "architecture").mkdir(parents=True)
@@ -102,7 +98,11 @@ def test_sidebar_fragments_are_per_locale_per_section_unique_ids(tmp_path: Path)
         """site:
   name: TestDocs
   url: https://example.com
-mounts: mounts.yaml
+mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
 i18n:
   default_language: en
   strategy: subdir
@@ -132,10 +132,6 @@ i18n:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8")
 
-    (tmp_path / "mounts.yaml").write_text(
-        "mounts:\n  - id: docs\n    label: Docs\n    content_root: content\n    default: true\n",
-        encoding="utf-8",
-    )
     dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
     app = dapp.create_app()
 
@@ -183,7 +179,11 @@ def test_section_index_renders_children_in_default_and_localized_locales(tmp_pat
         """site:
   name: TestDocs
   url: https://example.com
-mounts: mounts.yaml
+mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
 i18n:
   default_language: en
   strategy: subdir
@@ -193,10 +193,6 @@ i18n:
     - code: zh-cn
       name: 中文
 """,
-        encoding="utf-8",
-    )
-    (tmp_path / "mounts.yaml").write_text(
-        "mounts:\n  - id: docs\n    label: Docs\n    content_root: content\n    default: true\n",
         encoding="utf-8",
     )
     content = tmp_path / "content"
@@ -299,7 +295,11 @@ def test_locale_fallback_section_index_uses_content_language_sidebar_and_childre
         """site:
   name: TestDocs
   url: https://example.com
-mounts: mounts.yaml
+mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
 i18n:
   default_language: en
   fallback_to_default: true
@@ -310,15 +310,6 @@ i18n:
     - code: fa
       name: fa
       rtl: true
-""",
-        encoding="utf-8",
-    )
-    (tmp_path / "mounts.yaml").write_text(
-        """mounts:
-  - id: docs
-    label: Docs
-    content_root: content
-    default: true
 """,
         encoding="utf-8",
     )
@@ -460,12 +451,7 @@ def test_docs_landing_and_releases_use_scoped_nav_fragments(tmp_path: Path) -> N
         """site:
   name: TestDocs
   url: https://example.com
-mounts: mounts.yaml
-""",
-        encoding="utf-8",
-    )
-    (tmp_path / "mounts.yaml").write_text(
-        """mounts:
+mounts:
   - id: docs
     label: Docs
     content_root: content
@@ -515,12 +501,7 @@ def test_nojs_sidebar_fallback_is_scoped_to_active_section(tmp_path: Path) -> No
         """site:
   name: TestDocs
   url: https://example.com
-mounts: mounts.yaml
-""",
-        encoding="utf-8",
-    )
-    (tmp_path / "mounts.yaml").write_text(
-        """mounts:
+mounts:
   - id: docs
     label: Docs
     content_root: content
@@ -595,12 +576,7 @@ def test_section_index_skips_auto_child_cards_when_body_already_lists_children(
         """site:
   name: TestDocs
   url: https://example.com
-mounts: mounts.yaml
-""",
-        encoding="utf-8",
-    )
-    (tmp_path / "mounts.yaml").write_text(
-        """mounts:
+mounts:
   - id: docs
     label: Docs
     content_root: content

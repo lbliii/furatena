@@ -968,7 +968,14 @@ def _write_furatena_scaffold(
             "use": "vanilla",
             "id": "furatena",
         },
-        "mounts": "mounts.yaml",
+        "mounts": [
+            {
+                "id": "docs",
+                "label": site.title,
+                "content_root": "content",
+                "default": True,
+            }
+        ],
         "rewrites": "data/url_rewrites.yaml",
         "i18n": {
             "default_language": site.default_language,
@@ -989,21 +996,6 @@ def _write_furatena_scaffold(
     }
     (output_dir / "docs.yaml").write_text(
         yaml.safe_dump(docs_yaml_data, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
-    )
-
-    mounts_yaml_data = {
-        "mounts": [
-            {
-                "id": "docs",
-                "label": site.title,
-                "content_root": "content",
-                "default": True,
-            }
-        ]
-    }
-    (output_dir / "mounts.yaml").write_text(
-        yaml.safe_dump(mounts_yaml_data, sort_keys=False, allow_unicode=True),
         encoding="utf-8",
     )
 

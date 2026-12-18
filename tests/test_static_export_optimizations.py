@@ -12,13 +12,12 @@ from chirp.testing import TestClient
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
-from tests.support import write_mounts_yaml
+from tests.support import write_inline_mounts
 
 
 def _write_i18n_site(root: Path) -> Path:
     (root / "docs" / "guides").mkdir(parents=True)
     (root / "_locale" / "fa" / "docs" / "guides").mkdir(parents=True)
-    write_mounts_yaml(root / "mounts.yaml", root)
     docs_yaml = root / "docs.yaml"
     docs_yaml.write_text(
         """
@@ -32,10 +31,10 @@ i18n:
   languages:
     - { code: en, name: English }
     - { code: fa, name: فارسی, direction: rtl }
-mounts: mounts.yaml
 """.lstrip(),
         encoding="utf-8",
     )
+    write_inline_mounts(docs_yaml, root)
     (root / "_index.md").write_text("---\ntitle: Home\n---\n\n# Home\n", encoding="utf-8")
     (root / "docs" / "_index.md").write_text("---\ntitle: Docs\n---\n\n# Docs\n", encoding="utf-8")
     (root / "docs" / "guides" / "_index.md").write_text(
