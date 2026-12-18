@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from furatena.catalog.loader import DocCatalog
+    from furatena.catalog.snapshot import CatalogReadable
 
 _FILENAME = "document-scope.json"
 
@@ -28,7 +28,7 @@ def publication_date(value: Any) -> str | None:
     return None
 
 
-def write_document_scope(directory: Path, shard: DocCatalog, public_ids: set[str]) -> None:
+def write_document_scope(directory: Path, shard: CatalogReadable, public_ids: set[str]) -> None:
     """Record only IDs in this shard's export projection, never author-only metadata."""
     payload: dict[str, Any] = {
         "docs_tree": (shard.content_root / "docs").is_dir(),

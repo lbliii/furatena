@@ -150,6 +150,7 @@ _APP_OPTIONAL = (
     | frozenset(
         {
             "develop_exports",
+            "extras_develop",
             "home_body_has_title",
             "home",
             "landing",

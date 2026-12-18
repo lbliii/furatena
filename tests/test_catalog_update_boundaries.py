@@ -172,10 +172,10 @@ def test_one_watch_batch_refreshes_both_mounts(
         source.write_text(f"---\ntitle: Updated {mount.id}\n---\n# Updated {mount.id}\n")
         watcher.note_dirty(source)
     generation = catalog.generation
-    with catalog.read_snapshot():
-        assert catalog.refresh_if_stale()
-        assert catalog.generation == generation
-        assert [catalog.get(f"/{m.id}/entry/").title for m in mounts] == ["Old alpha", "Old beta"]
+    snap = catalog.snapshot()
+    assert catalog.refresh_if_stale()
+    assert snap.generation == generation
+    assert [snap.get(f"/{m.id}/entry/").title for m in mounts] == ["Old alpha", "Old beta"]
     assert catalog.generation == generation + 1
     assert not catalog.refresh_if_stale()
     assert catalog.generation == generation + 1
