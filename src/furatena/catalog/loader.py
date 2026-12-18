@@ -354,13 +354,16 @@ class DocCatalog:
         if not dirty_paths:
             return False
 
-        return self._refresh_sources()
+        return self._refresh_sources(changed_paths=dirty_paths)
 
     @property
     def rewrite_table(self) -> RewriteTable:
         return self._renderer.rewrite_table
 
-    def with_refreshed_sources(self) -> DocCatalog | None:
+    def with_refreshed_sources(
+        self,
+        changed_paths: set[Path] | None = None,
+    ) -> DocCatalog | None:
         """Prepare a new shard while readers continue using the published generation."""
         updated = copy(self)
         updated._nodes = self._nodes.copy()
@@ -370,17 +373,23 @@ class DocCatalog:
         updated._body_by_slug = self._body_by_slug.copy()
         updated._last_invalidations = self._last_invalidations.copy()
         updated._last_invalidation_regions = self._last_invalidation_regions.copy()
+        updated._source_mtimes = self._source_mtimes.copy()
+        updated._stubs = self._stubs.copy()
+        updated._slug_to_url = self._slug_to_url.copy()
         updated._html_cache = {}
         updated._nav_cache = {}
         updated._frozen_edges = None
         updated._renderer = copy(self._renderer)
-        return updated if updated._refresh_sources() else None
+        return updated if updated._refresh_sources(changed_paths=changed_paths) else None
 
-    def _refresh_sources(self) -> bool:
+    def _refresh_sources(self, changed_paths: set[Path] | None = None) -> bool:
         from furatena.catalog.directives.kida_render import clear_directive_cache
 
         previous_pages = self._raw_pages
-        self._scan_sources()
+        if changed_paths and self._scan_changed_sources(changed_paths) is not None:
+            pass
+        else:
+            self._scan_sources()
         previous = {page["path"]: page for page in previous_pages}
         current = {page["path"]: page for page in self._raw_pages}
         # Author writes also reach the watcher. Keep the first publication's
@@ -606,6 +615,136 @@ class DocCatalog:
         self._raw_pages = raw_pages
         self._stubs = stubs
         self._slug_to_url = slug_to_url
+        return raw_pages
+
+    def _build_stub_for_page(
+        self,
+        page: dict[str, Any],
+        source: PageSource | None,
+    ) -> NodeStub:
+        meta = page["meta"]
+        self._apply_identity_defaults(meta)
+        slug = page["slug"]
+        if source is not None:
+            provenance_meta = self._source_provider.provenance(
+                source, mount=self.mount
+            ).to_meta()
+            for key, value in provenance_meta.items():
+                if key == "provenance":
+                    existing = (
+                        meta.get("provenance")
+                        if isinstance(meta.get("provenance"), dict)
+                        else {}
+                    )
+                    meta["provenance"] = {**value, **existing}
+                elif value not in (None, ""):
+                    meta.setdefault(key, value)
+            meta.setdefault(
+                "source_fingerprint", self._source_provider.fingerprint(source).value
+            )
+        return NodeStub(
+            slug=slug,
+            url=page["url"],
+            title=str(meta.get("title") or slug.rsplit("/", 1)[-1].replace("-", " ").title()),
+            description=str(meta.get("description") or ""),
+            weight=self._coerce_weight(meta.get("weight")),
+            page_type=str(meta.get("type") or meta.get("layout") or "page"),
+            section=bool(meta.get("section_root"))
+            or page["path"].name in self.source_config.index_files,
+            icon=str(meta.get("icon") or ""),
+            public=is_public_meta(meta),
+        )
+
+    def _scan_single_path(self, resolved: Path) -> PageSource | None:
+        content_root = self.content_root.resolve()
+        if not resolved.is_file() or not resolved.is_relative_to(content_root):
+            return None
+        rel = resolved.relative_to(content_root)
+        if self.i18n_config.enabled:
+            locale_dir = self.i18n_config.locale_content_dir
+            if rel.parts[:1] == (locale_dir,):
+                if len(rel.parts) < 3:
+                    return None
+                lang = rel.parts[1]
+                if (
+                    lang == self.i18n_config.default_language
+                    or lang not in self.i18n_config.language_codes()
+                ):
+                    return None
+                lang_dir = content_root / locale_dir / lang
+                page = self._scanner.scan_file(
+                    lang_dir,
+                    resolved,
+                    url_prefix=self.url_prefix,
+                    include_private=self.include_private,
+                )
+                if page is None:
+                    return None
+                meta = dict(page.meta)
+                meta.setdefault("lang", lang)
+                return PageSource(
+                    path=page.path,
+                    content_format=page.content_format,
+                    meta=meta,
+                    body=page.body,
+                    source_path=str(Path(locale_dir) / lang / page.source_path),
+                    url=locale_url(page.url, lang, self.i18n_config),
+                    slug=locale_slug(page.slug, lang, self.i18n_config),
+                )
+        return self._scanner.scan_file(
+            content_root,
+            resolved,
+            url_prefix=self.url_prefix,
+            include_private=self.include_private,
+        )
+
+    def _scan_changed_sources(self, changed_paths: set[Path]) -> list[dict[str, Any]] | None:
+        """Incrementally rescan only changed_paths instead of walking the full content tree."""
+        from furatena.catalog.sources.providers import FilesystemSourceProvider
+
+        if not changed_paths or not self._raw_pages:
+            return None
+        if not isinstance(self._source_provider, FilesystemSourceProvider):
+            return None
+        if len(changed_paths) > max(1, len(self._raw_pages) // 2):
+            return None
+
+        raw_by_path: dict[Path, dict[str, Any]] = {
+            page["path"].resolve(): page for page in self._raw_pages
+        }
+        stubs = dict(self._stubs)
+        slug_to_url = dict(self._slug_to_url)
+        source_mtimes = dict(self._source_mtimes)
+
+        for path in changed_paths:
+            resolved = path.resolve()
+            old_page = raw_by_path.pop(resolved, None)
+            source_mtimes.pop(resolved, None)
+            if old_page is not None:
+                old_slug = old_page["slug"]
+                stubs.pop(old_slug, None)
+                slug_to_url.pop(old_slug, None)
+
+            scanned = self._scan_single_path(resolved)
+            if scanned is None:
+                continue
+            source_mtimes[scanned.path] = scanned.path.stat().st_mtime
+            slug_to_url[scanned.slug] = scanned.url
+            resolved_sources = self._scanner.resolve_wikilinks(
+                [scanned],
+                slug_to_url,
+                federated_slug_urls=self._federated_slug_urls,
+            )
+            page_dict = self._scanner.page_dicts(resolved_sources)[0]
+            stub = self._build_stub_for_page(page_dict, resolved_sources[0])
+            raw_by_path[resolved] = page_dict
+            stubs[page_dict["slug"]] = stub
+
+        raw_pages = sorted(raw_by_path.values(), key=lambda item: str(item["path"]))
+        self._raw_pages = raw_pages
+        self._stubs = stubs
+        self._slug_to_url = slug_to_url
+        self._source_mtimes = source_mtimes
         return raw_pages
 
     def _scan_markdown_sources(self) -> list[dict[str, Any]]:

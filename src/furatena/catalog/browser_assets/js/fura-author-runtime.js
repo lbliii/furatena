@@ -639,6 +639,31 @@ function studioHasDraft(editor) {
         source.addEventListener("author-invalidate", function (event) {
           applyAuthorInvalidation(payloadFromSseEvent(event));
         });
+        source.addEventListener("author-validation", function () {
+          var chrome = document.getElementById("fura-author-chrome");
+          var pageSlug = currentSlug();
+          if (!chrome || !pageSlug || state.reloading) return;
+          fetch("/docs/_author/page.json?slug=" + encodeURIComponent(pageSlug), {
+            headers: { "Accept": "application/json" },
+          })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+              if (!data || !data.validation) return;
+              var states = chrome.querySelector(".fura-author-chrome__states");
+              if (!states) return;
+              var validating = states.querySelector('[data-author-state="validating"]');
+              if (validating && !data.validation.stale && !data.validation.pending) {
+                validating.remove();
+              }
+              var badge = states.querySelector('[data-author-state="valid"], [data-author-state="invalid"]');
+              if (badge) {
+                var nextState = data.validation.error_count > 0 ? "invalid" : "valid";
+                badge.setAttribute("data-author-state", nextState);
+                badge.textContent = nextState;
+              }
+            })
+            .catch(function () {});
+        });
         source.onerror = function () {
           updateAuthorConnection("reconnecting", "Live updates reconnecting");
           source.close();

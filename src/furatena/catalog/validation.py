@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import logging
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +12,11 @@ from threading import RLock
 from typing import Any
 
 from furatena.catalog.check import check_catalog_configuration, check_catalog_content
+from furatena.catalog.incremental_check import IncrementalContentValidator
+
+_DEFAULT_CHECK_CATALOG_CONTENT = check_catalog_content
+
+_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,12 +51,103 @@ class ValidationSnapshotService:
         self.theme = theme
         self._template_env = template_env or (lambda: None)
         self._lock = RLock()
+        self._state_lock = threading.Lock()
         self._content_results: dict[int, tuple[tuple[str, ...], tuple[str, ...]]] = {}
         self._configuration_results: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
         self._snapshots: dict[tuple[int, str], ValidationSnapshot] = {}
+        self._latest: ValidationSnapshot | None = None
+        self._revision = 0
+        self._last_error: str | None = None
+        self._listeners: list[Callable[[ValidationSnapshot], None]] = []
+        self._bg_lock = threading.Lock()
+        self._bg_cond = threading.Condition(self._bg_lock)
+        self._bg_pending = False
+        self._bg_stopped = False
+        self._bg_thread: threading.Thread | None = None
+        self._incremental = IncrementalContentValidator()
+
+    @property
+    def revision(self) -> int:
+        with self._state_lock:
+            return self._revision
+
+    @property
+    def latest_catalog_generation(self) -> int | None:
+        with self._state_lock:
+            return self._latest.catalog_generation if self._latest is not None else None
+
+    @property
+    def last_error(self) -> str | None:
+        with self._state_lock:
+            return self._last_error
+
+    def add_listener(self, callback: Callable[[ValidationSnapshot], None]) -> None:
+        """Register a callback invoked whenever a fresh snapshot is published."""
+        with self._state_lock:
+            if callback not in self._listeners:
+                self._listeners.append(callback)
+
+    def schedule_refresh(self) -> None:
+        """Coalesce and schedule a single-flight background validation pass."""
+        with self._bg_cond:
+            if self._bg_stopped:
+                return
+            self._bg_pending = True
+            if self._bg_thread is None or not self._bg_thread.is_alive():
+                self._bg_thread = threading.Thread(
+                    target=self._background_loop,
+                    name="fura-validate",
+                    daemon=True,
+                )
+                self._bg_thread.start()
+            self._bg_cond.notify()
+
+    def stop(self) -> None:
+        """Stop the background validation worker if running."""
+        with self._bg_cond:
+            self._bg_stopped = True
+            self._bg_pending = False
+            self._bg_cond.notify_all()
+
+    def _background_loop(self) -> None:
+        while True:
+            with self._bg_cond:
+                while not self._bg_pending and not self._bg_stopped:
+                    self._bg_cond.wait()
+                if self._bg_stopped:
+                    return
+                self._bg_pending = False
+            try:
+                self.snapshot()
+            except Exception as exc:
+                _LOG.warning("Background validation failed: %s", exc, exc_info=True)
+                with self._state_lock:
+                    self._last_error = str(exc)
+
+    def snapshot_nonblocking(
+        self,
+        *,
+        trigger_refresh: bool = True,
+    ) -> tuple[ValidationSnapshot | None, bool]:
+        """Return (latest_snapshot, is_stale) immediately without blocking on checks."""
+        generation = int(self.catalog.generation)
+        fingerprint = self.configuration_fingerprint()
+        with self._state_lock:
+            latest = self._latest
+        if (
+            latest is not None
+            and latest.catalog_generation == generation
+            and latest.configuration_fingerprint == fingerprint
+        ):
+            return latest, False
+        if trigger_refresh:
+            self.schedule_refresh()
+        return latest, True
 
     def snapshot(self, *, force: bool = False) -> ValidationSnapshot:
         """Return the current snapshot, recomputing once after invalidation."""
+        published: ValidationSnapshot | None = None
+        listeners: tuple[Callable[[ValidationSnapshot], None], ...] = ()
         with self._lock:
             while True:
                 generation = int(self.catalog.generation)
@@ -72,8 +170,21 @@ class ValidationSnapshotService:
                         fingerprint: self._configuration_results[fingerprint]
                     }
                     self._snapshots = {key: snapshot}
-                    return snapshot
+                    with self._state_lock:
+                        self._latest = snapshot
+                        self._revision += 1
+                        self._last_error = None
+                        listeners = tuple(self._listeners)
+                    published = snapshot
+                    break
                 force = False
+        assert published is not None
+        for callback in listeners:
+            try:
+                callback(published)
+            except Exception:
+                _LOG.debug("Validation listener failed", exc_info=True)
+        return published
 
     def _compute_snapshot(
         self,
@@ -83,12 +194,24 @@ class ValidationSnapshotService:
         force: bool,
     ) -> ValidationSnapshot:
         if force or generation not in self._content_results:
-            errors, warnings = check_catalog_content(
-                self.catalog,
-                views=self.views,
-                docs=self.docs,
-                inventory_store=self.catalog.inventory_store,
-            )
+            if (
+                check_catalog_content is _DEFAULT_CHECK_CATALOG_CONTENT
+                and hasattr(self.catalog, "nodes")
+            ):
+                errors, warnings = self._incremental.validate(
+                    self.catalog,
+                    views=self.views,
+                    docs=self.docs,
+                    inventory_store=self.catalog.inventory_store,
+                    force=force,
+                )
+            else:
+                errors, warnings = check_catalog_content(
+                    self.catalog,
+                    views=self.views,
+                    docs=self.docs,
+                    inventory_store=self.catalog.inventory_store,
+                )
             self._content_results[generation] = (tuple(errors), tuple(warnings))
         if force or fingerprint not in self._configuration_results:
             errors, warnings = check_catalog_configuration(

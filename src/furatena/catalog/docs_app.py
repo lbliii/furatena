@@ -452,6 +452,7 @@ class DocsApp:
             theme=self.theme,
             template_env=self._validation_template_env,
         )
+        self.validation.add_listener(lambda _snapshot: self.catalog._notify_validation_update())
         self.render_context = RenderContextService(
             config,
             self.catalog,
@@ -682,10 +683,9 @@ class DocsApp:
         app.add_middleware(ShellStylesCSPMiddleware(self.render_context.playground_url))
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
         self._register_contract_refs(app)
-        if self._is_author_mode() and not self.catalog._remote_mount_ids():
-            # Warm local diagnostics during contract checks, once Kida is ready.
-            # A federated catalog must stay descriptor-only during startup.
-            app.register_contract_check(lambda _snapshot, _result: self.validation.snapshot())
+        # Content validation is warmed asynchronously after the author dev server
+        # starts listening (see run_docs_dev_server) so startup preflight does not
+        # block binding on a full catalog content check.
 
         @app.route("/_nav/{lang}/sidebar.html", referenced=True)
         def static_nav_sidebar_fragment(lang: str, request: Request) -> Template:
@@ -1312,10 +1312,15 @@ class DocsApp:
         node,
         *,
         force_validation: bool = False,
+        allow_stale_validation: bool = False,
         feedback: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         source = self._author_source_info(node)
-        validation = self._author_validation_status(node, force=force_validation)
+        validation = self._author_validation_status(
+            node,
+            force=force_validation,
+            allow_stale=allow_stale_validation,
+        )
         visibility = visibility_state(getattr(node, "meta", {}) or {})
         export_included = self.catalog.can_access_node(node, permission=AccessPermission.EXPORT)
         stale_entries = self.catalog.author_stale_entries(node.slug)
@@ -1324,6 +1329,8 @@ class DocsApp:
         states: list[str] = [visibility]
         if visibility in {"private", "internal", "unlisted"}:
             states.append("private")
+        if validation.get("stale") or validation.get("pending"):
+            states.append("validating")
         states.append("invalid" if validation["errors"] else "valid")
         if dirty:
             states.append("dirty")
@@ -1586,8 +1593,30 @@ class DocsApp:
             return source.stat().st_mtime
         return self._author_indexed_mtime(match.node, source)
 
-    def _author_validation_status(self, node, *, force: bool = False) -> dict[str, Any]:
-        snapshot = self.validation.snapshot(force=force)
+    def _author_validation_status(
+        self,
+        node,
+        *,
+        force: bool = False,
+        allow_stale: bool = False,
+    ) -> dict[str, Any]:
+        if allow_stale and not force:
+            snapshot, is_stale = self.validation.snapshot_nonblocking(trigger_refresh=True)
+            if snapshot is None:
+                return {
+                    "ok": True,
+                    "errors": [],
+                    "warnings": [],
+                    "error_count": 0,
+                    "warning_count": 0,
+                    "catalog_generation": -1,
+                    "configuration_fingerprint": "",
+                    "stale": True,
+                    "pending": True,
+                }
+        else:
+            snapshot = self.validation.snapshot(force=force)
+            is_stale = False
         source = str(getattr(node, "source_path", "") or "")
         page_errors = _messages_for_source(snapshot.errors, source)
         page_warnings = _messages_for_source(snapshot.warnings, source)
@@ -1599,6 +1628,8 @@ class DocsApp:
             "warning_count": len(page_warnings),
             "catalog_generation": snapshot.catalog_generation,
             "configuration_fingerprint": snapshot.configuration_fingerprint,
+            "stale": is_stale,
+            "pending": False,
         }
 
     def _author_node_from_request(self, request: Request):
@@ -1792,7 +1823,7 @@ class DocsApp:
             self._browser_author_subject(),
             permission=AccessPermission.AUTHOR,
         ):
-            author_chrome = self._author_page_chrome(node)
+            author_chrome = self._author_page_chrome(node, allow_stale_validation=True)
         return {
             **self.render_context.page_context(
                 node,

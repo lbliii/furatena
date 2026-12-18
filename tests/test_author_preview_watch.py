@@ -152,3 +152,73 @@ def test_thread_signal_wakes_each_stream_and_cleans_up_cancellation(tmp_path: Pa
         assert not watcher._listeners
 
     asyncio.run(exercise())
+
+
+def test_apply_source_changes_rescans_only_changed_file(tmp_path: Path, monkeypatch) -> None:
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+    from tests.support import copy_app_theme
+
+    repo = Path(__file__).resolve().parents[1]
+    content_root = generate_author_corpus(tmp_path / "source", page_count=4)
+    app_root = tmp_path / "app"
+    docs_yaml = _write_author_config(app_root, content_root)
+    copy_app_theme(app_root, repo / "app")
+    docs = DocsApp.from_paths(
+        docs_yaml,
+        repo_root=repo,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        workers=1,
+    )
+    if docs.catalog._watcher is not None:
+        docs.catalog._watcher.stop()
+        docs.catalog._watcher = None
+
+    def fail_full_scan(*_args, **_kwargs):
+        raise AssertionError("full _scan_sources must not run on single-file edit")
+
+    shard = next(iter(docs.catalog._shards.values()))
+    monkeypatch.setattr(type(shard), "_scan_sources", fail_full_scan)
+
+    # Edit existing file
+    p1 = content_root / "docs" / "page-00001.md"
+    p1.write_text(p1.read_text(encoding="utf-8") + "\nSingle-file marker.\n", encoding="utf-8")
+    assert docs.catalog.apply_source_changes([p1]) is True
+    assert "Single-file marker." in docs.catalog.get_by_slug("docs/page-00001").body_md
+
+    # Add new file
+    p_new = content_root / "docs" / "added-page.md"
+    p_new.write_text("---\ntitle: Added Page\n---\n\nBrand new content.\n", encoding="utf-8")
+    assert docs.catalog.apply_source_changes([p_new]) is True
+    assert docs.catalog.get_by_slug("docs/added-page") is not None
+
+    # Delete file
+    p_new.unlink()
+    assert docs.catalog.apply_source_changes([p_new]) is True
+    assert docs.catalog.get_by_slug("docs/added-page") is None
+
+
+def test_poll_tracked_detects_new_file_on_next_sweep_via_dir_mtime(tmp_path: Path) -> None:
+    import os
+    from furatena.catalog.watch import SourceWatcher
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    existing = docs_dir / "index.md"
+    existing.write_text("# Index\n", encoding="utf-8")
+
+    watcher = SourceWatcher((tmp_path,), interval=1.0)
+    assert watcher.drain_dirty() == set()
+
+    # Create a new file and advance directory mtime so the sweep sees it immediately
+    # without waiting for the 30-tick full rescan.
+    created = docs_dir / "brand-new.md"
+    created.write_text("# Brand New\n", encoding="utf-8")
+    dir_stamp = docs_dir.stat().st_mtime_ns + 5_000_000
+    os.utime(docs_dir, ns=(dir_stamp, dir_stamp))
+
+    watcher._poll_tracked()
+    dirty = watcher.drain_dirty()
+    assert created.resolve() in dirty
+    assert created.resolve() in watcher._tracked
