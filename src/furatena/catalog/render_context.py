@@ -277,21 +277,46 @@ class RenderContextService:
             for stub in stubs
         ]
 
-    @staticmethod
-    def _nav_fragment_src(rail_items: list[dict[str, Any]], page_lang: str) -> str:
-        active = next(
-            (
-                item
-                for item in rail_items
-                if item.get("active")
-                and isinstance(item.get("href"), str)
-                and item["href"] not in ("/", "/search")
-            ),
-            None,
-        )
+    def _nav_fragment_src(
+        self, rail_items: list[dict[str, Any]], page_lang: str, current_url: str = ""
+    ) -> str:
+        sections = [
+            item
+            for item in rail_items
+            if isinstance(item.get("href"), str) and item["href"] not in ("/", "/search")
+        ]
+        active = next((item for item in sections if item.get("active")), None)
+        if active is None:
+            # Locale fallback pages render default-language content, so no rail
+            # entry is active. Pick the section that contains the requested URL.
+            active = self._section_for_url(sections, page_lang, current_url)
         if active is not None:
             return f"/_nav/{page_lang}/{nav_section_key(active['href'])}/sidebar.html"
         return f"/_nav/{page_lang}/sidebar.html"
+
+    @staticmethod
+    def _section_for_url(
+        sections: list[dict[str, Any]], page_lang: str, current: str
+    ) -> dict[str, Any] | None:
+        parts = [part for part in current.strip("/").split("/") if part]
+        if parts and parts[0] == page_lang:
+            parts = parts[1:]
+        if len(parts) < 2:
+            return None
+        section_prefix = "/" + "/".join(parts[:2]) + "/"
+        locale_prefix = f"/{page_lang}"
+
+        def strip_locale(href: str) -> str:
+            if href == locale_prefix or href.startswith(locale_prefix + "/"):
+                return href[len(locale_prefix) :] or "/"
+            return href
+
+        matches = [
+            item for item in sections if strip_locale(item["href"]).startswith(section_prefix)
+        ]
+        if not matches:
+            return None
+        return min(matches, key=lambda item: len(item["href"]))
 
     def page_context(
         self,
@@ -360,7 +385,7 @@ class RenderContextService:
             "catalog_rail_items": (
                 rail_items := self.catalog.catalog_rail_items(active_url=active_url, lang=page_lang)
             ),
-            "nav_fragment_src": self._nav_fragment_src(rail_items, page_lang),
+            "nav_fragment_src": self._nav_fragment_src(rail_items, page_lang, active_url),
             "child_page_count": child_count,
             "section_children": self._section_children(node, view_name, child_count),
             "llm_txt_url": llm_txt_url,
