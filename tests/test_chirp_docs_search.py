@@ -31,7 +31,7 @@ from furatena.catalog.semantic import hybrid_search
 @pytest.fixture(scope="module")
 def registry() -> CatalogRegistry:
     return CatalogRegistry.from_config(
-        APP_ROOT / "mounts.yaml",
+        APP_ROOT / "docs.yaml",
         repo_root=REPO,
         autodoc=False,
         autodoc_config=None,

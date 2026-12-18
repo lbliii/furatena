@@ -110,7 +110,7 @@ diagnostic tells you which constructs are not yet native Furatena contracts.
 
 | Source | Migration path |
 |--------|----------------|
-| Mintlify | Import the docs tree, convert MDX components, move navigation into `mounts.yaml` and front matter weights |
+| Mintlify | Import the docs tree, convert MDX components, move navigation into `docs.yaml (inline mounts)` and front matter weights |
 | Fern | Keep API/reference content as markdown or generated autodoc, then expose `/catalog.json` and `/tools.json` for agents |
 | Docusaurus | Migrate docs/blog MDX first, then replace sidebars with Furatena catalog sections |
 

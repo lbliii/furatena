@@ -18,7 +18,7 @@ from chirp.templating.integration import create_environment
 
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.docs_app import DocsApp
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 
 @pytest.fixture(scope="module")
@@ -55,7 +55,7 @@ class TestTemplateStack:
         write_minimal_docs_yaml(tmp_path / "docs.yaml")
         content = tmp_path / "content"
         content.mkdir()
-        write_mounts_yaml(tmp_path / "mounts.yaml", content)
+        write_inline_mounts(tmp_path / "docs.yaml", content)
         override_dir = tmp_path / "templates" / "partials"
         override_dir.mkdir(parents=True)
         marker = "{# project override #}"
@@ -74,7 +74,7 @@ class TestTemplateStack:
         write_minimal_docs_yaml(tmp_path / "docs.yaml")
         content = tmp_path / "content"
         content.mkdir()
-        write_mounts_yaml(tmp_path / "mounts.yaml", content)
+        write_inline_mounts(tmp_path / "docs.yaml", content)
         shadow_dir = tmp_path / "theme" / "templates" / "directives"
         shadow_dir.mkdir(parents=True)
         marker = "{# theme shadow override #}"

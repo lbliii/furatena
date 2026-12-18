@@ -1,17 +1,42 @@
-"""Catalog sidebar rail — auto-detected doc sections with optional docs.yaml overrides."""
+"""Unified content-derived navigation for sidebar and header, with optional docs.yaml overrides."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from furatena.catalog.models import DocNode
 
 
 @dataclass(frozen=True, slots=True)
+class SiteNavLinkConfig:
+    href: str
+    label: str
+    blurb: str
+    icon: str = "file-text"
+
+
+@dataclass(frozen=True, slots=True)
+class SiteNavSectionConfig:
+    menu_label: str
+    dropdown_href: str
+    overview_href: str
+    overview_kicker: str
+    overview_title: str
+    overview_blurb: str
+    links: tuple[SiteNavLinkConfig, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SiteNavigationConfig:
+    documentation: SiteNavSectionConfig
+    develop: SiteNavSectionConfig
+
+
+@dataclass(frozen=True, slots=True)
 class CatalogSectionConfig:
-    """One physical section or logical journey in the catalog icon rail."""
+    """One physical section, logical journey, or override in catalog navigation."""
 
     id: str
     label: str | None = None
@@ -20,11 +45,13 @@ class CatalogSectionConfig:
     sections: tuple[str, ...] = ()
     pages: tuple[str, ...] = ()
     href: str | None = None
+    hidden: bool = False
+    order: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class CatalogNavConfig:
-    """Optional catalog navigation overrides from ``docs.yaml``."""
+    """Optional catalog navigation overrides from docs.yaml."""
 
     sections: tuple[CatalogSectionConfig, ...] = ()
     append_unlisted: bool = True
@@ -32,7 +59,7 @@ class CatalogNavConfig:
 
 @dataclass(frozen=True, slots=True)
 class ResolvedCatalogSection:
-    """Fully resolved section entry for nav_tree and catalog_rail_items."""
+    """Fully resolved section entry for nav_tree, catalog_rail_items, and header navigation."""
 
     id: str
     label: str
@@ -44,9 +71,9 @@ class ResolvedCatalogSection:
     href: str | None = None
 
 
-# Hints when front matter does not set ``icon`` / explicit config omits them.
 _DEFAULT_SECTION_ICONS: dict[str, str] = {
     "get-started": "book-open",
+    "guides": "pencil",
     "concepts": "layers",
     "authoring": "pencil",
     "theming": "palette",
@@ -74,8 +101,12 @@ _DEFAULT_SECTION_MARKS: dict[str, str] = {
 }
 
 
+def _is_external_href(href: str | None) -> bool:
+    return bool(href and href.startswith(("http://", "https://")))
+
+
 def parse_catalog_nav(raw: object) -> CatalogNavConfig:
-    """Parse ``catalog:`` block from ``docs.yaml``."""
+    """Parse catalog: block from docs.yaml."""
     if not isinstance(raw, dict):
         return CatalogNavConfig()
     sections_raw = raw.get("sections")
@@ -96,18 +127,26 @@ def parse_catalog_nav(raw: object) -> CatalogNavConfig:
         label_raw = item.get("label")
         icon_raw = item.get("icon")
         mark_raw = item.get("mark")
-        sections_raw = item.get("sections")
+        member_sections_raw = item.get("sections")
         pages_raw = item.get("pages")
         href_raw = item.get("href")
+        order_raw = item.get("order")
+        order_val = (
+            float(order_raw)
+            if isinstance(order_raw, int | float) and not isinstance(order_raw, bool)
+            else None
+        )
         sections.append(
             CatalogSectionConfig(
                 id=section_id,
                 label=str(label_raw).strip() if label_raw else None,
                 icon=str(icon_raw).strip() if icon_raw else None,
                 mark=str(mark_raw).strip() if mark_raw else None,
-                sections=_string_tuple(sections_raw),
+                sections=_string_tuple(member_sections_raw),
                 pages=_string_tuple(pages_raw),
                 href=str(href_raw).strip() if href_raw else None,
+                hidden=bool(item.get("hidden", False)),
+                order=order_val,
             )
         )
     return CatalogNavConfig(
@@ -127,7 +166,7 @@ def resolve_doc_sections(
     nav_config: CatalogNavConfig | None,
     get_index_node,
 ) -> tuple[ResolvedCatalogSection, ...]:
-    """Discover docs sections from the graph, with optional YAML order and metadata."""
+    """Discover docs sections from the graph, with optional YAML order, rename, hide, and external links."""
     discovered: dict[str, ResolvedCatalogSection] = {}
     for section_id, pages in sections_map.items():
         if not section_id or section_id in {"docs", "root"}:
@@ -149,22 +188,35 @@ def resolve_doc_sections(
             sort_weight=sort_weight,
         )
 
-    if not discovered:
-        return ()
-
     config_by_id: dict[str, CatalogSectionConfig] = {}
     if nav_config is not None:
         for item in nav_config.sections:
             config_by_id[item.id] = item
 
+    has_external = any(
+        not item.hidden and _is_external_href(item.href) for item in config_by_id.values()
+    )
+    if not discovered and not has_external:
+        return ()
+
+    hidden_ids: set[str] = set()
+    for item in config_by_id.values():
+        if item.hidden:
+            hidden_ids.add(item.id)
+            hidden_ids.update(item.sections)
+
     ordered_ids: list[str] = []
-    seen: set[str] = set()
+    seen: set[str] = set(hidden_ids)
 
     if config_by_id:
         for item in config_by_id.values():
+            if item.hidden:
+                continue
             member_ids = item.sections or (item.id,)
-            available_ids = tuple(sid for sid in member_ids if sid in discovered)
-            if not available_ids and not item.pages:
+            available_ids = tuple(
+                sid for sid in member_ids if sid in discovered and sid not in hidden_ids
+            )
+            if not available_ids and not item.pages and not _is_external_href(item.href):
                 continue
             ordered_ids.append(item.id)
             seen.update(available_ids)
@@ -176,13 +228,35 @@ def resolve_doc_sections(
         )
         ordered_ids.extend(remaining)
 
+    # If any active override specifies an explicit numeric order, sort the full list by
+    # (override.order if set else discovered sort_weight, original index) so reordering
+    # a single entry moves it cleanly relative to derived entries.
+    if any(
+        config_by_id.get(sid) is not None and config_by_id[sid].order is not None
+        for sid in ordered_ids
+    ):
+        indexed = list(enumerate(ordered_ids))
+
+        def _order_key(pair: tuple[int, str]) -> tuple[float, int]:
+            pos, sid = pair
+            ov = config_by_id.get(sid)
+            if ov is not None and ov.order is not None:
+                return (ov.order, pos)
+            if sid in discovered:
+                return (discovered[sid].sort_weight, pos)
+            return (100.0 + pos, pos)
+
+        ordered_ids = [sid for _, sid in sorted(indexed, key=_order_key)]
+
     resolved: list[ResolvedCatalogSection] = []
     for index, section_id in enumerate(ordered_ids, start=1):
         override = config_by_id.get(section_id)
         member_ids = (
-            tuple(sid for sid in override.sections if sid in discovered)
+            tuple(sid for sid in override.sections if sid in discovered and sid not in hidden_ids)
             if override and override.sections
-            else ((section_id,) if section_id in discovered else ())
+            else (
+                (section_id,) if section_id in discovered and section_id not in hidden_ids else ()
+            )
         )
         base = discovered[member_ids[0]] if member_ids else None
         label = (
@@ -210,7 +284,13 @@ def resolve_doc_sections(
                 label=label,
                 icon=icon,
                 mark=mark,
-                sort_weight=base.sort_weight if base is not None else float(index),
+                sort_weight=(
+                    override.order
+                    if override and override.order is not None
+                    else base.sort_weight
+                    if base is not None
+                    else float(index)
+                ),
                 section_ids=member_ids,
                 page_slugs=override.pages if override else (),
                 href=override.href if override else None,
@@ -219,8 +299,81 @@ def resolve_doc_sections(
     return tuple(resolved)
 
 
+def _local_get(catalog: Any, url: str) -> Any:
+    """Look up a URL in local shards only so header derivation never fetches remote shards."""
+    local_shards_fn = getattr(catalog, "_local_active_shards", None)
+    if callable(local_shards_fn):
+        for shard in local_shards_fn().values():
+            node = shard.get(url)
+            if node is not None:
+                return node
+        return None
+    return catalog.get(url)
+
+
+def derive_site_navigation(catalog: Any, config: Any) -> SiteNavigationConfig:
+    """Derive header navigation from the same catalog nav_tree used by the sidebar."""
+
+    site = config.site
+    local_nav = getattr(catalog, "_local_nav_tree", None)
+    tree = local_nav() if callable(local_nav) else catalog.nav_tree()
+    links: list[SiteNavLinkConfig] = []
+
+    for item in tree:
+        href = str(item.get("href") or "").strip()
+        title = str(item.get("title") or "").strip()
+        if not href or not title or href == "/portal/":
+            continue
+        node = None if _is_external_href(href) else _local_get(catalog, href)
+        if node is None and not _is_external_href(href):
+            children = item.get("children") or ()
+            for child in children:
+                child_href = str(child.get("href") or "").strip()
+                if child_href and (child_node := _local_get(catalog, child_href)) is not None:
+                    href = child_href
+                    node = child_node
+                    break
+        blurb = str(getattr(node, "description", "") or "").strip()
+        if not blurb:
+            blurb = f"Explore {title}."
+        section_id = ""
+        if node is not None:
+            section_id = str(getattr(node, "section", "") or "")
+        else:
+            parts = [p for p in href.strip("/").split("/") if p]
+            section_id = parts[-1] if parts else ""
+        icon = (
+            _node_icon(node)
+            or _DEFAULT_SECTION_ICONS.get(section_id)
+            or ("external-link" if _is_external_href(href) else "file-text")
+        )
+        links.append(SiteNavLinkConfig(href=href, label=title, blurb=blurb, icon=icon))
+
+    docs_index = _local_get(catalog, "/docs/")
+    docs_href = "/docs/" if docs_index is not None else (links[0].href if links else "/portal/")
+    overview_blurb = (
+        (docs_index.description if docs_index is not None and docs_index.description else "")
+        or (site.description if site.description != site.name else "")
+        or f"Guides and reference for {site.name}."
+    )
+
+    documentation = SiteNavSectionConfig(
+        menu_label="Documentation",
+        dropdown_href=docs_href,
+        overview_href=docs_href,
+        overview_kicker="Explore",
+        overview_title="Documentation",
+        overview_blurb=overview_blurb,
+        links=tuple(links),
+    )
+    return SiteNavigationConfig(
+        documentation=documentation,
+        develop=site.navigation.develop,
+    )
+
+
 def section_index_slug(slug_prefix: str, section_id: str) -> str:
-    """Catalog slug for a docs section ``_index.md``."""
+    """Catalog slug for a docs section _index.md."""
     return _section_index_slug(slug_prefix, section_id)
 
 

@@ -42,10 +42,9 @@ def _run_docs_content_check(
     repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
     theme = DocsTheme.from_docs_config(config)
-    mounts_path = config.mounts_path or app_root / "mounts.yaml"
     autodoc_config = _autodoc_config(args, repo)
-    registry = CatalogRegistry.from_config(
-        mounts_path,
+    registry = CatalogRegistry(
+        config.mounts,
         repo_root=repo,
         app_root=app_root,
         rewrites_path=config.rewrites_path,

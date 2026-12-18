@@ -467,7 +467,7 @@ The mount must opt into immutable tag editions so the freeze produces the
 64-character source-shard fingerprint and peeled source commit required by v1:
 
 ```yaml
-# mounts.yaml
+# docs.yaml (inline mounts)
 mounts:
   - id: docs
     label: Product docs

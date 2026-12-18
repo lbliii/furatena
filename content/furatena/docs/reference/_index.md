@@ -22,7 +22,7 @@ cascade:
 | [[docs/reference/generated-cli-config|Generated CLI and configuration reference]] | Every parser option, field, default, and environment control |
 | [[docs/reference/integrator-operations|Integrator and operations reference]] | MCP, sidecars, diagnostics, access, deployment, and source health |
 | [[docs/reference/docs-yaml|docs.yaml]] | App, theme, site, views |
-| [[docs/reference/mounts-yaml|mounts.yaml]] | Content mounts and federation |
+| [[docs/reference/mounts-yaml|docs.yaml (inline mounts)]] | Content mounts and federation |
 | [[docs/reference/public-surface-inventory|Public surface inventory]] | Machine-readable documentation coverage |
 | [[docs/reference/components|Kida component reference]] | Button links, cards, callouts, and keyboard tabs |
 | [[docs/reference/glossary|Glossary]] | Furatena vocabulary |

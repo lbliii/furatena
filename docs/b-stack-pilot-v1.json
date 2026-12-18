@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "observed_at": "2026-08-03",
-  "configuration": "config/pilots/b-stack/mounts.yaml",
+  "configuration": "config/pilots/b-stack/docs.yaml",
   "discovery": {
     "transport": "git ls-remote over HTTPS",
     "source": "canonical public GitHub remotes",

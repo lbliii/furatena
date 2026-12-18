@@ -21,7 +21,7 @@ from furatena.catalog.theme_init import init_theme_pack
 from furatena.catalog.theme_lint import check_theme_assets
 from furatena.catalog.view_kinds import VIEW_KINDS
 from furatena.catalog.view_lint import check_view_templates
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS_PACK = REPO / "src" / "furatena" / "themes" / "docs"
@@ -54,7 +54,7 @@ def _write_site(tmp_path: Path):
         "sample:\n  title: Sample\n  nodes: [doc, page]\n",
         encoding="utf-8",
     )
-    write_mounts_yaml(app_root / "mounts.yaml", content)
+    write_inline_mounts(app_root / "docs.yaml", content)
     return app_root, load_docs_config(app_root / "docs.yaml")
 
 
@@ -192,13 +192,13 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
         encoding="utf-8",
     )
     (app_root / "docs.yaml").write_text(
-        "mounts: mounts.yaml\n"
+        ""
         "views: {home: views/home.html, marketing_page: views/marketing_page.html}\n"
         "site:\n  home:\n    cta_primary: {label: Start the tour, href: /platform/}\n"
         "presentation:\n  layout: docs\n" + ("  skin: vanilla\n" if skin else ""),
         encoding="utf-8",
     )
-    write_mounts_yaml(app_root / "mounts.yaml", content)
+    write_inline_mounts(app_root / "docs.yaml", content)
     assert not (app_root / "theme").exists()
     assert not (app_root / "templates").exists()
 
@@ -564,7 +564,7 @@ def test_docs_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagli
             'id="reader-formats"',
             'id="reader-links"',
             'id="reader-sections"',
-            ">Field Notes</a>",
+            '<span class="brand-word">Field Notes</span>',
         ):
             assert marker in html
         for foreign in (

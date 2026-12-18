@@ -275,7 +275,7 @@ def build_error_context(
         ctx["canonical_url"] = ""
         ctx["breadcrumb_items"] = []
         ctx["search_enabled"] = "/search/" in routes
-        if ctx.get("default_navigation") and "/portal/" not in routes:
+        if not ctx.get("navigation_explicit") and "/portal/" not in routes:
             ctx["minimal_home"] = True
     elif request is not None:
         ctx["canonical_url"] = app._site_base(request) + path

@@ -27,7 +27,7 @@ from furatena.catalog.i18n import (
 from furatena.catalog.loader import DocCatalog
 from furatena.catalog.registry import CatalogRegistry, load_mounts
 from furatena.catalog.sitemap import sitemap_xml
-from tests.support import parse_html, write_mounts_yaml
+from tests.support import parse_html, write_inline_mounts
 
 
 def _write_docs_tree(root: Path) -> None:
@@ -61,7 +61,6 @@ i18n:
   languages:
     - { code: en, name: English }
     - { code: es, name: Español }
-mounts: mounts.yaml
 """.strip()
         + "\n",
         encoding="utf-8",
@@ -69,7 +68,7 @@ mounts: mounts.yaml
 
 
 def _write_mounts(path: Path, content_root: Path) -> None:
-    write_mounts_yaml(path, content_root)
+    write_inline_mounts(path, content_root)
 
 
 class TestI18nConfig:
@@ -163,7 +162,7 @@ class TestLocaleOverlayScan:
 
 def _bootstrap_app_root(app_root: Path, content: Path) -> None:
     _write_i18n_docs_yaml(app_root / "docs.yaml")
-    _write_mounts(app_root / "mounts.yaml", content)
+    _write_mounts(app_root / "docs.yaml", content)
     theme_src = APP_ROOT / "theme"
     if theme_src.is_dir():
         shutil.copytree(theme_src, app_root / "theme")
@@ -234,11 +233,11 @@ class TestRegistryI18n:
         app_root.mkdir()
         content = app_root / "content"
         _write_docs_tree(content)
-        _write_mounts(app_root / "mounts.yaml", content)
+        _write_mounts(app_root / "docs.yaml", content)
         config = load_i18n_config(
             {"default_language": "en", "languages": ["en", "es"], "strategy": "subdir"}
         )
-        mounts = load_mounts(app_root / "mounts.yaml", repo_root=app_root)
+        mounts = load_mounts(app_root / "docs.yaml", repo_root=app_root)
         registry = CatalogRegistry(mounts, repo_root=app_root, i18n_config=config, autodoc=False)
         assert registry.i18n_config.enabled
         assert registry.get_by_slug("es/docs/hello") is not None

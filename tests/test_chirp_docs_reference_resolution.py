@@ -97,7 +97,7 @@ class TestMountQualifiedWikilinks:
 
 class TestFederatedBacklinks:
     def test_cross_mount_backlinks(self, tmp_path: Path) -> None:
-        mounts_yaml = tmp_path / "mounts.yaml"
+        mounts_yaml = tmp_path / "docs.yaml"
         shared_root = tmp_path / "shared" / "reference"
         shared_root.mkdir(parents=True)
         (shared_root / "target.md").write_text(

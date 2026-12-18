@@ -265,8 +265,7 @@ def _measure_freeze(
 ) -> list[float]:
     app_root = workspace / "app"
     app_root.mkdir(parents=True, exist_ok=True)
-    (app_root / "docs.yaml").write_text("mounts: mounts.yaml\n", encoding="utf-8")
-    (app_root / "mounts.yaml").write_text(
+    (app_root / "docs.yaml").write_text(
         "\n".join(
             (
                 "mounts:",

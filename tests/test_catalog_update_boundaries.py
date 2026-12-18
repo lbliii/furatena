@@ -89,9 +89,12 @@ def test_successful_edit_publishes_cross_mount_backlink(
     more = root / "more"
     more.mkdir()
     (more / "target.md").write_text("---\ntitle: Target\n---\n# Target\n")
-    config = root / "mounts.yaml"
+    config = root / "docs.yaml"
     mounts = yaml.safe_load(config.read_text())
-    mounts["mounts"].append(dict(id="more", label="More", url_prefix="/more/", content_root="more"))
+    mounts.setdefault(
+        "mounts",
+        [{"id": "docs", "label": "Documentation", "content_root": "content", "default": True}],
+    ).append(dict(id="more", label="More", url_prefix="/more/", content_root="more"))
     config.write_text(yaml.safe_dump(mounts))
 
     path = root / "content/docs/get-started.md"

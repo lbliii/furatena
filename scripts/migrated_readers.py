@@ -27,6 +27,7 @@ from scripts.reader_baselines import (
 )
 from scripts.reader_journey import verify_journey
 from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
+from scripts.rollout_candidate import migrate_site
 
 MANIFEST = Path(os.environ.get("FURA_READER_MANIFEST", DEFAULT)).resolve()
 SNAPSHOTS = load(MANIFEST)
@@ -90,6 +91,10 @@ def _export(name: str, root: Path, archive: bytes, python: Path, *, released: bo
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(root, filter="data")
     site = root / "site"
+    if not released:
+        # The rollout candidate is the deployed site after the target version's
+        # configuration migrations, the same rewrite the library rollout commits.
+        migrate_site(python, site)
     public = root / "output/public"
     command = [
         python,

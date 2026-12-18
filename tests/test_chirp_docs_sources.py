@@ -92,7 +92,7 @@ class TestMountSourceConfig:
         real_root.mkdir()
         alias_root = tmp_path / "docs-alias"
         alias_root.symlink_to(real_root, target_is_directory=True)
-        mounts_yaml = tmp_path / "mounts.yaml"
+        mounts_yaml = tmp_path / "docs.yaml"
         mounts_yaml.write_text(
             "\n".join(
                 (
@@ -332,7 +332,7 @@ class TestGitSourceProvider:
         repo, commit = _make_git_docs_repo(tmp_path)
         app_root = tmp_path / "app"
         app_root.mkdir()
-        mounts_yaml = app_root / "mounts.yaml"
+        mounts_yaml = app_root / "docs.yaml"
         mounts_yaml.write_text(
             f"""
 mounts:
@@ -395,7 +395,7 @@ mounts:
         repo, _commit = _make_git_docs_repo(tmp_path)
         app_root = tmp_path / "app"
         app_root.mkdir()
-        mounts_yaml = app_root / "mounts.yaml"
+        mounts_yaml = app_root / "docs.yaml"
         mounts_yaml.write_text(
             f"""
 mounts:

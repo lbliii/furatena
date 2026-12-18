@@ -603,7 +603,9 @@ class DocCatalog:
                 url=page["url"],
                 title=str(meta.get("title") or slug.rsplit("/", 1)[-1].replace("-", " ").title()),
                 description=str(meta.get("description") or ""),
-                weight=self._coerce_weight(meta.get("weight")),
+                weight=self._coerce_weight(
+                    meta["order"] if meta.get("order") is not None else meta.get("weight")
+                ),
                 page_type=str(meta.get("type") or meta.get("layout") or "page"),
                 section=bool(meta.get("section_root"))
                 or page["path"].name in self.source_config.index_files,
@@ -640,7 +642,9 @@ class DocCatalog:
             url=page["url"],
             title=str(meta.get("title") or slug.rsplit("/", 1)[-1].replace("-", " ").title()),
             description=str(meta.get("description") or ""),
-            weight=self._coerce_weight(meta.get("weight")),
+            weight=self._coerce_weight(
+                meta["order"] if meta.get("order") is not None else meta.get("weight")
+            ),
             page_type=str(meta.get("type") or meta.get("layout") or "page"),
             section=bool(meta.get("section_root"))
             or page["path"].name in self.source_config.index_files,
@@ -1349,6 +1353,15 @@ class DocCatalog:
                 )
 
             if not member_groups and not page_items:
+                if section.href and section.href.startswith(("http://", "https://")):
+                    items.append(
+                        {
+                            "title": section.label,
+                            "href": section.href,
+                            "active": False,
+                            "external": True,
+                        }
+                    )
                 continue
             section_href = section.href or (
                 member_groups[0]["href"] if member_groups else page_items[0]["href"]

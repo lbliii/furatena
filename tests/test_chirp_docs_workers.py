@@ -37,7 +37,7 @@ def test_parallel_registry_matches_sequential(monkeypatch):
 
     monkeypatch.chdir(ROOT)
     docs_config = load_docs_config(ROOT / "docs.yaml")
-    mounts_path = ROOT / "mounts.yaml"
+    mounts_path = ROOT / "docs.yaml"
     autodoc_config = REPO / "config" / "autodoc.yaml"
     kwargs = {
         "repo_root": REPO,
@@ -64,7 +64,7 @@ def test_dcp_schema_validates_live_registry():
 
     docs_config = load_docs_config(ROOT / "docs.yaml")
     registry = CatalogRegistry.from_config(
-        ROOT / "mounts.yaml",
+        ROOT / "docs.yaml",
         repo_root=REPO,
         app_root=ROOT,
         rewrites_path=docs_config.rewrites_path,
@@ -138,7 +138,7 @@ def test_html_format_bridge_indexed():
 
     docs_config = load_docs_config(ROOT / "docs.yaml")
     registry = CatalogRegistry.from_config(
-        ROOT / "mounts.yaml",
+        ROOT / "docs.yaml",
         repo_root=REPO,
         app_root=ROOT,
         rewrites_path=docs_config.rewrites_path,

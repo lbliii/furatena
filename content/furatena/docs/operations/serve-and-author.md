@@ -29,7 +29,7 @@ The checkout command is canonical: both convenience launchers delegate to
 defaults `CHIRP_SKIP_CONTRACT_CHECKS` to `1` for fast local dogfooding while preserving
 an explicit caller value, for example `CHIRP_SKIP_CONTRACT_CHECKS=0 ./app/run`.
 
-The app reads `app/docs.yaml`, loads mounts from `app/mounts.yaml`, and indexes markdown
+The app reads `app/docs.yaml`, loads mounts from `app/docs.yaml`, and indexes markdown
 under `content/`.
 
 ## Serve modes

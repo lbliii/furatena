@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Event, Lock, RLock
 from types import MappingProxyType
@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from furatena.catalog.inventories import InventoryStore
     from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
 
-import yaml
 
 from furatena.catalog.access import (
     ACCESS_EVALUATOR,
@@ -54,6 +53,7 @@ from furatena.catalog.link_reconciliation import (
 )
 from furatena.catalog.loader import DocCatalog
 from furatena.catalog.models import DocNode
+from furatena.catalog.mounts import MountConfig, load_mounts
 from furatena.catalog.record_types import CatalogGraphRecord, EdgeRecord, NamespaceRecord
 from furatena.catalog.rewrites import normalize_internal_url
 from furatena.catalog.runtime import ServeMode
@@ -68,9 +68,7 @@ from furatena.catalog.snapshot import (
 from furatena.catalog.source_sync_state import SourceSyncStateStore
 from furatena.catalog.sources.git import sync_git_source
 from furatena.catalog.sources.types import (
-    GitEditionPolicy,
     GitEditionSnapshot,
-    MountSourceConfig,
 )
 from furatena.catalog.versions import DocChannel, active_channel_id
 from furatena.catalog.watch import SourceWatcher
@@ -80,20 +78,6 @@ __all__ = ["CatalogRegistry", "MountConfig", "load_mounts"]
 
 _REMOTE_RESIDENT_SHARD_ENTRIES = 32
 _REMOTE_RESIDENT_SHARD_BYTES = 256 * 1024 * 1024
-
-
-@dataclass(frozen=True, slots=True)
-class MountConfig:
-    """One documentation mount in a federated portal."""
-
-    id: str
-    label: str
-    content_root: Path
-    url_prefix: str = ""
-    default: bool = False
-    source: MountSourceConfig = field(default_factory=MountSourceConfig)
-    access: AccessPolicy = field(default_factory=AccessPolicy)
-    editions: GitEditionPolicy | None = None
 
 
 @dataclass(slots=True)
@@ -326,62 +310,6 @@ def _count_source_files(root: Path, extensions: tuple[str, ...]) -> int:
         for path in root.rglob("*")
         if path.is_file() and (not normalized or path.suffix in normalized)
     )
-
-
-def load_mounts(config_path: Path, *, repo_root: Path) -> tuple[MountConfig, ...]:
-    """Load mount definitions from ``mounts.yaml``."""
-    if not config_path.is_file():
-        return (
-            MountConfig(
-                id="chirp",
-                label="Furatena Documentation",
-                content_root=repo_root / "site" / "content",
-                default=True,
-            ),
-        )
-
-    raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    mounts_raw = raw.get("mounts") or []
-    mounts: list[MountConfig] = []
-    for item in mounts_raw:
-        if not isinstance(item, dict):
-            continue
-        mount_id = str(item.get("id") or "").strip()
-        if not mount_id:
-            continue
-        source_config = MountSourceConfig.from_mount_dict(item)
-        edition_policy = GitEditionPolicy.from_mount_dict(
-            item,
-            mount_id=mount_id,
-            git_backed=source_config.git is not None,
-        )
-        content_raw = str(item.get("content_root") or "").strip()
-        if content_raw:
-            content_root = Path(content_raw)
-        elif source_config.git is not None:
-            content_root = config_path.parent / ".docs-cache" / "sources" / mount_id / "repo"
-            if source_config.git.path:
-                content_root = content_root / source_config.git.path
-        else:
-            content_root = Path(content_raw)
-        if not content_root.is_absolute():
-            content_root = config_path.parent / content_root
-        content_root = content_root.resolve()
-        mounts.append(
-            MountConfig(
-                id=mount_id,
-                label=str(item.get("label") or mount_id),
-                content_root=content_root,
-                url_prefix=_normalize_prefix(str(item.get("url_prefix") or "")),
-                default=bool(item.get("default")),
-                source=source_config,
-                access=AccessPolicy.from_mount_dict(item),
-                editions=edition_policy,
-            )
-        )
-    if not mounts:
-        return load_mounts(Path("__missing__"), repo_root=repo_root)
-    return tuple(mounts)
 
 
 def nav_section_key(href: str) -> str:

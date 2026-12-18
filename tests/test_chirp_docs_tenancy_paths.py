@@ -25,7 +25,7 @@ from furatena.catalog.identity import (
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 
 def _write_tenant_app(
@@ -45,7 +45,7 @@ def _write_tenant_app(
     write_minimal_docs_yaml(app_root / "docs.yaml")
     with (app_root / "docs.yaml").open("a", encoding="utf-8") as handle:
         handle.write(f"\nidentity:\n  tenant: {tenant}\n  workspace: {workspace}\n  site: {site}\n")
-    write_mounts_yaml(app_root / "mounts.yaml", content, mount_id="docs")
+    write_inline_mounts(app_root / "docs.yaml", content, mount_id="docs")
     (content / "_index.md").write_text(
         f"---\ntitle: {title} Home\n---\n\n# {title} Home\n",
         encoding="utf-8",

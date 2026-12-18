@@ -92,32 +92,35 @@ def pilot(tmp_path_factory: pytest.TempPathFactory) -> tuple[DocsApp, Path, Path
     app_root.mkdir()
     copy_app_theme(app_root, REPO / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    (app_root / "mounts.yaml").write_text(
-        "mounts:\n"
-        "  - id: docs\n"
-        "    label: Docs\n"
-        "    default: true\n"
-        "    source:\n"
-        "      provider: git\n"
-        f"      repo: {source}\n"
-        "      ref: main\n"
-        "      path: docs\n"
-        "    editions:\n"
-        "      source: tags\n"
-        "      count: 2\n"
-        "  - id: sdk\n"
-        "    label: SDK\n"
-        "    url_prefix: /sdk\n"
-        "    source:\n"
-        "      provider: git\n"
-        f"      repo: {source}\n"
-        "      ref: main\n"
-        "      path: sdk\n"
-        "    editions:\n"
-        "      source: tags\n"
-        "      count: 2\n",
-        encoding="utf-8",
-    )
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as _f:
+        _f.write(
+            "\n"
+            + (
+                "mounts:\n"
+                "  - id: docs\n"
+                "    label: Docs\n"
+                "    default: true\n"
+                "    source:\n"
+                "      provider: git\n"
+                f"      repo: {source}\n"
+                "      ref: main\n"
+                "      path: docs\n"
+                "    editions:\n"
+                "      source: tags\n"
+                "      count: 2\n"
+                "  - id: sdk\n"
+                "    label: SDK\n"
+                "    url_prefix: /sdk\n"
+                "    source:\n"
+                "      provider: git\n"
+                f"      repo: {source}\n"
+                "      ref: main\n"
+                "      path: sdk\n"
+                "    editions:\n"
+                "      source: tags\n"
+                "      count: 2\n"
+            )
+        )
     docs = DocsApp.from_paths(
         app_root / "docs.yaml",
         repo_root=tmp_path,

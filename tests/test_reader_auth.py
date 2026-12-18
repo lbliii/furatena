@@ -31,10 +31,7 @@ def snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         monkeypatch.delenv(name, raising=False)
     docs = tmp_path / "content/docs"
     docs.mkdir(parents=True)
-    (tmp_path / "docs.yaml").write_text("site:\n  name: Field Guide\nmounts: mounts.yaml\n")
-    (tmp_path / "mounts.yaml").write_text(
-        "mounts:\n  - id: docs\n    content_root: content\n    default: true\n"
-    )
+    (tmp_path / "docs.yaml").write_text("site:\n  name: Field Guide\n")
     for slug, policy in [("_index", "public"), ("field", "private"), ("planned", "draft")]:
         (docs / f"{slug}.md").write_text(
             f"---\ntitle: Guide {slug}\nvisibility: {policy}\n---\n\n{slug}-sentinel\n"

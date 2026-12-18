@@ -21,7 +21,7 @@ from furatena.catalog.query import query_catalog_graph
 from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.retrieval_dataset import load_known_answer_dataset
 from furatena.catalog.semantic import hybrid_search, semantic_index_json
-from tests.support import write_mounts_yaml
+from tests.support import write_inline_mounts
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -276,9 +276,9 @@ def test_frozen_scope_preserves_explicit_documents_and_excludes_site_pages(tmp_p
     (content / "staff.md").write_text(
         "---\ntitle: Staff\ntype: doc\nvisibility: private\n---\nStaff."
     )
-    write_mounts_yaml(app_root / "mounts.yaml", content, mount_id="guide")
     config = app_root / "docs.yaml"
-    config.write_text("site:\n  name: Test\ntheme:\n  id: furatena\nmounts: mounts.yaml\n")
+    config.write_text("site:\n  name: Test\ntheme:\n  id: furatena\n")
+    write_inline_mounts(config, content, mount_id="guide")
     frozen = app_root / "frozen"
     options = FreezeCatalogOptions(
         docs_config=config, app_root=app_root, repo_root=tmp_path, output_dir=frozen, autodoc=False

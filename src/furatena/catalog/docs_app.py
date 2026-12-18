@@ -344,7 +344,6 @@ class DocsApp:
         if self.roots.managed:
             self.roots.ensure_writable_roots()
             for label, path in (
-                ("mount configuration", config.mounts_path),
                 ("rewrite configuration", config.rewrites_path),
                 ("inventory configuration", config.inventories_path),
                 ("locale directory", config.locales_dir),
@@ -412,8 +411,8 @@ class DocsApp:
             config,
             presentation_views=dict(self.theme.view_templates),
         )
-        self.catalog = CatalogRegistry.from_config(
-            config.mounts_path or config.root / "mounts.yaml",
+        self.catalog = CatalogRegistry(
+            config.mounts,
             repo_root=repo_root,
             app_root=config.root,
             rewrites_path=config.rewrites_path,

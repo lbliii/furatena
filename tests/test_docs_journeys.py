@@ -27,8 +27,8 @@ def _urls(items: list[dict[str, Any]]) -> set[str]:
 @pytest.fixture(scope="module")
 def catalog():
     config = load_docs_config(APP_ROOT / "docs.yaml")
-    registry = CatalogRegistry.from_config(
-        config.mounts_path,
+    registry = CatalogRegistry(
+        config.mounts,
         repo_root=REPO,
         app_root=APP_ROOT,
         rewrites_path=config.rewrites_path,

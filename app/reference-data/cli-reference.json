@@ -302,7 +302,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -363,7 +363,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -451,7 +451,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -516,7 +516,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -577,7 +577,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -645,7 +645,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -706,7 +706,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -740,7 +740,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -801,7 +801,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Mount id from mounts.yaml",
+          "help": "Mount id from docs.yaml",
           "label": "--mount",
           "nargs": null,
           "required": false,
@@ -1873,6 +1873,24 @@
           "nargs": 0,
           "required": false,
           "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Apply versioned configuration migrations, such as inlining mounts.yaml into docs.yaml",
+          "label": "--config",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "With --config, apply only migrations introduced up to this Furatena version",
+          "label": "--to-version",
+          "nargs": null,
+          "required": false,
+          "type": "str"
         },
         {
           "choices": [],

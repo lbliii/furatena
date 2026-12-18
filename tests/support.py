@@ -85,7 +85,6 @@ theme:
   use: vanilla
   id: furatena
   templates: theme/templates
-mounts: mounts.yaml
 {i18n_block}
 """.strip()
         + "\n",
@@ -93,27 +92,34 @@ mounts: mounts.yaml
     )
 
 
-def write_mounts_yaml(
-    path: Path,
+def write_inline_mounts(
+    docs_yaml: Path,
     content_root: Path,
     *,
     mount_id: str = "chirp",
     label: str = "Test",
     url_prefix: str = "",
 ) -> None:
-    rel = os.path.relpath(content_root, path.parent)
-    prefix_line = f"    url_prefix: {url_prefix}\n" if url_prefix else ""
-    path.write_text(
-        f"""
-mounts:
-  - id: {mount_id}
-    label: {label}
-    content_root: {Path(rel).as_posix()}
-{prefix_line}    default: true
-""".strip()
-        + "\n",
-        encoding="utf-8",
-    )
+    """Append an inline mounts: block to docs.yaml (replacing any existing mounts: block)."""
+    import yaml
+
+    rel = os.path.relpath(content_root, docs_yaml.parent)
+    mount_entry: dict[str, object] = {
+        "id": mount_id,
+        "label": label,
+        "content_root": Path(rel).as_posix(),
+        "default": True,
+    }
+    if url_prefix:
+        mount_entry["url_prefix"] = url_prefix
+    if docs_yaml.is_file():
+        data = yaml.safe_load(docs_yaml.read_text(encoding="utf-8")) or {}
+        if not isinstance(data, dict):
+            data = {}
+    else:
+        data = {}
+    data["mounts"] = [mount_entry]
+    docs_yaml.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 
 def copy_app_theme(app_root: Path, source_app_root: Path) -> None:

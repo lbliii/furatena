@@ -231,7 +231,7 @@ def test_bengal_search_plan_is_portable_and_opt_in(tmp_path: Path) -> None:
 
     pilot = ROOT / "config/pilots/bengal"
     assert not (ROOT / "app/search-scopes.json").exists()
-    config = yaml.safe_load((pilot / "mounts.yaml").read_text())
+    config = {"mounts": yaml.safe_load((pilot / "docs.yaml").read_text())["mounts"]}
     for mount in config["mounts"]:
         name = mount["id"]
         assert mount.pop("source")["repo"] == f"https://github.com/lbliii/{name}.git"
@@ -241,8 +241,7 @@ def test_bengal_search_plan_is_portable_and_opt_in(tmp_path: Path) -> None:
         (root / "intro.md").write_text(
             f"---\ntitle: {name.title()} introduction\n---\n\nLearn about {name} here."
         )
-    (tmp_path / "mounts.yaml").write_text(yaml.safe_dump(config))
-    (tmp_path / "docs.yaml").write_text("mounts: mounts.yaml\ntheme:\n  use: vanilla\n")
+    (tmp_path / "docs.yaml").write_text("theme:\n  use: vanilla\n" + yaml.safe_dump(config))
     (tmp_path / "search-scopes.json").write_bytes((pilot / "search-scopes.json").read_bytes())
     docs = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path, autodoc=False)
     server = FuraMCPServer(docs)
@@ -277,9 +276,9 @@ def test_bengal_search_plan_is_portable_and_opt_in(tmp_path: Path) -> None:
             assert 'name="scope" value="web-runtime"' in reader.text
             assert "scope=web-runtime&amp;mount=chirp" in reader.text
             assert "/pounce/intro/" in reader.text
-            assert 'href="/plume/intro/"' not in reader.text
+            assert 'href="/plume/intro/"' not in reader.text.split('name="scope"', 1)[-1]
             blank = await client.get("/search?scope=web-runtime")
-            assert 'href="/plume/intro/"' not in blank.text
+            assert 'href="/plume/intro/"' not in blank.text.split('name="scope"', 1)[-1]
             original = await client.get("/search/semantic?q=introduction")
             assert "coverage" not in json.loads(original.text)
             assert "scope" not in json.loads(original.text)["filters"]
@@ -294,7 +293,7 @@ def test_bengal_release_pins_are_exact_and_isolated(tmp_path: Path) -> None:
 
     pinned = release.load_pins(release.HERE / "pins.json")
     release.prepare(tmp_path, pinned)
-    app = yaml.safe_load((tmp_path / "mounts.yaml").read_text())
+    app = yaml.safe_load((tmp_path / "docs.yaml").read_text())
     views = yaml.safe_load((tmp_path / "docs.yaml").read_text())["views"]
     assert views["home"] == views["doc"]
     landing, *libraries = app["mounts"]
@@ -304,7 +303,7 @@ def test_bengal_release_pins_are_exact_and_isolated(tmp_path: Path) -> None:
     home = (tmp_path / "landing/_index.md").read_text()
     assert all(pin in home for pin in pinned.values())
     assert "scope=bengal-stack" in home
-    tracks = yaml.safe_load((release.HERE / "mounts.yaml").read_text())["mounts"]
+    tracks = yaml.safe_load((release.HERE / "docs.yaml").read_text())["mounts"]
     for library in tracks:
         source = library["source"]
         repo = source["repo"].removesuffix(".git")

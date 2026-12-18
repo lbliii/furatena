@@ -17,7 +17,7 @@ The inventory covers:
 - every `fura` CLI command and nested command;
 - live routes and machine-readable sidecars such as `/catalog.json`,
   `/semantic.json`, `/surface.json`, and `/routes.json`;
-- `docs.yaml` and `mounts.yaml` configuration fields;
+- `docs.yaml` and `docs.yaml (inline mounts)` configuration fields;
 - MCP tools and stable MCP resources;
 - diagnostic rule identifiers; and
 - supported deployment profiles.

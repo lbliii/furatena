@@ -41,7 +41,7 @@ from furatena.catalog.reader_teams import (
     reader_output_name,
     reader_teams,
 )
-from furatena.catalog.registry import CatalogRegistry, MountConfig, load_mounts
+from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.visibility_audit import projection_canaries, scan_visibility_leaks
 
 _PERMISSIONS = ("read", "search", "retrieve", "export")
@@ -144,7 +144,7 @@ def _build(
 ) -> int:
     reader = AccessSubject.from_values(actor="reader-export", roles=["reader"], teams=teams)
     target = config.root / reader_output_name(teams)
-    mounts = load_mounts(config.mounts_path or config.root / "mounts.yaml", repo_root=config.root)
+    mounts = config.mounts
     if len({m.id for m in mounts}) != len(mounts) or any(
         m.source.provider != "filesystem"
         or m.source.git

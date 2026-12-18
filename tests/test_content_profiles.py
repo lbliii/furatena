@@ -18,7 +18,7 @@ from furatena.catalog.search_experience import search_hit_heading, search_hit_ur
 from furatena.catalog.semantic import hybrid_search
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
 from furatena.cli.main import main, run_command
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 _TEAM = """
 profiles:
@@ -67,7 +67,7 @@ def site(tmp_path: Path) -> Path:
     content.mkdir()
     (content / "deploy.md").write_text(_PAGE)
     (content / "other.md").write_text("---\ntitle: Other\n---\n# Other\n\n## Setup\n\nElsewhere.")
-    write_mounts_yaml(app / "mounts.yaml", content, mount_id="docs")
+    write_inline_mounts(app / "docs.yaml", content, mount_id="docs")
     return app
 
 

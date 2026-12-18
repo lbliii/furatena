@@ -174,8 +174,8 @@ class TestFuratenaCatalogRail:
     def test_default_mount_rail_includes_furatena_sections(self, docs_config) -> None:
         from furatena.catalog.registry import CatalogRegistry
 
-        registry = CatalogRegistry.from_config(
-            docs_config.mounts_path,
+        registry = CatalogRegistry(
+            docs_config.mounts,
             repo_root=REPO,
             app_root=APP_ROOT,
             rewrites_path=docs_config.rewrites_path,
@@ -200,8 +200,8 @@ class TestFuratenaCatalogRail:
     def test_journey_rail_preserves_active_states_for_existing_urls(self, docs_config) -> None:
         from furatena.catalog.registry import CatalogRegistry
 
-        registry = CatalogRegistry.from_config(
-            docs_config.mounts_path,
+        registry = CatalogRegistry(
+            docs_config.mounts,
             repo_root=REPO,
             app_root=APP_ROOT,
             rewrites_path=docs_config.rewrites_path,
@@ -225,8 +225,8 @@ class TestFuratenaCatalogRail:
     def test_docs_section_nav_matches_active_journey(self, docs_config) -> None:
         from furatena.catalog.registry import CatalogRegistry
 
-        registry = CatalogRegistry.from_config(
-            docs_config.mounts_path,
+        registry = CatalogRegistry(
+            docs_config.mounts,
             repo_root=REPO,
             app_root=APP_ROOT,
             rewrites_path=docs_config.rewrites_path,

@@ -265,7 +265,7 @@ adapter behavior.
 ## Mount configuration
 
 ```yaml
-# mounts.yaml — mixed-format mount example
+# docs.yaml (inline mounts) — mixed-format mount example
 mounts:
   - id: chirp
     content_root: ../../content/chirp
@@ -336,7 +336,7 @@ provenance needed by static/offline consumers: `source_path`, `source_provider`,
 metadata and playground safety boundaries without scraping rendered HTML.
 
 Access policy is evaluated with the shared RBAC model in [RBAC.md](RBAC.md).
-Mounts can declare `access` in `mounts.yaml`; pages can declare `access` in
+Mounts can declare `access` in `docs.yaml (inline mounts)`; pages can declare `access` in
 front matter. Public output surfaces treat pages with role, team, or admin-only
 policy as non-public unless a trusted author/private viewer is explicitly used.
 
@@ -450,7 +450,7 @@ fingerprint, page count, renderer fingerprint, final freeze status (`frozen`,
 `renderer`, `missing_source_fingerprint`, `source_unavailable`, or
 `full_rebuild`. Public manifests intentionally omit local source-root paths.
 
-Git-backed mounts use the same contract with a `source` block in `mounts.yaml`:
+Git-backed mounts use the same contract with a `source` block in `docs.yaml (inline mounts)`:
 
 ```yaml
 mounts:

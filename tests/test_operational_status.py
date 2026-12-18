@@ -19,7 +19,7 @@ from furatena.catalog.deployment_manifest import (
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.operational_status import operational_status
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -31,7 +31,7 @@ def _docs(tmp_path: Path) -> tuple[DocsApp, Path]:
     content_root.mkdir()
     copy_app_theme(app_root, REPO / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(app_root / "mounts.yaml", content_root)
+    write_inline_mounts(app_root / "docs.yaml", content_root)
     source = content_root / "_index.md"
     source.write_text("---\ntitle: Home\n---\n\n# Home\n", encoding="utf-8")
     docs = DocsApp.from_paths(
