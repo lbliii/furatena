@@ -1,0 +1,327 @@
+(function () {
+  function setupDocsMobileSidebar() {
+    if (document.body.dataset.furaDocsSidebarOutsideBound) return;
+    document.body.dataset.furaDocsSidebarOutsideBound = "1";
+    function closeSidebar(toggle, sidebar, restoreFocus) {
+      if (!sidebar || !sidebar.hasAttribute("data-open")) return;
+      sidebar.removeAttribute("data-open");
+      toggle.setAttribute("aria-expanded", "false");
+      document.body.style.overflow = "";
+      if (restoreFocus) toggle.focus();
+    }
+    function controls() {
+      const toggle = document.querySelector(".docs-sidebar-toggle");
+      const sidebar = toggle && document.getElementById(toggle.getAttribute("aria-controls") || "docs-sidebar");
+      return {toggle, sidebar};
+    }
+    document.addEventListener("click", function (event) {
+      const {toggle, sidebar} = controls();
+      if (!sidebar || !(event.target instanceof Element)) return;
+      if (toggle.contains(event.target)) {
+        if (sidebar.hasAttribute("data-open")) {
+          closeSidebar(toggle, sidebar, true);
+        } else {
+          sidebar.setAttribute("data-open", "");
+          toggle.setAttribute("aria-expanded", "true");
+          document.body.style.overflow = "hidden";
+          sidebar.querySelector("a[href], button")?.focus({preventScroll: true});
+        }
+      } else if (!sidebar.contains(event.target) || event.target.closest("a[href]")) {
+        closeSidebar(toggle, sidebar, false);
+      }
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Tab") {
+        const {toggle, sidebar} = controls();
+        if (!sidebar?.hasAttribute("data-open") || document.querySelector(":popover-open")) return;
+        const items = Array.from(sidebar.querySelectorAll("a[href],button:not([disabled])"))
+          .filter(item => item.getClientRects().length);
+        const last = items[items.length - 1];
+        if (last && event.target === toggle) {
+          event.preventDefault();
+          (event.shiftKey ? last : items[0]).focus();
+        } else if (last && event.target === (event.shiftKey ? items[0] : last)) {
+          event.preventDefault();
+          toggle.focus();
+        }
+        return;
+      }
+      if (event.key !== "Escape" || document.querySelector(":popover-open")) return;
+      const {toggle, sidebar} = controls();
+      if (sidebar?.hasAttribute("data-open")) {
+        closeSidebar(toggle, sidebar, true);
+        event.preventDefault();
+      }
+    });
+    function closeSidebarBeforeSwap(event) {
+      const {toggle, sidebar} = controls();
+      closeSidebar(toggle, sidebar, false);
+      var drawer = document.getElementById("fura-shell-mobile-nav");
+      if (drawer?.hasAttribute("data-open") && event?.detail?.target?.contains(drawer)) {
+        document.querySelector('[aria-controls="fura-shell-mobile-nav"]')?.click();
+      }
+    }
+    // A queued change on entering mobile can arrive after the first menu click.
+    // Only dismiss a mobile control when crossing back to desktop.
+    window.matchMedia("(min-width: 64rem)").addEventListener("change", function (event) {
+      if (event.matches) closeSidebarBeforeSwap();
+    });
+    window.matchMedia("(min-width: 768px)").addEventListener("change", function (event) {
+      if (!event.matches) return;
+      var openMenu = document.querySelector('.chirp-theme-shell__mobile-toggle[aria-expanded="true"]');
+      if (openMenu) openMenu.click();
+    });
+    document.body.addEventListener("htmx:before:swap", closeSidebarBeforeSwap);
+  }
+
+  function setupVersionSelector() {
+    document.querySelectorAll("[data-docs-version-select]").forEach(function (select) {
+      if (select.dataset.furaVersionBound) return;
+      select.dataset.furaVersionBound = "1";
+      select.addEventListener("change", function () {
+        var option = select.options[select.selectedIndex];
+        if (!option) return;
+        var href = option.value;
+        var channel = option.getAttribute("data-channel");
+        var target = null;
+        document.querySelectorAll("[data-docs-version-target]").forEach(function (link) {
+          if (!target && link.getAttribute("data-docs-version-target") === channel) {
+            target = link;
+          }
+        });
+        if (target && window.htmx) {
+          target.click();
+          return;
+        }
+        if (target) {
+          window.location.assign(target.href);
+          return;
+        }
+        if (href) window.location.assign(href);
+      });
+    });
+  }
+
+    function setupAuthorReload() {
+    if (window.FuraAuthor && typeof window.FuraAuthor.setupAuthorReload === 'function') {
+      window.FuraAuthor.setupAuthorReload();
+    }
+  }
+
+
+  // History restores markup, including data attributes, without its listeners.
+  // Track live elements so repeated settle events are safe and old shells can go.
+  var boundNavigation = new WeakSet();
+
+  function setupShellMobileNav() {
+    var drawer = document.getElementById("fura-shell-mobile-nav");
+    var toggle = document.querySelector(".chirp-theme-shell__mobile-toggle");
+    if (!drawer || !toggle || boundNavigation.has(drawer)) return;
+    boundNavigation.add(drawer);
+    var closeButtons = drawer.querySelectorAll(
+      ".chirp-theme-shell__mobile-close, .chirp-theme-shell__mobile-backdrop"
+    );
+
+    var previousOverflow;
+    function setOpen(open) {
+      if (open) {
+        previousOverflow = document.body.style.overflow;
+        drawer.removeAttribute("inert");
+        drawer.removeAttribute("hidden");
+        drawer.setAttribute("data-open", "");
+        drawer.setAttribute("aria-hidden", "false");
+        toggle.setAttribute("aria-expanded", "true");
+        document.body.style.overflow = "hidden";
+        drawer.querySelector(".chirp-theme-shell__mobile-close")?.focus({preventScroll: true});
+      } else {
+        if (drawer.contains(document.activeElement)) toggle.focus({preventScroll: true});
+        drawer.removeAttribute("data-open");
+        drawer.setAttribute("inert", "");
+        drawer.setAttribute("hidden", "");
+        drawer.setAttribute("aria-hidden", "true");
+        toggle.setAttribute("aria-expanded", "false");
+        document.body.style.overflow = previousOverflow;
+      }
+    }
+
+    if (drawer.hasAttribute("data-open")) {
+      previousOverflow = "";
+      setOpen(false);
+    }
+    toggle.addEventListener("click", function () {
+      setOpen(!drawer.hasAttribute("data-open"));
+    });
+
+    closeButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setOpen(false);
+      });
+    });
+
+    drawer.querySelectorAll(".chirp-theme-shell__mobile-link").forEach(function (link) {
+      link.addEventListener("click", function () {
+        setOpen(false);
+      });
+    });
+
+    drawer.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      } else if (event.key === "Tab") {
+        var links = drawer.querySelectorAll(".chirp-theme-shell__mobile-panel :is(a[href],button)");
+        var first = links[0], last = links[links.length - 1];
+        if (event.shiftKey ? event.target === first : event.target === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    });
+  }
+
+  function setupShellMegaMenus() {
+    // Resolve the current menus on each dismissal. Boosted navigation replaces
+    // the shell without replacing the document's outside-click listener.
+    function close(menu) {
+      menu.removeAttribute("data-open");
+      menu.querySelector(".fura-navbar-dropdown__trigger")?.setAttribute("aria-expanded", "false");
+      menu.querySelector(".fura-dropdown__menu")?.setAttribute("inert", "");
+    }
+
+    function closeOthers(active) {
+      document.querySelectorAll("[data-fura-shell-mega]").forEach(function (menu) {
+        if (menu !== active) close(menu);
+      });
+    }
+
+    document.querySelectorAll("[data-fura-shell-mega]").forEach(function (menu) {
+      if (boundNavigation.has(menu)) return;
+      var trigger = menu.querySelector(".fura-navbar-dropdown__trigger");
+      var panel = menu.querySelector(".fura-dropdown__menu");
+      if (!trigger || !panel) return;
+      boundNavigation.add(menu);
+      menu.dataset.furaShellMegaBound = "1";
+      close(menu);
+
+      function show() {
+        closeOthers(menu);
+        panel.removeAttribute("inert");
+        trigger.setAttribute("aria-expanded", "true");
+      }
+
+      menu.addEventListener("pointerenter", function (event) {
+        // Hover never takes a menu away from a reader tabbing through links.
+        if (event.pointerType === "mouse" && !document.activeElement?.closest(".fura-dropdown__menu")) show();
+      });
+      menu.addEventListener("pointerleave", function () {
+        if (!menu.hasAttribute("data-open") && !menu.contains(document.activeElement)) close(menu);
+      });
+      menu.addEventListener("focusin", function () {
+        if (trigger.matches(":focus-visible") || panel.contains(document.activeElement)) show();
+      });
+      menu.addEventListener("focusout", function (event) {
+        if (menu.contains(event.relatedTarget)) return;
+        if (event.relatedTarget || !menu.hasAttribute("data-open")) close(menu);
+      });
+      trigger.addEventListener("click", function () {
+        if (menu.hasAttribute("data-open")) {
+          close(menu);
+        } else {
+          menu.setAttribute("data-open", "");
+          show();
+        }
+      });
+    });
+
+    if (!document.body.dataset.furaShellMegaOutsideBound) {
+      document.body.dataset.furaShellMegaOutsideBound = "1";
+      window.matchMedia("(min-width: 768px)").addEventListener("change", function (event) {
+        if (!event.matches) closeOthers(null);
+      });
+      document.addEventListener("click", function (event) {
+        if (!event.target.closest?.("[data-fura-shell-mega]")) closeOthers(null);
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape") return;
+        var menu = document.activeElement?.closest("[data-fura-shell-mega]");
+        if (menu) menu.querySelector(".fura-navbar-dropdown__trigger").focus({preventScroll: true});
+        closeOthers(null);
+      });
+    }
+  }
+
+  function copyTextToClipboard(text) {
+    if (!text) return Promise.reject(new Error("Nothing to copy."));
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      return navigator.clipboard.writeText(text);
+    }
+    var textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.insetInlineStart = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand("copy");
+      return Promise.resolve();
+    } catch (error) {
+      return Promise.reject(error);
+    } finally {
+      textarea.remove();
+    }
+  }
+
+  function copyPayloadForAction(button, action) {
+    if (action === "copy-source-path") {
+      return Promise.resolve(button.getAttribute("data-source-path") || "");
+    }
+    if (action === "copy-url") {
+      return Promise.resolve(button.getAttribute("data-url") || window.location.href);
+    }
+    if (action === "copy-llm-txt") {
+      var url = button.getAttribute("data-url");
+      if (!url) return Promise.reject(new Error("Missing LLM text URL."));
+      return fetch(url, { headers: { "Accept": "text/plain" } }).then(function (response) {
+        if (!response.ok) throw new Error("Unable to fetch LLM text.");
+        return response.text();
+      });
+    }
+    return Promise.reject(new Error("Unsupported copy action."));
+  }
+
+  function setupPageActionCopies() {
+    if (document.body.dataset.furaPageActionCopyBound) return;
+    document.body.dataset.furaPageActionCopyBound = "1";
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target || typeof target.closest !== "function") return;
+      var button = target.closest("[data-action]");
+      if (!button) return;
+      var action = button.getAttribute("data-action");
+      if (action !== "copy-url" && action !== "copy-llm-txt" && action !== "copy-source-path") return;
+      event.preventDefault();
+      button.setAttribute("data-copy-state", "pending");
+      copyPayloadForAction(button, action)
+        .then(copyTextToClipboard)
+        .then(function () {
+          button.setAttribute("data-copy-state", "copied");
+        })
+        .catch(function () {
+          button.setAttribute("data-copy-state", "failed");
+        });
+    });
+  }
+
+  function syncDocsChrome() {
+    setupDocsMobileSidebar();
+    setupShellMobileNav();
+    setupVersionSelector();
+    setupAuthorReload();
+    setupShellMegaMenus();
+    setupPageActionCopies();
+  }
+
+  document.body.addEventListener("htmx:after:settle", syncDocsChrome);
+  document.addEventListener("htmx:before:history:restore", syncDocsChrome);
+  syncDocsChrome();
+})();

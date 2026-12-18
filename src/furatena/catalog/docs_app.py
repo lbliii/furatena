@@ -13,6 +13,8 @@ from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Any
 
+from furatena.catalog.home_landing import search_available, static_nav_externalized
+
 if TYPE_CHECKING:
     from furatena.catalog.authoring import AuthorOperationResult
     from furatena.catalog.federated_scopes import ScopedResult
@@ -594,6 +596,7 @@ class DocsApp:
             app.template_global("get_locale")(get_locale)
         app.template_global("fura_author")(lambda: self.serve.auto_reload)
         app.template_global("fura_author_mode")(lambda: self._is_author_mode())
+        app.template_global("fura_static_nav_externalized")(lambda: static_nav_externalized.get())
         app.template_global("docs_stylesheets")(lambda: self.theme.stylesheet_hrefs)
         branding_files = frozenset(
             asset.name
@@ -664,6 +667,32 @@ class DocsApp:
             # Warm local diagnostics during contract checks, once Kida is ready.
             # A federated catalog must stay descriptor-only during startup.
             app.register_contract_check(lambda _snapshot, _result: self.validation.snapshot())
+
+        @app.route("/_nav/{lang}/sidebar.html", referenced=True)
+        def static_nav_sidebar_fragment(lang: str, request: Request) -> Template:
+            self._ensure_catalog()
+            active_lang = lang or self.config.i18n.default_language
+            if self.config.i18n.enabled:
+                set_locale(active_lang)
+            with self.catalog.read_snapshot():
+                shell = self.render_context.shell_context(request=request, local_only=True)
+                nav_items = (
+                    self.catalog.docs_section_nav(active_url="", lang=active_lang)
+                    if self.theme.presentation.layout.id != "vanilla"
+                    else self.catalog.nav_tree(active_url="", lang=active_lang)
+                )
+                rail_items = self.catalog.catalog_rail_items(active_url="", lang=active_lang)
+                ctx = {
+                    **shell,
+                    **self._locale_template_context(request=request),
+                    "active_language": active_lang,
+                    "i18n_active_lang": active_lang,
+                    "nav_items": nav_items,
+                    "catalog_rail_items": rail_items,
+                    "search_enabled": search_available.get(),
+                }
+            return Template("partials/docs_catalog_sidebar_fragment.html", **ctx)
+
         self._register_routes(app)
         # Chirp 0.11 releases its condition lock while the freeze owner runs
         # contract probes. Keep those requests descriptor-only until freeze

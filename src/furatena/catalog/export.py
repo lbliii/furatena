@@ -575,9 +575,13 @@ def llms_txt(
     active_shard = getattr(catalog, "_active_shard", None)
     if mount is not None and callable(active_shard):
         shard = active_shard(mount)
-        raw_nodes = shard.doc_nodes(lang=lang) if shard is not None else ()
+        raw_nodes = (
+            (shard.doc_nodes(lang=lang) if lang is not None else shard.doc_nodes())
+            if shard is not None
+            else ()
+        )
     else:
-        raw_nodes = catalog.doc_nodes(lang=lang)
+        raw_nodes = catalog.doc_nodes(lang=lang) if lang is not None else catalog.doc_nodes()
     nodes = accessible_nodes(
         catalog,
         raw_nodes,

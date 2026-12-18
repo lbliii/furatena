@@ -89,8 +89,90 @@
     openActiveTrail(root);
   }
 
+  function normalizePath(path) {
+    if (!path) return '/';
+    var clean = path.split('#')[0].split('?')[0];
+    return clean.length > 1 && clean.endsWith('/') ? clean.slice(0, -1) : clean;
+  }
+
+  function markActiveLinks(container) {
+    var current = normalizePath(window.location.pathname);
+    var links = container.querySelectorAll('a[href]');
+    links.forEach(function (link) {
+      var href = link.getAttribute('href');
+      if (!href || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('#')) {
+        return;
+      }
+      var match = normalizePath(href) === current;
+      if (match) {
+        link.setAttribute('aria-current', 'page');
+        link.classList.add('is-active');
+        if (link.classList.contains('chirp-theme-docs-nav__link')) {
+          link.classList.add('fura-sidebar__link--active');
+        }
+      } else {
+        link.removeAttribute('aria-current');
+        link.classList.remove('is-active', 'fura-sidebar__link--active');
+      }
+    });
+  }
+
+  function applyExternalNavHtml(aside, src, html) {
+    aside.innerHTML = html;
+    aside.dataset.furaNavLoaded = src;
+    markActiveLinks(aside);
+    var catalogs = aside.querySelectorAll(ROOT_SELECTOR);
+    catalogs.forEach(enhanceCatalogRoot);
+  }
+
+  function hydrateExternalSidebar(scope) {
+    var aside =
+      (scope.matches && scope.matches('#docs-sidebar[data-fura-nav-src]') && scope) ||
+      scope.querySelector('#docs-sidebar[data-fura-nav-src]') ||
+      document.querySelector('#docs-sidebar[data-fura-nav-src]');
+    if (!aside) return;
+    var src = aside.getAttribute('data-fura-nav-src');
+    if (!src) return;
+    if (aside.dataset.furaNavLoaded === src) {
+      markActiveLinks(aside);
+      aside.querySelectorAll(ROOT_SELECTOR).forEach(enhanceCatalogRoot);
+      return;
+    }
+    var releaseMeta = document.querySelector('meta[name="furatena:release"]');
+    var release = releaseMeta ? releaseMeta.getAttribute('content') || '' : '';
+    var cacheKey = 'fura-nav:' + release + ':' + src;
+    try {
+      var cached = window.sessionStorage && window.sessionStorage.getItem(cacheKey);
+      if (cached) {
+        applyExternalNavHtml(aside, src, cached);
+        return;
+      }
+    } catch (_err) {
+      // sessionStorage may be blocked in private contexts
+    }
+    if (aside.dataset.furaNavLoading === src) return;
+    aside.dataset.furaNavLoading = src;
+    fetch(src, { credentials: 'same-origin' })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.text();
+      })
+      .then(function (html) {
+        try {
+          if (window.sessionStorage) window.sessionStorage.setItem(cacheKey, html);
+        } catch (_err) {
+          // ignore quota errors
+        }
+        applyExternalNavHtml(aside, src, html);
+      })
+      .catch(function () {
+        delete aside.dataset.furaNavLoading;
+      });
+  }
+
   function enhance(root) {
     var scope = resolveRoot(root);
+    hydrateExternalSidebar(scope);
     var catalogs = scope.querySelectorAll(ROOT_SELECTOR);
     if (catalogs.length === 0) {
       if (scope.matches && scope.matches(ROOT_SELECTOR)) {

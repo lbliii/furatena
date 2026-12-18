@@ -1048,6 +1048,7 @@ def import_hugo_site(
             fallback_to_default=fallback_to_default,
         )
 
+    default_rel_by_lower: dict[str, Path] = {}
     for lang in ordered:
         files = _iter_locale_markdown_files(site, lang, section=section)
         imported = 0
@@ -1057,6 +1058,10 @@ def import_hugo_site(
         locale_slugs: set[str] = set()
 
         for src_path, rel_path in files:
+            if lang.code == site.default_language:
+                default_rel_by_lower[rel_path.as_posix().lower()] = rel_path
+            else:
+                rel_path = default_rel_by_lower.get(rel_path.as_posix().lower(), rel_path)
             try:
                 raw_text = src_path.read_text(encoding="utf-8", errors="replace")
             except Exception as exc:
@@ -1909,6 +1914,41 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
     )
     for item in report["estimated_effort"]:
         lines.append(f"| {item['area']} | {item['effort']} | {item['detail']} |")
+
+    ba = report.get("before_after")
+    if isinstance(ba, dict) and ba.get("before") and ba.get("after"):
+        before = ba["before"]
+        after = ba["after"]
+        lines.extend(["", "## 9. Before vs After Optimization", ""])
+        lines.extend(["| Metric | Before | After | Change |", "|---|---:|---:|---:|"])
+
+        def _fmt_delta(b_val, a_val, unit="", lower_better=True):
+            if b_val is None or a_val is None or b_val == 0:
+                return "—"
+            pct = ((a_val - b_val) / b_val) * 100.0
+            sign = "+" if pct > 0 else ""
+            return f"{sign}{pct:.1f}%"
+
+        rows = [
+            ("Build time (s)", before.get("build_seconds"), after.get("build_seconds"), "s"),
+            ("Total files", before.get("total_files"), after.get("total_files"), ""),
+            ("Total size (MB)", before.get("total_mb"), after.get("total_mb"), " MB"),
+            ("HTML median (KB)", before.get("html_median_kb"), after.get("html_median_kb"), " KB"),
+            ("HTML p95 (KB)", before.get("html_p95_kb"), after.get("html_p95_kb"), " KB"),
+            ("Sidecars (MB)", before.get("sidecars_mb"), after.get("sidecars_mb"), " MB"),
+            (
+                "Sidebar share (%)",
+                before.get("sidebar_share_pct"),
+                after.get("sidebar_share_pct"),
+                "%",
+            ),
+        ]
+        for label, bv, av, unit in rows:
+            if bv is None and av is None:
+                continue
+            b_str = f"{bv}{unit}" if bv is not None else "—"
+            a_str = f"{av}{unit}" if av is not None else "—"
+            lines.append(f"| {label} | {b_str} | {a_str} | {_fmt_delta(bv, av, unit)} |")
 
     lines.append("")
     return "\n".join(lines)

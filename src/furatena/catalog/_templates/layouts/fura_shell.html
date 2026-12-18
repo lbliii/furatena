@@ -7,7 +7,7 @@
 {# target: body #}
 {# outlet: main #}
 <!DOCTYPE html>
-<html lang="{% block lang %}en{% end %}" data-fura-native-directives>
+<html lang="{% block lang %}en{% end %}"{% if (html_dir | default('ltr')) == 'rtl' %} dir="rtl"{% end %} data-fura-native-directives>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

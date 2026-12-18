@@ -15,7 +15,12 @@ from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
-from furatena.catalog.home_landing import Landing, resolve_home, search_available
+from furatena.catalog.home_landing import (
+    Landing,
+    resolve_home,
+    search_available,
+    static_nav_externalized,
+)
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
@@ -286,11 +291,14 @@ class RenderContextService:
         llm_txt_url = f"{page_url.rstrip('/')}/index.txt"
         # Vanilla has one navigation tree. Only a split sidebar can narrow
         # the tree to the active section and keep other sections reachable.
-        nav_items = (
-            self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
-            if surface == "catalog" and self.config.presentation.layout != "vanilla"
-            else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
-        )
+        if static_nav_externalized.get() and self.config.presentation.layout != "vanilla":
+            nav_items: Any = ()
+        else:
+            nav_items = (
+                self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
+                if surface == "catalog" and self.config.presentation.layout != "vanilla"
+                else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
+            )
         pages = self.catalog.doc_nodes(lang=page_lang)
         delivery = resolve_delivery_for_node(self.config, node)
         site = self.config.site
@@ -427,11 +435,14 @@ class RenderContextService:
     ) -> dict[str, Any]:
         self.catalog.refresh_if_stale()
         page_lang = self.request_language(request)
-        nav_items = (
-            self.catalog._local_nav_tree(lang=page_lang)
-            if local_only
-            else self.catalog.nav_tree(lang=page_lang)
-        )
+        if static_nav_externalized.get() and self.config.presentation.layout != "vanilla":
+            nav_items: Any = ()
+        else:
+            nav_items = (
+                self.catalog._local_nav_tree(lang=page_lang)
+                if local_only
+                else self.catalog.nav_tree(lang=page_lang)
+            )
         page_nodes = (
             self.catalog._local_doc_nodes(lang=page_lang)
             if local_only

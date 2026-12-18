@@ -2,6 +2,27 @@
 {% from "components/doc_rails.html" import filter_rail %}
 {% from "partials/docs_nav_icons.html" import catalog_rail_mark, docs_icon %}
 
+{% if (fura_static_nav_externalized is defined) and fura_static_nav_externalized() %}
+{% let _nav_lang = active_language ?? (i18n_active_lang ?? 'en') %}
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-nav-src="/_nav/{{ _nav_lang }}/sidebar.html">
+  <nav class="chirp-theme-docs-nav fura-sidebar fura-sidebar--fallback" aria-label="Documentation navigation">
+    <ul class="chirp-theme-docs-nav__list">
+      {% for item in catalog_rail_items ?? () %}
+      {% if item.href != '/search' %}
+      <li><a class="chirp-theme-docs-nav__link{{ ' is-active' if item.active else '' }}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% end %}>{{ item.title }}</a></li>
+      {% end %}
+      {% endfor %}
+      {% for crumb in breadcrumb_items ?? () %}
+      {% if crumb.href %}
+      <li><a class="chirp-theme-docs-nav__link" href="{{ crumb.href }}">{{ crumb.label }}</a></li>
+      {% end %}
+      {% endfor %}
+      <li><a class="chirp-theme-docs-nav__link" href="/sitemap.xml">Sitemap</a></li>
+    </ul>
+  </nav>
+</aside>
+{% else %}
 <aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar">
   {% include "partials/docs_catalog_sidebar_inner.html" %}
 </aside>
+{% end %}

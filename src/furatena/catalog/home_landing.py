@@ -13,6 +13,7 @@ from furatena.catalog.models import DocNode
 # Export renders the same route as live requests. Scope the search switch
 # to that render instead of mutating the shared application configuration.
 search_available = ContextVar("home_search_available", default=True)
+static_nav_externalized = ContextVar("fura_static_nav_externalized", default=False)
 
 
 @dataclass(frozen=True, slots=True)
