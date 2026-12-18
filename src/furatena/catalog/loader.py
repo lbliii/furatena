@@ -544,9 +544,10 @@ class DocCatalog:
         if value is None or isinstance(value, bool):
             return default
         try:
-            return int(float(value))
+            coerced = int(float(value))
         except TypeError, ValueError:
             return default
+        return coerced or default
 
     def _scan_sources(self) -> list[dict[str, Any]]:
         self._source_mtimes = {}
