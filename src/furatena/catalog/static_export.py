@@ -626,7 +626,7 @@ def _collect_routes(
     if options.include_search:
         for path in ("/search", "/search/"):
             routes.add(path)
-    if docs_app.config.extras.develop:
+    if getattr(getattr(docs_app.config, "extras", None), "develop", True):
         from furatena.catalog.develop_exports import DEVELOP_EXPORTS
 
         routes.add("/develop/")
@@ -954,7 +954,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 )
                 node = pages.get(url_path)
                 card = None
-                if docs_app.config.extras.og_images:
+                if getattr(getattr(docs_app.config, "extras", None), "og_images", True):
                     card = (
                         page_card(docs_app.config, node, docs_app.render_context.card_theme)
                         if node
@@ -1335,7 +1335,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         if not visibility_report.ok:
             raise StaticExportVisibilityError(visibility_report)
 
-        if docs_app.config.extras.og_images:
+        if getattr(getattr(docs_app.config, "extras", None), "og_images", True):
             from furatena.catalog.preview_audit import verify_previews
 
             try:

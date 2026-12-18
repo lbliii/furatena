@@ -384,11 +384,11 @@ class ComposeConfig:
 
 @dataclass(frozen=True, slots=True)
 class ExtrasConfig:
-    """Opt-in site extras. Off by default so minimal starters stay lean."""
+    """Configurable site extras. Disabled in minimal starters unless opted in."""
 
-    og_images: bool = False
-    develop: bool = False
-    pdf: bool = False
+    og_images: bool = True
+    develop: bool = True
+    pdf: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -1112,7 +1112,7 @@ def _parse_extras_config(raw: object) -> ExtrasConfig:
         )
     values: dict[str, bool] = {}
     for key in allowed:
-        val = raw.get(key, False)
+        val = raw.get(key, True)
         if type(val) is not bool:
             raise ValueError(f"Set extras.{key} to true or false in docs.yaml.")
         values[key] = val

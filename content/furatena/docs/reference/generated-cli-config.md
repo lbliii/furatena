@@ -971,10 +971,10 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `delivery.mounts[].theme` | no | `DeliveryThemeConfig` | `DeliveryThemeConfig(id=None, use=None)` | `furatena.catalog.config:DeliveryMountConfig.theme` |
 | `delivery.mounts[].theme.id` | no | `str \| None` | — | `furatena.catalog.config:DeliveryThemeConfig.id` |
 | `delivery.mounts[].theme.use` | no | `str \| None` | — | `furatena.catalog.config:DeliveryThemeConfig.use` |
-| `extras` | no | `ExtrasConfig` | `ExtrasConfig(og_images=False, develop=False, pdf=False)` | `furatena.catalog.config:DocsConfig.extras` |
-| `extras.og_images` | no | `bool` | false | `furatena.catalog.config:ExtrasConfig.og_images` |
-| `extras.develop` | no | `bool` | false | `furatena.catalog.config:ExtrasConfig.develop` |
-| `extras.pdf` | no | `bool` | false | `furatena.catalog.config:ExtrasConfig.pdf` |
+| `extras` | no | `ExtrasConfig` | `ExtrasConfig(og_images=True, develop=True, pdf=True)` | `furatena.catalog.config:DocsConfig.extras` |
+| `extras.og_images` | no | `bool` | true | `furatena.catalog.config:ExtrasConfig.og_images` |
+| `extras.develop` | no | `bool` | true | `furatena.catalog.config:ExtrasConfig.develop` |
+| `extras.pdf` | no | `bool` | true | `furatena.catalog.config:ExtrasConfig.pdf` |
 | `mounts` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.mounts_path` |
 | `rewrites` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.rewrites_path` |
 | `inventories` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.inventories_path` |

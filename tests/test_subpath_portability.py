@@ -19,7 +19,7 @@ from furatena.cli.main import run_command
 
 def _starter(tmp_path: Path) -> Path:
     root = tmp_path / "manual"
-    run_command(["init", str(root), "--name", "Manual"])
+    run_command(["init", str(root), "--with-og-images", "--name", "Manual"])
     return root
 
 

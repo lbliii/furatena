@@ -321,14 +321,14 @@ def _presentation_block(*, skin: str) -> str:
 
 
 def _extras_block(*, og_images: bool, develop: bool, pdf: bool) -> str:
-    enabled = [
-        f"  {key}: true"
+    disabled = [
+        f"  {key}: false"
         for key, flag in (("og_images", og_images), ("develop", develop), ("pdf", pdf))
-        if flag
+        if not flag
     ]
-    if not enabled:
+    if not disabled:
         return ""
-    return "\nextras:\n" + "\n".join(enabled) + "\n"
+    return "\nextras:\n" + "\n".join(disabled) + "\n"
 
 
 def _docs_yaml(
