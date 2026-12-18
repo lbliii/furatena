@@ -32,6 +32,7 @@
 "error" = "layouts/docs_app.html"
 
 [slots]
+"docs_catalog_sidebar_inner_nojs" = "partials/docs_catalog_sidebar_inner.html"
 "docs_catalog_sidebar_page_parts" = "partials/docs_catalog_sidebar_page_parts.html"
 api_request = "partials/api_request.html"
 "reader_sections" = "partials/reader_sections.html"

@@ -88,6 +88,10 @@ def _playground_url() -> str:
     return public_endpoint(os.environ.get("FURA_PLAYGROUND_URL", ""))
 
 
+# Approved nav design: a (locale, section) sidebar with <= 40 links may be inline.
+NAV_NOJS_INLINE_MAX_LINKS = 40
+
+
 @dataclass(frozen=True, slots=True)
 class RenderContextService:
     """Produce render-ready dictionaries without route registration or app startup."""
@@ -328,6 +332,26 @@ class RenderContextService:
         return f"/_nav/{page_lang}/sidebar.html"
 
     @staticmethod
+    def _nav_link_count(items: Any) -> int:
+        """Number of links in a nav tree (each entry with an href, at any depth)."""
+        total = 0
+        for item in items or ():
+            if not isinstance(item, dict):
+                continue
+            if item.get("href"):
+                total += 1
+            total += RenderContextService._nav_link_count(item.get("children"))
+        return total
+
+    def _nav_nojs_inline(self, nav_items: Any) -> bool:
+        """Small section sidebars (<= 40 links) also ship inline for no-JS visitors."""
+        if not static_nav_externalized.get():
+            return False
+        if self.config.presentation.layout == "vanilla":
+            return False
+        return self._nav_link_count(nav_items) <= NAV_NOJS_INLINE_MAX_LINKS
+
+    @staticmethod
     def _section_for_url(
         sections: list[dict[str, Any]], page_lang: str, current: str
     ) -> dict[str, Any] | None:
@@ -428,6 +452,7 @@ class RenderContextService:
             "catalog_rail_items": (
                 rail_items := self.catalog.catalog_rail_items(active_url=nav_url, lang=nav_lang)
             ),
+            "nav_nojs_inline": self._nav_nojs_inline(nav_items),
             "nav_fragment_src": (
                 self._nav_fragment_src(
                     self.catalog.catalog_rail_items(active_url=node.url, lang=node.lang),

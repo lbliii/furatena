@@ -1087,3 +1087,26 @@
   }
   &:has([data-fura-steps][hidden]) figcaption { display: block; }
 }
+
+/* Static exports ship a small section sidebar inline for visitors without
+   JavaScript (QA-15). While scripting is enabled it stays hidden; the shared
+   fragment supplies the sidebar instead. */
+.fura-sidebar-nojs {
+  display: none;
+}
+
+@media (scripting: none) {
+  .fura-sidebar-nojs {
+    display: contents;
+  }
+
+  #docs-sidebar[data-fura-nav-src]:has(> .fura-sidebar-nojs) > [data-fura-nav-page] {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  #docs-sidebar[data-fura-nav-src]:has(> .fura-sidebar-nojs) > noscript > .fura-sidebar--fallback {
+    display: none;
+  }
+}

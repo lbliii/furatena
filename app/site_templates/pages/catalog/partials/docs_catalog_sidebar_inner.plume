@@ -42,9 +42,13 @@ input = true
 type = "list[Link]?"
 input = true
 
+[nav_nojs_catalog_marker]
+type = "str?"
+input = true
+
 @layout
 {# Shared sidebar body — wrapped by docs_catalog_sidebar / docs_sidebar_oob. #}
-<div class="chirp-theme-doc-catalog" data-chirp-theme-doc-nav="catalog" data-fura-docs="docs-nav">
+<div class="chirp-theme-doc-catalog" data-chirp-theme-doc-nav="{{ nav_nojs_catalog_marker ?? 'catalog' }}" data-fura-docs="docs-nav">
   <div class="chirp-theme-doc-catalog__primary">
     {% call filter_rail(label="Documentation catalog", cls="chirp-theme-doc-catalog-rail") %}
       <div class="chirp-theme-doc-catalog-rail__group">

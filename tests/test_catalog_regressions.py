@@ -742,3 +742,54 @@ def test_locale_docs_root_scopes_to_home_when_section_index_untranslated(tmp_pat
     nav = catalog.docs_section_nav(active_url="/fa/docs/", lang="fa")
     assert len(nav) == 1
     assert nav[0]["href"] == "/fa/docs/home/"
+
+
+def test_small_section_sidebar_is_inline_for_nojs_visitors(tmp_path: Path) -> None:
+    """Sections with <= 40 links ship the real sidebar inline for no-JS visitors (QA-15)."""
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+    (tmp_path / "docs.yaml").write_text(
+        """site:
+  name: TestDocs
+  url: https://example.com
+mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
+""",
+        encoding="utf-8",
+    )
+    content = tmp_path / "content"
+    files = {
+        "_index.md": "---\ntitle: Home\n---\nWelcome.\n",
+        "docs/_index.md": "---\ntitle: Documentation\n---\nDocs landing.\n",
+        "docs/adopt/_index.md": "---\ntitle: Adopt\nweight: 10\n---\nAdopt.\n",
+        "docs/adopt/start/_index.md": "---\ntitle: Start\nweight: 10\n---\nStart.\n",
+        "docs/adopt/start/quickstart.md": "---\ntitle: Quickstart\nweight: 10\n---\nQuickstart.\n",
+        "docs/big/_index.md": "---\ntitle: Big\nweight: 20\n---\nBig.\n",
+    }
+    for i in range(45):
+        files[f"docs/big/page-{i:02d}.md"] = f"---\ntitle: Page {i}\nweight: {i + 1}\n---\nBody.\n"
+    for rel, body in files.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
+    out = tmp_path / "public"
+    export_static_site(dapp, StaticExportOptions(output_dir=out))
+
+    small = (out / "docs" / "adopt" / "start" / "quickstart" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    assert 'data-fura-nav-src="/_nav/en/docs-adopt/sidebar.html"' in small
+    assert "data-fura-nav-nojs" in small
+    assert "chirp-theme-docs-nav__toggle" in small
+    assert 'data-chirp-theme-doc-nav="catalog-nojs"' in small
+
+    big = (out / "docs" / "big" / "page-00" / "index.html").read_text(encoding="utf-8")
+    assert 'data-fura-nav-src="/_nav/en/docs-big/sidebar.html"' in big
+    assert "data-fura-nav-nojs" not in big
+    assert "fura-sidebar--fallback" in big
