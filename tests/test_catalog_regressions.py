@@ -578,3 +578,58 @@ def test_hugo_synthetic_home_puts_summary_in_description_not_left_aligned_body(
     # Body after closing frontmatter fence must be empty so .landing-copy does not render left-aligned.
     _, _, body = root_md.split("---", 2)
     assert body.strip() == ""
+
+
+def test_section_index_skips_auto_child_cards_when_body_already_lists_children(
+    tmp_path: Path,
+) -> None:
+    """A section index that already links its children in authored prose must not duplicate them with child cards (NEW-3)."""
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+    (tmp_path / "docs.yaml").write_text(
+        """site:
+  name: TestDocs
+  url: https://example.com
+mounts: mounts.yaml
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "mounts.yaml").write_text(
+        """mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
+""",
+        encoding="utf-8",
+    )
+    content = tmp_path / "content"
+    for rel, body in {
+        "_index.md": "---\ntitle: Home\n---\nWelcome.\n",
+        "docs/concepts/_index.md": (
+            "---\ntitle: Concepts\n---\n\n## Topics\n\n"
+            "- [[docs/concepts/graph|Graph]]\n"
+            "- [[docs/concepts/views|Views]]\n"
+        ),
+        "docs/concepts/graph.md": "---\ntitle: Graph\n---\nGraph.\n",
+        "docs/concepts/views.md": "---\ntitle: Views\n---\nViews.\n",
+        "docs/guides/_index.md": "---\ntitle: Guides\n---\nOverview only.\n",
+        "docs/guides/start.md": "---\ntitle: Start\n---\nStart.\n",
+        "docs/guides/deploy.md": "---\ntitle: Deploy\n---\nDeploy.\n",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
+    out = tmp_path / "public"
+    export_static_site(dapp, StaticExportOptions(output_dir=out))
+
+    concepts_html = (out / "docs" / "concepts" / "index.html").read_text(encoding="utf-8")
+    assert "docs-section-children" not in concepts_html
+    assert "/docs/concepts/graph/" in concepts_html
+
+    guides_html = (out / "docs" / "guides" / "index.html").read_text(encoding="utf-8")
+    assert "docs-section-children" in guides_html
+    assert "/docs/guides/start/" in guides_html

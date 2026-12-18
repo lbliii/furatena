@@ -267,6 +267,16 @@ class RenderContextService:
         if "child-cards" in body_md or "{cards}" in body_md or ":::cards" in body_md:
             return []
         stubs = catalog_children(node, self.catalog, include="all")
+        # If the authored body already lists its child pages (e.g. a Topics
+        # list with wikilinks or markdown links), skip auto-generated cards
+        # so the page does not list every child twice.
+        linked = sum(
+            1
+            for stub in stubs
+            if (stub.slug and stub.slug in body_md) or (stub.url and stub.url in body_md)
+        )
+        if stubs and linked * 2 >= len(stubs):
+            return []
         return [
             {
                 "title": stub.title,
