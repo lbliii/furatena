@@ -38,6 +38,10 @@ def _run_migrate(args: argparse.Namespace) -> None:
     )
     from furatena.catalog.registry import load_mounts
 
+    if getattr(args, "hugo", None):
+        _run_hugo_migrate(args)
+        return
+
     if args.report:
         result = _run_migration_report(args)
         if _json_output(args):
@@ -330,6 +334,68 @@ def _run_migration_report(args: argparse.Namespace) -> CommandResult:
     )
 
 
+def _run_hugo_migrate(args: argparse.Namespace) -> None:
+    from furatena.catalog.migrate.hugo import (
+        build_hugo_dry_run_report,
+        import_hugo_site,
+        render_hugo_dry_run_markdown,
+        run_hugo_build,
+        write_hugo_dry_run_report,
+    )
+
+    source_dir = Path(args.hugo).expanduser().resolve()
+    output_dir = (
+        Path(args.output or (source_dir.parent / f"{source_dir.name}-furatena"))
+        .expanduser()
+        .resolve()
+    )
+    locales_arg = getattr(args, "locales", None)
+    locales = (
+        tuple(item.strip() for item in locales_arg.split(",") if item.strip())
+        if locales_arg
+        else None
+    )
+    result = import_hugo_site(
+        source_dir,
+        output_dir,
+        locales=locales,
+        section=getattr(args, "section", None),
+        fallback_to_default=not bool(getattr(args, "no_fallback", False)),
+        include_drafts=bool(getattr(args, "include_drafts", False)),
+        dry_run=bool(args.dry_run),
+    )
+    build_metrics = None
+    build_output_dir = None
+    if bool(getattr(args, "build", False)) and not args.dry_run:
+        build_output_dir = Path(args.build_output or (output_dir / "public")).expanduser().resolve()
+        build_metrics = run_hugo_build(output_dir, build_output_dir)
+    report = build_hugo_dry_run_report(
+        result,
+        build_metrics=build_metrics,
+        build_output_dir=build_output_dir,
+    )
+    report_dir = Path(args.report_dir or output_dir).expanduser().resolve()
+    md_path, json_path = write_hugo_dry_run_report(report, report_dir)
+    if _json_output(args):
+        _finish_result(
+            CommandResult(
+                command=command_name(args),
+                ok=True,
+                exit_code=ExitCode.SUCCESS,
+                summary=f"imported Hugo site {result.site.title} ({len(result.selected_locales)} locale(s))",
+                data={
+                    "report": report,
+                    "report_md": str(md_path),
+                    "report_json": str(json_path),
+                },
+            ),
+            json_output=True,
+        )
+        return
+    print(render_hugo_dry_run_markdown(report))
+    print(f"Reports written to: {md_path} and {json_path}")
+
+
 def configure(sub: Any) -> None:
     migrate = sub.add_parser("migrate", help="Lower MDX JSX to Patitas directives")
     migrate.add_argument("paths", nargs="*", help="Optional .mdx files")
@@ -340,9 +406,32 @@ def configure(sub: Any) -> None:
         help="Report migration readiness risks without writing files",
     )
     mode.add_argument(
+        "--hugo",
+        metavar="DIR",
+        help="Import a Hugo documentation site and emit a migration dry-run report",
+    )
+    mode.add_argument(
         "--apply-safe",
         action="store_true",
         help="Create reversible canonical siblings only for conflict-free MDX conversions",
+    )
+    migrate.add_argument("--output", help="Target directory for imported Furatena project (--hugo)")
+    migrate.add_argument("--locales", help="Comma-separated locale codes to import (--hugo)")
+    migrate.add_argument(
+        "--section", help="Optional content subdirectory to import, e.g. docs (--hugo)"
+    )
+    migrate.add_argument(
+        "--build", action="store_true", help="Run Furatena static export after Hugo import"
+    )
+    migrate.add_argument(
+        "--build-output", help="Output directory for static export (--hugo --build)"
+    )
+    migrate.add_argument("--report-dir", help="Directory for dry-run-report.{md,json} (--hugo)")
+    migrate.add_argument(
+        "--no-fallback", action="store_true", help="Disable default-language fallback (--hugo)"
+    )
+    migrate.add_argument(
+        "--include-drafts", action="store_true", help="Include Hugo draft pages (--hugo)"
     )
     migrate.add_argument("--dry-run", action="store_true")
     migrate.add_argument("--keep-mdx", action="store_true")
