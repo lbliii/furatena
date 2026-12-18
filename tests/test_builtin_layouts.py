@@ -428,7 +428,21 @@ def test_reader_is_independent_of_installed_skins(
                 assert "data-reader-bar" in (await client.get("/search")).text
             urls = re.findall(r'<script src="(/docs-theme/local/js/[^"]+)"', page.text)
             if layout == "docs":
-                assert len(set(urls)) >= 6
+                loaded = {url.partition("?")[0] for url in urls}
+                assert {
+                    prefix + name
+                    for name in (
+                        "fura-utils.js",
+                        "fura-toc.js",
+                        "fura-nav.js",
+                        "docs-enhance.js",
+                        "fura-theme.js",
+                    )
+                } <= loaded
+                assert not loaded & {
+                    prefix + name
+                    for name in ("fura-mermaid.js", "reference-cli.js", "reference-python.js")
+                }
             else:
                 assert not urls
             return {url: await client.get(url) for url in urls}
@@ -438,9 +452,9 @@ def test_reader_is_independent_of_installed_skins(
         assert response.status == 200, url
     out = tmp_path / "script-export"
     export_static_site(docs, StaticExportOptions(output_dir=out, base_path="/handbook"))
-    assert {path.name for path in (out / prefix.strip("/")).glob("*.js")} == {
-        path.name for path in files.values()
-    }
+    exported = {path.name for path in (out / prefix.strip("/")).glob("*.js")}
+    optional = {"fura-mermaid.js", "reference-cli.js", "reference-python.js"}
+    assert exported == {path.name for path in files.values()} - optional
     for url, response in scripts.items():
         assert "?v=" in url
         assert (out / url.partition("?")[0].lstrip("/")).read_text() == response.text

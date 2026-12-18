@@ -8,6 +8,7 @@ from pathlib import Path
 
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.docs_app import DocsApp
+from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
 from furatena.catalog.page_assets import (
     OPTIONAL_ASSET_URLS,
     OPTIONAL_VENDOR_URLS,
@@ -19,6 +20,7 @@ from furatena.catalog.page_assets import (
     detect_node_features,
     record_for_features,
 )
+from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.static_export import StaticExportOptions, _ExportClient, export_static_site
 from furatena.cli.main import main as cli_main
 
@@ -148,4 +150,47 @@ def test_declarative_optional_asset_spec_extensibility() -> None:
             "/docs-assets/components/charts.css",
             "/docs-vendor/chart.min.js",
         }
+    )
+
+
+def test_frozen_preview_and_export_load_mermaid_like_live(tmp_path: Path) -> None:
+    site = _make_site(tmp_path, with_mermaid=True)
+    frozen = site / "frozen"
+    freeze_catalog(
+        FreezeCatalogOptions(
+            docs_config=site / "docs.yaml",
+            app_root=site,
+            repo_root=site,
+            output_dir=frozen,
+            autodoc=False,
+        )
+    )
+    docs = DocsApp.from_paths(
+        site / "docs.yaml",
+        repo_root=site,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    node = docs.catalog.get("/docs/diagram/")
+    assert node is not None
+    assert not node.body_html  # frozen bodies load lazily, so detection must resolve them
+
+    async def _fetch() -> tuple[dict, str, str]:
+        client = _ExportClient(docs.create_app())
+        m_resp = await client.get(PAGE_ASSET_MANIFEST_URL)
+        d_resp = await client.get("/docs/diagram/")
+        p_resp = await client.get("/docs/get-started/")
+        return json.loads(m_resp.text), d_resp.text, p_resp.text
+
+    manifest, diagram, plain = asyncio.run(_fetch())
+    assert manifest["pages"]["/docs/diagram/"]["features"] == ["mermaid"]
+    assert "fura-mermaid.js?v=" in diagram
+    assert "fura-mermaid.js" not in plain
+
+    out = tmp_path / "frozen-public"
+    export_static_site(docs, StaticExportOptions(output_dir=out, frozen_dir=frozen))
+    exported = (out / "docs" / "diagram" / "index.html").read_text(encoding="utf-8")
+    assert "fura-mermaid.js?v=" in exported
+    assert "fura-mermaid.js" not in (out / "docs" / "get-started" / "index.html").read_text(
+        encoding="utf-8"
     )

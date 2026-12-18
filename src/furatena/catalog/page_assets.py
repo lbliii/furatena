@@ -159,15 +159,44 @@ class PageAssetManifest:
         )
 
 
+def frozen_body_html(catalog: Any, node: Any) -> str:
+    """Return the lazily loaded body of a frozen local *node*, or "" for any other node.
+
+    Frozen catalog nodes carry no inline body or content IR. Remote shard bodies are
+    deliberately not resolved here: loading them can fetch presentation artifacts and
+    would tie page rendering to the remote generation that happens to be active.
+    """
+    inline = str(getattr(node, "body_html", "") or getattr(node, "html", "") or "")
+    if inline or not getattr(node, "html_path", None):
+        return inline
+    shards = getattr(catalog, "_shards", None)
+    shard = shards.get(getattr(node, "mount", "")) if isinstance(shards, Mapping) else catalog
+    if shard is None or getattr(shard, "_frozen_pages_dir", None) is None:
+        return ""
+    if getattr(shard, "_remote_presentation_cache", None) is not None:
+        return ""
+    return str(shard.resolve_body_html(node) or "")
+
+
 def detect_node_features(
     node: Any,
     context: Mapping[str, Any] | None = None,
     *,
+    body_html: str | None = None,
     specs: tuple[OptionalAssetSpec, ...] = OPTIONAL_ASSETS,
 ) -> tuple[str, ...]:
-    """Return the declared optional features required by *node* and its render *context*."""
+    """Return the declared optional features required by *node* and its render *context*.
+
+    Frozen catalog nodes carry no inline body or content IR, so callers pass the
+    resolved ``body_html`` to keep live, frozen, and exported pages in agreement.
+    """
     ctx = context or {}
-    return tuple(spec.feature for spec in specs if spec.detect_node(node, ctx))
+    body = body_html or ""
+    return tuple(
+        spec.feature
+        for spec in specs
+        if spec.detect_node(node, ctx) or (body and spec.detect_html(body))
+    )
 
 
 def detect_html_features(

@@ -25,6 +25,7 @@ from furatena.catalog.i18n import (
 )
 from furatena.catalog.page_assets import (
     detect_node_features,
+    frozen_body_html,
     page_optional_assets_markup,
     record_for_features,
 )
@@ -406,7 +407,9 @@ class RenderContextService:
                 node, pages, body=context.get("catalog_body")
             )
             context["playground_url"] = self.playground_url
-        features = detect_node_features(node, context)
+        features = detect_node_features(
+            node, context, body_html=frozen_body_html(self.catalog, node)
+        )
         context["page_features"] = features
         page_assets = record_for_features(node.url, features)
         context["page_assets"] = page_assets

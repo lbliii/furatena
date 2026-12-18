@@ -119,6 +119,7 @@ from furatena.catalog.page_assets import (
     PageAssetManifest,
     build_page_asset_manifest,
     detect_node_features,
+    frozen_body_html,
     page_optional_assets_markup,
     record_for_features,
 )
@@ -518,7 +519,9 @@ class DocsApp:
                 layout = self.views.reference_layout(node, self.catalog)
                 if layout:
                     ctx["reference_layout"] = layout
-            features = detect_node_features(node, ctx)
+            features = detect_node_features(
+                node, ctx, body_html=frozen_body_html(self.catalog, node)
+            )
             records.append(record_for_features(node.url, features))
         return build_page_asset_manifest(records, asset_release=self.asset_release)
 
