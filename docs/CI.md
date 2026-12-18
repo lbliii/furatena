@@ -17,7 +17,7 @@ for scheduling, not as enforced performance thresholds.
 | Release | `make ci-release` | Clean wheel/sdist build, archive audit, and isolated install smoke | None beyond `make install` | ~3 minutes |
 
 Short aliases are available for `make fast`, `make contract`, `make coverage`, `make browser`,
-`make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make release`. The existing `make build` command remains a
+`make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make ci-release`. The existing `make build` command remains a
 direct product build. Use `make ci-export` for the complete export CI lane.
 
 The Furatena Pages build in `make ci-export` sets `FURA_PLAYGROUND_URL` only
@@ -359,8 +359,7 @@ existing `repository_dispatch` and `workflow_dispatch` events. The privileged
 jobs run trusted default-branch code. [Reporter policy and verification](GITHUB_PREVIEW_REPORTING.md#when-the-reporter-fails-before-any-job-starts)
 
 **Rollback:** Revert the workflow commits on `.github/workflows/pages.yml`,
-`.github/workflows/private-image.yml`, `.github/workflows/pr-image-proof.yml`,
-`.github/workflows/pdf-proof.yml`, and `.github/workflows/preview-report.yml`
+`.github/workflows/private-image.yml`, and `.github/workflows/preview-report.yml`
 together with their path manifest, event planner, and matched tests. No product runtime or schema migrations are involved.
 
 ## CI fan-out and measured runner occupancy
@@ -631,6 +630,12 @@ version. Firefox CI checks both snapshots. To replay a run, download its
 `reader-baselines` artifact and set `FURA_READER_MANIFEST` to the extracted
 JSON file. This skips discovery. To replay the original historical comparisons
 use `FURA_READER_MANIFEST=config/reader-baselines-legacy.json` with either snapshot.
+A previous snapshot is skipped only when one of that library's site
+presentation packs declares a valid `runtime` bound that excludes the Furatena
+version under test, because that older site cannot build with the new runtime.
+Each skip is a pytest skip with its reason, a job log notice, a line in the job
+summary and a `skipped.txt` file in the uploaded reader reports. Current
+snapshots are never skipped, and malformed or unknown bounds never cause a skip.
 Both builds must run the Milo console and Pounce response trace on their homepages
 and keep Plume Motion assets out of the reader.
 

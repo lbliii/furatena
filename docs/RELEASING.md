@@ -1,9 +1,12 @@
 # Release and incident runbook
 
 Furatena's **primary distribution** is the open-source Python package on PyPI
-(`furatena`), published with Trusted Publishing when a GitHub Release is
-created. Operator steps for that path are in [PYPI.md](PYPI.md). The product
-decision is recorded in
+(`furatena`), published through one automated release train:
+`make release VERSION=x.y.z` opens the release PR from `changelog.d/`
+fragments, and after merge `make release-publish` creates the immutable
+`vx.y.z` tag and GitHub Release to trigger Trusted Publishing and automated
+Python 3.14t PyPI install verification. Operator steps are in
+[PYPI.md](PYPI.md); the product decision is recorded in
 [OSS_DISTRIBUTION_DECISION.md](OSS_DISTRIBUTION_DECISION.md).
 
 Before upload, the package build tests the release wheel against each active
