@@ -447,3 +447,56 @@ def test_non_default_locale_docs_root_does_not_create_bogus_locale_section(
     assert len(nav) == 1
     assert nav[0]["title"] == "概念"
     assert [c["title"] for c in nav[0].get("children", ())] == ["Pod"]
+
+
+def test_docs_landing_and_releases_use_scoped_nav_fragments(tmp_path: Path) -> None:
+    """/docs/ and /releases/ must load scoped section fragments, not the whole catalog (QA-03)."""
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+    (tmp_path / "docs.yaml").write_text(
+        """site:
+  name: TestDocs
+  url: https://example.com
+mounts: mounts.yaml
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "mounts.yaml").write_text(
+        """mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
+""",
+        encoding="utf-8",
+    )
+    content = tmp_path / "content"
+    for rel, body in {
+        "_index.md": "---\ntitle: Home\n---\nWelcome.\n",
+        "docs/_index.md": "---\ntitle: Documentation\n---\nDocs landing.\n",
+        "docs/adopt/_index.md": "---\ntitle: Adopt\nweight: 10\n---\nAdopt.\n",
+        "docs/adopt/quickstart.md": "---\ntitle: Quickstart\nweight: 10\n---\nQuickstart.\n",
+        "docs/author/_index.md": "---\ntitle: Author\nweight: 20\n---\nAuthor.\n",
+        "docs/author/directives.md": "---\ntitle: Directives\nweight: 10\n---\nDirectives.\n",
+        "releases/_index.md": "---\ntitle: Releases\ntype: doc\n---\nRelease notes.\n",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
+    out = tmp_path / "public"
+    export_static_site(dapp, StaticExportOptions(output_dir=out))
+
+    docs_html = (out / "docs" / "index.html").read_text(encoding="utf-8")
+    assert 'data-fura-nav-src="/_nav/en/docs-adopt/sidebar.html"' in docs_html
+    adopt_frag = (out / "_nav" / "en" / "docs-adopt" / "sidebar.html").read_text(encoding="utf-8")
+    assert "/docs/adopt/quickstart/" in adopt_frag
+    assert "/docs/author/directives/" not in adopt_frag
+
+    releases_html = (out / "releases" / "index.html").read_text(encoding="utf-8")
+    assert 'data-fura-nav-src="/_nav/en/releases/sidebar.html"' in releases_html
+    releases_frag = (out / "_nav" / "en" / "releases" / "sidebar.html").read_text(encoding="utf-8")
+    assert "/releases/" in releases_frag
+    assert "/docs/author/directives/" not in releases_frag

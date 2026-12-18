@@ -717,6 +717,7 @@ def _nav_fragment_routes(docs_app: DocsApp) -> tuple[str, ...]:
             seen.add(root_route)
             routes.append(root_route)
         rail = list(docs_app.catalog.catalog_rail_items(active_url="", lang=code))
+        rail.extend(docs_app.catalog.nav_tree(active_url="", lang=code))
         for mount in docs_app.catalog.mounts:
             shard = docs_app.catalog._active_shard(mount.id)
             if shard is not None:
@@ -727,6 +728,7 @@ def _nav_fragment_routes(docs_app: DocsApp) -> tuple[str, ...]:
                         home_mark=docs_app.catalog.site_mark,
                     )
                 )
+                rail.extend(shard.nav_tree(active_url="", lang=code))
         for item in rail:
             href = item.get("href")
             if not isinstance(href, str) or href in ("/", "/search"):

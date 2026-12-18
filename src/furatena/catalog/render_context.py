@@ -278,7 +278,11 @@ class RenderContextService:
         ]
 
     def _nav_fragment_src(
-        self, rail_items: list[dict[str, Any]], page_lang: str, current_url: str = ""
+        self,
+        rail_items: list[dict[str, Any]],
+        page_lang: str,
+        current_url: str = "",
+        nav_items: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
     ) -> str:
         sections = [
             item
@@ -292,6 +296,13 @@ class RenderContextService:
             active = self._section_for_url(sections, page_lang, current_url)
         if active is not None:
             return f"/_nav/{page_lang}/{nav_section_key(active['href'])}/sidebar.html"
+        # Pages whose docs_section_nav scoped to a single section (e.g. /docs/
+        # defaulting to the first section, or /releases/ which is not in the rail)
+        # must load that section's scoped fragment instead of the unscoped root.
+        if len(nav_items) == 1:
+            scoped_href = nav_items[0].get("href")
+            if isinstance(scoped_href, str) and scoped_href not in ("/", "/search"):
+                return f"/_nav/{page_lang}/{nav_section_key(scoped_href)}/sidebar.html"
         return f"/_nav/{page_lang}/sidebar.html"
 
     @staticmethod
@@ -400,9 +411,10 @@ class RenderContextService:
                     self.catalog.catalog_rail_items(active_url=node.url, lang=node.lang),
                     node.lang,
                     node.url,
+                    nav_items=nav_items,
                 )
                 if content_fallback
-                else self._nav_fragment_src(rail_items, page_lang, active_url)
+                else self._nav_fragment_src(rail_items, page_lang, active_url, nav_items=nav_items)
             ),
             "child_page_count": child_count,
             "section_children": self._section_children(node, view_name, child_count),

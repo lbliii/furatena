@@ -700,6 +700,7 @@ class DocsApp:
             active_url = ""
             if section:
                 candidates = list(self.catalog.catalog_rail_items(active_url="", lang=active_lang))
+                candidates.extend(self.catalog.nav_tree(active_url="", lang=active_lang))
                 for mount in self.catalog.mounts:
                     shard = self.catalog._active_shard(mount.id)
                     if shard is not None:
@@ -710,6 +711,7 @@ class DocsApp:
                                 home_mark=self.catalog.site_mark,
                             )
                         )
+                        candidates.extend(shard.nav_tree(active_url="", lang=active_lang))
                 matched = next(
                     (
                         item
