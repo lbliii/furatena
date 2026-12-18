@@ -384,6 +384,15 @@ def load_mounts(config_path: Path, *, repo_root: Path) -> tuple[MountConfig, ...
     return tuple(mounts)
 
 
+
+def nav_section_key(href: str) -> str:
+    """Stable URL segment for a section's shared sidebar fragment."""
+    cleaned = href.strip("/")
+    if not cleaned:
+        return "root"
+    return cleaned.replace("/", "-")
+
+
 class CatalogRegistry:
     """Federated documentation graph composed of per-mount catalog shards."""
 
@@ -2374,7 +2383,7 @@ class CatalogRegistry:
             shard = shards.get(mount.id)
             if shard is None:
                 continue
-            section_items = shard.nav_tree(active_url=active_url)
+            section_items = shard.nav_tree(active_url=active_url, lang=lang)
             if len(self.mounts) == 1:
                 return section_items
             if not section_items:

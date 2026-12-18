@@ -50,5 +50,5 @@ title = "Search Modal"
 </dialog>
 
 <noscript>
-  <a class="search-modal__noscript-link" href="/search">Browse all pages</a>
+  <a class="skip-link sr-only search-modal__noscript-link" href="/search">Browse all pages</a>
 </noscript>

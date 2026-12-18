@@ -35,13 +35,13 @@
   }
 
   function panelFor(toggle) {
-    var id = toggle.getAttribute('aria-controls');
-    var panel = id ? document.getElementById(id) : null;
-    if (panel) return panel;
     var section = toggle.closest(SECTION_SELECTOR);
-    return section
+    var direct = section
       ? section.querySelector(':scope > .chirp-theme-docs-nav__section-links')
       : null;
+    if (direct) return direct;
+    var id = toggle.getAttribute('aria-controls');
+    return id ? document.getElementById(id) : null;
   }
 
   function setExpanded(toggle, expanded) {
@@ -138,7 +138,12 @@
         target.replaceWith(node);
       } else if (entry[0] === '.docs-section-card') {
         var guide = aside.querySelector('.docs-field-guide');
-        if (guide) guide.appendChild(node);
+        var fallbackCard = guide ? guide.querySelector(':scope > div') : null;
+        if (fallbackCard) {
+          fallbackCard.replaceWith(node);
+        } else if (guide) {
+          guide.appendChild(node);
+        }
       }
     });
     aside.dataset.furaNavLoaded = src;
@@ -170,8 +175,9 @@
       var children = section.querySelector(':scope > .chirp-theme-docs-nav__section-links');
       if (!children) return;
       var grouped = true;
-      children.querySelectorAll(':scope > a[href]').forEach(function (child) {
+      children.querySelectorAll(':scope > a[href], :scope > .chirp-theme-docs-nav__section > .chirp-theme-docs-nav__section-header > a[href]').forEach(function (child) {
         if (normalizePath(child.getAttribute('href')) === sectionHref) grouped = false;
+        if ((child.textContent || '').trim().toLowerCase() === 'overview') grouped = false;
       });
       if (!grouped) return;
       var label = title.querySelector('.chirp-theme-docs-nav__label');

@@ -700,14 +700,32 @@ def _is_public_i18n_fallback(url: str, i18n: Any, public_urls: set[str]) -> bool
 
 
 def _nav_fragment_routes(docs_app: DocsApp) -> tuple[str, ...]:
-    """Shared cacheable sidebar HTML fragments, one per configured locale."""
+    """Shared cacheable sidebar HTML fragments, per locale and per section."""
+    from furatena.catalog.registry import nav_section_key
+
     i18n = docs_app.config.i18n
     langs = [i18n.default_language]
     if i18n.enabled:
         for lang in i18n.languages:
             if lang.code not in langs:
                 langs.append(lang.code)
-    return tuple(f"/_nav/{code}/sidebar.html" for code in langs)
+    routes: list[str] = []
+    seen: set[str] = set()
+    for code in langs:
+        root_route = f"/_nav/{code}/sidebar.html"
+        if root_route not in seen:
+            seen.add(root_route)
+            routes.append(root_route)
+        rail = docs_app.catalog.catalog_rail_items(active_url="", lang=code)
+        for item in rail:
+            href = item.get("href")
+            if not isinstance(href, str) or href in ("/", "/search"):
+                continue
+            route = f"/_nav/{code}/{nav_section_key(href)}/sidebar.html"
+            if route not in seen:
+                seen.add(route)
+                routes.append(route)
+    return tuple(routes)
 
 
 def _i18n_sidecar_routes(docs_app: DocsApp) -> tuple[str, ...]:

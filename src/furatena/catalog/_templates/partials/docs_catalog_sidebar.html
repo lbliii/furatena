@@ -4,7 +4,7 @@
 
 {% if (fura_static_nav_externalized is defined) and fura_static_nav_externalized() %}
 {% let _nav_lang = active_language ?? (i18n_active_lang ?? 'en') %}
-<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-nav-src="/_nav/{{ _nav_lang }}/sidebar.html">
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-nav-src="{{ nav_fragment_src ?? ('/_nav/' ~ _nav_lang ~ '/sidebar.html') }}">
   {# Page-specific sidebar pieces (section card, locale and version switchers) stay
      inline; fura-nav.js restores them after loading the shared fragment. The
      section tree itself comes from the fragment. Noscript visitors get the list. #}
@@ -13,19 +13,19 @@
   </div>
   <noscript>
   <nav class="chirp-theme-docs-nav fura-sidebar fura-sidebar--fallback" aria-label="Documentation navigation">
-    <ul class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
+    <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
       {% for item in catalog_rail_items ?? () %}
       {% if item.href != '/search' %}
-      <li><a class="chirp-theme-docs-nav__link{{ ' is-active' if item.active else '' }}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% end %}>{{ item.title }}</a></li>
+      <a class="fura-sidebar__link chirp-theme-docs-nav__link{{ ' fura-sidebar__link--active is-active' if item.active else '' }}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% end %}>{{ item.title }}</a>
       {% end %}
       {% endfor %}
       {% for crumb in breadcrumb_items ?? () %}
       {% if crumb.href %}
-      <li><a class="chirp-theme-docs-nav__link" href="{{ crumb.href }}">{{ crumb.label }}</a></li>
+      <a class="fura-sidebar__link chirp-theme-docs-nav__link" href="{{ crumb.href }}">{{ crumb.label }}</a>
       {% end %}
       {% endfor %}
-      <li><a class="chirp-theme-docs-nav__link" href="/sitemap.xml">Sitemap</a></li>
-    </ul>
+      <a class="fura-sidebar__link chirp-theme-docs-nav__link" href="/sitemap.xml">Sitemap</a>
+    </div>
   </nav>
   </noscript>
 </aside>

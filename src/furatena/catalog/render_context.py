@@ -17,6 +17,7 @@ from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
+from furatena.catalog.registry import nav_section_key
 from furatena.catalog.home_landing import (
     Landing,
     resolve_home,
@@ -256,6 +257,22 @@ class RenderContextService:
             )
         return parts
 
+    @staticmethod
+    def _nav_fragment_src(rail_items: list[dict[str, Any]], page_lang: str) -> str:
+        active = next(
+            (
+                item
+                for item in rail_items
+                if item.get("active")
+                and isinstance(item.get("href"), str)
+                and item["href"] not in ("/", "/search")
+            ),
+            None,
+        )
+        if active is not None:
+            return f"/_nav/{page_lang}/{nav_section_key(active['href'])}/sidebar.html"
+        return f"/_nav/{page_lang}/sidebar.html"
+
     def page_context(
         self,
         node: Any,
@@ -320,9 +337,12 @@ class RenderContextService:
             "playground_parts": [],
             "chirp_docs_surface": surface,
             "nav_items": nav_items,
-            "catalog_rail_items": self.catalog.catalog_rail_items(
-                active_url=active_url, lang=page_lang
+            "catalog_rail_items": (
+                rail_items := self.catalog.catalog_rail_items(
+                    active_url=active_url, lang=page_lang
+                )
             ),
+            "nav_fragment_src": self._nav_fragment_src(rail_items, page_lang),
             "child_page_count": child_count,
             "llm_txt_url": llm_txt_url,
             "breadcrumb_items": self.catalog.trail(node),

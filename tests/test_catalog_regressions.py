@@ -24,6 +24,7 @@ def test_coerce_weight_treats_zero_as_default() -> None:
 
 def test_prev_next_order_with_zero_weight_matches_default(tmp_path: Path) -> None:
     """A section index with weight: 00 sorts at default 100, not ahead of weight 10."""
+    (tmp_path / "mounts.yaml").write_text("mounts:\n  - id: main\n    title: Docs\n    content_dir: content\n    url_prefix: /\n", encoding="utf-8")
     content = tmp_path / "content"
     (content / "docs" / "about").mkdir(parents=True)
     (content / "docs" / "architecture").mkdir(parents=True)
@@ -82,3 +83,82 @@ def test_backlinks_filtered_to_same_locale(tmp_path: Path) -> None:
     hrefs = [b["href"] for b in backlinks]
     assert "/docs/en-source/" in hrefs
     assert "/ja/docs/ja-source/" not in hrefs
+
+
+def test_sidebar_fragments_are_per_locale_per_section_unique_ids(tmp_path: Path) -> None:
+    """Per-section sidebar fragments localize per locale, scope to active section, and have unique IDs."""
+    import asyncio
+    import re
+    from collections import Counter
+
+    from chirp.testing import TestClient
+    from furatena.catalog.docs_app import DocsApp
+
+    (tmp_path / "docs.yaml").write_text(
+        """site:
+  name: TestDocs
+  url: https://example.com
+mounts: mounts.yaml
+i18n:
+  default_language: en
+  strategy: subdir
+  languages:
+    - code: en
+      name: English
+    - code: zh-cn
+      name: 中文
+""",
+        encoding="utf-8",
+    )
+    content = tmp_path / "content"
+    for rel, body in {
+        "_index.md": "---\ntitle: Home\n---\nWelcome.\n",
+        "docs/concepts/_index.md": "---\ntitle: Concepts\nweight: 10\n---\nConcepts.\n",
+        "docs/concepts/overview/_index.md": "---\ntitle: Overview\nweight: 10\n---\nOverview.\n",
+        "docs/concepts/overview/what.md": "---\ntitle: What is it\nweight: 10\n---\nDetails.\n",
+        "docs/tasks/_index.md": "---\ntitle: Tasks\nweight: 20\n---\nTasks.\n",
+        "docs/tasks/install.md": "---\ntitle: Install\nweight: 10\n---\nInstall.\n",
+        "_locale/zh-cn/docs/concepts/_index.md": "---\ntitle: 概念\nweight: 10\n---\n概念。\n",
+        "_locale/zh-cn/docs/concepts/overview/_index.md": "---\ntitle: 概述\nweight: 10\n---\n概述。\n",
+        "_locale/zh-cn/docs/concepts/overview/what.md": "---\ntitle: 这是什么\nweight: 10\n---\n详情。\n",
+        "_locale/zh-cn/docs/tasks/_index.md": "---\ntitle: 任务\nweight: 20\n---\n任务。\n",
+        "_locale/zh-cn/docs/tasks/install.md": "---\ntitle: 安装\nweight: 10\n---\n安装。\n",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    (tmp_path / "mounts.yaml").write_text("mounts:\n  - id: docs\n    label: Docs\n    content_root: content\n    default: true\n", encoding="utf-8")
+    dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
+    app = dapp.create_app()
+
+    async def check() -> None:
+        async with TestClient(app) as client:
+            en_frag = await client.get("/_nav/en/docs-concepts/sidebar.html")
+            zh_frag = await client.get("/_nav/zh-cn/zh-cn-docs-concepts/sidebar.html")
+            assert en_frag.status == 200
+            assert zh_frag.status == 200
+            assert en_frag.text != zh_frag.text
+
+            # QA-04: Chinese fragment has Chinese titles, not English.
+            assert "概念" in zh_frag.text
+            assert "概述" in zh_frag.text
+
+            # QA-08: Non-English section card does not hardcode English "Documentation".
+            assert "· Documentation" not in zh_frag.text
+
+            # QA-01: Exactly one section card in the fragment (not stacked).
+            assert en_frag.text.count("docs-section-card") <= 1
+
+            # QA-02: No duplicate DOM ids inside the fragment.
+            ids = re.findall(r'\bid="([^"]+)"', en_frag.text)
+            dups = {k: v for k, v in Counter(ids).items() if v > 1}
+            assert not dups, f"Duplicate DOM IDs in sidebar fragment: {dups}"
+
+            # QA-03: Active section only (Tasks leaf page is not dumped into Concepts fragment).
+            assert "/docs/tasks/install/" not in en_frag.text
+
+            # QA-09: Concepts has a child titled "Overview", so Concepts is not renamed to Overview.
+            assert ">Concepts<" in en_frag.text
+
+    asyncio.run(check())

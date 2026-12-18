@@ -133,7 +133,7 @@ from furatena.catalog.preview_security import (
     PreviewGrantSecurityMiddleware,
     PreviewSecurityMiddleware,
 )
-from furatena.catalog.registry import CatalogRegistry
+from furatena.catalog.registry import CatalogRegistry, nav_section_key
 from furatena.catalog.render_context import RenderContextService
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
 from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -687,8 +687,9 @@ class DocsApp:
         # starts listening (see run_docs_dev_server) so startup preflight does not
         # block binding on a full catalog content check.
 
-        @app.route("/_nav/{lang}/sidebar.html", referenced=True)
-        def static_nav_sidebar_fragment(lang: str, request: Request) -> Template:
+        def _render_nav_fragment(
+            lang: str, request: Request, *, section: str | None = None
+        ) -> Template:
             self._ensure_catalog()
             active_lang = lang or self.config.i18n.default_language
             if self.config.i18n.enabled:
@@ -696,12 +697,27 @@ class DocsApp:
             self.catalog.refresh_if_stale()
             _ = self.catalog.snapshot()
             shell = self.render_context.shell_context(request=request, local_only=True)
+            active_url = ""
+            if section:
+                base_rail = self.catalog.catalog_rail_items(active_url="", lang=active_lang)
+                matched = next(
+                    (
+                        item
+                        for item in base_rail
+                        if isinstance(item.get("href"), str)
+                        and item["href"] not in ("/", "/search")
+                        and nav_section_key(item["href"]) == section
+                    ),
+                    None,
+                )
+                if matched is not None:
+                    active_url = matched["href"]
             nav_items = (
-                self.catalog.docs_section_nav(active_url="", lang=active_lang)
+                self.catalog.docs_section_nav(active_url=active_url, lang=active_lang)
                 if self.theme.presentation.layout.id != "vanilla"
-                else self.catalog.nav_tree(active_url="", lang=active_lang)
+                else self.catalog.nav_tree(active_url=active_url, lang=active_lang)
             )
-            rail_items = self.catalog.catalog_rail_items(active_url="", lang=active_lang)
+            rail_items = self.catalog.catalog_rail_items(active_url=active_url, lang=active_lang)
             ctx = {
                 **shell,
                 **self._locale_template_context(request=request),
@@ -712,6 +728,16 @@ class DocsApp:
                 "search_enabled": search_available.get(),
             }
             return Template("partials/docs_catalog_sidebar_fragment.html", **ctx)
+
+        @app.route("/_nav/{lang}/sidebar.html", referenced=True)
+        def static_nav_sidebar_fragment(lang: str, request: Request) -> Template:
+            return _render_nav_fragment(lang, request)
+
+        @app.route("/_nav/{lang}/{section}/sidebar.html", referenced=True)
+        def static_nav_section_sidebar_fragment(
+            lang: str, section: str, request: Request
+        ) -> Template:
+            return _render_nav_fragment(lang, request, section=section)
 
         self._register_routes(app)
         # Chirp 0.11 releases its condition lock while the freeze owner runs

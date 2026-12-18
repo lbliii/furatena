@@ -2,6 +2,14 @@
 title = "Docs Catalog Sidebar Page Parts"
 
 @data
+[active_language]
+type = "str?"
+input = true
+
+[i18n_active_lang]
+type = "str?"
+input = true
+
 [search_enabled]
 type = "bool?"
 input = true
@@ -58,7 +66,7 @@ input = true
         {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
         <strong>{{ site_name }}</strong>
         {% else %}
-        <span>{{ site_name }}{% if current %} · Documentation{% end %}</span>
+        {% let _card_lang = active_language ?? (i18n_active_lang ?? 'en') %}<span>{{ site_name }}{% if current and _card_lang == 'en' %} · Documentation{% end %}</span>
         <strong>{{ current?.title ?? 'Documentation' }}</strong>
         {% end %}
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4-4 4 4m-8 4 4 4 4-4"/></svg>
