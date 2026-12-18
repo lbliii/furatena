@@ -24,7 +24,7 @@ from scripts.reader_baselines import (
     resolve_site,
     wheel_digest,
 )
-from scripts.rollout_candidate import migration_changes
+from scripts.rollout_candidate import SITE, migration_changes
 
 FLAGS = "https://raw.githubusercontent.com/lbliii/lbliii/main/auto-upgrade/enabled.json"
 SOURCE = "site/publisher.in"
@@ -154,6 +154,14 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
     base = api(settings, f"{repo}/commits/main")
     sha = base["sha"]
     raw = f"https://raw.githubusercontent.com/lbliii/{name}/{sha}"
+    tree = api(settings, f"{repo}/git/trees/{sha}?recursive=1")
+    packs = sorted(
+        entry["path"][len(SITE) + 1 :]
+        for entry in tree["tree"]
+        if entry["type"] == "blob"
+        and entry["path"].startswith(f"{SITE}/presentation/")
+        and entry["path"].endswith("/presentation-pack.json")
+    )
     changes: dict[str, str | None] = dict(
         bump(pin, fetch(f"{raw}/{SOURCE}"), fetch(f"{raw}/{LOCK}"), version)
     )
@@ -164,6 +172,7 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
             {
                 "docs.yaml": fetch_optional(f"{raw}/site/docs.yaml"),
                 "mounts.yaml": fetch_optional(f"{raw}/site/mounts.yaml"),
+                **{pack: fetch(f"{raw}/{SITE}/{pack}") for pack in packs},
             }
         )
     )
@@ -184,7 +193,7 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
     title = f"Publish Docs with Furatena {version}"
     refs = api(settings, f"{repo}/git/matching-refs/heads/{branch}")
     existing = next((ref for ref in refs if ref["ref"] == f"refs/heads/{branch}"), None)
-    # Construct a tree from the two files only. Never run code from a library
+    # Construct a tree from the changed files only. Never run code from a library
     # or check it out on the credentialed runner.
     tree = api(
         settings,

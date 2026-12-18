@@ -14134,6 +14134,7 @@
           "annotations": {
             "apply": "Callable[..., tuple[str, list[str], list[str]]]",
             "id": "str",
+            "needs_version": "bool",
             "summary": "str",
             "version": "str"
           },
@@ -27707,6 +27708,78 @@
         }
       ],
       "url": "/api/furatena/catalog/runtime/"
+    },
+    {
+      "description": "One rule for presentation-pack runtime bounds across releases.\n\nA pack bound that must admit Furatena ``X.Y.Z`` keeps its lower bound and gets the\nceiling of the next minor release, ``<X.(Y+1).0``. The release step applies this\nto every bundled pack, and the ``widen-pack-runtime`` configuration migration\napplies it to a site's own packs, so no release needs manual bound edits.",
+      "name": "furatena.catalog.runtime_bounds",
+      "source_path": "src/furatena/catalog/runtime_bounds.py",
+      "symbols": [
+        {
+          "description": "A runtime bound cannot be widened automatically.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.runtime_bounds.RuntimeBoundError",
+          "url": "/api/furatena/catalog/runtime_bounds/#furatenacatalogruntime_boundsruntimebounderror"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "version": "str"
+          },
+          "description": "The exclusive upper bound that admits ``version``: the next minor release.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.runtime_bounds.ceiling",
+          "signature": "def ceiling(version: str) -> str",
+          "url": "/api/furatena/catalog/runtime_bounds/#furatenacatalogruntime_boundsceiling"
+        },
+        {
+          "annotations": {
+            "expression": "str",
+            "return": "bool",
+            "version": "str"
+          },
+          "description": "Whether ``expression`` admits ``version``, matching presentation-pack checks.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.runtime_bounds.admits",
+          "signature": "def admits(version: str, expression: str) -> bool",
+          "url": "/api/furatena/catalog/runtime_bounds/#furatenacatalogruntime_boundsadmits"
+        },
+        {
+          "annotations": {
+            "expression": "str",
+            "return": "str",
+            "version": "str"
+          },
+          "description": "Return ``expression`` widened to admit ``version``, or unchanged if it already does.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.runtime_bounds.widen",
+          "signature": "def widen(expression: str, version: str) -> str",
+          "url": "/api/furatena/catalog/runtime_bounds/#furatenacatalogruntime_boundswiden"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "text": "str",
+            "version": "str"
+          },
+          "description": "Widen the ``runtime`` field of one presentation-pack manifest, preserving its formatting.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.runtime_bounds.widen_manifest",
+          "signature": "def widen_manifest(text: str, version: str) -> str",
+          "url": "/api/furatena/catalog/runtime_bounds/#furatenacatalogruntime_boundswiden_manifest"
+        },
+        {
+          "annotations": {
+            "path": "Path",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.runtime_bounds.manifest_runtime",
+          "signature": "def manifest_runtime(path: Path) -> str",
+          "url": "/api/furatena/catalog/runtime_bounds/#furatenacatalogruntime_boundsmanifest_runtime"
+        }
+      ],
+      "url": "/api/furatena/catalog/runtime_bounds/"
     },
     {
       "description": "Explicit trusted-HTML boundaries for catalog rendering.",

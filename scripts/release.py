@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -81,10 +82,23 @@ def read_uv_lock_version(root: Path = ROOT) -> str:
 
 
 def read_package_version(root: Path = ROOT) -> str:
+    # furatena.__version__ is resolved from pyproject.toml when the package is
+    # imported. Read it in a fresh interpreter so a release process that imported
+    # furatena before bumping the version does not compare against the stale value.
     if root.resolve() == ROOT.resolve():
-        import furatena
-
-        return str(furatena.__version__)
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(root / "src")
+        result = subprocess.run(
+            [sys.executable, "-c", "import furatena; print(furatena.__version__)"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise ReleaseError(f"could not read furatena.__version__: {result.stderr.strip()}")
+        return result.stdout.strip()
     init_path = root / "src" / "furatena" / "__init__.py"
     if init_path.is_file():
         text = init_path.read_text("utf-8")
@@ -130,6 +144,41 @@ def pending_fragments(root: Path = ROOT) -> list[Path]:
         if len(parts) >= 3 and parts[-1] == "md" and parts[-2] in FRAGMENT_TYPES:
             found.append(entry)
     return found
+
+
+def bundled_pack_manifests(root: Path = ROOT) -> list[Path]:
+    """Every presentation pack shipped with Furatena: packaged themes and app packs."""
+    manifests: list[Path] = []
+    for base in (root / "src" / "furatena" / "themes", root / "app" / "presentation"):
+        if base.is_dir():
+            manifests.extend(sorted(base.rglob("presentation-pack.json")))
+    return manifests
+
+
+def widen_bundled_pack_bounds(version: str, root: Path = ROOT) -> list[Path]:
+    """Rewrite bundled pack runtime bounds so every one admits the release version."""
+    sys.path.insert(0, str(root / "src"))
+    try:
+        from furatena.catalog.runtime_bounds import admits, manifest_runtime, widen_manifest
+    finally:
+        sys.path.remove(str(root / "src"))
+    changed: list[Path] = []
+    for manifest in bundled_pack_manifests(root):
+        text = manifest.read_text(encoding="utf-8")
+        updated = widen_manifest(text, version)
+        if updated != text:
+            manifest.write_text(updated, encoding="utf-8")
+            changed.append(manifest)
+    rejecting = [
+        manifest.relative_to(root).as_posix()
+        for manifest in bundled_pack_manifests(root)
+        if not admits(version, manifest_runtime(manifest))
+    ]
+    if rejecting:
+        raise ReleaseError(
+            f"bundled presentation packs reject Furatena {version}: " + ", ".join(rejecting)
+        )
+    return changed
 
 
 def bump_pyproject_version(root: Path, new_version: str) -> None:
@@ -269,6 +318,7 @@ def prepare(
         + ", ".join(p.name for p in fragments),
         "Regenerate app/reference-data/openapi.json (uv run python scripts/generate_furatena_openapi.py --write)",
         "Refresh uv.lock (uv lock)",
+        "Widen bundled presentation pack runtime bounds to include the new version",
         f"Verify all version locations match {version} and CHANGELOG.md has ## [{version}]",
         f"Commit release changes and push {branch} to origin",
     ]
@@ -294,6 +344,7 @@ def prepare(
         capture=False,
     )
     _run(["uv", "lock"], cwd=root, capture=False)
+    widen_bundled_pack_bounds(version, root)
 
     check_versions(root=root)
     notes = extract_changelog_section(root, version)
@@ -307,6 +358,7 @@ def prepare(
             "changelog.d",
             "app/reference-data/openapi.json",
             "uv.lock",
+            *(manifest.relative_to(root).as_posix() for manifest in bundled_pack_manifests(root)),
         ],
         cwd=root,
     )

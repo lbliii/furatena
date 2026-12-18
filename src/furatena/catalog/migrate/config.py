@@ -13,6 +13,8 @@ from pathlib import Path
 
 import yaml
 
+from furatena.catalog.runtime_bounds import RuntimeBoundError, widen_manifest
+
 _MOUNTS_LINE = re.compile(
     r"""^mounts:[ \t]*(?P<value>"[^"]*"|'[^']*'|[^#\s][^#]*?)?[ \t]*(?P<comment>#.*)?$"""
 )
@@ -115,12 +117,42 @@ def _inline_mounts(
     return ("applied" if write else "planned"), [docs_yaml.name], [legacy.name]
 
 
+def _widen_pack_runtime(
+    app_root: Path, docs_yaml: Path, *, write: bool, version: str
+) -> tuple[str, list[str], list[str]]:
+    """Widen the runtime bounds of the site's own presentation packs to include version."""
+    changed: list[str] = []
+    presentation = app_root / "presentation"
+    manifests = (
+        sorted(presentation.rglob("presentation-pack.json")) if presentation.is_dir() else []
+    )
+    for manifest in manifests:
+        if manifest.is_symlink():
+            raise ConfigMigrationError(f"{manifest} is a symbolic link; review manually")
+        text = manifest.read_text(encoding="utf-8")
+        try:
+            updated = widen_manifest(text, version)
+        except (RuntimeBoundError, ValueError) as exc:
+            raise ConfigMigrationError(f"{manifest}: {exc}") from exc
+        if updated != text:
+            changed.append(manifest.relative_to(app_root).as_posix())
+            if write:
+                manifest.write_text(updated, encoding="utf-8")
+    if not changed:
+        return "unchanged", [], []
+    return ("applied" if write else "planned"), changed, []
+
+
+PACK_RUNTIME_MIGRATION = "widen-pack-runtime"
+
+
 @dataclass(frozen=True)
 class ConfigMigration:
     id: str
     version: str
     summary: str
     apply: Callable[..., tuple[str, list[str], list[str]]]
+    needs_version: bool = False
 
 
 MIGRATIONS: tuple[ConfigMigration, ...] = (
@@ -130,11 +162,31 @@ MIGRATIONS: tuple[ConfigMigration, ...] = (
         summary="Move mounts.yaml inline into docs.yaml and delete mounts.yaml",
         apply=_inline_mounts,
     ),
+    ConfigMigration(
+        id=PACK_RUNTIME_MIGRATION,
+        version="0.8.0",
+        summary="Widen presentation pack runtime bounds to include the target Furatena version",
+        apply=_widen_pack_runtime,
+        needs_version=True,
+    ),
 )
 
 
 def _parts(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", version)[:3])
+
+
+def _shipped_version(migration_version: str) -> str:
+    """The version a pack must admit: this Furatena, or the migration's release if newer.
+
+    Before the release commit bumps the package version, the checkout still reports
+    the previous release, while its migrations ship with the next one.
+    """
+    from furatena import __version__
+
+    if _parts(__version__) >= _parts(migration_version):
+        return __version__
+    return migration_version
 
 
 def migrate_config(
@@ -151,6 +203,14 @@ def migrate_config(
     for migration in MIGRATIONS:
         if target_version is not None and _parts(migration.version) > _parts(target_version):
             continue
-        status, changed, removed = migration.apply(app_root, docs_yaml, write=write)
+        if migration.needs_version:
+            status, changed, removed = migration.apply(
+                app_root,
+                docs_yaml,
+                write=write,
+                version=target_version or _shipped_version(migration.version),
+            )
+        else:
+            status, changed, removed = migration.apply(app_root, docs_yaml, write=write)
         results.append(MigrationResult(migration.id, migration.version, status, changed, removed))
     return results
