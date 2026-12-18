@@ -659,6 +659,8 @@
         &::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
         &[aria-expanded="true"]::after {transform:rotate(135deg)}
       }
+      [dir="rtl"] #docs-sidebar .chirp-theme-docs-nav__toggle::after {transform:rotate(-135deg)}
+      [dir="rtl"] #docs-sidebar .chirp-theme-docs-nav__toggle[aria-expanded="true"]::after {transform:rotate(135deg)}
       #docs-sidebar .chirp-theme-docs-nav__disclosure {display:none}
       #docs-sidebar :is(.chirp-theme-docs-nav__link,.chirp-theme-docs-nav__summary-link) {font-size:13.5px;padding:6px 10px}
     }
