@@ -34,8 +34,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: railway-template-conformance
-  cancel-in-progress: false
+  group: railway-template-conformance-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static-contract:
