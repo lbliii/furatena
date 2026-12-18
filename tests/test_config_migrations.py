@@ -35,7 +35,7 @@ def _site(tmp_path: Path, docs: str = DOCS, mounts: str | None = MOUNTS) -> Path
 
 def test_inline_mounts_rewrites_docs_and_removes_legacy_file(tmp_path: Path) -> None:
     root = _site(tmp_path)
-    (result,) = migrate_config(root)
+    result = next(r for r in migrate_config(root) if r.migration == "inline-mounts")
     assert result.status == "applied"
     assert not (root / "mounts.yaml").exists()
     text = (root / "docs.yaml").read_text(encoding="utf-8")
@@ -50,14 +50,14 @@ def test_inline_mounts_is_idempotent(tmp_path: Path) -> None:
     root = _site(tmp_path)
     migrate_config(root)
     before = (root / "docs.yaml").read_text(encoding="utf-8")
-    (result,) = migrate_config(root)
+    result = next(r for r in migrate_config(root) if r.migration == "inline-mounts")
     assert result.status == "unchanged"
     assert (root / "docs.yaml").read_text(encoding="utf-8") == before
 
 
 def test_dry_run_writes_nothing(tmp_path: Path) -> None:
     root = _site(tmp_path)
-    (result,) = migrate_config(root, write=False)
+    result = next(r for r in migrate_config(root, write=False) if r.migration == "inline-mounts")
     assert result.status == "planned"
     assert (root / "mounts.yaml").is_file()
     assert (root / "docs.yaml").read_text(encoding="utf-8") == DOCS
