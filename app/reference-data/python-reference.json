@@ -14061,6 +14061,69 @@
       "url": "/api/furatena/catalog/migrate/"
     },
     {
+      "description": "Versioned, idempotent configuration migrations shipped with breaking releases.\n\nEach migration rewrites a site's configuration on disk once. The runtime never\nreads the old format: migrations are a one-way rewrite tool, not a compat reader.",
+      "name": "furatena.catalog.migrate.config",
+      "source_path": "src/furatena/catalog/migrate/config.py",
+      "symbols": [
+        {
+          "description": "A site cannot be migrated automatically and needs manual review.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.config.ConfigMigrationError",
+          "url": "/api/furatena/catalog/migrate/config/#furatenacatalogmigrateconfigconfigmigrationerror"
+        },
+        {
+          "annotations": {
+            "changed": "list[str]",
+            "migration": "str",
+            "removed": "list[str]",
+            "status": "str",
+            "version": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.config.MigrationResult",
+          "url": "/api/furatena/catalog/migrate/config/#furatenacatalogmigrateconfigmigrationresult"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, object]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.migrate.config.MigrationResult.to_dict",
+          "signature": "def to_dict(self) -> dict[str, object]",
+          "url": "/api/furatena/catalog/migrate/config/#furatenacatalogmigrateconfigmigrationresultto_dict"
+        },
+        {
+          "annotations": {
+            "apply": "Callable[..., tuple[str, list[str], list[str]]]",
+            "id": "str",
+            "summary": "str",
+            "version": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.config.ConfigMigration",
+          "url": "/api/furatena/catalog/migrate/config/#furatenacatalogmigrateconfigconfigmigration"
+        },
+        {
+          "annotations": {
+            "app_root": "Path",
+            "docs_yaml": "Path | None",
+            "return": "list[MigrationResult]",
+            "target_version": "str | None",
+            "write": "bool"
+          },
+          "description": "Apply every config migration up to ``target_version`` (default: all). Idempotent.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.config.migrate_config",
+          "signature": "def migrate_config(app_root: Path, *, docs_yaml: Path | None = None, target_version: str | None = None, write: bool = True) -> list[MigrationResult]",
+          "url": "/api/furatena/catalog/migrate/config/#furatenacatalogmigrateconfigmigrate_config"
+        }
+      ],
+      "url": "/api/furatena/catalog/migrate/config/"
+    },
+    {
       "description": "MDX → canonical markdown migration (Wave F).",
       "name": "furatena.catalog.migrate.mdx",
       "source_path": "src/furatena/catalog/migrate/mdx.py",

@@ -419,6 +419,8 @@ Lower MDX JSX to Patitas directives
 | `paths` | no | — | — | `str` | Optional .mdx files |
 | `--report` | no | false | — | `bool` | Report migration readiness risks without writing files |
 | `--apply-safe` | no | false | — | `bool` | Create reversible canonical siblings only for conflict-free MDX conversions |
+| `--config` | no | false | — | `bool` | Apply versioned configuration migrations, such as inlining mounts.yaml into docs.yaml |
+| `--to-version` | no | — | — | `str` | With --config, apply only migrations introduced up to this Furatena version |
 | `--dry-run` | no | false | — | `bool` | — |
 | `--keep-mdx` | no | false | — | `bool` | — |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
