@@ -182,15 +182,13 @@ def test_failed_group_reaches_check_and_cannot_replace_a_frozen_catalog(tmp_path
     source = root / "content/docs"
     source.mkdir(parents=True)
     config = root / "docs.yaml"
-    config.write_text("mounts: mounts.yaml\nsite:\n  name: Handbook\n")
-    mounts = root / "mounts.yaml"
-    mounts.write_text(
-        "mounts:\n  - id: guide\n    label: Guide\n    default: true\n    content_root: content\n"
+    config.write_text(
+        "site:\n  name: Handbook\nmounts:\n  - id: guide\n    label: Guide\n    default: true\n    content_root: content\n"
     )
     (source / "demo.md").write_text(
         '---\ntitle: Demo\n---\n:::{cards}\n- [Home](/) {badge="broken}\n:::\n'
     )
-    catalog = CatalogRegistry.from_config(mounts, repo_root=root, app_root=root, autodoc=False)
+    catalog = CatalogRegistry.from_config(config, repo_root=root, app_root=root, autodoc=False)
     errors, _ = check_catalog_content(catalog)
     assert any("docs/demo.md" in message and "cards" in message for message in errors)
     out = tmp_path / "frozen"

@@ -233,7 +233,7 @@ class TestDocsTheme:
 
 @pytest.fixture(scope="module")
 def chirp_fixture_config(tmp_path_factory):
-    mounts = tmp_path_factory.mktemp("mounts") / "mounts.yaml"
+    mounts = tmp_path_factory.mktemp("mounts") / "docs.yaml"
     mounts.write_text(
         f"""\
 mounts:

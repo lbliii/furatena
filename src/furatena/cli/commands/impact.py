@@ -29,9 +29,8 @@ def _run_impact(args: argparse.Namespace) -> None:
     app_root = _app_root(args)
     repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
-    mounts_path = config.mounts_path or app_root / "mounts.yaml"
-    registry = CatalogRegistry.from_config(
-        mounts_path,
+    registry = CatalogRegistry(
+        config.mounts,
         repo_root=repo,
         app_root=app_root,
         rewrites_path=config.rewrites_path,

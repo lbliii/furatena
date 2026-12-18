@@ -36,7 +36,7 @@ from furatena.catalog.content_refresh import (
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.operation_lease import OperationLease
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 SCHEMAS = Path("src/furatena/catalog/schemas/content-refresh/v1")
 COMMIT_A = "a" * 40
@@ -817,7 +817,7 @@ def test_http_refresh_returns_202_and_deterministic_409_without_scope_override(
     content_root.mkdir()
     copy_app_theme(app_root, Path(__file__).resolve().parents[1] / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(app_root / "mounts.yaml", content_root)
+    write_inline_mounts(app_root / "docs.yaml", content_root)
     (content_root / "_index.md").write_text("# Home\n", encoding="utf-8")
     docs = DocsApp.from_paths(
         app_root / "docs.yaml",
@@ -936,7 +936,7 @@ def test_promoted_generation_restarts_into_browser_search_catalog_and_agent_pari
         content_root.mkdir(parents=True)
         copy_app_theme(app_root, repository_root / "app")
         write_minimal_docs_yaml(app_root / "docs.yaml")
-        write_mounts_yaml(app_root / "mounts.yaml", content_root)
+        write_inline_mounts(app_root / "docs.yaml", content_root)
         (content_root / "_index.md").write_text(
             f"---\ntitle: Refreshed home\n---\n\n# Refreshed home\n\n{canary}\n",
             encoding="utf-8",

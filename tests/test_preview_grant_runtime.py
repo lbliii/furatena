@@ -37,7 +37,7 @@ from furatena.catalog.preview_grant_runtime import (
 from furatena.catalog.preview_security import _browser_failure
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from tests.preview_auth_support import grant_claims, registration, revocation
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 NOW = 1_893_456_090
@@ -431,7 +431,7 @@ def _hosted_docs(
     content_root.mkdir()
     copy_app_theme(app_root, REPO / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(app_root / "mounts.yaml", content_root)
+    write_inline_mounts(app_root / "docs.yaml", content_root)
     (content_root / "_index.md").write_text("# Hosted preview\n", encoding="utf-8")
     runtime, broker, _ = _runtime()
     docs = DocsApp.from_paths(

@@ -8933,7 +8933,7 @@
           "annotations": {
             "return": "tuple[dict[str, object], ...]"
           },
-          "description": "Return flattened docs.yaml and mounts.yaml field contracts.",
+          "description": "Return flattened docs.yaml and docs.yaml field contracts.",
           "kind": "function",
           "qualified_name": "furatena.catalog.docs_reference.config_reference_records",
           "signature": "def config_reference_records() -> tuple[dict[str, object], ...]",
@@ -24480,7 +24480,7 @@
             "repo_root": "Path",
             "return": "tuple[MountConfig, ...]"
           },
-          "description": "Load mount definitions from ``mounts.yaml``.",
+          "description": "Load mount definitions from ``docs.yaml``.",
           "kind": "function",
           "qualified_name": "furatena.catalog.registry.load_mounts",
           "signature": "def load_mounts(config_path: Path, *, repo_root: Path) -> tuple[MountConfig, ...]",

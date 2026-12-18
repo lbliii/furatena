@@ -86,7 +86,7 @@ def test_in_memory_author_store_does_not_claim_durability(tmp_path: Path) -> Non
 def test_author_operations_use_injected_store_instead_of_raw_files(tmp_path: Path) -> None:
     app_root = tmp_path / "docs-site"
     main(["init", str(app_root), "--name", "Stored Authoring"])
-    mounts = load_mounts(app_root / "mounts.yaml", repo_root=app_root)
+    mounts = load_mounts(app_root / "docs.yaml", repo_root=app_root)
     target = app_root / "content" / "docs" / "get-started.md"
     disk_source = target.read_text(encoding="utf-8")
     store = InMemoryAuthorMutationStore({target: disk_source})

@@ -24,7 +24,7 @@ category: reference
 | `catalog` | Physical sections or task-oriented journeys in the docs rail |
 | `site` | Product branding — name, home hero, navigation |
 | `theme` | Docs-core id, skin pack, tokens, effects |
-| `mounts` | Path to `mounts.yaml` |
+| `mounts` | Path to `docs.yaml (inline mounts)` |
 | `rewrites` | Path to URL rewrite map |
 | `inventories` | Path to reference inventories |
 | `i18n` | Optional multilingual config |
@@ -178,5 +178,5 @@ See [I18N.md](https://github.com/lbliii/furatena/blob/main/docs/I18N.md) in the 
 
 ## Related
 
-- [[docs/reference/mounts-yaml|mounts.yaml]]
+- [[docs/reference/mounts-yaml|docs.yaml (inline mounts)]]
 - [[docs/theming/tokens-and-skin|Tokens and skin]]

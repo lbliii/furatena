@@ -58,10 +58,7 @@ class Repository(GitHubAPI):
         self.git("config", "user.email", "studio@example.com")
         (path / PAGE).parent.mkdir(parents=True)
         (path / PAGE).write_text(PUBLIC + "Original instructions.\n")
-        (path / "app/docs.yaml").write_text("mounts: mounts.yaml\npresentation: {layout: docs}\n")
-        (path / "app/mounts.yaml").write_text(
-            "mounts:\n  - id: docs\n    label: Docs\n    content_root: content\n    default: true\n"
-        )
+        (path / "app/docs.yaml").write_text("presentation: {layout: docs}\n")
         self.git("add", "app")
         self.git("commit", "-m", "Original")
         self.base = self.git("rev-parse", "HEAD")

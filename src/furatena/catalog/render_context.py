@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl
 
 from furatena.catalog.access import AccessPermission, accessible_nodes
 from furatena.catalog.brand import SystemPage
+from furatena.catalog.catalog_nav import derive_site_navigation
 from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
@@ -155,6 +156,16 @@ class RenderContextService:
 
     def site_context(self) -> dict[str, Any]:
         site = self.config.site
+        site_nav = (
+            site.navigation
+            if site.navigation_explicit
+            else derive_site_navigation(self.catalog, self.config)
+        )
+        default_nav = (
+            site_nav == default_site_navigation(site.name)
+            if site.navigation_explicit
+            else not site_nav.documentation.links
+        )
         return {
             "site": site,
             "site_name": site.name,
@@ -165,8 +176,8 @@ class RenderContextService:
             "minimal_home": False,
             "search_enabled": search_available.get(),
             "landing": None,
-            "site_nav": site.navigation,
-            "default_navigation": site.navigation == default_site_navigation(site.name),
+            "site_nav": site_nav,
+            "default_navigation": default_nav,
             "llms_url": "/llms.txt",
             "develop_exports": DEVELOP_EXPORTS,
         }

@@ -14,9 +14,9 @@ from furatena.catalog.registry import load_mounts
 
 REPO = Path(__file__).resolve().parents[1]
 PILOT_ROOT = REPO / "config" / "pilots" / "b-stack"
-MOUNTS_PATH = PILOT_ROOT / "mounts.yaml"
+MOUNTS_PATH = PILOT_ROOT / "docs.yaml"
 EVIDENCE_PATH = REPO / "docs" / "b-stack-pilot-v1.json"
-PRODUCTION_MOUNTS = REPO / "app" / "mounts.yaml"
+PRODUCTION_MOUNTS = REPO / "app" / "docs.yaml"
 EXPECTED_IDS = (
     "bengal",
     "chirp",
@@ -91,7 +91,7 @@ def test_discovery_evidence_matches_bounded_config_and_peeled_shas() -> None:
     evidence = json.loads(EVIDENCE_PATH.read_text(encoding="utf-8"))
     records = evidence["mounts"]
 
-    assert evidence["configuration"] == "config/pilots/b-stack/mounts.yaml"
+    assert evidence["configuration"] == "config/pilots/b-stack/docs.yaml"
     assert evidence["discovery"]["bounded"] is True
     assert evidence["discovery"]["release_limit_per_mount"] == 3
     assert tuple(item["id"] for item in records) == EXPECTED_IDS

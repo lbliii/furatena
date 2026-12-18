@@ -22,7 +22,7 @@ from furatena.catalog.export import catalog_graph
 from furatena.catalog.query import query_catalog_graph
 from furatena.catalog.registry import CatalogRegistry
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 QUERY_MEDIA_TYPE = "application/vnd.furatena.catalog-query+json;version=1"
 ACCEPT_QUERY = 'application/vnd.furatena.catalog-query+json;version="1"'
@@ -36,7 +36,7 @@ def _write_query_fixture(tmp_path: Path) -> tuple[Path, Path]:
     app_root.mkdir()
     copy_app_theme(app_root, APP_ROOT)
     write_minimal_docs_yaml(app_root / "docs.yaml", i18n=True)
-    write_mounts_yaml(app_root / "mounts.yaml", content)
+    write_inline_mounts(app_root / "docs.yaml", content)
     (content / "_index.md").write_text(
         "---\ntitle: Home\n---\n\n# Home\n",
         encoding="utf-8",
@@ -339,7 +339,7 @@ def test_graph_query_reuses_access_scoped_graph_snapshot(
     app_root, _content = _write_query_fixture(tmp_path)
     config = load_docs_config(app_root / "docs.yaml")
     registry = CatalogRegistry.from_config(
-        config.mounts_path or app_root / "mounts.yaml",
+        config.mounts or app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,
@@ -397,7 +397,7 @@ def test_graph_query_endpoint_uses_frozen_catalog(tmp_path: Path) -> None:
     app_root, _content = _write_query_fixture(tmp_path)
     config = load_docs_config(app_root / "docs.yaml")
     registry = CatalogRegistry.from_config(
-        config.mounts_path or app_root / "mounts.yaml",
+        config.mounts or app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,

@@ -33,7 +33,7 @@ from furatena.catalog.public_projection import (
     _SurfaceSnapshot,
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -67,7 +67,7 @@ def _catalog(tmp_path: Path) -> tuple[DocsApp, object, Path]:
         "# Protected launch memorandum\n\nCANARY-PROTECTED-TEAM-ALPHA-395.\n",
         encoding="utf-8",
     )
-    write_mounts_yaml(app_root / "mounts.yaml", content)
+    write_inline_mounts(app_root / "docs.yaml", content)
     docs_app = DocsApp.from_paths(
         app_root / "docs.yaml",
         repo_root=REPO,

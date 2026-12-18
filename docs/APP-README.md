@@ -103,7 +103,7 @@ repo venv from `make install` does.
 - **Production fast start:** `FURA_FROZEN=1 ./app/run` after `./app/build`
 - **Wave 6:** `/search.json`, `/tools.json`, `/catalog/api-operations.json`, Python/OpenAPI autodoc (`/api/…`), OpenAPI governance checks/diffs, `fura serve|check|build`
 - **Wave 7:** incremental reindex, directive template registry for `chirp check`, JSON-LD + OG images + `FURA_BASE_URL`
-- **Wave 8:** federated `mounts.yaml`, `/portal/`, `/catalog.json` v2 edges + namespaces, lazy frozen HTML
+- **Wave 8:** federated `docs.yaml (inline mounts)`, `/portal/`, `/catalog.json` v2 edges + namespaces, lazy frozen HTML
 - **Wave 9:** `/search/semantic`, `/catalog/retrieve`, `semantic.json` chunk index at freeze
 - **Views & theme:** [VIEWS.md](VIEWS.md) (views, kinds, partials) · [THEMING.md](THEMING.md) (tokens, CSS)
 - **Dual-IR plan:** [DUAL_IR.md](DUAL_IR.md) (Patitas content IR + Kida presentation IR)

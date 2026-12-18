@@ -37,7 +37,7 @@ from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.view_lint import check_view_templates
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 
 @pytest.fixture(scope="module")
@@ -53,7 +53,7 @@ def docs_theme(docs_config):
 class TestViewLint:
     def test_registered_views_load_without_errors(self, docs_config, docs_theme) -> None:
         registry = CatalogRegistry.from_config(
-            APP_ROOT / "mounts.yaml",
+            APP_ROOT / "docs.yaml",
             repo_root=REPO,
             autodoc=False,
             autodoc_config=None,
@@ -71,7 +71,7 @@ class TestViewLint:
         write_minimal_docs_yaml(tmp_path / "docs.yaml")
         content = tmp_path / "content"
         content.mkdir()
-        write_mounts_yaml(tmp_path / "mounts.yaml", content)
+        write_inline_mounts(tmp_path / "docs.yaml", content)
         templates = tmp_path / "templates"
         (templates / "views").mkdir(parents=True)
         (templates / "components.html").write_text(
@@ -97,7 +97,7 @@ class TestViewLint:
         from furatena.catalog.template_env import check_search_shell_templates
 
         registry = CatalogRegistry.from_config(
-            APP_ROOT / "mounts.yaml",
+            APP_ROOT / "docs.yaml",
             repo_root=REPO,
             autodoc=False,
             autodoc_config=None,
@@ -201,7 +201,7 @@ class TestAuthorStaleRoute:
             f"---\ntitle: Page\n{visibility_line}---\n# Page\n\nHello.\n",
             encoding="utf-8",
         )
-        write_mounts_yaml(tmp_path / "mounts.yaml", content)
+        write_inline_mounts(tmp_path / "docs.yaml", content)
         app = DocsApp.from_paths(
             tmp_path / "docs.yaml",
             repo_root=REPO,
@@ -664,7 +664,7 @@ class TestAuthorStaleRoute:
         page = content / "docs" / "page.md"
         page.parent.mkdir(parents=True)
         page.write_text("---\ntitle: Page\n---\n# Page\n", encoding="utf-8")
-        write_mounts_yaml(tmp_path / "mounts.yaml", content)
+        write_inline_mounts(tmp_path / "docs.yaml", content)
         docs = DocsApp.from_paths(
             tmp_path / "docs.yaml",
             repo_root=REPO,

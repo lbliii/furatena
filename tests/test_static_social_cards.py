@@ -21,7 +21,7 @@ from furatena.catalog.exceptions import CatalogConfigError
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.seo_cards import page_card, render_images
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 ORIGIN = "https://docs.example.org"
 BRAND = "Pine & River"
@@ -45,7 +45,7 @@ def _site(tmp_path: Path, layout: str = "docs") -> DocsApp:
         stream.write(
             f"site:\n  name: '{BRAND}'\n  description: Site summary\npresentation:\n  layout: {layout}\n"
         )
-    write_mounts_yaml(app / "mounts.yaml", content)
+    write_inline_mounts(app / "docs.yaml", content)
     return DocsApp.from_paths(
         app / "docs.yaml",
         repo_root=tmp_path,

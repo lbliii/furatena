@@ -15,7 +15,7 @@ from playwright.async_api import Error as PlaywrightError
 
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from tests.support import write_mounts_yaml
+from tests.support import write_inline_mounts
 
 REPO = Path(__file__).resolve().parents[1]
 ORIGIN = "https://shell.test"
@@ -32,9 +32,9 @@ def _packaged_site(root: Path) -> Path:
     (content.parent / "_index.md").write_text(
         "---\ntitle: Home\nlayout: home\n---\nWelcome.\n", encoding="utf-8"
     )
-    write_mounts_yaml(root / "mounts.yaml", content.parent)
+    write_inline_mounts(root / "docs.yaml", content.parent)
     config = root / "docs.yaml"
-    config.write_text("mounts: mounts.yaml\npresentation: {layout: docs}\n", encoding="utf-8")
+    config.write_text("presentation: {layout: docs}\n", encoding="utf-8")
     return config
 
 
@@ -1532,8 +1532,7 @@ async def test_docs_code_controls_clear_first_line_in_tabs_and_steps(
         init_theme_pack(tmp_path / "presentation" / skin)
     if skin:
         config.write_text(
-            f"mounts: mounts.yaml\npresentation:\n  layout: docs\n  skin: {skin}\n"
-            "  trusted_capabilities: [scripts]\n"
+            f"presentation:\n  layout: docs\n  skin: {skin}\n  trusted_capabilities: [scripts]\n"
         )
     command = "git clone https://example.org/some-long-organization/some-long-repository.git"
     with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as source:
@@ -1671,9 +1670,7 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
     from furatena.catalog.static_export import StaticExportOptions, export_static_site
 
     config = _packaged_site(tmp_path / "app")
-    config.write_text(
-        "mounts: mounts.yaml\nsite: {name: Elm}\npresentation: {layout: docs, skin: vanilla}\n"
-    )
+    config.write_text("site: {name: Elm}\npresentation: {layout: docs, skin: vanilla}\n")
     with (config.parent / "content/docs/first.md").open("a") as stream:
         stream.write("\n## Special settings\n\nChoose an option.\n")
     docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
@@ -1784,7 +1781,7 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
 async def test_search_home_keeps_the_first_example_in_view(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
     config.write_text(
-        "mounts: mounts.yaml\npresentation: {layout: docs, skin: vanilla}\n"
+        "presentation: {layout: docs, skin: vanilla}\n"
         "site:\n  name: Elm\n  description: A short guide to growing your first tree.\n"
     )
     (tmp_path / "content/_index.md").write_text(
@@ -1818,7 +1815,7 @@ async def test_docs_outline_uses_the_available_width(
 ) -> None:
     config = _packaged_site(tmp_path)
     config.write_text(
-        "mounts: mounts.yaml\n"
+        ""
         "presentation: {layout: docs, skin: vanilla}\n"
         "site:\n  name: Field guide\n"
         + (
@@ -1870,7 +1867,7 @@ async def test_docs_outline_uses_the_available_width(
 @pytest.mark.browser_full
 async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
-    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    config.write_text("presentation: {layout: vanilla}\n")
     (tmp_path / "content/docs/first.md").write_text(
         "---\ntitle: First article\ndescription: Read this first.\n---\n"
         "# First article\n\n## Getting started\n\n"
@@ -1921,7 +1918,7 @@ async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
 @pytest.mark.browser_full
 async def test_vanilla_guide_can_opt_into_reader_and_search(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
-    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    config.write_text("presentation: {layout: vanilla}\n")
     templates = tmp_path / "templates/views"
     templates.mkdir(parents=True)
     partials = templates.parent / "partials"

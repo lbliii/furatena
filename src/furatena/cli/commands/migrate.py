@@ -36,7 +36,6 @@ def _run_migrate(args: argparse.Namespace) -> None:
         migrate_mounts,
         remediate_mdx_paths_safely,
     )
-    from furatena.catalog.registry import load_mounts
 
     if args.report:
         result = _run_migration_report(args)
@@ -50,11 +49,8 @@ def _run_migrate(args: argparse.Namespace) -> None:
             raise SystemExit(int(result.exit_code))
         return
 
-    app_root = _app_root(args)
-    repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
-    mounts_path = config.mounts_path or app_root / "mounts.yaml"
-    mounts = load_mounts(mounts_path, repo_root=repo)
+    mounts = config.mounts
     if args.apply_safe:
         paths = [Path(path).expanduser().resolve() for path in args.paths]
         if not paths:
@@ -239,9 +235,8 @@ def _run_migration_report(args: argparse.Namespace) -> CommandResult:
     repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
     theme = DocsTheme.from_docs_config(config)
-    mounts_path = config.mounts_path or app_root / "mounts.yaml"
-    registry = CatalogRegistry.from_config(
-        mounts_path,
+    registry = CatalogRegistry(
+        config.mounts,
         repo_root=repo,
         app_root=app_root,
         rewrites_path=config.rewrites_path,

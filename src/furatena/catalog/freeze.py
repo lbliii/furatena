@@ -461,7 +461,6 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         managed_roots.validate()
         for label, path in (
             ("docs configuration", options.docs_config),
-            ("mount configuration", docs_config.mounts_path),
             ("rewrite configuration", docs_config.rewrites_path),
             ("inventory configuration", docs_config.inventories_path),
             ("locale directory", docs_config.locales_dir),
@@ -470,15 +469,14 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 managed_roots.require_site_path(path, label=label)
     out_dir = scoped_frozen_dir(base_out_dir, docs_config.identity.to_meta())
     out_dir.mkdir(parents=True, exist_ok=True)
-    mounts_path = docs_config.mounts_path or options.app_root / "mounts.yaml"
     autodoc_fp = (
         autodoc_fingerprint(options.autodoc_config, repo_root=options.repo_root)
         if options.autodoc and options.autodoc_config is not None
         else None
     )
     index_start = time.perf_counter()
-    registry = CatalogRegistry.from_config(
-        mounts_path,
+    registry = CatalogRegistry(
+        docs_config.mounts,
         repo_root=options.repo_root,
         app_root=options.app_root,
         rewrites_path=docs_config.rewrites_path,

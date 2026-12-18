@@ -420,24 +420,20 @@ def _fixture_app(
             selection += f"  overrides: [{pack.id}]\n"
         if pack.requires_trust:
             trusted = "  trusted_capabilities: [" + ", ".join(sorted(pack.requires_trust)) + "]\n"
-    (app_root / "docs.yaml").write_text(
-        "shell: shell.html\n"
-        "theme:\n  id: furatena\n"
-        "mounts: mounts.yaml\n"
-        "presentation:\n"
-        + selection
-        + trusted
-        + "compose:\n  collection:\n    data: collections.yaml\n",
-        encoding="utf-8",
-    )
     content_format_routes, _unavailable_content_formats = _available_content_format_routes()
     extensions = ", ".join(
         f'"{_CONTENT_FORMAT_EXTENSIONS[name]}"' for name in sorted(content_format_routes)
     )
-    (app_root / "mounts.yaml").write_text(
-        "mounts:\n  - id: reference\n    label: Reference fixtures\n"
-        "    content_root: content\n    default: true\n"
-        f"    extensions: [{extensions}]\n",
+    (app_root / "docs.yaml").write_text(
+        "shell: shell.html\n"
+        "theme:\n  id: furatena\n"
+        "presentation:\n"
+        + selection
+        + trusted
+        + "compose:\n  collection:\n    data: collections.yaml\n"
+        + "mounts:\n  - id: reference\n    label: Reference fixtures\n"
+        + "    content_root: content\n    default: true\n"
+        + f"    extensions: [{extensions}]\n",
         encoding="utf-8",
     )
     (app_root / "collections.yaml").write_text(

@@ -376,19 +376,20 @@ def test_freeze_prunes_discovery_artifacts_when_mount_becomes_protected(
 
     def write_mounts(*, protect_beta: bool) -> None:
         access = "\n    access:\n      teams: [secret]" if protect_beta else ""
-        (app_root / "mounts.yaml").write_text(
-            "mounts:\n"
-            "  - id: alpha\n"
-            "    label: Alpha\n"
-            "    content_root: ../alpha\n"
-            "    url_prefix: /alpha/\n"
-            "    default: true\n"
-            "  - id: beta\n"
-            "    label: Beta\n"
-            "    content_root: ../beta\n"
-            f"    url_prefix: /beta/{access}\n",
-            encoding="utf-8",
-        )
+        write_minimal_docs_yaml(app_root / "docs.yaml")
+        with (app_root / "docs.yaml").open("a", encoding="utf-8") as _f:
+            _f.write(
+                "mounts:\n"
+                "  - id: alpha\n"
+                "    label: Alpha\n"
+                "    content_root: ../alpha\n"
+                "    url_prefix: /alpha/\n"
+                "    default: true\n"
+                "  - id: beta\n"
+                "    label: Beta\n"
+                "    content_root: ../beta\n"
+                f"    url_prefix: /beta/{access}\n",
+            )
 
     output = tmp_path / "frozen"
     options = FreezeCatalogOptions(

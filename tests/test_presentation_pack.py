@@ -33,7 +33,7 @@ from furatena.catalog.renderer_fingerprint import renderer_fingerprint
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.view_kinds import VIEW_KINDS
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 SCHEMA = (
     Path(__file__).resolve().parents[1]
@@ -402,7 +402,7 @@ def test_static_manifest_and_html_retain_path_free_presentation_provenance(
     (content / "_index.md").write_text("---\ntitle: Home\n---\n# Home\n", encoding="utf-8")
     copy_app_theme(app_root, repo / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(app_root / "mounts.yaml", content)
+    write_inline_mounts(app_root / "docs.yaml", content)
     docs = DocsApp.from_paths(app_root / "docs.yaml", repo_root=tmp_path, autodoc=False)
     output = tmp_path / "public"
 
@@ -473,13 +473,11 @@ def test_docs_header_override_gets_shared_reader_without_a_skin(
     header = pack / "templates/partials/docs_shell_nav.html"
     header.parent.mkdir()
     header.write_text('<nav id="custom-nav"><button data-fura-theme-switch>Mode</button></nav>')
-    (site / "docs.yaml").write_text(
-        "mounts: mounts.yaml\npresentation: {layout: docs, overrides: [custom]}\n"
-    )
+    (site / "docs.yaml").write_text("presentation: {layout: docs, overrides: [custom]}\n")
     content = site / "content"
     content.mkdir()
     (content / "guide.md").write_text("---\ntitle: Guide\nlayout: doc\n---\n## Read this\n")
-    write_mounts_yaml(site / "mounts.yaml", content)
+    write_inline_mounts(site / "docs.yaml", content)
     app = DocsApp.from_paths(site / "docs.yaml", repo_root=tmp_path, autodoc=False)
     assert app.theme.presentation.skin is None
     assert app.config.theme.use is None

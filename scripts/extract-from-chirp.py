@@ -73,7 +73,7 @@ def transform(text: str, *, path: Path) -> str:
     text = text.replace("site/content", "content/chirp")
     text = text.replace("site/data", "data")
 
-    if path.name == "mounts.yaml":
+    if path.name == "docs.yaml (inline mounts)":
         text = text.replace("content_root: ../../content/chirp", "content_root: ../content/chirp")
         text = text.replace("content_root: content/shared", "content_root: content/shared")
 

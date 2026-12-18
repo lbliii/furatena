@@ -731,7 +731,7 @@ def _resolve_existing_target(
         return _failed(
             operation,
             f"unknown mount: {mount_id}",
-            next_action="Run fura query --json or inspect mounts.yaml for available mount ids.",
+            next_action="Run fura query --json or inspect docs.yaml for available mount ids.",
         )
 
     if explicit_path.is_absolute() or store.exists(explicit_path) or explicit_path.suffix:
@@ -793,7 +793,7 @@ def _select_mount(
             return _failed(
                 "new",
                 f"unknown mount: {mount_id}",
-                next_action="Inspect mounts.yaml for available mount ids.",
+                next_action="Inspect docs.yaml for available mount ids.",
             )
         return match
     default = next((mount for mount in mounts if mount.default), None)

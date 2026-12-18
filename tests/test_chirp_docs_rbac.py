@@ -28,7 +28,7 @@ from furatena.catalog.registry import CatalogRegistry
 from furatena.catalog.search_experience import build_search_catalog_snapshot
 from furatena.catalog.static_export import StaticExportOptions, _collect_routes
 from furatena.catalog.structure_index import build_structure_index
-from tests.support import write_mounts_yaml
+from tests.support import write_inline_mounts
 
 
 def _write_permission_output_fixture(
@@ -57,7 +57,7 @@ def _write_permission_output_fixture(
         "---\ntitle: Team Runbook\n---\n# Team Runbook\n\nTeam-only body.\n",
         encoding="utf-8",
     )
-    (app_root / "mounts.yaml").write_text(
+    (app_root / "docs.yaml").write_text(
         f"""
 mounts:
   - id: docs
@@ -75,7 +75,7 @@ mounts:
         encoding="utf-8",
     )
     return CatalogRegistry.from_config(
-        app_root / "mounts.yaml",
+        app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,
@@ -219,10 +219,10 @@ def test_registry_evaluates_mount_and_page_access(tmp_path: Path) -> None:
         "---\ntitle: Admin\naccess:\n  admin_only: true\n---\n# Admin\n",
         encoding="utf-8",
     )
-    write_mounts_yaml(app_root / "mounts.yaml", content, mount_id="docs")
+    write_inline_mounts(app_root / "docs.yaml", content, mount_id="docs")
 
     registry = CatalogRegistry.from_config(
-        app_root / "mounts.yaml",
+        app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,
@@ -262,12 +262,12 @@ def test_mount_access_restricts_every_page_in_mount(tmp_path: Path) -> None:
     content.mkdir(parents=True)
     app_root.mkdir(exist_ok=True)
     (content / "_index.md").write_text("---\ntitle: Home\n---\n# Home\n", encoding="utf-8")
-    write_mounts_yaml(app_root / "mounts.yaml", content, mount_id="docs")
-    with (app_root / "mounts.yaml").open("a", encoding="utf-8") as handle:
+    write_inline_mounts(app_root / "docs.yaml", content, mount_id="docs")
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as handle:
         handle.write("    access:\n      teams: [platform]\n")
 
     registry = CatalogRegistry.from_config(
-        app_root / "mounts.yaml",
+        app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,
@@ -348,7 +348,7 @@ def _write_public_export_site(tmp_path: Path) -> Path:
     team = app_root / "team"
     content.mkdir(parents=True)
     team.mkdir()
-    (app_root / "mounts.yaml").write_text(
+    (app_root / "docs.yaml").write_text(
         "mounts:\n  - {id: docs, label: Docs, content_root: content, default: true}\n"
         "  - {id: team, label: Team, content_root: team, url_prefix: /team, access: {teams: [staff]}}\n"
     )

@@ -10,7 +10,7 @@ inputs to one review. Publishing continues to follow each project's default bran
 1. An author edits a Markdown file in the project's `site/content`. The project
    owns installation instructions, examples, release notes and code references.
    Developer notes in `docs/` stay outside this mount.
-2. The project's `site/docs.yaml` and `site/mounts.yaml` select presentation and
+2. The project's `site/docs.yaml` and `site/docs.yaml (inline mounts)` select presentation and
    public source. Furatena parses the source, indexes it and exports each
    project's own HTML, Markdown, search index, catalog and sitemap.
 3. The repository's `site/verify_pages.py` stages a separate Pages artifact.

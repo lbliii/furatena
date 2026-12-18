@@ -125,7 +125,7 @@ def test_registry_serves_last_known_good_during_backoff(tmp_path: Path) -> None:
     repo, first_ref = _repo(tmp_path)
     app_root = tmp_path / "app"
     app_root.mkdir()
-    mounts = app_root / "mounts.yaml"
+    mounts = app_root / "docs.yaml"
     mounts.write_text(
         f"""mounts:
   - id: remote

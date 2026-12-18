@@ -190,12 +190,11 @@ def _run_author(args: argparse.Namespace) -> CommandResult | None:
         author_validate,
     )
     from furatena.catalog.config import load_docs_config
-    from furatena.catalog.registry import load_mounts
 
     app_root = _app_root(args)
     repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
-    mounts = load_mounts(config.mounts_path or app_root / "mounts.yaml", repo_root=repo)
+    mounts = config.mounts
     mount_id = getattr(args, "mount", None)
     command = args.author_command
     subject = AccessSubject.from_values(
@@ -377,7 +376,7 @@ def configure(sub: Any) -> None:
 
     author_new_cmd.add_argument("--profile", help="Generate headings from a content profile")
     author_new_cmd.add_argument("--title", default=None, help="Page title (default from slug)")
-    author_new_cmd.add_argument("--mount", default=None, help="Mount id from mounts.yaml")
+    author_new_cmd.add_argument("--mount", default=None, help="Mount id from docs.yaml")
     author_new_cmd.add_argument("--dry-run", action="store_true", help="Preview without writing")
     author_new_cmd.add_argument("--yes", action="store_true", help="Confirm source mutation")
     author_new_cmd.add_argument(
@@ -387,7 +386,7 @@ def configure(sub: Any) -> None:
 
     author_status_cmd = author_sub.add_parser("status", help="Inspect lifecycle status for a page")
     author_status_cmd.add_argument("target", help="Source path or page slug")
-    author_status_cmd.add_argument("--mount", default=None, help="Mount id from mounts.yaml")
+    author_status_cmd.add_argument("--mount", default=None, help="Mount id from docs.yaml")
     author_status_cmd.add_argument(
         "--json", action="store_true", help="Emit the standard command result JSON"
     )
@@ -395,7 +394,7 @@ def configure(sub: Any) -> None:
 
     author_validate_cmd = author_sub.add_parser("validate", help="Validate a source page")
     author_validate_cmd.add_argument("target", help="Source path or page slug")
-    author_validate_cmd.add_argument("--mount", default=None, help="Mount id from mounts.yaml")
+    author_validate_cmd.add_argument("--mount", default=None, help="Mount id from docs.yaml")
     author_validate_cmd.add_argument(
         "--json", action="store_true", help="Emit the standard command result JSON"
     )
@@ -412,7 +411,7 @@ def configure(sub: Any) -> None:
         default="publish",
         help="Lifecycle transition to project without applying it",
     )
-    author_inspect_cmd.add_argument("--mount", default=None, help="Mount id from mounts.yaml")
+    author_inspect_cmd.add_argument("--mount", default=None, help="Mount id from docs.yaml")
     author_inspect_cmd.add_argument(
         "--no-autodoc", action="store_true", help="Skip Python autodoc while projecting"
     )
@@ -432,7 +431,7 @@ def configure(sub: Any) -> None:
         default=None,
         help="SHA-256 revision returned by author status/read",
     )
-    author_edit_cmd.add_argument("--mount", default=None, help="Mount id from mounts.yaml")
+    author_edit_cmd.add_argument("--mount", default=None, help="Mount id from docs.yaml")
     author_edit_cmd.add_argument("--dry-run", action="store_true", help="Preview without writing")
     author_edit_cmd.add_argument("--yes", action="store_true", help="Confirm source mutation")
     author_edit_cmd.add_argument(
@@ -448,7 +447,7 @@ def configure(sub: Any) -> None:
     ):
         item = author_sub.add_parser(lifecycle_command, help=help_text)
         item.add_argument("target", help="Source path or page slug")
-        item.add_argument("--mount", default=None, help="Mount id from mounts.yaml")
+        item.add_argument("--mount", default=None, help="Mount id from docs.yaml")
         item.add_argument(
             "--source-revision",
             default=None,

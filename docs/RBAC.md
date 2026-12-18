@@ -81,7 +81,7 @@ loopback-only until a trusted identity integration is configured.
 
 ## Mount Policy
 
-Mounts can declare access in `mounts.yaml`. Mount policy is evaluated before page
+Mounts can declare access in `docs.yaml (inline mounts)`. Mount policy is evaluated before page
 policy, so it can protect an entire documentation boundary.
 
 ```yaml

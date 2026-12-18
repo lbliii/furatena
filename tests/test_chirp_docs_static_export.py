@@ -28,7 +28,7 @@ from furatena.catalog.static_export import (
     prefix_root_paths,
     url_path_to_output_file,
 )
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 
 class TestStaticExportHelpers:
@@ -176,7 +176,7 @@ class TestMiniStaticExport:
         app_root.mkdir()
         copy_app_theme(app_root, APP_ROOT)
         write_minimal_docs_yaml(app_root / "docs.yaml")
-        write_mounts_yaml(app_root / "mounts.yaml", content)
+        write_inline_mounts(app_root / "docs.yaml", content)
 
         from furatena.catalog.config import load_docs_config
 
@@ -510,7 +510,7 @@ def test_export_static_site_restores_environment_after_setup_failure(
     content.mkdir()
     (content / "_index.md").write_text("---\ntitle: Home\n---\n# Home\n", encoding="utf-8")
     write_minimal_docs_yaml(tmp_path / "docs.yaml")
-    write_mounts_yaml(tmp_path / "mounts.yaml", content)
+    write_inline_mounts(tmp_path / "docs.yaml", content)
     docs = DocsApp.from_paths(
         tmp_path / "docs.yaml",
         repo_root=tmp_path,
@@ -565,8 +565,8 @@ def test_build_identity_covers_local_inputs_without_exposing_them(tmp_path: Path
 
     app = tmp_path / "site"
     app.mkdir()
-    (app / "docs.yaml").write_text("mounts: mounts.yaml\ninventories: inventories.yaml\n")
-    (app / "mounts.yaml").write_text(
+    (app / "docs.yaml").write_text("inventories: inventories.yaml\n")
+    (app / "docs.yaml").write_text(
         "mounts:\n  - id: example\n    content_root: content\n    default: true\n"
     )
     (app / "inventories.yaml").write_text(

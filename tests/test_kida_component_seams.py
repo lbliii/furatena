@@ -17,7 +17,7 @@ from furatena.catalog.directives.kida_render import (
     render_directive,
 )
 from furatena.catalog.docs_app import DocsApp
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
@@ -190,7 +190,7 @@ def test_theme_shadow_can_replace_framework_component_without_wrapper_fork(tmp_p
     write_minimal_docs_yaml(tmp_path / "docs.yaml")
     content = tmp_path / "content"
     content.mkdir()
-    write_mounts_yaml(tmp_path / "mounts.yaml", content)
+    write_inline_mounts(tmp_path / "docs.yaml", content)
     component = tmp_path / "theme" / "templates" / "components" / "directive_callout.html"
     component.parent.mkdir(parents=True, exist_ok=True)
     component.write_text(
@@ -285,7 +285,7 @@ def test_custom_site_retains_configurable_marketing_layout(tmp_path: Path) -> No
     write_minimal_docs_yaml(tmp_path / "docs.yaml")
     content = tmp_path / "content"
     content.mkdir()
-    write_mounts_yaml(tmp_path / "mounts.yaml", content)
+    write_inline_mounts(tmp_path / "docs.yaml", content)
     template = _app_environment(tmp_path / "docs.yaml").get_template("views/home.html")
     html = template.render_block(
         "app_content",

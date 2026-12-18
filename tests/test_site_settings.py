@@ -27,7 +27,7 @@ from furatena.catalog.settings_store import parse_settings, settings_path
 from furatena.catalog.site_settings import operate
 from furatena.catalog.standards import INDEX, starter_library
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 URL = "/docs/_author/settings"
 RESOURCE = "fura://standards/sites/atlas/how-to"
@@ -42,7 +42,7 @@ def make_site(tmp_path: Path, layout="docs"):
     (content / "_index.md").write_text("---\ntitle: Home\nlayout: home\n---\n# Welcome\n")
     (content / "doc.md").write_text("---\ntitle: Guide\nlayout: doc\n---\n# Getting started\n")
     write_minimal_docs_yaml(root / "docs.yaml")
-    write_mounts_yaml(root / "mounts.yaml", content)
+    write_inline_mounts(root / "docs.yaml", content)
     with (root / "docs.yaml").open("a") as f:
         f.write(
             f"\nidentity: {{tenant: org, workspace: field, site: atlas}}\nbrand: brand/brand.yaml\nstandards: .standards/library.yaml\npresentation: {{layout: {layout}}}\n"

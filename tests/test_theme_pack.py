@@ -74,8 +74,7 @@ class TestThemePackResolution:
 
     def test_minimal_docs_yaml_defaults_to_docs_pack(self, tmp_path: Path) -> None:
         docs_yaml = tmp_path / "docs.yaml"
-        docs_yaml.write_text("mounts: mounts.yaml\n", encoding="utf-8")
-        (tmp_path / "mounts.yaml").write_text("mounts: []\n", encoding="utf-8")
+        docs_yaml.write_text("{}\n", encoding="utf-8")
 
         config = load_docs_config(docs_yaml)
         assert config.theme.use == "vanilla"

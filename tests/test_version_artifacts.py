@@ -19,7 +19,7 @@ from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.sources.types import GitEditionPolicy, GitEditionSnapshot
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
 from furatena.catalog.version_artifacts import versions_for_mount, versions_manifest
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -31,8 +31,8 @@ def _versioned_docs(tmp_path: Path) -> DocsApp:
     (content / "_index.md").write_text("---\ntitle: Home\n---\n# Home\n", encoding="utf-8")
     copy_app_theme(app_root, REPO / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(
-        app_root / "mounts.yaml",
+    write_inline_mounts(
+        app_root / "docs.yaml",
         content,
         mount_id="docs",
         url_prefix="/docs",
@@ -95,7 +95,7 @@ def _frozen_versioned_app(tmp_path: Path) -> tuple[Path, Path]:
     app_root.mkdir()
     copy_app_theme(app_root, REPO / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    (app_root / "mounts.yaml").write_text(
+    (app_root / "docs.yaml").write_text(
         "mounts:\n"
         "  - id: docs\n"
         "    label: Docs\n"

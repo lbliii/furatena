@@ -20,7 +20,7 @@ from furatena.catalog.error_experience import (
     split_recovery_hits,
 )
 from furatena.catalog.semantic import HybridHit
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 
 class TestErrorExperienceHelpers:
@@ -192,7 +192,7 @@ class TestErrorTemplateOverride:
         write_minimal_docs_yaml(tmp_path / "docs.yaml")
         content = tmp_path / "content"
         content.mkdir()
-        write_mounts_yaml(tmp_path / "mounts.yaml", content)
+        write_inline_mounts(tmp_path / "docs.yaml", content)
         shadow_dir = tmp_path / "theme" / "templates"
         shadow_dir.mkdir(parents=True, exist_ok=True)
         marker = "{# theme error override #}"

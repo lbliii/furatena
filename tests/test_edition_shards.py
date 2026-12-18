@@ -46,7 +46,7 @@ def _repo(tmp_path: Path, versions: tuple[str, ...]) -> Path:
 
 
 def _mounts(app_root: Path, repo: Path, *, count: int) -> Path:
-    mounts = app_root / "mounts.yaml"
+    mounts = app_root / "docs.yaml"
     mounts.write_text(
         "mounts:\n"
         "  - id: docs\n"
@@ -252,10 +252,10 @@ def test_renderer_change_rebuilds_latest_but_reuses_release_shard(tmp_path: Path
     repo = _repo(tmp_path, ("1.0.0",))
     app_root = tmp_path / "app"
     app_root.mkdir()
-    _mounts(app_root, repo, count=1)
-    docs_config = app_root / "docs.yaml"
+    docs_config = _mounts(app_root, repo, count=1)
     docs_config.write_text(
-        "site:\n  name: Edition Test\ntheme:\n  id: furatena\nmounts: mounts.yaml\n",
+        "site:\n  name: Edition Test\ntheme:\n  id: furatena\n"
+        + docs_config.read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     options = FreezeCatalogOptions(

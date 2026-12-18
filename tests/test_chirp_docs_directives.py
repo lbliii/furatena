@@ -523,7 +523,7 @@ class TestDocsDirectivePages:
         from furatena.catalog.config import load_docs_config
         from furatena.catalog.docs_app import DocsApp
 
-        mounts = tmp_path_factory.mktemp("mounts") / "mounts.yaml"
+        mounts = tmp_path_factory.mktemp("mounts") / "docs.yaml"
         mounts.write_text(
             f"""\
 mounts:

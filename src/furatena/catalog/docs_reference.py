@@ -82,7 +82,7 @@ def cli_reference_records(cli_parser: argparse.ArgumentParser) -> tuple[dict[str
 
 
 def config_reference_records() -> tuple[dict[str, object], ...]:
-    """Return flattened docs.yaml and mounts.yaml field contracts."""
+    """Return flattened docs.yaml field contracts."""
 
     return tuple(
         {
@@ -228,7 +228,7 @@ def render_docs_reference(cli_parser: argparse.ArgumentParser) -> str:
         [
             "## Configuration fields",
             "",
-            "Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry.",
+            "Paths use dotted docs.yaml notation; `mounts[]` identifies one inline mount entry in docs.yaml.",
             "",
             "| Field | Required | Type | Default | Implementation source |",
             "|---|---:|---|---|---|",

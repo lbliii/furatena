@@ -107,7 +107,7 @@ Archive a page
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `target` | yes | — | — | `str` | Source path or page slug |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
 | `--dry-run` | no | false | — | `bool` | Preview without writing |
 | `--yes` | no | false | — | `bool` | Confirm source mutation |
@@ -120,7 +120,7 @@ Mark a page as draft/private preview
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `target` | yes | — | — | `str` | Source path or page slug |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
 | `--dry-run` | no | false | — | `bool` | Preview without writing |
 | `--yes` | no | false | — | `bool` | Confirm source mutation |
@@ -136,7 +136,7 @@ Apply an exact-text edit to a source page
 | `--old-text` | yes | — | — | `str` | Exact source span to replace |
 | `--new-text` | yes | — | — | `str` | Replacement source text |
 | `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--dry-run` | no | false | — | `bool` | Preview without writing |
 | `--yes` | no | false | — | `bool` | Confirm source mutation |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
@@ -149,7 +149,7 @@ Simulate every anonymous public output for an exact source transition
 |---|---:|---|---|---|---|
 | `target` | yes | — | — | `str` | Source path or page slug |
 | `--operation` | no | `publish` | `publish`, `unpublish`, `archive` | `str` | Lifecycle transition to project without applying it |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--no-autodoc` | no | false | — | `bool` | Skip Python autodoc while projecting |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
@@ -162,7 +162,7 @@ Create a draft page
 | `slug` | yes | — | — | `str` | Page slug under the selected mount, e.g. docs/new-page |
 | `--profile` | no | — | — | `str` | Generate headings from a content profile |
 | `--title` | no | — | — | `str` | Page title (default from slug) |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--dry-run` | no | false | — | `bool` | Preview without writing |
 | `--yes` | no | false | — | `bool` | Confirm source mutation |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
@@ -182,7 +182,7 @@ Mark a page as public
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `target` | yes | — | — | `str` | Source path or page slug |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
 | `--dry-run` | no | false | — | `bool` | Preview without writing |
 | `--yes` | no | false | — | `bool` | Confirm source mutation |
@@ -195,7 +195,7 @@ Inspect lifecycle status for a page
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `target` | yes | — | — | `str` | Source path or page slug |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura author unpublish`
@@ -205,7 +205,7 @@ Move a public page back to draft
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `target` | yes | — | — | `str` | Source path or page slug |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--source-revision` | no | — | — | `str` | SHA-256 revision returned by author status/read |
 | `--dry-run` | no | false | — | `bool` | Preview without writing |
 | `--yes` | no | false | — | `bool` | Confirm source mutation |
@@ -218,7 +218,7 @@ Validate a source page
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 | `target` | yes | — | — | `str` | Source path or page slug |
-| `--mount` | no | — | — | `str` | Mount id from mounts.yaml |
+| `--mount` | no | — | — | `str` | Mount id from docs.yaml |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
 
 ### `fura build`
@@ -747,7 +747,7 @@ Check for Furatena releases, opt in to updates or rebuild a site
 
 ## Configuration fields
 
-Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry.
+Paths use dotted docs.yaml notation; `mounts[]` identifies one inline mount entry in docs.yaml.
 
 | Field | Required | Type | Default | Implementation source |
 |---|---:|---|---|---|
@@ -787,7 +787,7 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `presentation.overrides` | no | `tuple[str, ...]` | — | `furatena.catalog.config:PresentationConfig.overrides` |
 | `presentation.trusted_capabilities` | no | `frozenset[str]` | — | `furatena.catalog.config:PresentationConfig.trusted_capabilities` |
 | `presentation.variant` | no | `str \| None` | — | `furatena.catalog.config:PresentationConfig.variant` |
-| `site` | no | `SiteConfig` | `SiteConfig(name='Documentation', tagline='', description='Documentation', mark='D', home=SiteHomeConfig(aria_label='Overview', hero_points=(), cta_primary=SiteCtaConfig(label='Browse documentation', href='/portal/'), cta_secondary=SiteCtaConfig(label='Search', href='/search'), metrics=(), metrics_head=None, visual=SiteHomeVisualConfig(aria_label='Product preview', eyebrow='', title='', description='', proof_tags=(), feature_title='', feature_body='', cta_label='Browse collections', cta_href='/portal/'), ideas=None, explore=None, pipeline=None, deployments=None, sources=None, exports=None, quick_start=None, workflows=None, brand=None, stack=None, cta=None, layout='search', hero=HomeHero(title='', emphasis='', description=''), example=(), search=True), navigation=None)` | `furatena.catalog.config:DocsConfig.site` |
+| `site` | no | `SiteConfig` | `SiteConfig(name='Documentation', tagline='', description='Documentation', mark='D', home=SiteHomeConfig(aria_label='Overview', hero_points=(), cta_primary=SiteCtaConfig(label='Browse documentation', href='/portal/'), cta_secondary=SiteCtaConfig(label='Search', href='/search'), metrics=(), metrics_head=None, visual=SiteHomeVisualConfig(aria_label='Product preview', eyebrow='', title='', description='', proof_tags=(), feature_title='', feature_body='', cta_label='Browse collections', cta_href='/portal/'), ideas=None, explore=None, pipeline=None, deployments=None, sources=None, exports=None, quick_start=None, workflows=None, brand=None, stack=None, cta=None, layout='search', hero=HomeHero(title='', emphasis='', description=''), example=(), search=True), navigation=None, navigation_explicit=False)` | `furatena.catalog.config:DocsConfig.site` |
 | `site.name` | no | `str` | `Documentation` | `furatena.catalog.config:SiteConfig.name` |
 | `site.tagline` | no | `str` | — | `furatena.catalog.config:SiteConfig.tagline` |
 | `site.description` | no | `str` | `Documentation` | `furatena.catalog.config:SiteConfig.description` |
@@ -944,6 +944,7 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `site.navigation.develop.links[].label` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.label` |
 | `site.navigation.develop.links[].blurb` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.blurb` |
 | `site.navigation.develop.links[].icon` | no | `str` | `file-text` | `furatena.catalog.config:SiteNavLinkConfig.icon` |
+| `site.navigation_explicit` | no | `bool` | false | `furatena.catalog.config:SiteConfig.navigation_explicit` |
 | `catalog` | no | `CatalogNavConfig` | `CatalogNavConfig(sections=(), append_unlisted=True)` | `furatena.catalog.config:DocsConfig.catalog` |
 | `catalog.sections` | no | `tuple[CatalogSectionConfig, ...]` | — | `furatena.catalog.catalog_nav:CatalogNavConfig.sections` |
 | `catalog.sections[].id` | yes | `str` | — | `furatena.catalog.catalog_nav:CatalogSectionConfig.id` |
@@ -953,6 +954,8 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `catalog.sections[].sections` | no | `tuple[str, ...]` | — | `furatena.catalog.catalog_nav:CatalogSectionConfig.sections` |
 | `catalog.sections[].pages` | no | `tuple[str, ...]` | — | `furatena.catalog.catalog_nav:CatalogSectionConfig.pages` |
 | `catalog.sections[].href` | no | `str \| None` | — | `furatena.catalog.catalog_nav:CatalogSectionConfig.href` |
+| `catalog.sections[].hidden` | no | `bool` | false | `furatena.catalog.catalog_nav:CatalogSectionConfig.hidden` |
+| `catalog.sections[].order` | no | `float \| None` | — | `furatena.catalog.catalog_nav:CatalogSectionConfig.order` |
 | `catalog.append_unlisted` | no | `bool` | true | `furatena.catalog.catalog_nav:CatalogNavConfig.append_unlisted` |
 | `identity` | no | `CatalogIdentityConfig` | `CatalogIdentityConfig(tenant='default', workspace='default', site='default')` | `furatena.catalog.config:DocsConfig.identity` |
 | `identity.tenant` | no | `str` | `default` | `furatena.catalog.config:CatalogIdentityConfig.tenant` |
@@ -968,7 +971,43 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `delivery.mounts[].theme` | no | `DeliveryThemeConfig` | `DeliveryThemeConfig(id=None, use=None)` | `furatena.catalog.config:DeliveryMountConfig.theme` |
 | `delivery.mounts[].theme.id` | no | `str \| None` | — | `furatena.catalog.config:DeliveryThemeConfig.id` |
 | `delivery.mounts[].theme.use` | no | `str \| None` | — | `furatena.catalog.config:DeliveryThemeConfig.use` |
-| `mounts` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.mounts_path` |
+| `mounts` | no | `tuple[MountConfig, ...]` | — | `furatena.catalog.config:DocsConfig.mounts` |
+| `mounts[].id` | yes | `str` | — | `furatena.catalog.mounts:MountConfig.id` |
+| `mounts[].label` | yes | `str` | — | `furatena.catalog.mounts:MountConfig.label` |
+| `mounts[].content_root` | yes | `Path` | — | `furatena.catalog.mounts:MountConfig.content_root` |
+| `mounts[].url_prefix` | no | `str` | — | `furatena.catalog.mounts:MountConfig.url_prefix` |
+| `mounts[].default` | no | `bool` | false | `furatena.catalog.mounts:MountConfig.default` |
+| `mounts[].source` | no | `MountSourceConfig` | `MountSourceConfig(extensions=frozenset({'.md'}), index_files=frozenset({'_index.md'}), format_map={'.md': 'patitas-markdown', '.markdown': 'patitas-markdown'}, default_format='patitas-markdown', provider='filesystem', git=None)` | `furatena.catalog.mounts:MountConfig.source` |
+| `mounts[].source.extensions` | no | `frozenset[str]` | `.md` | `furatena.catalog.sources.types:MountSourceConfig.extensions` |
+| `mounts[].source.index_files` | no | `frozenset[str]` | `_index.md` | `furatena.catalog.sources.types:MountSourceConfig.index_files` |
+| `mounts[].source.format_map` | no | `dict[str, str]` | `{'.md': 'patitas-markdown', '.markdown': 'patitas-markdown'}` | `furatena.catalog.sources.types:MountSourceConfig.format_map` |
+| `mounts[].source.default_format` | no | `str` | `patitas-markdown` | `furatena.catalog.sources.types:MountSourceConfig.default_format` |
+| `mounts[].source.provider` | no | `str` | `filesystem` | `furatena.catalog.sources.types:MountSourceConfig.provider` |
+| `mounts[].source.git` | no | `GitSourceConfig \| None` | — | `furatena.catalog.sources.types:MountSourceConfig.git` |
+| `mounts[].source.git.repo` | yes | `str` | — | `furatena.catalog.sources.types:GitSourceConfig.repo` |
+| `mounts[].source.git.ref` | no | `str` | `HEAD` | `furatena.catalog.sources.types:GitSourceConfig.ref` |
+| `mounts[].source.git.path` | no | `str` | — | `furatena.catalog.sources.types:GitSourceConfig.path` |
+| `mounts[].source.git.sync_root` | no | `str \| None` | — | `furatena.catalog.sources.types:GitSourceConfig.sync_root` |
+| `mounts[].source.git.resolved_ref` | no | `str \| None` | — | `furatena.catalog.sources.types:GitSourceConfig.resolved_ref` |
+| `mounts[].source.git.source_url` | no | `str \| None` | — | `furatena.catalog.sources.types:GitSourceConfig.source_url` |
+| `mounts[].access` | no | `AccessPolicy` | `AccessPolicy(visibility='public', roles=frozenset(), teams=frozenset(), admin_only=False)` | `furatena.catalog.mounts:MountConfig.access` |
+| `mounts[].access.visibility` | no | `str` | `public` | `furatena.catalog.access:AccessPolicy.visibility` |
+| `mounts[].access.roles` | no | `frozenset[AccessRole]` | — | `furatena.catalog.access:AccessPolicy.roles` |
+| `mounts[].access.teams` | no | `frozenset[str]` | — | `furatena.catalog.access:AccessPolicy.teams` |
+| `mounts[].access.admin_only` | no | `bool` | false | `furatena.catalog.access:AccessPolicy.admin_only` |
+| `mounts[].editions` | no | `GitEditionPolicy \| None` | — | `furatena.catalog.mounts:MountConfig.editions` |
+| `mounts[].editions.source` | no | `str` | `tags` | `furatena.catalog.sources.types:GitEditionPolicy.source` |
+| `mounts[].editions.count` | no | `int` | `0` | `furatena.catalog.sources.types:GitEditionPolicy.count` |
+| `mounts[].editions.pattern` | no | `str` | `v*` | `furatena.catalog.sources.types:GitEditionPolicy.pattern` |
+| `mounts[].editions.strip_prefix` | no | `str` | `v` | `furatena.catalog.sources.types:GitEditionPolicy.strip_prefix` |
+| `mounts[].editions.sort` | no | `str` | `semver-desc` | `furatena.catalog.sources.types:GitEditionPolicy.sort` |
+| `mounts[].editions.include_prereleases` | no | `bool` | false | `furatena.catalog.sources.types:GitEditionPolicy.include_prereleases` |
+| `mounts[].editions.aliases` | no | `dict[str, str]` | `{'latest': 'latest', 'stable': 'latest'}` | `furatena.catalog.sources.types:GitEditionPolicy.aliases` |
+| `mounts[].editions.overrides` | no | `dict[str, GitEditionOverride]` | `{}` | `furatena.catalog.sources.types:GitEditionPolicy.overrides` |
+| `mounts[].editions.overrides[].status` | no | `str` | `legacy` | `furatena.catalog.sources.types:GitEditionOverride.status` |
+| `mounts[].editions.overrides[].release_date` | no | `str \| None` | — | `furatena.catalog.sources.types:GitEditionOverride.release_date` |
+| `mounts[].editions.overrides[].end_of_life` | no | `str \| None` | — | `furatena.catalog.sources.types:GitEditionOverride.end_of_life` |
+| `mounts[].editions.overrides[].banner` | no | `str \| None` | — | `furatena.catalog.sources.types:GitEditionOverride.banner` |
 | `rewrites` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.rewrites_path` |
 | `inventories` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.inventories_path` |
 | `i18n` | no | `DocsI18nConfig` | `DocsI18nConfig(default_language='en', fallback_to_default=True, languages=(DocsLanguage(code='en', name='English', hreflang='', rtl=None, weight=0),), strategy='subdir', locale_content_dir='_locale')` | `furatena.catalog.config:DocsConfig.i18n` |
@@ -995,12 +1034,12 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `brand` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.brand_path` |
 | `standards` | no | `Path \| None` | — | `furatena.catalog.config:DocsConfig.standards_path` |
 | `settings_review` | no | `bool` | false | `furatena.catalog.config:DocsConfig.settings_review` |
-| `mounts[].id` | yes | `str` | — | `furatena.catalog.registry:MountConfig.id` |
-| `mounts[].label` | yes | `str` | — | `furatena.catalog.registry:MountConfig.label` |
-| `mounts[].content_root` | yes | `Path` | — | `furatena.catalog.registry:MountConfig.content_root` |
-| `mounts[].url_prefix` | no | `str` | — | `furatena.catalog.registry:MountConfig.url_prefix` |
-| `mounts[].default` | no | `bool` | false | `furatena.catalog.registry:MountConfig.default` |
-| `mounts[].source` | no | `MountSourceConfig` | `MountSourceConfig(extensions=frozenset({'.md'}), index_files=frozenset({'_index.md'}), format_map={'.md': 'patitas-markdown', '.markdown': 'patitas-markdown'}, default_format='patitas-markdown', provider='filesystem', git=None)` | `furatena.catalog.registry:MountConfig.source` |
+| `mounts[].id` | yes | `str` | — | `furatena.catalog.mounts:MountConfig.id` |
+| `mounts[].label` | yes | `str` | — | `furatena.catalog.mounts:MountConfig.label` |
+| `mounts[].content_root` | yes | `Path` | — | `furatena.catalog.mounts:MountConfig.content_root` |
+| `mounts[].url_prefix` | no | `str` | — | `furatena.catalog.mounts:MountConfig.url_prefix` |
+| `mounts[].default` | no | `bool` | false | `furatena.catalog.mounts:MountConfig.default` |
+| `mounts[].source` | no | `MountSourceConfig` | `MountSourceConfig(extensions=frozenset({'.md'}), index_files=frozenset({'_index.md'}), format_map={'.md': 'patitas-markdown', '.markdown': 'patitas-markdown'}, default_format='patitas-markdown', provider='filesystem', git=None)` | `furatena.catalog.mounts:MountConfig.source` |
 | `mounts[].source.extensions` | no | `frozenset[str]` | `.md` | `furatena.catalog.sources.types:MountSourceConfig.extensions` |
 | `mounts[].source.index_files` | no | `frozenset[str]` | `_index.md` | `furatena.catalog.sources.types:MountSourceConfig.index_files` |
 | `mounts[].source.format_map` | no | `dict[str, str]` | `{'.md': 'patitas-markdown', '.markdown': 'patitas-markdown'}` | `furatena.catalog.sources.types:MountSourceConfig.format_map` |
@@ -1013,12 +1052,12 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one mounts.yaml entry
 | `mounts[].source.git.sync_root` | no | `str \| None` | — | `furatena.catalog.sources.types:GitSourceConfig.sync_root` |
 | `mounts[].source.git.resolved_ref` | no | `str \| None` | — | `furatena.catalog.sources.types:GitSourceConfig.resolved_ref` |
 | `mounts[].source.git.source_url` | no | `str \| None` | — | `furatena.catalog.sources.types:GitSourceConfig.source_url` |
-| `mounts[].access` | no | `AccessPolicy` | `AccessPolicy(visibility='public', roles=frozenset(), teams=frozenset(), admin_only=False)` | `furatena.catalog.registry:MountConfig.access` |
+| `mounts[].access` | no | `AccessPolicy` | `AccessPolicy(visibility='public', roles=frozenset(), teams=frozenset(), admin_only=False)` | `furatena.catalog.mounts:MountConfig.access` |
 | `mounts[].access.visibility` | no | `str` | `public` | `furatena.catalog.access:AccessPolicy.visibility` |
 | `mounts[].access.roles` | no | `frozenset[AccessRole]` | — | `furatena.catalog.access:AccessPolicy.roles` |
 | `mounts[].access.teams` | no | `frozenset[str]` | — | `furatena.catalog.access:AccessPolicy.teams` |
 | `mounts[].access.admin_only` | no | `bool` | false | `furatena.catalog.access:AccessPolicy.admin_only` |
-| `mounts[].editions` | no | `GitEditionPolicy \| None` | — | `furatena.catalog.registry:MountConfig.editions` |
+| `mounts[].editions` | no | `GitEditionPolicy \| None` | — | `furatena.catalog.mounts:MountConfig.editions` |
 | `mounts[].editions.source` | no | `str` | `tags` | `furatena.catalog.sources.types:GitEditionPolicy.source` |
 | `mounts[].editions.count` | no | `int` | `0` | `furatena.catalog.sources.types:GitEditionPolicy.count` |
 | `mounts[].editions.pattern` | no | `str` | `v*` | `furatena.catalog.sources.types:GitEditionPolicy.pattern` |
@@ -1041,11 +1080,11 @@ implementation treats absence as significant or supplies behavior elsewhere.
 |---|---|---|---|
 | `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:265` |
 | `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:271` |
-| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:524`, `furatena/cli/commands/serve.py:102`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:95` |
+| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:523`, `furatena/cli/commands/serve.py:102`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:95` |
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:43`, `furatena/cli/commands/upgrade.py:29` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2210`, `furatena/cli/commands/serve.py:41` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2209`, `furatena/cli/commands/serve.py:41` |
 | `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1994`, `furatena/catalog/route_registrars.py:2013`, `furatena/catalog/static_export.py:160`, `furatena/catalog/static_export.py:386`, `furatena/catalog/static_export.py:394` |
 | `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:164`, `furatena/catalog/static_export.py:385`, `furatena/catalog/static_export.py:392`, `furatena/catalog/static_export.py:900`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:45` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
@@ -1079,7 +1118,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
 | `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:117` |
 | `FURA_PLAYGROUND_HOST` | read | '0.0.0.0' | `furatena/catalog/playground.py:245` |
-| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:86` |
+| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:87` |
 | `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:152`, `furatena/cli/commands/serve.py:131`, `furatena/cli/commands/serve.py:47`, `furatena/cli/commands/stop.py:17` |
 | `FURA_PREVIEW_AUTH_TOKEN` | read | '' | `furatena/catalog/preview_security.py:197` |
 | `FURA_PREVIEW_ORIGIN` | read | '' | `furatena/catalog/preview_security.py:143` |
@@ -1091,7 +1130,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:298` |
 | `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:271` |
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:342`, `furatena/catalog/signin_provider.py:154` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:710`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:709`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:581` |
 | `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:588` |

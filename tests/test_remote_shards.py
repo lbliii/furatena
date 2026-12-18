@@ -308,7 +308,6 @@ theme:
   use: vanilla
   id: furatena
   templates: theme/templates
-mounts: mounts.yaml
 """,
         encoding="utf-8",
     )
@@ -326,10 +325,8 @@ mounts: mounts.yaml
 {access}
 """
         )
-    (app_root / "mounts.yaml").write_text(
-        "mounts:\n" + "".join(mounts),
-        encoding="utf-8",
-    )
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as _f:
+        _f.write("mounts:\n" + "".join(mounts))
     return DocsApp.from_paths(
         app_root / "docs.yaml",
         repo_root=tmp_path,
@@ -1186,13 +1183,13 @@ theme:
   use: vanilla
   id: furatena
   templates: theme/templates
-mounts: mounts.yaml
 """,
         encoding="utf-8",
     )
     missing_source = app_root / "corpus-does-not-exist"
-    (app_root / "mounts.yaml").write_text(
-        f"""mounts:
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as _f:
+        _f.write(
+            f"""mounts:
   - id: alpha
     label: Alpha
     content_root: {missing_source}
@@ -1201,8 +1198,7 @@ mounts: mounts.yaml
     source:
       provider: remote-shard
 """,
-        encoding="utf-8",
-    )
+        )
 
     def reject_scan(*args: Any, **kwargs: Any) -> list[Any]:
         _ = args, kwargs

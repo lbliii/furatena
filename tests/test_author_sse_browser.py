@@ -20,7 +20,7 @@ import pytest
 from playwright.async_api import Browser, Page, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
@@ -79,7 +79,7 @@ def _write_author_fixture(app_root: Path, *, project_theme: bool = True) -> Path
         "---\ntitle: Target\n---\n# Target\n\nPreloaded target response.\n",
         encoding="utf-8",
     )
-    write_mounts_yaml(app_root / "mounts.yaml", content)
+    write_inline_mounts(app_root / "docs.yaml", content)
     return page
 
 
@@ -122,7 +122,7 @@ catalog:
         path = docs / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"---\ntitle: {title}\n---\n# {title}\n", encoding="utf-8")
-    write_mounts_yaml(app_root / "mounts.yaml", app_root / "content")
+    write_inline_mounts(app_root / "docs.yaml", app_root / "content")
 
 
 @pytest.fixture()

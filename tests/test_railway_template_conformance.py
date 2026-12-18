@@ -108,7 +108,6 @@ def test_composer_spec_fails_closed_on_variable_and_network_metadata_drift() -> 
 def test_public_content_starter_has_no_proprietary_package_dependency() -> None:
     starter = ROOT / "examples" / "railway-content-starter"
     assert (starter / "app/docs.yaml").is_file()
-    assert (starter / "app/mounts.yaml").is_file()
     assert list((starter / "app/content").rglob("*.md"))
     assert not (starter / "pyproject.toml").exists()
     text = "\n".join(path.read_text() for path in starter.rglob("*") if path.is_file())

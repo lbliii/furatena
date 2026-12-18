@@ -142,7 +142,7 @@ trust requires cryptographic verification against a fresh issuer-bound JWKS.
 
 ### Configuration
 
-Documented `docs.yaml`, `mounts.yaml`, autodoc, theme, environment, and CLI
+Documented `docs.yaml`, `docs.yaml (inline mounts)`, autodoc, theme, environment, and CLI
 configuration keys in the generated reference are public. Defaults are part of
 the contract. Undocumented keys, incidental parser acceptance, and internal
 dataclass layout are not. Removing a key, narrowing an accepted value, or

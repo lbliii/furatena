@@ -31,7 +31,7 @@ fura --app-root ./docs-site --config ./docs-site/docs.yaml <command>
 fura init ./docs-site --name "Acme Docs"
 ```
 
-Scaffolds a standalone Furatena app with `docs.yaml`, `mounts.yaml`, starter content,
+Scaffolds a standalone Furatena app with `docs.yaml`, `docs.yaml (inline mounts)`, starter content,
 minimal view templates, search template, and branding assets.
 
 ## Upgrade

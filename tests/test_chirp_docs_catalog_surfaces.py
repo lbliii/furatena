@@ -40,7 +40,7 @@ from furatena.catalog.semantic import retrieve_node
 from furatena.catalog.seo import canonical_url, docs_base_url, json_ld_article
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
 from furatena.catalog.versions import infer_release_channels, node_matches_channel
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 
 @pytest.fixture(scope="module")
@@ -220,7 +220,6 @@ theme:
   use: vanilla
   id: furatena
   templates: theme/templates
-mounts: mounts.yaml
 delivery:
   head: live-shell
   theme:
@@ -236,7 +235,7 @@ delivery:
             + "\n",
             encoding="utf-8",
         )
-        (app_root / "mounts.yaml").write_text(
+        (app_root / "docs.yaml").write_text(
             f"""
 mounts:
   - id: furatena
@@ -735,7 +734,7 @@ autodoc:
         specs.mkdir()
         copy_app_theme(app_root, APP_ROOT)
         write_minimal_docs_yaml(app_root / "docs.yaml")
-        write_mounts_yaml(app_root / "mounts.yaml", content)
+        write_inline_mounts(app_root / "docs.yaml", content)
         (content / "_index.md").write_text(
             "---\ntitle: Home\n---\n# Home\n",
             encoding="utf-8",

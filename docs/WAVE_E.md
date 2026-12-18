@@ -30,7 +30,7 @@ Make the catalog a **reference-aware document graph**:
 
 ```
 inventories.yaml ──► InventoryStore ──┐
-mounts.yaml ───────► CatalogRegistry ├──► ReferenceResolver ──► graph + check
+docs.yaml (inline mounts) ───────► CatalogRegistry ├──► ReferenceResolver ──► graph + check
 url_rewrites.yaml ─► RewriteTable ───┘
 ```
 
