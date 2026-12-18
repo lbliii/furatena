@@ -361,11 +361,17 @@ jobs:
       - name: Prove pull-request managed-content diagnostics
         env:
           SUBJECT: ${{ steps.metadata.outputs.tags }}
+          # Rollout candidate branch for the starter's main, named like the upgrade branch.
+          FURA_DIAGNOSTIC_CONTENT_REF: codex/furatena-0.8.0
         run: scripts/verify-content-diagnostics.sh "$SUBJECT"
 
       - name: Prove pull-request unprivileged managed-content lifecycle
         env:
           SUBJECT: ${{ steps.metadata.outputs.tags }}
+          # Rollout candidate branches: starter main and the conformance-v2 fixture,
+          # each with the target version's configuration migrations applied.
+          FURA_CONFORMANCE_FIRST_REF: codex/furatena-0.8.0
+          FURA_CONFORMANCE_SECOND_REF: codex/furatena-0.8.0-conformance-v2
         run: scripts/verify-unprivileged-image.sh "$SUBJECT"
 
       - name: Retain pull-request evidence
