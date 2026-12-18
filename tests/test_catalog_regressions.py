@@ -224,3 +224,56 @@ i18n:
             assert "1 item" in zh_resp.text
 
     asyncio.run(check())
+
+
+def test_hugo_skew_shortcode_strips_leading_v() -> None:
+    """Hugo skew shortcode emits bare version numbers so v{{< skew ... >}} never becomes vv1.38."""
+    from types import SimpleNamespace
+    from furatena.catalog.migrate.hugo import ShortcodeStats, transform_hugo_shortcodes
+
+    site = SimpleNamespace(
+        source_root=Path("."),
+        params={"version": "v1.38", "fullversion": "v1.38.2"},
+        i18n_strings={},
+    )
+    stats = ShortcodeStats()
+    out = transform_hugo_shortcodes(
+        "Use v{{< skew currentVersion >}}, v{{< skew currentVersionAddMinor -1 >}}, and v{{< skew currentPatchVersion >}}.",
+        site=site,
+        lang="en",
+        page_meta={},
+        stats=stats,
+        source_path=Path("test.md"),
+        rel_dir=Path("."),
+    )
+    assert "vv1.38" not in out
+    assert "v1.38" in out
+    assert "v1.37" in out
+    assert "v1.38.2" in out
+
+
+def test_home_landing_skips_empty_docs_stub_when_docs_sections_exist(tmp_path: Path) -> None:
+    """Home quick links do not duplicate /docs/ alongside /docs/home/ when /docs/ is an empty stub."""
+    from furatena.catalog.config import SiteConfig
+    from furatena.catalog.home_landing import resolve_home
+
+    content = tmp_path / "content"
+    for rel, body in {
+        "_index.md": "---\ntitle: Kubernetes\nlayout: home\n---\nWelcome.\n",
+        "docs/_index.md": "---\ntitle: Documentation\nsection_root: true\n---\n",
+        "docs/home/_index.md": "---\ntitle: Kubernetes Documentation\nsection_root: true\nweight: 10\n---\nDocs home.\n",
+        "docs/concepts/_index.md": "---\ntitle: Concepts\nsection_root: true\nweight: 20\n---\nConcepts.\n",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    catalog = DocCatalog(content)
+    home = catalog.get("/")
+    assert home is not None
+    landing = resolve_home(SiteConfig(name="Kubernetes"), home, catalog.doc_nodes(), None)
+    assert landing is not None
+    hrefs = [link.href for link in landing.links]
+    assert "/docs/home/" in hrefs
+    assert "/docs/concepts/" in hrefs
+    assert "/docs/" not in hrefs

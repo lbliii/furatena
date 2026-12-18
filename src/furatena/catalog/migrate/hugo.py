@@ -593,15 +593,34 @@ def transform_hugo_shortcodes(
 
         if low in {"skew", "latest-version", "release-branch"}:
             key = pos[0] if pos else low
-            version = str(site.params.get("version") or site.params.get("fullversion") or "latest")
+            low_key = key.lower()
+            raw_ver = str(site.params.get("version") or site.params.get("fullversion") or "latest")
+            bare_ver = raw_ver.lstrip("v")
             stats.record_converted(low)
-            if "prev" in key.lower():
-                return f"{version} (previous)"
-            if "next" in key.lower():
-                return f"{version} (next)"
-            if "branch" in key.lower():
-                return f"release-{version.lstrip('v')}"
-            return version
+            if "addminor" in low_key and len(pos) >= 2:
+                try:
+                    delta = int(pos[1])
+                    parts = bare_ver.split(".")
+                    if len(parts) >= 2 and parts[1].isdigit():
+                        return f"{parts[0]}.{int(parts[1]) + delta}"
+                except ValueError:
+                    pass
+            if "patch" in low_key:
+                full = str(site.params.get("fullversion") or raw_ver).lstrip("v")
+                return full
+            if "prev" in low_key:
+                parts = bare_ver.split(".")
+                if len(parts) >= 2 and parts[1].isdigit():
+                    return f"{parts[0]}.{int(parts[1]) - 1}"
+                return f"{bare_ver} (previous)"
+            if "next" in low_key:
+                parts = bare_ver.split(".")
+                if len(parts) >= 2 and parts[1].isdigit():
+                    return f"{parts[0]}.{int(parts[1]) + 1}"
+                return f"{bare_ver} (next)"
+            if "branch" in low_key:
+                return f"release-{bare_ver}"
+            return bare_ver
 
         if low == "feature-state":
             ver = named.get("for_k8s_version") or named.get("k8s_version") or ""
