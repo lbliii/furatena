@@ -643,6 +643,7 @@ def register_author_routes(docs: Any, app: App) -> None:
             if not self.serve.auto_reload:
                 return
             last_generation = ""
+            last_validation_rev = self.validation.revision
             async for _ in self.catalog._author_checks():
                 # A wakeup carries no data. Recheck this reader's access and revision.
                 payload = self._author_invalidation_payload(slug or None, replay_for=subject)
@@ -655,6 +656,19 @@ def register_author_routes(docs: Any, app: App) -> None:
                             event=_AUTHOR_SSE_EVENT,
                             id=generation,
                         )
+                val_rev = self.validation.revision
+                if val_rev != last_validation_rev:
+                    last_validation_rev = val_rev
+                    val_payload = {
+                        "event": "author-validation",
+                        "validation_revision": val_rev,
+                        "catalog_generation": self.validation.latest_catalog_generation,
+                    }
+                    yield SSEEvent(
+                        data=json.dumps(val_payload, separators=(",", ":")),
+                        event="author-validation",
+                        id=f"val-{val_rev}",
+                    )
 
         return EventStream(stream(), heartbeat_interval=5.0)
 

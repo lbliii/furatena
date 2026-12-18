@@ -2004,6 +2004,13 @@ class CatalogRegistry:
             else:
                 await watcher._wait_for_change(token)
 
+    def _notify_validation_update(self) -> None:
+        """Wake author SSE listeners when a background validation snapshot finishes."""
+        watcher = self._watcher
+        if watcher is not None:
+            with watcher._lock:
+                watcher._signal_locked()
+
     def _prioritize_preview(self, node: DocNode) -> None:
         """Only local files already discovered by this registry can be accelerated."""
         watcher = self._watcher

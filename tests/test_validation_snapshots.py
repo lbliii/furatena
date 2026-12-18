@@ -192,3 +192,62 @@ def test_author_requests_reuse_snapshot_and_content_edit_refreshes_diagnostics(
         *snapshot.errors,
         *snapshot.warnings,
     }
+
+
+def test_snapshot_nonblocking_returns_stale_immediately_and_refreshes_in_background(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    import threading
+    import time
+
+    catalog, service, _template = _service_fixture(tmp_path)
+    gate = threading.Event()
+    started = threading.Event()
+    calls = 0
+
+    def slow_content(*_args, **_kwargs):
+        nonlocal calls
+        calls += 1
+        if catalog.generation == 2:
+            started.set()
+            gate.wait(timeout=5.0)
+        return ([f"gen-{catalog.generation}-err"], [])
+
+    monkeypatch.setattr("furatena.catalog.validation.check_catalog_content", slow_content)
+    monkeypatch.setattr("furatena.catalog.validation.check_catalog_configuration", lambda *_a, **_k: ([], []))
+    notified: list[int] = []
+    service.add_listener(lambda snap: notified.append(snap.catalog_generation))
+
+    try:
+        # Initial synchronous snapshot warms gen 1.
+        first = service.snapshot()
+        assert first.catalog_generation == 1
+        assert notified == [1]
+
+        # Advance generation; non-blocking call must return stale gen-1 snapshot immediately.
+        catalog.generation = 2
+        t0 = time.monotonic()
+        stale_snap, is_stale = service.snapshot_nonblocking(trigger_refresh=True)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 0.5
+        assert is_stale is True
+        assert stale_snap is not None
+        assert stale_snap.catalog_generation == 1
+
+        # Background worker is now running; unblock it and wait for fresh snapshot.
+        assert started.wait(timeout=2.0)
+        gate.set()
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            fresh_snap, still_stale = service.snapshot_nonblocking(trigger_refresh=False)
+            if not still_stale and fresh_snap is not None and fresh_snap.catalog_generation == 2:
+                break
+            time.sleep(0.01)
+        assert not still_stale
+        assert fresh_snap is not None
+        assert fresh_snap.errors == ("gen-2-err",)
+        assert 2 in notified
+    finally:
+        gate.set()
+        service.stop()
