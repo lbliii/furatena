@@ -38,8 +38,6 @@ def _is_loopback_host(host: str) -> bool:
 
 def _run_serve(args: argparse.Namespace) -> None:
     _ensure_pythonpath()
-    if args.no_autodoc:
-        os.environ["FURA_AUTODOC"] = "0"
     if args.channel:
         os.environ["FURA_CHANNEL"] = args.channel
     if args.base_url:
@@ -106,6 +104,7 @@ def _run_serve(args: argparse.Namespace) -> None:
             docs_yaml,
             repo_root=repo_root,
             autodoc_config=_autodoc_config(args, repo_root),
+            autodoc=False if args.no_autodoc else None,
             serve=serve,
             workers=args.workers,
         )
