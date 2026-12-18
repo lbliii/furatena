@@ -12,6 +12,9 @@ from threading import RLock
 from typing import Any
 
 from furatena.catalog.check import check_catalog_configuration, check_catalog_content
+from furatena.catalog.incremental_check import IncrementalContentValidator
+
+_DEFAULT_CHECK_CATALOG_CONTENT = check_catalog_content
 
 _LOG = logging.getLogger(__name__)
 
@@ -61,6 +64,7 @@ class ValidationSnapshotService:
         self._bg_pending = False
         self._bg_stopped = False
         self._bg_thread: threading.Thread | None = None
+        self._incremental = IncrementalContentValidator()
 
     @property
     def revision(self) -> int:
@@ -190,12 +194,24 @@ class ValidationSnapshotService:
         force: bool,
     ) -> ValidationSnapshot:
         if force or generation not in self._content_results:
-            errors, warnings = check_catalog_content(
-                self.catalog,
-                views=self.views,
-                docs=self.docs,
-                inventory_store=self.catalog.inventory_store,
-            )
+            if (
+                check_catalog_content is _DEFAULT_CHECK_CATALOG_CONTENT
+                and hasattr(self.catalog, "nodes")
+            ):
+                errors, warnings = self._incremental.validate(
+                    self.catalog,
+                    views=self.views,
+                    docs=self.docs,
+                    inventory_store=self.catalog.inventory_store,
+                    force=force,
+                )
+            else:
+                errors, warnings = check_catalog_content(
+                    self.catalog,
+                    views=self.views,
+                    docs=self.docs,
+                    inventory_store=self.catalog.inventory_store,
+                )
             self._content_results[generation] = (tuple(errors), tuple(warnings))
         if force or fingerprint not in self._configuration_results:
             errors, warnings = check_catalog_configuration(

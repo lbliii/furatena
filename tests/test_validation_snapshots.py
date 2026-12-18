@@ -251,3 +251,79 @@ def test_snapshot_nonblocking_returns_stale_immediately_and_refreshes_in_backgro
     finally:
         gate.set()
         service.stop()
+
+
+def test_incremental_validation_matches_full_check_across_edits(tmp_path: Path) -> None:
+    from furatena.catalog.check import check_catalog_content
+
+    content_root = generate_author_corpus(tmp_path / "source", page_count=4)
+    app_root = tmp_path / "app"
+    docs_yaml = _write_author_config(app_root, content_root)
+    copy_app_theme(app_root, APP_ROOT)
+    docs = DocsApp.from_paths(
+        docs_yaml,
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        workers=1,
+    )
+    if docs.catalog._watcher is not None:
+        docs.catalog._watcher.stop()
+        docs.catalog._watcher = None
+
+    def _assert_parity() -> None:
+        snap = docs.validation.snapshot()
+        full_err, full_warn = check_catalog_content(
+            docs.catalog,
+            views=docs.views,
+            docs=docs.config,
+            inventory_store=docs.catalog.inventory_store,
+        )
+        cfg_err, cfg_warn = docs.validation._configuration_results[snap.configuration_fingerprint]
+        assert snap.errors == tuple(sorted((*full_err, *cfg_err)))
+        assert snap.warnings == tuple(sorted((*full_warn, *cfg_warn)))
+
+    def _touch(path: Path) -> None:
+        stamp = path.stat().st_mtime_ns + 2_000_000
+        os.utime(path, ns=(stamp, stamp))
+        docs.catalog.refresh_if_stale()
+
+    try:
+        # 1. Cold baseline
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "full"
+
+        # 2. Body prose edit -> incremental, 1 node rechecked
+        p1 = content_root / "docs" / "page-00001.md"
+        p1.write_text(p1.read_text(encoding="utf-8") + "\nExtra prose line.\n", encoding="utf-8")
+        _touch(p1)
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert docs.validation._incremental.last_rechecked_count == 1
+
+        # 3. Add a broken link -> incremental catches it
+        p1.write_text(
+            p1.read_text(encoding="utf-8") + "\n[Future](/docs/new-target/).\n",
+            encoding="utf-8",
+        )
+        _touch(p1)
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert any("new-target" in e for e in docs.validation.snapshot().errors)
+
+        # 4. Add the missing target page -> incremental clears broken link on p1!
+        new_page = content_root / "docs" / "new-target.md"
+        new_page.write_text("---\ntitle: New Target\n---\n\nHello target.\n", encoding="utf-8")
+        docs.catalog.refresh_if_stale()
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert not any("new-target" in e for e in docs.validation.snapshot().errors)
+
+        # 5. Delete the target page -> reverse-link index rechecks p1 and restores error!
+        new_page.unlink()
+        docs.catalog.refresh_if_stale()
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert any("new-target" in e for e in docs.validation.snapshot().errors)
+    finally:
+        docs.validation.stop()
