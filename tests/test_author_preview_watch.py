@@ -197,3 +197,28 @@ def test_apply_source_changes_rescans_only_changed_file(tmp_path: Path, monkeypa
     p_new.unlink()
     assert docs.catalog.apply_source_changes([p_new]) is True
     assert docs.catalog.get_by_slug("docs/added-page") is None
+
+
+def test_poll_tracked_detects_new_file_on_next_sweep_via_dir_mtime(tmp_path: Path) -> None:
+    import os
+    from furatena.catalog.watch import SourceWatcher
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    existing = docs_dir / "index.md"
+    existing.write_text("# Index\n", encoding="utf-8")
+
+    watcher = SourceWatcher((tmp_path,), interval=1.0)
+    assert watcher.drain_dirty() == set()
+
+    # Create a new file and advance directory mtime so the sweep sees it immediately
+    # without waiting for the 30-tick full rescan.
+    created = docs_dir / "brand-new.md"
+    created.write_text("# Brand New\n", encoding="utf-8")
+    dir_stamp = docs_dir.stat().st_mtime_ns + 5_000_000
+    os.utime(docs_dir, ns=(dir_stamp, dir_stamp))
+
+    watcher._poll_tracked()
+    dirty = watcher.drain_dirty()
+    assert created.resolve() in dirty
+    assert created.resolve() in watcher._tracked

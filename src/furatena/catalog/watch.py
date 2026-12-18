@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 import time
 from contextvars import Context
@@ -39,6 +40,7 @@ class SourceWatcher:
         self._tracked: set[Path] = set()
         # Only the watcher thread touches timestamps after construction.
         self._mtimes: dict[Path, float] = {}
+        self._dir_mtimes: dict[Path, float] = {}
         self._revision = 0
         self._listeners: dict[asyncio.Event, asyncio.AbstractEventLoop] = {}
         self._stopped = False
@@ -173,18 +175,37 @@ class SourceWatcher:
                 self._dirty.add(path)
         return changed
 
+    def _walk_dir(self, base: Path) -> tuple[dict[Path, float], set[Path], dict[Path, Path]]:
+        dir_mtimes: dict[Path, float] = {}
+        files: set[Path] = set()
+        aliases: dict[Path, Path] = {}
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
+            dpath = Path(dirpath)
+            try:
+                dir_mtimes[dpath] = dpath.stat().st_mtime
+            except OSError:
+                continue
+            for name in filenames:
+                path = dpath / name
+                if path.suffix.lower() not in self.extensions:
+                    continue
+                resolved = path.resolve()
+                files.add(resolved)
+                if resolved != path:
+                    aliases[path] = resolved
+        return dir_mtimes, files, aliases
+
     def _rescan(self, *, initial: bool = False, active: tuple[Path, ...] = ()) -> None:
         current: set[Path] = set()
         aliases: dict[Path, Path] = {}
+        dir_mtimes: dict[Path, float] = {}
         for root in self.roots:
-            for ext in self.extensions:
-                for path in root.rglob(f"*{ext}"):
-                    if any(part in _SKIP_DIRS for part in path.parts):
-                        continue
-                    resolved = path.resolve()
-                    current.add(resolved)
-                    if resolved != path:
-                        aliases[path] = resolved
+            sub_dirs, sub_files, sub_aliases = self._walk_dir(root)
+            dir_mtimes.update(sub_dirs)
+            current.update(sub_files)
+            aliases.update(sub_aliases)
+        self._dir_mtimes = dir_mtimes
         removed = self._tracked - current
         with self._lock:
             self._dirty |= removed
@@ -208,8 +229,63 @@ class SourceWatcher:
                 with self._lock:
                     self._dirty.add(path)
 
+    def _reconcile_changed_dirs(
+        self,
+        changed_dirs: list[Path],
+        removed_dirs: list[Path],
+        *,
+        active: tuple[Path, ...] = (),
+    ) -> None:
+        for removed_dir in removed_dirs:
+            self._dir_mtimes.pop(removed_dir, None)
+            gone = {p for p in self._tracked if p.is_relative_to(removed_dir)}
+            if gone:
+                with self._lock:
+                    self._dirty |= gone
+                    self._tracked -= gone
+                    for p in gone:
+                        self._mtimes.pop(p, None)
+                        self._active.pop(p, None)
+        for changed_dir in changed_dirs:
+            sub_dirs, sub_files, sub_aliases = self._walk_dir(changed_dir)
+            self._dir_mtimes.update(sub_dirs)
+            # Prune any tracked subdirectories under changed_dir that disappeared.
+            for existing_dir in tuple(self._dir_mtimes):
+                if existing_dir.is_relative_to(changed_dir) and existing_dir not in sub_dirs:
+                    self._dir_mtimes.pop(existing_dir, None)
+            previously_tracked = {p for p in self._tracked if p.is_relative_to(changed_dir)}
+            added = sub_files - previously_tracked
+            removed = previously_tracked - sub_files
+            if added or removed or sub_aliases:
+                with self._lock:
+                    self._dirty |= added | removed
+                    self._tracked |= added
+                    self._tracked -= removed
+                    self._aliases.update(sub_aliases)
+                    for p in removed:
+                        self._mtimes.pop(p, None)
+                        self._active.pop(p, None)
+            for p in added:
+                try:
+                    self._mtimes[p] = p.stat().st_mtime
+                except OSError:
+                    continue
+
     def _poll_tracked(self, active: tuple[Path, ...] = ()) -> None:
-        for path in self._tracked:
+        changed_dirs: list[Path] = []
+        removed_dirs: list[Path] = []
+        for dpath, prev_mtime in tuple(self._dir_mtimes.items()):
+            try:
+                mtime = dpath.stat().st_mtime
+            except OSError:
+                removed_dirs.append(dpath)
+                continue
+            if mtime != prev_mtime:
+                changed_dirs.append(dpath)
+        if changed_dirs or removed_dirs:
+            self._reconcile_changed_dirs(changed_dirs, removed_dirs, active=active)
+
+        for path in tuple(self._tracked):
             try:
                 mtime = path.stat().st_mtime
             except OSError:
