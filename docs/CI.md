@@ -17,7 +17,7 @@ for scheduling, not as enforced performance thresholds.
 | Release | `make ci-release` | Clean wheel/sdist build, archive audit, and isolated install smoke | None beyond `make install` | ~3 minutes |
 
 Short aliases are available for `make fast`, `make contract`, `make coverage`, `make browser`,
-`make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make release`. The existing `make build` command remains a
+`make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make ci-release`. The existing `make build` command remains a
 direct product build. Use `make ci-export` for the complete export CI lane.
 
 The Furatena Pages build in `make ci-export` sets `FURA_PLAYGROUND_URL` only
