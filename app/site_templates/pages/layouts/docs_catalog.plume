@@ -62,7 +62,7 @@ input = true
 {% let page_subtitle = catalog_subtitle ?? node?.description ?? '' %}
 <a href="#page-content" class="skip-link">{% if i18n_enabled | default(false) %}{{ t('Skip to main content') }}{% else %}Skip to main content{% end %}</a>
 {% if fura_reader() %}
-<div class="{{ fura_reader() }}-bar" data-reader-bar>{% block host_docs_shell_nav %}{% end %}</div>
+<div class="{{ fura_reader() }}-bar" data-reader-bar>{% let reader_bar_navigation = true %}{% block host_docs_shell_nav %}{% end %}</div>
 {% end %}
 {% block host_locale_fallback_banner %}{% end %}
 {% block host_version_fallback_notice %}{% end %}

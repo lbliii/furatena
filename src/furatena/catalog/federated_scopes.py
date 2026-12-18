@@ -19,9 +19,9 @@ if TYPE_CHECKING:
     from furatena.catalog.access import AccessSubject
     from furatena.catalog.embedding_providers import EmbeddingSearchIndex
     from furatena.catalog.models import DocNode
-    from furatena.catalog.registry import CatalogRegistry
     from furatena.catalog.remote_shards import RemoteShardGeneration
     from furatena.catalog.semantic import HybridSearchResult
+    from furatena.catalog.snapshot import CatalogReadable
 
 
 class ScopeError(ValueError):
@@ -99,7 +99,7 @@ def load_search_scopes(path: Path) -> Mapping[str, tuple[Binding, ...]]:
 
 
 def visible_scopes(
-    catalog: CatalogRegistry, subject: AccessSubject | None
+    catalog: CatalogReadable, subject: AccessSubject | None
 ) -> dict[str, tuple[Binding, ...]]:
     """Keep denied products out of navigation, dependent pins and coverage."""
     scopes = getattr(catalog, "_search_scopes", {})
@@ -128,7 +128,7 @@ def visible_scopes(
 
 
 def resolve_scope(
-    catalog: CatalogRegistry,
+    catalog: CatalogReadable,
     scope: str,
     *,
     subject: AccessSubject | None,
@@ -216,7 +216,7 @@ class ScopedResult:
             ],
         }
 
-    def status_for(self, catalog: CatalogRegistry, node: DocNode) -> str:
+    def status_for(self, catalog: CatalogReadable, node: DocNode) -> str:
         for item in self.sources:
             if item.shard and (item.mount, item.edition) == (node.mount, node.edition):
                 return str(item.shard.manifest["lifecycle"]["status"])
@@ -224,7 +224,7 @@ class ScopedResult:
 
 
 def scoped_search(
-    catalog: CatalogRegistry,
+    catalog: CatalogReadable,
     index_for: Callable[[str], EmbeddingSearchIndex],
     query: str,
     *,
@@ -242,13 +242,13 @@ def scoped_search(
     include_eol: bool = False,
 ) -> ScopedResult:
     """Rank within each selected index, then apply the global limit after merging."""
-    from furatena.catalog.registry import _search_pinned_shards
     from furatena.catalog.semantic import (
         HybridHit,
         HybridSearchResult,
         _rank_guarded,
         hybrid_search,
     )
+    from furatena.catalog.snapshot import search_pinned_shards
 
     sources, complete = resolve_scope(
         catalog,
@@ -266,7 +266,7 @@ def scoped_search(
     for item in sources:
         if query and item.shard:
             try:
-                remote_hits = _search_pinned_shards(
+                remote_hits = search_pinned_shards(
                     catalog,
                     query,
                     {item.mount: item.shard},

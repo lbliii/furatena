@@ -4,7 +4,7 @@
 {% from "partials/shell_nav_mega.html" import shell_mega_overview, shell_mega_item, shell_nav_dropdown %}
 {% block site_navigation %}
 
-{% if default_navigation | default(false) %}
+{% if default_navigation | default(false) or (reader_bar_navigation | default(false) and not navigation_explicit | default(false)) %}
 <nav class="docs-site" data-fura-primary-nav aria-label="Primary">
   <a href="/"{{ route_link_attrs('/') | html_attrs }}>{% if fura_brand() and fura_brand().logo %}<span class="brand-mark" aria-hidden="true"></span>{% end %}{{ site_name }}</a>
   {% if search_enabled ?? true %}

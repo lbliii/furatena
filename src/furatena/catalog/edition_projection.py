@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from furatena.catalog.models import DocNode
-    from furatena.catalog.registry import CatalogRegistry
+    from furatena.catalog.snapshot import CatalogReadable
 
 EDITION_PROJECTION_SCHEMA_VERSION = 1
 EDITION_PROJECTION_FILENAME = "edition-projection.json"
@@ -267,7 +267,7 @@ class EditionProjection:
         return None
 
 
-def build_edition_projection(registry: CatalogRegistry) -> EditionProjection:
+def build_edition_projection(registry: CatalogReadable) -> EditionProjection:
     """Build one visibility-safe cross-edition projection from real source shards."""
     pages: list[EditionPageRecord] = []
     order: dict[str, tuple[str, ...]] = {}
@@ -328,7 +328,7 @@ def build_edition_projection(registry: CatalogRegistry) -> EditionProjection:
     )
 
 
-def load_or_build_edition_projection(registry: CatalogRegistry) -> EditionProjection:
+def load_or_build_edition_projection(registry: CatalogReadable) -> EditionProjection:
     """Load a frozen projection when available, otherwise derive it from source shards."""
     frozen_root = registry.frozen_root
     path = frozen_root / EDITION_PROJECTION_FILENAME if frozen_root is not None else None
@@ -347,7 +347,7 @@ def load_or_build_edition_projection(registry: CatalogRegistry) -> EditionProjec
     return build_edition_projection(registry)
 
 
-def write_edition_projection(registry: CatalogRegistry, out_dir: Path) -> bool:
+def write_edition_projection(registry: CatalogReadable, out_dir: Path) -> bool:
     """Write the versioned projection sidecar and report whether public bytes changed."""
     projection = registry.edition_projection()
     path = out_dir / EDITION_PROJECTION_FILENAME

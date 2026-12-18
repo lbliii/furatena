@@ -1360,8 +1360,9 @@ def register_search_routes(docs: Any, app: App) -> None:
                 )
                 if frozen is not None:
                     return frozen
+            snap = self.catalog.snapshot(include_remote=True)
             body = search_json(
-                self.catalog,
+                snap,
                 base_url=base,
                 subject=subject,
                 status=status,

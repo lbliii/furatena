@@ -920,30 +920,30 @@ Paths use dotted docs.yaml notation; `mounts[]` identifies one inline mount entr
 | `site.home.example[].code` | yes | `str` | — | `furatena.catalog.homepage:Sample.code` |
 | `site.home.search` | no | `bool` | true | `furatena.catalog.config:SiteHomeConfig.search` |
 | `site.navigation` | no | `SiteNavigationConfig \| None` | — | `furatena.catalog.config:SiteConfig.navigation` |
-| `site.navigation.documentation` | yes | `SiteNavSectionConfig` | — | `furatena.catalog.config:SiteNavigationConfig.documentation` |
-| `site.navigation.documentation.menu_label` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.menu_label` |
-| `site.navigation.documentation.dropdown_href` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.dropdown_href` |
-| `site.navigation.documentation.overview_href` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_href` |
-| `site.navigation.documentation.overview_kicker` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_kicker` |
-| `site.navigation.documentation.overview_title` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_title` |
-| `site.navigation.documentation.overview_blurb` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_blurb` |
-| `site.navigation.documentation.links` | yes | `tuple[SiteNavLinkConfig, ...]` | — | `furatena.catalog.config:SiteNavSectionConfig.links` |
-| `site.navigation.documentation.links[].href` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.href` |
-| `site.navigation.documentation.links[].label` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.label` |
-| `site.navigation.documentation.links[].blurb` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.blurb` |
-| `site.navigation.documentation.links[].icon` | no | `str` | `file-text` | `furatena.catalog.config:SiteNavLinkConfig.icon` |
-| `site.navigation.develop` | yes | `SiteNavSectionConfig` | — | `furatena.catalog.config:SiteNavigationConfig.develop` |
-| `site.navigation.develop.menu_label` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.menu_label` |
-| `site.navigation.develop.dropdown_href` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.dropdown_href` |
-| `site.navigation.develop.overview_href` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_href` |
-| `site.navigation.develop.overview_kicker` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_kicker` |
-| `site.navigation.develop.overview_title` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_title` |
-| `site.navigation.develop.overview_blurb` | yes | `str` | — | `furatena.catalog.config:SiteNavSectionConfig.overview_blurb` |
-| `site.navigation.develop.links` | yes | `tuple[SiteNavLinkConfig, ...]` | — | `furatena.catalog.config:SiteNavSectionConfig.links` |
-| `site.navigation.develop.links[].href` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.href` |
-| `site.navigation.develop.links[].label` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.label` |
-| `site.navigation.develop.links[].blurb` | yes | `str` | — | `furatena.catalog.config:SiteNavLinkConfig.blurb` |
-| `site.navigation.develop.links[].icon` | no | `str` | `file-text` | `furatena.catalog.config:SiteNavLinkConfig.icon` |
+| `site.navigation.documentation` | yes | `SiteNavSectionConfig` | — | `furatena.catalog.catalog_nav:SiteNavigationConfig.documentation` |
+| `site.navigation.documentation.menu_label` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.menu_label` |
+| `site.navigation.documentation.dropdown_href` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.dropdown_href` |
+| `site.navigation.documentation.overview_href` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_href` |
+| `site.navigation.documentation.overview_kicker` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_kicker` |
+| `site.navigation.documentation.overview_title` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_title` |
+| `site.navigation.documentation.overview_blurb` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_blurb` |
+| `site.navigation.documentation.links` | yes | `tuple[SiteNavLinkConfig, ...]` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.links` |
+| `site.navigation.documentation.links[].href` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavLinkConfig.href` |
+| `site.navigation.documentation.links[].label` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavLinkConfig.label` |
+| `site.navigation.documentation.links[].blurb` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavLinkConfig.blurb` |
+| `site.navigation.documentation.links[].icon` | no | `str` | `file-text` | `furatena.catalog.catalog_nav:SiteNavLinkConfig.icon` |
+| `site.navigation.develop` | yes | `SiteNavSectionConfig` | — | `furatena.catalog.catalog_nav:SiteNavigationConfig.develop` |
+| `site.navigation.develop.menu_label` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.menu_label` |
+| `site.navigation.develop.dropdown_href` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.dropdown_href` |
+| `site.navigation.develop.overview_href` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_href` |
+| `site.navigation.develop.overview_kicker` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_kicker` |
+| `site.navigation.develop.overview_title` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_title` |
+| `site.navigation.develop.overview_blurb` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.overview_blurb` |
+| `site.navigation.develop.links` | yes | `tuple[SiteNavLinkConfig, ...]` | — | `furatena.catalog.catalog_nav:SiteNavSectionConfig.links` |
+| `site.navigation.develop.links[].href` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavLinkConfig.href` |
+| `site.navigation.develop.links[].label` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavLinkConfig.label` |
+| `site.navigation.develop.links[].blurb` | yes | `str` | — | `furatena.catalog.catalog_nav:SiteNavLinkConfig.blurb` |
+| `site.navigation.develop.links[].icon` | no | `str` | `file-text` | `furatena.catalog.catalog_nav:SiteNavLinkConfig.icon` |
 | `site.navigation_explicit` | no | `bool` | false | `furatena.catalog.config:SiteConfig.navigation_explicit` |
 | `catalog` | no | `CatalogNavConfig` | `CatalogNavConfig(sections=(), append_unlisted=True)` | `furatena.catalog.config:DocsConfig.catalog` |
 | `catalog.sections` | no | `tuple[CatalogSectionConfig, ...]` | — | `furatena.catalog.catalog_nav:CatalogNavConfig.sections` |
@@ -1078,22 +1078,22 @@ implementation treats absence as significant or supplies behavior elsewhere.
 
 | Variable | Modes | Observed defaults | Implementation sources |
 |---|---|---|---|
-| `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:265` |
-| `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:271` |
-| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:523`, `furatena/cli/commands/serve.py:102`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:95` |
+| `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:249` |
+| `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:255` |
+| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:507`, `furatena/cli/commands/serve.py:102`, `furatena/cli/commands/serve.py:115`, `furatena/cli/commands/serve.py:95` |
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:220` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '' | `furatena/catalog/build_identity.py:37`, `furatena/catalog/operational_status.py:167` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:43`, `furatena/cli/commands/upgrade.py:29` |
-| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2209`, `furatena/cli/commands/serve.py:41` |
-| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1994`, `furatena/catalog/route_registrars.py:2013`, `furatena/catalog/static_export.py:160`, `furatena/catalog/static_export.py:386`, `furatena/catalog/static_export.py:394` |
+| `FURA_AUTODOC` | read, write | '1', None | `furatena/catalog/docs_app.py:2193`, `furatena/cli/commands/serve.py:41` |
+| `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:1995`, `furatena/catalog/route_registrars.py:2014`, `furatena/catalog/static_export.py:160`, `furatena/catalog/static_export.py:386`, `furatena/catalog/static_export.py:394` |
 | `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:164`, `furatena/catalog/static_export.py:385`, `furatena/catalog/static_export.py:392`, `furatena/catalog/static_export.py:900`, `furatena/cli/commands/pdf.py:26`, `furatena/cli/commands/serve.py:45` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:87`, `furatena/catalog/content_deployment.py:313`, `furatena/catalog/content_deployment.py:566`, `furatena/catalog/content_deployment.py:678`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:170`, `furatena/catalog/preview_security.py:141` |
 | `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:43` |
 | `FURA_CONTENT_REPOSITORY` | read | '', None | `furatena/catalog/build_identity.py:45`, `furatena/catalog/operational_status.py:150`, `furatena/catalog/site_upgrade.py:385`, `furatena/cli/commands/serve.py:66` |
 | `FURA_CONTENT_RESTART_AFTER_PROMOTION` | read | '1' | `furatena/catalog/route_registrars.py:175` |
 | `FURA_CONTENT_STATE_ROOT` | read | '/data/furatena' | `furatena/catalog/build_identity.py:35`, `furatena/cli/commands/content.py:124` |
-| `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:97`, `furatena/catalog/docs_app.py:300` |
-| `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:265` |
+| `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:97`, `furatena/catalog/docs_app.py:284` |
+| `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:249` |
 | `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:60` |
 | `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/build.py:316`, `furatena/cli/commands/build.py:65`, `furatena/cli/commands/serve.py:59` |
 | `FURA_GITHUB_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:156` |
@@ -1101,7 +1101,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_IMAGE_CHANNEL` | read | 'development' | `furatena/catalog/build_identity.py:100` |
 | `FURA_IMAGE_DIGEST` | read | '', 'unknown' | `furatena/catalog/build_identity.py:101`, `furatena/catalog/content_deployment.py:311`, `furatena/catalog/content_deployment.py:564`, `furatena/catalog/content_deployment.py:676`, `furatena/catalog/content_refresh.py:513`, `furatena/catalog/operational_status.py:168` |
 | `FURA_IMAGE_VERSION` | read | 'development' | `furatena/catalog/build_identity.py:102` |
-| `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:281` |
+| `FURA_KEEP_ALIVE_TIMEOUT` | read | '5' | `furatena/catalog/docs_app.py:265` |
 | `FURA_LANG` | read | '' | `furatena/catalog/i18n.py:112` |
 | `FURA_MCP_STANDARDS_TOKEN` | read | '' | `furatena/cli/commands/mcp.py:70` |
 | `FURA_MODE` | write | None | `furatena/cli/commands/serve.py:62` |
@@ -1118,7 +1118,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
 | `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:117` |
 | `FURA_PLAYGROUND_HOST` | read | '0.0.0.0' | `furatena/catalog/playground.py:245` |
-| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:87` |
+| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:73` |
 | `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:152`, `furatena/cli/commands/serve.py:131`, `furatena/cli/commands/serve.py:47`, `furatena/cli/commands/stop.py:17` |
 | `FURA_PREVIEW_AUTH_TOKEN` | read | '' | `furatena/catalog/preview_security.py:197` |
 | `FURA_PREVIEW_ORIGIN` | read | '' | `furatena/catalog/preview_security.py:143` |
@@ -1127,10 +1127,10 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PREVIEW_SHA` | read | '' | `furatena/catalog/preview_security.py:140` |
 | `FURA_PR_PREVIEW` | read | '' | `furatena/catalog/preview_security.py:138` |
 | `FURA_RELOAD_SRC` | read | '' | `furatena/catalog/dev_banner.py:117`, `furatena/catalog/dev_reload.py:177` |
-| `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:298` |
-| `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:271` |
+| `FURA_SERVER_WORKERS` | read | '' | `furatena/catalog/docs_app.py:282` |
+| `FURA_SESSION_SECRET` | read | None | `furatena/catalog/docs_app.py:255` |
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:342`, `furatena/catalog/signin_provider.py:154` |
-| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:709`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
+| `FURA_STATIC` | read, write | None | `furatena/catalog/docs_app.py:692`, `furatena/catalog/static_export.py:389`, `furatena/catalog/static_export.py:398` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
 | `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:581` |
 | `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:588` |

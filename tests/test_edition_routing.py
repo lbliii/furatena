@@ -98,7 +98,7 @@ def _docs(
                 f"        stable: {stable_target}\n"
                 "      overrides:\n"
                 "        1.0.0:\n"
-                f"          status: {historical_status}\n",
+                f"          status: {historical_status}\n"
             )
         )
     return DocsApp.from_paths(

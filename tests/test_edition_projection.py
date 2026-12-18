@@ -118,7 +118,7 @@ def pilot(tmp_path_factory: pytest.TempPathFactory) -> tuple[DocsApp, Path, Path
                 "      path: sdk\n"
                 "    editions:\n"
                 "      source: tags\n"
-                "      count: 2\n",
+                "      count: 2\n"
             )
         )
     docs = DocsApp.from_paths(

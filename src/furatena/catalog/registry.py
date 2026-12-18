@@ -58,6 +58,13 @@ from furatena.catalog.record_types import CatalogGraphRecord, EdgeRecord, Namesp
 from furatena.catalog.rewrites import normalize_internal_url
 from furatena.catalog.runtime import ServeMode
 from furatena.catalog.search import SearchHit, search_nodes
+from furatena.catalog.snapshot import (
+    CatalogSnapshot,
+    FederatedCatalogSearchHit,
+    build_catalog_snapshot,
+    freeze_backlinks,
+    search_pinned_shards,
+)
 from furatena.catalog.source_sync_state import SourceSyncStateStore
 from furatena.catalog.sources.git import sync_git_source
 from furatena.catalog.sources.types import (
@@ -71,48 +78,6 @@ __all__ = ["CatalogRegistry", "MountConfig", "load_mounts"]
 
 _REMOTE_RESIDENT_SHARD_ENTRIES = 32
 _REMOTE_RESIDENT_SHARD_BYTES = 256 * 1024 * 1024
-
-
-@dataclass(frozen=True, slots=True)
-class _CatalogReadGeneration:
-    """One immutable publication unit for free-threaded catalog readers."""
-
-    id: int
-    edition: str
-    shards: Mapping[str, DocCatalog]
-    backlinks: Mapping[str, tuple[Mapping[str, str], ...]]
-    translation_index: Mapping[str, Mapping[str, str]]
-    inventory_store: InventoryStore | None
-    edges: tuple[EdgeRecord, ...] | None
-    namespaces: tuple[NamespaceRecord, ...] | None
-
-
-@dataclass(frozen=True, slots=True)
-class FederatedCatalogSearchHit:
-    """A remote shard result resolved to the active catalog generation."""
-
-    node: DocNode
-    score: float
-    snippet: str
-    keyword_score: float
-    tfidf_score: float
-
-
-class _CatalogReadSnapshotContext:
-    """Context manager that resets a read pin without rewriting exceptions."""
-
-    def __init__(self, registry: CatalogRegistry, *, latest: bool) -> None:
-        self._registry = registry
-        self._latest = latest
-        self._token: Any = None
-
-    def __enter__(self) -> None:
-        self._token = self._registry._pin_read_generation(latest=self._latest)
-
-    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> bool:
-        _ = exc_type, exc, traceback
-        self._registry._read_generation_context.reset(self._token)
-        return False
 
 
 @dataclass(slots=True)
@@ -347,98 +312,6 @@ def _count_source_files(root: Path, extensions: tuple[str, ...]) -> int:
     )
 
 
-def _search_pinned_shards(
-    catalog: CatalogRegistry,
-    query: str,
-    scoped_shards: dict[str, Any],
-    target_edition: str,
-    *,
-    limit: int,
-    subject: AccessSubject | None,
-    include_private: bool,
-    section: str | None,
-    tag: str | None,
-    lang: str | None,
-    url_prefix: str | None,
-    status: str | None,
-    include_preview: bool,
-    include_eol: bool,
-) -> tuple[FederatedCatalogSearchHit, ...]:
-    """Use the same verified descriptors for search, materialization and authorization."""
-    if catalog.remote_shards is None:
-        return ()
-    exact_search = getattr(catalog.remote_shards, "_search_generations", None)
-    if callable(exact_search):
-        result = exact_search(
-            query,
-            shards=tuple(scoped_shards.values()),
-            limit=max(limit * 2, 16),
-            status=status,
-            include_preview=include_preview,
-            include_eol=include_eol,
-        )
-    else:
-        result = catalog.remote_shards.search(
-            query,
-            mounts=set(scoped_shards),
-            edition=target_edition,
-            limit=max(limit * 2, 16),
-            status=status,
-            include_preview=include_preview,
-            include_eol=include_eol,
-        )
-    hits: list[FederatedCatalogSearchHit] = []
-    for hit in result.hits:
-        shard = scoped_shards.get(hit.mount)
-        if shard is None or getattr(shard, "fingerprint", None) != hit.shard_fingerprint:
-            continue
-        if hit.node_id not in shard.public_node_ids:
-            continue
-        mount_configs = getattr(catalog, "_mount_by_id", None)
-        if isinstance(mount_configs, Mapping):
-            mount_config = mount_configs.get(hit.mount)
-            if mount_config is None:
-                continue
-            remote_catalog = catalog._build_remote_generation_shard(
-                mount_config,
-                shard,
-                route_edition=hit.edition,
-                admission_edition=target_edition,
-            )
-            _mount_id, _edition_id, slug = hit.node_id.split(":", 2)
-            node = remote_catalog.get_by_slug("" if slug == "index" else slug)
-        else:
-            node = catalog.get_by_node_id(hit.node_id)
-        if node is None or node.mount != hit.mount or node.edition != hit.edition:
-            continue
-        if not include_private and not catalog.can_access_node(
-            node,
-            subject,
-            permission=AccessPermission.SEARCH,
-        ):
-            continue
-        if section is not None and node.section != section:
-            continue
-        if tag is not None and tag not in node.tags:
-            continue
-        if lang is not None and node.lang != lang:
-            continue
-        if url_prefix is not None and not node.url.startswith(url_prefix):
-            continue
-        hits.append(
-            FederatedCatalogSearchHit(
-                node=node,
-                score=hit.score,
-                snippet=hit.snippet,
-                keyword_score=hit.keyword_score,
-                tfidf_score=hit.tfidf_score,
-            )
-        )
-        if len(hits) >= limit:
-            break
-    return tuple(hits)
-
-
 class CatalogRegistry:
     """Federated documentation graph composed of per-mount catalog shards."""
 
@@ -493,9 +366,7 @@ class CatalogRegistry:
         self._edition_context: ContextVar[str] = ContextVar(
             f"furatena_edition_{id(self)}", default=self._default_channel
         )
-        self._read_generation_context: ContextVar[_CatalogReadGeneration | None] = ContextVar(
-            f"furatena_read_generation_{id(self)}", default=None
-        )
+
         self.i18n_config = i18n_config or DocsI18nConfig()
         self.catalog_nav = catalog_nav
         self.site_mark = site_mark
@@ -564,7 +435,7 @@ class CatalogRegistry:
         self._query_graph_lock = Lock()
         self._generation = 0
         self._generation_lock = Lock()
-        self._read_generation: _CatalogReadGeneration | None = None
+        self._snapshot: CatalogSnapshot | None = None
         self._remote_mount_generations: dict[str, str] = {}
         self._federated_backlinks: dict[str, list[dict[str, str]]] = {}
         self._pending_remote_link_shards: dict[str, str] = {}
@@ -813,18 +684,7 @@ class CatalogRegistry:
             admit=descriptor_is_current,
         )
         backlinks = self._reconcile_remote_link_snapshot(remote)
-        pinned = self._read_generation_context.get()
-        snapshot_edition = admission_edition or route_edition
-        if pinned is not None and pinned.edition == snapshot_edition:
-            shards = dict(pinned.shards)
-            shards[mount.id] = shard
-            self._read_generation_context.set(
-                replace(
-                    pinned,
-                    shards=MappingProxyType(shards),
-                    backlinks=_freeze_backlinks(backlinks),
-                )
-            )
+        _ = admission_edition, backlinks
         shard._renderer.attach_reference_context(
             catalog=self,
             inventory_store=self._inventory_store,
@@ -1044,16 +904,13 @@ class CatalogRegistry:
             )
             backlinks = self._link_index.reconcile_with_backlinks(snapshot, edition=remote.edition)
             self._set_pending_remote_link_shard(remote.identity, None)
-            if (
-                self._read_generation is not None
-                and self._read_generation.edition == remote.edition
-            ):
+            if self._snapshot is not None and self._snapshot.edition == remote.edition:
                 self._federated_backlinks = {
                     url: [dict(ref) for ref in refs] for url, refs in backlinks.items()
                 }
-                self._read_generation = replace(
-                    self._read_generation,
-                    backlinks=_freeze_backlinks(backlinks),
+                self._snapshot = replace(
+                    self._snapshot,
+                    backlinks=freeze_backlinks(backlinks),
                 )
             return backlinks
 
@@ -1300,44 +1157,100 @@ class CatalogRegistry:
         """Scope catalog reads to one edition without cross-request shared mutation."""
         token = self._edition_context.set(edition)
         try:
-            with self.read_snapshot():
-                yield
+            yield
         finally:
             self._edition_context.reset(token)
 
-    def _pin_read_generation(self, *, latest: bool) -> Any:
-        pinned = self._read_generation_context.get()
-        if not latest and pinned is not None and pinned.edition == self.active_channel:
-            return self._read_generation_context.set(pinned)
-        with self._publication_lock:
-            generation = self._read_generation
-            if generation is None:
-                raise RuntimeError("The catalog read generation has not been initialized yet.")
-            if generation.edition != self.active_channel:
-                with self._edition_shards_lock:
-                    shards = self._edition_shards.get(self.active_channel)
-                    if shards is None:
-                        shards = self._load_edition_shards(
-                            self.active_channel,
-                            include_remote=False,
-                        )
-                        self._edition_shards[self.active_channel] = shards
-                nodes = tuple(node for shard in shards.values() for node in shard.nodes)
-                generation = _CatalogReadGeneration(
-                    id=generation.id,
-                    edition=self.active_channel,
-                    shards=MappingProxyType(dict(shards)),
-                    backlinks=_freeze_backlinks(self._link_index.backlinks(self.active_channel)),
-                    translation_index=_freeze_translation_index(build_translation_index(nodes)),
-                    inventory_store=self._inventory_store,
-                    edges=None,
-                    namespaces=None,
-                )
-            return self._read_generation_context.set(generation)
+    def _publish_snapshot(self, *, generation_id: int) -> CatalogSnapshot:
+        snap = build_catalog_snapshot(
+            generation=generation_id,
+            edition=self._default_channel,
+            mounts=self.mounts,
+            shards=self._shards,
+            backlinks=self._federated_backlinks,
+            translation_index=self._translation_index or {},
+            inventory_store=self._inventory_store,
+            edges=self._edges,
+            namespaces=self._namespaces,
+            rewrite_table=self.rewrite_table,
+            i18n_config=self.i18n_config,
+            catalog_nav=self.catalog_nav,
+            catalog_identity=self.catalog_identity,
+            default_mount_id=self.default_mount.id,
+            site_mark=self.site_mark,
+            profiles=self.profiles,
+            remote_shards=self.remote_shards,
+            registry=self,
+        )
+        self._snapshot = snap
+        return snap
 
-    def read_snapshot(self, *, latest: bool = False) -> _CatalogReadSnapshotContext:
-        """Pin one immutable composed shard generation for a complete request read."""
-        return _CatalogReadSnapshotContext(self, latest=latest)
+    def snapshot(
+        self,
+        edition: str | None = None,
+        *,
+        assets: Mapping[str, str] | None = None,
+        include_remote: bool = False,
+    ) -> CatalogSnapshot:
+        """Return one immutable snapshot of the resolved catalog for lock-free reads."""
+        target_edition = edition or self.active_channel
+        snap = self._snapshot
+        if snap is None:
+            raise RuntimeError("The catalog snapshot has not been initialized yet.")
+        if target_edition == snap.edition and not assets and not include_remote:
+            return snap
+        if target_edition == snap.edition:
+            shards = dict(snap.shards)
+            if include_remote:
+                for mount in self.mounts:
+                    if mount.source.provider == "remote-shard":
+                        shard = self._active_shard(mount.id)
+                        if shard is not None:
+                            shards[mount.id] = shard
+            return build_catalog_snapshot(
+                generation=snap.generation,
+                edition=target_edition,
+                mounts=self.mounts,
+                shards=shards,
+                backlinks=self._link_index.backlinks(target_edition),
+                translation_index=self._translation_index if not include_remote else None,
+                inventory_store=self._inventory_store,
+                edges=self._edges if not include_remote else None,
+                namespaces=self._namespaces if not include_remote else None,
+                assets=assets,
+                rewrite_table=self.rewrite_table,
+                i18n_config=self.i18n_config,
+                catalog_nav=self.catalog_nav,
+                catalog_identity=self.catalog_identity,
+                default_mount_id=self.default_mount.id,
+                site_mark=self.site_mark,
+                profiles=self.profiles,
+                remote_shards=self.remote_shards,
+                registry=self,
+            )
+        with self._edition_shards_lock:
+            shards = self._edition_shards.get(target_edition)
+            if shards is None:
+                shards = self._load_edition_shards(target_edition, include_remote=False)
+                self._edition_shards[target_edition] = shards
+        return build_catalog_snapshot(
+            generation=snap.generation,
+            edition=target_edition,
+            mounts=self.mounts,
+            shards=shards,
+            backlinks=self._link_index.backlinks(target_edition),
+            inventory_store=self._inventory_store,
+            assets=assets,
+            rewrite_table=self.rewrite_table,
+            i18n_config=self.i18n_config,
+            catalog_nav=self.catalog_nav,
+            catalog_identity=self.catalog_identity,
+            default_mount_id=self.default_mount.id,
+            site_mark=self.site_mark,
+            profiles=self.profiles,
+            remote_shards=self.remote_shards,
+            registry=self,
+        )
 
     def edition_ids_for(self, mount_id: str) -> tuple[str, ...]:
         """Public edition ids discovered for one mount, including ``latest``."""
@@ -1381,15 +1294,7 @@ class CatalogRegistry:
     def _active_shards(self) -> Mapping[str, DocCatalog]:
         with self._publication_lock:
             edition = self.active_channel
-            pinned = self._read_generation_context.get()
-            if pinned is not None and pinned.edition == edition:
-                shards = dict(pinned.shards)
-                for mount in self.mounts:
-                    if mount.id not in shards:
-                        shard = self._active_shard(mount.id)
-                        if shard is not None:
-                            shards[mount.id] = shard
-                return shards
+
             if edition == self._default_channel or edition == "latest":
                 shards = dict(self._shards)
                 for mount in self.mounts:
@@ -1430,11 +1335,7 @@ class CatalogRegistry:
         if mount is None:
             return None
         edition = self.active_channel
-        pinned = self._read_generation_context.get()
-        if pinned is not None and pinned.edition == edition:
-            shard = pinned.shards.get(mount_id)
-            if shard is not None:
-                return shard
+
         if mount.source.provider == "remote-shard":
             if not self._can_materialize_remote():
                 return None
@@ -1456,7 +1357,6 @@ class CatalogRegistry:
                 loaded_from="remote-shard",
                 loaded=True,
             )
-            self._pin_remote_shard_for_request(mount_id, shard)
             return shard
         if edition == self._default_channel or edition == "latest":
             return self._shards.get(mount_id)
@@ -1528,26 +1428,6 @@ class CatalogRegistry:
                 continue
             counts[mount.id] = len(remote.public_node_ids)
         return counts
-
-    def _pin_remote_shard_for_request(self, mount_id: str, shard: DocCatalog) -> None:
-        """Add one lazy remote shard to the current immutable request generation."""
-        pinned = self._read_generation_context.get()
-        if (
-            pinned is None
-            or pinned.edition != self.active_channel
-            or pinned.shards.get(mount_id) is shard
-        ):
-            return
-        shards = dict(pinned.shards)
-        shards[mount_id] = shard
-        self._read_generation_context.set(
-            replace(
-                pinned,
-                shards=MappingProxyType(shards),
-                edges=None,
-                namespaces=None,
-            )
-        )
 
     def _load_edition_shards(
         self, edition: str, *, include_remote: bool = True
@@ -1701,11 +1581,7 @@ class CatalogRegistry:
         subject: AccessSubject | None = None,
     ) -> CatalogGraphRecord:
         """Return one access-scoped graph serialization per catalog generation."""
-        pinned = self._read_generation_context.get()
-        if pinned is not None:
-            from furatena.catalog.export import catalog_graph
 
-            return catalog_graph(cast(Any, self), include_private=include_private, subject=subject)
         with self._publication_lock:
             key = (self.active_channel, include_private, subject)
             with self._query_graph_lock:
@@ -1874,30 +1750,17 @@ class CatalogRegistry:
             with self._generation_lock:
                 self._generation += 1
                 generation_id = self._generation
-            self._read_generation = _CatalogReadGeneration(
-                id=generation_id,
-                edition=self._default_channel,
-                shards=MappingProxyType(dict(self._shards)),
-                backlinks=_freeze_backlinks(self._federated_backlinks),
-                translation_index=_freeze_translation_index(self._translation_index or {}),
-                inventory_store=self._inventory_store,
-                edges=tuple(self._edges) if self._edges is not None else None,
-                namespaces=tuple(self._namespaces) if self._namespaces is not None else None,
-            )
+            self._publish_snapshot(generation_id=generation_id)
 
     @property
     def generation(self) -> int:
         """Monotonic generation incremented after federated catalog publication."""
-        pinned = self._read_generation_context.get()
-        if pinned is not None:
-            return pinned.id
         with self._generation_lock:
             return self._generation
 
     @property
     def inventory_store(self) -> InventoryStore | None:
-        pinned = self._read_generation_context.get()
-        return pinned.inventory_store if pinned is not None else self._inventory_store
+        return self._inventory_store
 
     def inventories_metadata(self) -> list[dict[str, Any]]:
         store = self.inventory_store
@@ -2031,8 +1894,7 @@ class CatalogRegistry:
         """Slugs with pending invalidation hints for author-mode polling."""
         normalized = slug.strip("/") if slug else None
         entries: list[dict[str, object]] = []
-        pinned = self._read_generation_context.get()
-        shards = pinned.shards if pinned is not None else self._shards
+        shards = self._shards
         for mount in self.mounts:
             shard = shards.get(mount.id)
             if shard is None:
@@ -2147,9 +2009,7 @@ class CatalogRegistry:
 
     @property
     def translation_index(self) -> dict[str, dict[str, str]]:
-        pinned = self._read_generation_context.get()
-        if pinned is not None:
-            return {key: dict(value) for key, value in pinned.translation_index.items()}
+
         if self.active_channel != "latest":
             return build_translation_index(self.nodes)
         if self._translation_index is None:
@@ -2221,13 +2081,8 @@ class CatalogRegistry:
 
     def backlinks_for(self, node: DocNode) -> list[dict[str, str]]:
         key = normalize_internal_url(node.url, self.rewrite_table) or node.url
-        pinned = self._read_generation_context.get()
-        if pinned is not None:
-            indexed = [dict(ref) for ref in pinned.backlinks.get(key, ())]
-            shard = pinned.shards.get(node.mount)
-        else:
-            indexed = self._link_index.backlinks_for(node.edition, key)
-            shard = self._active_shard(node.mount)
+        indexed = self._link_index.backlinks_for(node.edition, key)
+        shard = self._active_shard(node.mount)
         native = shard.backlinks_for(node) if shard is not None else []
         merged = {item["href"]: dict(item) for item in native}
         merged.update((item["href"], item) for item in indexed)
@@ -2563,7 +2418,7 @@ class CatalogRegistry:
                 scoped_shards[mount_id] = shard
         if not scoped_shards:
             return ()
-        return _search_pinned_shards(
+        return search_pinned_shards(
             self,
             query,
             scoped_shards,
@@ -2584,9 +2439,7 @@ class CatalogRegistry:
         return {mount.id for mount in self.mounts if mount.source.provider == "remote-shard"}
 
     def graph_edges(self) -> list[EdgeRecord]:
-        pinned = self._read_generation_context.get()
-        if pinned is not None and pinned.edges is not None:
-            return list(pinned.edges)
+
         with self._publication_lock:
             latest = self.active_channel == "latest"
             if latest and self._edges is not None:
@@ -2632,7 +2485,7 @@ class CatalogRegistry:
                 if key not in seen:
                     edges.append(edge)
                     seen.add(key)
-            if latest and pinned is None:
+            if latest:
                 self._edges = edges
             return edges
 
@@ -2676,9 +2529,7 @@ class CatalogRegistry:
         return deepcopy(dict(self.edition_projection().metrics))
 
     def namespaces(self) -> list[NamespaceRecord]:
-        pinned = self._read_generation_context.get()
-        if pinned is not None and pinned.namespaces is not None:
-            return list(pinned.namespaces)
+
         with self._publication_lock:
             latest = self.active_channel == "latest"
             if latest and self._namespaces is not None:
@@ -2707,7 +2558,7 @@ class CatalogRegistry:
                         banner=lifecycle.banner,
                     )
                 )
-            if latest and pinned is None:
+            if latest:
                 self._namespaces = records
             return records
 
@@ -2748,19 +2599,46 @@ class CatalogRegistry:
             **kwargs,
         )
 
+    def _nav_tree_for_shards(
+        self,
+        shards: Mapping[str, DocCatalog],
+        *,
+        active_url: str | None = None,
+        lang: str | None = None,
+    ) -> list[dict[str, Any]]:
+        return self.nav_tree(active_url=active_url, lang=lang)
 
-def _freeze_backlinks(
-    value: Mapping[str, list[dict[str, str]]],
-) -> Mapping[str, tuple[Mapping[str, str], ...]]:
-    return MappingProxyType(
-        {key: tuple(MappingProxyType(dict(item)) for item in items) for key, items in value.items()}
-    )
+    def _docs_section_nav_for_shards(
+        self,
+        shards: Mapping[str, DocCatalog],
+        *,
+        active_url: str | None = None,
+        lang: str | None = None,
+    ) -> list[dict[str, Any]]:
+        return self.docs_section_nav(active_url=active_url, lang=lang)
 
+    def _catalog_rail_for_shards(
+        self,
+        shards: Mapping[str, DocCatalog],
+        *,
+        active_url: str | None = None,
+        lang: str | None = None,
+    ) -> list[dict[str, Any]]:
+        return self.catalog_rail_items(active_url=active_url, lang=lang)
 
-def _freeze_translation_index(
-    value: Mapping[str, Mapping[str, str]],
-) -> Mapping[str, Mapping[str, str]]:
-    return MappingProxyType({key: MappingProxyType(dict(items)) for key, items in value.items()})
+    def _compute_graph_edges(
+        self,
+        shards: Mapping[str, DocCatalog],
+        pages: tuple[DocNode, ...],
+        edition: str,
+    ) -> list[EdgeRecord]:
+        return self.graph_edges()
+
+    def _compute_namespaces(
+        self,
+        shards: Mapping[str, DocCatalog],
+    ) -> list[NamespaceRecord]:
+        return self.namespaces()
 
 
 def _doc_catalog_resident_size(catalog: DocCatalog) -> int:
