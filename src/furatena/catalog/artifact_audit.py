@@ -219,10 +219,19 @@ class _HTMLReferenceParser(HTMLParser):
             "twitter:image:alt": None,
         }
         findings = []
+        # Sites that turn off generated preview images publish the text tags only.
+        has_image = bool(
+            self.metadata.get("og:image", "").strip()
+            or self.metadata.get("twitter:image", "").strip()
+        )
+        if not has_image:
+            for field in [f for f in required if f.startswith("twitter:") or "image" in f]:
+                del required[field]
         if expected_url:
             required["canonical"] = expected_url
             for key in ("title", "description", "image:alt"):
-                required[f"twitter:{key}"] = self.metadata.get(f"og:{key}", "").strip()
+                if f"twitter:{key}" in required:
+                    required[f"twitter:{key}"] = self.metadata.get(f"og:{key}", "").strip()
             for field, attribute in self.misplaced_fields.items():
                 findings.append(
                     ArtifactAuditFinding(
