@@ -394,7 +394,9 @@ def test_multilocale_doc_nodes_and_rail_thread_safe_under_parallel_access(
         ][idx % 3]
         nodes = catalog.doc_nodes(lang=lang)
         assert nodes, f"empty doc_nodes for {lang}"
-        assert all(n.lang == lang for n in nodes), f"leaked langs for {lang}: {[n.lang for n in nodes]}"
+        assert all(n.lang == lang for n in nodes), (
+            f"leaked langs for {lang}: {[n.lang for n in nodes]}"
+        )
         rail = catalog.catalog_rail_items(active_url=url, lang=lang)
         active = [item for item in rail if item.get("active")]
         assert len(active) == 1 and active[0]["title"] == expected_title, (
@@ -564,7 +566,9 @@ def test_hugo_synthetic_home_puts_summary_in_description_not_left_aligned_body(
 
     src = tmp_path / "hugo-site"
     (src / "hugo.toml").parent.mkdir(parents=True, exist_ok=True)
-    (src / "hugo.toml").write_text('title = "Kubernetes"\ndefaultContentLanguage = "en"\n', encoding="utf-8")
+    (src / "hugo.toml").write_text(
+        'title = "Kubernetes"\ndefaultContentLanguage = "en"\n', encoding="utf-8"
+    )
     (src / "content" / "en" / "docs" / "concepts").mkdir(parents=True, exist_ok=True)
     (src / "content" / "en" / "docs" / "concepts" / "_index.md").write_text(
         "---\ntitle: Concepts\n---\nConcepts overview.\n", encoding="utf-8"

@@ -427,6 +427,7 @@ def _run_config_migrations(args: argparse.Namespace) -> None:
         files = ", ".join([*item.changed, *(f"removed {name}" for name in item.removed)])
         print(f"{item.status} {item.migration} ({item.version})" + (f": {files}" if files else ""))
 
+
 def configure(sub: Any) -> None:
     migrate = sub.add_parser("migrate", help="Lower MDX JSX to Patitas directives")
     migrate.add_argument("paths", nargs="*", help="Optional .mdx files")
