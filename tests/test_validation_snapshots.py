@@ -134,6 +134,9 @@ def test_author_requests_reuse_snapshot_and_content_edit_refreshes_diagnostics(
     output = io.StringIO()
     with redirect_stdout(output), redirect_stderr(output):
         docs.app.freeze()
+    # Warm the snapshot once (in live serve mode, run_docs_dev_server does this
+    # asynchronously after bind) so the block below verifies steady-state reuse.
+    docs.validation.snapshot()
     if docs.catalog._watcher is not None:
         docs.catalog._watcher.stop()
         docs.catalog._watcher = None
@@ -327,3 +330,34 @@ def test_incremental_validation_matches_full_check_across_edits(tmp_path: Path) 
         assert any("new-target" in e for e in docs.validation.snapshot().errors)
     finally:
         docs.validation.stop()
+
+
+def test_startup_preflight_does_not_block_on_full_content_validation(tmp_path: Path) -> None:
+    from furatena.catalog.dev_banner import compose_serve_preflight
+
+    content_root = generate_author_corpus(tmp_path / "source", page_count=3)
+    app_root = tmp_path / "app"
+    docs_yaml = _write_author_config(app_root, content_root)
+    copy_app_theme(app_root, APP_ROOT)
+    docs = DocsApp.from_paths(
+        docs_yaml,
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        workers=1,
+    )
+    if docs.catalog._watcher is not None:
+        docs.catalog._watcher.stop()
+        docs.catalog._watcher = None
+
+    with instrument_author_runtime() as counts:
+        result = compose_serve_preflight(
+            docs.app,
+            docs.serve,
+            page_count=len(docs.catalog.nodes),
+            mount_count=len(docs.catalog.mounts),
+            configured_url="http://127.0.0.1:8001/",
+            run_contract_checks=True,
+        )
+    assert result.ok
+    assert counts.full_validation_calls == 0

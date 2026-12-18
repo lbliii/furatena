@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from contextlib import suppress
 from dataclasses import dataclass
@@ -202,6 +203,19 @@ def run_docs_dev_server(
     app._ensure_frozen()
     reload_dirs = process_reload_dirs(docs_app.repo_root)
     os.chdir(docs_root)
+    warmup_timer: threading.Timer | None = None
+    catalog = getattr(docs_app, "catalog", None)
+    validation = getattr(docs_app, "validation", None)
+    if (
+        catalog is not None
+        and validation is not None
+        and hasattr(validation, "schedule_refresh")
+        and not catalog._remote_mount_ids()
+    ):
+        warmup_timer = threading.Timer(0.25, validation.schedule_refresh)
+        warmup_timer.daemon = True
+        warmup_timer.name = "fura-validate-warmup"
+        warmup_timer.start()
     try:
         run_dev_server(
             app,
@@ -222,4 +236,8 @@ def run_docs_dev_server(
         print(message, file=sys.stderr)
         raise SystemExit(1) from exc
     finally:
+        if warmup_timer is not None:
+            warmup_timer.cancel()
+        if validation is not None and hasattr(validation, "stop"):
+            validation.stop()
         os.chdir(previous_cwd)

@@ -664,10 +664,9 @@ class DocsApp:
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
         app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)
-        if self._is_author_mode() and not self.catalog._remote_mount_ids():
-            # Warm local diagnostics during contract checks, once Kida is ready.
-            # A federated catalog must stay descriptor-only during startup.
-            app.register_contract_check(lambda _snapshot, _result: self.validation.snapshot())
+        # Content validation is warmed asynchronously after the author dev server
+        # starts listening (see run_docs_dev_server) so startup preflight does not
+        # block binding on a full catalog content check.
 
         @app.route("/_nav/{lang}/sidebar.html", referenced=True)
         def static_nav_sidebar_fragment(lang: str, request: Request) -> Template:
