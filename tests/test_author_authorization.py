@@ -59,7 +59,7 @@ def _source_revision(path: Path) -> str:
 def test_cli_author_engine_enforces_role_operation_matrix(tmp_path: Path) -> None:
     app_root = tmp_path / "docs-site"
     main(["init", str(app_root), "--name", "Authorization Matrix"])
-    mounts = load_mounts(app_root / "mounts.yaml", repo_root=app_root)
+    mounts = load_mounts(app_root / "docs.yaml", repo_root=app_root)
     target = app_root / "content" / "docs" / "get-started.md"
     source = target.read_text(encoding="utf-8")
 
@@ -260,7 +260,7 @@ def test_remote_author_serve_fails_closed_without_identity(
 def test_author_source_revision_rejects_unrelated_concurrent_change(tmp_path: Path) -> None:
     app_root = tmp_path / "docs-site"
     main(["init", str(app_root), "--name", "Revision Preconditions"])
-    mounts = load_mounts(app_root / "mounts.yaml", repo_root=app_root)
+    mounts = load_mounts(app_root / "docs.yaml", repo_root=app_root)
     subject = _subject(AccessRole.ADMIN)
     target = app_root / "content" / "docs" / "get-started.md"
 

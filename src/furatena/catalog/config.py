@@ -10,10 +10,17 @@ from typing import Any
 import yaml
 
 from furatena.catalog.brand import Brand, brand_from_data, read_brand, starter_brand
-from furatena.catalog.catalog_nav import CatalogNavConfig, parse_catalog_nav
+from furatena.catalog.catalog_nav import (
+    CatalogNavConfig,
+    SiteNavigationConfig,
+    SiteNavLinkConfig,
+    SiteNavSectionConfig,
+    parse_catalog_nav,
+)
 from furatena.catalog.content_profiles import ContentProfile, parse_profiles, starters
 from furatena.catalog.homepage import HomeHero, Sample, parse_options
 from furatena.catalog.i18n import DocsI18nConfig, load_i18n_config
+from furatena.catalog.mounts import MountConfig, parse_mounts
 from furatena.catalog.settings_store import settings_path
 
 _EFFECTS_CODE = frozenset({"flat", "subtle", "glow"})
@@ -276,31 +283,6 @@ class SiteHomeConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class SiteNavLinkConfig:
-    href: str
-    label: str
-    blurb: str
-    icon: str = "file-text"
-
-
-@dataclass(frozen=True, slots=True)
-class SiteNavSectionConfig:
-    menu_label: str
-    dropdown_href: str
-    overview_href: str
-    overview_kicker: str
-    overview_title: str
-    overview_blurb: str
-    links: tuple[SiteNavLinkConfig, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class SiteNavigationConfig:
-    documentation: SiteNavSectionConfig
-    develop: SiteNavSectionConfig
-
-
-@dataclass(frozen=True, slots=True)
 class CatalogIdentityConfig:
     """Enterprise identity defaults for one configured docs site."""
 
@@ -326,6 +308,8 @@ class SiteConfig:
     mark: str = "D"
     home: SiteHomeConfig = field(default_factory=SiteHomeConfig)
     navigation: SiteNavigationConfig | None = None
+
+    navigation_explicit: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,7 +391,7 @@ class DocsConfig:
     identity: CatalogIdentityConfig = field(default_factory=CatalogIdentityConfig)
     delivery: DeliveryConfig = field(default_factory=DeliveryConfig)
     extras: ExtrasConfig = field(default_factory=ExtrasConfig)
-    mounts_path: Path | None = None
+    mounts: tuple[MountConfig, ...] = ()
     rewrites_path: Path | None = None
     inventories_path: Path | None = None
     i18n: DocsI18nConfig = field(default_factory=DocsI18nConfig)
@@ -1068,6 +1052,7 @@ def _parse_site_config(raw: object, *, app_root: Path) -> SiteConfig:
     home = _parse_home_config(site_raw.get("home"), site_name=name, app_root=app_root)
     nav_raw = site_raw.get("navigation")
     navigation = default_site_navigation(name)
+    navigation_explicit = isinstance(nav_raw, dict) and bool(nav_raw)
     if isinstance(nav_raw, dict):
         navigation = SiteNavigationConfig(
             documentation=_parse_nav_section(
@@ -1082,6 +1067,7 @@ def _parse_site_config(raw: object, *, app_root: Path) -> SiteConfig:
         mark=mark,
         home=home,
         navigation=navigation,
+        navigation_explicit=navigation_explicit,
     )
 
 
@@ -1214,8 +1200,7 @@ def load_docs_config(path: Path) -> DocsConfig:
     if presentation.layout or presentation.skin or presentation.overrides:
         theme = replace(theme, use=presentation.skin)
 
-    mounts_raw = raw.get("mounts")
-    mounts_path = _resolve_path(root, str(mounts_raw)) if mounts_raw else root / "mounts.yaml"
+    mounts = parse_mounts(raw.get("mounts"), base_dir=root, config_path=path)
 
     rewrites_raw = raw.get("rewrites")
     rewrites_path = _resolve_path(root, str(rewrites_raw)) if rewrites_raw else None
@@ -1274,7 +1259,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         identity=identity,
         delivery=delivery,
         extras=extras,
-        mounts_path=mounts_path,
+        mounts=mounts,
         rewrites_path=rewrites_path,
         inventories_path=inventories_path,
         i18n=i18n,

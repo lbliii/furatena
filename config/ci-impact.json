@@ -533,6 +533,10 @@
         "scripts/reader_journey.py",
         "scripts/reader_live.py",
         "scripts/reader_rollout.py",
+        "scripts/rollout_candidate.py",
+        "scripts/starter_candidate.py",
+        "tests/test_starter_candidate.py",
+        "scripts/portable_stack_candidate.py",
         "tests/test_reader_rollout.py",
         "config/reader-baselines*.json",
         "scripts/reader_baselines.py",
@@ -674,6 +678,7 @@
     {
       "paths": [
         "src/furatena/catalog/content_*.py",
+        "src/furatena/catalog/mounts.py",
         "src/furatena/catalog/registry.py",
         "src/furatena/catalog/snapshot.py",
         "src/furatena/catalog/patitas_bridge.py",
@@ -746,6 +751,7 @@
         "src/furatena/catalog/inventories/**",
         "src/furatena/catalog/check.py",
         "src/furatena/catalog/content_*.py",
+        "src/furatena/catalog/mounts.py",
         "src/furatena/catalog/registry.py",
         "tests/test_fura_cli_standalone.py"
       ],
@@ -817,6 +823,7 @@
         "src/furatena/catalog/railway_*.py",
         "src/furatena/catalog/rate_limit.py",
         "src/furatena/catalog/record_types.py",
+        "src/furatena/catalog/mounts.py",
         "src/furatena/catalog/registry.py",
         "src/furatena/catalog/remote_shards.py",
         "src/furatena/catalog/retrieval_*.py",

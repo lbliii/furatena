@@ -20,7 +20,52 @@ theme:
   id: furatena
   templates: ../../../app/theme
 
-mounts: mounts.yaml
+mounts:
+  - id: chirp
+    label: Chirp
+    default: true
+    url_prefix: /chirp
+    source:
+      provider: git
+      repo: https://github.com/lbliii/chirp.git
+      ref: main
+      path: site/content
+  - id: pounce
+    label: Pounce
+    default: false
+    url_prefix: /pounce
+    source:
+      provider: git
+      repo: https://github.com/lbliii/pounce.git
+      ref: main
+      path: site/content
+  - id: patitas
+    label: Patitas
+    default: false
+    url_prefix: /patitas
+    source:
+      provider: git
+      repo: https://github.com/lbliii/patitas.git
+      ref: main
+      path: site/content
+  - id: rosettes
+    label: Rosettes
+    default: false
+    url_prefix: /rosettes
+    source:
+      provider: git
+      repo: https://github.com/lbliii/rosettes.git
+      ref: main
+      path: site/content
+  - id: plume
+    label: Plume
+    default: false
+    url_prefix: /plume
+    source:
+      provider: git
+      repo: https://github.com/lbliii/plume.git
+      ref: master
+      path: docs/design
 
 compose:
   collection:

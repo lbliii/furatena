@@ -16,7 +16,6 @@ from pathlib import Path
 from furatena.catalog.autodoc import autodoc_input_paths
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.inventories import load_inventories_config
-from furatena.catalog.registry import load_mounts
 
 _IGNORE = {".git", ".venv", ".docs-cache", "__pycache__", ".pytest_cache", ".ruff_cache"}
 
@@ -90,7 +89,7 @@ def static_build_inputs(
     project = root.parent if root.name in {"app", "site"} else root
     docs = root / "docs.yaml"
     config = load_docs_config(docs)
-    mounts = load_mounts(config.mounts_path or root / "mounts.yaml", repo_root=repo)
+    mounts = config.mounts
     if any(item.source.provider != "filesystem" for item in mounts):
         return None
     sources = {item.id: _tree(item.content_root) for item in mounts}
@@ -102,7 +101,6 @@ def static_build_inputs(
     api = [_tree(path) for path in autodoc_input_paths(autodoc, repo_root=repo)]
     configuration = [
         docs,
-        config.mounts_path,
         config.rewrites_path,
         config.inventories_path,
         config.locales_dir,

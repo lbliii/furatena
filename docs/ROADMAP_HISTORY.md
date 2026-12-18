@@ -21,7 +21,7 @@ Hypermedia docs: markdown → `DocCatalog` → Kida/chirp-ui HTML → htmx fragm
 ## Wave 8 — Graph platform ✅
 
 - **`DocNode` namespaces** — `mount`, `edition`, `node_id`, `section_root`
-- **`CatalogShard` / `CatalogRegistry`** — federated mounts via `mounts.yaml`
+- **`CatalogShard` / `CatalogRegistry`** — federated mounts via `docs.yaml (inline mounts)`
 - **Typed edges** — `parent`, `link`, `nav_next`, `nav_prev`, `tag` in `/catalog.json`
 - **Lazy HTML** — `FURA_FROZEN=1` loads metadata; HTML read from `frozen/mounts/*/pages/`
 - **Federated freeze** — `registry.json` + per-mount shards under `frozen/mounts/`

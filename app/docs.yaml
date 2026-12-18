@@ -171,7 +171,19 @@ theme:
     sans: Inter
     display: Outfit
 
-mounts: mounts.yaml
+mounts:
+  - id: furatena
+    label: Furatena Documentation
+    content_root: ../content/furatena
+    default: true
+  - id: shared
+    label: Shared Reference
+    content_root: content/shared
+    url_prefix: /shared
+    extensions: [".md", ".html"]
+    format_map:
+      ".md": patitas-markdown
+      ".html": html
 
 rewrites: ../data/url_rewrites.yaml
 inventories: inventories.yaml

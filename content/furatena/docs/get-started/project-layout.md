@@ -6,7 +6,7 @@ weight: 30
 lang: en
 type: doc
 tags: [layout, configuration]
-keywords: [app, content, docs.yaml, mounts.yaml]
+keywords: [app, content, docs.yaml, docs.yaml (inline mounts)]
 category: onboarding
 ---
 
@@ -26,7 +26,7 @@ tests/         Catalog and runtime tests
 | File | Role |
 |------|------|
 | `app/docs.yaml` | Shell, views, theme, **site branding**, compose hooks |
-| `app/mounts.yaml` | Content mounts — which corpus is default, URL prefixes |
+| `app/docs.yaml` | Content mounts — which corpus is default, URL prefixes |
 | `app/theme/` | Shell, views, branding assets, template overrides |
 | `app/inventories.yaml` | External reference inventories |
 

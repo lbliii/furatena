@@ -9,7 +9,7 @@ from furatena.catalog.i18n import LocaleResolutionService
 from furatena.catalog.registry import CatalogRegistry
 from furatena.catalog.render_context import RenderContextService
 from furatena.catalog.views import ViewRegistry
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 
 def test_render_context_service_builds_page_and_shell_from_fixture_catalog(
@@ -27,11 +27,11 @@ def test_render_context_service_builds_page_and_shell_from_fixture_catalog(
         encoding="utf-8",
     )
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(app_root / "mounts.yaml", content)
+    write_inline_mounts(app_root / "docs.yaml", content)
 
     config = load_docs_config(app_root / "docs.yaml")
     catalog = CatalogRegistry.from_config(
-        app_root / "mounts.yaml",
+        app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,

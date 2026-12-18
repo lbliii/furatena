@@ -1,5 +1,5 @@
 ---
-title: mounts.yaml reference
+title: docs.yaml (inline mounts) reference
 owner: platform-docs
 reviewed_at: "2026-07-07"
 description: Content mounts, URL prefixes, and federation
@@ -11,7 +11,7 @@ tags: [mounts, federation, config]
 category: reference
 ---
 
-`app/mounts.yaml` defines **content mounts** — separate corpora federated into one
+`app/docs.yaml` defines **content mounts** — separate corpora federated into one
 `CatalogRegistry`.
 
 ## Example (this repository)

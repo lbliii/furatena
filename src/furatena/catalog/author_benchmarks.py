@@ -349,16 +349,12 @@ theme:
   use: vanilla
   id: furatena
   templates: theme/templates
-mounts: mounts.yaml
-""",
-        encoding="utf-8",
-    )
-    (app_root / "mounts.yaml").write_text(
-        "mounts:\n"
-        "  - id: benchmark\n"
-        "    label: Author benchmark\n"
-        f"    content_root: {json.dumps(str(content_root))}\n"
-        "    default: true\n",
+"""
+        + "mounts:\n"
+        + "  - id: benchmark\n"
+        + "    label: Author benchmark\n"
+        + f"    content_root: {json.dumps(str(content_root))}\n"
+        + "    default: true\n",
         encoding="utf-8",
     )
     return docs_yaml

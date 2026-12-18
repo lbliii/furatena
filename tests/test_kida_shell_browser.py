@@ -15,7 +15,7 @@ from playwright.async_api import Error as PlaywrightError
 
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.runtime import ServeConfig, ServeMode
-from tests.support import write_mounts_yaml
+from tests.support import write_inline_mounts
 
 REPO = Path(__file__).resolve().parents[1]
 ORIGIN = "https://shell.test"
@@ -32,9 +32,10 @@ def _packaged_site(root: Path) -> Path:
     (content.parent / "_index.md").write_text(
         "---\ntitle: Home\nlayout: home\n---\nWelcome.\n", encoding="utf-8"
     )
-    write_mounts_yaml(root / "mounts.yaml", content.parent)
+    write_inline_mounts(root / "docs.yaml", content.parent)
     config = root / "docs.yaml"
-    config.write_text("mounts: mounts.yaml\npresentation: {layout: docs}\n", encoding="utf-8")
+    with config.open("a", encoding="utf-8") as handle:
+        handle.write("presentation: {layout: docs}\n")
     return config
 
 
@@ -462,18 +463,16 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
-            await expect(page.locator(".docs-site")).to_have_css("display", "flex")
+            await expect(page.locator(".fura-shell-nav")).to_have_css("display", "flex")
             await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
             await expect(page.get_by_role("searchbox", name="Search documentation")).to_be_visible()
-            await expect(page.locator(".fura-navbar-dropdown__trigger")).to_have_count(0)
+            await expect(page.locator(".fura-navbar-dropdown__trigger")).not_to_have_count(0)
 
             await expect(page.locator("#main")).to_have_css("padding-block-start", "0px")
             await expect(page.locator("#main")).to_have_css("padding-block-end", "0px")
-            switch = page.get_by_role("switch", name="Dark mode")
-            for checked in ("true", "false"):
-                await switch.click()
-                await expect(switch).to_have_attribute("aria-checked", checked)
-                await expect(switch.locator("svg:visible")).to_have_count(1)
+            await page.locator('[popovertarget="theme-menu-desktop"]').click()
+            await expect(page.locator("#theme-menu-desktop")).to_be_visible()
+            await page.keyboard.press("Escape")
             await page.goto(ORIGIN + "/portal/")
             workspace = page.locator("[data-reader-workspace]")
             await expect(workspace).to_contain_text("pages")
@@ -1532,8 +1531,7 @@ async def test_docs_code_controls_clear_first_line_in_tabs_and_steps(
         init_theme_pack(tmp_path / "presentation" / skin)
     if skin:
         config.write_text(
-            f"mounts: mounts.yaml\npresentation:\n  layout: docs\n  skin: {skin}\n"
-            "  trusted_capabilities: [scripts]\n"
+            f"presentation:\n  layout: docs\n  skin: {skin}\n  trusted_capabilities: [scripts]\n"
         )
     command = "git clone https://example.org/some-long-organization/some-long-repository.git"
     with (tmp_path / "content/docs/first.md").open("a", encoding="utf-8") as source:
@@ -1671,9 +1669,7 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
     from furatena.catalog.static_export import StaticExportOptions, export_static_site
 
     config = _packaged_site(tmp_path / "app")
-    config.write_text(
-        "mounts: mounts.yaml\nsite: {name: Elm}\npresentation: {layout: docs, skin: vanilla}\n"
-    )
+    config.write_text("site: {name: Elm}\npresentation: {layout: docs, skin: vanilla}\n")
     with (config.parent / "content/docs/first.md").open("a") as stream:
         stream.write("\n## Special settings\n\nChoose an option.\n")
     docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
@@ -1784,7 +1780,7 @@ async def test_docs_static_missing_page_keeps_brand_and_nested_recovery(tmp_path
 async def test_search_home_keeps_the_first_example_in_view(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
     config.write_text(
-        "mounts: mounts.yaml\npresentation: {layout: docs, skin: vanilla}\n"
+        "presentation: {layout: docs, skin: vanilla}\n"
         "site:\n  name: Elm\n  description: A short guide to growing your first tree.\n"
     )
     (tmp_path / "content/_index.md").write_text(
@@ -1818,7 +1814,7 @@ async def test_docs_outline_uses_the_available_width(
 ) -> None:
     config = _packaged_site(tmp_path)
     config.write_text(
-        "mounts: mounts.yaml\n"
+        ""
         "presentation: {layout: docs, skin: vanilla}\n"
         "site:\n  name: Field guide\n"
         + (
@@ -1836,15 +1832,13 @@ async def test_docs_outline_uses_the_available_width(
             page = await browser.new_page(viewport={"width": 1360, "height": 850})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/docs/first/")
-            await expect(page.locator(".docs-bar .docs-modes")).to_have_count(
-                0 if custom_navigation else 1
-            )
-            if custom_navigation:
-                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
-                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
-                await page.locator('.docs-bar [popovertarget="theme-menu-desktop"]').click()
-                await expect(page.locator("#theme-menu-desktop")).to_be_visible()
-                await page.keyboard.press("Escape")
+            # Derived header navigation uses the shell theme menu, as explicit menus do.
+            await expect(page.locator(".docs-bar .docs-modes")).to_have_count(0)
+            await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+            await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+            await page.locator('.docs-bar [popovertarget="theme-menu-desktop"]').click()
+            await expect(page.locator("#theme-menu-desktop")).to_be_visible()
+            await page.keyboard.press("Escape")
             for selector in (".chirp-theme-doc-toc__eyebrow", ".chirp-theme-doc-toc__label"):
                 label = page.locator("#toc-panel " + selector)
                 await expect(label).to_be_visible()
@@ -1857,10 +1851,9 @@ async def test_docs_outline_uses_the_available_width(
             await expect(page).to_have_url(ORIGIN + "/docs/first/#what-runs")
             await page.set_viewport_size({"width": 390, "height": 844})
             await expect(page.locator(".fura-breadcrumbs__current")).to_be_hidden()
-            if custom_navigation:
-                await page.goto(ORIGIN + "/search?q=article")
-                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
-                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+            await page.goto(ORIGIN + "/search?q=article")
+            await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+            await expect(page.locator("#theme-menu-rail")).to_have_count(1)
         finally:
             await browser.close()
 
@@ -1870,7 +1863,7 @@ async def test_docs_outline_uses_the_available_width(
 @pytest.mark.browser_full
 async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
-    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    config.write_text("presentation: {layout: vanilla}\n")
     (tmp_path / "content/docs/first.md").write_text(
         "---\ntitle: First article\ndescription: Read this first.\n---\n"
         "# First article\n\n## Getting started\n\n"
@@ -1921,7 +1914,7 @@ async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
 @pytest.mark.browser_full
 async def test_vanilla_guide_can_opt_into_reader_and_search(tmp_path: Path) -> None:
     config = _packaged_site(tmp_path)
-    config.write_text("mounts: mounts.yaml\npresentation: {layout: vanilla}\n")
+    config.write_text("presentation: {layout: vanilla}\n")
     templates = tmp_path / "templates/views"
     templates.mkdir(parents=True)
     partials = templates.parent / "partials"

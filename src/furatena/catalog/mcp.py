@@ -72,7 +72,6 @@ from furatena.catalog.rate_limit import (
     mcp_rate_limit_rules,
 )
 from furatena.catalog.record_types import MCPResourceContentRecord, MCPToolResultRecord
-from furatena.catalog.registry import load_mounts
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
 from furatena.catalog.semantic import _search_response, hybrid_search, retrieve_node
 from furatena.catalog.standards import INDEX as STANDARDS_INDEX
@@ -1342,8 +1341,7 @@ class FuraMCPServer:
         return payload, not payload["ok"]
 
     def _author_mounts(self) -> tuple[Any, ...]:
-        config_path = self.docs_app.config.mounts_path or self.docs_app.config.root / "mounts.yaml"
-        return load_mounts(config_path, repo_root=self.docs_app.repo_root)
+        return self.docs_app.config.mounts
 
     def _author_gate(self, command: str, arguments: dict[str, Any]) -> dict[str, Any] | None:
         if not self.include_private:

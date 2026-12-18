@@ -19,7 +19,7 @@ from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.search_experience import highlight_search_terms
 from furatena.catalog.seo import json_ld_script
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
@@ -120,7 +120,7 @@ description: '</script><script data-attack="jsonld-breakout">alert(1)</script>'
 """,
         encoding="utf-8",
     )
-    write_mounts_yaml(tmp_path / "mounts.yaml", content)
+    write_inline_mounts(tmp_path / "docs.yaml", content)
     docs = DocsApp.from_paths(
         tmp_path / "docs.yaml",
         repo_root=REPO,

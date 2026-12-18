@@ -245,7 +245,7 @@ def test_mount_policy_validation_is_actionable(
     editions: dict[str, object],
     message: str,
 ) -> None:
-    mounts = tmp_path / "mounts.yaml"
+    mounts = tmp_path / "docs.yaml"
     mounts.write_text(
         "mounts:\n"
         "  - id: docs\n"
@@ -261,7 +261,7 @@ def test_mount_policy_validation_is_actionable(
 
 
 def test_editions_require_git_mount(tmp_path: Path) -> None:
-    mounts = tmp_path / "mounts.yaml"
+    mounts = tmp_path / "docs.yaml"
     mounts.write_text(
         "mounts:\n  - id: docs\n    content_root: docs\n    editions:\n      count: 3\n",
         encoding="utf-8",
@@ -305,7 +305,7 @@ def test_registry_projects_discovered_editions_to_health_and_channels(tmp_path: 
     _release(repo, "1.0.0")
     app_root = tmp_path / "app"
     app_root.mkdir()
-    mounts = app_root / "mounts.yaml"
+    mounts = app_root / "docs.yaml"
     mounts.write_text(
         "mounts:\n"
         "  - id: docs\n"

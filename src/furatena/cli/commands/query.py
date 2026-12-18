@@ -29,10 +29,9 @@ def _run_query(args: argparse.Namespace) -> None:
     app_root = _app_root(args)
     repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
-    mounts_path = config.mounts_path or app_root / "mounts.yaml"
     autodoc_config = _autodoc_config(args, repo)
-    registry = CatalogRegistry.from_config(
-        mounts_path,
+    registry = CatalogRegistry(
+        config.mounts,
         repo_root=repo,
         app_root=app_root,
         rewrites_path=config.rewrites_path,

@@ -19,8 +19,8 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "guide"
     docs = root / "content/docs"
     docs.mkdir(parents=True)
-    (root / "docs.yaml").write_text("site:\n  name: Field Guide\nmounts: mounts.yaml\n")
-    (root / "mounts.yaml").write_text(
+    (root / "docs.yaml").write_text(
+        "site:\n  name: Field Guide\n"
         "mounts:\n  - id: docs\n    content_root: content\n    default: true\n"
         "  - id: restricted-lab\n    content_root: lab\n    url_prefix: /lab/\n"
         "    access: {teams: [lab]}\n"

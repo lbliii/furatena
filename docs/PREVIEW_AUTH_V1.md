@@ -264,7 +264,7 @@ as authorization.
 
 ## CLI, configuration, and generated-reference impact
 
-V1 adds no `fura` command, option, `docs.yaml`/`mounts.yaml` field, or
+V1 adds no `fura` command, option, `docs.yaml`/`docs.yaml (inline mounts)` field, or
 `FURA_*`/`CHIRP_*` environment variable. Therefore the parser/config/environment
 generated reference is not reached and must not be regenerated for this
 contract-only change. Runtime configuration and CLI workflows will be added by

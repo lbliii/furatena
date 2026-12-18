@@ -17,7 +17,7 @@ from furatena.catalog.preview_security import (
 )
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.seo import docs_base_url
-from tests.support import copy_app_theme, write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import copy_app_theme, write_inline_mounts, write_minimal_docs_yaml
 
 REPO = Path(__file__).resolve().parents[1]
 PREVIEW_SHA = "a" * 40
@@ -53,7 +53,7 @@ def _docs(
     content_root.mkdir()
     copy_app_theme(app_root, REPO / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(app_root / "mounts.yaml", content_root)
+    write_inline_mounts(app_root / "docs.yaml", content_root)
     (content_root / "_index.md").write_text(
         "---\ntitle: Preview home\n---\n\n# Preview home\n",
         encoding="utf-8",
@@ -143,7 +143,7 @@ def test_explicit_preview_identity_requires_frozen_preview_mode(
     content_root.mkdir()
     copy_app_theme(app_root, REPO / "app")
     write_minimal_docs_yaml(app_root / "docs.yaml")
-    write_mounts_yaml(app_root / "mounts.yaml", content_root)
+    write_inline_mounts(app_root / "docs.yaml", content_root)
     (content_root / "_index.md").write_text("# Home\n", encoding="utf-8")
 
     with pytest.raises(PreviewConfigurationError, match="frozen preview mode"):

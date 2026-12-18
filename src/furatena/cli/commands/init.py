@@ -337,63 +337,26 @@ def _docs_yaml(
     skin: str,
     get_started_href: str,
     docs_href: str,
-    nav_links: tuple[tuple[str, str, str, str], ...],
+    mounts_block: str = "",
     og_images: bool = False,
     develop: bool = False,
     pdf: bool = False,
 ) -> str:
-    link_yaml = "\n".join(
-        (
-            f"        - href: {href}\n"
-            f"          label: {label}\n"
-            f"          blurb: {blurb}\n"
-            f"          icon: {icon}"
-        )
-        for href, label, blurb, icon in nav_links
-    )
     site_name = json.dumps(name)
-    develop_nav = (
-        "    develop:\n"
-        "      menu_label: Develop\n"
-        "      dropdown_href: /develop/\n"
-        "      overview:\n"
-        "        href: /develop/\n"
-        "        kicker: Build\n"
-        "        title: Developer tools\n"
-        "        blurb: Structured outputs for search, references, and AI tools.\n"
-        "      links:\n"
-        "        - href: /develop/\n"
-        "          label: Develop overview\n"
-        "          blurb: Browse catalog exports and agent-readable sidecars.\n"
-        "          icon: code\n"
-        if develop
-        else ""
-    )
+    mounts_section = f"\n{mounts_block.rstrip()}\n" if mounts_block.strip() else ""
     return (
-        _presentation_block(skin=skin) + "\n" + f"site:\n"
-        f"  name: {site_name}\n"
-        f"  home:\n"
-        f"    cta_primary:\n"
-        f"      label: Get started\n"
-        f"      href: {get_started_href}\n"
-        f"    cta_secondary:\n"
-        f"      label: Browse docs\n"
-        f"      href: {docs_href}\n"
-        f"  navigation:\n"
-        f"    documentation:\n"
-        f"      menu_label: Documentation\n"
-        f"      dropdown_href: {docs_href}\n"
-        f"      overview:\n"
-        f"        href: {docs_href}\n"
-        f"        kicker: Explore\n"
-        f"        title: Documentation\n"
-        f"        blurb: Guides and reference for {site_name[1:-1]}.\n"
-        f"      links:\n"
-        f"{link_yaml}\n"
-        f"{develop_nav}"
-        f"{_extras_block(og_images=og_images, develop=develop, pdf=pdf)}"
-        f"\n"
-        f"mounts: mounts.yaml\n"
+        _presentation_block(skin=skin)
+        + "\nsite:\n"
+        + f"  name: {site_name}\n"
+        + "  home:\n"
+        + "    cta_primary:\n"
+        + "      label: Get started\n"
+        + f"      href: {get_started_href}\n"
+        + "    cta_secondary:\n"
+        + "      label: Browse docs\n"
+        + f"      href: {docs_href}\n"
+        + _extras_block(og_images=og_images, develop=develop, pdf=pdf)
+        + mounts_section
     )
 
 
@@ -417,20 +380,6 @@ def _branding_files(name: str) -> dict[str, str]:
 
 def _friendly_content(name: str) -> dict[str, str]:
     return {
-        "mounts.yaml": dedent(
-            """\
-            mounts:
-              - id: docs
-                label: Documentation
-                content_root: content
-                default: true
-                extensions: [".md", ".mdx", ".html"]
-                format_map:
-                  ".md": patitas-markdown
-                  ".mdx": mdx
-                  ".html": html
-            """
-        ),
         "content/_index.md": dedent(
             f"""\
             ---
@@ -623,28 +572,30 @@ def _api_portal_files(name: str) -> dict[str, str]:
     }
 
 
+_MULTI_MOUNT_YAML = dedent(
+    """\
+    mounts:
+      - id: product
+        label: Product
+        content_root: content/product
+        default: true
+        extensions: [".md", ".mdx", ".html"]
+      - id: sdk
+        label: SDK
+        content_root: content/sdk
+        url_prefix: /sdk
+        extensions: [".md", ".rst", ".myst"]
+      - id: operations
+        label: Operations
+        content_root: content/operations
+        url_prefix: /operations
+        extensions: [".md", ".html"]
+    """
+)
+
+
 def _multi_mount_files(name: str) -> dict[str, str]:
     return {
-        "mounts.yaml": dedent(
-            """\
-            mounts:
-              - id: product
-                label: Product
-                content_root: content/product
-                default: true
-                extensions: [".md", ".mdx", ".html"]
-              - id: sdk
-                label: SDK
-                content_root: content/sdk
-                url_prefix: /sdk
-                extensions: [".md", ".rst", ".myst"]
-              - id: operations
-                label: Operations
-                content_root: content/operations
-                url_prefix: /operations
-                extensions: [".md", ".html"]
-            """
-        ),
         "content/product/_index.md": dedent(
             f"""\
             ---
@@ -742,52 +693,6 @@ def _multi_mount_files(name: str) -> dict[str, str]:
     }
 
 
-def _shared_nav_links() -> tuple[tuple[str, str, str, str], ...]:
-    return (
-        (
-            "/docs/get-started/",
-            "Get started",
-            "Edit your first page while the local server runs.",
-            "book-open",
-        ),
-        (
-            "/docs/guides/",
-            "Guides",
-            "How-to topics for common reader jobs.",
-            "pencil",
-        ),
-        (
-            "/docs/reference/",
-            "Reference",
-            "Stable fields such as front matter and layout.",
-            "code",
-        ),
-    )
-
-
-def _multi_mount_nav_links() -> tuple[tuple[str, str, str, str], ...]:
-    return (
-        (
-            "/docs/get-started/",
-            "Product quickstart",
-            "First successful product workflow on the default mount.",
-            "book-open",
-        ),
-        (
-            "/sdk/docs/sdk-quickstart/",
-            "SDK quickstart",
-            "Install and call the SDK from an independent mount.",
-            "code",
-        ),
-        (
-            "/operations/docs/runbook/",
-            "Operations runbook",
-            "Verify and recover the documentation service.",
-            "rocket",
-        ),
-    )
-
-
 def _run_init(args: argparse.Namespace) -> CommandResult:
     app_root = Path(args.directory).expanduser().resolve()
     force = args.force
@@ -804,7 +709,7 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
                 skin=skin,
                 get_started_href="/docs/get-started/",
                 docs_href="/docs/",
-                nav_links=_multi_mount_nav_links(),
+                mounts_block=_MULTI_MOUNT_YAML,
                 og_images=og_images,
                 develop=develop,
                 pdf=pdf,
@@ -819,7 +724,6 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
                 skin=skin,
                 get_started_href="/docs/get-started/",
                 docs_href="/docs/",
-                nav_links=_shared_nav_links(),
                 og_images=og_images,
                 develop=develop,
                 pdf=pdf,

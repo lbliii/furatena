@@ -358,14 +358,27 @@ jobs:
         if: always()
         run: docker rm --force furatena-pr-smoke 2>/dev/null || true
 
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          cache-suffix: ${{ github.job }}
+
+      # Starter rollout candidate branches published by the library rollout,
+      # named by the same rule the rollout uses.
+      - name: Resolve the starter rollout candidate refs
+        id: starter-candidate
+        run: uv run --locked python -m scripts.starter_candidate --print-refs >> "$GITHUB_OUTPUT"
+
       - name: Prove pull-request managed-content diagnostics
         env:
           SUBJECT: ${{ steps.metadata.outputs.tags }}
+          FURA_DIAGNOSTIC_CONTENT_REF: ${{ steps.starter-candidate.outputs.diagnostic }}
         run: scripts/verify-content-diagnostics.sh "$SUBJECT"
 
       - name: Prove pull-request unprivileged managed-content lifecycle
         env:
           SUBJECT: ${{ steps.metadata.outputs.tags }}
+          FURA_CONFORMANCE_FIRST_REF: ${{ steps.starter-candidate.outputs.first }}
+          FURA_CONFORMANCE_SECOND_REF: ${{ steps.starter-candidate.outputs.second }}
         run: scripts/verify-unprivileged-image.sh "$SUBJECT"
 
       - name: Retain pull-request evidence

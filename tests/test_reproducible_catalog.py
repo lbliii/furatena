@@ -110,7 +110,7 @@ def test_stale_sources_refresh_author_and_incremental_build(site: Path) -> None:
     assert "Original example" in (site / "public/api/sample/cache/index.html").read_text()
     assert cached() is None
     registry = CatalogRegistry.from_config(
-        site / "mounts.yaml",
+        site / "docs.yaml",
         repo_root=site,
         autodoc_config=config,
         serve_mode=ServeMode.AUTHOR,

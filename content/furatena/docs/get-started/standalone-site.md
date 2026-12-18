@@ -41,7 +41,7 @@ The scaffold writes:
 | Path | Purpose |
 |------|---------|
 | `docs.yaml` | Site, theme, view, and mount configuration |
-| `mounts.yaml` | Content mount definitions |
+| `docs.yaml (inline mounts)` | Content mount definitions |
 | `content/` | Markdown corpus |
 | `theme/` | Minimal shell, views, search page, and branding |
 | `pyproject.toml` | Free-threaded Python 3.14 and exact Furatena release dependency |

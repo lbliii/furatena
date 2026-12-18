@@ -11,7 +11,7 @@ tags in descending semantic-version order. The shared policy excludes
 prereleases. Unique mount ids and URL prefixes keep graph and route identities
 stable.
 
-This configuration is not imported by `app/docs.yaml` or `app/mounts.yaml` and
+This configuration is not imported by `app/docs.yaml` or `app/docs.yaml` and
 therefore cannot alter the production catalog. Run it explicitly:
 
 ```console

@@ -50,7 +50,7 @@ def load_pins(path: Path) -> dict[str, str]:
 
 def resolve_heads(pins: dict[str, str], refresh: list[str]) -> dict[str, str]:
     """Resolve only selected tracked branches. A failed lookup cannot advance a pin."""
-    config = yaml.safe_load((HERE / "mounts.yaml").read_text(encoding="utf-8"))
+    config = yaml.safe_load((HERE / "docs.yaml").read_text(encoding="utf-8"))
     tracks = {m["id"]: m["source"] for m in config["mounts"]}
     candidate = pins.copy()
     for name in sorted(set(refresh)):
@@ -74,7 +74,7 @@ def resolve_heads(pins: dict[str, str], refresh: list[str]) -> dict[str, str]:
 
 def prepare(root: Path, pins: dict[str, str]) -> None:
     """Assemble a disposable app. Never mutate the pilot or an existing release."""
-    config = yaml.safe_load((HERE / "mounts.yaml").read_text(encoding="utf-8"))
+    config = yaml.safe_load((HERE / "docs.yaml").read_text(encoding="utf-8"))
     mounts = config["mounts"]
     if len(mounts) != len(pins) or {m["id"] for m in mounts} != pins.keys():
         raise ValueError("Align the Bengal pilot mounts and pins before building.")
@@ -95,8 +95,8 @@ def prepare(root: Path, pins: dict[str, str]) -> None:
     shutil.copytree(HERE.parents[2] / "app/theme/assets/branding", root / "theme/assets/branding")
     (root / "landing").mkdir()
     (root / "landing/_index.md").write_text(home + "\n", encoding="utf-8")
-    (root / "mounts.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     site = yaml.safe_load((HERE / "docs.yaml").read_text(encoding="utf-8"))
+    site["mounts"] = mounts
     site["theme"].pop("templates", None)
     # The product homepage reads its own sections and omits the guide body.
     site["views"]["home"] = site["views"]["doc"]

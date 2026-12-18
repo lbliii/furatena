@@ -206,6 +206,16 @@ def test_draft_repeat_and_changed_branch(rollout, monkeypatch, pin, settings):
 
     monkeypatch.setattr(rollout, "api", api)
     monkeypatch.setattr(rollout, "fetch", lambda url: SOURCE if url.endswith(".in") else LOCK)
+    # This library is already migrated: inline mounts and no mounts.yaml.
+    monkeypatch.setattr(
+        rollout,
+        "fetch_optional",
+        lambda url: (
+            b"mounts:\n  - id: docs\n    content_root: content\n"
+            if url.endswith("docs.yaml")
+            else None
+        ),
+    )
     monkeypatch.setattr(rollout, "guard", lambda *_: None)
     rollout.open_upgrade(settings, "kida", pin, "0.6.8", "plan")
     assert not writes
@@ -251,7 +261,9 @@ def test_merge_requires_actual_checks_and_the_unchanged_head(rollout, monkeypatc
     monkeypatch.setattr(rollout, "api", merge)
 
     def run():
-        return rollout.merge_when_green(settings, "kida", 1, "base", "tested", "0.6.8")
+        return rollout.merge_when_green(
+            settings, "kida", 1, "base", "tested", "0.6.8", {rollout.SOURCE, rollout.LOCK}
+        )
 
     assert run() == "landed"
     assert requests == [

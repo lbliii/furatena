@@ -105,7 +105,6 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     main(["init", str(app_root), "--name", "Acme Docs"])
 
     assert (app_root / "docs.yaml").is_file()
-    assert (app_root / "mounts.yaml").is_file()
     assert (app_root / "content" / "docs" / "get-started.md").is_file()
     assert (app_root / "content" / "docs" / "guides" / "write-a-guide.md").is_file()
     assert (app_root / "content" / "docs" / "reference" / "frontmatter.md").is_file()
@@ -118,8 +117,7 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert "trusted_capabilities" not in docs_yaml
     assert "cta_primary:" in docs_yaml
     assert "/docs/get-started/" in docs_yaml
-    assert "/docs/guides/" in docs_yaml
-    assert "/docs/reference/" in docs_yaml
+    assert "navigation:" not in docs_yaml
     get_started = (app_root / "content" / "docs" / "get-started.md").read_text(encoding="utf-8")
     assert "You already ran `fura serve`" in get_started
     assert "```bash\nfura serve\n```" not in get_started
@@ -408,21 +406,23 @@ def test_migrate_report_fails_when_a_source_mount_cannot_load(
     app_root = tmp_path / "docs-site"
 
     main(["init", str(app_root), "--name", "Acme Docs"])
-    (app_root / "mounts.yaml").write_text(
-        "\n".join(
-            (
-                "mounts:",
-                "  - id: docs",
-                "    content_root: content",
-                "    default: true",
-                "    extensions: ['.md']",
-                "    format_map:",
-                "      '.md': missing-adapter",
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as _f:
+        _f.write(
+            "\n"
+            + "\n".join(
+                (
+                    "mounts:",
+                    "  - id: docs",
+                    "    content_root: content",
+                    "    default: true",
+                    "    extensions: ['.md']",
+                    "    format_map:",
+                    "      '.md': missing-adapter",
+                )
             )
+            + "\n"
+            + "\n"
         )
-        + "\n",
-        encoding="utf-8",
-    )
     capsys.readouterr()
 
     with pytest.raises(SystemExit) as excinfo:
@@ -946,24 +946,26 @@ def test_agent_evals_json_reports_golden_path_categories(tmp_path: Path, capsys)
         "---\ntitle: Shared Hub\ndescription: Shared mounted hub.\n---\n# Shared Hub\n",
         encoding="utf-8",
     )
-    (app_root / "mounts.yaml").write_text(
-        "\n".join(
-            [
-                "mounts:",
-                "  - id: docs",
-                "    label: Documentation",
-                "    content_root: content",
-                "    default: true",
-                "    extensions: ['.md', '.html']",
-                "  - id: shared",
-                "    label: Shared",
-                "    content_root: shared",
-                "    url_prefix: /shared",
-            ]
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as _f:
+        _f.write(
+            "\n"
+            + "\n".join(
+                [
+                    "mounts:",
+                    "  - id: docs",
+                    "    label: Documentation",
+                    "    content_root: content",
+                    "    default: true",
+                    "    extensions: ['.md', '.html']",
+                    "  - id: shared",
+                    "    label: Shared",
+                    "    content_root: shared",
+                    "    url_prefix: /shared",
+                ]
+            )
+            + "\n"
+            + "\n"
         )
-        + "\n",
-        encoding="utf-8",
-    )
     capsys.readouterr()
 
     main(
@@ -2845,22 +2847,24 @@ def test_author_lifecycle_reports_missing_mount_and_ambiguous_slug(tmp_path: Pat
         "---\ntitle: Default Same\n---\n# Default\n",
         encoding="utf-8",
     )
-    (app_root / "mounts.yaml").write_text(
-        "\n".join(
-            [
-                "mounts:",
-                "  - id: main",
-                "    label: Main",
-                "    content_root: content",
-                "    default: true",
-                "  - id: shared",
-                "    label: Shared",
-                "    content_root: shared",
-            ]
+    with (app_root / "docs.yaml").open("a", encoding="utf-8") as _f:
+        _f.write(
+            "\n"
+            + "\n".join(
+                [
+                    "mounts:",
+                    "  - id: main",
+                    "    label: Main",
+                    "    content_root: content",
+                    "    default: true",
+                    "  - id: shared",
+                    "    label: Shared",
+                    "    content_root: shared",
+                ]
+            )
+            + "\n"
+            + "\n"
         )
-        + "\n",
-        encoding="utf-8",
-    )
     capsys.readouterr()
 
     try:

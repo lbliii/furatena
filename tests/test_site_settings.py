@@ -27,7 +27,7 @@ from furatena.catalog.settings_store import parse_settings, settings_path
 from furatena.catalog.site_settings import operate
 from furatena.catalog.standards import INDEX, starter_library
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
-from tests.support import write_minimal_docs_yaml, write_mounts_yaml
+from tests.support import write_inline_mounts, write_minimal_docs_yaml
 
 URL = "/docs/_author/settings"
 RESOURCE = "fura://standards/sites/atlas/how-to"
@@ -42,7 +42,7 @@ def make_site(tmp_path: Path, layout="docs"):
     (content / "_index.md").write_text("---\ntitle: Home\nlayout: home\n---\n# Welcome\n")
     (content / "doc.md").write_text("---\ntitle: Guide\nlayout: doc\n---\n# Getting started\n")
     write_minimal_docs_yaml(root / "docs.yaml")
-    write_mounts_yaml(root / "mounts.yaml", content)
+    write_inline_mounts(root / "docs.yaml", content)
     with (root / "docs.yaml").open("a") as f:
         f.write(
             f"\nidentity: {{tenant: org, workspace: field, site: atlas}}\nbrand: brand/brand.yaml\nstandards: .standards/library.yaml\npresentation: {{layout: {layout}}}\n"
@@ -282,8 +282,9 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
     )
     if layout == "docs":
         guide = (output / "tenants/org/workspaces/field/sites/atlas/doc/index.html").read_text()
-        assert 'class="docs-site"' in guide
-        assert 'class="brand-mark" aria-hidden="true"></span>Canopy' in guide
+        assert 'class="fura-navbar__brand"' in guide
+        assert '<span class="brand-mark" aria-hidden="true"></span>' in guide
+        assert '<span class="brand-word">Canopy</span>' in guide
     assert (output / "docs-theme/kit/brand.css").is_file()
     pdf = export_pdfs(reader.catalog, config=config, options=PDFExportOptions(output_dir=output))
     assert "Canopy" in PdfReader(str(pdf.paths[0])).metadata.title

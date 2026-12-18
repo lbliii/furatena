@@ -126,7 +126,6 @@ class ValidationSnapshotService:
             return ()
         files = {
             self.docs.root / "docs.yaml",
-            self.docs.mounts_path,
             self.docs.rewrites_path,
             self.docs.inventories_path,
         }

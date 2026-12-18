@@ -88,7 +88,7 @@ def _editions(root: Path):
     app.mkdir()
     copy_app_theme(app, Path(__file__).parents[1] / "app")
     write_minimal_docs_yaml(app / "docs.yaml")
-    (app / "mounts.yaml").write_text(
+    (app / "docs.yaml").write_text(
         "mounts:\n  - id: docs\n    label: Docs\n    default: true\n"
         f"    source:\n      provider: git\n      repo: {remote}\n"
         "      ref: main\n      path: docs\n    editions:\n"
@@ -317,7 +317,7 @@ def test_review_impact(tmp_path: Path, editions, slug: str) -> None:
 
 def test_withdrawal_removes_public_downloads(tmp_path: Path) -> None:
     from furatena.catalog.static_export import StaticExportOptions, export_static_site
-    from tests.support import write_mounts_yaml
+    from tests.support import write_inline_mounts
 
     for label, source in zip(("base", "candidate"), _pair(CASES["visibility"]), strict=True):
         root = tmp_path / label
@@ -328,7 +328,7 @@ def test_withdrawal_removes_public_downloads(tmp_path: Path) -> None:
         (docs / "command.md").write_text(_pair(CASES["command"])[1])
         copy_app_theme(app, Path(__file__).parents[1] / "app")
         write_minimal_docs_yaml(app / "docs.yaml")
-        write_mounts_yaml(app / "mounts.yaml", docs, mount_id="docs")
+        write_inline_mounts(app / "docs.yaml", docs, mount_id="docs")
         preview = DocsApp.from_paths(
             app / "docs.yaml",
             repo_root=root,

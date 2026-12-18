@@ -15,6 +15,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.loader import DocCatalog
+from furatena.catalog.mounts import load_mounts
 from furatena.catalog.views import ViewRegistry
 
 
@@ -233,7 +234,7 @@ class TestDocsTheme:
 
 @pytest.fixture(scope="module")
 def chirp_fixture_config(tmp_path_factory):
-    mounts = tmp_path_factory.mktemp("mounts") / "mounts.yaml"
+    mounts = tmp_path_factory.mktemp("mounts") / "docs.yaml"
     mounts.write_text(
         f"""\
 mounts:
@@ -256,7 +257,9 @@ mounts:
 """,
         encoding="utf-8",
     )
-    return replace(load_docs_config(APP_ROOT / "docs.yaml"), mounts_path=mounts)
+    return replace(
+        load_docs_config(APP_ROOT / "docs.yaml"), mounts=load_mounts(mounts, repo_root=REPO)
+    )
 
 
 @pytest.fixture(scope="module")

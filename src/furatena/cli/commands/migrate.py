@@ -37,8 +37,10 @@ def _run_migrate(args: argparse.Namespace) -> None:
         migrate_mounts,
         remediate_mdx_paths_safely,
     )
-    from furatena.catalog.registry import load_mounts
 
+    if args.config:
+        _run_config_migrations(args)
+        return
     if args.report:
         result = _run_migration_report(args)
         if _json_output(args):
@@ -51,11 +53,8 @@ def _run_migrate(args: argparse.Namespace) -> None:
             raise SystemExit(int(result.exit_code))
         return
 
-    app_root = _app_root(args)
-    repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
-    mounts_path = config.mounts_path or app_root / "mounts.yaml"
-    mounts = load_mounts(mounts_path, repo_root=repo)
+    mounts = config.mounts
     if args.apply_safe:
         paths = [Path(path).expanduser().resolve() for path in args.paths]
         if not paths:
@@ -240,9 +239,8 @@ def _run_migration_report(args: argparse.Namespace) -> CommandResult:
     repo = _repo_for_app(app_root)
     config = load_docs_config(_docs_yaml(args))
     theme = DocsTheme.from_docs_config(config)
-    mounts_path = config.mounts_path or app_root / "mounts.yaml"
-    registry = CatalogRegistry.from_config(
-        mounts_path,
+    registry = CatalogRegistry(
+        config.mounts,
         repo_root=repo,
         app_root=app_root,
         rewrites_path=config.rewrites_path,
@@ -331,6 +329,39 @@ def _run_migration_report(args: argparse.Namespace) -> CommandResult:
     )
 
 
+def _run_config_migrations(args: argparse.Namespace) -> None:
+    from furatena.catalog.migrate.config import ConfigMigrationError, migrate_config
+
+    app_root = _app_root(args)
+    try:
+        results = migrate_config(
+            app_root,
+            docs_yaml=app_root / "docs.yaml",
+            target_version=args.to_version,
+            write=not args.dry_run,
+        )
+    except ConfigMigrationError as exc:
+        raise SystemExit(f"migrate failed: {exc}") from exc
+    if _json_output(args):
+        _finish_result(
+            CommandResult(
+                command=command_name(args),
+                ok=True,
+                summary=f"processed {len(results)} configuration migration(s)",
+                data={
+                    "config": True,
+                    "dry_run": bool(args.dry_run),
+                    "migrations": [item.to_dict() for item in results],
+                },
+            ),
+            json_output=True,
+        )
+        return
+    for item in results:
+        files = ", ".join([*item.changed, *(f"removed {name}" for name in item.removed)])
+        print(f"{item.status} {item.migration} ({item.version})" + (f": {files}" if files else ""))
+
+
 def configure(sub: Any) -> None:
     migrate = sub.add_parser("migrate", help="Lower MDX JSX to Patitas directives")
     migrate.add_argument("paths", nargs="*", help="Optional .mdx files")
@@ -344,6 +375,17 @@ def configure(sub: Any) -> None:
         "--apply-safe",
         action="store_true",
         help="Create reversible canonical siblings only for conflict-free MDX conversions",
+    )
+    migrate.add_argument(
+        "--config",
+        action="store_true",
+        help="Apply versioned configuration migrations, such as inlining mounts.yaml into docs.yaml",
+    )
+    migrate.add_argument(
+        "--to-version",
+        default=None,
+        metavar="VERSION",
+        help="With --config, apply only migrations introduced up to this Furatena version",
     )
     migrate.add_argument("--dry-run", action="store_true")
     migrate.add_argument("--keep-mdx", action="store_true")
