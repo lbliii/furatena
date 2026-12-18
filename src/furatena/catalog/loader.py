@@ -1286,9 +1286,10 @@ class DocCatalog:
             return cached
 
         slug_prefix = _docs_slug_prefix(effective_lang, self.i18n_config)
+        docs_root_slug = f"{slug_prefix}docs"
         sections: dict[str, list[DocNode]] = {}
         for node in self.doc_nodes(lang=effective_lang):
-            if node.slug == "docs":
+            if node.slug == docs_root_slug:
                 continue
             section = node.section
             sections.setdefault(section, []).append(node)
@@ -1444,9 +1445,10 @@ class DocCatalog:
         if effective_lang is None and self.i18n_config.enabled:
             effective_lang = self.i18n_config.default_language
         slug_prefix = _docs_slug_prefix(effective_lang, self.i18n_config)
+        docs_root_slug = f"{slug_prefix}docs"
         sections: dict[str, list[DocNode]] = {}
         for node in self.doc_nodes(lang=effective_lang):
-            if node.slug == "docs":
+            if node.slug == docs_root_slug:
                 continue
             sections.setdefault(node.section, []).append(node)
 

@@ -403,3 +403,47 @@ def test_multilocale_doc_nodes_and_rail_thread_safe_under_parallel_access(
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(check_locale, range(120)))
+
+
+def test_non_default_locale_docs_root_does_not_create_bogus_locale_section(
+    tmp_path: Path,
+) -> None:
+    """Localized /<lang>/docs/ landing pages must be excluded like /docs/, not become a 'Zh Cn' section (NEW-2)."""
+    from furatena.catalog.i18n import DocsI18nConfig, DocsLanguage
+    from furatena.catalog.loader import DocCatalog
+
+    content = tmp_path / "content"
+    files = {
+        "docs/_index.md": "---\ntitle: Documentation\nlang: en\n---\nDocs.\n",
+        "docs/concepts/_index.md": "---\ntitle: Concepts\nlang: en\nweight: 10\n---\nConcepts.\n",
+        "docs/concepts/pods.md": "---\ntitle: Pods\nlang: en\nweight: 10\n---\nPods.\n",
+        "_locale/zh-cn/docs/_index.md": "---\ntitle: 文档\nlang: zh-cn\n---\n中文文档。\n",
+        "_locale/zh-cn/docs/concepts/_index.md": "---\ntitle: 概念\nlang: zh-cn\nweight: 10\n---\n概念。\n",
+        "_locale/zh-cn/docs/concepts/pods.md": "---\ntitle: Pod\nlang: zh-cn\nweight: 10\n---\nPod。\n",
+    }
+    for rel, body in files.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    i18n = DocsI18nConfig(
+        default_language="en",
+        fallback_to_default=True,
+        strategy="subdir",
+        locale_content_dir="_locale",
+        languages=(
+            DocsLanguage(code="en", name="English", hreflang="en", weight=1),
+            DocsLanguage(code="zh-cn", name="中文", hreflang="zh-cn", weight=2),
+        ),
+    )
+    catalog = DocCatalog(content, i18n_config=i18n)
+
+    rail = catalog.catalog_rail_items(active_url="/zh-cn/docs/", lang="zh-cn")
+    rail_titles = [item["title"] for item in rail]
+    assert "Zh Cn" not in rail_titles
+    assert "概念" in rail_titles
+
+    nav = catalog.docs_section_nav(active_url="/zh-cn/docs/", lang="zh-cn")
+    assert len(nav) == 1
+    assert nav[0]["title"] == "概念"
+    assert [c["title"] for c in nav[0].get("children", ())] == ["Pod"]
