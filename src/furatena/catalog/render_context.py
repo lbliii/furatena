@@ -15,10 +15,9 @@ from furatena.catalog.access import AccessPermission, accessible_nodes
 from furatena.catalog.brand import SystemPage
 from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
+from furatena.catalog.context import catalog_children
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
-from furatena.catalog.context import catalog_children
-from furatena.catalog.registry import nav_section_key
 from furatena.catalog.home_landing import (
     Landing,
     resolve_home,
@@ -37,6 +36,7 @@ from furatena.catalog.page_assets import (
     page_optional_assets_markup,
     record_for_features,
 )
+from furatena.catalog.registry import nav_section_key
 from furatena.catalog.search_experience import search_nav_attrs
 from furatena.catalog.seo import (
     canonical_url as build_canonical_url,
@@ -358,9 +358,7 @@ class RenderContextService:
             "chirp_docs_surface": surface,
             "nav_items": nav_items,
             "catalog_rail_items": (
-                rail_items := self.catalog.catalog_rail_items(
-                    active_url=active_url, lang=page_lang
-                )
+                rail_items := self.catalog.catalog_rail_items(active_url=active_url, lang=page_lang)
             ),
             "nav_fragment_src": self._nav_fragment_src(rail_items, page_lang),
             "child_page_count": child_count,

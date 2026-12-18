@@ -24,7 +24,10 @@ def test_coerce_weight_treats_zero_as_default() -> None:
 
 def test_prev_next_order_with_zero_weight_matches_default(tmp_path: Path) -> None:
     """A section index with weight: 00 sorts at default 100, not ahead of weight 10."""
-    (tmp_path / "mounts.yaml").write_text("mounts:\n  - id: main\n    title: Docs\n    content_dir: content\n    url_prefix: /\n", encoding="utf-8")
+    (tmp_path / "mounts.yaml").write_text(
+        "mounts:\n  - id: main\n    title: Docs\n    content_dir: content\n    url_prefix: /\n",
+        encoding="utf-8",
+    )
     content = tmp_path / "content"
     (content / "docs" / "about").mkdir(parents=True)
     (content / "docs" / "architecture").mkdir(parents=True)
@@ -92,6 +95,7 @@ def test_sidebar_fragments_are_per_locale_per_section_unique_ids(tmp_path: Path)
     from collections import Counter
 
     from chirp.testing import TestClient
+
     from furatena.catalog.docs_app import DocsApp
 
     (tmp_path / "docs.yaml").write_text(
@@ -128,7 +132,10 @@ i18n:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8")
 
-    (tmp_path / "mounts.yaml").write_text("mounts:\n  - id: docs\n    label: Docs\n    content_root: content\n    default: true\n", encoding="utf-8")
+    (tmp_path / "mounts.yaml").write_text(
+        "mounts:\n  - id: docs\n    label: Docs\n    content_root: content\n    default: true\n",
+        encoding="utf-8",
+    )
     dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
     app = dapp.create_app()
 
@@ -169,6 +176,7 @@ def test_section_index_renders_children_in_default_and_localized_locales(tmp_pat
     import asyncio
 
     from chirp.testing import TestClient
+
     from furatena.catalog.docs_app import DocsApp
 
     (tmp_path / "docs.yaml").write_text(
@@ -229,6 +237,7 @@ i18n:
 def test_hugo_skew_shortcode_strips_leading_v() -> None:
     """Hugo skew shortcode emits bare version numbers so v{{< skew ... >}} never becomes vv1.38."""
     from types import SimpleNamespace
+
     from furatena.catalog.migrate.hugo import ShortcodeStats, transform_hugo_shortcodes
 
     site = SimpleNamespace(

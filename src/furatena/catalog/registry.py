@@ -384,7 +384,6 @@ def load_mounts(config_path: Path, *, repo_root: Path) -> tuple[MountConfig, ...
     return tuple(mounts)
 
 
-
 def nav_section_key(href: str) -> str:
     """Stable URL segment for a section's shared sidebar fragment."""
     cleaned = href.strip("/")

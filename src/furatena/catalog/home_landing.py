@@ -83,9 +83,7 @@ def resolve_home(
             if item.href in links:
                 selected.setdefault(item.href, links[item.href])
         section_roots = [
-            page
-            for page in candidates.values()
-            if page.section_root and page.slug.count("/") <= 1
+            page for page in candidates.values() if page.section_root and page.slug.count("/") <= 1
         ]
         has_docs_children = any(page.slug.startswith("docs/") for page in section_roots)
         for page in section_roots:
