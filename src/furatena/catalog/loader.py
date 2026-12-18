@@ -1557,6 +1557,7 @@ class DocCatalog:
         lazy_html: bool = True,
         catalog_nav: CatalogNavConfig | None = None,
         rewrite_table: RewriteTable | None = None,
+        i18n_config: DocsI18nConfig | None = None,
     ) -> DocCatalog:
         """Load pre-rendered pages from a freeze export (fast production startup)."""
         graph_path = frozen_dir / "catalog.json"
@@ -1611,7 +1612,7 @@ class DocCatalog:
         catalog._author_updates = {}
         catalog._last_invalidations = {}
         catalog._last_invalidation_regions = {}
-        catalog.i18n_config = DocsI18nConfig()
+        catalog.i18n_config = i18n_config or DocsI18nConfig()
         catalog.catalog_nav = catalog_nav
         catalog.include_private = False
         catalog.identity_meta = {}

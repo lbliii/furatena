@@ -817,6 +817,7 @@ class CatalogRegistry:
                         lazy_html=self.lazy_html,
                         catalog_nav=self.catalog_nav if mount.default else None,
                         rewrite_table=self.rewrite_table,
+                        i18n_config=self.i18n_config,
                     )
                 except Exception as exc:
                     self._record_shard_status(mount, "failed", stage="frozen_load", error=exc)
@@ -1552,6 +1553,7 @@ class CatalogRegistry:
                     lazy_html=False,
                     catalog_nav=self.catalog_nav if mount.default else None,
                     rewrite_table=self.rewrite_table,
+                    i18n_config=self.i18n_config,
                 )
             else:
                 git = mount.source.git
