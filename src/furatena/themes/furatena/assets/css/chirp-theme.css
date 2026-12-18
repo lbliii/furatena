@@ -5482,7 +5482,7 @@
     margin-inline-end: 1.45rem;
   }
 
-  [dir="rtl"] .page-navigation .chirp-theme-page-nav-card .fura-card__top-meta::before {
+  .page-navigation .chirp-theme-page-nav-card .fura-card__top-meta:dir(rtl)::before {
     box-shadow:
       -0.96rem 0 0 var(--fura-page-nav-dot-minimize),
       -1.92rem 0 0 var(--fura-page-nav-dot-maximize);
