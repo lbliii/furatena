@@ -535,6 +535,7 @@
         "scripts/reader_rollout.py",
         "scripts/rollout_candidate.py",
         "scripts/starter_candidate.py",
+        "tests/test_starter_candidate.py",
         "scripts/portable_stack_candidate.py",
         "tests/test_reader_rollout.py",
         "config/reader-baselines*.json",

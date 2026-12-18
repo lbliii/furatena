@@ -110,6 +110,39 @@ jobs:
           overwrite: true
           retention-days: 1
 
+  starter:
+    needs: prepare
+    if: needs.prepare.outputs.mode == 'merge' || needs.prepare.outputs.mode == 'draft'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          python-version: "3.14t"
+          enable-cache: false
+      - name: Mint a token for the content starter
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ vars.AUTO_UPGRADE_APP_ID }}
+          private-key: ${{ secrets.AUTO_UPGRADE_APP_PRIVATE_KEY }}
+          owner: lbliii
+          repositories: furatena-content-starter
+          permission-contents: write
+      # Push the starter's rollout candidate branches only. Never opens or merges a pull request.
+      - name: Publish the starter rollout candidate branches
+        env:
+          PYTHON_GIL: "0"
+          PYTHONPATH: src
+          READER_WRITE_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: uv run --no-project --python 3.14t --with pyyaml python -m scripts.starter_candidate --version "$VERSION" --push
+
   verify:
     needs: [prepare, library]
     if: always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.mode != 'plan'
