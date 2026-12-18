@@ -2754,8 +2754,7 @@ def _doc_catalog_resident_size(catalog: DocCatalog) -> int:
         catalog._raw_pages,
         catalog._stubs,
         catalog._slug_to_url,
-        catalog._doc_nodes,
-        catalog._doc_nodes_lang,
+        catalog._doc_nodes_by_lang,
     ]
     return sum(_deep_resident_size(value, seen) for value in values)
 

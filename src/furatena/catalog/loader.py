@@ -306,7 +306,7 @@ class DocCatalog:
         self._nodes: list[DocNode] = []
         self._nodes_by_url: dict[str, DocNode] = {}
         self._nodes_by_slug: dict[str, DocNode] = {}
-        self._doc_nodes: list[DocNode] | None = None
+        self._doc_nodes_by_lang: dict[str | None, list[DocNode]] = {}
         self._nav_cache: dict[str, list[dict[str, Any]]] = {}
         self._backlinks: dict[str, list[dict[str, str]]] = {}
         self._source_mtimes: dict[Path, float] = {}
@@ -339,7 +339,6 @@ class DocCatalog:
             for key, value in (identity_meta or {}).items()
             if key in {"tenant", "workspace", "site"} and value not in (None, "")
         }
-        self._doc_nodes_lang: str | None = None
         self._load()
 
     def attach_watcher(self, watcher) -> None:
@@ -486,8 +485,7 @@ class DocCatalog:
         self._nodes = []
         self._nodes_by_url = {}
         self._nodes_by_slug = {}
-        self._doc_nodes = None
-        self._doc_nodes_lang = None
+        self._doc_nodes_by_lang = {}
         self._nav_cache = {}
         self._backlinks = {}
         self._source_mtimes = {}
@@ -937,8 +935,7 @@ class DocCatalog:
             meta.setdefault(key, value)
 
     def _finalize_graph(self) -> None:
-        self._doc_nodes = None
-        self._doc_nodes_lang = None
+        self._doc_nodes_by_lang = {}
         self._nav_cache = {}
         self._backlinks = build_backlinks(self._nodes, catalog=self)
 
@@ -1016,8 +1013,7 @@ class DocCatalog:
         if graph_dirty:
             self._finalize_graph()
         else:
-            self._doc_nodes = None
-            self._doc_nodes_lang = None
+            self._doc_nodes_by_lang = {}
 
     def invalidation_hints(self, slug: str) -> tuple[str, ...]:
         """htmx swap targets to refresh after the last incremental reindex."""
@@ -1105,8 +1101,9 @@ class DocCatalog:
         effective_lang = lang
         if effective_lang is None and self.i18n_config.enabled:
             effective_lang = self.i18n_config.default_language
-        if self._doc_nodes is not None and self._doc_nodes_lang == effective_lang:
-            return self._doc_nodes
+        cached = self._doc_nodes_by_lang.get(effective_lang)
+        if cached is not None:
+            return cached
 
         def matches_active_edition(node: DocNode) -> bool:
             if self.active_channel != "latest":
@@ -1137,12 +1134,12 @@ class DocCatalog:
                 if matches_active_edition(n)
                 and node_matches_language(n, effective_lang or n.lang, self.i18n_config)
             ]
-        self._doc_nodes = sorted(
+        result = sorted(
             candidates,
             key=lambda n: (n.section, n.weight, n.title),
         )
-        self._doc_nodes_lang = effective_lang
-        return self._doc_nodes
+        self._doc_nodes_by_lang[effective_lang] = result
+        return result
 
     def all_doc_nodes(self) -> list[DocNode]:
         """Documentation nodes across every configured locale."""
@@ -1600,7 +1597,7 @@ class DocCatalog:
         catalog._nodes = []
         catalog._nodes_by_url = {}
         catalog._nodes_by_slug = {}
-        catalog._doc_nodes = None
+        catalog._doc_nodes_by_lang = {}
         catalog._nav_cache = {}
         catalog._backlinks = {}
         catalog._source_mtimes = {}
@@ -1616,7 +1613,6 @@ class DocCatalog:
         catalog.catalog_nav = catalog_nav
         catalog.include_private = False
         catalog.identity_meta = {}
-        catalog._doc_nodes_lang = None
         catalog._workers = 1
         catalog.source_config = MountSourceConfig()
         catalog._source_provider = source_provider_for_config(catalog.source_config)
@@ -1810,7 +1806,7 @@ class DocCatalog:
         catalog._nodes = []
         catalog._nodes_by_url = {}
         catalog._nodes_by_slug = {}
-        catalog._doc_nodes = None
+        catalog._doc_nodes_by_lang = {}
         catalog._nav_cache = {}
         catalog._backlinks = {}
         catalog._source_mtimes = {}
@@ -1827,7 +1823,6 @@ class DocCatalog:
         catalog.catalog_nav = catalog_nav
         catalog.include_private = False
         catalog.identity_meta = {}
-        catalog._doc_nodes_lang = None
         catalog._workers = 1
         catalog.source_config = MountSourceConfig(provider="remote-shard")
         catalog._source_provider = source_provider_for_config(catalog.source_config)

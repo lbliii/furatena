@@ -347,3 +347,59 @@ i18n:
     # QA-04/QA-08: fallback page loads the content language's section fragment.
     assert 'data-fura-nav-src="/_nav/en/docs-concepts/sidebar.html"' in page
     assert (out / "_nav" / "en" / "docs-concepts" / "sidebar.html").is_file()
+
+
+def test_multilocale_doc_nodes_and_rail_thread_safe_under_parallel_access(
+    tmp_path: Path,
+) -> None:
+    """Concurrent multi-locale reads of doc_nodes and catalog_rail_items must never leak across locales (NEW-1)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from furatena.catalog.i18n import DocsI18nConfig, DocsLanguage
+    from furatena.catalog.loader import DocCatalog
+
+    content = tmp_path / "content"
+    files = {
+        "docs/reference/_index.md": "---\ntitle: Reference\nlang: en\nweight: 10\n---\nRef.\n",
+        "docs/reference/glossary/op.md": "---\ntitle: Operator\nlang: en\nweight: 10\n---\nOp.\n",
+        "docs/contrib/tool.md": "---\ntitle: Contrib Tool\nlang: en\nweight: 20\n---\nTool.\n",
+        "_locale/ko/docs/reference/_index.md": "---\ntitle: 레퍼런스\nlang: ko\nweight: 10\n---\nRef KO.\n",
+        "_locale/ko/docs/reference/glossary/op.md": "---\ntitle: 오퍼레이터\nlang: ko\nweight: 10\n---\nOp KO.\n",
+        "_locale/ja/docs/reference/_index.md": "---\ntitle: リファレンス\nlang: ja\nweight: 10\n---\nRef JA.\n",
+        "_locale/ja/docs/reference/glossary/op.md": "---\ntitle: オペレーター\nlang: ja\nweight: 10\n---\nOp JA.\n",
+    }
+    for rel, body in files.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    i18n = DocsI18nConfig(
+        default_language="en",
+        fallback_to_default=True,
+        strategy="subdir",
+        locale_content_dir="_locale",
+        languages=(
+            DocsLanguage(code="en", name="English", hreflang="en", weight=1),
+            DocsLanguage(code="ko", name="한국어", hreflang="ko", weight=2),
+            DocsLanguage(code="ja", name="日本語", hreflang="ja", weight=3),
+        ),
+    )
+    catalog = DocCatalog(content, i18n_config=i18n)
+
+    def check_locale(idx: int) -> None:
+        lang, url, expected_title = [
+            ("en", "/docs/reference/glossary/op/", "Reference"),
+            ("ko", "/ko/docs/reference/glossary/op/", "레퍼런스"),
+            ("ja", "/ja/docs/reference/glossary/op/", "リファレンス"),
+        ][idx % 3]
+        nodes = catalog.doc_nodes(lang=lang)
+        assert nodes, f"empty doc_nodes for {lang}"
+        assert all(n.lang == lang for n in nodes), f"leaked langs for {lang}: {[n.lang for n in nodes]}"
+        rail = catalog.catalog_rail_items(active_url=url, lang=lang)
+        active = [item for item in rail if item.get("active")]
+        assert len(active) == 1 and active[0]["title"] == expected_title, (
+            f"wrong active rail for {lang}: {active} (all={rail})"
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(check_locale, range(120)))
