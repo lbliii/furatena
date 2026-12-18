@@ -6,6 +6,32 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.8.0] — 2026-12-18
+
+### Added
+
+- Add versioned configuration migrations to `fura migrate --config`, starting with moving `mounts.yaml` inline into `docs.yaml`, and have library rollout upgrades and library-site checks apply them to each library automatically. ([#870](https://github.com/lbliii/furatena/issues/870))
+
+### Changed
+
+- Derive header and sidebar navigation from the content tree with optional `catalog.sections` overrides (rename, reorder, hide, external links), and accept `mounts:` inline in `docs.yaml` with a default `content/` mount. ([#854](https://github.com/lbliii/furatena/issues/854))
+- Group `fura --help` subcommands by category, make generated OG images, `/develop/` catalog pages, and PDF export opt-in extras in `docs.yaml` (off by default in the `minimal` starter), and remove misleading fix instructions from informational `fura check` findings. ([#855](https://github.com/lbliii/furatena/issues/855))
+- Added a declarative per-page optional asset registry and deterministic ``docs-assets/page-manifest.json`` manifest. Optional runtime scripts and vendor assets (including ``fura-mermaid.js``, ``mermaid.min.js``, ``reference-cli.js``, and ``reference-python.js``) are now included only on pages that use them and exported only when at least one page requires them. ([#857](https://github.com/lbliii/furatena/issues/857))
+- Replaced the hidden ``CatalogRegistry.read_snapshot()`` context manager and ``_CatalogReadSnapshotMiddleware`` with an explicit, immutable ``CatalogSnapshot`` built by ``build_catalog_snapshot()``. Live reload atomically swaps published snapshots so in-flight requests and parallel builds finish on their starting generation without locks. Removed 9 import-cycle edges from the acyclic contract ignore list (#843). ([#858](https://github.com/lbliii/furatena/issues/858))
+- Replaced the manual multi-step release instructions with one automated release train (`make release VERSION=x.y.z` and `make release-publish`), derived `furatena.__version__` from `pyproject.toml`, and added post-publish PyPI install verification on Python 3.14t. ([#859](https://github.com/lbliii/furatena/issues/859))
+- Consolidated CI workflows into `pages.yml` using a shared `.github/actions/setup-python-uv` composite action, enforced PR-scoped concurrency cancellation across all pull-request workflows, and added a dry-run-by-default stale branch pruning script. ([#860](https://github.com/lbliii/furatena/issues/860))
+
+### Removed
+
+- Remove separate `mounts.yaml` files and `mounts: <path>` indirection in favor of inline `mounts:` in `docs.yaml`, and remove hand-written `site.navigation` blocks from starter configs. ([#854](https://github.com/lbliii/furatena/issues/854))
+
+### Fixed
+
+- Let the static artifact audit accept pages without preview-image tags, so the documented GitHub Pages verification passes for the default starter, which leaves generated OG images off. ([#855](https://github.com/lbliii/furatena/issues/855))
+- Skipped older library snapshots in the Firefox reader checks only when their presentation-pack runtime bounds exclude the Furatena version under test, and recorded each skip in the job log, job summary and reader reports. ([#860](https://github.com/lbliii/furatena/issues/860))
+- Stop `fura serve --no-autodoc` from leaving `FURA_AUTODOC=0` in the process environment, which disabled Python autodoc for docs apps built later in the same process. ([#869](https://github.com/lbliii/furatena/issues/869))
+
+
 ## [0.7.0] — 2026-12-17
 
 ### Breaking changes
