@@ -133,7 +133,12 @@ def test_exact_digest_smoke_proves_unprivileged_volume_lifecycle() -> None:
 
 def test_pull_request_image_conformance_does_not_publish_to_ghcr() -> None:
     workflow = (REPO / ".github/workflows/private-image.yml").read_text(encoding="utf-8")
-    pull_request = (REPO / ".github/workflows/pr-image-proof.yml").read_text(encoding="utf-8")
+    pull_request = (
+        (REPO / ".github/workflows/pages.yml")
+        .read_text(encoding="utf-8")
+        .split("  image:\n", 1)[1]
+        .split("\n  ci-gate:\n", 1)[0]
+    )
     smoke = workflow.split("  smoke:\n", 1)[1].split("\n  lifecycle:\n", 1)[0]
 
     assert "permissions:\n      contents: read" in pull_request

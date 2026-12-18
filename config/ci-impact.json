@@ -9,11 +9,12 @@
     "browser": "make ci-browser",
     "agent": "make ci-agent",
     "release": "make ci-release",
-    "pdf": ".github/workflows/pdf-proof.yml#proof",
-    "image": ".github/workflows/pr-image-proof.yml#proof",
+    "pdf": ".github/workflows/pages.yml#pdf",
+    "image": ".github/workflows/pages.yml#image",
     "preview": ".github/workflows/preview-report.yml#report"
   },
   "full": [
+    ".github/actions/**",
     ".github/workflows/**",
     ".github/schemas/**",
     ".github/release.yml",
@@ -103,7 +104,8 @@
         "scripts/dependency_import_baseline.json",
         "scripts/graphify_baseline.py",
         "scripts/internal_import_baseline.json",
-        "scripts/import_contracts.py"
+        "scripts/import_contracts.py",
+        "scripts/prune_stale_branches.py"
       ],
       "lanes": [
         "fast",

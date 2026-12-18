@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: portable-stack-${{ github.ref }}
-  cancel-in-progress: true
+  group: portable-stack-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   stack:

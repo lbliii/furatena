@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
+import tarfile
 import time
 from collections.abc import Iterator
 from functools import cache
@@ -165,6 +167,115 @@ def resolve(seed: Snapshots) -> Snapshots:
             f"{name}: {current.version}@{current.revision} (previous {previous.version}@{previous.revision})"
         )
     return result
+
+
+PACK_MANIFEST = "presentation-pack.json"
+_SEMVER_RE = re.compile(
+    r"^(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)\."
+    r"(?P<patch>0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$"
+)
+_CLAUSE_RE = re.compile(
+    r"^(>=|>|<=|<|==)((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$"
+)
+
+
+class PackBound(NamedTuple):
+    manifest: str
+    pack: str
+    runtime: str
+
+
+def _semver(value: str) -> tuple[int, int, int] | None:
+    match = _SEMVER_RE.fullmatch(value)
+    if match is None:
+        return None
+    return int(match["major"]), int(match["minor"]), int(match["patch"])
+
+
+def runtime_excludes(version: str, expression: str) -> bool:
+    """Return True only when a valid pack runtime bound provably rejects the version.
+
+    Unknown, malformed or unparsable bounds return False so the reader check
+    still runs and fails loudly instead of being skipped.
+    """
+    current = _semver(version)
+    if current is None or expression == "*":
+        return False
+    excluded = False
+    for clause in expression.split(","):
+        match = _CLAUSE_RE.fullmatch(clause)
+        if match is None:
+            return False
+        expected = _semver(match[2])
+        if expected is None:
+            return False
+        operator = match[1]
+        satisfied = {
+            ">=": current >= expected,
+            ">": current > expected,
+            "<=": current <= expected,
+            "<": current < expected,
+            "==": current == expected,
+        }[operator]
+        excluded = excluded or not satisfied
+    return excluded
+
+
+def site_pack_bounds(archive: bytes) -> list[PackBound]:
+    """Read runtime bounds of the site-local presentation packs in a library source archive."""
+    bounds: list[PackBound] = []
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        for member in sorted(tar.getmembers(), key=lambda item: item.name):
+            parts = member.name.split("/")
+            if (
+                not member.isfile()
+                or len(parts) < 3
+                or parts[0] != "site"
+                or parts[1] != "presentation"
+                or parts[-1] != PACK_MANIFEST
+            ):
+                continue
+            stream = tar.extractfile(member)
+            if stream is None:
+                continue
+            try:
+                payload = json.loads(stream.read())
+            except UnicodeDecodeError, json.JSONDecodeError:
+                continue
+            if isinstance(payload, dict) and isinstance(payload.get("runtime"), str):
+                bounds.append(
+                    PackBound(member.name, str(payload.get("id", "")), payload["runtime"])
+                )
+    return bounds
+
+
+def previous_snapshot_skip(
+    snapshot: str, name: str, bounds: list[PackBound], version: str
+) -> str | None:
+    """Explain why a previous library snapshot cannot run under version, or None to run it.
+
+    Current snapshots are never skipped: an unsupported current pack is a real failure.
+    """
+    if snapshot != "previous":
+        return None
+    excluded = [bound for bound in bounds if runtime_excludes(version, bound.runtime)]
+    if not excluded:
+        return None
+    detail = "; ".join(
+        f"presentation pack {bound.pack!r} ({bound.manifest}) requires Furatena {bound.runtime}"
+        for bound in excluded
+    )
+    return f"skipped previous {name}: {detail}; runtime under test is {version}"
+
+
+def record_skip(message: str, report_dir: Path) -> None:
+    """Make a skip visible in the job log, the step summary and the uploaded reader reports."""
+    print(f"::notice title=Older library snapshot skipped::{message}", flush=True)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    (report_dir / "skipped.txt").write_text(message + "\n", encoding="utf-8")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(f"- {message}\n")
 
 
 def main() -> None:
