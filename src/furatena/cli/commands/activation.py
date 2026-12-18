@@ -14,7 +14,7 @@ from furatena.catalog.activation import (
     mark_activation_event,
     start_activation_session,
 )
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, command_name
 
 
@@ -103,4 +103,4 @@ def configure(sub: Any) -> None:
     report.set_defaults(handler=_run_activation)
 
 
-COMMAND = CommandModule("activation", configure)
+COMMAND = CommandModule("activation", configure, CommandCategory.OPERATE)

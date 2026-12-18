@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _docs_yaml,
@@ -580,4 +581,4 @@ def configure(sub: Any) -> None:
     theme_conformance.set_defaults(handler=_run_theme_conformance)
 
 
-COMMAND = CommandModule("theme", configure)
+COMMAND = CommandModule("theme", configure, CommandCategory.AUTHOR)

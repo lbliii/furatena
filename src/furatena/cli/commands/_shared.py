@@ -7,6 +7,7 @@ import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +15,24 @@ from furatena.catalog.exceptions import CatalogConfigError
 from furatena.cli.contracts import CommandResult, ExitCode
 
 
+class CommandCategory(StrEnum):
+    """Display groups for top-level fura --help, in display order."""
+
+    START = "Start"
+    BUILD = "Build and publish"
+    CHECK = "Check"
+    AUTHOR = "Author"
+    AGENTS = "Agents and integrations"
+    OPERATE = "Operate"
+
+
 @dataclass(frozen=True, slots=True)
 class CommandModule:
-    """One command owns parser registration and execution dispatch."""
+    """One command owns parser registration, help category, and execution dispatch."""
 
     name: str
     configure: Callable[[Any], None]
+    category: CommandCategory
 
 
 def _repo_root() -> Path:

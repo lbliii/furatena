@@ -43,7 +43,7 @@ def _site(tmp_path: Path, layout: str = "docs") -> DocsApp:
     write_minimal_docs_yaml(app / "docs.yaml")
     with (app / "docs.yaml").open("a") as stream:
         stream.write(
-            f"site:\n  name: '{BRAND}'\n  description: Site summary\npresentation:\n  layout: {layout}\n"
+            f"site:\n  name: '{BRAND}'\n  description: Site summary\npresentation:\n  layout: {layout}\nextras:\n  og_images: true\n  develop: true\n"
         )
     write_mounts_yaml(app / "mounts.yaml", content)
     return DocsApp.from_paths(
@@ -205,7 +205,16 @@ def test_custom_artwork_and_incremental_repair(tmp_path: Path) -> None:
 def test_old_editions_and_long_routes(tmp_path: Path) -> None:
     from tests.test_edition_routing import _docs
 
-    docs = _docs(tmp_path)
+    base_docs = _docs(tmp_path)
+    docs_yaml = base_docs.config.root / "docs.yaml"
+    with docs_yaml.open("a", encoding="utf-8") as stream:
+        stream.write("\nextras:\n  og_images: true\n  develop: true\n")
+    docs = DocsApp.from_paths(
+        docs_yaml,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+    )
 
     async def exercise() -> None:
         async with TestClient(docs.create_app()) as client:
@@ -461,6 +470,8 @@ def test_published_kit_controls_card_and_frozen_identity(tmp_path: Path, layout:
 
     config = make_site(tmp_path, layout)
     root = config.root
+    with (root / "docs.yaml").open("a", encoding="utf-8") as stream:
+        stream.write("\nextras:\n  og_images: true\n  develop: true\n")
     assert config.brand_path is not None
     kit = yaml.safe_load(config.brand_path.read_text())
     kit["colors"]["light"] = {"background": "#FFFAE8", "accent": "#50108A", "text": "#1D1432"}
@@ -727,3 +738,19 @@ def test_recheck_staged_previews(tmp_path: Path, capsys: pytest.CaptureFixture[s
     shard.write_text(shard.read_text().replace("/guides/start/", "/missing/"))
     assert main(args) == 1
     assert "/guides/start/" in capsys.readouterr().err
+
+
+def test_audit_accepts_text_only_social_tags_when_preview_images_are_off(tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text(f"""
+<head>
+<title>Docs</title>
+<meta name="description" content="Docs home">
+<link id="fura-doc-canonical" rel="canonical" href="{ORIGIN}/">
+<meta property="og:title" content="Docs">
+<meta property="og:description" content="Docs home">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Docs">
+<meta property="og:url" content="{ORIGIN}/">
+</head>""")
+    audit = audit_static_artifacts(tmp_path, site_url=ORIGIN, base_path="")
+    assert not [f for f in audit.findings if "social-tag" in f.code]

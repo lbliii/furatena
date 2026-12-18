@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import Any, Protocol, cast
 
 from furatena.catalog.access import (
     AccessPermission,
@@ -27,12 +27,8 @@ from furatena.catalog.record_types import (
     SearchSectionRecord,
 )
 from furatena.catalog.search import search_nodes
+from furatena.catalog.snapshot import CatalogReadable
 from furatena.catalog.text import intro_titles, search_excerpt, section_texts, sections_record
-
-if TYPE_CHECKING:
-    from furatena.catalog.federated_scopes import ScopedResult
-    from furatena.catalog.loader import DocCatalog
-    from furatena.catalog.registry import CatalogRegistry
 
 
 class CatalogExport(Protocol):
@@ -54,7 +50,7 @@ def _edition_status(catalog: Any, node: Any) -> str:
 
 
 def catalog_graph(
-    catalog: CatalogExport | DocCatalog | CatalogRegistry,
+    catalog: CatalogExport | CatalogReadable,
     *,
     schema_version: int = 3,
     include_private: bool = False,
@@ -142,7 +138,7 @@ def catalog_graph(
 
 
 def _page_record(
-    catalog: CatalogExport | DocCatalog | CatalogRegistry,
+    catalog: CatalogExport | CatalogReadable,
     node,
     *,
     schema_version: int = 3,
@@ -258,7 +254,7 @@ def _string_or_none(value: Any) -> str | None:
     return str(value)
 
 
-def _last_indexed_at(catalog: CatalogExport | DocCatalog | CatalogRegistry, node) -> str | None:
+def _last_indexed_at(catalog: CatalogExport | CatalogReadable, node) -> str | None:
     epoch = os.environ.get("SOURCE_DATE_EPOCH")
     if epoch is not None and node.meta.get("source_provider") == "filesystem":
         from furatena.catalog.exceptions import CatalogConfigError
@@ -287,7 +283,7 @@ def _last_indexed_at(catalog: CatalogExport | DocCatalog | CatalogRegistry, node
 
 
 def _provenance_record(
-    catalog: CatalogExport | DocCatalog | CatalogRegistry,
+    catalog: CatalogExport | CatalogReadable,
     node,
     *,
     source_kind: Any,
@@ -322,7 +318,7 @@ def _provenance_record(
 
 
 def provenance_record(
-    catalog: CatalogExport | DocCatalog | CatalogRegistry,
+    catalog: CatalogExport | CatalogReadable,
     node: Any,
 ) -> ProvenanceRecord:
     """Return the shared provenance shape used by retrieval surfaces."""
@@ -334,7 +330,7 @@ def provenance_record(
 
 
 def meta_json(
-    catalog: CatalogExport | DocCatalog,
+    catalog: CatalogExport | CatalogReadable,
     *,
     include_private: bool = False,
     subject: AccessSubject | None = None,
@@ -394,7 +390,7 @@ def meta_json(
 
 
 def _api_agent_operation(
-    catalog: CatalogExport | DocCatalog | CatalogRegistry,
+    catalog: CatalogExport | CatalogReadable,
     node: Any,
     *,
     base_url: str = "",
@@ -492,7 +488,7 @@ def _api_operation_line(node: Any) -> str | None:
 
 
 def api_operations_json(
-    catalog: DocCatalog,
+    catalog: CatalogReadable,
     *,
     base_url: str = "",
     include_private: bool = False,
@@ -523,7 +519,7 @@ def api_operations_json(
 def page_markdown(node: Any, catalog: Any) -> str:
     """Portable page download shared by browser and protected snapshots."""
     from furatena.catalog.directives.child_cards import portable_child_cards
-    from furatena.catalog.render_context import has_leading_title
+    from furatena.catalog.models import has_leading_title
 
     body = portable_child_cards(node, catalog).strip()
     if has_leading_title(node):
@@ -549,7 +545,7 @@ def page_markdown(node: Any, catalog: Any) -> str:
 
 
 def llms_txt(
-    catalog: DocCatalog | CatalogRegistry,
+    catalog: CatalogReadable,
     *,
     site_name: str = "Furatena",
     site_description: str = "",
@@ -653,7 +649,7 @@ def surface_json(config: Any | None = None, catalog: Any | None = None) -> dict[
 
 
 def llms_full_txt(
-    catalog: DocCatalog | CatalogRegistry,
+    catalog: CatalogReadable,
     *,
     site_name: str = "Furatena",
     include_private: bool = False,
@@ -702,7 +698,7 @@ def llms_full_txt(
 
 
 def search_json(
-    catalog: DocCatalog | CatalogRegistry,
+    catalog: CatalogReadable,
     *,
     base_url: str = "",
     include_private: bool = False,
@@ -725,7 +721,7 @@ def search_json(
     tags: set[str] = set()
     languages: set[str] = set()
 
-    nodes = catalog.all_doc_nodes() if hasattr(catalog, "all_doc_nodes") else catalog.doc_nodes()
+    nodes = getattr(catalog, "all_doc_nodes", catalog.doc_nodes)()
     if lang is not None:
         nodes = [node for node in nodes if getattr(node, "lang", "en") == lang]
     nodes = accessible_nodes(
@@ -865,7 +861,7 @@ def search_json(
 
 
 def search_json_for_query(
-    catalog: DocCatalog | CatalogRegistry,
+    catalog: CatalogReadable,
     query: str,
     *,
     base_url: str = "",
@@ -913,7 +909,7 @@ def search_json_for_query(
 
 
 def _query_entries(
-    catalog: Any, query: str, hits: Any, *, base_url: str, scoped: ScopedResult | None = None
+    catalog: Any, query: str, hits: Any, *, base_url: str, scoped: Any | None = None
 ) -> dict[str, Any]:
     return {
         "version": 1,
@@ -960,7 +956,7 @@ def _query_entries(
 
 
 def tools_manifest(
-    catalog: DocCatalog,
+    catalog: CatalogReadable,
     *,
     base_url: str = "",
     site_name: str = "Furatena",

@@ -37,6 +37,7 @@
     "scripts/ci_*.py",
     "tests/test_ci_*.py",
     "scripts/prepare_release.py",
+    "scripts/release.py",
     "src/furatena/catalog/brand.py",
     "src/furatena/catalog/_brand_colors.py",
     "src/furatena/catalog/site_settings.py",
@@ -498,6 +499,7 @@
         "src/furatena/catalog/browser_assets/**",
         "src/furatena/catalog/vendor/**",
         "src/furatena/catalog/assets.py",
+        "src/furatena/catalog/page_assets.py",
         "src/furatena/catalog/catalog_nav.py",
         "src/furatena/catalog/code_blocks.py",
         "src/furatena/catalog/context.py",
@@ -673,6 +675,7 @@
       "paths": [
         "src/furatena/catalog/content_*.py",
         "src/furatena/catalog/registry.py",
+        "src/furatena/catalog/snapshot.py",
         "src/furatena/catalog/patitas_bridge.py",
         "src/furatena/catalog/presentation_*.py",
         "src/furatena/catalog/rewrites.py",

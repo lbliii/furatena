@@ -214,7 +214,10 @@ def check_agent_manifest_alignment(server: Any) -> list[AgentLintFinding]:
         base_url=base_url,
         mode="live",
     )
-    profiles_payload = deployment_profiles_manifest(base_url=base_url)
+    profiles_payload = deployment_profiles_manifest(
+        base_url=base_url,
+        include_develop=bool(getattr(getattr(config, "extras", None), "develop", False)),
+    )
     initialize = server.handle_request(
         {"jsonrpc": "2.0", "id": "manifest-lint", "method": "initialize", "params": {}}
     )

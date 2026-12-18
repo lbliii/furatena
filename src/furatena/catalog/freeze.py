@@ -79,6 +79,7 @@ from furatena.catalog.shard_discovery import (
     sitemap_index_xml,
 )
 from furatena.catalog.sitemap import sitemap_xml
+from furatena.catalog.snapshot import CatalogSnapshot
 from furatena.catalog.structure_index import build_structure_index
 from furatena.catalog.version_artifacts import (
     public_versioned_mounts,
@@ -182,8 +183,8 @@ def _write_frozen_page(
         ast_target.write_text(ast_json + "\n", encoding="utf-8")
 
 
-def _freeze_shard(registry: CatalogRegistry, mount_id: str, out_dir: Path, *, workers: int) -> int:
-    shard = registry._shards[mount_id]
+def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, workers: int) -> int:
+    shard = snapshot.shards[mount_id]
     mount_dir = out_dir / "mounts" / mount_id
     pages_dir = mount_dir / "pages"
     pages_dir.mkdir(parents=True, exist_ok=True)
@@ -197,12 +198,12 @@ def _freeze_shard(registry: CatalogRegistry, mount_id: str, out_dir: Path, *, wo
     keep_pages: set[Path] = set()
     keep_ast: set[Path] = set()
     for node in accessible_nodes(
-        registry,
+        snapshot,
         shard.nodes,
         permission=AccessPermission.EXPORT,
     ):
         slug_path = node.slug or "index"
-        html = registry.body_html(node) if hasattr(registry, "body_html") else node.body_html
+        html = snapshot.body_html(node)
         keep_pages.add(pages_dir / f"{slug_path}.html")
         if node.ast_json:
             keep_ast.add(mount_dir / "ast" / f"{slug_path}.json")
@@ -550,7 +551,8 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 total += len(registry._shards[mount.id].nodes)
                 continue
             try:
-                total += _freeze_shard(registry, mount.id, out_dir, workers=worker_count)
+                snap = registry.snapshot()
+                total += _freeze_shard(snap, mount.id, out_dir, workers=worker_count)
                 mount_dir = out_dir / "mounts" / mount.id
                 shard = registry._shards[mount.id]
                 fingerprint = mount_content_fingerprint(
@@ -745,7 +747,13 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             encoding="utf-8",
         )
         (out_dir / "deployment-profiles.json").write_text(
-            json.dumps(deployment_profiles_manifest(base_url=base), indent=2) + "\n",
+            json.dumps(
+                deployment_profiles_manifest(
+                    base_url=base, include_develop=bool(docs_config and docs_config.extras.develop)
+                ),
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         semantic = build_embedding_index(

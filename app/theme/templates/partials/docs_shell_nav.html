@@ -51,6 +51,7 @@
       {% end %}
 
 
+      {% if extras_develop | default(true) and develop_nav %}
       {% call shell_nav_dropdown(develop_nav.menu_label, current_path=active_url, match="prefix", href=develop_nav.dropdown_href) %}
         <div class="chirp-theme-shell__mega">
           {{ shell_mega_overview(develop_nav.overview_href, develop_nav.overview_kicker, develop_nav.overview_title, develop_nav.overview_blurb) }}
@@ -60,6 +61,7 @@
             {% end %}
           </div>
         </div>
+      {% end %}
       {% end %}
     </div>
   </div>
@@ -113,6 +115,7 @@
     </section>
 
 
+    {% if extras_develop | default(true) and develop_nav %}
     <section class="chirp-theme-shell__mobile-section" aria-label="{{ develop_nav.menu_label }}">
       <p class="chirp-theme-shell__mobile-section-label">{{ develop_nav.menu_label }}</p>
       <div class="chirp-theme-shell__mobile-links">
@@ -130,6 +133,7 @@
         {% end %}
       </div>
     </section>
+    {% end %}
   </div>
 </div>
 {% end %}

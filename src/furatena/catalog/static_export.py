@@ -54,6 +54,15 @@ from furatena.catalog.packaging import (
     require_public_tree,
     validate_packaging_lifecycle,
 )
+from furatena.catalog.page_assets import (
+    PAGE_ASSET_MANIFEST_PATH,
+    PageAssetManifest,
+    PageAssetRecord,
+    build_page_asset_manifest,
+    detect_html_features,
+    detect_node_features,
+    record_for_features,
+)
 from furatena.catalog.seo_cards import SocialCard, can_share, page_card, render_images, tool_card
 from furatena.catalog.shard_discovery import robots_txt
 from furatena.catalog.version_artifacts import public_versioned_mounts, versions_mount_url
@@ -555,10 +564,17 @@ def _maybe_skip_existing(
 
 
 def _copy_theme_assets(
-    docs_app: DocsApp, output_dir: Path, written_paths: set[Path], base_path: str
+    docs_app: DocsApp,
+    output_dir: Path,
+    written_paths: set[Path],
+    base_path: str,
+    *,
+    page_manifest: PageAssetManifest | None = None,
 ) -> int:
     release = docs_app.asset_release
     for url, source in release.files.items():
+        if page_manifest is not None and not page_manifest.should_export_asset(url):
+            continue
         relative = Path(url.lstrip("/"))
         target = output_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -663,10 +679,11 @@ def _collect_routes(
     if options.include_search:
         for path in ("/search", "/search/"):
             routes.add(path)
-    from furatena.catalog.develop_exports import DEVELOP_EXPORTS
+    if getattr(getattr(docs_app.config, "extras", None), "develop", True):
+        from furatena.catalog.develop_exports import DEVELOP_EXPORTS
 
-    routes.add("/develop/")
-    routes.update(item.preview_href for item in DEVELOP_EXPORTS)
+        routes.add("/develop/")
+        routes.update(item.preview_href for item in DEVELOP_EXPORTS)
     for path in options.extra_routes:
         routes.add(path)
     return sorted(routes)
@@ -1034,8 +1051,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             search_script_url = docs_app.asset_release.url(
                 "/docs-theme/local/js/fura-static-search.js"
             )
-            page_jobs: list[tuple[str, Path]] = []
+            page_jobs: list[tuple[str, Path, DocNode | None]] = []
             unique_cards: dict[str, Any] = {}
+            page_asset_records: dict[str, PageAssetRecord] = {}
             for url_path in routes:
                 fp = _route_fingerprint(
                     docs_app,
@@ -1044,11 +1062,15 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     frozen_dir=frozen_dir,
                 )
                 node = pages.get(url_path)
-                card = (
-                    page_card(docs_app.config, node, docs_app.render_context.card_theme)
-                    if node
-                    else tool_card(docs_app.config, url_path, docs_app.render_context.card_theme)
-                )
+                card = None
+                if getattr(getattr(docs_app.config, "extras", None), "og_images", True):
+                    card = (
+                        page_card(docs_app.config, node, docs_app.render_context.card_theme)
+                        if node
+                        else tool_card(
+                            docs_app.config, url_path, docs_app.render_context.card_theme
+                        )
+                    )
                 if card is not None:
                     unique_cards.setdefault(card.stem, card)
                     fp = hashlib.sha256(
@@ -1061,10 +1083,15 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     and manifest_fps.get(url_path) == fp
                     and (output_dir / rel).is_file()
                 ):
+                    existing_html = (output_dir / rel).read_text(encoding="utf-8", errors="ignore")
+                    feats = set(detect_html_features(existing_html))
+                    if node is not None:
+                        feats.update(detect_node_features(node))
+                    page_asset_records[url_path] = record_for_features(url_path, feats)
                     skipped_count += 1
                     written_paths.add(rel)
                     continue
-                page_jobs.append((url_path, rel))
+                page_jobs.append((url_path, rel, node))
 
             card_lock = threading.Lock()
 
@@ -1076,8 +1103,12 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     route_fps.update(local_fps)
                     written_paths.update(local_written)
 
-            async def _render_page_job_async(job: tuple[str, Path]) -> tuple[Path, bool]:
-                url_path, rel = job
+            async def _render_page_job_async(
+                job: tuple[str, Path, DocNode | None],
+            ) -> tuple[Path, bool]:
+                # Each job carries its own node: the planning loop's node is the
+                # last route by the time jobs run, possibly on worker threads.
+                url_path, rel, job_node = job
                 response = await client.get(url_path)
                 if response.status != 200:
                     raise ExportError(
@@ -1088,6 +1119,13 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     )
                 content_type = _response_header(response.headers, "content-type", "text/html")
                 page_body = response.text
+                if "html" in content_type:
+                    feats = set(detect_html_features(page_body))
+                    if job_node is not None:
+                        feats.update(detect_node_features(job_node))
+                    record = record_for_features(url_path, feats)
+                    with card_lock:
+                        page_asset_records[url_path] = record
                 if options.release_feed and "html" in content_type:
                     discovery = '<link rel="alternate" type="application/rss+xml" href="/rss.xml">'
                     page_body = page_body.replace("</head>", discovery + "\n</head>", 1)
@@ -1113,7 +1151,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 )
                 return (target.relative_to(output_dir), False)
 
-            def _render_page_job(job: tuple[str, Path]) -> tuple[Path, bool]:
+            def _render_page_job(job: tuple[str, Path, DocNode | None]) -> tuple[Path, bool]:
                 return asyncio.run(_render_page_job_async(job))
 
             if workers > 1 and (len(unique_cards) > 1 or len(page_jobs) > 1):
@@ -1428,8 +1466,20 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     written_paths.add(Path("objects.inv"))
                     sidecar_count += 1
 
+        page_manifest = build_page_asset_manifest(
+            page_asset_records.values(), asset_release=docs_app.asset_release
+        )
         asset_paths: set[Path] = set()
-        asset_mounts = _copy_theme_assets(docs_app, output_dir, asset_paths, base_path)
+        asset_mounts = _copy_theme_assets(
+            docs_app, output_dir, asset_paths, base_path, page_manifest=page_manifest
+        )
+        page_manifest_rel = Path(PAGE_ASSET_MANIFEST_PATH)
+        page_manifest_path = output_dir / page_manifest_rel
+        page_manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        page_manifest_path.write_text(
+            page_manifest.to_json(asset_release=docs_app.asset_release), encoding="utf-8"
+        )
+        asset_paths.add(page_manifest_rel)
         written_paths.update(asset_paths)
         _write_hosting_files(output_dir, docs_app, site_url=site_url)
         written_paths.update({Path(".nojekyll"), Path("robots.txt")})
@@ -1530,26 +1580,29 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         if not visibility_report.ok:
             raise StaticExportVisibilityError(visibility_report)
 
-        from furatena.catalog.preview_audit import verify_previews
+        if getattr(getattr(docs_app.config, "extras", None), "og_images", True):
+            from furatena.catalog.preview_audit import verify_previews
 
-        try:
-            verify_previews(
-                output_dir,
-                site_url,
-                {
-                    route: "website" if node.url == "/" or node.layout == "home" else "article"
-                    for route, node in pages.items()
-                },
-                scope=docs_app.catalog.scoped_url("/").rstrip("/"),
-                indexes=tuple(route for route in sidecar_routes if route.endswith("/sitemap.xml")),
-            )
-        except (OSError, ValueError) as exc:
-            raise ExportError(
-                f"Link preview check failed: {exc} Check the public URL, head metadata and "
-                "card files, then retry fura build --full.",
-                path=output_dir,
-                operation="export_previews",
-            ) from exc
+            try:
+                verify_previews(
+                    output_dir,
+                    site_url,
+                    {
+                        route: "website" if node.url == "/" or node.layout == "home" else "article"
+                        for route, node in pages.items()
+                    },
+                    scope=docs_app.catalog.scoped_url("/").rstrip("/"),
+                    indexes=tuple(
+                        route for route in sidecar_routes if route.endswith("/sitemap.xml")
+                    ),
+                )
+            except (OSError, ValueError) as exc:
+                raise ExportError(
+                    f"Link preview check failed: {exc} Check the public URL, head metadata and "
+                    "card files, then retry fura build --full.",
+                    path=output_dir,
+                    operation="export_previews",
+                ) from exc
 
     return StaticExportResult(
         output_dir=output_dir,
