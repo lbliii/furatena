@@ -14,16 +14,24 @@
   <noscript>
   <nav class="chirp-theme-docs-nav fura-sidebar fura-sidebar--fallback" aria-label="Documentation navigation">
     <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
-      {% for item in catalog_rail_items ?? () %}
-      {% if item.href != '/search' %}
-      <a class="fura-sidebar__link chirp-theme-docs-nav__link{{ ' fura-sidebar__link--active is-active' if item.active else '' }}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% end %}>{{ item.title }}</a>
+      {% let _branch = (nav_items ?? ()) | first %}
+      {% if _branch %}
+        {% if _branch?.href %}
+        <a class="fura-sidebar__section-title chirp-theme-docs-nav__summary-link{{ ' chirp-theme-docs-nav__summary-link--active' if _branch?.active else '' }}" href="{{ _branch?.href }}"{% if _branch?.active %} aria-current="page"{% end %}>{{ _branch?.title ?? '' }}</a>
+        {% end %}
+        {% for _child in (_branch?.children ?? ())[:20] %}
+          {% if _child?.href %}
+          <a class="fura-sidebar__link chirp-theme-docs-nav__link{{ ' fura-sidebar__link--active is-active' if _child?.active else '' }}" href="{{ _child?.href }}"{% if _child?.active %} aria-current="page"{% end %}>{{ _child?.title ?? '' }}</a>
+          {% end %}
+          {% if _child?.open or _child?.active %}
+            {% for _leaf in (_child?.children ?? ())[:20] %}
+              {% if _leaf?.href %}
+              <a class="fura-sidebar__link chirp-theme-docs-nav__link{{ ' fura-sidebar__link--active is-active' if _leaf?.active else '' }}" href="{{ _leaf?.href }}"{% if _leaf?.active %} aria-current="page"{% end %}>{{ _leaf?.title ?? '' }}</a>
+              {% end %}
+            {% end %}
+          {% end %}
+        {% end %}
       {% end %}
-      {% endfor %}
-      {% for crumb in breadcrumb_items ?? () %}
-      {% if crumb.href %}
-      <a class="fura-sidebar__link chirp-theme-docs-nav__link" href="{{ crumb.href }}">{{ crumb.label }}</a>
-      {% end %}
-      {% endfor %}
       <a class="fura-sidebar__link chirp-theme-docs-nav__link" href="/sitemap.xml">Sitemap</a>
     </div>
   </nav>

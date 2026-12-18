@@ -500,3 +500,57 @@ mounts: mounts.yaml
     releases_frag = (out / "_nav" / "en" / "releases" / "sidebar.html").read_text(encoding="utf-8")
     assert "/releases/" in releases_frag
     assert "/docs/author/directives/" not in releases_frag
+
+
+def test_nojs_sidebar_fallback_is_scoped_to_active_section(tmp_path: Path) -> None:
+    """With JS disabled, the <noscript> sidebar must list only the active section, not the full catalog (QA-15)."""
+    import re
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+    (tmp_path / "docs.yaml").write_text(
+        """site:
+  name: TestDocs
+  url: https://example.com
+mounts: mounts.yaml
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "mounts.yaml").write_text(
+        """mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
+""",
+        encoding="utf-8",
+    )
+    content = tmp_path / "content"
+    for rel, body in {
+        "_index.md": "---\ntitle: Home\n---\nWelcome.\n",
+        "docs/adopt/_index.md": "---\ntitle: Adopt\nweight: 10\n---\nAdopt.\n",
+        "docs/adopt/quickstart.md": "---\ntitle: Quickstart\nweight: 10\n---\nQuickstart.\n",
+        "docs/author/_index.md": "---\ntitle: Author\nweight: 20\n---\nAuthor.\n",
+        "docs/author/directives.md": "---\ntitle: Directives\nweight: 10\n---\nDirectives.\n",
+        "docs/operate/_index.md": "---\ntitle: Operate\nweight: 30\n---\nOperate.\n",
+        "docs/operate/deploy.md": "---\ntitle: Deploy\nweight: 10\n---\nDeploy.\n",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
+    out = tmp_path / "public"
+    export_static_site(dapp, StaticExportOptions(output_dir=out))
+
+    html = (out / "docs" / "adopt" / "quickstart" / "index.html").read_text(encoding="utf-8")
+    aside = re.search(r'<aside class="chirp-theme-docs-layout__sidebar".*?</aside>', html, re.S)
+    assert aside is not None
+    noscript = re.search(r"<noscript>(.*?)</noscript>", aside.group(0), re.S)
+    assert noscript is not None
+    body = noscript.group(1)
+    assert "/docs/adopt/" in body
+    assert "/docs/adopt/quickstart/" in body
+    assert "/docs/author/" not in body
+    assert "/docs/operate/" not in body
