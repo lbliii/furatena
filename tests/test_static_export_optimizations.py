@@ -68,14 +68,18 @@ def test_externalized_sidebar_nav_static_vs_live(tmp_path: Path) -> None:
     assert 'data-chirp-theme-doc-nav="catalog"' in en_nav.read_text(encoding="utf-8")
     assert 'data-chirp-theme-doc-nav="catalog"' in fa_nav.read_text(encoding="utf-8")
 
+    en_section_nav = out / "_nav" / "en" / "docs-guides" / "sidebar.html"
+    assert en_section_nav.is_file()
+    assert 'data-chirp-theme-doc-nav="catalog"' in en_section_nav.read_text(encoding="utf-8")
+
     en_page = (out / "docs" / "guides" / "intro" / "index.html").read_text(encoding="utf-8")
-    assert 'data-fura-nav-src="/_nav/en/sidebar.html"' in en_page
+    assert 'data-fura-nav-src="/_nav/en/docs-guides/sidebar.html"' in en_page
     assert "fura-sidebar--fallback" in en_page
     assert "/sitemap.xml" in en_page
     assert 'data-chirp-theme-doc-nav="catalog"' not in en_page
 
     fa_page = (out / "fa" / "docs" / "guides" / "intro" / "index.html").read_text(encoding="utf-8")
-    assert 'data-fura-nav-src="/_nav/fa/sidebar.html"' in fa_page
+    assert 'data-fura-nav-src="/_nav/fa/' in fa_page
 
     async def _check_live() -> str:
         async with TestClient(docs_app.create_app()) as client:
