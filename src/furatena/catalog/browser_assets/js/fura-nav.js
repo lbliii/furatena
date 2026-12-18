@@ -177,7 +177,7 @@
       var grouped = true;
       children.querySelectorAll(':scope > a[href], :scope > .chirp-theme-docs-nav__section > .chirp-theme-docs-nav__section-header > a[href]').forEach(function (child) {
         if (normalizePath(child.getAttribute('href')) === sectionHref) grouped = false;
-        if ((child.textContent || '').trim().toLowerCase() === 'overview') grouped = false;
+        if (/\/overview\/?$/.test(normalizePath(child.getAttribute('href')))) grouped = false;
       });
       if (!grouped) return;
       var label = title.querySelector('.chirp-theme-docs-nav__label');

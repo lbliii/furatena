@@ -135,8 +135,9 @@ input = true
     {{ docs_nav_node(child, 1) }}
     {% end %}
   {% else %}
-    {% let _child_titles = (item.children ?? ()) | map(attribute="title") | map("lower") | list %}
-    {% let _use_overview = overview and ('overview' not in _child_titles) %}
+    {% let _child_hrefs = (item.children ?? ()) | map(attribute="href") | list %}
+    {% let _has_overview_child = (_child_hrefs | select("match", ".*/overview/?$") | list) | length > 0 %}
+    {% let _use_overview = overview and not _has_overview_child %}
     {{ docs_nav_node(item, 0, "Overview" if _use_overview else none) }}
   {% end %}
   {% endfor %}
