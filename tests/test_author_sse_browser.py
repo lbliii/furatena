@@ -1929,7 +1929,7 @@ async def test_approved_kit_reaches_docs_and_landing_controls(
             await page.emulate_media(color_scheme=mode)
             await page.goto(url + "/docs/page/")
             await page.evaluate("m => document.documentElement.dataset.theme = m", mode)
-            bar = page.locator(".docs-site")
+            bar = page.locator('[data-fura-primary-nav]')
             await expect(bar).to_contain_text("Canopy")
             await expect(bar.locator(".brand-mark")).to_have_css(
                 "background-image", re.compile("/docs-theme/kit/")
