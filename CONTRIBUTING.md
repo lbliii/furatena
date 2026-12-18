@@ -45,7 +45,9 @@ security impact, and any follow-up that remains deliberately open.
 
 ## Releases
 
-Maintainers prepare and review the assembled changelog before tagging. Tagged
-commits must be ancestors of `main`, pass the release gates, and match package
-metadata exactly. Follow [docs/RELEASING.md](docs/RELEASING.md); never move a
-published tag or replace an uploaded distribution.
+Releases follow the single automated release train in [docs/PYPI.md](docs/PYPI.md):
+run `make release-dry-run VERSION=x.y.z` and `make release VERSION=x.y.z` to
+open the release PR from `changelog.d/` fragments, merge it to `main`, then
+run `make release-publish` from clean `main`. Never move a published tag or
+replace an uploaded distribution; see [docs/RELEASING.md](docs/RELEASING.md) for
+post-publish checks and incident recovery.

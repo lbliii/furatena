@@ -5,8 +5,8 @@ COVERAGE = $(FREE_THREADED) $(VENV_DIR)/bin/coverage
 PYTHON = $(FREE_THREADED) $(VENV_DIR)/bin/python
 PYTEST = $(UV_RUN) pytest -q --tb=short
 
-.PHONY: help install test lint format format-check hygiene changelog changelog-draft ty-audit ty-ratchet preflight graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop build pages-build pdf-proof check clean \
-	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent release gh-release \
+.PHONY: help install test lint format format-check hygiene changelog-draft check-version release release-dry-run release-publish ty-audit ty-ratchet preflight graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop build pages-build pdf-proof check clean \
+	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent \
 	ci-fast ci-contract ci-coverage ci-export ci-layout ci-browser ci-browser-smoke \
 	ci-browser-authoring ci-browser-responsive ci-browser-full ci-browser-htmx4-preview \
 	ci-agent ci-pdf-proof ci-public-safety ci-release
@@ -51,9 +51,11 @@ help:
 	@echo "  make format       apply Ruff 0.15.20 formatting"
 	@echo "  make format-check verify Ruff 0.15.20 formatting"
 	@echo "  make hygiene      changelog and actionable-error hygiene gates"
-	@echo "  make changelog-draft preview unreleased Towncrier notes"
-	@echo "  make changelog    write Towncrier notes into CHANGELOG.md for VERSION"
-	@echo "  make gh-release   create GitHub release for pyproject version → PyPI workflow"
+	@echo "  make changelog-draft  preview unreleased Towncrier notes"
+	@echo "  make check-version    verify version alignment across pyproject, package, OpenAPI, uv.lock"
+	@echo "  make release-dry-run VERSION=x.y.z  preview release PR steps without writing"
+	@echo "  make release VERSION=x.y.z          bump version, assemble changelog, open release PR"
+	@echo "  make release-publish                tag merged main commit and create GitHub Release"
 	@echo "  make benchmark    index/freeze/query/search timing report"
 	@echo "  make shard-residency-benchmark  tiered 100-mount residency profile"
 	@echo "  make link-reconciliation-benchmark  incremental 400-shard link profile"
@@ -115,52 +117,19 @@ hygiene:
 changelog-draft:
 	$(UV_RUN) towncrier build --draft --version "$${VERSION:-NEXT}"
 
-# Assemble changelog.d fragments into CHANGELOG.md for VERSION (default: pyproject).
-changelog:
-	@VERSION="$${VERSION:-$$(grep -m1 '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/')}"; \
-	$(UV_RUN) towncrier build --yes --version "$$VERSION"
+check-version:
+	$(UV_RUN) python scripts/release.py check
 
-# Create GitHub release from the declared pyproject version; triggers python-publish.yml → PyPI.
-# Pattern shared with chirp/kida/milo-cli/patitas (Furatena uses Towncrier notes, not site/releases).
-gh-release:
-	@VERSION=$$(grep -m1 '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/'); \
-	PROJECT=$$(grep -m1 '^name = ' pyproject.toml | sed 's/name = "\(.*\)"/\1/'); \
-	TAG="v$$VERSION"; \
-	MODULE=$$($(UV_RUN) python -c 'import furatena; print(furatena.__version__)'); \
-	if [ -n "$$(git status --porcelain)" ]; then echo "Error: working tree is not clean."; exit 1; fi; \
-	if [ "$$MODULE" != "$$VERSION" ]; then echo "Error: furatena.__version__=$$MODULE but pyproject=$$VERSION"; exit 1; fi; \
-	if ! grep -q "^## \[$$VERSION\]" CHANGELOG.md; then \
-		echo "Error: CHANGELOG.md has no ## [$$VERSION] section. Run: VERSION=$$VERSION make changelog"; \
-		exit 1; \
-	fi; \
-	if gh release view "$$TAG" >/dev/null 2>&1; then echo "Error: release $$TAG already exists"; exit 1; fi; \
-	git fetch origin main --tags; \
-	LOCAL=$$(git rev-parse HEAD); \
-	REMOTE=$$(git rev-parse origin/main); \
-	if [ "$$LOCAL" != "$$REMOTE" ]; then \
-		echo "Error: HEAD must match origin/main before releasing."; \
-		echo "HEAD=$$LOCAL"; \
-		echo "origin/main=$$REMOTE"; \
-		exit 1; \
-	fi; \
-	REMOTE_TAG=$$(git ls-remote origin "refs/tags/$$TAG" | awk '{print $$1}'); \
-	if [ -n "$$REMOTE_TAG" ] && [ "$$REMOTE_TAG" != "$$LOCAL" ]; then \
-		echo "Error: remote $$TAG points at $$REMOTE_TAG, not $$LOCAL"; \
-		exit 1; \
-	fi; \
-	git tag -f "$$TAG" HEAD; \
-	if [ -z "$$REMOTE_TAG" ]; then git push origin "$$TAG"; fi; \
-	echo "Creating release $$TAG for $$PROJECT..."; \
-	awk -v ver="$$VERSION" ' \
-		index($$0, "## [" ver "]") == 1 {p=1; next} \
-		p && index($$0, "## [") == 1 {exit} \
-		p {print} \
-	' CHANGELOG.md | gh release create "$$TAG" \
-		--verify-tag \
-		--target main \
-		--title "$$PROJECT $$VERSION" \
-		-F -; \
-	echo "✓ GitHub release $$TAG created (PyPI publish will run via workflow)"
+release-dry-run:
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make release-dry-run VERSION=x.y.z"; exit 1; fi
+	$(UV_RUN) python scripts/release.py prepare --version "$(VERSION)" --dry-run
+
+release:
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make release VERSION=x.y.z (for package smoke run make ci-release)"; exit 1; fi
+	$(UV_RUN) python scripts/release.py prepare --version "$(VERSION)"
+
+release-publish:
+	$(UV_RUN) python scripts/release.py publish
 
 import-contracts:
 	$(UV_RUN) lint-imports --no-cache
@@ -214,7 +183,6 @@ browser-responsive: ci-browser-responsive
 
 agent: ci-agent
 
-release: ci-release
 
 .PHONY: plume-check
 plume-check:
@@ -514,9 +482,10 @@ ci-migrated-readers:
 		export FURA_READER_MANIFEST=build/reader-baselines.json; \
 		$(UV_RUN) python scripts/reader_baselines.py --write "$$FURA_READER_MANIFEST"; \
 	fi; \
-	$(UV_RUN) python -m pytest -v --tb=short scripts/migrated_readers.py
+	$(UV_RUN) python -m pytest -v -rs --tb=short scripts/migrated_readers.py
 
 ci-release:
+	$(UV_RUN) python scripts/release.py check
 	$(FREE_THREADED) uv build --clear --no-sources
 	$(PYTHON) scripts/check_distributions.py --dist-dir dist
 

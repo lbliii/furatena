@@ -16,7 +16,15 @@ from urllib.parse import unquote, urlsplit
 import pytest
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
-from scripts.reader_baselines import DEFAULT, Pin, load
+from furatena import __version__
+from scripts.reader_baselines import (
+    DEFAULT,
+    Pin,
+    load,
+    previous_snapshot_skip,
+    record_skip,
+    site_pack_bounds,
+)
 from scripts.reader_journey import verify_journey
 from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
 
@@ -244,12 +252,15 @@ def library(
             lock = stream.read()
         if digest(lock) != SITES[name].lock_sha256:
             raise ValueError(f"{name}: site/publisher.txt does not match {PINS[name]}")
+    report = Path(os.environ.get("FURA_READER_REPORT_DIR", root / "reports")) / name
+    if reason := previous_snapshot_skip(SNAPSHOT, name, site_pack_bounds(archive), __version__):
+        record_skip(reason, report)
+        pytest.skip(reason)
     publishers = installed(lock, SITES.get(name))
     released = None
     if publishers.released:
         released = _export(name, root / "released", archive, publishers.released, released=True)
     candidate = _export(name, root / "candidate", archive, publishers.candidate)
-    report = Path(os.environ.get("FURA_READER_REPORT_DIR", root / "reports")) / name
     report.mkdir(parents=True, exist_ok=True)
     provenance = dict(
         publishers.provenance,

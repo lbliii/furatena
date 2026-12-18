@@ -72,10 +72,9 @@ def test_pull_request_workflows_cancel_superseded_runs_by_pr_number() -> None:
     assert "github.event.pull_request.number" in concurrency["group"]
     assert "pages-pr-" in concurrency["group"]
     assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
-    # Reusable proofs inherit cancellation from the parent event.
-    for path in ("pdf-proof.yml", "pr-image-proof.yml"):
-        proof = yaml.safe_load((REPO / ".github/workflows" / path).read_text())
-        assert "concurrency" not in proof
+    # Consolidated proof and steward workflows were folded into pages.yml.
+    for path in ("pdf-proof.yml", "pr-image-proof.yml", "steward-network.yml"):
+        assert not (REPO / ".github/workflows" / path).exists()
     assert private_image["concurrency"]["cancel-in-progress"] is False
 
     lifecycle = private_image["concurrency"]
@@ -105,3 +104,31 @@ def test_ci_event_brake_documentation_records_baseline_and_rollback() -> None:
     assert "**Rollback:**" in docs
     assert "Convert to draft" in docs
     assert "ready_for_review` uses the same diff" in docs
+
+
+def test_every_workflow_declares_concurrency_and_pr_workflows_cancel_superseded_runs() -> None:
+    workflows_dir = REPO / ".github" / "workflows"
+    non_cancelling_release_workflows = {
+        "python-publish.yml",
+        "private-image.yml",
+        "reader-rollout.yml",
+    }
+    for path in sorted(workflows_dir.glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        concurrency = workflow.get("concurrency")
+        assert isinstance(concurrency, dict) and concurrency.get("group"), (
+            f"{path.name} must define a concurrency group"
+        )
+        triggers = workflow.get("on") or workflow.get(True)
+        trigger_names = set(triggers)
+        cancel = concurrency.get("cancel-in-progress")
+        if trigger_names & {"pull_request", "pull_request_target"}:
+            assert cancel is True or cancel == "${{ github.event_name == 'pull_request' }}", (
+                f"{path.name} runs on pull requests and must cancel superseded runs"
+            )
+            group = str(concurrency["group"])
+            assert "pull_request.number" in group or "github.ref" in group, (
+                f"{path.name} PR concurrency group must be keyed by PR number or ref"
+            )
+        if path.name in non_cancelling_release_workflows:
+            assert cancel is False, f"{path.name} must not cancel in-progress release/publish runs"
