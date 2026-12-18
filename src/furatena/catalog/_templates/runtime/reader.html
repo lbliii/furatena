@@ -2,14 +2,49 @@
 <script src="/docs-theme/local/js/fura-toc.js" defer></script>
 <script src="/docs-theme/local/js/fura-nav.js" defer></script>
 <script src="/docs-theme/local/js/docs-enhance.js" defer></script>
-<script src="/docs-theme/local/js/reference-cli.js" defer></script>
-<script src="/docs-theme/local/js/reference-python.js" defer></script>
 <script src="/docs-theme/local/js/fura-theme.js" defer></script>
-<script src="/docs-theme/local/js/fura-mermaid.js" defer></script>
+{% let _pa = page_assets ?? none %}
+{% if _pa %}
+{% for href in _pa.styles %}
+<link rel="stylesheet" href="{{ href }}">
+{% endfor %}
+{% for src in _pa.scripts %}
+<script src="{{ src }}" defer></script>
+{% endfor %}
+{% end %}
 <script nonce="{{ csp_nonce() }}">
 (function () {
+  function loadOptionalAssets(root) {
+    var tpl = root && root.querySelector ? root.querySelector("template[data-fura-page-assets]") : null;
+    if (!tpl || !tpl.content) return Promise.resolve();
+    var loads = [];
+    tpl.content.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (link) {
+      var href = link.getAttribute("href");
+      if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) return;
+      var el = document.createElement("link");
+      el.rel = "stylesheet";
+      el.href = href;
+      document.head.appendChild(el);
+    });
+    tpl.content.querySelectorAll("script[src]").forEach(function (script) {
+      var src = script.getAttribute("src");
+      if (!src || document.querySelector('script[src="' + src + '"]')) return;
+      loads.push(new Promise(function (resolve) {
+        var el = document.createElement("script");
+        el.src = src;
+        el.defer = true;
+        el.onload = resolve;
+        el.onerror = resolve;
+        document.head.appendChild(el);
+      }));
+    });
+    return Promise.all(loads);
+  }
   function refreshReader() {
-    window.FuraDocs?.enhance?.refresh(document.getElementById("page-root") || document);
+    var root = document.getElementById("page-root") || document;
+    loadOptionalAssets(root).then(function () {
+      window.FuraDocs?.enhance?.refresh(root);
+    });
   }
   document.body.addEventListener("htmx:after:settle", refreshReader);
 })();

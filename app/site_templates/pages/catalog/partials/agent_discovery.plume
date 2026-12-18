@@ -17,6 +17,10 @@ input = true
 type = "Node?"
 input = true
 
+[page_optional_assets]
+type = "str?"
+input = true
+
 @layout
 {% if node is defined and node and llms_url is defined and markdown_url is defined %}
 <aside id="fura-agent-discovery" hidden>
@@ -26,3 +30,4 @@ input = true
   <a href="{{ markdown_url }}" hx-boost="false">clean Markdown</a>.
 </aside>
 {% end %}
+{% if page_optional_assets is defined and page_optional_assets %}{{ page_optional_assets }}{% end %}

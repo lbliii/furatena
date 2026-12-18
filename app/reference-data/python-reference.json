@@ -8627,6 +8627,16 @@
         },
         {
           "annotations": {
+            "return": "PageAssetManifest"
+          },
+          "description": "Build the per-page optional asset manifest for all catalog pages.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.docs_app.DocsApp.page_asset_manifest",
+          "signature": "def page_asset_manifest(self) -> PageAssetManifest",
+          "url": "/api/furatena/catalog/docs_app/#furatenacatalogdocs_appdocsapppage_asset_manifest"
+        },
+        {
+          "annotations": {
             "return": "str"
           },
           "description": "",
@@ -14892,6 +14902,211 @@
         }
       ],
       "url": "/api/furatena/catalog/packaging/"
+    },
+    {
+      "description": "Declarative per-page optional browser asset registry and manifest.",
+      "name": "furatena.catalog.page_assets",
+      "source_path": "src/furatena/catalog/page_assets.py",
+      "symbols": [
+        {
+          "annotations": {
+            "detect_html": "Callable[[str], bool]",
+            "detect_node": "Callable[[Any, Mapping[str, Any]], bool]",
+            "feature": "str",
+            "scripts": "tuple[str, ...]",
+            "styles": "tuple[str, ...]",
+            "vendor_files": "tuple[str, ...]"
+          },
+          "description": "One optional runtime feature and the browser assets it requires.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.page_assets.OptionalAssetSpec",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetsoptionalassetspec"
+        },
+        {
+          "annotations": {
+            "return": "frozenset[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.OptionalAssetSpec.all_urls",
+          "signature": "def all_urls(self) -> frozenset[str]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetsoptionalassetspecall_urls"
+        },
+        {
+          "annotations": {
+            "features": "tuple[str, ...]",
+            "scripts": "tuple[str, ...]",
+            "styles": "tuple[str, ...]",
+            "url": "str",
+            "vendor_files": "tuple[str, ...]"
+          },
+          "description": "Resolved optional features and browser assets for one rendered page.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetRecord",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetrecord"
+        },
+        {
+          "annotations": {
+            "return": "frozenset[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetRecord.all_urls",
+          "signature": "def all_urls(self) -> frozenset[str]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetrecordall_urls"
+        },
+        {
+          "annotations": {
+            "asset_release": "Any",
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetRecord.to_dict",
+          "signature": "def to_dict(self, *, asset_release: Any = None) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetrecordto_dict"
+        },
+        {
+          "annotations": {
+            "assets": "Mapping[str, str]",
+            "pages": "Mapping[str, PageAssetRecord]",
+            "release": "str",
+            "used_optional_urls": "frozenset[str]"
+          },
+          "description": "Deterministic per-page asset manifest shared by live serve and exports.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetManifest",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetmanifest"
+        },
+        {
+          "annotations": {
+            "return": "tuple[str, ...]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetManifest.used_features",
+          "signature": "def used_features(self) -> tuple[str, ...]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetmanifestused_features"
+        },
+        {
+          "annotations": {
+            "return": "frozenset[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetManifest.unused_optional_urls",
+          "signature": "def unused_optional_urls(self) -> frozenset[str]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetmanifestunused_optional_urls"
+        },
+        {
+          "annotations": {
+            "return": "bool",
+            "url": "str"
+          },
+          "description": "Return True unless *url* is an optional asset unused by every page.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetManifest.should_export_asset",
+          "signature": "def should_export_asset(self, url: str) -> bool",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetmanifestshould_export_asset"
+        },
+        {
+          "annotations": {
+            "asset_release": "Any",
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetManifest.to_dict",
+          "signature": "def to_dict(self, *, asset_release: Any = None) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetmanifestto_dict"
+        },
+        {
+          "annotations": {
+            "asset_release": "Any",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.page_assets.PageAssetManifest.to_json",
+          "signature": "def to_json(self, *, asset_release: Any = None) -> str",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspageassetmanifestto_json"
+        },
+        {
+          "annotations": {
+            "catalog": "Any",
+            "node": "Any",
+            "return": "str"
+          },
+          "description": "Return the lazily loaded body of a frozen local *node*, or \"\" for any other node.\n\nFrozen catalog nodes carry no inline body or content IR. Remote shard bodies are\ndeliberately not resolved here: loading them can fetch presentation artifacts and\nwould tie page rendering to the remote generation that happens to be active.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.page_assets.frozen_body_html",
+          "signature": "def frozen_body_html(catalog: Any, node: Any) -> str",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetsfrozen_body_html"
+        },
+        {
+          "annotations": {
+            "body_html": "str | None",
+            "context": "Mapping[str, Any] | None",
+            "node": "Any",
+            "return": "tuple[str, ...]",
+            "specs": "tuple[OptionalAssetSpec, ...]"
+          },
+          "description": "Return the declared optional features required by *node* and its render *context*.\n\nFrozen catalog nodes carry no inline body or content IR, so callers pass the\nresolved ``body_html`` to keep live, frozen, and exported pages in agreement.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.page_assets.detect_node_features",
+          "signature": "def detect_node_features(node: Any, context: Mapping[str, Any] | None = None, *, body_html: str | None = None, specs: tuple[OptionalAssetSpec, ...] = OPTIONAL_ASSETS) -> tuple[str, ...]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetsdetect_node_features"
+        },
+        {
+          "annotations": {
+            "html": "str",
+            "return": "tuple[str, ...]",
+            "specs": "tuple[OptionalAssetSpec, ...]"
+          },
+          "description": "Return the declared optional features present in rendered *html*.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.page_assets.detect_html_features",
+          "signature": "def detect_html_features(html: str, *, specs: tuple[OptionalAssetSpec, ...] = OPTIONAL_ASSETS) -> tuple[str, ...]",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetsdetect_html_features"
+        },
+        {
+          "annotations": {
+            "features": "Iterable[str]",
+            "return": "PageAssetRecord",
+            "specs": "tuple[OptionalAssetSpec, ...]",
+            "url": "str"
+          },
+          "description": "Resolve a deterministic ``PageAssetRecord`` from declared *features*.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.page_assets.record_for_features",
+          "signature": "def record_for_features(url: str, features: Iterable[str], *, specs: tuple[OptionalAssetSpec, ...] = OPTIONAL_ASSETS) -> PageAssetRecord",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetsrecord_for_features"
+        },
+        {
+          "annotations": {
+            "asset_release": "Any",
+            "records": "Iterable[PageAssetRecord]",
+            "return": "PageAssetManifest"
+          },
+          "description": "Aggregate per-page records into one immutable, deterministic manifest.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.page_assets.build_page_asset_manifest",
+          "signature": "def build_page_asset_manifest(records: Iterable[PageAssetRecord], *, asset_release: Any = None) -> PageAssetManifest",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetsbuild_page_asset_manifest"
+        },
+        {
+          "annotations": {
+            "record": "PageAssetRecord | None",
+            "return": "str"
+          },
+          "description": "Return an inert ``<template>`` carrying optional page assets for htmx swaps.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.page_assets.page_optional_assets_markup",
+          "signature": "def page_optional_assets_markup(record: PageAssetRecord | None) -> str",
+          "url": "/api/furatena/catalog/page_assets/#furatenacatalogpage_assetspage_optional_assets_markup"
+        }
+      ],
+      "url": "/api/furatena/catalog/page_assets/"
     },
     {
       "description": "Filesystem anchors for the installed catalog package.",
