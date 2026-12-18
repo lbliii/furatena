@@ -154,22 +154,6 @@ from furatena.catalog.workers import resolve_workers
 __all__ = ["DocsApp"]
 
 
-class _CatalogReadSnapshotMiddleware:
-    """Pin one composed catalog generation across every read-only HTTP request."""
-
-    __slots__ = ("_catalog",)
-
-    def __init__(self, catalog: CatalogRegistry) -> None:
-        self._catalog = catalog
-
-    async def __call__(self, request: Any, next: Any) -> Any:
-        if request.method not in {"GET", "HEAD", "QUERY"}:
-            return await next(request)
-        self._catalog.refresh_if_stale()
-        with self._catalog.read_snapshot():
-            return await next(request)
-
-
 def _accept_quality(accept: str, media_type: str) -> tuple[float, int]:
     """Return the RFC-style quality and specificity for one representation."""
     target_type, target_subtype = media_type.split("/", 1)
@@ -658,7 +642,6 @@ class DocsApp:
             )
         app.add_middleware(ShellStylesCSPMiddleware(self.render_context.playground_url))
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
-        app.add_middleware(_CatalogReadSnapshotMiddleware(self.catalog))
         self._register_contract_refs(app)
         if self._is_author_mode() and not self.catalog._remote_mount_ids():
             # Warm local diagnostics during contract checks, once Kida is ready.
@@ -781,11 +764,12 @@ class DocsApp:
         *,
         requested_lang: str | None = None,
     ):
-        with self.catalog.read_snapshot():
-            return self._render_catalog_page_in_generation(
-                request,
-                requested_lang=requested_lang,
-            )
+        self.catalog.refresh_if_stale()
+        _ = self.catalog.snapshot()
+        return self._render_catalog_page_in_generation(
+            request,
+            requested_lang=requested_lang,
+        )
 
     def _render_catalog_page_in_generation(
         self,
@@ -1900,28 +1884,28 @@ class DocsApp:
     ) -> dict[str, Any]:
         """Recheck the latest catalog snapshot on every poll and long-lived SSE event."""
         self._ensure_catalog()
-        with self.catalog.read_snapshot(latest=True):
-            normalized = slug.strip("/") if slug else ""
-            if normalized and replay_for is not None:
-                node = self.catalog.get_by_slug(normalized)
-                if node is None or not self.catalog.can_access_node(node, replay_for):
-                    # Revisit the page without distinguishing withdrawal from absence.
-                    return {
-                        "event": _AUTHOR_SSE_EVENT,
-                        "generation": "unavailable",
-                        "stale": [],
-                        "current": {
-                            "slug": normalized,
-                            "dirty": True,
-                            "reload": True,
-                            "hints": [],
-                            "target_hints": [],
-                            "dirty_paths": [],
-                        },
-                    }
-                if self.serve.mode == ServeMode.AUTHOR:
-                    self.catalog._prioritize_preview(node)
-            return self._read_author_invalidation(normalized, replay=replay_for is not None)
+        snap = self.catalog.snapshot()
+        normalized = slug.strip("/") if slug else ""
+        if normalized and replay_for is not None:
+            node = snap.get_by_slug(normalized)
+            if node is None or not self.catalog.can_access_node(node, replay_for):
+                # Revisit the page without distinguishing withdrawal from absence.
+                return {
+                    "event": _AUTHOR_SSE_EVENT,
+                    "generation": "unavailable",
+                    "stale": [],
+                    "current": {
+                        "slug": normalized,
+                        "dirty": True,
+                        "reload": True,
+                        "hints": [],
+                        "target_hints": [],
+                        "dirty_paths": [],
+                    },
+                }
+            if self.serve.mode == ServeMode.AUTHOR:
+                self.catalog._prioritize_preview(node)
+        return self._read_author_invalidation(normalized, replay=replay_for is not None)
 
     def _read_author_invalidation(self, normalized: str, *, replay: bool = False) -> dict[str, Any]:
         entries = self.catalog.author_stale_entries(normalized or None)

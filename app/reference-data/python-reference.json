@@ -9197,36 +9197,36 @@
         },
         {
           "annotations": {
-            "registry": "CatalogRegistry",
+            "registry": "CatalogReadable",
             "return": "EditionProjection"
           },
           "description": "Build one visibility-safe cross-edition projection from real source shards.",
           "kind": "function",
           "qualified_name": "furatena.catalog.edition_projection.build_edition_projection",
-          "signature": "def build_edition_projection(registry: CatalogRegistry) -> EditionProjection",
+          "signature": "def build_edition_projection(registry: CatalogReadable) -> EditionProjection",
           "url": "/api/furatena/catalog/edition_projection/#furatenacatalogedition_projectionbuild_edition_projection"
         },
         {
           "annotations": {
-            "registry": "CatalogRegistry",
+            "registry": "CatalogReadable",
             "return": "EditionProjection"
           },
           "description": "Load a frozen projection when available, otherwise derive it from source shards.",
           "kind": "function",
           "qualified_name": "furatena.catalog.edition_projection.load_or_build_edition_projection",
-          "signature": "def load_or_build_edition_projection(registry: CatalogRegistry) -> EditionProjection",
+          "signature": "def load_or_build_edition_projection(registry: CatalogReadable) -> EditionProjection",
           "url": "/api/furatena/catalog/edition_projection/#furatenacatalogedition_projectionload_or_build_edition_projection"
         },
         {
           "annotations": {
             "out_dir": "Path",
-            "registry": "CatalogRegistry",
+            "registry": "CatalogReadable",
             "return": "bool"
           },
           "description": "Write the versioned projection sidecar and report whether public bytes changed.",
           "kind": "function",
           "qualified_name": "furatena.catalog.edition_projection.write_edition_projection",
-          "signature": "def write_edition_projection(registry: CatalogRegistry, out_dir: Path) -> bool",
+          "signature": "def write_edition_projection(registry: CatalogReadable, out_dir: Path) -> bool",
           "url": "/api/furatena/catalog/edition_projection/#furatenacatalogedition_projectionwrite_edition_projection"
         },
         {
@@ -10103,7 +10103,7 @@
         },
         {
           "annotations": {
-            "catalog": "CatalogExport | DocCatalog | CatalogRegistry",
+            "catalog": "CatalogExport | CatalogReadable",
             "include_private": "bool",
             "return": "CatalogGraphRecord",
             "schema_version": "int",
@@ -10112,24 +10112,24 @@
           "description": "JSON-serializable view of the documentation graph.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.catalog_graph",
-          "signature": "def catalog_graph(catalog: CatalogExport | DocCatalog | CatalogRegistry, *, schema_version: int = 3, include_private: bool = False, subject: AccessSubject | None = None) -> CatalogGraphRecord",
+          "signature": "def catalog_graph(catalog: CatalogExport | CatalogReadable, *, schema_version: int = 3, include_private: bool = False, subject: AccessSubject | None = None) -> CatalogGraphRecord",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportcatalog_graph"
         },
         {
           "annotations": {
-            "catalog": "CatalogExport | DocCatalog | CatalogRegistry",
+            "catalog": "CatalogExport | CatalogReadable",
             "node": "Any",
             "return": "ProvenanceRecord"
           },
           "description": "Return the shared provenance shape used by retrieval surfaces.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.provenance_record",
-          "signature": "def provenance_record(catalog: CatalogExport | DocCatalog | CatalogRegistry, node: Any) -> ProvenanceRecord",
+          "signature": "def provenance_record(catalog: CatalogExport | CatalogReadable, node: Any) -> ProvenanceRecord",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportprovenance_record"
         },
         {
           "annotations": {
-            "catalog": "CatalogExport | DocCatalog",
+            "catalog": "CatalogExport | CatalogReadable",
             "include_private": "bool",
             "return": "dict[str, Any]",
             "subject": "AccessSubject | None"
@@ -10137,13 +10137,13 @@
           "description": "Compact per-page metadata index for agents and static export.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.meta_json",
-          "signature": "def meta_json(catalog: CatalogExport | DocCatalog, *, include_private: bool = False, subject: AccessSubject | None = None) -> dict[str, Any]",
+          "signature": "def meta_json(catalog: CatalogExport | CatalogReadable, *, include_private: bool = False, subject: AccessSubject | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportmeta_json"
         },
         {
           "annotations": {
             "base_url": "str",
-            "catalog": "DocCatalog",
+            "catalog": "CatalogReadable",
             "include_private": "bool",
             "return": "dict[str, Any]",
             "subject": "AccessSubject | None"
@@ -10151,7 +10151,7 @@
           "description": "Agent/SDK-friendly API operation inventory.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.api_operations_json",
-          "signature": "def api_operations_json(catalog: DocCatalog, *, base_url: str = '', include_private: bool = False, subject: AccessSubject | None = None) -> dict[str, Any]",
+          "signature": "def api_operations_json(catalog: CatalogReadable, *, base_url: str = '', include_private: bool = False, subject: AccessSubject | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportapi_operations_json"
         },
         {
@@ -10168,7 +10168,7 @@
         },
         {
           "annotations": {
-            "catalog": "DocCatalog | CatalogRegistry",
+            "catalog": "CatalogReadable",
             "include_private": "bool",
             "mount": "str | None",
             "return": "str",
@@ -10179,7 +10179,7 @@
           "description": "Compact llmstxt.org page index with grouped API operation hints.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.llms_txt",
-          "signature": "def llms_txt(catalog: DocCatalog | CatalogRegistry, *, site_name: str = 'Furatena', site_description: str = '', include_private: bool = False, subject: AccessSubject | None = None, mount: str | None = None) -> str",
+          "signature": "def llms_txt(catalog: CatalogReadable, *, site_name: str = 'Furatena', site_description: str = '', include_private: bool = False, subject: AccessSubject | None = None, mount: str | None = None) -> str",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportllms_txt"
         },
         {
@@ -10196,7 +10196,7 @@
         },
         {
           "annotations": {
-            "catalog": "DocCatalog | CatalogRegistry",
+            "catalog": "CatalogReadable",
             "include_private": "bool",
             "return": "str",
             "site_name": "str",
@@ -10205,13 +10205,13 @@
           "description": "Full LLM-safe corpus for agents (Patitas ``render_llm`` when AST is available).",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.llms_full_txt",
-          "signature": "def llms_full_txt(catalog: DocCatalog | CatalogRegistry, *, site_name: str = 'Furatena', include_private: bool = False, subject: AccessSubject | None = None) -> str",
+          "signature": "def llms_full_txt(catalog: CatalogReadable, *, site_name: str = 'Furatena', include_private: bool = False, subject: AccessSubject | None = None) -> str",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportllms_full_txt"
         },
         {
           "annotations": {
             "base_url": "str",
-            "catalog": "DocCatalog | CatalogRegistry",
+            "catalog": "CatalogReadable",
             "include_eol": "bool",
             "include_preview": "bool",
             "include_private": "bool",
@@ -10222,13 +10222,13 @@
           "description": "Machine-readable search index for tools and agents.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.search_json",
-          "signature": "def search_json(catalog: DocCatalog | CatalogRegistry, *, base_url: str = '', include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> SearchIndexRecord",
+          "signature": "def search_json(catalog: CatalogReadable, *, base_url: str = '', include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> SearchIndexRecord",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportsearch_json"
         },
         {
           "annotations": {
             "base_url": "str",
-            "catalog": "DocCatalog | CatalogRegistry",
+            "catalog": "CatalogReadable",
             "include_eol": "bool",
             "include_preview": "bool",
             "include_private": "bool",
@@ -10241,13 +10241,13 @@
           "description": "Ranked search results in the same schema as ``search_json`` entries.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.search_json_for_query",
-          "signature": "def search_json_for_query(catalog: DocCatalog | CatalogRegistry, query: str, *, base_url: str = '', limit: int = 12, include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> dict[str, Any]",
+          "signature": "def search_json_for_query(catalog: CatalogReadable, query: str, *, base_url: str = '', limit: int = 12, include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> dict[str, Any]",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportsearch_json_for_query"
         },
         {
           "annotations": {
             "base_url": "str",
-            "catalog": "DocCatalog",
+            "catalog": "CatalogReadable",
             "include_private": "bool",
             "return": "dict[str, Any]",
             "site_name": "str",
@@ -10256,7 +10256,7 @@
           "description": "Stable MCP-style tool schema over the documentation catalog.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.tools_manifest",
-          "signature": "def tools_manifest(catalog: DocCatalog, *, base_url: str = '', site_name: str = 'Furatena', include_private: bool = False, subject: AccessSubject | None = None) -> dict[str, Any]",
+          "signature": "def tools_manifest(catalog: CatalogReadable, *, base_url: str = '', site_name: str = 'Furatena', include_private: bool = False, subject: AccessSubject | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/export/#furatenacatalogexporttools_manifest"
         }
       ],
@@ -10319,19 +10319,19 @@
         },
         {
           "annotations": {
-            "catalog": "CatalogRegistry",
+            "catalog": "CatalogReadable",
             "return": "dict[str, tuple[Binding, ...]]",
             "subject": "AccessSubject | None"
           },
           "description": "Keep denied products out of navigation, dependent pins and coverage.",
           "kind": "function",
           "qualified_name": "furatena.catalog.federated_scopes.visible_scopes",
-          "signature": "def visible_scopes(catalog: CatalogRegistry, subject: AccessSubject | None) -> dict[str, tuple[Binding, ...]]",
+          "signature": "def visible_scopes(catalog: CatalogReadable, subject: AccessSubject | None) -> dict[str, tuple[Binding, ...]]",
           "url": "/api/furatena/catalog/federated_scopes/#furatenacatalogfederated_scopesvisible_scopes"
         },
         {
           "annotations": {
-            "catalog": "CatalogRegistry",
+            "catalog": "CatalogReadable",
             "edition": "str | None",
             "include_eol": "bool",
             "include_preview": "bool",
@@ -10344,7 +10344,7 @@
           "description": "Authorize before descriptor lookup. Never substitute another edition for a missing pin.",
           "kind": "function",
           "qualified_name": "furatena.catalog.federated_scopes.resolve_scope",
-          "signature": "def resolve_scope(catalog: CatalogRegistry, scope: str, *, subject: AccessSubject | None, mount: str | None, edition: str | None, status: str | None, include_preview: bool, include_eol: bool) -> tuple[tuple[Binding, ...], bool]",
+          "signature": "def resolve_scope(catalog: CatalogReadable, scope: str, *, subject: AccessSubject | None, mount: str | None, edition: str | None, status: str | None, include_preview: bool, include_eol: bool) -> tuple[tuple[Binding, ...], bool]",
           "url": "/api/furatena/catalog/federated_scopes/#furatenacatalogfederated_scopesresolve_scope"
         },
         {
@@ -10371,19 +10371,19 @@
         },
         {
           "annotations": {
-            "catalog": "CatalogRegistry",
+            "catalog": "CatalogReadable",
             "node": "DocNode",
             "return": "str"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.federated_scopes.ScopedResult.status_for",
-          "signature": "def status_for(self, catalog: CatalogRegistry, node: DocNode) -> str",
+          "signature": "def status_for(self, catalog: CatalogReadable, node: DocNode) -> str",
           "url": "/api/furatena/catalog/federated_scopes/#furatenacatalogfederated_scopesscopedresultstatus_for"
         },
         {
           "annotations": {
-            "catalog": "CatalogRegistry",
+            "catalog": "CatalogReadable",
             "edition": "str | None",
             "include_eol": "bool",
             "include_preview": "bool",
@@ -10403,7 +10403,7 @@
           "description": "Rank within each selected index, then apply the global limit after merging.",
           "kind": "function",
           "qualified_name": "furatena.catalog.federated_scopes.scoped_search",
-          "signature": "def scoped_search(catalog: CatalogRegistry, index_for: Callable[[str], EmbeddingSearchIndex], query: str, *, scope: str, limit: int = 12, mount: str | None = None, edition: str | None = None, tag: str | None = None, section: str | None = None, lang: str | None = None, url_prefix: str | None = None, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> ScopedResult",
+          "signature": "def scoped_search(catalog: CatalogReadable, index_for: Callable[[str], EmbeddingSearchIndex], query: str, *, scope: str, limit: int = 12, mount: str | None = None, edition: str | None = None, tag: str | None = None, section: str | None = None, lang: str | None = None, url_prefix: str | None = None, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> ScopedResult",
           "url": "/api/furatena/catalog/federated_scopes/#furatenacatalogfederated_scopesscoped_search"
         }
       ],
@@ -11166,12 +11166,12 @@
             "directory": "Path",
             "public_ids": "set[str]",
             "return": "None",
-            "shard": "DocCatalog"
+            "shard": "CatalogReadable"
           },
           "description": "Record only IDs in this shard's export projection, never author-only metadata.",
           "kind": "function",
           "qualified_name": "furatena.catalog.freeze_documents.write_document_scope",
-          "signature": "def write_document_scope(directory: Path, shard: DocCatalog, public_ids: set[str]) -> None",
+          "signature": "def write_document_scope(directory: Path, shard: CatalogReadable, public_ids: set[str]) -> None",
           "url": "/api/furatena/catalog/freeze_documents/#furatenacatalogfreeze_documentswrite_document_scope"
         },
         {
@@ -14407,6 +14407,28 @@
           "qualified_name": "furatena.catalog.models.make_node_id",
           "signature": "def make_node_id(mount: str, edition: str, slug: str) -> str",
           "url": "/api/furatena/catalog/models/#furatenacatalogmodelsmake_node_id"
+        },
+        {
+          "annotations": {
+            "node": "Any",
+            "return": "bool"
+          },
+          "description": "Only consider a title confirmed by the Markdown parser.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.models.title_is_first_heading",
+          "signature": "def title_is_first_heading(node: Any) -> bool",
+          "url": "/api/furatena/catalog/models/#furatenacatalogmodelstitle_is_first_heading"
+        },
+        {
+          "annotations": {
+            "node": "Any",
+            "return": "bool"
+          },
+          "description": "Match a leading ATX title, including the code spans generated by autodoc.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.models.has_leading_title",
+          "signature": "def has_leading_title(node: Any) -> bool",
+          "url": "/api/furatena/catalog/models/#furatenacatalogmodelshas_leading_title"
         }
       ],
       "url": "/api/furatena/catalog/models/"
@@ -24463,19 +24485,6 @@
         },
         {
           "annotations": {
-            "keyword_score": "float",
-            "node": "DocNode",
-            "score": "float",
-            "snippet": "str",
-            "tfidf_score": "float"
-          },
-          "description": "A remote shard result resolved to the active catalog generation.",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.registry.FederatedCatalogSearchHit",
-          "url": "/api/furatena/catalog/registry/#furatenacatalogregistryfederatedcatalogsearchhit"
-        },
-        {
-          "annotations": {
             "config_path": "Path",
             "repo_root": "Path",
             "return": "tuple[MountConfig, ...]"
@@ -24617,14 +24626,16 @@
         },
         {
           "annotations": {
-            "latest": "bool",
-            "return": "_CatalogReadSnapshotContext"
+            "assets": "Mapping[str, str] | None",
+            "edition": "str | None",
+            "include_remote": "bool",
+            "return": "CatalogSnapshot"
           },
-          "description": "Pin one immutable composed shard generation for a complete request read.",
+          "description": "Return one immutable snapshot of the resolved catalog for lock-free reads.",
           "kind": "method",
-          "qualified_name": "furatena.catalog.registry.CatalogRegistry.read_snapshot",
-          "signature": "def read_snapshot(self, *, latest: bool = False) -> _CatalogReadSnapshotContext",
-          "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistryread_snapshot"
+          "qualified_name": "furatena.catalog.registry.CatalogRegistry.snapshot",
+          "signature": "def snapshot(self, edition: str | None = None, *, assets: Mapping[str, str] | None = None, include_remote: bool = False) -> CatalogSnapshot",
+          "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistrysnapshot"
         },
         {
           "annotations": {
@@ -25771,17 +25782,6 @@
       "name": "furatena.catalog.render_context",
       "source_path": "src/furatena/catalog/render_context.py",
       "symbols": [
-        {
-          "annotations": {
-            "node": "Any",
-            "return": "bool"
-          },
-          "description": "Match a leading ATX title, including the code spans generated by autodoc.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.render_context.has_leading_title",
-          "signature": "def has_leading_title(node: Any) -> bool",
-          "url": "/api/furatena/catalog/render_context/#furatenacatalogrender_contexthas_leading_title"
-        },
         {
           "annotations": {
             "base": "str",
@@ -27884,7 +27884,7 @@
         {
           "annotations": {
             "base_url": "str",
-            "catalog": "CatalogRegistry",
+            "catalog": "CatalogReadable",
             "edition": "str | None",
             "include_eol": "bool",
             "include_preview": "bool",
@@ -27902,7 +27902,7 @@
           "description": "",
           "kind": "function",
           "qualified_name": "furatena.catalog.semantic.semantic_search_json",
-          "signature": "def semantic_search_json(catalog: CatalogRegistry, index: EmbeddingSearchIndex, query: str, *, base_url: str = '', limit: int = 12, mount: str | None = None, edition: str | None = None, tag: str | None = None, url_prefix: str | None = None, include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> dict[str, Any]",
+          "signature": "def semantic_search_json(catalog: CatalogReadable, index: EmbeddingSearchIndex, query: str, *, base_url: str = '', limit: int = 12, mount: str | None = None, edition: str | None = None, tag: str | None = None, url_prefix: str | None = None, include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> dict[str, Any]",
           "url": "/api/furatena/catalog/semantic/#furatenacatalogsemanticsemantic_search_json"
         }
       ],
@@ -28722,6 +28722,614 @@
         }
       ],
       "url": "/api/furatena/catalog/sitemap/"
+    },
+    {
+      "description": "Immutable catalog snapshot for lock-free reads across serve, build, search, MCP, and sidecars.",
+      "name": "furatena.catalog.snapshot",
+      "source_path": "src/furatena/catalog/snapshot.py",
+      "symbols": [
+        {
+          "description": "Structural read-only catalog contract shared by CatalogSnapshot, CatalogRegistry, and DocCatalog.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadable"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.active_channel",
+          "signature": "def active_channel(self) -> str",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadableactive_channel"
+        },
+        {
+          "annotations": {
+            "return": "Sequence[DocNode]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.nodes",
+          "signature": "def nodes(self) -> Sequence[DocNode]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadablenodes"
+        },
+        {
+          "annotations": {
+            "return": "DocNode | None",
+            "url": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.get",
+          "signature": "def get(self, url: str) -> DocNode | None",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadableget"
+        },
+        {
+          "annotations": {
+            "mount": "str | None",
+            "return": "DocNode | None",
+            "slug": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.get_by_slug",
+          "signature": "def get_by_slug(self, slug: str, *, mount: str | None = None) -> DocNode | None",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadableget_by_slug"
+        },
+        {
+          "annotations": {
+            "lang": "str | None",
+            "return": "list[DocNode]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.doc_nodes",
+          "signature": "def doc_nodes(self, *, lang: str | None = None) -> list[DocNode]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadabledoc_nodes"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "list[dict[str, str]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.backlinks_for",
+          "signature": "def backlinks_for(self, node: DocNode) -> list[dict[str, str]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadablebacklinks_for"
+        },
+        {
+          "annotations": {
+            "return": "list[EdgeRecord]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.graph_edges",
+          "signature": "def graph_edges(self) -> list[EdgeRecord]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadablegraph_edges"
+        },
+        {
+          "annotations": {
+            "return": "list[NamespaceRecord]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.namespaces",
+          "signature": "def namespaces(self) -> list[NamespaceRecord]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadablenamespaces"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogReadable.ast_documents",
+          "signature": "def ast_documents(self) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogreadableast_documents"
+        },
+        {
+          "annotations": {
+            "keyword_score": "float",
+            "node": "DocNode",
+            "score": "float",
+            "snippet": "str",
+            "tfidf_score": "float"
+          },
+          "description": "A remote shard result resolved to one immutable catalog snapshot.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.snapshot.FederatedCatalogSearchHit",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotfederatedcatalogsearchhit"
+        },
+        {
+          "annotations": {
+            "backlinks": "Mapping[str, Sequence[Mapping[str, str]]]",
+            "return": "Mapping[str, tuple[Mapping[str, str], ...]]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.snapshot.freeze_backlinks",
+          "signature": "def freeze_backlinks(backlinks: Mapping[str, Sequence[Mapping[str, str]]]) -> Mapping[str, tuple[Mapping[str, str], ...]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotfreeze_backlinks"
+        },
+        {
+          "annotations": {
+            "index": "Mapping[str, Mapping[str, str]]",
+            "return": "Mapping[str, Mapping[str, str]]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.snapshot.freeze_translation_index",
+          "signature": "def freeze_translation_index(index: Mapping[str, Mapping[str, str]]) -> Mapping[str, Mapping[str, str]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotfreeze_translation_index"
+        },
+        {
+          "annotations": {
+            "assets": "Mapping[str, str]",
+            "backlinks": "Mapping[str, tuple[Mapping[str, str], ...]]",
+            "build_identity": "str",
+            "catalog_identity": "Mapping[str, str]",
+            "catalog_nav": "CatalogNavConfig | None",
+            "default_mount_id": "str",
+            "edges": "tuple[EdgeRecord, ...] | None",
+            "edition": "str",
+            "generation": "int",
+            "i18n_config": "DocsI18nConfig",
+            "inventory_store": "Any | None",
+            "mounts": "tuple[Any, ...]",
+            "namespaces_records": "tuple[NamespaceRecord, ...] | None",
+            "nav_trees": "Mapping[str, tuple[Mapping[str, Any], ...]]",
+            "pages": "tuple[DocNode, ...]",
+            "pages_by_slug": "Mapping[tuple[str, str], DocNode]",
+            "pages_by_url": "Mapping[str, DocNode]",
+            "profiles": "Mapping[str, Any]",
+            "remote_shards": "Any | None",
+            "rewrite_table": "Any",
+            "shards": "Mapping[str, Any]",
+            "site_mark": "str",
+            "translation_index": "Mapping[str, Mapping[str, str]]"
+          },
+          "description": "One immutable, lock-free snapshot of a resolved catalog generation.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshot"
+        },
+        {
+          "annotations": {
+            "edition": "str | None",
+            "return": "CatalogSnapshot"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.snapshot",
+          "signature": "def snapshot(self, edition: str | None = None) -> CatalogSnapshot",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotsnapshot"
+        },
+        {
+          "annotations": {
+            "return": "bool"
+          },
+          "description": "Snapshots are immutable; refreshing is a no-op.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.refresh_if_stale",
+          "signature": "def refresh_if_stale(self) -> bool",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotrefresh_if_stale"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.active_channel",
+          "signature": "def active_channel(self) -> str",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotactive_channel"
+        },
+        {
+          "annotations": {
+            "return": "list[DocNode]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.nodes",
+          "signature": "def nodes(self) -> list[DocNode]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotnodes"
+        },
+        {
+          "annotations": {
+            "return": "Any"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.default_mount",
+          "signature": "def default_mount(self) -> Any",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotdefault_mount"
+        },
+        {
+          "annotations": {
+            "mount_id": "str",
+            "return": "Any | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.mount_for",
+          "signature": "def mount_for(self, mount_id: str) -> Any | None",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotmount_for"
+        },
+        {
+          "annotations": {
+            "return": "DocNode | None",
+            "url": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.get",
+          "signature": "def get(self, url: str) -> DocNode | None",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotget"
+        },
+        {
+          "annotations": {
+            "return": "DocNode | None",
+            "url": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.get_path",
+          "signature": "def get_path(self, url: str) -> DocNode | None",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotget_path"
+        },
+        {
+          "annotations": {
+            "mount": "str | None",
+            "return": "DocNode | None",
+            "slug": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.get_by_slug",
+          "signature": "def get_by_slug(self, slug: str, *, mount: str | None = None) -> DocNode | None",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotget_by_slug"
+        },
+        {
+          "annotations": {
+            "node_id": "str",
+            "return": "DocNode | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.get_by_node_id",
+          "signature": "def get_by_node_id(self, node_id: str) -> DocNode | None",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotget_by_node_id"
+        },
+        {
+          "annotations": {
+            "lang": "str | None",
+            "return": "list[DocNode]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.doc_nodes",
+          "signature": "def doc_nodes(self, *, lang: str | None = None) -> list[DocNode]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotdoc_nodes"
+        },
+        {
+          "annotations": {
+            "return": "list[DocNode]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.all_doc_nodes",
+          "signature": "def all_doc_nodes(self) -> list[DocNode]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotall_doc_nodes"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.ast_documents",
+          "signature": "def ast_documents(self) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotast_documents"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "list[DocNode]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.doc_nodes_for",
+          "signature": "def doc_nodes_for(self, node: DocNode) -> list[DocNode]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotdoc_nodes_for"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.body_html",
+          "signature": "def body_html(self, node: DocNode) -> str",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotbody_html"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "list[dict[str, str]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.backlinks_for",
+          "signature": "def backlinks_for(self, node: DocNode) -> list[dict[str, str]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotbacklinks_for"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "list[dict[str, str]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.trail",
+          "signature": "def trail(self, node: DocNode) -> list[dict[str, str]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshottrail"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "tuple[DocNode | None, DocNode | None]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.prev_next",
+          "signature": "def prev_next(self, node: DocNode) -> tuple[DocNode | None, DocNode | None]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotprev_next"
+        },
+        {
+          "annotations": {
+            "lang": "str | None",
+            "mount": "str | None",
+            "return": "int",
+            "slug": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.direct_child_count",
+          "signature": "def direct_child_count(self, slug: str, *, lang: str | None = None, mount: str | None = None) -> int",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotdirect_child_count"
+        },
+        {
+          "annotations": {
+            "return": "list[dict[str, Any]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.portal_mounts",
+          "signature": "def portal_mounts(self) -> list[dict[str, Any]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotportal_mounts"
+        },
+        {
+          "annotations": {
+            "active_url": "str | None",
+            "lang": "str | None",
+            "return": "list[dict[str, Any]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.nav_tree",
+          "signature": "def nav_tree(self, active_url: str | None = None, *, lang: str | None = None) -> list[dict[str, Any]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotnav_tree"
+        },
+        {
+          "annotations": {
+            "active_url": "str | None",
+            "lang": "str | None",
+            "return": "list[dict[str, Any]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.docs_section_nav",
+          "signature": "def docs_section_nav(self, active_url: str | None = None, *, lang: str | None = None) -> list[dict[str, Any]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotdocs_section_nav"
+        },
+        {
+          "annotations": {
+            "active_url": "str | None",
+            "lang": "str | None",
+            "return": "list[dict[str, Any]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.catalog_rail_items",
+          "signature": "def catalog_rail_items(self, active_url: str | None = None, *, lang: str | None = None) -> list[dict[str, Any]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotcatalog_rail_items"
+        },
+        {
+          "annotations": {
+            "mount": "Any",
+            "return": "AccessPolicy"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.mount_access_policy",
+          "signature": "def mount_access_policy(self, mount: Any) -> AccessPolicy",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotmount_access_policy"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "AccessPolicy"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.node_access_policy",
+          "signature": "def node_access_policy(self, node: DocNode) -> AccessPolicy",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotnode_access_policy"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "permission": "AccessPermission | str",
+            "return": "bool",
+            "subject": "AccessSubject | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.can_access_node",
+          "signature": "def can_access_node(self, node: DocNode, subject: AccessSubject | None = None, *, permission: AccessPermission | str = AccessPermission.READ) -> bool",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotcan_access_node"
+        },
+        {
+          "annotations": {
+            "mount_id": "Any",
+            "permission": "AccessPermission | str",
+            "return": "bool",
+            "subject": "AccessSubject | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.can_access_mount",
+          "signature": "def can_access_mount(self, mount_id: Any, subject: AccessSubject | None = None, *, permission: AccessPermission | str = AccessPermission.READ) -> bool",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotcan_access_mount"
+        },
+        {
+          "annotations": {
+            "return": "list[EdgeRecord]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.graph_edges",
+          "signature": "def graph_edges(self) -> list[EdgeRecord]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotgraph_edges"
+        },
+        {
+          "annotations": {
+            "return": "list[NamespaceRecord]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.namespaces",
+          "signature": "def namespaces(self) -> list[NamespaceRecord]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotnamespaces"
+        },
+        {
+          "annotations": {
+            "return": "list[dict[str, Any]]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.inventories_metadata",
+          "signature": "def inventories_metadata(self) -> list[dict[str, Any]]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotinventories_metadata"
+        },
+        {
+          "annotations": {
+            "mount_id": "str",
+            "return": "list[Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.channels_for",
+          "signature": "def channels_for(self, mount_id: str) -> list[Any]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotchannels_for"
+        },
+        {
+          "annotations": {
+            "edition": "str",
+            "mount_id": "str",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.edition_status_for",
+          "signature": "def edition_status_for(self, mount_id: str, edition: str) -> str",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotedition_status_for"
+        },
+        {
+          "annotations": {
+            "return": "Any"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.edition_projection",
+          "signature": "def edition_projection(self) -> Any",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotedition_projection"
+        },
+        {
+          "annotations": {
+            "include_eol": "bool",
+            "include_preview": "bool",
+            "include_private": "bool",
+            "limit": "int",
+            "query": "str",
+            "return": "list[SearchHit]",
+            "status": "str | None",
+            "subject": "AccessSubject | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.snapshot.CatalogSnapshot.search",
+          "signature": "def search(self, query: str, *, limit: int = 12, subject: AccessSubject | None = None, include_private: bool = False, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> list[SearchHit]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotcatalogsnapshotsearch"
+        },
+        {
+          "annotations": {
+            "assets": "Mapping[str, str] | None",
+            "backlinks": "Mapping[str, Sequence[Mapping[str, str]]]",
+            "catalog_identity": "Mapping[str, str] | None",
+            "catalog_nav": "CatalogNavConfig | None",
+            "default_mount_id": "str | None",
+            "edges": "Sequence[EdgeRecord] | None",
+            "edition": "str",
+            "generation": "int",
+            "i18n_config": "DocsI18nConfig | None",
+            "inventory_store": "Any | None",
+            "mounts": "Sequence[Any]",
+            "namespaces": "Sequence[NamespaceRecord] | None",
+            "profiles": "Mapping[str, Any] | None",
+            "registry": "Any | None",
+            "remote_shards": "Any | None",
+            "return": "CatalogSnapshot",
+            "rewrite_table": "Any | None",
+            "shards": "Mapping[str, Any]",
+            "site_mark": "str",
+            "translation_index": "Mapping[str, Mapping[str, str]] | None"
+          },
+          "description": "Build one immutable CatalogSnapshot for a single content generation.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.snapshot.build_catalog_snapshot",
+          "signature": "def build_catalog_snapshot(*, generation: int, edition: str, mounts: Sequence[Any], shards: Mapping[str, Any], backlinks: Mapping[str, Sequence[Mapping[str, str]]], translation_index: Mapping[str, Mapping[str, str]] | None = None, inventory_store: Any | None = None, edges: Sequence[EdgeRecord] | None = None, namespaces: Sequence[NamespaceRecord] | None = None, assets: Mapping[str, str] | None = None, rewrite_table: Any | None = None, i18n_config: DocsI18nConfig | None = None, catalog_nav: CatalogNavConfig | None = None, catalog_identity: Mapping[str, str] | None = None, default_mount_id: str | None = None, site_mark: str = '', profiles: Mapping[str, Any] | None = None, remote_shards: Any | None = None, registry: Any | None = None) -> CatalogSnapshot",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotbuild_catalog_snapshot"
+        },
+        {
+          "annotations": {
+            "catalog": "Any",
+            "include_eol": "bool",
+            "include_preview": "bool",
+            "include_private": "bool",
+            "lang": "str | None",
+            "limit": "int",
+            "query": "str",
+            "return": "tuple[FederatedCatalogSearchHit, ...]",
+            "scoped_shards": "dict[str, Any]",
+            "section": "str | None",
+            "status": "str | None",
+            "subject": "AccessSubject | None",
+            "tag": "str | None",
+            "target_edition": "str",
+            "url_prefix": "str | None"
+          },
+          "description": "Use the same verified descriptors for search, materialization and authorization.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.snapshot.search_pinned_shards",
+          "signature": "def search_pinned_shards(catalog: Any, query: str, scoped_shards: dict[str, Any], target_edition: str, *, limit: int, subject: AccessSubject | None, include_private: bool, section: str | None, tag: str | None, lang: str | None, url_prefix: str | None, status: str | None, include_preview: bool, include_eol: bool) -> tuple[FederatedCatalogSearchHit, ...]",
+          "url": "/api/furatena/catalog/snapshot/#furatenacatalogsnapshotsearch_pinned_shards"
+        }
+      ],
+      "url": "/api/furatena/catalog/snapshot/"
     },
     {
       "description": "Durable retry, quarantine, and last-known-good source-sync state.",

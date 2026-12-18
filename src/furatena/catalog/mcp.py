@@ -270,8 +270,8 @@ class FuraMCPServer:
             return self._error_response(request_id, -32603, str(exc))
 
     def list_resources(self) -> list[dict[str, Any]]:
-        with self._catalog_read_snapshot():
-            return self._list_resources()
+        _ = self.catalog.snapshot()
+        return self._list_resources()
 
     def _list_resources(self) -> list[dict[str, Any]]:
         resources = [
@@ -348,22 +348,22 @@ class FuraMCPServer:
         return resources
 
     def read_resource(self, uri: str) -> MCPResourceContentRecord:
-        with self._catalog_read_snapshot():
-            if uri == CATALOG_SEARCH_APP_URI:
-                if not self._show_public_mcp_apps():
-                    raise MCPError(-32602, f"unknown resource: {uri}")
-                return {
-                    "uri": uri,
-                    "mimeType": "text/html;profile=mcp-app",
-                    "text": catalog_search_app_html(),
-                    "_meta": catalog_search_app_metadata(),
-                }
-            payload = self._resource_payload(uri)
+        _ = self.catalog.snapshot()
+        if uri == CATALOG_SEARCH_APP_URI:
+            if not self._show_public_mcp_apps():
+                raise MCPError(-32602, f"unknown resource: {uri}")
             return {
                 "uri": uri,
-                "mimeType": "application/json",
-                "text": _dumps(payload),
+                "mimeType": "text/html;profile=mcp-app",
+                "text": catalog_search_app_html(),
+                "_meta": catalog_search_app_metadata(),
             }
+        payload = self._resource_payload(uri)
+        return {
+            "uri": uri,
+            "mimeType": "application/json",
+            "text": _dumps(payload),
+        }
 
     def list_tools(self) -> list[dict[str, Any]]:
         tools = [
@@ -850,8 +850,8 @@ class FuraMCPServer:
                 )
             return self._read_standards(arguments)
         if name in _READ_ONLY_TOOLS:
-            with self._catalog_read_snapshot():
-                return self._call_tool(name, arguments)
+            _ = self.catalog.snapshot()
+            return self._call_tool(name, arguments)
         return self._call_tool(name, arguments)
 
     def _call_tool(self, name: str, arguments: dict[str, Any]) -> MCPToolResultRecord:
@@ -938,10 +938,6 @@ class FuraMCPServer:
                 duration_ms=_duration_ms(started),
             )
             raise
-
-    def _catalog_read_snapshot(self):
-        snapshot = getattr(self.catalog, "read_snapshot", None)
-        return snapshot() if callable(snapshot) else nullcontext()
 
     def source_health(self, *, mount: Any | None = None) -> dict[str, Any]:
         mount_filter = str(mount).strip() if mount else None
