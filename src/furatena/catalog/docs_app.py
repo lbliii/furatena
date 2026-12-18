@@ -699,11 +699,21 @@ class DocsApp:
             shell = self.render_context.shell_context(request=request, local_only=True)
             active_url = ""
             if section:
-                base_rail = self.catalog.catalog_rail_items(active_url="", lang=active_lang)
+                candidates = list(self.catalog.catalog_rail_items(active_url="", lang=active_lang))
+                for mount in self.catalog.mounts:
+                    shard = self.catalog._active_shard(mount.id)
+                    if shard is not None:
+                        candidates.extend(
+                            shard.catalog_rail_items(
+                                active_url="",
+                                lang=active_lang,
+                                home_mark=self.catalog.site_mark,
+                            )
+                        )
                 matched = next(
                     (
                         item
-                        for item in base_rail
+                        for item in candidates
                         if isinstance(item.get("href"), str)
                         and item["href"] not in ("/", "/search")
                         and nav_section_key(item["href"]) == section
