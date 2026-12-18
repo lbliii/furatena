@@ -254,14 +254,19 @@
 
   function enhance(root) {
     root = root || document;
-    var pending = root.querySelectorAll('.mermaid:not([data-fura-mermaid-done])');
+    var pending = root.querySelectorAll('.mermaid:not([data-fura-mermaid-done]):not([data-fura-mermaid-pending])');
     if (!pending.length) return;
+    var list = Array.from(pending);
+    list.forEach(function (node) { node.setAttribute('data-fura-mermaid-pending', '1'); });
     ensureLoaded()
       .then(function () {
-        return renderNodes(Array.from(pending));
+        return renderNodes(list);
       })
       .catch(function (err) {
         log('Mermaid unavailable:', err);
+      })
+      .finally(function () {
+        list.forEach(function (node) { node.removeAttribute('data-fura-mermaid-pending'); });
       });
   }
 

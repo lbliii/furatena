@@ -28,6 +28,13 @@ from furatena.catalog.lifecycle import (
 )
 from furatena.catalog.operation_lease import OperationLease
 from furatena.catalog.packaging import READER_MANIFEST
+from furatena.catalog.page_assets import (
+    PAGE_ASSET_MANIFEST_PATH,
+    build_page_asset_manifest,
+    detect_html_features,
+    detect_node_features,
+    record_for_features,
+)
 from furatena.catalog.reader_teams import (
     audience_fields,
     matches_reader_audience,
@@ -61,6 +68,7 @@ def _render(
     root: Path, catalog: CatalogRegistry, config: DocsConfig, site_url: str, reader: AccessSubject
 ) -> int:
     pages = []
+    page_asset_records = []
     for node in catalog.nodes:
         if not all(catalog.can_access_node(node, reader, permission=p) for p in _PERMISSIONS):
             raise ExportError("Reader policy changed while building the snapshot.")
@@ -73,6 +81,8 @@ def _render(
         route = node.url.strip("/")
         prefix = route + "/" if route else ""
         body = catalog.body_html(node)
+        features = set(detect_node_features(node)) | set(detect_html_features(body))
+        page_asset_records.append(record_for_features(node.url, features))
         html = (
             '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -101,6 +111,7 @@ def _render(
         raise ExportError("Reader catalog does not match the authorized pages.")
     _write(root, "catalog.json", json.dumps(graph))
     _write(root, "search.json", json.dumps(search))
+    _write(root, PAGE_ASSET_MANIFEST_PATH, build_page_asset_manifest(page_asset_records).to_json())
     _write(
         root,
         "llms.txt",

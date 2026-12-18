@@ -14,6 +14,7 @@ from chirp.middleware.protocol import AnyResponse, Next
 from chirp.server.conditional import evaluate_conditional_response
 
 from furatena.catalog.assets import RELEASE_PATH, AssetRelease
+from furatena.catalog.page_assets import PAGE_ASSET_MANIFEST_URL
 
 LastModifiedResolver = Callable[[Request], float | None]
 
@@ -69,8 +70,14 @@ def _response_etag(response: Response) -> str | None:
 class AssetResponseMiddleware:
     """Use the same release for browser references, asset bytes and validators."""
 
-    def __init__(self, current: Callable[[str], AssetRelease]) -> None:
+    def __init__(
+        self,
+        current: Callable[[str], AssetRelease],
+        *,
+        page_manifest: Callable[[], str] | None = None,
+    ) -> None:
         self._current = current
+        self._page_manifest = page_manifest
 
     async def __call__(self, request: Request, next: Next) -> AnyResponse:
         path = request.path
@@ -79,6 +86,14 @@ class AssetResponseMiddleware:
             return Response(body=release.marker, content_type="application/json").with_header(
                 "Cache-Control", "no-store"
             )
+        if (
+            path == PAGE_ASSET_MANIFEST_URL
+            and self._page_manifest is not None
+            and request.method in {"GET", "HEAD"}
+        ):
+            return Response(
+                body=self._page_manifest(), content_type="application/json"
+            ).with_header("Cache-Control", "no-store")
         response = await next(request)
         if isinstance(response, FileResponse) and path in release.versions:
             digest = release.versions[path]

@@ -28,8 +28,8 @@ def test_release_feed_is_opt_in_and_respects_the_public_projection(tmp_path: Pat
         (source / f"releases/{name}.md").write_text(
             f"---\ntitle: Release {name} & fixes\ntype: doc\n{fields}\n---\nNotes"
         )
-    write_inline_mounts(site / "docs.yaml", source, mount_id="guide")
     (site / "docs.yaml").write_text("site:\n  name: Manual\ntheme:\n  id: furatena\n")
+    write_inline_mounts(site / "docs.yaml", source, mount_id="guide")
     command = ["--app-root", str(site), "build", "--base-url", URL, "--full"]
     run_command(command)
     out = site / "public"
