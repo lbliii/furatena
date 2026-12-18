@@ -27,6 +27,11 @@
       "reason": "The per-locale sidebar fragment is an implementation route that static pages load through data-fura-nav-src; the rendered documentation navigation is the public interface."
     },
     {
+      "finding": "public_feature:route:GET /_nav/{lang}/{section}/sidebar.html",
+      "disposition": "internal",
+      "reason": "The per-locale, per-section sidebar fragment is an implementation route that static pages load through data-fura-nav-src; the rendered documentation navigation is the public interface."
+    },
+    {
       "finding": "public_feature:route:GET /develop/{export_id}/",
       "disposition": "internal",
       "reason": "Dynamic develop preview dispatch is an implementation route; the /develop/ surface and each exported contract are the public interface."
