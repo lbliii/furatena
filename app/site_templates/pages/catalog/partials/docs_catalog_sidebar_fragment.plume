@@ -1,0 +1,7 @@
+@plume 1
+title = "Docs Catalog Sidebar Fragment"
+
+@layout
+{# Shared cacheable sidebar fragment loaded client-side in static exports. #}
+{% block host_preamble %}{% end %}
+{% block host_docs_catalog_sidebar_inner %}{% end %}

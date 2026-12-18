@@ -1,7 +1,7 @@
+{% from "partials/docs_nav_icons.html" import docs_icon %}
 {# Page-specific pieces of the docs sidebar for static pages whose section tree is
    loaded from the shared per-locale fragment. fura-nav.js moves these into the
    fragment after it loads. Keep in sync with docs_catalog_sidebar_inner.html. #}
-{% from "partials/docs_nav_icons.html" import docs_icon %}
 <div class="chirp-theme-doc-catalog__secondary" data-chirp-theme-doc-nav="sections">
   {% if fura_reader() %}
   <div class="docs-field-guide">

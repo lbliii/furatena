@@ -28,6 +28,9 @@ title = "Author Chrome"
     </div>
     <div class="fura-author-chrome__status">
       <div class="fura-author-chrome__states" aria-label="Page author state">
+        {% if 'validating' in author_chrome.states %}
+        <span class="fura-author-chrome__state" data-author-state="validating">validating</span>
+        {% endif %}
         {% if 'invalid' in author_chrome.states %}
         <span class="fura-author-chrome__state" data-author-state="invalid">invalid</span>
         {% else %}
