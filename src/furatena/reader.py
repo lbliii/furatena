@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from furatena.catalog.access import AccessPolicy, AccessSubject, can_access
+from furatena.catalog.page_assets import PAGE_ASSET_MANIFEST_URL
 from furatena.catalog.rate_limit import InMemoryRateLimitStore, RateLimitRequest, RateLimitRule
 from furatena.catalog.reader_teams import matches_reader_audience, reader_teams
 from furatena.reader_accounts import AccountDirectory, AccountError, ReaderAccount
@@ -146,7 +147,9 @@ def _snapshot(
             references[alias] = ref
 
     required = html | agent
-    optional = _LOGIN_ASSETS | _THEME_FILES | {"/index.html"} if themed else set()
+    optional = (_LOGIN_ASSETS | _THEME_FILES | {"/index.html"} if themed else set()) | {
+        PAGE_ASSET_MANIFEST_URL
+    }
     files = {}
     for path in directory.rglob("*"):
         if path.is_symlink():

@@ -2,6 +2,7 @@
 
 {% block page_root %}
 <div id="page-root" class="vanilla-page" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+{{ page_optional_assets ?? '' }}
   {% block page_root_inner %}
   {% if not (landing | default(false)) and (nav_items ?? ()) %}
   <aside class="vanilla-sidebar" id="vanilla-navigation" data-reader-nav>
