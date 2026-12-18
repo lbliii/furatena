@@ -14,6 +14,7 @@ APP_ROOT = REPO / "app"
 sys.path.insert(0, str(REPO / "src"))
 
 from furatena.catalog.directives.kida_render import render_directive, render_doc_tabs
+from furatena.catalog.mounts import load_mounts
 
 
 def test_configured_docs_links_render_once_with_fragments_and_safe_destinations() -> None:
@@ -546,7 +547,9 @@ mounts:
 """,
             encoding="utf-8",
         )
-        config = replace(load_docs_config(APP_ROOT / "docs.yaml"), mounts_path=mounts)
+        config = replace(
+            load_docs_config(APP_ROOT / "docs.yaml"), mounts=load_mounts(mounts, repo_root=REPO)
+        )
         docs = DocsApp(
             config,
             repo_root=REPO,

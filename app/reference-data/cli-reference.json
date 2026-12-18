@@ -16,7 +16,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Furatena app root containing docs.yaml (default: cwd, ./app, or packaged dogfood app)",
+          "help": "Furatena app root containing docs.yaml",
           "label": "--app-root",
           "nargs": null,
           "required": false,
@@ -25,7 +25,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Path to docs.yaml (default: APP_ROOT/docs.yaml)",
+          "help": "Path to docs.yaml",
           "label": "--config",
           "nargs": null,
           "required": false,
@@ -34,7 +34,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Path to autodoc.yaml (default: REPO/config/autodoc.yaml when present)",
+          "help": "Path to autodoc.yaml",
           "label": "--autodoc-config",
           "nargs": null,
           "required": false,
@@ -1454,6 +1454,33 @@
           "nargs": null,
           "required": false,
           "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Opt into generated Open Graph social cards in docs.yaml",
+          "label": "--with-og-images",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Opt into the /develop/ catalog export preview pages in docs.yaml",
+          "label": "--with-develop",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Opt into PDF export in docs.yaml",
+          "label": "--with-pdf",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
         },
         {
           "choices": [],

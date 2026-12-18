@@ -11,6 +11,7 @@ from typing import Any
 
 from furatena.catalog.exceptions import CatalogConfigError
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -174,4 +175,4 @@ def configure(sub: Any) -> None:
     publish.set_defaults(handler=_run_publish_shard)
 
 
-COMMAND = CommandModule("publish-shard", configure)
+COMMAND = CommandModule("publish-shard", configure, CommandCategory.BUILD)

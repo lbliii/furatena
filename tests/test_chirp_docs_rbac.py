@@ -264,7 +264,7 @@ def test_mount_access_restricts_every_page_in_mount(tmp_path: Path) -> None:
     (content / "_index.md").write_text("---\ntitle: Home\n---\n# Home\n", encoding="utf-8")
     write_inline_mounts(app_root / "docs.yaml", content, mount_id="docs")
     with (app_root / "docs.yaml").open("a", encoding="utf-8") as handle:
-        handle.write("    access:\n      teams: [platform]\n")
+        handle.write("  access:\n    teams: [platform]\n")
 
     registry = CatalogRegistry.from_config(
         app_root / "docs.yaml",

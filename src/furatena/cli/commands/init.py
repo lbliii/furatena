@@ -11,7 +11,7 @@ from typing import Any
 
 from furatena import __version__
 from furatena.catalog.exceptions import CatalogConfigError
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, command_name
 from furatena.project.blocks import expand_commands
 from furatena.project.render import fill, template
@@ -320,6 +320,17 @@ def _presentation_block(*, skin: str) -> str:
     )
 
 
+def _extras_block(*, og_images: bool, develop: bool, pdf: bool) -> str:
+    disabled = [
+        f"  {key}: false"
+        for key, flag in (("og_images", og_images), ("develop", develop), ("pdf", pdf))
+        if not flag
+    ]
+    if not disabled:
+        return ""
+    return "\nextras:\n" + "\n".join(disabled) + "\n"
+
+
 def _docs_yaml(
     name: str,
     *,
@@ -327,6 +338,9 @@ def _docs_yaml(
     get_started_href: str,
     docs_href: str,
     mounts_block: str = "",
+    og_images: bool = False,
+    develop: bool = False,
+    pdf: bool = False,
 ) -> str:
     site_name = json.dumps(name)
     mounts_section = f"\n{mounts_block.rstrip()}\n" if mounts_block.strip() else ""
@@ -341,6 +355,7 @@ def _docs_yaml(
         + "    cta_secondary:\n"
         + "      label: Browse docs\n"
         + f"      href: {docs_href}\n"
+        + _extras_block(og_images=og_images, develop=develop, pdf=pdf)
         + mounts_section
     )
 
@@ -682,6 +697,10 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
     app_root = Path(args.directory).expanduser().resolve()
     force = args.force
     skin = str(args.skin)
+    non_minimal = args.starter != "minimal"
+    og_images = bool(getattr(args, "with_og_images", False) or non_minimal)
+    develop = bool(getattr(args, "with_develop", False) or non_minimal)
+    pdf = bool(getattr(args, "with_pdf", False))
 
     if args.starter == "multi-mount":
         files = {
@@ -691,6 +710,9 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
                 get_started_href="/docs/get-started/",
                 docs_href="/docs/",
                 mounts_block=_MULTI_MOUNT_YAML,
+                og_images=og_images,
+                develop=develop,
+                pdf=pdf,
             ),
             **_multi_mount_files(args.name),
             **_branding_files(args.name),
@@ -702,6 +724,9 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
                 skin=skin,
                 get_started_href="/docs/get-started/",
                 docs_href="/docs/",
+                og_images=og_images,
+                develop=develop,
+                pdf=pdf,
             ),
             **_friendly_content(args.name),
             **_branding_files(args.name),
@@ -792,9 +817,24 @@ def configure(sub: Any) -> None:
         default="pinned",
         help="Opt into scheduled GitHub update PRs (default: pinned)",
     )
+    init.add_argument(
+        "--with-og-images",
+        action="store_true",
+        help="Opt into generated Open Graph social cards in docs.yaml",
+    )
+    init.add_argument(
+        "--with-develop",
+        action="store_true",
+        help="Opt into the /develop/ catalog export preview pages in docs.yaml",
+    )
+    init.add_argument(
+        "--with-pdf",
+        action="store_true",
+        help="Opt into PDF export in docs.yaml",
+    )
     init.add_argument("--force", action="store_true", help="Overwrite scaffold files")
     init.add_argument("--json", action="store_true", help="Emit the standard command result JSON")
     init.set_defaults(handler=_run_init)
 
 
-COMMAND = CommandModule("init", configure)
+COMMAND = CommandModule("init", configure, CommandCategory.START)

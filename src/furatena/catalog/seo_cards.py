@@ -109,6 +109,10 @@ _PUBLIC_TOOLS = {
 
 
 def tool_card(config: DocsConfig, path: str, theme: SocialTheme) -> SocialCard | None:
+    if not config.extras.og_images:
+        return None
+    if not config.extras.develop and (path == "/develop/" or path.startswith("/develop/")):
+        return None
     if path == "/search/":
         path = "/search"
     if path not in _PUBLIC_TOOLS:

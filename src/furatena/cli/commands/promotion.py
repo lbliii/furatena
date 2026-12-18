@@ -11,7 +11,7 @@ from furatena.catalog.publication_promotion import (
     PublicationPromotionError,
     PublicationPromotionReader,
 )
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, Diagnostic, ExitCode, command_name
 
 
@@ -95,4 +95,4 @@ def configure(sub: Any) -> None:
     _common(status)
 
 
-COMMAND = CommandModule("promotion", configure)
+COMMAND = CommandModule("promotion", configure, CommandCategory.BUILD)

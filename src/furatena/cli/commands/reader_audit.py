@@ -6,7 +6,7 @@ import argparse
 import json
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult
 
 
@@ -37,4 +37,4 @@ def configure(sub: Any) -> None:
     parser.set_defaults(handler=_run)
 
 
-COMMAND = CommandModule("reader-audit", configure)
+COMMAND = CommandModule("reader-audit", configure, CommandCategory.OPERATE)

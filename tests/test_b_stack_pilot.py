@@ -82,8 +82,8 @@ def test_pilot_config_is_exact_public_and_production_isolated() -> None:
         assert mount.source.git.sync_root is None
 
     docs = load_docs_config(PILOT_ROOT / "docs.yaml")
-    assert docs.mounts_path == MOUNTS_PATH
-    assert docs.mounts_path != load_docs_config(REPO / "app" / "docs.yaml").mounts_path
+    assert docs.mounts == mounts
+    assert docs.mounts != load_docs_config(REPO / "app" / "docs.yaml").mounts
     assert (PILOT_ROOT / docs.theme.templates).resolve() == REPO / "app" / "theme"
 
 

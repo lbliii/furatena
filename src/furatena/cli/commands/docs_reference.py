@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule
+from furatena.cli.commands._shared import CommandCategory, CommandModule
 from furatena.cli.contracts import CommandResult, Diagnostic, ExitCode, command_name
 
 
@@ -55,4 +55,4 @@ def configure(sub: Any) -> None:
     parser.set_defaults(handler=_run_docs_reference)
 
 
-COMMAND = CommandModule("docs-reference", configure)
+COMMAND = CommandModule("docs-reference", configure, CommandCategory.CHECK)

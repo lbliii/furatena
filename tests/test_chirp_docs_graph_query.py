@@ -339,7 +339,7 @@ def test_graph_query_reuses_access_scoped_graph_snapshot(
     app_root, _content = _write_query_fixture(tmp_path)
     config = load_docs_config(app_root / "docs.yaml")
     registry = CatalogRegistry.from_config(
-        config.mounts or app_root / "docs.yaml",
+        app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,
@@ -397,7 +397,7 @@ def test_graph_query_endpoint_uses_frozen_catalog(tmp_path: Path) -> None:
     app_root, _content = _write_query_fixture(tmp_path)
     config = load_docs_config(app_root / "docs.yaml")
     registry = CatalogRegistry.from_config(
-        config.mounts or app_root / "docs.yaml",
+        app_root / "docs.yaml",
         repo_root=tmp_path,
         app_root=app_root,
         autodoc=False,

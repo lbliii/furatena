@@ -235,8 +235,9 @@ delivery:
             + "\n",
             encoding="utf-8",
         )
-        (app_root / "docs.yaml").write_text(
-            f"""
+        with (app_root / "docs.yaml").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f"""
 mounts:
   - id: furatena
     label: Default
@@ -247,9 +248,8 @@ mounts:
     content_root: {shared_content}
     url_prefix: /shared
 """.strip()
-            + "\n",
-            encoding="utf-8",
-        )
+                + "\n"
+            )
         docs = DocsApp(
             load_docs_config(app_root / "docs.yaml"),
             repo_root=tmp_path,

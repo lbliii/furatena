@@ -35,6 +35,10 @@ input = true
 type = "bool"
 input = true
 
+[navigation_explicit]
+type = "bool?"
+input = true
+
 [site_nav]
 type = "Navigation"
 input = true
@@ -45,7 +49,7 @@ input = true
   <div class="chirp-theme-home__spine">
     <section class="fura-hero fura-hero--page chirp-theme-home__hero">
       <div class="fura-hero__inner">
-        {% if default_navigation | default(false) %}
+        {% if default_navigation | default(false) or not navigation_explicit | default(false) %}
         <h1 class="fura-hero__title">Developer exports</h1>
         <p class="fura-hero__subtitle">Preview or download the catalog, search index and documentation as data.</p>
         {% else %}

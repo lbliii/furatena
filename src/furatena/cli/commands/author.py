@@ -8,6 +8,7 @@ import sys
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -461,4 +462,4 @@ def configure(sub: Any) -> None:
         item.set_defaults(handler=_run_author)
 
 
-COMMAND = CommandModule("author", configure)
+COMMAND = CommandModule("author", configure, CommandCategory.AUTHOR)

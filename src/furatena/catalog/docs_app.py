@@ -2105,7 +2105,9 @@ class DocsApp:
                 indent=2,
             )
         elif export.id == "deployment-profiles":
-            body = json.dumps(deployment_profiles_manifest(), indent=2)
+            body = json.dumps(
+                deployment_profiles_manifest(include_develop=self.config.extras.develop), indent=2
+            )
         else:
             body = ""
         if len(body) > limit:

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -92,4 +93,4 @@ def configure(sub: Any) -> None:
     impact.set_defaults(handler=_run_impact)
 
 
-COMMAND = CommandModule("impact", configure)
+COMMAND = CommandModule("impact", configure, CommandCategory.CHECK)

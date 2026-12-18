@@ -745,7 +745,13 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             encoding="utf-8",
         )
         (out_dir / "deployment-profiles.json").write_text(
-            json.dumps(deployment_profiles_manifest(base_url=base), indent=2) + "\n",
+            json.dumps(
+                deployment_profiles_manifest(
+                    base_url=base, include_develop=bool(docs_config and docs_config.extras.develop)
+                ),
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         semantic = build_embedding_index(

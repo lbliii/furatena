@@ -132,9 +132,19 @@ DEPLOYMENT_PROFILES: tuple[DeploymentProfile, ...] = (
 )
 
 
-def deployment_profiles_manifest(*, base_url: str = "") -> dict[str, Any]:
+def deployment_profiles_manifest(
+    *, base_url: str = "", include_develop: bool = False
+) -> dict[str, Any]:
     """Return the stable deployment profile manifest."""
     origin = base_url.rstrip("/")
+    links: dict[str, str] = {
+        "self": f"{origin}/deployment-profiles.json" if origin else "/deployment-profiles.json",
+        "channels": f"{origin}/channels.json" if origin else "/channels.json",
+    }
+    if include_develop:
+        links["docs"] = (
+            f"{origin}/develop/deployment-profiles/" if origin else "/develop/deployment-profiles/"
+        )
     return {
         "schema_version": 1,
         "default_profile": "local-author",
@@ -146,13 +156,5 @@ def deployment_profiles_manifest(*, base_url: str = "") -> dict[str, Any]:
             "self_hosted_enterprise_mcp": "Privileged enterprise MCP with tenant/site policy.",
             "static_only": "Read-only files such as catalog.json, llms.txt, and channels.json.",
         },
-        "links": {
-            "self": f"{origin}/deployment-profiles.json" if origin else "/deployment-profiles.json",
-            "docs": (
-                f"{origin}/develop/deployment-profiles/"
-                if origin
-                else "/develop/deployment-profiles/"
-            ),
-            "channels": f"{origin}/channels.json" if origin else "/channels.json",
-        },
+        "links": links,
     }

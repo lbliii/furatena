@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -347,4 +348,4 @@ def configure(sub: Any) -> None:
     migrate.set_defaults(handler=_run_migrate)
 
 
-COMMAND = CommandModule("migrate", configure)
+COMMAND = CommandModule("migrate", configure, CommandCategory.AUTHOR)

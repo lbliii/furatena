@@ -5041,11 +5041,23 @@
         },
         {
           "annotations": {
+            "develop": "bool",
+            "og_images": "bool",
+            "pdf": "bool"
+          },
+          "description": "Configurable site extras. Disabled in minimal starters unless opted in.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.config.ExtrasConfig",
+          "url": "/api/furatena/catalog/config/#furatenacatalogconfigextrasconfig"
+        },
+        {
+          "annotations": {
             "brand": "Brand | None",
             "brand_path": "Path | None",
             "catalog": "CatalogNavConfig",
             "compose": "dict[str, ComposeConfig]",
             "delivery": "DeliveryConfig",
+            "extras": "ExtrasConfig",
             "i18n": "DocsI18nConfig",
             "identity": "CatalogIdentityConfig",
             "inventories_path": "Path | None",
@@ -6741,12 +6753,13 @@
         {
           "annotations": {
             "base_url": "str",
+            "include_develop": "bool",
             "return": "dict[str, Any]"
           },
           "description": "Return the stable deployment profile manifest.",
           "kind": "function",
           "qualified_name": "furatena.catalog.deployment_profiles.deployment_profiles_manifest",
-          "signature": "def deployment_profiles_manifest(*, base_url: str = '') -> dict[str, Any]",
+          "signature": "def deployment_profiles_manifest(*, base_url: str = '', include_develop: bool = False) -> dict[str, Any]",
           "url": "/api/furatena/catalog/deployment_profiles/#furatenacatalogdeployment_profilesdeployment_profiles_manifest"
         }
       ],

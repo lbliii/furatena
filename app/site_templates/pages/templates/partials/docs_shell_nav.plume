@@ -28,6 +28,10 @@ blurb = "str"
 type = "bool?"
 input = true
 
+[extras_develop]
+type = "bool?"
+input = true
+
 [node]
 type = "Node?"
 input = true
@@ -52,20 +56,12 @@ input = true
 type = "bool"
 input = true
 
-[navigation_explicit]
-type = "bool?"
-input = true
-
-[reader_bar_navigation]
-type = "bool?"
-input = true
-
 @layout
 {# Site top bar — shared by app and reader surfaces. #}
 {% block host_preamble %}{% end %}
 {% block site_navigation %}
 
-{% if default_navigation | default(false) or (reader_bar_navigation | default(false) and not navigation_explicit | default(false)) %}
+{% if default_navigation | default(false) %}
 <nav class="docs-site" data-fura-primary-nav aria-label="Primary">
   <a href="/"{{ route_link_attrs('/') | html_attrs }}>{% if fura_brand() and fura_brand().logo %}<span class="brand-mark" aria-hidden="true"></span>{% end %}{{ site_name }}</a>
   {% if search_enabled ?? true %}
@@ -112,6 +108,7 @@ input = true
       {% end %}
 
 
+      {% if extras_develop | default(true) and develop_nav %}
       {% call shell_nav_dropdown(develop_nav.menu_label, current_path=active_url, match="prefix", href=develop_nav.dropdown_href) %}
         <div class="chirp-theme-shell__mega">
           {{ shell_mega_overview(develop_nav.overview_href, develop_nav.overview_kicker, develop_nav.overview_title, develop_nav.overview_blurb) }}
@@ -121,6 +118,7 @@ input = true
             {% end %}
           </div>
         </div>
+      {% end %}
       {% end %}
     </div>
   </div>
@@ -174,6 +172,7 @@ input = true
     </section>
 
 
+    {% if extras_develop | default(true) and develop_nav %}
     <section class="chirp-theme-shell__mobile-section" aria-label="{{ develop_nav.menu_label }}">
       <p class="chirp-theme-shell__mobile-section-label">{{ develop_nav.menu_label }}</p>
       <div class="chirp-theme-shell__mobile-links">
@@ -191,6 +190,7 @@ input = true
         {% end %}
       </div>
     </section>
+    {% end %}
   </div>
 </div>
 {% end %}

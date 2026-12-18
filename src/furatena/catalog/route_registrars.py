@@ -570,29 +570,31 @@ def register_public_routes(docs: Any, app: App) -> None:
         ctx.update(self._view_chrome_context(portal_view, ctx.get("node"), ctx))
         return self._render_view(portal_view, request, **ctx)
 
-    @app.route("/develop/", referenced=True, template="views/develop.html")
-    def develop_index(request: Request):
-        ctx = {
-            **self._shell_context(request=request),
-            "develop_exports": DEVELOP_EXPORTS,
-        }
-        return self._render_view("views/develop.html", request, **ctx)
+    if self.config.extras.develop:
 
-    @app.route(
-        "/develop/{export_id}/",
-        referenced=True,
-        template="views/develop_export.html",
-    )
-    def develop_export_preview(request: Request, export_id: str):
-        item = develop_export(export_id)
-        if item is None:
-            raise NotFound(f"Develop export not found: {export_id}")
-        ctx = {
-            **self._shell_context(request=request),
-            "develop_export": item,
-            "develop_sample": self._develop_export_sample(item),
-        }
-        return self._render_view("views/develop_export.html", request, **ctx)
+        @app.route("/develop/", referenced=True, template="views/develop.html")
+        def develop_index(request: Request):
+            ctx = {
+                **self._shell_context(request=request),
+                "develop_exports": DEVELOP_EXPORTS,
+            }
+            return self._render_view("views/develop.html", request, **ctx)
+
+        @app.route(
+            "/develop/{export_id}/",
+            referenced=True,
+            template="views/develop_export.html",
+        )
+        def develop_export_preview(request: Request, export_id: str):
+            item = develop_export(export_id)
+            if item is None:
+                raise NotFound(f"Develop export not found: {export_id}")
+            ctx = {
+                **self._shell_context(request=request),
+                "develop_export": item,
+                "develop_sample": self._develop_export_sample(item),
+            }
+            return self._render_view("views/develop_export.html", request, **ctx)
 
 
 def register_author_routes(docs: Any, app: App) -> None:
@@ -2025,7 +2027,9 @@ def register_catalog_routes(docs: Any, app: App) -> None:
     @app.route("/deployment-profiles.json", referenced=True)
     def deployment_profiles_json_route(request: Request):
         body = json.dumps(
-            deployment_profiles_manifest(base_url=self._site_base(request)),
+            deployment_profiles_manifest(
+                base_url=self._site_base(request), include_develop=self.config.extras.develop
+            ),
             indent=2,
         )
         return Response(body, content_type="application/json; charset=utf-8")
@@ -2087,7 +2091,8 @@ async def og_image(name: str, docs: DocsApp) -> Response:
 def register_media_routes(docs: DocsApp, app: App) -> None:
     """Register source-inspectable media handlers."""
     app.provide(DocsApp, lambda: docs)
-    app.route("/og/{name}", referenced=True)(og_image)
+    if docs.config.extras.og_images:
+        app.route("/og/{name}", referenced=True)(og_image)
 
 
 def register_error_routes(docs: Any, app: App) -> None:

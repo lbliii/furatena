@@ -187,3 +187,8 @@ mounts:
 
 rewrites: ../data/url_rewrites.yaml
 inventories: inventories.yaml
+
+extras:
+  og_images: true
+  develop: true
+  pdf: true

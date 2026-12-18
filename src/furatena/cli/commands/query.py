@@ -7,6 +7,7 @@ import sys
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -102,4 +103,4 @@ def configure(sub: Any) -> None:
     query.set_defaults(handler=_run_query)
 
 
-COMMAND = CommandModule("query", configure)
+COMMAND = CommandModule("query", configure, CommandCategory.AGENTS)

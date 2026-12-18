@@ -34,7 +34,8 @@ def _packaged_site(root: Path) -> Path:
     )
     write_inline_mounts(root / "docs.yaml", content.parent)
     config = root / "docs.yaml"
-    config.write_text("presentation: {layout: docs}\n", encoding="utf-8")
+    with config.open("a", encoding="utf-8") as handle:
+        handle.write("presentation: {layout: docs}\n")
     return config
 
 
@@ -462,18 +463,16 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
-            await expect(page.locator(".docs-site")).to_have_css("display", "flex")
+            await expect(page.locator(".fura-shell-nav")).to_have_css("display", "flex")
             await expect(page.locator("#page-root.fura-page-fill")).to_have_css("display", "flex")
             await expect(page.get_by_role("searchbox", name="Search documentation")).to_be_visible()
-            await expect(page.locator(".fura-navbar-dropdown__trigger")).to_have_count(0)
+            await expect(page.locator(".fura-navbar-dropdown__trigger")).not_to_have_count(0)
 
             await expect(page.locator("#main")).to_have_css("padding-block-start", "0px")
             await expect(page.locator("#main")).to_have_css("padding-block-end", "0px")
-            switch = page.get_by_role("switch", name="Dark mode")
-            for checked in ("true", "false"):
-                await switch.click()
-                await expect(switch).to_have_attribute("aria-checked", checked)
-                await expect(switch.locator("svg:visible")).to_have_count(1)
+            await page.locator('[popovertarget="theme-menu-desktop"]').click()
+            await expect(page.locator("#theme-menu-desktop")).to_be_visible()
+            await page.keyboard.press("Escape")
             await page.goto(ORIGIN + "/portal/")
             workspace = page.locator("[data-reader-workspace]")
             await expect(workspace).to_contain_text("pages")
@@ -1833,15 +1832,13 @@ async def test_docs_outline_uses_the_available_width(
             page = await browser.new_page(viewport={"width": 1360, "height": 850})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/docs/first/")
-            await expect(page.locator(".docs-bar .docs-modes")).to_have_count(
-                0 if custom_navigation else 1
-            )
-            if custom_navigation:
-                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
-                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
-                await page.locator('.docs-bar [popovertarget="theme-menu-desktop"]').click()
-                await expect(page.locator("#theme-menu-desktop")).to_be_visible()
-                await page.keyboard.press("Escape")
+            # Derived header navigation uses the shell theme menu, as explicit menus do.
+            await expect(page.locator(".docs-bar .docs-modes")).to_have_count(0)
+            await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+            await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+            await page.locator('.docs-bar [popovertarget="theme-menu-desktop"]').click()
+            await expect(page.locator("#theme-menu-desktop")).to_be_visible()
+            await page.keyboard.press("Escape")
             for selector in (".chirp-theme-doc-toc__eyebrow", ".chirp-theme-doc-toc__label"):
                 label = page.locator("#toc-panel " + selector)
                 await expect(label).to_be_visible()
@@ -1854,10 +1851,9 @@ async def test_docs_outline_uses_the_available_width(
             await expect(page).to_have_url(ORIGIN + "/docs/first/#what-runs")
             await page.set_viewport_size({"width": 390, "height": 844})
             await expect(page.locator(".fura-breadcrumbs__current")).to_be_hidden()
-            if custom_navigation:
-                await page.goto(ORIGIN + "/search?q=article")
-                await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
-                await expect(page.locator("#theme-menu-rail")).to_have_count(1)
+            await page.goto(ORIGIN + "/search?q=article")
+            await expect(page.locator("#theme-menu-desktop")).to_have_count(1)
+            await expect(page.locator("#theme-menu-rail")).to_have_count(1)
         finally:
             await browser.close()
 

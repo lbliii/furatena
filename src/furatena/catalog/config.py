@@ -367,6 +367,15 @@ class ComposeConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class ExtrasConfig:
+    """Configurable site extras. Disabled in minimal starters unless opted in."""
+
+    og_images: bool = True
+    develop: bool = True
+    pdf: bool = True
+
+
+@dataclass(frozen=True, slots=True)
 class DocsConfig:
     """Declarative configuration for a Furatena hypermedia app."""
 
@@ -381,6 +390,7 @@ class DocsConfig:
     catalog: CatalogNavConfig = field(default_factory=CatalogNavConfig)
     identity: CatalogIdentityConfig = field(default_factory=CatalogIdentityConfig)
     delivery: DeliveryConfig = field(default_factory=DeliveryConfig)
+    extras: ExtrasConfig = field(default_factory=ExtrasConfig)
     mounts: tuple[MountConfig, ...] = ()
     rewrites_path: Path | None = None
     inventories_path: Path | None = None
@@ -1073,6 +1083,28 @@ def current_skin(name: str | None, setting: str) -> str | None:
     return name
 
 
+def _parse_extras_config(raw: object) -> ExtrasConfig:
+    if raw is None:
+        return ExtrasConfig()
+    if not isinstance(raw, dict):
+        raise ValueError(
+            "Set extras to a mapping of boolean flags (og_images, develop, pdf) in docs.yaml."
+        )
+    allowed = {"og_images", "develop", "pdf"}
+    unknown = sorted(set(raw) - allowed)
+    if unknown:
+        raise ValueError(
+            f"Unknown extras key(s) in docs.yaml: {', '.join(unknown)}. Allowed keys: og_images, develop, pdf."
+        )
+    values: dict[str, bool] = {}
+    for key in allowed:
+        val = raw.get(key, True)
+        if type(val) is not bool:
+            raise ValueError(f"Set extras.{key} to true or false in docs.yaml.")
+        values[key] = val
+    return ExtrasConfig(**values)
+
+
 def load_docs_config(path: Path) -> DocsConfig:
     """Parse a ``docs.yaml`` file."""
     root = path.parent.resolve()
@@ -1198,6 +1230,7 @@ def load_docs_config(path: Path) -> DocsConfig:
     catalog = parse_catalog_nav(raw.get("catalog"))
     identity = _parse_identity_config(raw, site_raw=site_raw)
     delivery = _parse_delivery_config(raw.get("delivery"))
+    extras = _parse_extras_config(raw.get("extras"))
 
     if type(raw.get("settings_review", False)) is not bool:
         raise ValueError("Set settings_review to true or false in docs.yaml.")
@@ -1225,6 +1258,7 @@ def load_docs_config(path: Path) -> DocsConfig:
         catalog=catalog,
         identity=identity,
         delivery=delivery,
+        extras=extras,
         mounts=mounts,
         rewrites_path=rewrites_path,
         inventories_path=inventories_path,

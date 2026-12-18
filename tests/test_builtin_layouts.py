@@ -558,7 +558,7 @@ def test_docs_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagli
             'id="reader-formats"',
             'id="reader-links"',
             'id="reader-sections"',
-            ">Field Notes</a>",
+            '<span class="brand-word">Field Notes</span>',
         ):
             assert marker in html
         for foreign in (

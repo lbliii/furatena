@@ -175,7 +175,8 @@ class RenderContextService:
             "default_navigation": default_nav,
             "navigation_explicit": site.navigation_explicit,
             "llms_url": "/llms.txt",
-            "develop_exports": DEVELOP_EXPORTS,
+            "develop_exports": DEVELOP_EXPORTS if self.config.extras.develop else (),
+            "extras_develop": self.config.extras.develop,
         }
 
     def theme_effects_context(self) -> dict[str, str]:
@@ -304,7 +305,9 @@ class RenderContextService:
         home = node.url == "/" or node.layout == "home"
         description = node.description.strip() or (site.description if home else node.title)
         card = (
-            page_card(self.config, node, self.card_theme) if can_share(self.catalog, node) else None
+            page_card(self.config, node, self.card_theme)
+            if self.config.extras.og_images and can_share(self.catalog, node)
+            else None
         )
         if home:
             structured = {"@context": "https://schema.org", "@type": "WebSite", "name": site.name}
@@ -418,7 +421,9 @@ class RenderContextService:
         if request is None:
             return {}
         path = request.path
-        card = tool_card(self.config, path, self.card_theme)
+        card = (
+            tool_card(self.config, path, self.card_theme) if self.config.extras.og_images else None
+        )
         if card is None:
             return {}
         base = self.site_base(request)

@@ -282,8 +282,9 @@ async def test_brand_delivery_and_standards_isolation(tmp_path, layout):
     )
     if layout == "docs":
         guide = (output / "tenants/org/workspaces/field/sites/atlas/doc/index.html").read_text()
-        assert 'class="docs-site"' in guide
-        assert 'class="brand-mark" aria-hidden="true"></span>Canopy' in guide
+        assert 'class="fura-navbar__brand"' in guide
+        assert '<span class="brand-mark" aria-hidden="true"></span>' in guide
+        assert '<span class="brand-word">Canopy</span>' in guide
     assert (output / "docs-theme/kit/brand.css").is_file()
     pdf = export_pdfs(reader.catalog, config=config, options=PDFExportOptions(output_dir=output))
     assert "Canopy" in PdfReader(str(pdf.paths[0])).metadata.title

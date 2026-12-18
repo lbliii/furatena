@@ -55,11 +55,12 @@ def from_chirp_issue(issue: Any) -> Diagnostic:
     category = str(issue.category or "contract")
     owner = issue.owner if isinstance(issue.owner, Owner) else Owner.APP
     subject = "Chirp" if owner is Owner.CHIRP else "Furatena" if owner is Owner.FRAMEWORK else None
-    fallback = (
-        "Fix the " + category.replace("_", " ") + " contract and rerun fura check."
-        if subject is None
-        else "This comes from " + subject + "'s own files, not your site."
-    )
+    if issue.severity is Severity.INFO:
+        fallback = None
+    elif subject is None:
+        fallback = "Fix the " + category.replace("_", " ") + " contract and rerun fura check."
+    else:
+        fallback = "This comes from " + subject + "'s own files, not your site."
     return Diagnostic(
         severity=issue.severity.value,
         message=issue.message,
