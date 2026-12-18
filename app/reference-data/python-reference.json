@@ -4071,21 +4071,60 @@
       "url": "/api/furatena/catalog/capability_policy/"
     },
     {
-      "description": "Catalog sidebar rail — auto-detected doc sections with optional docs.yaml overrides.",
+      "description": "Unified content-derived navigation for sidebar and header, with optional docs.yaml overrides.",
       "name": "furatena.catalog.catalog_nav",
       "source_path": "src/furatena/catalog/catalog_nav.py",
       "symbols": [
         {
           "annotations": {
+            "blurb": "str",
+            "href": "str",
+            "icon": "str",
+            "label": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.catalog_nav.SiteNavLinkConfig",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navsitenavlinkconfig"
+        },
+        {
+          "annotations": {
+            "dropdown_href": "str",
+            "links": "tuple[SiteNavLinkConfig, ...]",
+            "menu_label": "str",
+            "overview_blurb": "str",
+            "overview_href": "str",
+            "overview_kicker": "str",
+            "overview_title": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.catalog_nav.SiteNavSectionConfig",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navsitenavsectionconfig"
+        },
+        {
+          "annotations": {
+            "develop": "SiteNavSectionConfig",
+            "documentation": "SiteNavSectionConfig"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.catalog_nav.SiteNavigationConfig",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navsitenavigationconfig"
+        },
+        {
+          "annotations": {
+            "hidden": "bool",
             "href": "str | None",
             "icon": "str | None",
             "id": "str",
             "label": "str | None",
             "mark": "str | None",
+            "order": "float | None",
             "pages": "tuple[str, ...]",
             "sections": "tuple[str, ...]"
           },
-          "description": "One physical section or logical journey in the catalog icon rail.",
+          "description": "One physical section, logical journey, or override in catalog navigation.",
           "kind": "class",
           "qualified_name": "furatena.catalog.catalog_nav.CatalogSectionConfig",
           "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navcatalogsectionconfig"
@@ -4095,7 +4134,7 @@
             "append_unlisted": "bool",
             "sections": "tuple[CatalogSectionConfig, ...]"
           },
-          "description": "Optional catalog navigation overrides from ``docs.yaml``.",
+          "description": "Optional catalog navigation overrides from docs.yaml.",
           "kind": "class",
           "qualified_name": "furatena.catalog.catalog_nav.CatalogNavConfig",
           "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navcatalognavconfig"
@@ -4111,7 +4150,7 @@
             "section_ids": "tuple[str, ...]",
             "sort_weight": "float"
           },
-          "description": "Fully resolved section entry for nav_tree and catalog_rail_items.",
+          "description": "Fully resolved section entry for nav_tree, catalog_rail_items, and header navigation.",
           "kind": "class",
           "qualified_name": "furatena.catalog.catalog_nav.ResolvedCatalogSection",
           "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navresolvedcatalogsection"
@@ -4121,7 +4160,7 @@
             "raw": "object",
             "return": "CatalogNavConfig"
           },
-          "description": "Parse ``catalog:`` block from ``docs.yaml``.",
+          "description": "Parse catalog: block from docs.yaml.",
           "kind": "function",
           "qualified_name": "furatena.catalog.catalog_nav.parse_catalog_nav",
           "signature": "def parse_catalog_nav(raw: object) -> CatalogNavConfig",
@@ -4134,7 +4173,7 @@
             "sections_map": "dict[str, list[DocNode]]",
             "slug_prefix": "str"
           },
-          "description": "Discover docs sections from the graph, with optional YAML order and metadata.",
+          "description": "Discover docs sections from the graph, with optional YAML order, rename, hide, and external links.",
           "kind": "function",
           "qualified_name": "furatena.catalog.catalog_nav.resolve_doc_sections",
           "signature": "def resolve_doc_sections(*, sections_map: dict[str, list[DocNode]], slug_prefix: str, nav_config: CatalogNavConfig | None, get_index_node) -> tuple[ResolvedCatalogSection, ...]",
@@ -4142,11 +4181,23 @@
         },
         {
           "annotations": {
+            "catalog": "Any",
+            "config": "Any",
+            "return": "SiteNavigationConfig"
+          },
+          "description": "Derive header navigation from the same catalog nav_tree used by the sidebar.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.catalog_nav.derive_site_navigation",
+          "signature": "def derive_site_navigation(catalog: Any, config: Any) -> SiteNavigationConfig",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navderive_site_navigation"
+        },
+        {
+          "annotations": {
             "return": "str",
             "section_id": "str",
             "slug_prefix": "str"
           },
-          "description": "Catalog slug for a docs section ``_index.md``.",
+          "description": "Catalog slug for a docs section _index.md.",
           "kind": "function",
           "qualified_name": "furatena.catalog.catalog_nav.section_index_slug",
           "signature": "def section_index_slug(slug_prefix: str, section_id: str) -> str",
@@ -4884,43 +4935,6 @@
         },
         {
           "annotations": {
-            "blurb": "str",
-            "href": "str",
-            "icon": "str",
-            "label": "str"
-          },
-          "description": "",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.config.SiteNavLinkConfig",
-          "url": "/api/furatena/catalog/config/#furatenacatalogconfigsitenavlinkconfig"
-        },
-        {
-          "annotations": {
-            "dropdown_href": "str",
-            "links": "tuple[SiteNavLinkConfig, ...]",
-            "menu_label": "str",
-            "overview_blurb": "str",
-            "overview_href": "str",
-            "overview_kicker": "str",
-            "overview_title": "str"
-          },
-          "description": "",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.config.SiteNavSectionConfig",
-          "url": "/api/furatena/catalog/config/#furatenacatalogconfigsitenavsectionconfig"
-        },
-        {
-          "annotations": {
-            "develop": "SiteNavSectionConfig",
-            "documentation": "SiteNavSectionConfig"
-          },
-          "description": "",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.config.SiteNavigationConfig",
-          "url": "/api/furatena/catalog/config/#furatenacatalogconfigsitenavigationconfig"
-        },
-        {
-          "annotations": {
             "site": "str",
             "tenant": "str",
             "workspace": "str"
@@ -4947,6 +4961,7 @@
             "mark": "str",
             "name": "str",
             "navigation": "SiteNavigationConfig | None",
+            "navigation_explicit": "bool",
             "tagline": "str"
           },
           "description": "Product branding and shell copy — variabilizes home and top navigation.",
@@ -5035,7 +5050,7 @@
             "identity": "CatalogIdentityConfig",
             "inventories_path": "Path | None",
             "locales_dir": "Path | None",
-            "mounts_path": "Path | None",
+            "mounts": "tuple[MountConfig, ...]",
             "overrides": "dict[str, str]",
             "presentation": "PresentationConfig",
             "profiles": "dict[str, ContentProfile]",
@@ -8933,7 +8948,7 @@
           "annotations": {
             "return": "tuple[dict[str, object], ...]"
           },
-          "description": "Return flattened docs.yaml and docs.yaml field contracts.",
+          "description": "Return flattened docs.yaml field contracts.",
           "kind": "function",
           "qualified_name": "furatena.catalog.docs_reference.config_reference_records",
           "signature": "def config_reference_records() -> tuple[dict[str, object], ...]",
@@ -14410,6 +14425,55 @@
         }
       ],
       "url": "/api/furatena/catalog/models/"
+    },
+    {
+      "description": "Inline mount configuration for docs.yaml.",
+      "name": "furatena.catalog.mounts",
+      "source_path": "src/furatena/catalog/mounts.py",
+      "symbols": [
+        {
+          "annotations": {
+            "access": "AccessPolicy",
+            "content_root": "Path",
+            "default": "bool",
+            "editions": "GitEditionPolicy | None",
+            "id": "str",
+            "label": "str",
+            "source": "MountSourceConfig",
+            "url_prefix": "str"
+          },
+          "description": "One documentation mount in a federated portal.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.mounts.MountConfig",
+          "url": "/api/furatena/catalog/mounts/#furatenacatalogmountsmountconfig"
+        },
+        {
+          "annotations": {
+            "base_dir": "Path",
+            "config_path": "Path | None",
+            "raw_mounts": "object",
+            "return": "tuple[MountConfig, ...]"
+          },
+          "description": "Parse inline mounts: from docs.yaml or return the default content/ mount.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.mounts.parse_mounts",
+          "signature": "def parse_mounts(raw_mounts: object, *, base_dir: Path, config_path: Path | None = None) -> tuple[MountConfig, ...]",
+          "url": "/api/furatena/catalog/mounts/#furatenacatalogmountsparse_mounts"
+        },
+        {
+          "annotations": {
+            "config_path": "Path",
+            "repo_root": "Path | None",
+            "return": "tuple[MountConfig, ...]"
+          },
+          "description": "Load inline mount definitions from docs.yaml.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.mounts.load_mounts",
+          "signature": "def load_mounts(config_path: Path, *, repo_root: Path | None = None) -> tuple[MountConfig, ...]",
+          "url": "/api/furatena/catalog/mounts/#furatenacatalogmountsload_mounts"
+        }
+      ],
+      "url": "/api/furatena/catalog/mounts/"
     },
     {
       "description": "Plain text, excerpts, and descriptions for catalog nodes.\n\nEach function uses the node's stored AST when it has one and parses the body\notherwise, so callers never need to know which form a node carries.",
@@ -24447,22 +24511,6 @@
       "symbols": [
         {
           "annotations": {
-            "access": "AccessPolicy",
-            "content_root": "Path",
-            "default": "bool",
-            "editions": "GitEditionPolicy | None",
-            "id": "str",
-            "label": "str",
-            "source": "MountSourceConfig",
-            "url_prefix": "str"
-          },
-          "description": "One documentation mount in a federated portal.",
-          "kind": "class",
-          "qualified_name": "furatena.catalog.registry.MountConfig",
-          "url": "/api/furatena/catalog/registry/#furatenacatalogregistrymountconfig"
-        },
-        {
-          "annotations": {
             "keyword_score": "float",
             "node": "DocNode",
             "score": "float",
@@ -24473,18 +24521,6 @@
           "kind": "class",
           "qualified_name": "furatena.catalog.registry.FederatedCatalogSearchHit",
           "url": "/api/furatena/catalog/registry/#furatenacatalogregistryfederatedcatalogsearchhit"
-        },
-        {
-          "annotations": {
-            "config_path": "Path",
-            "repo_root": "Path",
-            "return": "tuple[MountConfig, ...]"
-          },
-          "description": "Load mount definitions from ``docs.yaml``.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.registry.load_mounts",
-          "signature": "def load_mounts(config_path: Path, *, repo_root: Path) -> tuple[MountConfig, ...]",
-          "url": "/api/furatena/catalog/registry/#furatenacatalogregistryload_mounts"
         },
         {
           "description": "Federated documentation graph composed of per-mount catalog shards.",
