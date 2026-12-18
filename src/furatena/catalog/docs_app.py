@@ -2116,29 +2116,107 @@ class DocsApp:
         register_error_routes(self, app)
 
     def _register_localized_routes(self, app: App) -> None:
-        """Register ``/{lang}/docs/...`` routes for non-default locales."""
+        """Register localized page and agent sidecar routes for non-default locales."""
         i18n = self.config.i18n
         if not i18n.enabled:
             return
 
-        for lang_code in i18n.language_codes():
+        from furatena.catalog.export import (
+            catalog_graph,
+            search_json,
+        )
+        from furatena.catalog.export import (
+            llms_txt as llms_index_txt,
+        )
+
+        for lang_code in sorted(i18n.language_codes()):
             if lang_code == i18n.default_language:
                 continue
             prefix = f"/{lang_code}"
 
-            @app.route(f"{prefix}/{{slug:path}}", referenced=True)
-            def localized_page(request: Request, slug: str = "", lang=lang_code):
-                slug = slug.strip("/")
-                if slug == "docs" or slug.startswith("docs/"):
-                    return self._render_catalog_page(request, requested_lang=lang)
-                if not slug:
-                    node = self.catalog.get_path(f"/{lang}/")
-                    if node is None:
-                        node = self.catalog.get_by_slug(lang, mount=self.catalog.default_mount.id)
+            @app.route(f"{prefix}/catalog.json", referenced=True)
+            def localized_catalog_json(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                body = json.dumps(
+                    catalog_graph(
+                        self.catalog,
+                        subject=self._output_access_subject(request),
+                        lang=lang,
+                    ),
+                    indent=2,
+                )
+                return Response(body, content_type="application/json; charset=utf-8")
+
+            @app.route(f"{prefix}/search.json", referenced=True)
+            def localized_search_json(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                body = search_json(
+                    self.catalog,
+                    base_url=self._site_base(request),
+                    subject=self._output_access_subject(request),
+                    lang=lang,
+                )
+                return Response(
+                    json.dumps(body, indent=2),
+                    content_type="application/json; charset=utf-8",
+                )
+
+            @app.route(f"{prefix}/llms.txt", referenced=True)
+            def localized_llms_txt(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                body = llms_index_txt(
+                    self.catalog,
+                    site_name=self.config.site.name,
+                    site_description=self.config.site.description,
+                    subject=self._output_access_subject(request),
+                    lang=lang,
+                )
+                return Response(body, content_type="text/plain; charset=utf-8")
+
+            @app.route(f"{prefix}.md", referenced=True)
+            def localized_home_md(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                match = self.locale_service.resolve_page(
+                    self.catalog,
+                    f"/{lang}/",
+                    requested_lang=lang,
+                )
+                node = (
+                    match.node
+                    if match is not None
+                    else self.catalog.get_by_slug(lang, mount=self.catalog.default_mount.id)
+                )
+                if node is None and i18n.fallback_to_default:
+                    node = self.catalog.get_path("/")
+                if node is None:
+                    raise NotFound(f"Home page not found for locale: {lang}")
+                return self._markdown_node_response(node)
+
+            @app.route(f"{prefix}/", referenced=True)
+            def localized_home(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                match = self.locale_service.resolve_page(
+                    self.catalog,
+                    f"/{lang}/",
+                    requested_lang=lang,
+                )
+                if match is None:
+                    node = self.catalog.get_by_slug(lang, mount=self.catalog.default_mount.id)
+                    if node is None and i18n.fallback_to_default:
+                        node = self.catalog.get_path("/")
                     if node is None:
                         raise NotFound(f"Home page not found for locale: {lang}")
                     return self._render_node(node, request)
-                raise NotFound(f"Document not found: /{lang}/{slug}/")
+                return self._render_negotiated_node(match.node, request, locale_match=match)
+
+            @app.route(f"{prefix}/{{slug:path}}", referenced=True)
+            def localized_page(request: Request, slug: str = "", lang=lang_code):
+                slug = slug.strip("/")
+                if not slug:
+                    return localized_home(request, lang=lang)
+                if slug == "index.md":
+                    return localized_home_md(request, lang=lang)
+                return self._render_catalog_page(request, requested_lang=lang)
 
     def _register_contract_refs(self, app: App) -> None:
         directive_templates = (

@@ -61,6 +61,7 @@ class FilesystemScanner:
         url_prefix: str = "",
         include_private: bool = False,
     ) -> list[PageSource]:
+        content_root = content_root.resolve()
         extensions = self._config.tracked_extensions()
         files: list[Path] = []
         for ext in extensions:

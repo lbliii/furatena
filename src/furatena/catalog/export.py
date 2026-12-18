@@ -59,12 +59,18 @@ def catalog_graph(
     schema_version: int = 3,
     include_private: bool = False,
     subject: AccessSubject | None = None,
+    lang: str | None = None,
 ) -> CatalogGraphRecord:
     """JSON-serializable view of the documentation graph."""
     pages: list[PageRecord] = []
+    raw_nodes = (
+        [node for node in catalog.nodes if getattr(node, "lang", "en") == lang]
+        if lang is not None
+        else catalog.nodes
+    )
     nodes = accessible_nodes(
         catalog,
-        catalog.nodes,
+        raw_nodes,
         subject=subject,
         permission=AccessPermission.EXPORT,
         include_private=include_private,
@@ -550,6 +556,7 @@ def llms_txt(
     include_private: bool = False,
     subject: AccessSubject | None = None,
     mount: str | None = None,
+    lang: str | None = None,
 ) -> str:
     """Compact llmstxt.org page index with grouped API operation hints."""
     summary = " ".join(site_description.split()) or f"Documentation index for {site_name}."
@@ -568,9 +575,9 @@ def llms_txt(
     active_shard = getattr(catalog, "_active_shard", None)
     if mount is not None and callable(active_shard):
         shard = active_shard(mount)
-        raw_nodes = shard.doc_nodes() if shard is not None else ()
+        raw_nodes = shard.doc_nodes(lang=lang) if shard is not None else ()
     else:
-        raw_nodes = catalog.doc_nodes()
+        raw_nodes = catalog.doc_nodes(lang=lang)
     nodes = accessible_nodes(
         catalog,
         raw_nodes,
@@ -699,6 +706,7 @@ def search_json(
     status: str | None = None,
     include_preview: bool = False,
     include_eol: bool = False,
+    lang: str | None = None,
 ) -> SearchIndexRecord:
     """Machine-readable search index for tools and agents."""
     from patitas.nodes import Document
@@ -714,6 +722,8 @@ def search_json(
     languages: set[str] = set()
 
     nodes = catalog.all_doc_nodes() if hasattr(catalog, "all_doc_nodes") else catalog.doc_nodes()
+    if lang is not None:
+        nodes = [node for node in nodes if getattr(node, "lang", "en") == lang]
     nodes = accessible_nodes(
         catalog,
         nodes,

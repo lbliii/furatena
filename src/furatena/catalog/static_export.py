@@ -619,7 +619,7 @@ def _collect_routes(
         routes.update(
             docs_app.catalog.scoped_url(url)
             for url in collect_i18n_export_routes(docs_app.catalog, i18n)
-            if url in public_urls
+            if _is_public_i18n_fallback(url, i18n, public_urls)
         )
     if options.include_portal and "/portal/" not in routes:
         routes.add("/portal/")
@@ -633,6 +633,29 @@ def _collect_routes(
     for path in options.extra_routes:
         routes.add(path)
     return sorted(routes)
+
+
+def _is_public_i18n_fallback(url: str, i18n: Any, public_urls: set[str]) -> bool:
+    from furatena.catalog.i18n import strip_locale_prefix
+
+    if url in public_urls:
+        return True
+    canonical = strip_locale_prefix(url, i18n)
+    canonical_url = f"/{canonical}/" if canonical else "/"
+    return canonical_url in public_urls
+
+
+def _i18n_sidecar_routes(docs_app: DocsApp) -> tuple[str, ...]:
+    i18n = docs_app.config.i18n
+    if not i18n.enabled:
+        return ()
+    routes: list[str] = []
+    for lang in sorted(i18n.language_codes()):
+        if lang == i18n.default_language:
+            continue
+        for suffix in ("catalog.json", "search.json", "llms.txt"):
+            routes.append(docs_app.catalog.scoped_url(f"/{lang}/{suffix}"))
+    return tuple(routes)
 
 
 def _sidecar_routes() -> tuple[str, ...]:
@@ -759,7 +782,7 @@ def _index_txt_routes(docs_app: DocsApp) -> list[str]:
         from furatena.catalog.i18n import collect_i18n_export_routes
 
         for url in collect_i18n_export_routes(docs_app.catalog, i18n):
-            if url not in public_urls:
+            if not _is_public_i18n_fallback(url, i18n, public_urls):
                 continue
             routes.append(docs_app.catalog.scoped_url(f"{url.rstrip('/')}/index.txt"))
     return routes
@@ -799,7 +822,7 @@ def _markdown_routes(docs_app: DocsApp) -> list[str]:
         from furatena.catalog.i18n import collect_i18n_export_routes
 
         for url in collect_i18n_export_routes(docs_app.catalog, i18n):
-            if url in public_urls:
+            if _is_public_i18n_fallback(url, i18n, public_urls):
                 add_aliases(url)
     return sorted(routes)
 
@@ -904,6 +927,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         route_fps: dict[str, str] = {}
         sidecar_routes = (
             *_sidecar_routes(),
+            *_i18n_sidecar_routes(docs_app),
             *_edition_sidecar_routes(docs_app),
             *_sharded_discovery_routes(docs_app),
             *_catalog_shard_routes(docs_app),

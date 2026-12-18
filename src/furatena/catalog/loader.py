@@ -530,6 +530,15 @@ class DocCatalog:
                 )
         return overlay_pages
 
+    @staticmethod
+    def _coerce_weight(value: Any, default: int = 100) -> int:
+        if value is None or isinstance(value, bool):
+            return default
+        try:
+            return int(float(value))
+        except TypeError, ValueError:
+            return default
+
     def _scan_sources(self) -> list[dict[str, Any]]:
         self._source_mtimes = {}
         scanned = self._source_provider.enumerate(
@@ -537,6 +546,11 @@ class DocCatalog:
             url_prefix=self.url_prefix,
             include_private=self.include_private,
         )
+        if self.i18n_config.enabled:
+            locale_dir = self.i18n_config.locale_content_dir
+            scanned = [
+                page for page in scanned if Path(page.source_path).parts[:1] != (locale_dir,)
+            ]
         for page in scanned:
             self._source_mtimes[page.path] = page.path.stat().st_mtime
 
@@ -581,7 +595,7 @@ class DocCatalog:
                 url=page["url"],
                 title=str(meta.get("title") or slug.rsplit("/", 1)[-1].replace("-", " ").title()),
                 description=str(meta.get("description") or ""),
-                weight=int(meta.get("weight") or 100),
+                weight=self._coerce_weight(meta.get("weight")),
                 page_type=str(meta.get("type") or meta.get("layout") or "page"),
                 section=bool(meta.get("section_root"))
                 or page["path"].name in self.source_config.index_files,
