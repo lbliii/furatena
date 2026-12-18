@@ -272,7 +272,23 @@
   window.addEventListener('hashchange', () => {
     document.querySelectorAll(scope).forEach(content => readers.get(content)?.());
   });
+
+  // Static exports load the shared sidebar fragment after the page enhancers
+  // run, so the module links are not in the sidebar yet when shortenModuleLabels
+  // first runs. Shorten again whenever the sidebar's contents are replaced.
+  const watchSidebar = () => {
+    const aside = document.getElementById('docs-sidebar');
+    if (!aside || aside.dataset.furaPyLabelsWatched) return;
+    aside.dataset.furaPyLabelsWatched = 'true';
+    new MutationObserver(() => {
+      if (!document.querySelector(scope)) return;
+      const layout = aside.closest('[data-reference-layout]') || document.querySelector('[data-reference-layout="python"]');
+      if (layout) shortenModuleLabels(layout);
+    }).observe(aside, { childList: true, subtree: true });
+  };
+  watchSidebar();
+  document.addEventListener('DOMContentLoaded', watchSidebar, { once: true });
   window.FuraDocs?.enhance?.register('python-reference', {
-    enhance(root) { root.querySelectorAll(scope).forEach(enhance); },
+    enhance(root) { watchSidebar(); root.querySelectorAll(scope).forEach(enhance); },
   });
 })();
