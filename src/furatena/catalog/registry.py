@@ -2056,14 +2056,15 @@ class CatalogRegistry:
                     continue
                 extensions = mount.source.tracked_extensions()
                 root = mount.content_root.resolve()
-                owns_changes = any(
-                    path.is_relative_to(root) and path.suffix.lower() in extensions
+                mount_changed = {
+                    path
                     for path in changed
-                )
-                if not owns_changes:
+                    if path.is_relative_to(root) and path.suffix.lower() in extensions
+                }
+                if not mount_changed:
                     continue
                 try:
-                    candidate = shard.with_refreshed_sources()
+                    candidate = shard.with_refreshed_sources(changed_paths=mount_changed)
                 except Exception as exc:
                     self._record_shard_status(
                         mount, "ok", stage="live_refresh", loaded_from="live", error=exc

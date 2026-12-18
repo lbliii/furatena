@@ -152,3 +152,48 @@ def test_thread_signal_wakes_each_stream_and_cleans_up_cancellation(tmp_path: Pa
         assert not watcher._listeners
 
     asyncio.run(exercise())
+
+
+def test_apply_source_changes_rescans_only_changed_file(tmp_path: Path, monkeypatch) -> None:
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+    from tests.support import copy_app_theme
+
+    repo = Path(__file__).resolve().parents[1]
+    content_root = generate_author_corpus(tmp_path / "source", page_count=4)
+    app_root = tmp_path / "app"
+    docs_yaml = _write_author_config(app_root, content_root)
+    copy_app_theme(app_root, repo / "app")
+    docs = DocsApp.from_paths(
+        docs_yaml,
+        repo_root=repo,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        workers=1,
+    )
+    if docs.catalog._watcher is not None:
+        docs.catalog._watcher.stop()
+        docs.catalog._watcher = None
+
+    def fail_full_scan(*_args, **_kwargs):
+        raise AssertionError("full _scan_sources must not run on single-file edit")
+
+    shard = next(iter(docs.catalog._shards.values()))
+    monkeypatch.setattr(type(shard), "_scan_sources", fail_full_scan)
+
+    # Edit existing file
+    p1 = content_root / "docs" / "page-00001.md"
+    p1.write_text(p1.read_text(encoding="utf-8") + "\nSingle-file marker.\n", encoding="utf-8")
+    assert docs.catalog.apply_source_changes([p1]) is True
+    assert "Single-file marker." in docs.catalog.get_by_slug("docs/page-00001").body_md
+
+    # Add new file
+    p_new = content_root / "docs" / "added-page.md"
+    p_new.write_text("---\ntitle: Added Page\n---\n\nBrand new content.\n", encoding="utf-8")
+    assert docs.catalog.apply_source_changes([p_new]) is True
+    assert docs.catalog.get_by_slug("docs/added-page") is not None
+
+    # Delete file
+    p_new.unlink()
+    assert docs.catalog.apply_source_changes([p_new]) is True
+    assert docs.catalog.get_by_slug("docs/added-page") is None

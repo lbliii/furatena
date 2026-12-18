@@ -117,6 +117,55 @@ class FilesystemScanner:
             )
         return pages
 
+    def scan_file(
+        self,
+        content_root: Path,
+        path: Path,
+        *,
+        url_prefix: str = "",
+        include_private: bool = False,
+    ) -> PageSource | None:
+        """Parse a single source file under content_root without walking the tree."""
+        content_root = content_root.resolve()
+        resolved = path.resolve()
+        if not resolved.is_file() or not resolved.is_relative_to(content_root):
+            return None
+        if resolved.suffix.lower() not in self._config.tracked_extensions():
+            return None
+        rel_path = resolved.relative_to(content_root)
+        try:
+            source = resolved.read_text(encoding="utf-8")
+            content_format = self._config.content_format_for(resolved)
+            meta, body = parse_source_text(
+                source,
+                content_format=content_format,
+                path=str(resolved),
+            )
+        except Exception:
+            _LOG.warning(
+                "Skipping catalog source because parsing failed for %s.",
+                resolved,
+                exc_info=True,
+            )
+            return None
+        if not include_private and not is_public_meta(meta):
+            return None
+        url, slug = file_to_url(
+            content_root,
+            resolved,
+            url_prefix=url_prefix,
+            index_files=self._config.index_files,
+        )
+        return PageSource(
+            path=resolved,
+            content_format=content_format,
+            meta=dict(meta),
+            body=body,
+            source_path=str(rel_path),
+            url=url,
+            slug=slug,
+        )
+
     def resolve_wikilinks(
         self,
         pages: list[PageSource],
