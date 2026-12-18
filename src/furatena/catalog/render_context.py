@@ -287,14 +287,13 @@ class RenderContextService:
         llm_txt_url = f"{page_url.rstrip('/')}/index.txt"
         # Vanilla has one navigation tree. Only a split sidebar can narrow
         # the tree to the active section and keep other sections reachable.
-        if static_nav_externalized.get() and self.config.presentation.layout != "vanilla":
-            nav_items: Any = ()
-        else:
-            nav_items = (
-                self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
-                if surface == "catalog" and self.config.presentation.layout != "vanilla"
-                else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
-            )
+        # Keep this page's section branch: the static sidebar fallback renders the
+        # page-specific section card from it. The section tree itself is not rendered.
+        nav_items = (
+            self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
+            if surface == "catalog" and self.config.presentation.layout != "vanilla"
+            else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
+        )
         pages = self.catalog.doc_nodes(lang=page_lang)
         delivery = resolve_delivery_for_node(self.config, node)
         site = self.config.site

@@ -117,8 +117,30 @@
     });
   }
 
+  var PAGE_PART_SELECTORS = ['.docs-section-card', '.chirp-theme-locale-switcher', '.version-selector'];
+
   function applyExternalNavHtml(aside, src, html) {
+    // The page keeps its own section card and locale/version switchers inline
+    // (they depend on the current page); carry them into the shared fragment.
+    var pageParts = aside.querySelector('[data-fura-nav-page]');
+    var saved = [];
+    if (pageParts) {
+      PAGE_PART_SELECTORS.forEach(function (selector) {
+        saved.push([selector, pageParts.querySelector(selector)]);
+      });
+    }
     aside.innerHTML = html;
+    saved.forEach(function (entry) {
+      var node = entry[1];
+      if (!node) return;
+      var target = aside.querySelector(entry[0]);
+      if (target) {
+        target.replaceWith(node);
+      } else if (entry[0] === '.docs-section-card') {
+        var guide = aside.querySelector('.docs-field-guide');
+        if (guide) guide.appendChild(node);
+      }
+    });
     aside.dataset.furaNavLoaded = src;
     markActiveLinks(aside);
     var catalogs = aside.querySelectorAll(ROOT_SELECTOR);
