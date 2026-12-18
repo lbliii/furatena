@@ -37,6 +37,7 @@
     "scripts/ci_*.py",
     "tests/test_ci_*.py",
     "scripts/prepare_release.py",
+    "scripts/release.py",
     "src/furatena/catalog/brand.py",
     "src/furatena/catalog/_brand_colors.py",
     "src/furatena/catalog/site_settings.py",

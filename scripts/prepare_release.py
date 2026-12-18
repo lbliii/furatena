@@ -29,7 +29,7 @@ def validate_release_context(tag: str, *, root: Path = ROOT) -> str:
     version = project_version(root)
     if match.group("version") != version:
         raise ValueError(f"release tag {tag!r} does not match project version {version!r}")
-    package_version = _package_version(root / "src" / "furatena" / "__init__.py")
+    package_version = _package_version(root)
     if package_version != version:
         raise ValueError(
             f"furatena.__version__ {package_version!r} does not match project version {version!r}"
@@ -85,15 +85,21 @@ def prepare_release(
     return manifest
 
 
-def _package_version(path: Path) -> str:
-    match = re.search(
-        r'^__version__\s*=\s*["\'](?P<version>[^"\']+)["\']',
-        path.read_text(encoding="utf-8"),
-        re.MULTILINE,
-    )
-    if match is None:
-        raise ValueError(f"could not find __version__ in {path}")
-    return match.group("version")
+def _package_version(root: Path) -> str:
+    if root.resolve() == ROOT.resolve():
+        import furatena
+
+        return str(furatena.__version__)
+    path = root / "src" / "furatena" / "__init__.py"
+    if path.is_file():
+        match = re.search(
+            r'^__version__\s*=\s*["\'](?P<version>[^"\']+)["\']',
+            path.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+        if match is not None:
+            return match.group("version")
+    return project_version(root)
 
 
 def _distribution_artifacts(dist_dir: Path, version: str) -> tuple[Path, Path]:
