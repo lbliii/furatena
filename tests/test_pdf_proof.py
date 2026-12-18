@@ -165,7 +165,7 @@ def test_pdf_proof_fixture_and_workflow_cover_both_rendering_heads() -> None:
     protected_fixture = (root / "content/furatena/proof/pdf-protected-canary.md").read_text(
         encoding="utf-8"
     )
-    workflow = (root / ".github/workflows/pdf-proof.yml").read_text(encoding="utf-8")
+    workflow = (root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     print_runtime = (
         root / "src/furatena/catalog/_templates/partials/print_publication.html"
     ).read_text(encoding="utf-8")

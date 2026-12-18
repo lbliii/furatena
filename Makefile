@@ -514,7 +514,7 @@ ci-migrated-readers:
 		export FURA_READER_MANIFEST=build/reader-baselines.json; \
 		$(UV_RUN) python scripts/reader_baselines.py --write "$$FURA_READER_MANIFEST"; \
 	fi; \
-	$(UV_RUN) python -m pytest -v --tb=short scripts/migrated_readers.py
+	$(UV_RUN) python -m pytest -v -rs --tb=short scripts/migrated_readers.py
 
 ci-release:
 	$(FREE_THREADED) uv build --clear --no-sources

@@ -1,0 +1,53 @@
+name: Setup Python and uv
+description: Install managed Python via astral-sh/setup-uv, optionally sync dependencies and Playwright browsers.
+
+inputs:
+  python-version:
+    description: Python version to install via setup-uv
+    required: false
+    default: "3.14t"
+  enable-cache:
+    description: Enable uv dependency cache
+    required: false
+    default: "true"
+  cache-dependency-glob:
+    description: Dependency glob for uv cache key
+    required: false
+    default: "uv.lock"
+  cache-suffix:
+    description: Optional cache suffix (for example github.job)
+    required: false
+    default: ""
+  sync:
+    description: Run uv sync after setup-uv
+    required: false
+    default: "true"
+  sync-args:
+    description: Arguments passed to uv sync
+    required: false
+    default: "--group dev"
+  playwright-browsers:
+    description: Space-separated Playwright browsers to install with system deps
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Set up uv and Python
+      uses: astral-sh/setup-uv@v8.2.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        enable-cache: ${{ inputs.enable-cache }}
+        cache-dependency-glob: ${{ inputs.cache-dependency-glob }}
+        cache-suffix: ${{ inputs.cache-suffix }}
+
+    - name: Sync project dependencies
+      if: inputs.sync == 'true'
+      shell: bash
+      run: uv sync ${{ inputs.sync-args }}
+
+    - name: Install Playwright browsers
+      if: inputs.playwright-browsers != ''
+      shell: bash
+      run: uv run playwright install --with-deps ${{ inputs.playwright-browsers }}
