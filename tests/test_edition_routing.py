@@ -262,7 +262,12 @@ def test_static_export_mirrors_historical_edition_layout(tmp_path: Path) -> None
     )
     assert 'href="/project/v1.0.0/guide/"' in latest
     assert 'href="/project/guide/"' in based_historical
-    assert "window.location.assign(target.href)" in latest
+    # The version selector script is an external runtime file now.
+    assert "fura-shell-runtime.js" in latest
+    latest_shell_runtime = (
+        REPO / "src/furatena/catalog/browser_assets/js/fura-shell-runtime.js"
+    ).read_text(encoding="utf-8")
+    assert "window.location.assign(target.href)" in latest_shell_runtime
 
 
 def test_switcher_resolves_same_slug_fallbacks_and_htmx_targets(tmp_path: Path) -> None:

@@ -1859,7 +1859,10 @@ def test_author_page_chrome_routes_and_status_model(tmp_path: Path) -> None:
         Path(__file__).resolve().parents[1]
         / "src/furatena/catalog/browser_assets/js/fura-author-runtime.js"
     ).read_text(encoding="utf-8")
-    assert "HX-Docs-Author-Reload" in author_payload["page"].text
+    assert "HX-Docs-Author-Reload" in (
+        Path(__file__).resolve().parents[1]
+        / "src/furatena/catalog/browser_assets/js/fura-author-runtime.js"
+    ).read_text(encoding="utf-8")
     assert author_payload["boosted_page"].status == 200
     assert "data-fura-author-chrome" in author_payload["boosted_page"].text
     assert "Open source" in author_payload["page"].text

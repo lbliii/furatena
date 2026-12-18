@@ -109,7 +109,7 @@ def test_failed_refresh_keeps_last_good_generation_and_real_404s(
     (before,) = _get(docs, PAGE)
     assert before.status == 200
 
-    def broken(self: DocCatalog) -> DocCatalog | None:
+    def broken(self: DocCatalog, changed_paths: object = None) -> DocCatalog | None:
         raise RuntimeError("simulated rebuild failure")
 
     monkeypatch.setattr(DocCatalog, "with_refreshed_sources", broken)

@@ -143,8 +143,41 @@
     });
     aside.dataset.furaNavLoaded = src;
     markActiveLinks(aside);
+    labelCurrentSectionOverview(aside);
     var catalogs = aside.querySelectorAll(ROOT_SELECTOR);
     catalogs.forEach(enhanceCatalogRoot);
+  }
+
+  // The shared fragment is rendered without a current page, so the current
+  // section's landing link keeps its section title. Server-rendered sidebars
+  // label it "Overview" (reader layout, more than three rail entries).
+  function labelCurrentSectionOverview(aside) {
+    if (!document.querySelector('.docs-section-card')) return;
+    var rails = aside.querySelectorAll('.chirp-theme-doc-catalog-rail__group--sections a[href]');
+    if (rails.length <= 1) return;
+    var current = normalizePath(window.location.pathname);
+    var sectionHref = null;
+    rails.forEach(function (rail) {
+      var href = normalizePath(rail.getAttribute('href'));
+      if (href === '/' || !(current === href || current.indexOf(href + '/') === 0)) return;
+      if (sectionHref === null || href.length > sectionHref.length) sectionHref = href;
+    });
+    if (sectionHref === null) return;
+    var sections = aside.querySelectorAll('.chirp-theme-docs-nav__section--depth-0');
+    sections.forEach(function (section) {
+      var title = section.querySelector(':scope > a.chirp-theme-docs-nav__summary-link[href]');
+      if (!title || normalizePath(title.getAttribute('href')) !== sectionHref) return;
+      var children = section.querySelector(':scope > .chirp-theme-docs-nav__section-links');
+      if (!children) return;
+      var grouped = true;
+      children.querySelectorAll(':scope > a[href]').forEach(function (child) {
+        if (normalizePath(child.getAttribute('href')) === sectionHref) grouped = false;
+      });
+      if (!grouped) return;
+      var label = title.querySelector('.chirp-theme-docs-nav__label');
+      if (label) label.textContent = 'Overview';
+      title.setAttribute('title', 'Overview');
+    });
   }
 
   function hydrateExternalSidebar(scope) {
