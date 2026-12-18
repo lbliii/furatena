@@ -942,10 +942,7 @@ def _clone_public_catalog(catalog: Any, source_root: Path) -> Any:
     if hasattr(registry, "_shards"):
         clone = copy.copy(registry)
         clone._publication_lock = RLock()
-        clone._read_generation_context = ContextVar(
-            f"furatena_projection_read_generation_{id(clone)}",
-            default=None,
-        )
+
         clone.mounts = tuple(
             replace(
                 mount,
@@ -975,6 +972,7 @@ def _clone_public_catalog(catalog: Any, source_root: Path) -> Any:
         )
         clone._html_cache = {}
         clone._edges = None
+        clone._publish_snapshot(generation_id=getattr(clone, "_generation", 1))
         clone._namespaces = None
         clone._query_graph_cache = {}
         clone._query_graph_lock = Lock()

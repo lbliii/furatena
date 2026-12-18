@@ -675,6 +675,7 @@
       "paths": [
         "src/furatena/catalog/content_*.py",
         "src/furatena/catalog/registry.py",
+        "src/furatena/catalog/snapshot.py",
         "src/furatena/catalog/patitas_bridge.py",
         "src/furatena/catalog/presentation_*.py",
         "src/furatena/catalog/rewrites.py",
