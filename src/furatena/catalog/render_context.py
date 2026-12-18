@@ -17,6 +17,7 @@ from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
+from furatena.catalog.context import catalog_children
 from furatena.catalog.registry import nav_section_key
 from furatena.catalog.home_landing import (
     Landing,
@@ -257,6 +258,25 @@ class RenderContextService:
             )
         return parts
 
+    def _section_children(
+        self, node: Any, view_name: str, child_count: int
+    ) -> list[dict[str, str]]:
+        if child_count <= 0 or not view_name.endswith("doc_list.html"):
+            return []
+        body_md = getattr(node, "body_md", "") or ""
+        if "child-cards" in body_md or "{cards}" in body_md or ":::cards" in body_md:
+            return []
+        stubs = catalog_children(node, self.catalog, include="all")
+        return [
+            {
+                "title": stub.title,
+                "href": stub.url,
+                "description": stub.description,
+                "type": stub.page_type or "page",
+            }
+            for stub in stubs
+        ]
+
     @staticmethod
     def _nav_fragment_src(rail_items: list[dict[str, Any]], page_lang: str) -> str:
         active = next(
@@ -344,6 +364,7 @@ class RenderContextService:
             ),
             "nav_fragment_src": self._nav_fragment_src(rail_items, page_lang),
             "child_page_count": child_count,
+            "section_children": self._section_children(node, view_name, child_count),
             "llm_txt_url": llm_txt_url,
             "breadcrumb_items": self.catalog.trail(node),
             "prev_page": prev_node,

@@ -17,6 +17,16 @@ input = true
 type = "int"
 input = true
 
+[types.SectionChild]
+title = "str"
+href = "str"
+description = "str?"
+type = "str?"
+
+[section_children]
+type = "list[SectionChild]?"
+input = true
+
 [node]
 type = "Node"
 input = true
@@ -34,6 +44,26 @@ input = true
 
 {% block catalog_article %}
 {% block host_doc_article %}{% end %}
+{% if (section_children ?? ()) | length > 0 %}
+<section class="docs-section-children" aria-label="In this section">
+  <div class="fura-card-grid chirp-theme-directive-cards chirp-theme-directive-cards--children" data-cols="2">
+    {% for card in section_children %}
+    <a href="{{ card.href }}" class="fura-card fura-card--link fura-resource-card chirp-theme-directive-card chirp-theme-directive-card--child chirp-theme-directive-card--{{ card.type ?? 'page' }}">
+      <header class="fura-card__header">
+        <div class="fura-card__header-content">
+          <span class="fura-card__title">{{ card.title }}</span>
+        </div>
+      </header>
+      {% if card.description %}
+      <div class="fura-card__body">
+        <span class="fura-card__description">{{ card.description }}</span>
+      </div>
+      {% end %}
+    </a>
+    {% end %}
+  </div>
+</section>
+{% end %}
 {% end %}
 
 {% block catalog_doc_nav %}

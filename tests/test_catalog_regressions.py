@@ -162,3 +162,65 @@ i18n:
             assert ">Concepts<" in en_frag.text
 
     asyncio.run(check())
+
+
+def test_section_index_renders_children_in_default_and_localized_locales(tmp_path: Path) -> None:
+    """Section index pages render their direct children in both English and non-English locales."""
+    import asyncio
+
+    from chirp.testing import TestClient
+    from furatena.catalog.docs_app import DocsApp
+
+    (tmp_path / "docs.yaml").write_text(
+        """site:
+  name: TestDocs
+  url: https://example.com
+mounts: mounts.yaml
+i18n:
+  default_language: en
+  strategy: subdir
+  languages:
+    - code: en
+      name: English
+    - code: zh-cn
+      name: 中文
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "mounts.yaml").write_text(
+        "mounts:\n  - id: docs\n    label: Docs\n    content_root: content\n    default: true\n",
+        encoding="utf-8",
+    )
+    content = tmp_path / "content"
+    for rel, body in {
+        "_index.md": "---\ntitle: Home\n---\nWelcome.\n",
+        "docs/concepts/_index.md": "---\ntitle: Concepts\nsection_root: true\n---\nOverview of concepts.\n",
+        "docs/concepts/pods.md": "---\ntitle: Pods\ndescription: Smallest deployable units.\n---\nPods.\n",
+        "docs/concepts/nodes.md": "---\ntitle: Nodes\ndescription: Worker machines.\n---\nNodes.\n",
+        "_locale/zh-cn/docs/concepts/_index.md": "---\ntitle: 概念\nsection_root: true\n---\n概念总览。\n",
+        "_locale/zh-cn/docs/concepts/pods.md": "---\ntitle: 容器组\ndescription: 最小部署单元。\n---\n容器组。\n",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
+    app = dapp.create_app()
+
+    async def check() -> None:
+        async with TestClient(app) as client:
+            en_resp = await client.get("/docs/concepts/")
+            assert en_resp.status == 200
+            assert "docs-section-children" in en_resp.text
+            assert "/docs/concepts/pods/" in en_resp.text
+            assert "/docs/concepts/nodes/" in en_resp.text
+            assert "2 items" in en_resp.text
+
+            zh_resp = await client.get("/zh-cn/docs/concepts/")
+            assert zh_resp.status == 200
+            assert "docs-section-children" in zh_resp.text
+            assert "/zh-cn/docs/concepts/pods/" in zh_resp.text
+            assert "容器组" in zh_resp.text
+            assert "1 item" in zh_resp.text
+
+    asyncio.run(check())

@@ -44,6 +44,7 @@ _CATALOG_CONTEXT = frozenset(
         "catalog_title",
         "catalog_subtitle",
         "child_page_count",
+        "section_children",
         "prev_page",
         "next_page",
         "backlinks",

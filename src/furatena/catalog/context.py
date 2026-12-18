@@ -102,6 +102,7 @@ def catalog_children(node: DocNode, catalog, include: str) -> list[NodeStub]:
         for child in catalog.nodes
         if child.mount == node.mount
         and child.edition == node.edition
+        and child.lang == node.lang
         and child.slug.rpartition("/")[0] == node.slug
     )
     return select_children(node.slug, stubs, include)
