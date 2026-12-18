@@ -769,6 +769,7 @@
         "src/furatena/catalog/fixtures/**",
         "src/furatena/catalog/inventories/**",
         "src/furatena/catalog/migrate/**",
+        "src/furatena/catalog/runtime_bounds.py",
         "src/furatena/catalog/schemas/**",
         "src/furatena/catalog/activ*.py",
         "src/furatena/catalog/adoption_*.py",
