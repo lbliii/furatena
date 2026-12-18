@@ -181,6 +181,8 @@ def test_draft_repeat_and_changed_branch(rollout, monkeypatch, pin, settings):
     refs = []
 
     def api(settings, path, method="GET", **data):
+        if method == "GET" and "/git/trees/" in path:
+            return {"tree": []}
         if method == "POST":
             writes.append(path)
             if path.endswith("/trees"):

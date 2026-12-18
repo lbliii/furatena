@@ -54,6 +54,7 @@ def migration_changes(
         root = Path(tmp)
         for name, data in files.items():
             if data is not None:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_bytes(data)
         if python is None:
             from furatena.catalog.migrate.config import migrate_config
@@ -62,7 +63,13 @@ def migration_changes(
         else:
             migrate_site(python, root)
         changes: dict[str, str | None] = {}
-        for name, before in files.items():
+        names = set(files)
+        # Migrations may also rewrite files the caller did not list, such as packs.
+        names.update(
+            path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()
+        )
+        for name in names:
+            before = files.get(name)
             path = root / name
             after = path.read_bytes() if path.is_file() else None
             if after != before:
