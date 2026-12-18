@@ -32,7 +32,7 @@ def build_federated_backlinks(
             target_node = by_url.get(target)
             if target_node is None:
                 continue
-            if target_node.edition != node.edition:
+            if target_node.edition != node.edition or target_node.lang != node.lang:
                 continue
             incoming.setdefault(target, []).append(
                 {"title": node.title, "href": node.url},

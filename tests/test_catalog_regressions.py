@@ -48,3 +48,37 @@ def test_prev_next_order_with_zero_weight_matches_default(tmp_path: Path) -> Non
     prev_about, next_about = catalog.prev_next(about)
     assert prev_about is not None and prev_about.url == "/docs/about/ecosystem/"
     assert next_about is not None and next_about.url == "/docs/architecture/"
+
+
+def test_backlinks_filtered_to_same_locale(tmp_path: Path) -> None:
+    """Backlinks for an English page exclude referring pages from other locales."""
+    from furatena.catalog.i18n import DocsI18nConfig, DocsLanguage
+
+    content = tmp_path / "content"
+    (content / "docs").mkdir(parents=True)
+    (content / "_locale" / "ja" / "docs").mkdir(parents=True)
+
+    (content / "docs" / "target.md").write_text(
+        "---\ntitle: Target\n---\nTarget doc.\n", encoding="utf-8"
+    )
+    (content / "docs" / "en-source.md").write_text(
+        "---\ntitle: English Source\n---\nSee [Target](/docs/target/).\n", encoding="utf-8"
+    )
+    (content / "_locale" / "ja" / "docs" / "ja-source.md").write_text(
+        "---\ntitle: Japanese Source\n---\nSee [Target](/docs/target/).\n", encoding="utf-8"
+    )
+
+    i18n = DocsI18nConfig(
+        default_language="en",
+        languages=(
+            DocsLanguage(code="en", name="English"),
+            DocsLanguage(code="ja", name="日本語"),
+        ),
+    )
+    catalog = DocCatalog(content, i18n_config=i18n)
+    target = catalog.get("/docs/target/")
+    assert target is not None
+    backlinks = catalog.backlinks_for(target)
+    hrefs = [b["href"] for b in backlinks]
+    assert "/docs/en-source/" in hrefs
+    assert "/ja/docs/ja-source/" not in hrefs
