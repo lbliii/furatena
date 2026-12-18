@@ -6,7 +6,7 @@
 {% let _nav_lang = active_language ?? (i18n_active_lang ?? 'en') %}
 <aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-nav-src="/_nav/{{ _nav_lang }}/sidebar.html">
   <nav class="chirp-theme-docs-nav fura-sidebar fura-sidebar--fallback" aria-label="Documentation navigation">
-    <ul class="chirp-theme-docs-nav__list">
+    <ul class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
       {% for item in catalog_rail_items ?? () %}
       {% if item.href != '/search' %}
       <li><a class="chirp-theme-docs-nav__link{{ ' is-active' if item.active else '' }}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% end %}>{{ item.title }}</a></li>

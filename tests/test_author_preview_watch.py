@@ -201,6 +201,7 @@ def test_apply_source_changes_rescans_only_changed_file(tmp_path: Path, monkeypa
 
 def test_poll_tracked_detects_new_file_on_next_sweep_via_dir_mtime(tmp_path: Path) -> None:
     import os
+
     from furatena.catalog.watch import SourceWatcher
 
     docs_dir = tmp_path / "docs"

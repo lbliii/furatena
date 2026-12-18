@@ -626,22 +626,16 @@ class DocCatalog:
         self._apply_identity_defaults(meta)
         slug = page["slug"]
         if source is not None:
-            provenance_meta = self._source_provider.provenance(
-                source, mount=self.mount
-            ).to_meta()
+            provenance_meta = self._source_provider.provenance(source, mount=self.mount).to_meta()
             for key, value in provenance_meta.items():
                 if key == "provenance":
                     existing = (
-                        meta.get("provenance")
-                        if isinstance(meta.get("provenance"), dict)
-                        else {}
+                        meta.get("provenance") if isinstance(meta.get("provenance"), dict) else {}
                     )
                     meta["provenance"] = {**value, **existing}
                 elif value not in (None, ""):
                     meta.setdefault(key, value)
-            meta.setdefault(
-                "source_fingerprint", self._source_provider.fingerprint(source).value
-            )
+            meta.setdefault("source_fingerprint", self._source_provider.fingerprint(source).value)
         return NodeStub(
             slug=slug,
             url=page["url"],

@@ -252,6 +252,11 @@ def test_static_export_mirrors_historical_edition_layout(tmp_path: Path) -> None
         "Sitemap: https://docs.example.org/project/v1.0.0/sitemap.xml\n"
     )
     latest = (based_output / "guide" / "index.html").read_text(encoding="utf-8")
+    # The version selector lives in the sidebar, which static pages load from
+    # the shared per-locale fragment.
+    latest_nav = based_output / "_nav" / "en" / "sidebar.html"
+    if latest_nav.is_file():
+        latest = latest + latest_nav.read_text(encoding="utf-8")
     based_historical = (based_output / "v1.0.0" / "guide" / "index.html").read_text(
         encoding="utf-8"
     )
@@ -279,8 +284,12 @@ def test_switcher_resolves_same_slug_fallbacks_and_htmx_targets(tmp_path: Path) 
         assert 'value="/v1.0.0/topic/?version_fallback=ancestor' in ancestor.text
         assert "version_from=topic%2Fnew" in ancestor.text
         assert 'data-resolution="ancestor"' in ancestor.text
-        assert "target.click()" in direct.text
-        assert "window.location.href = href" not in direct.text
+        shell_runtime = (
+            REPO / "src/furatena/catalog/browser_assets/js/fura-shell-runtime.js"
+        ).read_text(encoding="utf-8")
+        assert "fura-shell-runtime.js" in direct.text
+        assert "target.click()" in shell_runtime
+        assert "window.location.href = href" not in shell_runtime
 
     asyncio.run(exercise())
 

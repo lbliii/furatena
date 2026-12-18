@@ -1,10 +1,11 @@
 # Generated pre-refactor route contract. Update intentionally with route changes.
-# handler-origins-sha256: cfefa20b8e052627b3de11de401790b5e7df7847b203116a2427e3f46efecb9b
+# handler-origins-sha256: 7b90ae0a43adcdae93ed10cc15f43b91c9a196a67a133b23d9e0fdfae9c7d081
 GET|/|-|furatena|home|html-document|dynamic:view-kind|-
 GET|/_fura/content/operations/{operation_id}|-|application|content_refresh_operation|html-document|-|-
 POST|/_fura/content/refresh|-|application|content_refresh|html-document|-|-
 POST|/_fura/content/rollback|-|application|content_rollback|html-document|-|-
 GET|/_fura/content/status|-|application|content_status|html-document|-|-
+GET|/_nav/{lang}/sidebar.html|-|application|static_nav_sidebar_fragment|html-document|-|-
 GET|/agents.md|-|furatena|default_agents|markdown|dynamic:view-kind|-
 GET|/agents/|-|furatena|default_agents|html-document|dynamic:view-kind|-
 GET|/agents/{slug:path}|-|furatena|default_agents|html-document|dynamic:view-kind|-

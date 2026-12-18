@@ -167,7 +167,7 @@ def test_pdf_proof_fixture_and_workflow_cover_both_rendering_heads() -> None:
     )
     workflow = (root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     print_runtime = (
-        root / "src/furatena/catalog/_templates/partials/print_publication.html"
+        root / "src/furatena/catalog/browser_assets/js/fura-print-runtime.js"
     ).read_text(encoding="utf-8")
     baseline = json.loads((root / "config/pdf-proof-baseline.json").read_text(encoding="utf-8"))
 

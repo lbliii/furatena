@@ -16,11 +16,11 @@ from furatena.catalog.check import (
     check_front_matter,
     check_unresolved_references,
 )
-from furatena.catalog.lifecycle import check_lifecycle_sources
 from furatena.catalog.content_profiles import starters
+from furatena.catalog.lifecycle import check_lifecycle_sources
 from furatena.catalog.link_lint import check_body_link_boost, should_validate_catalog_link
-from furatena.catalog.rewrites import normalize_internal_url
 from furatena.catalog.rendering_heads import check_rendering_head_contracts
+from furatena.catalog.rewrites import normalize_internal_url
 
 NodeKey = tuple[str, str]  # (mount, slug)
 

@@ -218,7 +218,9 @@ def test_snapshot_nonblocking_returns_stale_immediately_and_refreshes_in_backgro
         return ([f"gen-{catalog.generation}-err"], [])
 
     monkeypatch.setattr("furatena.catalog.validation.check_catalog_content", slow_content)
-    monkeypatch.setattr("furatena.catalog.validation.check_catalog_configuration", lambda *_a, **_k: ([], []))
+    monkeypatch.setattr(
+        "furatena.catalog.validation.check_catalog_configuration", lambda *_a, **_k: ([], [])
+    )
     notified: list[int] = []
     service.add_listener(lambda snap: notified.append(snap.catalog_generation))
 

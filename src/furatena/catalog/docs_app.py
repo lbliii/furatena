@@ -2272,7 +2272,9 @@ class DocsApp:
                 if node is None and i18n.fallback_to_default:
                     node = self.catalog.get_path("/")
                 if node is None:
-                    raise NotFound(f"Home page not found for locale: {lang}")
+                    raise NotFound(
+                        f"Home page not found for locale: {lang}. Check that the locale has a translated home page."
+                    )
                 return self._markdown_node_response(node)
 
             @app.route(f"{prefix}/", referenced=True)
@@ -2288,7 +2290,9 @@ class DocsApp:
                     if node is None and i18n.fallback_to_default:
                         node = self.catalog.get_path("/")
                     if node is None:
-                        raise NotFound(f"Home page not found for locale: {lang}")
+                        raise NotFound(
+                            f"Home page not found for locale: {lang}. Check that the locale has a translated home page."
+                        )
                     return self._render_node(node, request)
                 return self._render_negotiated_node(match.node, request, locale_match=match)
 

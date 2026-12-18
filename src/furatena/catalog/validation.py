@@ -194,9 +194,8 @@ class ValidationSnapshotService:
         force: bool,
     ) -> ValidationSnapshot:
         if force or generation not in self._content_results:
-            if (
-                check_catalog_content is _DEFAULT_CHECK_CATALOG_CONTENT
-                and hasattr(self.catalog, "nodes")
+            if check_catalog_content is _DEFAULT_CHECK_CATALOG_CONTENT and hasattr(
+                self.catalog, "nodes"
             ):
                 errors, warnings = self._incremental.validate(
                     self.catalog,

@@ -217,8 +217,14 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
         )
 
         for page in (home, marketing):
-            assert page.text.count("window.addEventListener('beforeprint'") == 1
-            assert "function preparePrintPublication()" in page.text
+            # The print runtime is an external file; the page loads it exactly once.
+            print_srcs = re.findall(
+                r'<script src="(/docs-theme/local/js/fura-print-runtime[.]js[^"]*)"', page.text
+            )
+            assert len(print_srcs) == 1
+            print_runtime = (await client.get(print_srcs[0])).text
+            assert print_runtime.count("window.addEventListener('beforeprint'") == 1
+            assert "function preparePrintPublication()" in print_runtime
             styles = re.findall(r'<link\b(?=[^>]*rel="stylesheet")[^>]*href="(/[^"]+)"', page.text)
             assert any(
                 href.partition("?")[0] == "/docs-theme/local/styles.css" for href in styles
@@ -596,6 +602,12 @@ def test_docs_reader_uses_the_site_identity_without_a_logo(tmp_path: Path, tagli
     for route in ("doc", "api"):
         html = (output / route / "index.html").read_text()
         check_reader(html)
+        # Static pages load the shared sidebar fragment client-side, so the
+        # sidebar identity lives in the externalized fragment.
+        nav_src = re.search(r'data-fura-nav-src="([^"]+)"', html)
+        if nav_src:
+            fragment_path = output / nav_src.group(1).removeprefix("/notes/").lstrip("/")
+            html = html + fragment_path.read_text()
         assert "Field guide" not in html
         identity = (
             html.split('class="docs-field-guide"', 1)[1]
@@ -758,7 +770,9 @@ def test_mixed_site_can_use_core_features_without_docs_or_a_skin(
     def check(home: str, post: str, guide: str, prefix: str) -> None:
         assert "data-reader-guide" not in home + post
         assert "docs-enhance.js" not in home + post
-        assert 'id="search-modal"' in post and "function setupSearchModal()" in post
+        assert 'id="search-modal"' in post
+        # The search runtime moved from an inline script to a cacheable external file.
+        assert "fura-search-runtime.js" in post
         assert "data-reader-guide" in guide and 'id="reader-formats"' in guide
         assert f'href="{prefix}/docs-assets/components/reader-tools.css' in guide
         assert guide.count(f'src="{prefix}/docs-theme/local/js/docs-enhance.js?v=') == 1

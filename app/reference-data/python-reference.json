@@ -10128,6 +10128,7 @@
           "annotations": {
             "catalog": "CatalogExport | CatalogReadable",
             "include_private": "bool",
+            "lang": "str | None",
             "return": "CatalogGraphRecord",
             "schema_version": "int",
             "subject": "AccessSubject | None"
@@ -10135,7 +10136,7 @@
           "description": "JSON-serializable view of the documentation graph.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.catalog_graph",
-          "signature": "def catalog_graph(catalog: CatalogExport | CatalogReadable, *, schema_version: int = 3, include_private: bool = False, subject: AccessSubject | None = None) -> CatalogGraphRecord",
+          "signature": "def catalog_graph(catalog: CatalogExport | CatalogReadable, *, schema_version: int = 3, include_private: bool = False, subject: AccessSubject | None = None, lang: str | None = None) -> CatalogGraphRecord",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportcatalog_graph"
         },
         {
@@ -10193,6 +10194,7 @@
           "annotations": {
             "catalog": "CatalogReadable",
             "include_private": "bool",
+            "lang": "str | None",
             "mount": "str | None",
             "return": "str",
             "site_description": "str",
@@ -10202,7 +10204,7 @@
           "description": "Compact llmstxt.org page index with grouped API operation hints.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.llms_txt",
-          "signature": "def llms_txt(catalog: CatalogReadable, *, site_name: str = 'Furatena', site_description: str = '', include_private: bool = False, subject: AccessSubject | None = None, mount: str | None = None) -> str",
+          "signature": "def llms_txt(catalog: CatalogReadable, *, site_name: str = 'Furatena', site_description: str = '', include_private: bool = False, subject: AccessSubject | None = None, mount: str | None = None, lang: str | None = None) -> str",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportllms_txt"
         },
         {
@@ -10238,6 +10240,7 @@
             "include_eol": "bool",
             "include_preview": "bool",
             "include_private": "bool",
+            "lang": "str | None",
             "return": "SearchIndexRecord",
             "status": "str | None",
             "subject": "AccessSubject | None"
@@ -10245,7 +10248,7 @@
           "description": "Machine-readable search index for tools and agents.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.search_json",
-          "signature": "def search_json(catalog: CatalogReadable, *, base_url: str = '', include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> SearchIndexRecord",
+          "signature": "def search_json(catalog: CatalogReadable, *, base_url: str = '', include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False, lang: str | None = None) -> SearchIndexRecord",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportsearch_json"
         },
         {
@@ -12579,6 +12582,37 @@
       "url": "/api/furatena/catalog/incremental/"
     },
     {
+      "description": "Incremental per-node catalog content validation with full-sweep fallback.",
+      "name": "furatena.catalog.incremental_check",
+      "source_path": "src/furatena/catalog/incremental_check.py",
+      "symbols": [
+        {
+          "description": "Cache per-node content checks and recheck only affected pages on edits.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.incremental_check.IncrementalContentValidator",
+          "url": "/api/furatena/catalog/incremental_check/#furatenacatalogincremental_checkincrementalcontentvalidator"
+        },
+        {
+          "annotations": {
+            "catalog": "Any",
+            "docs": "Any",
+            "force": "bool",
+            "inventory_store": "Any",
+            "return": "tuple[list[str], list[str]]",
+            "strict_edition_links": "bool",
+            "strict_views": "bool",
+            "views": "Any"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.incremental_check.IncrementalContentValidator.validate",
+          "signature": "def validate(self, catalog: Any, *, docs: Any = None, views: Any = None, strict_views: bool = False, strict_edition_links: bool = False, inventory_store: Any = None, force: bool = False) -> tuple[list[str], list[str]]",
+          "url": "/api/furatena/catalog/incremental_check/#furatenacatalogincremental_checkincrementalcontentvalidatorvalidate"
+        }
+      ],
+      "url": "/api/furatena/catalog/incremental_check/"
+    },
+    {
       "description": "Reference inventories and catalog-backed symbol objects.",
       "name": "furatena.catalog.inventories",
       "source_path": "src/furatena/catalog/inventories/__init__.py",
@@ -13330,12 +13364,13 @@
         },
         {
           "annotations": {
+            "changed_paths": "set[Path] | None",
             "return": "DocCatalog | None"
           },
           "description": "Prepare a new shard while readers continue using the published generation.",
           "kind": "method",
           "qualified_name": "furatena.catalog.loader.DocCatalog.with_refreshed_sources",
-          "signature": "def with_refreshed_sources(self) -> DocCatalog | None",
+          "signature": "def with_refreshed_sources(self, changed_paths: set[Path] | None = None) -> DocCatalog | None",
           "url": "/api/furatena/catalog/loader/#furatenacatalogloaderdoccatalogwith_refreshed_sources"
         },
         {
@@ -14044,6 +14079,234 @@
       "source_path": "src/furatena/catalog/migrate/__init__.py",
       "symbols": [],
       "url": "/api/furatena/catalog/migrate/"
+    },
+    {
+      "description": "Hugo documentation site importer and reusable migration dry-run report.",
+      "name": "furatena.catalog.migrate.hugo",
+      "source_path": "src/furatena/catalog/migrate/hugo.py",
+      "symbols": [
+        {
+          "annotations": {
+            "code": "str",
+            "content_dir": "str",
+            "hreflang": "str",
+            "name": "str",
+            "rtl": "bool",
+            "weight": "int"
+          },
+          "description": "One language configured in a Hugo site.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.hugo.HugoLanguage",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugohugolanguage"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.migrate.hugo.HugoLanguage.direction",
+          "signature": "def direction(self) -> str",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugohugolanguagedirection"
+        },
+        {
+          "annotations": {
+            "base_url": "str",
+            "config_file": "str",
+            "content_dir": "str",
+            "default_language": "str",
+            "i18n_strings": "dict[str, dict[str, str]]",
+            "languages": "tuple[HugoLanguage, ...]",
+            "layout_style": "str",
+            "params": "dict[str, Any]",
+            "source_root": "Path",
+            "themes": "tuple[str, ...]",
+            "title": "str"
+          },
+          "description": "Normalized metadata parsed from a Hugo repository.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.hugo.HugoSiteConfig",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugohugositeconfig"
+        },
+        {
+          "annotations": {
+            "converted": "collections.Counter[str]",
+            "unsupported": "collections.Counter[str]",
+            "unsupported_samples": "dict[str, list[str]]"
+          },
+          "description": "Tracks native conversions vs. unsupported shortcodes.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.hugo.ShortcodeStats",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugoshortcodestats"
+        },
+        {
+          "annotations": {
+            "name": "str",
+            "return": "None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.migrate.hugo.ShortcodeStats.record_converted",
+          "signature": "def record_converted(self, name: str) -> None",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugoshortcodestatsrecord_converted"
+        },
+        {
+          "annotations": {
+            "location": "str",
+            "name": "str",
+            "return": "None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.migrate.hugo.ShortcodeStats.record_unsupported",
+          "signature": "def record_unsupported(self, name: str, location: str) -> None",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugoshortcodestatsrecord_unsupported"
+        },
+        {
+          "annotations": {
+            "code": "str",
+            "coverage_pct": "float",
+            "direction": "str",
+            "imported_pages": "int",
+            "missing_translations": "int",
+            "name": "str",
+            "parse_errors": "int",
+            "skipped_drafts": "int",
+            "skipped_headless": "int",
+            "source_files": "int"
+          },
+          "description": "Per-locale counts from importing a Hugo content tree.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.hugo.LocaleImportMetrics",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugolocaleimportmetrics"
+        },
+        {
+          "annotations": {
+            "aliases": "tuple[tuple[str, str], ...]",
+            "converted_shortcodes": "dict[str, int]",
+            "default_canonical_slugs": "tuple[str, ...]",
+            "import_seconds": "float",
+            "locale_metrics": "tuple[LocaleImportMetrics, ...]",
+            "output_dir": "Path",
+            "section_filter": "str | None",
+            "selected_locales": "tuple[str, ...]",
+            "site": "HugoSiteConfig",
+            "unsupported_samples": "dict[str, tuple[str, ...]]",
+            "unsupported_shortcodes": "dict[str, int]",
+            "warnings": "tuple[str, ...]"
+          },
+          "description": "Summary of importing a Hugo site into a Furatena project.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.migrate.hugo.HugoImportResult",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugohugoimportresult"
+        },
+        {
+          "annotations": {
+            "return": "HugoSiteConfig",
+            "source_root": "Path"
+          },
+          "description": "Discover and parse Hugo site configuration (single-file or config/_default).",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.parse_hugo_site_config",
+          "signature": "def parse_hugo_site_config(source_root: Path) -> HugoSiteConfig",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugoparse_hugo_site_config"
+        },
+        {
+          "annotations": {
+            "return": "tuple[dict[str, Any], str, str | None]",
+            "text": "str"
+          },
+          "description": "Parse YAML (---) or TOML (+++) front matter from a Hugo Markdown file.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.parse_hugo_frontmatter",
+          "signature": "def parse_hugo_frontmatter(text: str) -> tuple[dict[str, Any], str, str | None]",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugoparse_hugo_frontmatter"
+        },
+        {
+          "annotations": {
+            "body": "str",
+            "lang": "str",
+            "page_meta": "dict[str, Any]",
+            "rel_dir": "Path",
+            "return": "str",
+            "site": "HugoSiteConfig",
+            "source_path": "Path",
+            "stats": "ShortcodeStats"
+          },
+          "description": "Convert Hugo shortcodes to native Patitas/Markdown or graceful fallbacks.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.transform_hugo_shortcodes",
+          "signature": "def transform_hugo_shortcodes(body: str, *, site: HugoSiteConfig, lang: str, source_path: Path, rel_dir: Path, page_meta: dict[str, Any], stats: ShortcodeStats) -> str",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugotransform_hugo_shortcodes"
+        },
+        {
+          "annotations": {
+            "dry_run": "bool",
+            "fallback_to_default": "bool",
+            "include_drafts": "bool",
+            "locales": "tuple[str, ...] | None",
+            "output_dir": "Path",
+            "return": "HugoImportResult",
+            "section": "str | None",
+            "source_root": "Path"
+          },
+          "description": "Import a Hugo site (including multi-locale trees) into a Furatena project.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.import_hugo_site",
+          "signature": "def import_hugo_site(source_root: Path, output_dir: Path, *, locales: tuple[str, ...] | None = None, section: str | None = None, fallback_to_default: bool = True, include_drafts: bool = False, dry_run: bool = False) -> HugoImportResult",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugoimport_hugo_site"
+        },
+        {
+          "annotations": {
+            "build_output_dir": "Path",
+            "include_index_txt": "bool",
+            "project_dir": "Path",
+            "return": "dict[str, Any]"
+          },
+          "description": "Run Furatena static export against an imported Hugo project and measure timing/size.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.run_hugo_build",
+          "signature": "def run_hugo_build(project_dir: Path, build_output_dir: Path, *, include_index_txt: bool = False) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugorun_hugo_build"
+        },
+        {
+          "annotations": {
+            "build_metrics": "dict[str, Any] | None",
+            "build_output_dir": "Path | None",
+            "import_result": "HugoImportResult",
+            "return": "dict[str, Any]"
+          },
+          "description": "Assemble the reusable JSON migration dry-run report for any Hugo site.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.build_hugo_dry_run_report",
+          "signature": "def build_hugo_dry_run_report(import_result: HugoImportResult, *, build_metrics: dict[str, Any] | None = None, build_output_dir: Path | None = None) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugobuild_hugo_dry_run_report"
+        },
+        {
+          "annotations": {
+            "report": "dict[str, Any]",
+            "return": "str"
+          },
+          "description": "Render a reusable Markdown migration dry-run report.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.render_hugo_dry_run_markdown",
+          "signature": "def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugorender_hugo_dry_run_markdown"
+        },
+        {
+          "annotations": {
+            "report": "dict[str, Any]",
+            "report_dir": "Path",
+            "return": "tuple[Path, Path]"
+          },
+          "description": "Write dry-run-report.md and dry-run-report.json into report_dir.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo.write_hugo_dry_run_report",
+          "signature": "def write_hugo_dry_run_report(report: dict[str, Any], report_dir: Path) -> tuple[Path, Path]",
+          "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugowrite_hugo_dry_run_report"
+        }
+      ],
+      "url": "/api/furatena/catalog/migrate/hugo/"
     },
     {
       "description": "MDX → canonical markdown migration (Wave F).",
@@ -30569,6 +30832,20 @@
         },
         {
           "annotations": {
+            "content_root": "Path",
+            "include_private": "bool",
+            "path": "Path",
+            "return": "PageSource | None",
+            "url_prefix": "str"
+          },
+          "description": "Parse a single source file under content_root without walking the tree.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.sources.scanner.FilesystemScanner.scan_file",
+          "signature": "def scan_file(self, content_root: Path, path: Path, *, url_prefix: str = '', include_private: bool = False) -> PageSource | None",
+          "url": "/api/furatena/catalog/sources/scanner/#furatenacatalogsourcesscannerfilesystemscannerscan_file"
+        },
+        {
+          "annotations": {
             "federated_slug_urls": "dict[str, str] | None",
             "pages": "list[PageSource]",
             "return": "list[PageSource]",
@@ -32029,6 +32306,78 @@
           "kind": "class",
           "qualified_name": "furatena.catalog.validation.ValidationSnapshotService",
           "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotservice"
+        },
+        {
+          "annotations": {
+            "return": "int"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.validation.ValidationSnapshotService.revision",
+          "signature": "def revision(self) -> int",
+          "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotservicerevision"
+        },
+        {
+          "annotations": {
+            "return": "int | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.validation.ValidationSnapshotService.latest_catalog_generation",
+          "signature": "def latest_catalog_generation(self) -> int | None",
+          "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotservicelatest_catalog_generation"
+        },
+        {
+          "annotations": {
+            "return": "str | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.validation.ValidationSnapshotService.last_error",
+          "signature": "def last_error(self) -> str | None",
+          "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotservicelast_error"
+        },
+        {
+          "annotations": {
+            "callback": "Callable[[ValidationSnapshot], None]",
+            "return": "None"
+          },
+          "description": "Register a callback invoked whenever a fresh snapshot is published.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.validation.ValidationSnapshotService.add_listener",
+          "signature": "def add_listener(self, callback: Callable[[ValidationSnapshot], None]) -> None",
+          "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotserviceadd_listener"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "Coalesce and schedule a single-flight background validation pass.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.validation.ValidationSnapshotService.schedule_refresh",
+          "signature": "def schedule_refresh(self) -> None",
+          "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotserviceschedule_refresh"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "Stop the background validation worker if running.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.validation.ValidationSnapshotService.stop",
+          "signature": "def stop(self) -> None",
+          "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotservicestop"
+        },
+        {
+          "annotations": {
+            "return": "tuple[ValidationSnapshot | None, bool]",
+            "trigger_refresh": "bool"
+          },
+          "description": "Return (latest_snapshot, is_stale) immediately without blocking on checks.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.validation.ValidationSnapshotService.snapshot_nonblocking",
+          "signature": "def snapshot_nonblocking(self, *, trigger_refresh: bool = True) -> tuple[ValidationSnapshot | None, bool]",
+          "url": "/api/furatena/catalog/validation/#furatenacatalogvalidationvalidationsnapshotservicesnapshot_nonblocking"
         },
         {
           "annotations": {
