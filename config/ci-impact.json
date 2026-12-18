@@ -533,6 +533,8 @@
         "scripts/reader_journey.py",
         "scripts/reader_live.py",
         "scripts/reader_rollout.py",
+        "scripts/rollout_candidate.py",
+        "scripts/portable_stack_candidate.py",
         "tests/test_reader_rollout.py",
         "config/reader-baselines*.json",
         "scripts/reader_baselines.py",
