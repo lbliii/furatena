@@ -554,3 +554,27 @@ mounts: mounts.yaml
     assert "/docs/adopt/quickstart/" in body
     assert "/docs/author/" not in body
     assert "/docs/operate/" not in body
+
+
+def test_hugo_synthetic_home_puts_summary_in_description_not_left_aligned_body(
+    tmp_path: Path,
+) -> None:
+    """Synthetic Hugo root _index.md uses frontmatter description so the search home stays centered (QA-23)."""
+    from furatena.catalog.migrate.hugo import import_hugo_site
+
+    src = tmp_path / "hugo-site"
+    (src / "hugo.toml").parent.mkdir(parents=True, exist_ok=True)
+    (src / "hugo.toml").write_text('title = "Kubernetes"\ndefaultContentLanguage = "en"\n', encoding="utf-8")
+    (src / "content" / "en" / "docs" / "concepts").mkdir(parents=True, exist_ok=True)
+    (src / "content" / "en" / "docs" / "concepts" / "_index.md").write_text(
+        "---\ntitle: Concepts\n---\nConcepts overview.\n", encoding="utf-8"
+    )
+
+    out = tmp_path / "fura-site"
+    import_hugo_site(src, out, section="docs")
+
+    root_md = (out / "content" / "_index.md").read_text(encoding="utf-8")
+    assert "description: Documentation for Kubernetes." in root_md
+    # Body after closing frontmatter fence must be empty so .landing-copy does not render left-aligned.
+    _, _, body = root_md.split("---", 2)
+    assert body.strip() == ""

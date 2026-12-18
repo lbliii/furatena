@@ -1153,8 +1153,9 @@ def import_hugo_site(
             root_index = out_root / "content" / "_index.md"
             if not root_index.is_file():
                 root_index.write_text(
-                    f"---\ntitle: {site.title}\nlang: {lang.code}\nsection_root: true\n---\n\n"
-                    f"Documentation for {site.title}.\n",
+                    f"---\ntitle: {site.title}\n"
+                    f"description: Documentation for {site.title}.\n"
+                    f"lang: {lang.code}\nsection_root: true\n---\n",
                     encoding="utf-8",
                 )
                 locale_slugs.add("")
