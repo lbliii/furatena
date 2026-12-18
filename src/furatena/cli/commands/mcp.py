@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -264,4 +265,4 @@ def configure(sub: Any) -> None:
     mcp.set_defaults(handler=_run_mcp)
 
 
-COMMAND = CommandModule("mcp", configure)
+COMMAND = CommandModule("mcp", configure, CommandCategory.AGENTS)

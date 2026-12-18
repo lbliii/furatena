@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -43,6 +44,16 @@ def _run_pdf(args: argparse.Namespace) -> None:
         serve=ServeConfig(serve_mode, frozen_dir, True, False),
     )
     try:
+        from furatena.catalog.config import load_docs_config
+        from furatena.catalog.exceptions import CatalogConfigError
+
+        docs_cfg = load_docs_config(_docs_yaml(args))
+        if not docs_cfg.extras.pdf:
+            raise CatalogConfigError(
+                "PDF export is disabled. Set extras.pdf: true in docs.yaml to enable it.",
+                path=_docs_yaml(args),
+                operation="export PDFs",
+            )
         result = export_pdfs(
             docs.catalog,
             config=docs.config,
@@ -151,4 +162,4 @@ def configure(sub: Any) -> None:
     pdf.set_defaults(handler=_run_pdf)
 
 
-COMMAND = CommandModule("pdf", configure)
+COMMAND = CommandModule("pdf", configure, CommandCategory.BUILD)

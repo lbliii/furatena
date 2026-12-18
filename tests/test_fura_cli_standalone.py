@@ -1122,7 +1122,7 @@ def test_pdf_export_supports_page_collection_and_site(tmp_path: Path, capsys) ->
 
     app_root = tmp_path / "docs-site"
 
-    main(["init", str(app_root), "--name", "Acme Docs"])
+    main(["init", str(app_root), "--name", "Acme Docs", "--with-pdf"])
     page = app_root / "content" / "docs" / "pdf-source.md"
     page.write_text(
         "---\n"

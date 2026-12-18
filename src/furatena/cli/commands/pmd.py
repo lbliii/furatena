@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.cli.commands._shared import (
+    CommandCategory,
     CommandModule,
     _app_root,
     _autodoc_config,
@@ -93,4 +94,4 @@ def configure(sub: Any) -> None:
     parser.set_defaults(handler=_run_pmd)
 
 
-COMMAND = CommandModule("pmd", configure)
+COMMAND = CommandModule("pmd", configure, CommandCategory.BUILD)

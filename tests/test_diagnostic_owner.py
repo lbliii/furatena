@@ -63,3 +63,39 @@ def test_no_duplicate_chirp_issue_mapping_remains() -> None:
     assert "Fix the Chirp" not in banner
     assert "Fix the Chirp" not in check
     assert "ServeStartupDiagnostic" not in banner
+
+
+def test_next_action_for_info_warning_and_error() -> None:
+    from chirp.contracts import ContractIssue, Severity
+
+    info_issue = ContractIssue(
+        Severity.INFO, "middleware_chain", "Resolved middleware chain", owner=Owner.APP
+    )
+    info_diag = from_chirp_issue(info_issue)
+    assert info_diag.next_action is None
+    assert "next_action" not in info_diag.to_dict()
+
+    warn_app = from_chirp_issue(
+        ContractIssue(Severity.WARNING, "dead", "Unused template", owner=Owner.APP)
+    )
+    assert warn_app.next_action == "Fix the dead contract and rerun fura check."
+
+    err_app = from_chirp_issue(
+        ContractIssue(Severity.ERROR, "route_link", "Broken link", owner=Owner.APP)
+    )
+    assert err_app.next_action == "Fix the route link contract and rerun fura check."
+
+    warn_fw = from_chirp_issue(
+        ContractIssue(Severity.WARNING, "dead", "Unused template", owner=Owner.FRAMEWORK)
+    )
+    assert warn_fw.next_action == "This comes from Furatena's own files, not your site."
+
+
+def test_minimal_starter_check_has_no_fix_instruction_for_info(tmp_path) -> None:
+    site = _init(tmp_path, "minimal")
+    payload = _check(site)
+    assert payload["data"]["error_count"] == 0
+    assert payload["data"]["warning_count"] == 0
+    for diag in payload["diagnostics"]:
+        if diag["severity"] == "info":
+            assert not str(diag.get("next_action") or "").startswith("Fix ")

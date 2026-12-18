@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from furatena.catalog.exceptions import CatalogError
+from furatena.cli._help import GroupedHelpFormatter
 from furatena.cli.commands import COMMANDS
 from furatena.cli.commands._shared import _finish_result, _json_output
 from furatena.cli.contracts import CommandResult, command_result_from_catalog_error
@@ -14,28 +15,20 @@ __all__ = ["main", "run_command"]
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="fura", description="Fura — CLI for Furatena (hypermedia docs catalog)"
+        prog="fura",
+        description="Fura — CLI for Furatena (hypermedia docs catalog)",
+        formatter_class=GroupedHelpFormatter,
     )
     parser.add_argument(
-        "--version",
-        action="version",
-        version=f"Furatena {__import__('furatena').__version__}",
+        "--version", action="version", version=f"Furatena {__import__('furatena').__version__}"
     )
-    parser.add_argument(
-        "--app-root",
-        default=None,
-        help="Furatena app root containing docs.yaml (default: cwd, ./app, or packaged dogfood app)",
-    )
-    parser.add_argument(
-        "--config", default=None, help="Path to docs.yaml (default: APP_ROOT/docs.yaml)"
-    )
-    parser.add_argument(
-        "--autodoc-config",
-        default=None,
-        help="Path to autodoc.yaml (default: REPO/config/autodoc.yaml when present)",
-    )
+    parser.add_argument("--app-root", default=None, help="Furatena app root containing docs.yaml")
+    parser.add_argument("--config", default=None, help="Path to docs.yaml")
+    parser.add_argument("--autodoc-config", default=None, help="Path to autodoc.yaml")
     parser.set_defaults(cli_parser=parser)
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(
+        dest="command", required=True, metavar="<command>", title="Commands"
+    )
     for command in COMMANDS:
         command.configure(subparsers)
     return parser
@@ -51,7 +44,6 @@ def _invoke(argv: list[str] | None = None) -> tuple[argparse.Namespace, CommandR
 
 def run_command(argv: list[str]) -> CommandResult | None:
     """Run command logic in-process without terminal or JSON presentation."""
-
     return _invoke(argv)[1]
 
 

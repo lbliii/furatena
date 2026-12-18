@@ -7,7 +7,12 @@ import os
 from pathlib import Path
 from typing import Any
 
-from furatena.cli.commands._shared import CommandModule, _reader_audit_options, _reader_audit_sink
+from furatena.cli.commands._shared import (
+    CommandCategory,
+    CommandModule,
+    _reader_audit_options,
+    _reader_audit_sink,
+)
 
 
 def _run_reader(args: argparse.Namespace) -> None:
@@ -124,4 +129,4 @@ def configure(sub: Any) -> None:
     reader.set_defaults(handler=_run_reader)
 
 
-COMMAND = CommandModule("reader", configure)
+COMMAND = CommandModule("reader", configure, CommandCategory.OPERATE)

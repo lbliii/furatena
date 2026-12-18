@@ -37,11 +37,6 @@
       "reason": "The dynamic default-mount dispatcher is implementation metadata; individual documentation URLs are the public contracts."
     },
     {
-      "finding": "public_feature:route:GET /og/{name}",
-      "disposition": "internal",
-      "reason": "Generated social preview assets are linked through page metadata and are not a directly operated feature."
-    },
-    {
       "finding": "public_feature:route:GET /releases/{slug:path}",
       "disposition": "deferred",
       "reason": "Release detail documentation belongs to the release-policy work tracked by issues 175 and 176."
