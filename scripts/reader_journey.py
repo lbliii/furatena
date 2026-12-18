@@ -75,7 +75,13 @@ def _vanilla(page: Page) -> None:
     expect(page.locator("[data-plume-timeline]")).to_have_count(0)
     home = page.locator('.fura-landing[data-home-layout="search"]')
     expect(home.get_by_role("searchbox")).to_be_visible()
-    expect(page.locator(".docs-site [data-fura-theme-switch] svg:visible")).to_have_count(1)
+    # Sites on packaged defaults get the derived header, whose appearance menu
+    # replaces the docs-site dark-mode switch. Either theme control must be visible.
+    theme_controls = page.locator(
+        ".docs-site [data-fura-theme-switch] svg:visible, "
+        "[data-fura-primary-nav] .theme-dropdown__button:visible"
+    )
+    expect(theme_controls).to_have_count(1)
     example = home.locator(".landing-copy pre").first
     expect(example).to_contain_text("pip install bengal-zoomies")
     check_viewport(page)

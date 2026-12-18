@@ -585,7 +585,7 @@ class DocCatalog:
                     meta["order"]
                     if meta.get("order") is not None
                     else meta["weight"]
-                    if meta.get("weight") is not None
+                    if meta.get("weight")
                     else 100
                 ),
                 page_type=str(meta.get("type") or meta.get("layout") or "page"),
