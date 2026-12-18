@@ -12,6 +12,7 @@ import time
 import tomllib
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 from furatena.settings import GitHubActions, LibraryRollout, Settings
 from scripts.reader_baselines import (
@@ -23,6 +24,7 @@ from scripts.reader_baselines import (
     resolve_site,
     wheel_digest,
 )
+from scripts.rollout_candidate import migration_changes
 
 FLAGS = "https://raw.githubusercontent.com/lbliii/lbliii/main/auto-upgrade/enabled.json"
 SOURCE = "site/publisher.in"
@@ -38,6 +40,16 @@ def summary(message: str, step_summary: Path | None) -> None:
         with Path(path).open("a") as stream:
             print(message, file=stream)
             print(file=stream)
+
+
+def fetch_optional(url: str) -> bytes | None:
+    """Fetch a file that a migrated site may no longer have."""
+    try:
+        return fetch(url)
+    except HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
 
 
 def gh_environment(settings: Settings, *, write: bool = False) -> dict[str, str]:
@@ -142,13 +154,30 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
     base = api(settings, f"{repo}/commits/main")
     sha = base["sha"]
     raw = f"https://raw.githubusercontent.com/lbliii/{name}/{sha}"
-    changes = bump(pin, fetch(f"{raw}/{SOURCE}"), fetch(f"{raw}/{LOCK}"), version)
+    changes: dict[str, str | None] = dict(
+        bump(pin, fetch(f"{raw}/{SOURCE}"), fetch(f"{raw}/{LOCK}"), version)
+    )
+    # Same candidate the library-site checks build: pin bump plus the target
+    # version's configuration migrations, run by this Furatena checkout.
+    changes.update(
+        migration_changes(
+            {
+                "docs.yaml": fetch_optional(f"{raw}/site/docs.yaml"),
+                "mounts.yaml": fetch_optional(f"{raw}/site/mounts.yaml"),
+            }
+        )
+    )
     step_summary = settings.github.step_summary
     if not changes:
-        summary(f"**{name}** already uses Furatena {version}.", step_summary)
+        summary(f"**{name}** already uses Furatena {version} and needs no migration.", step_summary)
         return None
     if mode == "plan":
-        summary(f"**{name}** would upgrade {pin.version} → {version}.", step_summary)
+        summary(
+            f"**{name}** would upgrade {pin.version} → {version} and change "
+            + ", ".join(sorted(changes))
+            + ".",
+            step_summary,
+        )
         return None
     guard(name, version, settings.rollout)
     branch = f"codex/furatena-{version}"
@@ -164,7 +193,9 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
         base_tree=base["commit"]["tree"]["sha"],
         tree=[
             {"path": path, "mode": "100644", "type": "blob", "content": content}
-            for path, content in changes.items()
+            if content is not None
+            else {"path": path, "mode": "100644", "type": "blob", "sha": None}
+            for path, content in sorted(changes.items())
         ],
     )["sha"]
     if existing:
@@ -200,7 +231,7 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
     summary(f"**{name}** [{title}]({pr['html_url']})", step_summary)
     if mode == "draft":
         return None
-    return merge_when_green(settings, name, pr["number"], sha, head, version)
+    return merge_when_green(settings, name, pr["number"], sha, head, version, set(changes))
 
 
 def primary_workflow(name: str) -> str:
@@ -233,7 +264,13 @@ def checks_ready(name: str, checks: list[dict[str, Any]]) -> bool:
 
 
 def merge_when_green(
-    settings: Settings, name: str, number: int, base: str, head: str, version: str
+    settings: Settings,
+    name: str,
+    number: int,
+    base: str,
+    head: str,
+    version: str,
+    expected_files: set[str],
 ) -> str:
     repo = f"lbliii/{name}"
     # Wait for check registration as well as completion, including optional jobs.
@@ -262,9 +299,12 @@ def merge_when_green(
             or pr["baseRefName"] != "main"
             or pr["headRefOid"] != head
             or pr["baseRefOid"] != base
-            or len(pr["files"]) != 2
-            or {file["path"] for file in pr["files"]} != {SOURCE, LOCK}
-            or any((file["additions"], file["deletions"]) != (1, 1) for file in pr["files"])
+            or {file["path"] for file in pr["files"]} != expected_files
+            or any(
+                (file["additions"], file["deletions"]) != (1, 1)
+                for file in pr["files"]
+                if file["path"] in {SOURCE, LOCK}
+            )
         ):
             raise ValueError(f"{name}: pull request changed during validation")
         ready = (

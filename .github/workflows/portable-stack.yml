@@ -39,4 +39,4 @@ jobs:
           enable-cache: false
       - name: Exercise the candidate publisher against the reviewed stack
         working-directory: patitas
-        run: uv run --python 3.14t --group dev python scripts/check_stack_exports.py --furatena ../furatena
+        run: uv run --python 3.14t --group dev python ../furatena/scripts/portable_stack_candidate.py scripts/check_stack_exports.py --furatena ../furatena
