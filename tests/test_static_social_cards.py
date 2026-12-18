@@ -738,3 +738,19 @@ def test_recheck_staged_previews(tmp_path: Path, capsys: pytest.CaptureFixture[s
     shard.write_text(shard.read_text().replace("/guides/start/", "/missing/"))
     assert main(args) == 1
     assert "/guides/start/" in capsys.readouterr().err
+
+
+def test_audit_accepts_text_only_social_tags_when_preview_images_are_off(tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text(f"""
+<head>
+<title>Docs</title>
+<meta name="description" content="Docs home">
+<link id="fura-doc-canonical" rel="canonical" href="{ORIGIN}/">
+<meta property="og:title" content="Docs">
+<meta property="og:description" content="Docs home">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Docs">
+<meta property="og:url" content="{ORIGIN}/">
+</head>""")
+    audit = audit_static_artifacts(tmp_path, site_url=ORIGIN, base_path="")
+    assert not [f for f in audit.findings if "social-tag" in f.code]
