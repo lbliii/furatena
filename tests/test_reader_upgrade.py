@@ -479,3 +479,69 @@ def test_live_verification_requires_both_browsers(upgrade, monkeypatch, tmp_path
         reader_live.verify(name, tmp_path)
     assert seen == ["chromium", "webkit"]
     assert json.loads((tmp_path / "verification.json").read_text())["passed"] is False
+
+
+def _write_routes(root: Path, routes: list[dict[str, object]]) -> None:
+    (root / "routes.json").write_text(
+        json.dumps({"schema_version": 1, "route_count": len(routes), "routes": routes})
+    )
+
+
+def test_added_nav_fragments_are_allowed(pair, upgrade) -> None:
+    old, new = pair
+    docs = {"path": "/example/docs/", "methods": ["GET"]}
+    fragment = {"path": "/_nav/{lang}/sidebar.html", "methods": ["GET"]}
+    for root in (old, new):
+        _write_routes(root, [docs])
+    _write_routes(new, [docs, fragment])
+    nav = new / "_nav" / "en"
+    nav.mkdir(parents=True)
+    (nav / "sidebar.html").write_text('<a href="/example/docs/">Guide</a>')
+    upgrade.compare_exports(old, new, version="0.6.1")
+
+
+def test_removed_nav_fragment_still_fails(pair, upgrade) -> None:
+    old, new = pair
+    docs = {"path": "/example/docs/", "methods": ["GET"]}
+    fragment = {"path": "/_nav/{lang}/sidebar.html", "methods": ["GET"]}
+    _write_routes(old, [docs, fragment])
+    _write_routes(new, [docs])
+    with pytest.raises(AssertionError, match="routes"):
+        upgrade.compare_exports(old, new, version="0.6.1")
+    _write_routes(old, [docs])
+    for root in (old, new):
+        (root / "_nav" / "en").mkdir(parents=True, exist_ok=True)
+    (old / "_nav" / "en" / "sidebar.html").write_text("nav")
+    with pytest.raises(AssertionError, match="Changed html paths"):
+        upgrade.compare_exports(old, new, version="0.6.1")
+
+
+def test_added_non_nav_file_or_changed_route_still_fails(pair, upgrade) -> None:
+    old, new = pair
+    docs = {"path": "/example/docs/", "methods": ["GET"]}
+    for root in (old, new):
+        _write_routes(root, [docs])
+    (new / "extra.html").write_text("extra")
+    with pytest.raises(AssertionError, match="Changed html paths"):
+        upgrade.compare_exports(old, new, version="0.6.1")
+    (new / "extra.html").unlink()
+    _write_routes(new, [{"path": "/example/docs/", "methods": ["GET", "HEAD"]}])
+    with pytest.raises(AssertionError, match="routes"):
+        upgrade.compare_exports(old, new, version="0.6.1")
+
+
+def test_sidebar_ids_and_links_moved_into_nav_fragment_are_allowed(pair, upgrade) -> None:
+    old, new = pair
+    sidebar = '<nav id="docs-sidebar"><a href="/example/docs/next/">Next</a></nav>'
+    (old / "index.html").write_text((old / "index.html").read_text() + sidebar)
+    (new / "index.html").write_text(
+        (new / "index.html").read_text()
+        + '<aside data-fura-nav-src="/_nav/en/sidebar.html"></aside>'
+    )
+    (new / "_nav" / "en").mkdir(parents=True)
+    (new / "_nav" / "en" / "sidebar.html").write_text(sidebar)
+    upgrade.compare_exports(old, new, version="0.6.1")
+    # A sidebar link that is in neither the page nor its fragment is still a loss.
+    (new / "_nav" / "en" / "sidebar.html").write_text('<nav id="docs-sidebar"></nav>')
+    with pytest.raises(AssertionError, match="changed link"):
+        upgrade.compare_exports(old, new, version="0.6.1")
