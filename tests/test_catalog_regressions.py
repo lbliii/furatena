@@ -692,3 +692,53 @@ def test_locale_overlay_node_order_is_stable_across_hash_seeds(tmp_path: Path) -
             check=True,
         )
         assert proc.stdout.strip() == ",".join(expected), (seed, proc.stdout, proc.stderr[-500:])
+
+
+def test_locale_docs_root_scopes_to_home_when_section_index_untranslated(tmp_path: Path) -> None:
+    """A locale missing a section _index (fa concepts) must not promote a deep descendant to the section href (NEW-2, fa)."""
+    from furatena.catalog.i18n import DocsI18nConfig, DocsLanguage
+
+    content = tmp_path / "content"
+    files = {
+        "docs/_index.md": "---\ntitle: Documentation\nlang: en\n---\nDocs.\n",
+        "docs/home/_index.md": "---\ntitle: Kubernetes Documentation\nlang: en\nweight: 10\n---\nHome.\n",
+        "docs/concepts/_index.md": "---\ntitle: Concepts\nlang: en\nweight: 40\n---\nConcepts.\n",
+        "docs/concepts/pods.md": "---\ntitle: Pods\nlang: en\nweight: 10\n---\nPods.\n",
+        "docs/concepts/workloads/_index.md": "---\ntitle: Workloads\nlang: en\nweight: 20\n---\nWorkloads.\n",
+        "docs/concepts/workloads/deployment.md": "---\ntitle: Deployments\nlang: en\nweight: 10\n---\nDeployments.\n",
+        "_locale/fa/docs/_index.md": "---\ntitle: مستندات\nlang: fa\n---\n",
+        "_locale/fa/docs/home/_index.md": "---\ntitle: مستندات کوبرنتیز\nlang: fa\nweight: 10\n---\n",
+        "_locale/fa/docs/concepts/workloads/deployment.md": "---\ntitle: استقرارها\nlang: fa\nweight: 10\n---\n",
+    }
+    for rel, body in files.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    i18n = DocsI18nConfig(
+        default_language="en",
+        fallback_to_default=True,
+        strategy="subdir",
+        locale_content_dir="_locale",
+        languages=(
+            DocsLanguage(code="en", name="English", hreflang="en", weight=1),
+            DocsLanguage(code="fa", name="فارسی", hreflang="fa", weight=2),
+        ),
+    )
+    catalog = DocCatalog(content, i18n_config=i18n)
+
+    tree = catalog.nav_tree(active_url=None, lang="fa")
+    hrefs = [item["href"] for item in tree]
+    assert "/fa/docs/concepts/workloads/deployment/" not in hrefs
+    assert hrefs[0] == "/fa/docs/home/"
+    assert "/fa/docs/concepts/" in hrefs
+
+    rail_hrefs = [
+        item["href"] for item in catalog.catalog_rail_items(active_url="/fa/docs/", lang="fa")
+    ]
+    assert "/fa/docs/concepts/" in rail_hrefs
+    assert "/fa/docs/concepts/workloads/deployment/" not in rail_hrefs
+
+    nav = catalog.docs_section_nav(active_url="/fa/docs/", lang="fa")
+    assert len(nav) == 1
+    assert nav[0]["href"] == "/fa/docs/home/"

@@ -1196,6 +1196,27 @@ class DocCatalog:
             return root
         return standard
 
+    def _nav_section_index(
+        self, index_slug: str, slug_prefix: str
+    ) -> tuple[DocNode | None, str | None]:
+        """Section index node for nav, falling back to the default-language index.
+
+        A locale that does not translate a section _index (e.g. fa has no
+        docs/concepts/_index.md) still serves that section root as a fallback
+        page. Without this, the section href became its first translated
+        descendant, which reordered sections and pointed /<lang>/docs/ at a
+        deep subsection sidebar.
+        """
+        node = self.get_by_slug(index_slug)
+        if node is not None:
+            return node, node.url
+        prefix = slug_prefix.strip("/")
+        if prefix and self.i18n_config.enabled and index_slug.startswith(f"{prefix}/"):
+            default_node = self.get_by_slug(index_slug[len(prefix) + 1 :])
+            if default_node is not None:
+                return default_node, f"/{prefix}{default_node.url}"
+        return None, None
+
     def _section_nav_children(
         self,
         section_slug: str,
@@ -1307,7 +1328,7 @@ class DocCatalog:
             sections_map=sections,
             slug_prefix=slug_prefix,
             nav_config=self.catalog_nav,
-            get_index_node=self.get_by_slug,
+            get_index_node=lambda slug: self._nav_section_index(slug, slug_prefix)[0],
         )
 
         items: list[dict[str, Any]] = []
@@ -1320,8 +1341,8 @@ class DocCatalog:
                 if not pages:
                     continue
                 index_slug = self._nav_index_slug(slug_prefix, member_id, pages)
-                index_node = self.get_by_slug(index_slug)
-                member_href = index_node.url if index_node else pages[0].url
+                index_node, index_href = self._nav_section_index(index_slug, slug_prefix)
+                member_href = index_href or pages[0].url
                 member_urls = {member_href, *(page.url for page in pages)}
                 section_urls.update(member_urls)
                 member_active = active_url in member_urls or (
@@ -1474,7 +1495,7 @@ class DocCatalog:
             sections_map=sections,
             slug_prefix=slug_prefix,
             nav_config=self.catalog_nav,
-            get_index_node=self.get_by_slug,
+            get_index_node=lambda slug: self._nav_section_index(slug, slug_prefix)[0],
         )
 
         items: list[dict[str, Any]] = [
@@ -1494,8 +1515,8 @@ class DocCatalog:
                 if not pages:
                     continue
                 index_slug = self._nav_index_slug(slug_prefix, member_id, pages)
-                index_node = self.get_by_slug(index_slug)
-                member_href = index_node.url if index_node else pages[0].url
+                _index_node, index_href = self._nav_section_index(index_slug, slug_prefix)
+                member_href = index_href or pages[0].url
                 member_hrefs.append(member_href)
                 active_urls.update({member_href, *(page.url for page in pages)})
             page_hrefs: list[str] = []
