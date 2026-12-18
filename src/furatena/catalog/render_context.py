@@ -345,16 +345,26 @@ class RenderContextService:
         page_url = f"{base.rstrip('/')}/{active_url.lstrip('/')}"
         view_name = self.views.resolve(node, self.catalog)
         surface = self.views.surface(view_name)
-        child_count = self.catalog.direct_child_count(node.slug, lang=page_lang, mount=node.mount)
+        # Locale fallback pages render the default-language node, so count that
+        # node's own children rather than the requested locale's translations.
+        content_lang = node.lang if locale_match.fallback and node.lang else page_lang
+        # A fallback page shows default-language content, so its sidebar card and
+        # section branch follow the content node, not the untranslated locale URL.
+        content_fallback = bool(locale_match.fallback and node.lang and node.lang != page_lang)
+        nav_url = node.url if content_fallback else active_url
+        nav_lang = node.lang if content_fallback else page_lang
+        child_count = self.catalog.direct_child_count(
+            node.slug, lang=content_lang, mount=node.mount
+        )
         llm_txt_url = f"{page_url.rstrip('/')}/index.txt"
         # Vanilla has one navigation tree. Only a split sidebar can narrow
         # the tree to the active section and keep other sections reachable.
         # Keep this page's section branch: the static sidebar fallback renders the
         # page-specific section card from it. The section tree itself is not rendered.
         nav_items = (
-            self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
+            self.catalog.docs_section_nav(active_url=nav_url, lang=nav_lang)
             if surface == "catalog" and self.config.presentation.layout != "vanilla"
-            else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
+            else self.catalog.nav_tree(active_url=nav_url, lang=nav_lang)
         )
         pages = self.catalog.doc_nodes(lang=page_lang)
         delivery = resolve_delivery_for_node(self.config, node)
@@ -383,9 +393,17 @@ class RenderContextService:
             "chirp_docs_surface": surface,
             "nav_items": nav_items,
             "catalog_rail_items": (
-                rail_items := self.catalog.catalog_rail_items(active_url=active_url, lang=page_lang)
+                rail_items := self.catalog.catalog_rail_items(active_url=nav_url, lang=nav_lang)
             ),
-            "nav_fragment_src": self._nav_fragment_src(rail_items, page_lang, active_url),
+            "nav_fragment_src": (
+                self._nav_fragment_src(
+                    self.catalog.catalog_rail_items(active_url=node.url, lang=node.lang),
+                    node.lang,
+                    node.url,
+                )
+                if content_fallback
+                else self._nav_fragment_src(rail_items, page_lang, active_url)
+            ),
             "child_page_count": child_count,
             "section_children": self._section_children(node, view_name, child_count),
             "llm_txt_url": llm_txt_url,

@@ -286,3 +286,64 @@ def test_home_landing_skips_empty_docs_stub_when_docs_sections_exist(tmp_path: P
     assert "/docs/home/" in hrefs
     assert "/docs/concepts/" in hrefs
     assert "/docs/" not in hrefs
+
+
+def test_locale_fallback_section_index_uses_content_language_sidebar_and_children(
+    tmp_path: Path,
+) -> None:
+    """A locale page that falls back to default-language content keeps that content's section sidebar and children."""
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+    (tmp_path / "docs.yaml").write_text(
+        """site:
+  name: TestDocs
+  url: https://example.com
+mounts: mounts.yaml
+i18n:
+  default_language: en
+  fallback_to_default: true
+  strategy: subdir
+  languages:
+    - code: en
+      name: English
+    - code: fa
+      name: fa
+      rtl: true
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "mounts.yaml").write_text(
+        """mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
+""",
+        encoding="utf-8",
+    )
+    content = tmp_path / "content"
+    for rel, body in {
+        "_index.md": "---\ntitle: Home\n---\nWelcome.\n",
+        "docs/concepts/_index.md": "---\ntitle: Concepts\nweight: 10\n---\nConcepts.\n",
+        "docs/concepts/pods.md": "---\ntitle: Pods\nweight: 10\n---\nPods.\n",
+        "docs/concepts/nodes.md": "---\ntitle: Nodes\nweight: 20\n---\nNodes.\n",
+        "docs/tasks/_index.md": "---\ntitle: Tasks\nweight: 20\n---\nTasks.\n",
+        "docs/tasks/install.md": "---\ntitle: Install\nweight: 10\n---\nInstall.\n",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    dapp = DocsApp.from_paths(tmp_path / "docs.yaml", repo_root=tmp_path)
+    out = tmp_path / "public"
+    export_static_site(dapp, StaticExportOptions(output_dir=out))
+
+    page = (out / "fa" / "docs" / "concepts" / "index.html").read_text(encoding="utf-8")
+    # QA-05: fallback section index lists the default-language children.
+    assert "docs-section-children" in page
+    assert "/docs/concepts/pods/" in page
+    assert "/docs/concepts/nodes/" in page
+    # QA-04/QA-08: fallback page loads the content language's section fragment.
+    assert 'data-fura-nav-src="/_nav/en/docs-concepts/sidebar.html"' in page
+    assert (out / "_nav" / "en" / "docs-concepts" / "sidebar.html").is_file()
