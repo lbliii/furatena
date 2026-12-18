@@ -32,6 +32,8 @@
 "error" = "layouts/docs_app.html"
 
 [slots]
+"docs_catalog_sidebar_inner_nojs" = "partials/docs_catalog_sidebar_inner.html"
+"docs_catalog_sidebar_page_parts" = "partials/docs_catalog_sidebar_page_parts.html"
 api_request = "partials/api_request.html"
 "reader_sections" = "partials/reader_sections.html"
 "reader_explore" = "partials/reader_explore.html"
@@ -138,6 +140,13 @@ api_request = "partials/api_request.html"
 
 [imports."catalog/partials/doc_toc"]
 "partials/doc_toc_nodes.html" = "doc_toc_node"
+"partials/docs_nav_icons.html" = "docs_icon"
+
+[imports."catalog/partials/docs_catalog_sidebar_fragment"]
+"components/doc_rails.html" = "filter_rail"
+"partials/docs_nav_icons.html" = "catalog_rail_mark, docs_icon"
+
+[imports."catalog/partials/docs_catalog_sidebar_page_parts"]
 "partials/docs_nav_icons.html" = "docs_icon"
 
 [imports."catalog/partials/docs_catalog_sidebar"]

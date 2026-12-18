@@ -564,10 +564,23 @@ mounts:
             resp = await docs_client.get("/chirp/docs/get-started/installation/")
             return resp.text
 
+        async def _fetch_tabs_runtime(page_html: str) -> str:
+            import re
+
+            match = re.search(
+                r'<script src="(/docs-theme/local/js/fura-tabs-runtime\.js[^"]*)"', page_html
+            )
+            assert match, "installation page does not load the external tabs runtime"
+            resp = await docs_client.get(match.group(1))
+            assert resp.status == 200
+            return resp.text
+
         html = asyncio.run(_fetch())
         assert "chirp-theme-directive-tabs" in html
         assert "<fura-doc-tabs " in html
-        assert 'customElements.define("fura-doc-tabs"' in html
+        # The tabs runtime moved from an inline script to a cacheable external file.
+        tabs_runtime = asyncio.run(_fetch_tabs_runtime(html))
+        assert 'customElements.define("fura-doc-tabs"' in tabs_runtime
         assert "chirp-theme-directive-dropdown" in html
         assert "/docs-theme/local/directives.css" in html
         assert "/docs-theme/local/js/docs-enhance.js" in html

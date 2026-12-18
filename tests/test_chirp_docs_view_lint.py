@@ -411,7 +411,7 @@ class TestAuthorStaleRoute:
             warm_response = await client.get("/docs/page/")
             assert warm_response.status == 200
             stream = asyncio.create_task(
-                client.sse("/docs/_author/events?slug=docs/page", max_events=1, timeout=5.0)
+                client.sse("/docs/_author/events?slug=docs/page", max_events=3, timeout=5.0)
             )
             await asyncio.sleep(0.35)
             page.write_text(
@@ -424,8 +424,15 @@ class TestAuthorStaleRoute:
             result = await stream
             assert result.status == 200
             assert result.events
-            event = result.events[0]
-            assert event.event == "author-invalidate"
+            # Background validation may finish first and emit author-validation;
+            # the edit itself must still arrive as author-invalidate.
+            invalidations = [item for item in result.events if item.event == "author-invalidate"]
+            assert invalidations, [item.event for item in result.events]
+            assert {item.event for item in result.events} <= {
+                "author-invalidate",
+                "author-validation",
+            }
+            event = invalidations[0]
             payload = json.loads(event.data)
 
             reload_response = await client.get(
@@ -459,65 +466,82 @@ class TestAuthorStaleRoute:
         response = asyncio.run(_fetch())
         assert response.status == 200
         connects, swaps = extract_sse_attrs(response.text)
-        assert "/docs/_author/events?slug=docs/page" in response.text
-        if 'hx-sse:connect="' in response.text:
-            assert 'data-fura-sse-extension-active="1"' in response.text
+
+        # The author and shell runtimes are external files now; inspect the served
+        # scripts alongside the page markup that loads them.
+        async def _runtime_sources() -> str:
+            import re
+
+            sources = []
+            for name in ("fura-author-runtime", "fura-shell-runtime"):
+                match = re.search(
+                    r'<script src="(/docs-theme/local/js/' + name + r'[.]js[^"]*)"', response.text
+                )
+                assert match, f"author page does not load {name}"
+                script = await client.get(match.group(1))
+                assert script.status == 200
+                sources.append(script.text)
+            return chr(10).join(sources)
+
+        runtime_sources = asyncio.run(_runtime_sources())
+        page_sources = response.text + chr(10) + runtime_sources
+        assert "/docs/_author/events?slug=docs/page" in page_sources
+        if 'hx-sse:connect="' in page_sources:
+            assert 'data-fura-sse-extension-active="1"' in page_sources
         else:
             assert "/docs/_author/events?slug=docs/page" in connects
             assert "author-invalidate" in swaps
-        assert 'window.__furaAuthorReloadMode = "sse"' in response.text
-        assert "if (!startSseReload(false))" in response.text
-        assert "window.__furaDocsAuthorReloadState" in response.text
-        assert "if (window.__furaDocsAuthorReload) return;" not in response.text
-        assert 'marker.dataset.furaAuthorSseBound === "1"' in response.text
-        assert 'marker.addEventListener("htmx:sse:after:connection"' in response.text
-        assert 'marker.addEventListener("htmx:sse:error"' in response.text
+        assert 'window.__furaAuthorReloadMode = "sse"' in page_sources
+        assert "if (!startSseReload(false))" in page_sources
+        assert "window.__furaDocsAuthorReloadState" in page_sources
+        assert "if (window.__furaDocsAuthorReload) return;" not in page_sources
+        assert 'marker.dataset.furaAuthorSseBound === "1"' in page_sources
+        assert 'marker.addEventListener("htmx:sse:after:connection"' in page_sources
+        assert 'marker.addEventListener("htmx:sse:error"' in page_sources
         assert (
             'marker.dataset.furaSseExtensionActive === "1" && !window.__furaSseExtensionFailed'
-            in response.text
+            in page_sources
         )
-        assert "if (htmxOwnsAuthorSse(marker))" in response.text
-        assert "if (!allowCompatibilityFallback && markerDeclaresHtmxSse(marker))" in response.text
-        probe_start = response.text.index("function deferSseOwnershipProbe")
-        probe_end = response.text.index("function bindHtmxSse", probe_start)
-        ownership_probe = response.text[probe_start:probe_end]
+        assert "if (htmxOwnsAuthorSse(marker))" in page_sources
+        assert "if (!allowCompatibilityFallback && markerDeclaresHtmxSse(marker))" in page_sources
+        probe_start = page_sources.index("function deferSseOwnershipProbe")
+        probe_end = page_sources.index("function bindHtmxSse", probe_start)
+        ownership_probe = page_sources[probe_start:probe_end]
         assert "bindHtmxSse(marker);" in ownership_probe
         assert "}, 100);" in ownership_probe
-        assert "if (!startSseReload(true)) startPollingFallback();" in response.text
-        assert "clearSseOwnershipProbe();\n        closeCustomEventSource();" in response.text
-        assert "closeCustomEventSource();" in response.text
-        assert "state.eventSourceSlug === slug" in response.text
-        assert 'new EventSource("/docs/_author/events?slug="' in response.text
-        assert 'source.addEventListener("author-invalidate"' in response.text
-        assert "source.onerror = function ()" in response.text
-        assert "window.setTimeout(startPollingFallback, 500);" in response.text
-        assert 'window.addEventListener("pagehide", cleanupSource' in response.text
-        assert "function stopPollingFallback" in response.text
-        assert "window.clearInterval(state.pollTimer)" in response.text
-        assert "window.setInterval(pollAuthorStale, 2000)" in response.text
-        assert "function restoreViewport" in response.text
-        assert "target.focus({ preventScroll: true });" in response.text
-        assert (
-            "target.setSelectionRange(snapshot.focus.start, snapshot.focus.end);" in response.text
-        )
-        assert "window.scrollTo(snapshot.scrollX, snapshot.scrollY);" in response.text
-        assert "function requestHardReload" in response.text
-        assert "function applyAuthorReloadHtml" in response.text
-        assert 'id="page-root"' in response.text
-        assert 'replaceFragmentById(template.content, "page-root")' in response.text
-        assert "window.__furaAuthorLastReloadKind" in response.text
-        assert "window.__furaAuthorLastReloadHints" in response.text
-        assert "var forceFullReload = Boolean(payload.current.reload);" in response.text
-        assert "reloadCurrentPage(forceFullReload);" in response.text
-        assert "if (forceFullReload) requestHardReload();" in response.text
-        assert '"HX-Docs-Author-Reload": "1"' in response.text
-        assert '"Accept": "text/html"' in response.text
-        assert 'window.__furaAuthorReloadMode = "poll"' in response.text
-        assert "function setupPageActionCopies" in response.text
-        assert 'target.closest("[data-action]")' in response.text
-        assert "copyPayloadForAction(button, action)" in response.text
-        assert "data-copy-state" in response.text
-        assert response.text.index("function startSseReload") < response.text.rindex(
+        assert "if (!startSseReload(true)) startPollingFallback();" in page_sources
+        assert "clearSseOwnershipProbe();\n        closeCustomEventSource();" in page_sources
+        assert "closeCustomEventSource();" in page_sources
+        assert "state.eventSourceSlug === slug" in page_sources
+        assert 'new EventSource("/docs/_author/events?slug="' in page_sources
+        assert 'source.addEventListener("author-invalidate"' in page_sources
+        assert "source.onerror = function ()" in page_sources
+        assert "window.setTimeout(startPollingFallback, 500);" in page_sources
+        assert 'window.addEventListener("pagehide", cleanupSource' in page_sources
+        assert "function stopPollingFallback" in page_sources
+        assert "window.clearInterval(state.pollTimer)" in page_sources
+        assert "window.setInterval(pollAuthorStale, 2000)" in page_sources
+        assert "function restoreViewport" in page_sources
+        assert "target.focus({ preventScroll: true });" in page_sources
+        assert "target.setSelectionRange(snapshot.focus.start, snapshot.focus.end);" in page_sources
+        assert "window.scrollTo(snapshot.scrollX, snapshot.scrollY);" in page_sources
+        assert "function requestHardReload" in page_sources
+        assert "function applyAuthorReloadHtml" in page_sources
+        assert 'id="page-root"' in page_sources
+        assert 'replaceFragmentById(template.content, "page-root")' in page_sources
+        assert "window.__furaAuthorLastReloadKind" in page_sources
+        assert "window.__furaAuthorLastReloadHints" in page_sources
+        assert "var forceFullReload = Boolean(payload.current.reload);" in page_sources
+        assert "reloadCurrentPage(forceFullReload);" in page_sources
+        assert "if (forceFullReload) requestHardReload();" in page_sources
+        assert '"HX-Docs-Author-Reload": "1"' in page_sources
+        assert '"Accept": "text/html"' in page_sources
+        assert 'window.__furaAuthorReloadMode = "poll"' in page_sources
+        assert "function setupPageActionCopies" in page_sources
+        assert 'target.closest("[data-action]")' in page_sources
+        assert "copyPayloadForAction(button, action)" in page_sources
+        assert "data-copy-state" in page_sources
+        assert page_sources.index("function startSseReload") < page_sources.rindex(
             "if (!startSseReload(false))"
         )
 
@@ -778,9 +802,10 @@ class TestAuthorStaleRoute:
         assert response.status == 409
         assert 'id="fura-author-feedback"' in response.text
         assert page.read_bytes() == source_before
-        scripts = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
-            encoding="utf-8"
-        )
+        # The author runtime moved from inline shell markup to a cacheable external file.
+        scripts = (
+            REPO / "src/furatena/catalog/browser_assets/js/fura-author-runtime.js"
+        ).read_text(encoding="utf-8")
         assert 'addEventListener("htmx:response:error"' in scripts
         assert "status !== 409 && status !== 422" in scripts
 
@@ -845,9 +870,10 @@ class TestAuthorStaleRoute:
         assert page.read_bytes() == source_before
 
     def test_author_runtime_keeps_external_sse_header_warning_unsuppressed(self) -> None:
-        scripts = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
-            encoding="utf-8"
-        )
+        # The author runtime moved from inline shell markup to a cacheable external file.
+        scripts = (
+            REPO / "src/furatena/catalog/browser_assets/js/fura-author-runtime.js"
+        ).read_text(encoding="utf-8")
         assert "SSEResponse.with_header" not in scripts
         assert "logging.Filter" not in scripts
         assert "filterwarnings" not in scripts

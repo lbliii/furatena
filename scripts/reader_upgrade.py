@@ -10,6 +10,7 @@ import sys
 from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
+from urllib.parse import unquote
 
 from scripts.reader_baselines import Pin
 
@@ -98,7 +99,7 @@ def _identity(root: Path, filename: str, field: str) -> set[tuple[str, str, str]
     return {(r["node_id"], r["url"].split("#")[0], r["title"]) for r in records}
 
 
-def _compare_markup(path: Path, before: str, after: str, *, version: str) -> None:
+def _compare_markup(path: Path, before: str, after: str, *, version: str, moved: str = "") -> None:
     if (
         version in {"0.6.1", "0.6.2"}
         and 'data-reference-layout="python"' in after
@@ -123,6 +124,9 @@ def _compare_markup(path: Path, before: str, after: str, *, version: str) -> Non
                 if not x.startswith("#")
                 or not x.endswith(("__slots__", "__getattr__", "__dir__", "__test__"))
             }
+        if moved and label in {"fragment", "link"}:
+            # Sidebar ids and links that moved into the shared fragment still count.
+            new = new | set(map(unescape, re.findall(pattern, moved)))
         if old - new or (label == "canonical" and new != old):
             raise AssertionError(f"{path}: changed {label} {sorted(old ^ new)[:4]}")
 
@@ -173,6 +177,64 @@ def _compare_download(path: Path, before: str, after: str, *, version: str) -> N
     raise AssertionError(f"{path}: changed downloadable content")
 
 
+def _is_nav_fragment_path(path: Path) -> bool:
+    return len(path.parts) > 1 and path.parts[0] == "_nav"
+
+
+def _is_nav_fragment_route(route: object) -> bool:
+    return (
+        isinstance(route, dict)
+        and isinstance(route.get("path"), str)
+        and route["path"].startswith("/_nav/")
+    )
+
+
+def _routes_without_added_nav(old_data: object, new_data: object) -> object:
+    """Drop /_nav/ sidebar fragment routes the candidate added; keep everything else.
+
+    Static exports may add shared per-locale sidebar fragments. Added fragments are
+    allowed, but removed or changed routes (including fragment routes) still differ.
+    """
+    if not (isinstance(old_data, dict) and isinstance(new_data, dict)):
+        return new_data
+    old_routes, new_routes = old_data.get("routes"), new_data.get("routes")
+    if not (isinstance(old_routes, list) and isinstance(new_routes, list)):
+        return new_data
+    kept = [
+        route
+        for route in new_routes
+        if not (_is_nav_fragment_route(route) and route not in old_routes)
+    ]
+    dropped = len(new_routes) - len(kept)
+    if not dropped:
+        return new_data
+    result = dict(new_data)
+    result["routes"] = kept
+    count = new_data.get("route_count")
+    if isinstance(count, int) and count == len(new_routes):
+        result["route_count"] = count - dropped
+    return result
+
+
+_NAV_SRC = re.compile(r'\sdata-fura-nav-src="([^"]+)"')
+
+
+def _nav_fragment_markup(root: Path, page: str) -> str:
+    """Sidebar fragments a candidate page loads client-side, if it externalizes its nav."""
+    parts = []
+    resolved_root = root.resolve()
+    for src in _NAV_SRC.findall(page):
+        target = unquote(src.split("#")[0].split("?")[0])
+        # The src is site-absolute and may sit under a deployment base path.
+        index = target.find("/_nav/")
+        if index < 0 or "://" in target:
+            continue
+        file = (resolved_root / target[index + 1 :]).resolve()
+        if file.is_relative_to(resolved_root) and file.is_file():
+            parts.append(file.read_text())
+    return "\n".join(parts)
+
+
 def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[str, int]:
     """No route, page, search member, authored download or deep link can disappear."""
     totals = {}
@@ -191,14 +253,21 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
         )
         if filename == "catalog.json":
             old_data, new_data = old_data["edges"], new_data["edges"]
+        if filename == "routes.json":
+            new_data = _routes_without_added_nav(old_data, new_data)
         if old_data != new_data:
             raise AssertionError(f"{filename}: changed routes or graph edges")
     for ext in ("html", "md", "txt", "pdf"):
         old_paths, new_paths = (
             {p.relative_to(root) for p in root.rglob(f"*.{ext}")} for root in (released, candidate)
         )
-        if old_paths != new_paths or (ext != "pdf" and not old_paths):
-            raise AssertionError(f"Changed {ext} paths {sorted(old_paths ^ new_paths)[:4]}")
+        added = new_paths - old_paths
+        removed = old_paths - new_paths
+        unexpected_added = (
+            {path for path in added if not _is_nav_fragment_path(path)} if ext == "html" else added
+        )
+        if removed or unexpected_added or (ext != "pdf" and not old_paths):
+            raise AssertionError(f"Changed {ext} paths {sorted(removed | unexpected_added)[:4]}")
         totals[ext] = len(old_paths)
         for path in sorted(old_paths):
             if ext == "pdf" or path == Path("llms-full.txt"):
@@ -207,7 +276,13 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
                 continue
             before, after = ((root / path).read_text() for root in (released, candidate))
             if ext == "html":
-                _compare_markup(path, before, after, version=version)
+                _compare_markup(
+                    path,
+                    before,
+                    after,
+                    version=version,
+                    moved=_nav_fragment_markup(candidate, after),
+                )
             else:
                 _compare_download(path, before, after, version=version)
     return totals

@@ -13,6 +13,7 @@ from furatena.catalog.models import DocNode
 # Export renders the same route as live requests. Scope the search switch
 # to that render instead of mutating the shared application configuration.
 search_available = ContextVar("home_search_available", default=True)
+static_nav_externalized = ContextVar("fura_static_nav_externalized", default=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,9 +82,15 @@ def resolve_home(
         for item in site.navigation.documentation.links if site.navigation else ():
             if item.href in links:
                 selected.setdefault(item.href, links[item.href])
-        for page in candidates.values():
-            if page.section_root and page.slug.count("/") <= 1:
-                selected.setdefault(page.url, links[page.url])
+        section_roots = [
+            page for page in candidates.values() if page.section_root and page.slug.count("/") <= 1
+        ]
+        has_docs_children = any(page.slug.startswith("docs/") for page in section_roots)
+        for page in section_roots:
+            if has_docs_children and page.slug == "docs" and not (page.body_md or "").strip():
+                links.pop(page.url, None)
+                continue
+            selected.setdefault(page.url, links[page.url])
         if selected:
             links = {**selected, **links} if layout != "library" or len(selected) < 2 else selected
     actions: list[Destination] = []

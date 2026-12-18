@@ -1,10 +1,85 @@
 @plume 1
 title = "Docs Catalog Sidebar"
 
+@data
+[active_language]
+type = "str?"
+input = true
+
+[i18n_active_lang]
+type = "str?"
+input = true
+
+[nav_nojs_inline]
+type = "bool?"
+input = true
+
+[nav_fragment_src]
+type = "str?"
+input = true
+
+[types.Nav]
+href = "str?"
+title = "str?"
+active = "bool?"
+open = "bool?"
+children = "list[any]?"
+
+[nav_items]
+type = "list[Nav]?"
+input = true
+
 @layout
 {# Full docs catalog sidebar: icon rail + section nav. #}
 {% block host_preamble %}{% end %}
 
+{% if (fura_static_nav_externalized is defined) and fura_static_nav_externalized() %}
+{% let _nav_lang = active_language ?? (i18n_active_lang ?? 'en') %}
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-nav-src="{{ nav_fragment_src ?? ('/_nav/' ~ _nav_lang ~ '/sidebar.html') }}">
+  {# Page-specific sidebar pieces (section card, locale and version switchers) stay
+     inline; fura-nav.js restores them after loading the shared fragment. The
+     section tree itself comes from the fragment. Noscript visitors get the list. #}
+  <div data-fura-nav-page>
+    {% block host_docs_catalog_sidebar_page_parts %}{% end %}
+  </div>
+  <noscript>
+  <nav class="chirp-theme-docs-nav fura-sidebar fura-sidebar--fallback" aria-label="Documentation navigation">
+    <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
+      {% let _branch = (nav_items ?? ()) | first %}
+      {% if _branch %}
+        {% if _branch?.href %}
+        <a class="fura-sidebar__section-title chirp-theme-docs-nav__summary-link{{ ' chirp-theme-docs-nav__summary-link--active' if _branch?.active else '' }}" href="{{ _branch?.href }}"{% if _branch?.active %} aria-current="page"{% end %}>{{ _branch?.title ?? '' }}</a>
+        {% end %}
+        {% for _child in (_branch?.children ?? ())[:20] %}
+          {% if _child?.href %}
+          <a class="fura-sidebar__link chirp-theme-docs-nav__link{{ ' fura-sidebar__link--active is-active' if _child?.active else '' }}" href="{{ _child?.href }}"{% if _child?.active %} aria-current="page"{% end %}>{{ _child?.title ?? '' }}</a>
+          {% end %}
+          {% if _child?.open or _child?.active %}
+            {% for _leaf in (_child?.children ?? ())[:20] %}
+              {% if _leaf?.href %}
+              <a class="fura-sidebar__link chirp-theme-docs-nav__link{{ ' fura-sidebar__link--active is-active' if _leaf?.active else '' }}" href="{{ _leaf?.href }}"{% if _leaf?.active %} aria-current="page"{% end %}>{{ _leaf?.title ?? '' }}</a>
+              {% end %}
+            {% end %}
+          {% end %}
+        {% end %}
+      {% end %}
+      <a class="fura-sidebar__link chirp-theme-docs-nav__link" href="/sitemap.xml">Sitemap</a>
+    </div>
+  </nav>
+  </noscript>
+  {% if nav_nojs_inline ?? false %}
+  {% let nav_nojs_catalog_marker = "catalog-nojs" %}
+  {# Small section sidebar (<= 40 links): ship the same server-rendered sidebar
+     as the inline layout so visitors without JavaScript see the real tree
+     (toggles, indent, active highlight). Hidden while scripting is enabled;
+     the shared fragment replaces the sidebar once it loads. #}
+  <div class="fura-sidebar-nojs" data-fura-nav-nojs>
+    {% block host_docs_catalog_sidebar_inner_nojs %}{% end %}
+  </div>
+  {% end %}
+</aside>
+{% else %}
 <aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar">
   {% block host_docs_catalog_sidebar_inner %}{% end %}
 </aside>
+{% end %}

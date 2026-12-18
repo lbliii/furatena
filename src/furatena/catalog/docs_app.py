@@ -13,6 +13,8 @@ from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Any
 
+from furatena.catalog.home_landing import search_available, static_nav_externalized
+
 if TYPE_CHECKING:
     from furatena.catalog.authoring import AuthorOperationResult
     from furatena.catalog.federated_scopes import ScopedResult
@@ -131,7 +133,7 @@ from furatena.catalog.preview_security import (
     PreviewGrantSecurityMiddleware,
     PreviewSecurityMiddleware,
 )
-from furatena.catalog.registry import CatalogRegistry
+from furatena.catalog.registry import CatalogRegistry, nav_section_key
 from furatena.catalog.render_context import RenderContextService
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
 from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -449,6 +451,7 @@ class DocsApp:
             theme=self.theme,
             template_env=self._validation_template_env,
         )
+        self.validation.add_listener(lambda _snapshot: self.catalog._notify_validation_update())
         self.render_context = RenderContextService(
             config,
             self.catalog,
@@ -610,6 +613,7 @@ class DocsApp:
             app.template_global("get_locale")(get_locale)
         app.template_global("fura_author")(lambda: self.serve.auto_reload)
         app.template_global("fura_author_mode")(lambda: self._is_author_mode())
+        app.template_global("fura_static_nav_externalized")(lambda: static_nav_externalized.get())
         app.template_global("docs_stylesheets")(lambda: self.theme.stylesheet_hrefs)
         branding_files = frozenset(
             asset.name
@@ -678,10 +682,74 @@ class DocsApp:
         app.add_middleware(ShellStylesCSPMiddleware(self.render_context.playground_url))
         app.add_middleware(ConditionalResponseMiddleware(self._response_last_modified))
         self._register_contract_refs(app)
-        if self._is_author_mode() and not self.catalog._remote_mount_ids():
-            # Warm local diagnostics during contract checks, once Kida is ready.
-            # A federated catalog must stay descriptor-only during startup.
-            app.register_contract_check(lambda _snapshot, _result: self.validation.snapshot())
+        # Content validation is warmed asynchronously after the author dev server
+        # starts listening (see run_docs_dev_server) so startup preflight does not
+        # block binding on a full catalog content check.
+
+        def _render_nav_fragment(
+            lang: str, request: Request, *, section: str | None = None
+        ) -> Template:
+            self._ensure_catalog()
+            active_lang = lang or self.config.i18n.default_language
+            if self.config.i18n.enabled:
+                set_locale(active_lang)
+            self.catalog.refresh_if_stale()
+            _ = self.catalog.snapshot()
+            shell = self.render_context.shell_context(request=request, local_only=True)
+            active_url = ""
+            if section:
+                candidates = list(self.catalog.catalog_rail_items(active_url="", lang=active_lang))
+                candidates.extend(self.catalog.nav_tree(active_url="", lang=active_lang))
+                for mount in self.catalog.mounts:
+                    shard = self.catalog._active_shard(mount.id)
+                    if shard is not None:
+                        candidates.extend(
+                            shard.catalog_rail_items(
+                                active_url="",
+                                lang=active_lang,
+                                home_mark=self.catalog.site_mark,
+                            )
+                        )
+                        candidates.extend(shard.nav_tree(active_url="", lang=active_lang))
+                matched = next(
+                    (
+                        item
+                        for item in candidates
+                        if isinstance(item.get("href"), str)
+                        and item["href"] not in ("/", "/search")
+                        and nav_section_key(item["href"]) == section
+                    ),
+                    None,
+                )
+                if matched is not None:
+                    active_url = matched["href"]
+            nav_items = (
+                self.catalog.docs_section_nav(active_url=active_url, lang=active_lang)
+                if self.theme.presentation.layout.id != "vanilla"
+                else self.catalog.nav_tree(active_url=active_url, lang=active_lang)
+            )
+            rail_items = self.catalog.catalog_rail_items(active_url=active_url, lang=active_lang)
+            ctx = {
+                **shell,
+                **self._locale_template_context(request=request),
+                "active_language": active_lang,
+                "i18n_active_lang": active_lang,
+                "nav_items": nav_items,
+                "catalog_rail_items": rail_items,
+                "search_enabled": search_available.get(),
+            }
+            return Template("partials/docs_catalog_sidebar_fragment.html", **ctx)
+
+        @app.route("/_nav/{lang}/sidebar.html", referenced=True)
+        def static_nav_sidebar_fragment(lang: str, request: Request) -> Template:
+            return _render_nav_fragment(lang, request)
+
+        @app.route("/_nav/{lang}/{section}/sidebar.html", referenced=True)
+        def static_nav_section_sidebar_fragment(
+            lang: str, section: str, request: Request
+        ) -> Template:
+            return _render_nav_fragment(lang, request, section=section)
+
         self._register_routes(app)
         # Chirp 0.11 releases its condition lock while the freeze owner runs
         # contract probes. Keep those requests descriptor-only until freeze
@@ -1281,10 +1349,15 @@ class DocsApp:
         node,
         *,
         force_validation: bool = False,
+        allow_stale_validation: bool = False,
         feedback: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         source = self._author_source_info(node)
-        validation = self._author_validation_status(node, force=force_validation)
+        validation = self._author_validation_status(
+            node,
+            force=force_validation,
+            allow_stale=allow_stale_validation,
+        )
         visibility = visibility_state(getattr(node, "meta", {}) or {})
         export_included = self.catalog.can_access_node(node, permission=AccessPermission.EXPORT)
         stale_entries = self.catalog.author_stale_entries(node.slug)
@@ -1293,6 +1366,8 @@ class DocsApp:
         states: list[str] = [visibility]
         if visibility in {"private", "internal", "unlisted"}:
             states.append("private")
+        if validation.get("stale") or validation.get("pending"):
+            states.append("validating")
         states.append("invalid" if validation["errors"] else "valid")
         if dirty:
             states.append("dirty")
@@ -1555,8 +1630,30 @@ class DocsApp:
             return source.stat().st_mtime
         return self._author_indexed_mtime(match.node, source)
 
-    def _author_validation_status(self, node, *, force: bool = False) -> dict[str, Any]:
-        snapshot = self.validation.snapshot(force=force)
+    def _author_validation_status(
+        self,
+        node,
+        *,
+        force: bool = False,
+        allow_stale: bool = False,
+    ) -> dict[str, Any]:
+        if allow_stale and not force:
+            snapshot, is_stale = self.validation.snapshot_nonblocking(trigger_refresh=True)
+            if snapshot is None:
+                return {
+                    "ok": True,
+                    "errors": [],
+                    "warnings": [],
+                    "error_count": 0,
+                    "warning_count": 0,
+                    "catalog_generation": -1,
+                    "configuration_fingerprint": "",
+                    "stale": True,
+                    "pending": True,
+                }
+        else:
+            snapshot = self.validation.snapshot(force=force)
+            is_stale = False
         source = str(getattr(node, "source_path", "") or "")
         page_errors = _messages_for_source(snapshot.errors, source)
         page_warnings = _messages_for_source(snapshot.warnings, source)
@@ -1568,6 +1665,8 @@ class DocsApp:
             "warning_count": len(page_warnings),
             "catalog_generation": snapshot.catalog_generation,
             "configuration_fingerprint": snapshot.configuration_fingerprint,
+            "stale": is_stale,
+            "pending": False,
         }
 
     def _author_node_from_request(self, request: Request):
@@ -1761,7 +1860,7 @@ class DocsApp:
             self._browser_author_subject(),
             permission=AccessPermission.AUTHOR,
         ):
-            author_chrome = self._author_page_chrome(node)
+            author_chrome = self._author_page_chrome(node, allow_stale_validation=True)
         return {
             **self.render_context.page_context(
                 node,
@@ -2137,29 +2236,111 @@ class DocsApp:
         register_error_routes(self, app)
 
     def _register_localized_routes(self, app: App) -> None:
-        """Register ``/{lang}/docs/...`` routes for non-default locales."""
+        """Register localized page and agent sidecar routes for non-default locales."""
         i18n = self.config.i18n
         if not i18n.enabled:
             return
 
-        for lang_code in i18n.language_codes():
+        from furatena.catalog.export import (
+            catalog_graph,
+            search_json,
+        )
+        from furatena.catalog.export import (
+            llms_txt as llms_index_txt,
+        )
+
+        for lang_code in sorted(i18n.language_codes()):
             if lang_code == i18n.default_language:
                 continue
             prefix = f"/{lang_code}"
 
+            @app.route(f"{prefix}/catalog.json", referenced=True)
+            def localized_catalog_json(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                body = json.dumps(
+                    catalog_graph(
+                        self.catalog,
+                        subject=self._output_access_subject(request),
+                        lang=lang,
+                    ),
+                    indent=2,
+                )
+                return Response(body, content_type="application/json; charset=utf-8")
+
+            @app.route(f"{prefix}/search.json", referenced=True)
+            def localized_search_json(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                body = search_json(
+                    self.catalog,
+                    base_url=self._site_base(request),
+                    subject=self._output_access_subject(request),
+                    lang=lang,
+                )
+                return Response(
+                    json.dumps(body, indent=2),
+                    content_type="application/json; charset=utf-8",
+                )
+
+            @app.route(f"{prefix}/llms.txt", referenced=True)
+            def localized_llms_txt(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                body = llms_index_txt(
+                    self.catalog,
+                    site_name=self.config.site.name,
+                    site_description=self.config.site.description,
+                    subject=self._output_access_subject(request),
+                    lang=lang,
+                )
+                return Response(body, content_type="text/plain; charset=utf-8")
+
+            @app.route(f"{prefix}.md", referenced=True)
+            def localized_home_md(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                match = self.locale_service.resolve_page(
+                    self.catalog,
+                    f"/{lang}/",
+                    requested_lang=lang,
+                )
+                node = (
+                    match.node
+                    if match is not None
+                    else self.catalog.get_by_slug(lang, mount=self.catalog.default_mount.id)
+                )
+                if node is None and i18n.fallback_to_default:
+                    node = self.catalog.get_path("/")
+                if node is None:
+                    raise NotFound(
+                        f"Home page not found for locale: {lang}. Check that the locale has a translated home page."
+                    )
+                return self._markdown_node_response(node)
+
+            @app.route(f"{prefix}/", referenced=True)
+            def localized_home(request: Request, lang=lang_code):
+                self._ensure_catalog()
+                match = self.locale_service.resolve_page(
+                    self.catalog,
+                    f"/{lang}/",
+                    requested_lang=lang,
+                )
+                if match is None:
+                    node = self.catalog.get_by_slug(lang, mount=self.catalog.default_mount.id)
+                    if node is None and i18n.fallback_to_default:
+                        node = self.catalog.get_path("/")
+                    if node is None:
+                        raise NotFound(
+                            f"Home page not found for locale: {lang}. Check that the locale has a translated home page."
+                        )
+                    return self._render_node(node, request)
+                return self._render_negotiated_node(match.node, request, locale_match=match)
+
             @app.route(f"{prefix}/{{slug:path}}", referenced=True)
             def localized_page(request: Request, slug: str = "", lang=lang_code):
                 slug = slug.strip("/")
-                if slug == "docs" or slug.startswith("docs/"):
-                    return self._render_catalog_page(request, requested_lang=lang)
                 if not slug:
-                    node = self.catalog.get_path(f"/{lang}/")
-                    if node is None:
-                        node = self.catalog.get_by_slug(lang, mount=self.catalog.default_mount.id)
-                    if node is None:
-                        raise NotFound(f"Home page not found for locale: {lang}")
-                    return self._render_node(node, request)
-                raise NotFound(f"Document not found: /{lang}/{slug}/")
+                    return localized_home(request, lang=lang)
+                if slug == "index.md":
+                    return localized_home_md(request, lang=lang)
+                return self._render_catalog_page(request, requested_lang=lang)
 
     def _register_contract_refs(self, app: App) -> None:
         directive_templates = (

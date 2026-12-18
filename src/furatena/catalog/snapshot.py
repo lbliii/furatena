@@ -265,7 +265,12 @@ class CatalogSnapshot:
         native = shard.backlinks_for(node) if shard is not None else []
         merged = {item["href"]: dict(item) for item in native}
         merged.update((item["href"], item) for item in indexed)
-        return sorted(merged.values(), key=lambda item: (item["title"].lower(), item["href"]))
+        items = [
+            item
+            for item in merged.values()
+            if (ref_node := self.get(item["href"])) is None or ref_node.lang == node.lang
+        ]
+        return sorted(items, key=lambda item: (item["title"].lower(), item["href"]))
 
     def trail(self, node: DocNode) -> list[dict[str, str]]:
         crumbs = self._shard_for_node(node).trail(node)

@@ -489,7 +489,11 @@ async def test_packaged_shell_chrome_paints_with_own_css(tmp_path: Path) -> None
             await page.goto(ORIGIN + "/portal/")
             await expect(page.locator('link[href$="/static/chirpui.css"]')).to_have_count(0)
             html = await page.content()
-            assert 'querySelector(".fura-navbar-dropdown__trigger")' in html
+            assert "fura-shell-runtime.js" in html
+            shell_runtime = (
+                REPO / "src/furatena/catalog/browser_assets/js/fura-shell-runtime.js"
+            ).read_text(encoding="utf-8")
+            assert 'querySelector(".fura-navbar-dropdown__trigger")' in shell_runtime
             await expect(page.locator(".fura-navbar")).to_have_css("display", "flex")
             trigger = page.locator(".fura-navbar-dropdown__trigger").first
             menu = page.locator(

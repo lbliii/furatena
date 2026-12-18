@@ -27,6 +27,7 @@ CORE_COVERAGE_TESTS = \
 BROWSER_TESTS = \
 	tests/test_reader_review.py \
 	tests/test_api_execution_browser.py \
+	tests/test_api_sidebar_labels_browser.py \
 	tests/test_author_sse_browser.py \
 	tests/test_installed_reader_browser.py \
 	tests/test_kida_shell_browser.py \

@@ -16,9 +16,15 @@ from furatena.catalog.brand import SystemPage
 from furatena.catalog.catalog_nav import derive_site_navigation
 from furatena.catalog.check import check_catalog
 from furatena.catalog.config import default_site_navigation
+from furatena.catalog.context import catalog_children
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
-from furatena.catalog.home_landing import Landing, resolve_home, search_available
+from furatena.catalog.home_landing import (
+    Landing,
+    resolve_home,
+    search_available,
+    static_nav_externalized,
+)
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
@@ -31,6 +37,7 @@ from furatena.catalog.page_assets import (
     page_optional_assets_markup,
     record_for_features,
 )
+from furatena.catalog.registry import nav_section_key
 from furatena.catalog.search_experience import search_nav_attrs
 from furatena.catalog.seo import (
     canonical_url as build_canonical_url,
@@ -79,6 +86,10 @@ def _playground_url() -> str:
     from furatena.catalog.playground_policy import public_endpoint
 
     return public_endpoint(os.environ.get("FURA_PLAYGROUND_URL", ""))
+
+
+# Approved nav design: a (locale, section) sidebar with <= 40 links may be inline.
+NAV_NOJS_INLINE_MAX_LINKS = 40
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +274,107 @@ class RenderContextService:
             )
         return parts
 
+    def _section_children(
+        self, node: Any, view_name: str, child_count: int
+    ) -> list[dict[str, str]]:
+        if child_count <= 0 or not view_name.endswith("doc_list.html"):
+            return []
+        body_md = getattr(node, "body_md", "") or ""
+        if "child-cards" in body_md or "{cards}" in body_md or ":::cards" in body_md:
+            return []
+        stubs = catalog_children(node, self.catalog, include="all")
+        # If the authored body already lists its child pages (e.g. a Topics
+        # list with wikilinks or markdown links), skip auto-generated cards
+        # so the page does not list every child twice.
+        linked = sum(
+            1
+            for stub in stubs
+            if (stub.slug and stub.slug in body_md) or (stub.url and stub.url in body_md)
+        )
+        if stubs and linked * 2 >= len(stubs):
+            return []
+        return [
+            {
+                "title": stub.title,
+                "href": stub.url,
+                "description": stub.description,
+                "type": stub.page_type or "page",
+            }
+            for stub in stubs
+        ]
+
+    def _nav_fragment_src(
+        self,
+        rail_items: list[dict[str, Any]],
+        page_lang: str,
+        current_url: str = "",
+        nav_items: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+    ) -> str:
+        sections = [
+            item
+            for item in rail_items
+            if isinstance(item.get("href"), str) and item["href"] not in ("/", "/search")
+        ]
+        active = next((item for item in sections if item.get("active")), None)
+        if active is None:
+            # Locale fallback pages render default-language content, so no rail
+            # entry is active. Pick the section that contains the requested URL.
+            active = self._section_for_url(sections, page_lang, current_url)
+        if active is not None:
+            return f"/_nav/{page_lang}/{nav_section_key(active['href'])}/sidebar.html"
+        # Pages whose docs_section_nav scoped to a single section (e.g. /docs/
+        # defaulting to the first section, or /releases/ which is not in the rail)
+        # must load that section's scoped fragment instead of the unscoped root.
+        if len(nav_items) == 1:
+            scoped_href = nav_items[0].get("href")
+            if isinstance(scoped_href, str) and scoped_href not in ("/", "/search"):
+                return f"/_nav/{page_lang}/{nav_section_key(scoped_href)}/sidebar.html"
+        return f"/_nav/{page_lang}/sidebar.html"
+
+    @staticmethod
+    def _nav_link_count(items: Any) -> int:
+        """Number of links in a nav tree (each entry with an href, at any depth)."""
+        total = 0
+        for item in items or ():
+            if not isinstance(item, dict):
+                continue
+            if item.get("href"):
+                total += 1
+            total += RenderContextService._nav_link_count(item.get("children"))
+        return total
+
+    def _nav_nojs_inline(self, nav_items: Any) -> bool:
+        """Small section sidebars (<= 40 links) also ship inline for no-JS visitors."""
+        if not static_nav_externalized.get():
+            return False
+        if self.config.presentation.layout == "vanilla":
+            return False
+        return self._nav_link_count(nav_items) <= NAV_NOJS_INLINE_MAX_LINKS
+
+    @staticmethod
+    def _section_for_url(
+        sections: list[dict[str, Any]], page_lang: str, current: str
+    ) -> dict[str, Any] | None:
+        parts = [part for part in current.strip("/").split("/") if part]
+        if parts and parts[0] == page_lang:
+            parts = parts[1:]
+        if len(parts) < 2:
+            return None
+        section_prefix = "/" + "/".join(parts[:2]) + "/"
+        locale_prefix = f"/{page_lang}"
+
+        def strip_locale(href: str) -> str:
+            if href == locale_prefix or href.startswith(locale_prefix + "/"):
+                return href[len(locale_prefix) :] or "/"
+            return href
+
+        matches = [
+            item for item in sections if strip_locale(item["href"]).startswith(section_prefix)
+        ]
+        if not matches:
+            return None
+        return min(matches, key=lambda item: len(item["href"]))
+
     def page_context(
         self,
         node: Any,
@@ -290,14 +402,26 @@ class RenderContextService:
         page_url = f"{base.rstrip('/')}/{active_url.lstrip('/')}"
         view_name = self.views.resolve(node, self.catalog)
         surface = self.views.surface(view_name)
-        child_count = self.catalog.direct_child_count(node.slug, lang=page_lang, mount=node.mount)
+        # Locale fallback pages render the default-language node, so count that
+        # node's own children rather than the requested locale's translations.
+        content_lang = node.lang if locale_match.fallback and node.lang else page_lang
+        # A fallback page shows default-language content, so its sidebar card and
+        # section branch follow the content node, not the untranslated locale URL.
+        content_fallback = bool(locale_match.fallback and node.lang and node.lang != page_lang)
+        nav_url = node.url if content_fallback else active_url
+        nav_lang = node.lang if content_fallback else page_lang
+        child_count = self.catalog.direct_child_count(
+            node.slug, lang=content_lang, mount=node.mount
+        )
         llm_txt_url = f"{page_url.rstrip('/')}/index.txt"
         # Vanilla has one navigation tree. Only a split sidebar can narrow
         # the tree to the active section and keep other sections reachable.
+        # Keep this page's section branch: the static sidebar fallback renders the
+        # page-specific section card from it. The section tree itself is not rendered.
         nav_items = (
-            self.catalog.docs_section_nav(active_url=active_url, lang=page_lang)
+            self.catalog.docs_section_nav(active_url=nav_url, lang=nav_lang)
             if surface == "catalog" and self.config.presentation.layout != "vanilla"
-            else self.catalog.nav_tree(active_url=active_url, lang=page_lang)
+            else self.catalog.nav_tree(active_url=nav_url, lang=nav_lang)
         )
         pages = self.catalog.doc_nodes(lang=page_lang)
         delivery = resolve_delivery_for_node(self.config, node)
@@ -325,10 +449,22 @@ class RenderContextService:
             "playground_parts": [],
             "chirp_docs_surface": surface,
             "nav_items": nav_items,
-            "catalog_rail_items": self.catalog.catalog_rail_items(
-                active_url=active_url, lang=page_lang
+            "catalog_rail_items": (
+                rail_items := self.catalog.catalog_rail_items(active_url=nav_url, lang=nav_lang)
+            ),
+            "nav_nojs_inline": self._nav_nojs_inline(nav_items),
+            "nav_fragment_src": (
+                self._nav_fragment_src(
+                    self.catalog.catalog_rail_items(active_url=node.url, lang=node.lang),
+                    node.lang,
+                    node.url,
+                    nav_items=nav_items,
+                )
+                if content_fallback
+                else self._nav_fragment_src(rail_items, page_lang, active_url, nav_items=nav_items)
             ),
             "child_page_count": child_count,
+            "section_children": self._section_children(node, view_name, child_count),
             "llm_txt_url": llm_txt_url,
             "breadcrumb_items": self.catalog.trail(node),
             "prev_page": prev_node,
@@ -446,11 +582,14 @@ class RenderContextService:
     ) -> dict[str, Any]:
         self.catalog.refresh_if_stale()
         page_lang = self.request_language(request)
-        nav_items = (
-            self.catalog._local_nav_tree(lang=page_lang)
-            if local_only
-            else self.catalog.nav_tree(lang=page_lang)
-        )
+        if static_nav_externalized.get() and self.config.presentation.layout != "vanilla":
+            nav_items: Any = ()
+        else:
+            nav_items = (
+                self.catalog._local_nav_tree(lang=page_lang)
+                if local_only
+                else self.catalog.nav_tree(lang=page_lang)
+            )
         page_nodes = (
             self.catalog._local_doc_nodes(lang=page_lang)
             if local_only

@@ -312,6 +312,14 @@ def _count_source_files(root: Path, extensions: tuple[str, ...]) -> int:
     )
 
 
+def nav_section_key(href: str) -> str:
+    """Stable URL segment for a section's shared sidebar fragment."""
+    cleaned = href.strip("/")
+    if not cleaned:
+        return "root"
+    return cleaned.replace("/", "-")
+
+
 class CatalogRegistry:
     """Federated documentation graph composed of per-mount catalog shards."""
 
@@ -737,6 +745,7 @@ class CatalogRegistry:
                         lazy_html=self.lazy_html,
                         catalog_nav=self.catalog_nav if mount.default else None,
                         rewrite_table=self.rewrite_table,
+                        i18n_config=self.i18n_config,
                     )
                 except Exception as exc:
                     self._record_shard_status(mount, "failed", stage="frozen_load", error=exc)
@@ -1472,6 +1481,7 @@ class CatalogRegistry:
                     lazy_html=False,
                     catalog_nav=self.catalog_nav if mount.default else None,
                     rewrite_table=self.rewrite_table,
+                    i18n_config=self.i18n_config,
                 )
             else:
                 git = mount.source.git
@@ -1795,6 +1805,13 @@ class CatalogRegistry:
             else:
                 await watcher._wait_for_change(token)
 
+    def _notify_validation_update(self) -> None:
+        """Wake author SSE listeners when a background validation snapshot finishes."""
+        watcher = self._watcher
+        if watcher is not None:
+            with watcher._lock:
+                watcher._signal_locked()
+
     def _prioritize_preview(self, node: DocNode) -> None:
         """Only local files already discovered by this registry can be accelerated."""
         watcher = self._watcher
@@ -1840,14 +1857,15 @@ class CatalogRegistry:
                     continue
                 extensions = mount.source.tracked_extensions()
                 root = mount.content_root.resolve()
-                owns_changes = any(
-                    path.is_relative_to(root) and path.suffix.lower() in extensions
+                mount_changed = {
+                    path
                     for path in changed
-                )
-                if not owns_changes:
+                    if path.is_relative_to(root) and path.suffix.lower() in extensions
+                }
+                if not mount_changed:
                     continue
                 try:
-                    candidate = shard.with_refreshed_sources()
+                    candidate = shard.with_refreshed_sources(changed_paths=mount_changed)
                 except Exception as exc:
                     self._record_shard_status(
                         mount, "ok", stage="live_refresh", loaded_from="live", error=exc
@@ -2086,7 +2104,12 @@ class CatalogRegistry:
         native = shard.backlinks_for(node) if shard is not None else []
         merged = {item["href"]: dict(item) for item in native}
         merged.update((item["href"], item) for item in indexed)
-        return sorted(merged.values(), key=lambda item: (item["title"].lower(), item["href"]))
+        items = [
+            item
+            for item in merged.values()
+            if (ref_node := self.get(item["href"])) is None or ref_node.lang == node.lang
+        ]
+        return sorted(items, key=lambda item: (item["title"].lower(), item["href"]))
 
     def trail(self, node: DocNode) -> list[dict[str, str]]:
         crumbs = self._shard_for_node(node).trail(node)
@@ -2289,7 +2312,7 @@ class CatalogRegistry:
             shard = shards.get(mount.id)
             if shard is None:
                 continue
-            section_items = shard.nav_tree(active_url=active_url)
+            section_items = shard.nav_tree(active_url=active_url, lang=lang)
             if len(self.mounts) == 1:
                 return section_items
             if not section_items:
@@ -2659,8 +2682,7 @@ def _doc_catalog_resident_size(catalog: DocCatalog) -> int:
         catalog._raw_pages,
         catalog._stubs,
         catalog._slug_to_url,
-        catalog._doc_nodes,
-        catalog._doc_nodes_lang,
+        catalog._doc_nodes_by_lang,
     ]
     return sum(_deep_resident_size(value, seen) for value in values)
 

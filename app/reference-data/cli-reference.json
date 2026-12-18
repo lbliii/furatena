@@ -1786,9 +1786,90 @@
         },
         {
           "choices": [],
+          "default": null,
+          "help": "Import a Hugo documentation site and emit a migration dry-run report",
+          "label": "--hugo",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
           "default": false,
           "help": "Create reversible canonical siblings only for conflict-free MDX conversions",
           "label": "--apply-safe",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Target directory for imported Furatena project (--hugo)",
+          "label": "--output",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Comma-separated locale codes to import (--hugo)",
+          "label": "--locales",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Optional content subdirectory to import, e.g. docs (--hugo)",
+          "label": "--section",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Run Furatena static export after Hugo import",
+          "label": "--build",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Output directory for static export (--hugo --build)",
+          "label": "--build-output",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Directory for dry-run-report.{md,json} (--hugo)",
+          "label": "--report-dir",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Disable default-language fallback (--hugo)",
+          "label": "--no-fallback",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Include Hugo draft pages (--hugo)",
+          "label": "--include-drafts",
           "nargs": 0,
           "required": false,
           "type": "bool"

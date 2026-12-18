@@ -37,7 +37,7 @@ input = true
 {% end %}
 {% end %}
 
-{% def docs_nav_node(item, depth=0, label=none) %}
+{% def docs_nav_node(item, depth=0, label=none, parent_href='') %}
 {% let children = item.children ?? () %}
 {% let has_children = children | length > 0 %}
 {% let is_active = item.active ?? false %}
@@ -50,7 +50,7 @@ input = true
 {% if has_children %}
   {% if depth > 0 %}
   {% let section_slug = (item_href if item_href else (item_title | lower)) | replace('/', '-') | replace(' ', '-') | replace('.', '-') %}
-  {% let section_id = 'docs-nav-sect-' ~ section_slug %}
+  {% let section_id = 'docs-nav-sect-' ~ (section_slug ~ '-d' ~ depth if (item_href and item_href == parent_href) else section_slug) %}
   <div class="fura-sidebar__section chirp-theme-docs-nav__section chirp-theme-docs-nav__section--has-toggle chirp-theme-docs-nav__section--depth-{{ depth }}{{ ' is-active' if is_branch_active else '' }}">
     <div class="chirp-theme-docs-nav__section-header">
       <button type="button"
@@ -82,7 +82,7 @@ input = true
     </div>
     <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links" id="{{ section_id }}"{% if not is_branch_active %} hidden{% end %}>
       {% for child in children %}
-      {{ docs_nav_node(child, depth + 1) }}
+      {{ docs_nav_node(child, depth + 1, none, item_href) }}
       {% end %}
     </div>
   </div>
@@ -108,7 +108,7 @@ input = true
     {% end %}
     <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
       {% for child in children %}
-      {{ docs_nav_node(child, depth + 1) }}
+      {{ docs_nav_node(child, depth + 1, none, item_href) }}
       {% end %}
     </div>
   </div>
@@ -135,7 +135,10 @@ input = true
     {{ docs_nav_node(child, 1) }}
     {% end %}
   {% else %}
-    {{ docs_nav_node(item, 0, "Overview" if overview else none) }}
+    {% let _child_hrefs = (item.children ?? ()) | map(attribute="href") | list %}
+    {% let _has_overview_child = (_child_hrefs | select("match", ".*/overview/?$") | list) | length > 0 %}
+    {% let _use_overview = overview and not _has_overview_child %}
+    {{ docs_nav_node(item, 0, "Overview" if _use_overview else none) }}
   {% end %}
   {% endfor %}
 {% end %}

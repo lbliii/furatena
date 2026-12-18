@@ -294,6 +294,10 @@ def test_fallback_notice_survives_htmx_fragment_switch(
         return source.text, fragment.text, forged.text, moved.href
 
     source_html, fragment_html, forged_html, moved_href = asyncio.run(fetch())
+    # Version switching behavior lives in the external shell runtime now.
+    source_html = source_html + (
+        REPO / "src/furatena/catalog/browser_assets/js/fura-shell-runtime.js"
+    ).read_text(encoding="utf-8")
     assert "version_fallback=ancestor" in source_html
     assert "version_source=docs%3Alatest%3Atopic%2Fnew" in source_html
     assert 'hx-boost="true"' in source_html
@@ -407,11 +411,11 @@ def test_projection_cache_is_coalesced_and_writes_deterministic_bytes(
 
 
 def test_packaged_docs_theme_preserves_fragment_version_switching() -> None:
-    runtime = (REPO / "src/furatena/catalog/_templates/runtime/shell.html").read_text(
+    runtime = (REPO / "src/furatena/catalog/browser_assets/js/fura-shell-runtime.js").read_text(
         encoding="utf-8"
     )
     version_selector = runtime.split("function setupVersionSelector()", 1)[1].split(
-        "function studioHasDraft(", 1
+        "function setupAuthorReload(", 1
     )[0]
     layout = (REPO / "src/furatena/themes/docs/layouts/docs_catalog.html").read_text(
         encoding="utf-8"

@@ -260,7 +260,11 @@ def test_boosted_oob_targets_exist_in_the_persistent_shell(docs_client: TestClie
     assert 'id="error_meta_oob"' in full
     assert full.index('id="chirp-shell-actions"') > full.index('id="main"')
     assert 'class="fura-card__header-content"' in full
-    assert 'event.key === "/"' in full
+    assert "fura-search-runtime.js" in full
+    search_runtime = (
+        REPO / "src/furatena/catalog/browser_assets/js/fura-search-runtime.js"
+    ).read_text(encoding="utf-8")
+    assert 'event.key === "/"' in search_runtime
     for tag in re.findall(r"<[^>]*\shx-swap-oob[^>]*>", boosted):
         match = re.search(r'\sid="([^"]+)"', tag)
         assert match, tag

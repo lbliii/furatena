@@ -128,7 +128,7 @@ class ViewRegistry:
             key = "api_reference" if layout == "api" else "doc"
             return self._views.get(key) or self._views.get("default") or "views/doc.html"
         if view_kind == "doc" and catalog is not None and is_section_root(node):
-            child_count = catalog.direct_child_count(node.slug, mount=node.mount)
+            child_count = catalog.direct_child_count(node.slug, lang=node.lang, mount=node.mount)
             if child_count > 0:
                 doc_list = self._views.get("doc_list")
                 if doc_list:

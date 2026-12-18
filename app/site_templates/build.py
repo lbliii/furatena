@@ -53,6 +53,7 @@ GLOBALS = (
     "fura_form_proof",
     "fura_presentation",
     "fura_reader",
+    "fura_static_nav_externalized",
     "route_link_attrs",
     "search_partial_attrs",
     "t",

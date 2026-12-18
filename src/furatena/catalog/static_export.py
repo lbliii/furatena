@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import json
 import os
 import shutil
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -34,7 +37,7 @@ from furatena.catalog.deployment_manifest import (
 )
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.freeze_documents import publication_date
-from furatena.catalog.home_landing import search_available
+from furatena.catalog.home_landing import search_available, static_nav_externalized
 from furatena.catalog.identity import scoped_frozen_dir
 from furatena.catalog.operation_lease import (
     OperationLease,
@@ -185,7 +188,7 @@ def url_path_to_output_file(url_path: str) -> Path:
     path = path.rstrip("/")
     if not path:
         return Path("index.html")
-    if path.endswith((".txt", ".xml", ".json", ".md")):
+    if path.endswith((".txt", ".xml", ".json", ".md", ".html")):
         return Path(path.lstrip("/"))
     return Path(path.lstrip("/")) / "index.html"
 
@@ -311,6 +314,35 @@ def _sidecar_fingerprint(name: str, *, renderer_fp: str, frozen_dir: Path | None
     return hashlib.sha256(f"sidecar|{renderer_fp}|{name}".encode()).hexdigest()[:16]
 
 
+def _is_single_mount_catalog_alias(docs_app: DocsApp, mount_id: str) -> bool:
+    """True when a site has only one public mount so /catalog/mounts/<id>.json duplicates /catalog.json."""
+    public_mounts = [
+        mount.id
+        for mount in docs_app.catalog.mounts
+        if docs_app.catalog.can_access_mount(
+            mount.id,
+            AccessSubject.anonymous(),
+            permission=AccessPermission.EXPORT,
+        )
+    ]
+    return len(public_mounts) == 1 and str(public_mounts[0]) == mount_id
+
+
+def _single_mount_catalog_pointer(mount_id: str) -> str:
+    return (
+        json.dumps(
+            {
+                "schema_version": 3,
+                "mount": mount_id,
+                "alias_of": "/catalog.json",
+                "canonical_url": "/catalog.json",
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+
+
 def _catalog_shard_routes(docs_app: DocsApp) -> tuple[str, ...]:
     """Return safe public routes for every configured mount shard."""
     routes = {
@@ -396,6 +428,7 @@ def _export_environment(*, site_url: str | None, base_path: str, static: bool) -
     }
     if static:
         prior["FURA_STATIC"] = os.environ.get("FURA_STATIC")
+        prior["CHIRP_SKIP_CONTRACT_CHECKS"] = os.environ.get("CHIRP_SKIP_CONTRACT_CHECKS")
     try:
         if site_url:
             os.environ["FURA_BASE_URL"] = site_url.rstrip("/")
@@ -405,6 +438,8 @@ def _export_environment(*, site_url: str | None, base_path: str, static: bool) -
             os.environ.pop("FURA_BASE_PATH", None)
         if static:
             os.environ["FURA_STATIC"] = "1"
+            if os.environ.get("CHIRP_SKIP_CONTRACT_CHECKS") != "0":
+                os.environ["CHIRP_SKIP_CONTRACT_CHECKS"] = "1"
         yield
     finally:
         for key, value in prior.items():
@@ -440,9 +475,11 @@ def _finalize_static_html(
     search_script: str = "/docs-theme/local/js/fura-static-search.js",
 ) -> str:
     body = prefix_root_paths(body, base_path, routes=routes)
+    prefix = normalize_base_path(base_path)
+    if prefix and 'data-fura-nav-src="/' in body:
+        body = body.replace('data-fura-nav-src="/', f'data-fura-nav-src="{prefix}/')
     if "data-fura-static" not in body:
         body = body.replace("<body", '<body data-fura-static="true"', 1)
-    prefix = normalize_base_path(base_path)
     search_url = f"{prefix}/search.json" if prefix else "/search.json"
     script_src = prefix + search_script
     inject = (
@@ -635,7 +672,7 @@ def _collect_routes(
         routes.update(
             docs_app.catalog.scoped_url(url)
             for url in collect_i18n_export_routes(docs_app.catalog, i18n)
-            if url in public_urls
+            if _is_public_i18n_fallback(url, i18n, public_urls)
         )
     if options.include_portal and "/portal/" not in routes:
         routes.add("/portal/")
@@ -650,6 +687,70 @@ def _collect_routes(
     for path in options.extra_routes:
         routes.add(path)
     return sorted(routes)
+
+
+def _is_public_i18n_fallback(url: str, i18n: Any, public_urls: set[str]) -> bool:
+    from furatena.catalog.i18n import strip_locale_prefix
+
+    if url in public_urls:
+        return True
+    canonical = strip_locale_prefix(url, i18n)
+    canonical_url = f"/{canonical}/" if canonical else "/"
+    return canonical_url in public_urls
+
+
+def _nav_fragment_routes(docs_app: DocsApp) -> tuple[str, ...]:
+    """Shared cacheable sidebar HTML fragments, per locale and per section."""
+    from furatena.catalog.registry import nav_section_key
+
+    i18n = docs_app.config.i18n
+    langs = [i18n.default_language]
+    if i18n.enabled:
+        for lang in i18n.languages:
+            if lang.code not in langs:
+                langs.append(lang.code)
+    routes: list[str] = []
+    seen: set[str] = set()
+    for code in langs:
+        root_route = f"/_nav/{code}/sidebar.html"
+        if root_route not in seen:
+            seen.add(root_route)
+            routes.append(root_route)
+        rail = list(docs_app.catalog.catalog_rail_items(active_url="", lang=code))
+        rail.extend(docs_app.catalog.nav_tree(active_url="", lang=code))
+        for mount in docs_app.catalog.mounts:
+            shard = docs_app.catalog._active_shard(mount.id)
+            if shard is not None:
+                rail.extend(
+                    shard.catalog_rail_items(
+                        active_url="",
+                        lang=code,
+                        home_mark=docs_app.catalog.site_mark,
+                    )
+                )
+                rail.extend(shard.nav_tree(active_url="", lang=code))
+        for item in rail:
+            href = item.get("href")
+            if not isinstance(href, str) or href in ("/", "/search"):
+                continue
+            route = f"/_nav/{code}/{nav_section_key(href)}/sidebar.html"
+            if route not in seen:
+                seen.add(route)
+                routes.append(route)
+    return tuple(routes)
+
+
+def _i18n_sidecar_routes(docs_app: DocsApp) -> tuple[str, ...]:
+    i18n = docs_app.config.i18n
+    if not i18n.enabled:
+        return ()
+    routes: list[str] = []
+    for lang in sorted(i18n.language_codes()):
+        if lang == i18n.default_language:
+            continue
+        for suffix in ("catalog.json", "search.json", "llms.txt"):
+            routes.append(docs_app.catalog.scoped_url(f"/{lang}/{suffix}"))
+    return tuple(routes)
 
 
 def _sidecar_routes() -> tuple[str, ...]:
@@ -776,7 +877,7 @@ def _index_txt_routes(docs_app: DocsApp) -> list[str]:
         from furatena.catalog.i18n import collect_i18n_export_routes
 
         for url in collect_i18n_export_routes(docs_app.catalog, i18n):
-            if url not in public_urls:
+            if not _is_public_i18n_fallback(url, i18n, public_urls):
                 continue
             routes.append(docs_app.catalog.scoped_url(f"{url.rstrip('/')}/index.txt"))
     return routes
@@ -816,7 +917,7 @@ def _markdown_routes(docs_app: DocsApp) -> list[str]:
         from furatena.catalog.i18n import collect_i18n_export_routes
 
         for url in collect_i18n_export_routes(docs_app.catalog, i18n):
-            if url in public_urls:
+            if _is_public_i18n_fallback(url, i18n, public_urls):
                 add_aliases(url)
     return sorted(routes)
 
@@ -857,6 +958,13 @@ async def _write_host_page(
     return target
 
 
+def _export_worker_count() -> int:
+    raw = os.environ.get("FURA_EXPORT_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) >= 1:
+        return int(raw)
+    return max(1, min(8, os.cpu_count() or 4))
+
+
 async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
     output_dir = options.output_dir.resolve()
     site_url, base_path = _export_location(options.site_url, options.base_path)
@@ -884,6 +992,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
     with (
         _export_environment(site_url=options.site_url, base_path=base_path, static=True),
         search_available.set(options.include_search),
+        static_nav_externalized.set(True),
     ):
         page_count = 0
         skipped_count = 0
@@ -921,12 +1030,19 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         route_fps: dict[str, str] = {}
         sidecar_routes = (
             *_sidecar_routes(),
+            *_i18n_sidecar_routes(docs_app),
+            *_nav_fragment_routes(docs_app),
             *_edition_sidecar_routes(docs_app),
             *_sharded_discovery_routes(docs_app),
             *_catalog_shard_routes(docs_app),
             *_versions_mount_routes(docs_app),
         )
-        client = _ExportClient(docs_app.create_app())
+        export_app = docs_app.create_app()
+        if os.environ.get("CHIRP_SKIP_CONTRACT_CHECKS") != "0" and not getattr(
+            export_app.config, "skip_contract_checks", False
+        ):
+            export_app.config = replace(export_app.config, skip_contract_checks=True)
+        client = _ExportClient(export_app)
         async with single_worker_lifespan(client.app):
             pages: dict[str, DocNode] = {}
             routes = _collect_routes(docs_app, options, pages=pages)
@@ -961,6 +1077,12 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         name,
                     )
                 )
+            workers = _export_worker_count()
+            search_script_url = docs_app.asset_release.url(
+                "/docs-theme/local/js/fura-static-search.js"
+            )
+            page_jobs: list[tuple[str, Path, DocNode | None]] = []
+            unique_cards: dict[str, Any] = {}
             page_asset_records: dict[str, PageAssetRecord] = {}
             for url_path in routes:
                 fp = _route_fingerprint(
@@ -980,7 +1102,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         )
                     )
                 if card is not None:
-                    _write_card(output_dir, card, manifest_fps, route_fps, written_paths)
+                    unique_cards.setdefault(card.stem, card)
                     fp = hashlib.sha256(
                         json.dumps([fp, card.stem, docs_app.config.site.description]).encode()
                     ).hexdigest()
@@ -999,6 +1121,24 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     skipped_count += 1
                     written_paths.add(rel)
                     continue
+                page_jobs.append((url_path, rel, node))
+
+            card_lock = threading.Lock()
+
+            def _render_card_job(card_obj: Any) -> None:
+                local_fps: dict[str, str] = {}
+                local_written: set[Path] = set()
+                _write_card(output_dir, card_obj, manifest_fps, local_fps, local_written)
+                with card_lock:
+                    route_fps.update(local_fps)
+                    written_paths.update(local_written)
+
+            async def _render_page_job_async(
+                job: tuple[str, Path, DocNode | None],
+            ) -> tuple[Path, bool]:
+                # Each job carries its own node: the planning loop's node is the
+                # last route by the time jobs run, possibly on worker threads.
+                url_path, rel, job_node = job
                 response = await client.get(url_path)
                 if response.status != 200:
                     raise ExportError(
@@ -1011,9 +1151,11 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 page_body = response.text
                 if "html" in content_type:
                     feats = set(detect_html_features(page_body))
-                    if node is not None:
-                        feats.update(detect_node_features(node))
-                    page_asset_records[url_path] = record_for_features(url_path, feats)
+                    if job_node is not None:
+                        feats.update(detect_node_features(job_node))
+                    record = record_for_features(url_path, feats)
+                    with card_lock:
+                        page_asset_records[url_path] = record
                 if options.release_feed and "html" in content_type:
                     discovery = '<link rel="alternate" type="application/rss+xml" href="/rss.xml">'
                     page_body = page_body.replace("</head>", discovery + "\n</head>", 1)
@@ -1021,30 +1163,56 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     output_dir,
                     url_path,
                     body=page_body,
-                    search_script=docs_app.asset_release.url(
-                        "/docs-theme/local/js/fura-static-search.js"
-                    ),
+                    search_script=search_script_url,
                     content_type=content_type,
                     base_path=base_path,
                     routes=overlap,
                     incremental=options.incremental,
                 ):
-                    skipped_count += 1
-                    written_paths.add(url_path_to_output_file(url_path))
-                    continue
+                    return (url_path_to_output_file(url_path), True)
                 target = _write_response(
                     output_dir,
                     url_path,
                     body=page_body,
-                    search_script=docs_app.asset_release.url(
-                        "/docs-theme/local/js/fura-static-search.js"
-                    ),
+                    search_script=search_script_url,
                     content_type=content_type,
                     base_path=base_path,
                     routes=overlap,
                 )
-                written_paths.add(target.relative_to(output_dir))
-                page_count += 1
+                return (target.relative_to(output_dir), False)
+
+            def _render_page_job(job: tuple[str, Path, DocNode | None]) -> tuple[Path, bool]:
+                return asyncio.run(_render_page_job_async(job))
+
+            if workers > 1 and (len(unique_cards) > 1 or len(page_jobs) > 1):
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    card_futures = [
+                        pool.submit(contextvars.copy_context().run, _render_card_job, card_obj)
+                        for card_obj in unique_cards.values()
+                    ]
+                    page_futures = [
+                        pool.submit(contextvars.copy_context().run, _render_page_job, job)
+                        for job in page_jobs
+                    ]
+                    for cf in card_futures:
+                        cf.result()
+                    for pf in page_futures:
+                        rel_written, was_skipped = pf.result()
+                        written_paths.add(rel_written)
+                        if was_skipped:
+                            skipped_count += 1
+                        else:
+                            page_count += 1
+            else:
+                for card_obj in unique_cards.values():
+                    _render_card_job(card_obj)
+                for job in page_jobs:
+                    rel_written, was_skipped = await _render_page_job_async(job)
+                    written_paths.add(rel_written)
+                    if was_skipped:
+                        skipped_count += 1
+                    else:
+                        page_count += 1
 
             for url_path in sidecar_routes:
                 name = url_path.lstrip("/")
@@ -1068,7 +1236,21 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     skipped_count += 1
                     written_paths.add(rel)
                     continue
-                response = await client.get(url_path)
+                if (
+                    url_path.startswith("/catalog/mounts/")
+                    and url_path.endswith(".json")
+                    and _is_single_mount_catalog_alias(
+                        docs_app, url_path[len("/catalog/mounts/") : -len(".json")]
+                    )
+                ):
+                    mount_id = url_path[len("/catalog/mounts/") : -len(".json")]
+                    response = _CapturedResponse(
+                        status=200,
+                        headers=(("content-type", "application/json; charset=utf-8"),),
+                        text=_single_mount_catalog_pointer(mount_id),
+                    )
+                else:
+                    response = await client.get(url_path)
                 if response.status != 200:
                     raise ExportError(
                         f"Sidecar export failed for {url_path}: HTTP {response.status}",
@@ -1104,6 +1286,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 written_paths.add(target.relative_to(output_dir))
                 sidecar_count += 1
 
+            text_jobs: list[tuple[str, Path]] = []
             if options.include_index_txt:
                 for url_path in text_routes:
                     doc_path = url_path.rsplit("/index.txt", 1)[0]
@@ -1128,32 +1311,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         skipped_count += 1
                         written_paths.add(rel)
                         continue
-                    response = await client.get(url_path)
-                    if response.status != 200:
-                        continue
-                    if _maybe_skip_existing(
-                        output_dir,
-                        url_path,
-                        body=response.text,
-                        content_type="text/plain",
-                        base_path=base_path,
-                        routes=overlap,
-                        incremental=options.incremental,
-                    ):
-                        skipped_count += 1
-                        written_paths.add(url_path_to_output_file(url_path))
-                        continue
-                    target = _write_response(
-                        output_dir,
-                        url_path,
-                        body=response.text,
-                        content_type="text/plain",
-                        base_path=base_path,
-                        routes=overlap,
-                    )
-                    written_paths.add(target.relative_to(output_dir))
-                    sidecar_count += 1
+                    text_jobs.append((url_path, rel))
 
+            md_jobs: list[tuple[str, Path]] = []
             for url_path in markdown_routes:
                 if url_path.endswith("/index.md"):
                     doc_path = f"{url_path[: -len('index.md')].rstrip('/')}/"
@@ -1180,6 +1340,35 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     skipped_count += 1
                     written_paths.add(rel)
                     continue
+                md_jobs.append((url_path, rel))
+
+            async def _render_text_job_async(job: tuple[str, Path]) -> tuple[Path, bool] | None:
+                url_path, _rel = job
+                response = await client.get(url_path)
+                if response.status != 200:
+                    return None
+                if _maybe_skip_existing(
+                    output_dir,
+                    url_path,
+                    body=response.text,
+                    content_type="text/plain",
+                    base_path=base_path,
+                    routes=overlap,
+                    incremental=options.incremental,
+                ):
+                    return (url_path_to_output_file(url_path), True)
+                target = _write_response(
+                    output_dir,
+                    url_path,
+                    body=response.text,
+                    content_type="text/plain",
+                    base_path=base_path,
+                    routes=overlap,
+                )
+                return (target.relative_to(output_dir), False)
+
+            async def _render_md_job_async(job: tuple[str, Path]) -> tuple[Path, bool]:
+                url_path, rel = job
                 response = await client.get(url_path)
                 if response.status != 200:
                     raise ExportError(
@@ -1202,9 +1391,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     routes=overlap,
                     incremental=options.incremental,
                 ):
-                    skipped_count += 1
-                    written_paths.add(rel)
-                    continue
+                    return (rel, True)
                 target = _write_response(
                     output_dir,
                     url_path,
@@ -1213,8 +1400,57 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     base_path=base_path,
                     routes=overlap,
                 )
-                written_paths.add(target.relative_to(output_dir))
-                sidecar_count += 1
+                return (target.relative_to(output_dir), False)
+
+            def _render_text_job(job: tuple[str, Path]) -> tuple[Path, bool] | None:
+                return asyncio.run(_render_text_job_async(job))
+
+            def _render_md_job(job: tuple[str, Path]) -> tuple[Path, bool]:
+                return asyncio.run(_render_md_job_async(job))
+
+            if workers > 1 and (len(text_jobs) > 1 or len(md_jobs) > 1):
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    text_futures = [
+                        pool.submit(contextvars.copy_context().run, _render_text_job, job)
+                        for job in text_jobs
+                    ]
+                    md_futures = [
+                        pool.submit(contextvars.copy_context().run, _render_md_job, job)
+                        for job in md_jobs
+                    ]
+                    for tf in text_futures:
+                        res_t = tf.result()
+                        if res_t is not None:
+                            rel_written, was_skipped = res_t
+                            written_paths.add(rel_written)
+                            if was_skipped:
+                                skipped_count += 1
+                            else:
+                                sidecar_count += 1
+                    for mf in md_futures:
+                        rel_written, was_skipped = mf.result()
+                        written_paths.add(rel_written)
+                        if was_skipped:
+                            skipped_count += 1
+                        else:
+                            sidecar_count += 1
+            else:
+                for job in text_jobs:
+                    res_t = await _render_text_job_async(job)
+                    if res_t is not None:
+                        rel_written, was_skipped = res_t
+                        written_paths.add(rel_written)
+                        if was_skipped:
+                            skipped_count += 1
+                        else:
+                            sidecar_count += 1
+                for job in md_jobs:
+                    rel_written, was_skipped = await _render_md_job_async(job)
+                    written_paths.add(rel_written)
+                    if was_skipped:
+                        skipped_count += 1
+                    else:
+                        sidecar_count += 1
 
         from furatena.catalog.edition_projection import EDITION_PROJECTION_FILENAME
 

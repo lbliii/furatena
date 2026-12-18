@@ -306,7 +306,7 @@ class DocCatalog:
         self._nodes: list[DocNode] = []
         self._nodes_by_url: dict[str, DocNode] = {}
         self._nodes_by_slug: dict[str, DocNode] = {}
-        self._doc_nodes: list[DocNode] | None = None
+        self._doc_nodes_by_lang: dict[str | None, list[DocNode]] = {}
         self._nav_cache: dict[str, list[dict[str, Any]]] = {}
         self._backlinks: dict[str, list[dict[str, str]]] = {}
         self._source_mtimes: dict[Path, float] = {}
@@ -339,7 +339,6 @@ class DocCatalog:
             for key, value in (identity_meta or {}).items()
             if key in {"tenant", "workspace", "site"} and value not in (None, "")
         }
-        self._doc_nodes_lang: str | None = None
         self._load()
 
     def attach_watcher(self, watcher) -> None:
@@ -354,13 +353,16 @@ class DocCatalog:
         if not dirty_paths:
             return False
 
-        return self._refresh_sources()
+        return self._refresh_sources(changed_paths=dirty_paths)
 
     @property
     def rewrite_table(self) -> RewriteTable:
         return self._renderer.rewrite_table
 
-    def with_refreshed_sources(self) -> DocCatalog | None:
+    def with_refreshed_sources(
+        self,
+        changed_paths: set[Path] | None = None,
+    ) -> DocCatalog | None:
         """Prepare a new shard while readers continue using the published generation."""
         updated = copy(self)
         updated._nodes = self._nodes.copy()
@@ -370,17 +372,23 @@ class DocCatalog:
         updated._body_by_slug = self._body_by_slug.copy()
         updated._last_invalidations = self._last_invalidations.copy()
         updated._last_invalidation_regions = self._last_invalidation_regions.copy()
+        updated._source_mtimes = self._source_mtimes.copy()
+        updated._stubs = self._stubs.copy()
+        updated._slug_to_url = self._slug_to_url.copy()
         updated._html_cache = {}
         updated._nav_cache = {}
         updated._frozen_edges = None
         updated._renderer = copy(self._renderer)
-        return updated if updated._refresh_sources() else None
+        return updated if updated._refresh_sources(changed_paths=changed_paths) else None
 
-    def _refresh_sources(self) -> bool:
+    def _refresh_sources(self, changed_paths: set[Path] | None = None) -> bool:
         from furatena.catalog.directives.kida_render import clear_directive_cache
 
         previous_pages = self._raw_pages
-        self._scan_sources()
+        if changed_paths and self._scan_changed_sources(changed_paths) is not None:
+            pass
+        else:
+            self._scan_sources()
         previous = {page["path"]: page for page in previous_pages}
         current = {page["path"]: page for page in self._raw_pages}
         # Author writes also reach the watcher. Keep the first publication's
@@ -477,8 +485,7 @@ class DocCatalog:
         self._nodes = []
         self._nodes_by_url = {}
         self._nodes_by_slug = {}
-        self._doc_nodes = None
-        self._doc_nodes_lang = None
+        self._doc_nodes_by_lang = {}
         self._nav_cache = {}
         self._backlinks = {}
         self._source_mtimes = {}
@@ -500,7 +507,12 @@ class DocCatalog:
             return []
 
         overlay_pages: list[PageSource] = []
-        for lang in self.i18n_config.language_codes():
+        # language_codes() is a frozenset, whose iteration order changes with
+        # each process's hash seed. Scan locales in configured order so node,
+        # page, and edge order (and catalog fingerprints) stay build-stable.
+        locale_order = [lang.code for lang in self.i18n_config.languages]
+        locale_order.extend(sorted(self.i18n_config.language_codes() - set(locale_order)))
+        for lang in locale_order:
             if lang == self.i18n_config.default_language:
                 continue
             lang_dir = locale_root / lang
@@ -530,6 +542,16 @@ class DocCatalog:
                 )
         return overlay_pages
 
+    @staticmethod
+    def _coerce_weight(value: Any, default: int = 100) -> int:
+        if value is None or isinstance(value, bool):
+            return default
+        try:
+            coerced = int(float(value))
+        except TypeError, ValueError:
+            return default
+        return coerced or default
+
     def _scan_sources(self) -> list[dict[str, Any]]:
         self._source_mtimes = {}
         scanned = self._source_provider.enumerate(
@@ -537,6 +559,11 @@ class DocCatalog:
             url_prefix=self.url_prefix,
             include_private=self.include_private,
         )
+        if self.i18n_config.enabled:
+            locale_dir = self.i18n_config.locale_content_dir
+            scanned = [
+                page for page in scanned if Path(page.source_path).parts[:1] != (locale_dir,)
+            ]
         for page in scanned:
             self._source_mtimes[page.path] = page.path.stat().st_mtime
 
@@ -581,12 +608,8 @@ class DocCatalog:
                 url=page["url"],
                 title=str(meta.get("title") or slug.rsplit("/", 1)[-1].replace("-", " ").title()),
                 description=str(meta.get("description") or ""),
-                weight=int(
-                    meta["order"]
-                    if meta.get("order") is not None
-                    else meta["weight"]
-                    if meta.get("weight")
-                    else 100
+                weight=self._coerce_weight(
+                    meta["order"] if meta.get("order") is not None else meta.get("weight")
                 ),
                 page_type=str(meta.get("type") or meta.get("layout") or "page"),
                 section=bool(meta.get("section_root"))
@@ -598,6 +621,132 @@ class DocCatalog:
         self._raw_pages = raw_pages
         self._stubs = stubs
         self._slug_to_url = slug_to_url
+        return raw_pages
+
+    def _build_stub_for_page(
+        self,
+        page: dict[str, Any],
+        source: PageSource | None,
+    ) -> NodeStub:
+        meta = page["meta"]
+        self._apply_identity_defaults(meta)
+        slug = page["slug"]
+        if source is not None:
+            provenance_meta = self._source_provider.provenance(source, mount=self.mount).to_meta()
+            for key, value in provenance_meta.items():
+                if key == "provenance":
+                    existing = (
+                        meta.get("provenance") if isinstance(meta.get("provenance"), dict) else {}
+                    )
+                    meta["provenance"] = {**value, **existing}
+                elif value not in (None, ""):
+                    meta.setdefault(key, value)
+            meta.setdefault("source_fingerprint", self._source_provider.fingerprint(source).value)
+        return NodeStub(
+            slug=slug,
+            url=page["url"],
+            title=str(meta.get("title") or slug.rsplit("/", 1)[-1].replace("-", " ").title()),
+            description=str(meta.get("description") or ""),
+            weight=self._coerce_weight(
+                meta["order"] if meta.get("order") is not None else meta.get("weight")
+            ),
+            page_type=str(meta.get("type") or meta.get("layout") or "page"),
+            section=bool(meta.get("section_root"))
+            or page["path"].name in self.source_config.index_files,
+            icon=str(meta.get("icon") or ""),
+            public=is_public_meta(meta),
+        )
+
+    def _scan_single_path(self, resolved: Path) -> PageSource | None:
+        content_root = self.content_root.resolve()
+        if not resolved.is_file() or not resolved.is_relative_to(content_root):
+            return None
+        rel = resolved.relative_to(content_root)
+        if self.i18n_config.enabled:
+            locale_dir = self.i18n_config.locale_content_dir
+            if rel.parts[:1] == (locale_dir,):
+                if len(rel.parts) < 3:
+                    return None
+                lang = rel.parts[1]
+                if (
+                    lang == self.i18n_config.default_language
+                    or lang not in self.i18n_config.language_codes()
+                ):
+                    return None
+                lang_dir = content_root / locale_dir / lang
+                page = self._scanner.scan_file(
+                    lang_dir,
+                    resolved,
+                    url_prefix=self.url_prefix,
+                    include_private=self.include_private,
+                )
+                if page is None:
+                    return None
+                meta = dict(page.meta)
+                meta.setdefault("lang", lang)
+                return PageSource(
+                    path=page.path,
+                    content_format=page.content_format,
+                    meta=meta,
+                    body=page.body,
+                    source_path=str(Path(locale_dir) / lang / page.source_path),
+                    url=locale_url(page.url, lang, self.i18n_config),
+                    slug=locale_slug(page.slug, lang, self.i18n_config),
+                )
+        return self._scanner.scan_file(
+            content_root,
+            resolved,
+            url_prefix=self.url_prefix,
+            include_private=self.include_private,
+        )
+
+    def _scan_changed_sources(self, changed_paths: set[Path]) -> list[dict[str, Any]] | None:
+        """Incrementally rescan only changed_paths instead of walking the full content tree."""
+        from furatena.catalog.sources.providers import FilesystemSourceProvider
+
+        if not changed_paths or not self._raw_pages:
+            return None
+        if not isinstance(self._source_provider, FilesystemSourceProvider):
+            return None
+        if len(changed_paths) > max(1, len(self._raw_pages) // 2):
+            return None
+
+        raw_by_path: dict[Path, dict[str, Any]] = {
+            page["path"].resolve(): page for page in self._raw_pages
+        }
+        stubs = dict(self._stubs)
+        slug_to_url = dict(self._slug_to_url)
+        source_mtimes = dict(self._source_mtimes)
+
+        for path in changed_paths:
+            resolved = path.resolve()
+            old_page = raw_by_path.pop(resolved, None)
+            source_mtimes.pop(resolved, None)
+            if old_page is not None:
+                old_slug = old_page["slug"]
+                stubs.pop(old_slug, None)
+                slug_to_url.pop(old_slug, None)
+
+            scanned = self._scan_single_path(resolved)
+            if scanned is None:
+                continue
+            source_mtimes[scanned.path] = scanned.path.stat().st_mtime
+            slug_to_url[scanned.slug] = scanned.url
+            resolved_sources = self._scanner.resolve_wikilinks(
+                [scanned],
+                slug_to_url,
+                federated_slug_urls=self._federated_slug_urls,
+            )
+            page_dict = self._scanner.page_dicts(resolved_sources)[0]
+            stub = self._build_stub_for_page(page_dict, resolved_sources[0])
+            raw_by_path[resolved] = page_dict
+            stubs[page_dict["slug"]] = stub
+
+        raw_pages = sorted(raw_by_path.values(), key=lambda item: str(item["path"]))
+        self._raw_pages = raw_pages
+        self._stubs = stubs
+        self._slug_to_url = slug_to_url
+        self._source_mtimes = source_mtimes
         return raw_pages
 
     def _scan_markdown_sources(self) -> list[dict[str, Any]]:
@@ -795,8 +944,7 @@ class DocCatalog:
             meta.setdefault(key, value)
 
     def _finalize_graph(self) -> None:
-        self._doc_nodes = None
-        self._doc_nodes_lang = None
+        self._doc_nodes_by_lang = {}
         self._nav_cache = {}
         self._backlinks = build_backlinks(self._nodes, catalog=self)
 
@@ -874,8 +1022,7 @@ class DocCatalog:
         if graph_dirty:
             self._finalize_graph()
         else:
-            self._doc_nodes = None
-            self._doc_nodes_lang = None
+            self._doc_nodes_by_lang = {}
 
     def invalidation_hints(self, slug: str) -> tuple[str, ...]:
         """htmx swap targets to refresh after the last incremental reindex."""
@@ -963,8 +1110,9 @@ class DocCatalog:
         effective_lang = lang
         if effective_lang is None and self.i18n_config.enabled:
             effective_lang = self.i18n_config.default_language
-        if self._doc_nodes is not None and self._doc_nodes_lang == effective_lang:
-            return self._doc_nodes
+        cached = self._doc_nodes_by_lang.get(effective_lang)
+        if cached is not None:
+            return cached
 
         def matches_active_edition(node: DocNode) -> bool:
             if self.active_channel != "latest":
@@ -995,12 +1143,12 @@ class DocCatalog:
                 if matches_active_edition(n)
                 and node_matches_language(n, effective_lang or n.lang, self.i18n_config)
             ]
-        self._doc_nodes = sorted(
+        result = sorted(
             candidates,
             key=lambda n: (n.section, n.weight, n.title),
         )
-        self._doc_nodes_lang = effective_lang
-        return self._doc_nodes
+        self._doc_nodes_by_lang[effective_lang] = result
+        return result
 
     def all_doc_nodes(self) -> list[DocNode]:
         """Documentation nodes across every configured locale."""
@@ -1047,6 +1195,27 @@ class DocCatalog:
         ):
             return root
         return standard
+
+    def _nav_section_index(
+        self, index_slug: str, slug_prefix: str
+    ) -> tuple[DocNode | None, str | None]:
+        """Section index node for nav, falling back to the default-language index.
+
+        A locale that does not translate a section _index (e.g. fa has no
+        docs/concepts/_index.md) still serves that section root as a fallback
+        page. Without this, the section href became its first translated
+        descendant, which reordered sections and pointed /<lang>/docs/ at a
+        deep subsection sidebar.
+        """
+        node = self.get_by_slug(index_slug)
+        if node is not None:
+            return node, node.url
+        prefix = slug_prefix.strip("/")
+        if prefix and self.i18n_config.enabled and index_slug.startswith(f"{prefix}/"):
+            default_node = self.get_by_slug(index_slug[len(prefix) + 1 :])
+            if default_node is not None:
+                return default_node, f"/{prefix}{default_node.url}"
+        return None, None
 
     def _section_nav_children(
         self,
@@ -1147,9 +1316,10 @@ class DocCatalog:
             return cached
 
         slug_prefix = _docs_slug_prefix(effective_lang, self.i18n_config)
+        docs_root_slug = f"{slug_prefix}docs"
         sections: dict[str, list[DocNode]] = {}
         for node in self.doc_nodes(lang=effective_lang):
-            if node.slug == "docs":
+            if node.slug == docs_root_slug:
                 continue
             section = node.section
             sections.setdefault(section, []).append(node)
@@ -1158,7 +1328,7 @@ class DocCatalog:
             sections_map=sections,
             slug_prefix=slug_prefix,
             nav_config=self.catalog_nav,
-            get_index_node=self.get_by_slug,
+            get_index_node=lambda slug: self._nav_section_index(slug, slug_prefix)[0],
         )
 
         items: list[dict[str, Any]] = []
@@ -1171,8 +1341,8 @@ class DocCatalog:
                 if not pages:
                     continue
                 index_slug = self._nav_index_slug(slug_prefix, member_id, pages)
-                index_node = self.get_by_slug(index_slug)
-                member_href = index_node.url if index_node else pages[0].url
+                index_node, index_href = self._nav_section_index(index_slug, slug_prefix)
+                member_href = index_href or pages[0].url
                 member_urls = {member_href, *(page.url for page in pages)}
                 section_urls.update(member_urls)
                 member_active = active_url in member_urls or (
@@ -1314,9 +1484,10 @@ class DocCatalog:
         if effective_lang is None and self.i18n_config.enabled:
             effective_lang = self.i18n_config.default_language
         slug_prefix = _docs_slug_prefix(effective_lang, self.i18n_config)
+        docs_root_slug = f"{slug_prefix}docs"
         sections: dict[str, list[DocNode]] = {}
         for node in self.doc_nodes(lang=effective_lang):
-            if node.slug == "docs":
+            if node.slug == docs_root_slug:
                 continue
             sections.setdefault(node.section, []).append(node)
 
@@ -1324,7 +1495,7 @@ class DocCatalog:
             sections_map=sections,
             slug_prefix=slug_prefix,
             nav_config=self.catalog_nav,
-            get_index_node=self.get_by_slug,
+            get_index_node=lambda slug: self._nav_section_index(slug, slug_prefix)[0],
         )
 
         items: list[dict[str, Any]] = [
@@ -1344,8 +1515,8 @@ class DocCatalog:
                 if not pages:
                     continue
                 index_slug = self._nav_index_slug(slug_prefix, member_id, pages)
-                index_node = self.get_by_slug(index_slug)
-                member_href = index_node.url if index_node else pages[0].url
+                _index_node, index_href = self._nav_section_index(index_slug, slug_prefix)
+                member_href = index_href or pages[0].url
                 member_hrefs.append(member_href)
                 active_urls.update({member_href, *(page.url for page in pages)})
             page_hrefs: list[str] = []
@@ -1424,6 +1595,7 @@ class DocCatalog:
         lazy_html: bool = True,
         catalog_nav: CatalogNavConfig | None = None,
         rewrite_table: RewriteTable | None = None,
+        i18n_config: DocsI18nConfig | None = None,
     ) -> DocCatalog:
         """Load pre-rendered pages from a freeze export (fast production startup)."""
         graph_path = frozen_dir / "catalog.json"
@@ -1466,7 +1638,7 @@ class DocCatalog:
         catalog._nodes = []
         catalog._nodes_by_url = {}
         catalog._nodes_by_slug = {}
-        catalog._doc_nodes = None
+        catalog._doc_nodes_by_lang = {}
         catalog._nav_cache = {}
         catalog._backlinks = {}
         catalog._source_mtimes = {}
@@ -1478,11 +1650,10 @@ class DocCatalog:
         catalog._author_updates = {}
         catalog._last_invalidations = {}
         catalog._last_invalidation_regions = {}
-        catalog.i18n_config = DocsI18nConfig()
+        catalog.i18n_config = i18n_config or DocsI18nConfig()
         catalog.catalog_nav = catalog_nav
         catalog.include_private = False
         catalog.identity_meta = {}
-        catalog._doc_nodes_lang = None
         catalog._workers = 1
         catalog.source_config = MountSourceConfig()
         catalog._source_provider = source_provider_for_config(catalog.source_config)
@@ -1676,7 +1847,7 @@ class DocCatalog:
         catalog._nodes = []
         catalog._nodes_by_url = {}
         catalog._nodes_by_slug = {}
-        catalog._doc_nodes = None
+        catalog._doc_nodes_by_lang = {}
         catalog._nav_cache = {}
         catalog._backlinks = {}
         catalog._source_mtimes = {}
@@ -1693,7 +1864,6 @@ class DocCatalog:
         catalog.catalog_nav = catalog_nav
         catalog.include_private = False
         catalog.identity_meta = {}
-        catalog._doc_nodes_lang = None
         catalog._workers = 1
         catalog.source_config = MountSourceConfig(provider="remote-shard")
         catalog._source_provider = source_provider_for_config(catalog.source_config)

@@ -23,7 +23,7 @@ class DocsLanguage:
     def direction(self) -> str:
         if self.rtl is not None:
             return "rtl" if self.rtl else "ltr"
-        return "rtl" if self.code in _RTL_LOCALES else "ltr"
+        return "rtl" if self.code.split("-", 1)[0].lower() in _RTL_LOCALES else "ltr"
 
 
 @dataclass(frozen=True, slots=True)

@@ -135,11 +135,11 @@
 }
 
 .version-banner--info {
-  --version-banner-color: var(--color-info);
-  background-color: var(--color-info-bg);
-  color: var(--color-info-text);
-  border: 1px solid var(--color-info-border);
-  border-inline-start: 3px solid var(--color-info);
+  --version-banner-color: light-dark(var(--color-info, #1d4ed8), var(--blue-400, #60a5fa));
+  background-color: light-dark(var(--blue-50, #eff6ff), rgba(33, 150, 243, 0.16));
+  color: light-dark(var(--blue-900, #1e3a8a), var(--blue-100, #dbeafe));
+  border: 1px solid light-dark(var(--blue-300, #93c5fd), var(--blue-700, #1d4ed8));
+  border-inline-start: 3px solid var(--version-banner-color);
 }
 
 .version-banner--warning {

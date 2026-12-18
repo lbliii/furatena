@@ -134,6 +134,9 @@ def test_author_requests_reuse_snapshot_and_content_edit_refreshes_diagnostics(
     output = io.StringIO()
     with redirect_stdout(output), redirect_stderr(output):
         docs.app.freeze()
+    # Warm the snapshot once (in live serve mode, run_docs_dev_server does this
+    # asynchronously after bind) so the block below verifies steady-state reuse.
+    docs.validation.snapshot()
     if docs.catalog._watcher is not None:
         docs.catalog._watcher.stop()
         docs.catalog._watcher = None
@@ -192,3 +195,171 @@ def test_author_requests_reuse_snapshot_and_content_edit_refreshes_diagnostics(
         *snapshot.errors,
         *snapshot.warnings,
     }
+
+
+def test_snapshot_nonblocking_returns_stale_immediately_and_refreshes_in_background(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    import threading
+    import time
+
+    catalog, service, _template = _service_fixture(tmp_path)
+    gate = threading.Event()
+    started = threading.Event()
+    calls = 0
+
+    def slow_content(*_args, **_kwargs):
+        nonlocal calls
+        calls += 1
+        if catalog.generation == 2:
+            started.set()
+            gate.wait(timeout=5.0)
+        return ([f"gen-{catalog.generation}-err"], [])
+
+    monkeypatch.setattr("furatena.catalog.validation.check_catalog_content", slow_content)
+    monkeypatch.setattr(
+        "furatena.catalog.validation.check_catalog_configuration", lambda *_a, **_k: ([], [])
+    )
+    notified: list[int] = []
+    service.add_listener(lambda snap: notified.append(snap.catalog_generation))
+
+    try:
+        # Initial synchronous snapshot warms gen 1.
+        first = service.snapshot()
+        assert first.catalog_generation == 1
+        assert notified == [1]
+
+        # Advance generation; non-blocking call must return stale gen-1 snapshot immediately.
+        catalog.generation = 2
+        t0 = time.monotonic()
+        stale_snap, is_stale = service.snapshot_nonblocking(trigger_refresh=True)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 0.5
+        assert is_stale is True
+        assert stale_snap is not None
+        assert stale_snap.catalog_generation == 1
+
+        # Background worker is now running; unblock it and wait for fresh snapshot.
+        assert started.wait(timeout=2.0)
+        gate.set()
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            fresh_snap, still_stale = service.snapshot_nonblocking(trigger_refresh=False)
+            if not still_stale and fresh_snap is not None and fresh_snap.catalog_generation == 2:
+                break
+            time.sleep(0.01)
+        assert not still_stale
+        assert fresh_snap is not None
+        assert fresh_snap.errors == ("gen-2-err",)
+        assert 2 in notified
+    finally:
+        gate.set()
+        service.stop()
+
+
+def test_incremental_validation_matches_full_check_across_edits(tmp_path: Path) -> None:
+    from furatena.catalog.check import check_catalog_content
+
+    content_root = generate_author_corpus(tmp_path / "source", page_count=4)
+    app_root = tmp_path / "app"
+    docs_yaml = _write_author_config(app_root, content_root)
+    copy_app_theme(app_root, APP_ROOT)
+    docs = DocsApp.from_paths(
+        docs_yaml,
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        workers=1,
+    )
+    if docs.catalog._watcher is not None:
+        docs.catalog._watcher.stop()
+        docs.catalog._watcher = None
+
+    def _assert_parity() -> None:
+        snap = docs.validation.snapshot()
+        full_err, full_warn = check_catalog_content(
+            docs.catalog,
+            views=docs.views,
+            docs=docs.config,
+            inventory_store=docs.catalog.inventory_store,
+        )
+        cfg_err, cfg_warn = docs.validation._configuration_results[snap.configuration_fingerprint]
+        assert snap.errors == tuple(sorted((*full_err, *cfg_err)))
+        assert snap.warnings == tuple(sorted((*full_warn, *cfg_warn)))
+
+    def _touch(path: Path) -> None:
+        stamp = path.stat().st_mtime_ns + 2_000_000
+        os.utime(path, ns=(stamp, stamp))
+        docs.catalog.refresh_if_stale()
+
+    try:
+        # 1. Cold baseline
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "full"
+
+        # 2. Body prose edit -> incremental, 1 node rechecked
+        p1 = content_root / "docs" / "page-00001.md"
+        p1.write_text(p1.read_text(encoding="utf-8") + "\nExtra prose line.\n", encoding="utf-8")
+        _touch(p1)
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert docs.validation._incremental.last_rechecked_count == 1
+
+        # 3. Add a broken link -> incremental catches it
+        p1.write_text(
+            p1.read_text(encoding="utf-8") + "\n[Future](/docs/new-target/).\n",
+            encoding="utf-8",
+        )
+        _touch(p1)
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert any("new-target" in e for e in docs.validation.snapshot().errors)
+
+        # 4. Add the missing target page -> incremental clears broken link on p1!
+        new_page = content_root / "docs" / "new-target.md"
+        new_page.write_text("---\ntitle: New Target\n---\n\nHello target.\n", encoding="utf-8")
+        docs.catalog.refresh_if_stale()
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert not any("new-target" in e for e in docs.validation.snapshot().errors)
+
+        # 5. Delete the target page -> reverse-link index rechecks p1 and restores error!
+        new_page.unlink()
+        docs.catalog.refresh_if_stale()
+        _assert_parity()
+        assert docs.validation._incremental.last_mode == "incremental"
+        assert any("new-target" in e for e in docs.validation.snapshot().errors)
+    finally:
+        docs.validation.stop()
+
+
+def test_startup_preflight_does_not_block_on_full_content_validation(tmp_path: Path) -> None:
+    from furatena.catalog.dev_banner import compose_serve_preflight
+
+    content_root = generate_author_corpus(tmp_path / "source", page_count=3)
+    app_root = tmp_path / "app"
+    docs_yaml = _write_author_config(app_root, content_root)
+    copy_app_theme(app_root, APP_ROOT)
+    docs = DocsApp.from_paths(
+        docs_yaml,
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        workers=1,
+    )
+    if docs.catalog._watcher is not None:
+        docs.catalog._watcher.stop()
+        docs.catalog._watcher = None
+
+    with instrument_author_runtime() as counts:
+        result = compose_serve_preflight(
+            docs.app,
+            docs.serve,
+            page_count=len(docs.catalog.nodes),
+            mount_count=len(docs.catalog.mounts),
+            configured_url="http://127.0.0.1:8001/",
+            run_contract_checks=True,
+        )
+    assert result.ok
+    assert counts.full_validation_calls == 0

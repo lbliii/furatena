@@ -419,3 +419,59 @@ def test_freeze_preserves_live_languages_and_alternate_links(tmp_path: Path) -> 
             assert node and node.lang == language
             links = docs.locale_service.template_context(docs.catalog, node=node)["alternate_links"]
             assert {link["hreflang"]: link["href"] for link in links} == expected
+
+
+class TestI18nExportAndOverlayFixes:
+    def test_locale_overlay_not_double_indexed(self, tmp_path: Path) -> None:
+        content = tmp_path / "content"
+        _write_docs_tree(content)
+        config = load_i18n_config(
+            {"default_language": "en", "languages": ["en", "es"], "strategy": "subdir"}
+        )
+        catalog = DocCatalog(content, i18n_config=config)
+        urls = [node.url for node in catalog.nodes]
+        assert not any(url.startswith("/_locale/") for url in urls)
+        assert "/docs/hello/" in urls
+        assert "/es/docs/hello/" in urls
+
+    def test_bcp47_rtl_subtag_detection(self) -> None:
+        config = load_i18n_config(
+            {"default_language": "en", "languages": ["en", "fa-ir", "ar-sa"], "strategy": "subdir"}
+        )
+        fa = config.language("fa-ir")
+        ar = config.language("ar-sa")
+        assert fa is not None and fa.direction == "rtl"
+        assert ar is not None and ar.direction == "rtl"
+
+    def test_static_export_emits_fallback_routes_and_per_locale_sidecars(
+        self, tmp_path: Path
+    ) -> None:
+        import json
+
+        from furatena.catalog.docs_app import DocsApp
+        from furatena.catalog.static_export import StaticExportOptions, export_static_site
+
+        app_root = tmp_path / "app"
+        app_root.mkdir()
+        content = app_root / "content"
+        _write_docs_tree(content)
+        (content / "_index.md").write_text("---\ntitle: Home\n---\n\nHome.\n", encoding="utf-8")
+        (content / "docs" / "only-en.md").write_text(
+            "---\ntitle: Only EN\n---\n\nEnglish only.\n",
+            encoding="utf-8",
+        )
+        _bootstrap_app_root(app_root, content)
+
+        docs = DocsApp.from_paths(app_root / "docs.yaml", repo_root=app_root, autodoc=False)
+        out_dir = tmp_path / "public"
+        export_static_site(
+            docs,
+            StaticExportOptions(output_dir=out_dir, include_portal=False),
+        )
+        assert (out_dir / "es" / "docs" / "only-en" / "index.html").is_file()
+        assert (out_dir / "es" / "docs" / "only-en.md").is_file()
+        es_catalog = json.loads((out_dir / "es" / "catalog.json").read_text(encoding="utf-8"))
+        assert all(page["lang"] == "es" for page in es_catalog["pages"])
+        es_search = json.loads((out_dir / "es" / "search.json").read_text(encoding="utf-8"))
+        assert es_search["facets"]["lang"] == ["es"]
+        assert (out_dir / "es" / "llms.txt").is_file()

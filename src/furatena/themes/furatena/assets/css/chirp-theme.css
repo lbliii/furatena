@@ -5482,6 +5482,12 @@
     margin-inline-end: 1.45rem;
   }
 
+  .page-navigation .chirp-theme-page-nav-card .fura-card__top-meta:dir(rtl)::before {
+    box-shadow:
+      -0.96rem 0 0 var(--fura-page-nav-dot-minimize),
+      -1.92rem 0 0 var(--fura-page-nav-dot-maximize);
+  }
+
   /* The window-title slot holds the real command: `$ cd ../<slug>`. A sibling
      page lives at `../<slug>` (up to the shared parent, then into the sibling),
      so the path is honest for both prev and next — direction is carried by the

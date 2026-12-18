@@ -96,7 +96,12 @@ async def audit(root: Path) -> int:
     root = root.resolve()
     if not (root / "index.html").is_file():
         raise FileNotFoundError(f"Missing {root}/index.html. Run make pages-build first.")
-    paths = sorted(file.relative_to(root).as_posix() for file in root.rglob("*.html"))
+    paths = sorted(
+        file.relative_to(root).as_posix()
+        for file in root.rglob("*.html")
+        # Shared sidebar fragments are partials fetched by pages, not pages.
+        if not file.relative_to(root).as_posix().startswith("_nav/")
+    )
 
     async def serve(route: Route) -> None:
         url = route.request.url

@@ -657,6 +657,7 @@
       #docs-sidebar .chirp-theme-docs-nav__toggle {
         order:1;display:grid;place-items:center;color:var(--jade);width:30px;height:32px;flex:none;
         &::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+        &:dir(rtl)::after {transform:rotate(-135deg)}
         &[aria-expanded="true"]::after {transform:rotate(135deg)}
       }
       #docs-sidebar .chirp-theme-docs-nav__disclosure {display:none}
@@ -1085,4 +1086,27 @@
     & [data-fura-note][hidden] { display: block; visibility: hidden; }
   }
   &:has([data-fura-steps][hidden]) figcaption { display: block; }
+}
+
+/* Static exports ship a small section sidebar inline for visitors without
+   JavaScript (QA-15). While scripting is enabled it stays hidden; the shared
+   fragment supplies the sidebar instead. */
+.fura-sidebar-nojs {
+  display: none;
+}
+
+@media (scripting: none) {
+  .fura-sidebar-nojs {
+    display: contents;
+  }
+
+  #docs-sidebar[data-fura-nav-src]:has(> .fura-sidebar-nojs) > [data-fura-nav-page] {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  #docs-sidebar[data-fura-nav-src]:has(> .fura-sidebar-nojs) > noscript > .fura-sidebar--fallback {
+    display: none;
+  }
 }
