@@ -1,0 +1,10 @@
+{
+  "name": "furatena-verify",
+  "version": "0.1.0",
+  "description": "Check Furatena content and optional agent contracts before a coding agent stops.",
+  "author": {
+    "name": "Furatena"
+  },
+  "repository": "https://github.com/lbliii/furatena",
+  "license": "MIT"
+}
