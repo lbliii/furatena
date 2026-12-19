@@ -182,3 +182,29 @@ def test_rehearsal_workflow_cannot_publish() -> None:
     assert all(
         cmd not in commands for cmd in ("docker push", "git push", "gh release", "release-publish")
     )
+
+
+def test_publish_requires_qualified_artifacts_before_tagging(tmp_path: Path, monkeypatch) -> None:
+    repo = _init_fake_repo(tmp_path, with_fragment=False)
+    subprocess.run(["git", "tag", "-d", "v0.7.0"], cwd=repo, check=True, capture_output=True)
+    real_run = subprocess.run
+
+    def run(command, **kwargs):
+        if command[:3] == ["gh", "release", "view"]:
+            return subprocess.CompletedProcess(command, 1, "", "release not found")
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(release, "check_bundled_pack_bounds", lambda *_: None)
+    real_release_run = release._run
+
+    def fail_qualification(command, **kwargs):
+        if command[1:3] == ["scripts/qualified_python_dist.py", "locate"]:
+            assert "--commit" in command
+            raise release.ReleaseError("no exact-main qualification")
+        return real_release_run(command, **kwargs)
+
+    monkeypatch.setattr(release, "_run", fail_qualification)
+    with pytest.raises(release.ReleaseError, match="no exact-main qualification"):
+        release.publish(root=repo, skip_fetch=True)
+    assert not real_run(["git", "tag"], cwd=repo, check=True, capture_output=True).stdout

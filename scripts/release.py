@@ -19,6 +19,7 @@ TAG_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 FRAGMENT_TYPES = frozenset({"added", "changed", "deprecated", "removed", "fixed", "security"})
 FRAGMENT_IGNORE = frozenset({"README.md", "TEMPLATE.md", ".gitkeep"})
 SUPPORT_POLICY_PATH = Path("docs/support-policy.json")
+RELEASE_REPOSITORY = "lbliii/furatena"
 
 
 class ReleaseError(RuntimeError):
@@ -450,7 +451,8 @@ def prepare(
             f"Automated release preparation for Furatena **{version}**.\n\n"
             f"## Release notes\n\n{notes}\n"
             f"## Next step after merge\n\n"
-            f"Run make release-publish from clean main to tag v{version} and trigger "
+            f"Wait for a successful exact-main Python qualification run, then run "
+            f"make release-publish from clean main to tag v{version} and trigger "
             f"python-publish.yml (PyPI Trusted Publishing + 3.14t install verification).\n"
         )
         pr_res = _run(
@@ -502,10 +504,11 @@ def publish(
             raise ReleaseError(f"GitHub release {tag} already exists")
 
     plan = [
+        f"Require retained qualified distributions from exact main {head[:12]}",
         f"Create annotated tag {tag} at merged main commit {head[:12]}",
         f"Push tag {tag} to origin",
         f"Create GitHub release {tag} (title: furatena {version}) from CHANGELOG.md",
-        "Trigger python-publish.yml -> release-gate -> release-build -> pypi-publish -> verify-pypi (3.14t) -> reader-rollout",
+        "Trigger python-publish.yml -> release-gate -> release-qualified-dist -> pypi-publish -> verify-pypi (3.14t) -> reader-rollout",
     ]
     if dry_run:
         print(f"Dry run for publishing Furatena {version} ({tag}):")
@@ -513,6 +516,20 @@ def publish(
             print(f"  {idx}. {step}")
         return plan
 
+    check_bundled_pack_bounds(version, root)
+    _run(
+        [
+            sys.executable,
+            "scripts/qualified_python_dist.py",
+            "locate",
+            "--repo",
+            RELEASE_REPOSITORY,
+            "--commit",
+            head,
+        ],
+        cwd=root,
+        capture=False,
+    )
     _run(["git", "tag", "-a", tag, "-m", f"Furatena {version}", head], cwd=root)
     _run(["git", "push", "origin", tag], cwd=root, capture=False)
     _run(
