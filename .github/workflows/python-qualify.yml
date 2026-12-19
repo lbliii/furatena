@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - Makefile
       - pyproject.toml
       - .github/workflows/python-qualify.yml
       - scripts/qualified_python_dist.py

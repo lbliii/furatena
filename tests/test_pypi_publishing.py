@@ -105,7 +105,7 @@ def test_python_qualification_builds_and_checks_once_without_publication_authori
     triggers = workflow.get("on") or workflow.get(True)
     assert set(triggers) == {"push", "workflow_dispatch"}
     assert triggers["push"]["branches"] == ["main"]
-    assert "pyproject.toml" in triggers["push"]["paths"]
+    assert {"Makefile", "pyproject.toml"} <= set(triggers["push"]["paths"])
     assert workflow["permissions"] == {"contents": "read"}
     job = workflow["jobs"]["qualify"]
     assert job["if"] == "github.ref == 'refs/heads/main'"

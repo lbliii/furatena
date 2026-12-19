@@ -489,7 +489,8 @@ ci-migrated-readers:
 
 ci-release:
 	$(UV_RUN) python scripts/release.py check
-	$(FREE_THREADED) uv build --clear --no-sources
+	# Keep the qualification bundle restricted to the testable distributions.
+	$(FREE_THREADED) uv build --clear --no-sources --no-create-gitignore
 	$(PYTHON) scripts/check_distributions.py --dist-dir dist
 
 clean:
