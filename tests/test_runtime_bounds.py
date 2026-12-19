@@ -9,7 +9,6 @@ import pytest
 from furatena.catalog.migrate.config import migrate_config
 from furatena.catalog.runtime_bounds import (
     RuntimeBoundError,
-    admits,
     ceiling,
     manifest_runtime,
     widen,
@@ -58,16 +57,27 @@ def test_widen_manifest_changes_only_the_runtime_field() -> None:
 
 def test_bundled_packs_admit_the_declared_version() -> None:
     """Fails when a bundled pack would reject the version this checkout declares or ships next."""
-    versions = {release.read_pyproject_version(REPO)}
-    manifests = release.bundled_pack_manifests(REPO)
-    assert manifests
-    rejecting = [
-        f"{manifest.relative_to(REPO)} {manifest_runtime(manifest)} excludes {version}"
-        for manifest in manifests
-        for version in versions
-        if not admits(version, manifest_runtime(manifest))
+    version = release.read_pyproject_version(REPO)
+    release.check_bundled_pack_bounds(version, REPO)
+
+
+def test_preflight_reports_all_rejecting_bundled_packs(tmp_path: Path) -> None:
+    paths = [
+        tmp_path / "src/furatena/themes/future/presentation-pack.json",
+        tmp_path / "app/presentation/future/presentation-pack.json",
     ]
-    assert not rejecting, rejecting
+    for path in paths:
+        path.parent.mkdir(parents=True)
+        path.write_text(PACK, encoding="utf-8")
+
+    with pytest.raises(release.ReleaseError) as error:
+        release.check_bundled_pack_bounds("0.8.0", tmp_path)
+
+    for path in paths:
+        assert path.relative_to(tmp_path).as_posix() in str(error.value)
+
+    release.widen_bundled_pack_bounds("0.8.0", tmp_path)
+    release.check_bundled_pack_bounds("0.8.0", tmp_path)
 
 
 def test_release_widens_every_bundled_pack(tmp_path: Path) -> None:

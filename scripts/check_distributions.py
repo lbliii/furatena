@@ -172,12 +172,15 @@ pack_registry = {{
 }}
 expected_views = {{spec.kind for spec in VIEW_KINDS}}
 for identity in ("docs", "vanilla"):
-    pack = pack_registry[identity]
-    assert pack.source == "packaged"
+    assert identity in pack_registry, f"expected bundled presentation pack is missing: {{identity}}"
+for identity, pack in pack_registry.items():
+    if pack.source != "packaged":
+        continue
     assert pack.root.is_relative_to(package_file.parent), (identity, pack.root, package_file)
     assert repo not in pack.root.parents, (identity, pack.root, repo)
     assert pack.requires_trust == frozenset()
-    assert {{name for name, _path in pack.templates}} == expected_views
+    if pack.kind == "layout":
+        assert {{name for name, _path in pack.templates}} == expected_views
 """
 
 

@@ -19,6 +19,7 @@ TAG_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 FRAGMENT_TYPES = frozenset({"added", "changed", "deprecated", "removed", "fixed", "security"})
 FRAGMENT_IGNORE = frozenset({"README.md", "TEMPLATE.md", ".gitkeep"})
 SUPPORT_POLICY_PATH = Path("docs/support-policy.json")
+RELEASE_REPOSITORY = "lbliii/furatena"
 
 
 class ReleaseError(RuntimeError):
@@ -190,26 +191,86 @@ def widen_bundled_pack_bounds(version: str, root: Path = ROOT) -> list[Path]:
     """Rewrite bundled pack runtime bounds so every one admits the release version."""
     sys.path.insert(0, str(root / "src"))
     try:
-        from furatena.catalog.runtime_bounds import admits, manifest_runtime, widen_manifest
+        from furatena.catalog.runtime_bounds import widen_manifest
     finally:
         sys.path.remove(str(root / "src"))
     changed: list[Path] = []
     for manifest in bundled_pack_manifests(root):
-        text = manifest.read_text(encoding="utf-8")
-        updated = widen_manifest(text, version)
+        try:
+            text = manifest.read_text(encoding="utf-8")
+            updated = widen_manifest(text, version)
+        except (OSError, ValueError) as exc:
+            raise ReleaseError(f"{manifest.relative_to(root)}: {exc}") from exc
         if updated != text:
             manifest.write_text(updated, encoding="utf-8")
             changed.append(manifest)
-    rejecting = [
-        manifest.relative_to(root).as_posix()
-        for manifest in bundled_pack_manifests(root)
-        if not admits(version, manifest_runtime(manifest))
-    ]
+    check_bundled_pack_bounds(version, root)
+    return changed
+
+
+def check_bundled_pack_bounds(version: str, root: Path = ROOT) -> None:
+    from furatena.catalog.runtime_bounds import admits, manifest_runtime
+
+    rejecting: list[str] = []
+    manifests = bundled_pack_manifests(root)
+    if not manifests:
+        raise ReleaseError("no bundled presentation pack manifests found")
+    for manifest in manifests:
+        relative = manifest.relative_to(root).as_posix()
+        try:
+            runtime = manifest_runtime(manifest)
+            if any(clause != clause.strip() for clause in runtime.split(",")) or not admits(
+                version, runtime
+            ):
+                rejecting.append(f"{relative} ({runtime})")
+        except (OSError, ValueError) as exc:
+            rejecting.append(f"{relative} ({exc})")
     if rejecting:
         raise ReleaseError(
-            f"bundled presentation packs reject Furatena {version}: " + ", ".join(rejecting)
+            f"bundled presentation packs reject Furatena {version}: " + "; ".join(rejecting)
         )
-    return changed
+
+
+def stage_release_metadata(root: Path, version: str) -> None:
+    """Apply the same candidate metadata for release PRs and disposable rehearsals."""
+    bump_pyproject_version(root, version)
+    sync_support_policy(root, version)
+    widen_bundled_pack_bounds(version, root)
+    if pending_fragments(root):
+        _run(
+            ["uv", "run", "towncrier", "build", "--yes", "--version", version],
+            cwd=root,
+            capture=False,
+        )
+        extract_changelog_section(root, version)
+    _run(
+        ["uv", "run", "python", "scripts/generate_furatena_openapi.py", "--write"],
+        cwd=root,
+        capture=False,
+    )
+    _run(["uv", "lock"], cwd=root, capture=False)
+    check_release_preflight(root=root)
+
+
+def check_release_preflight(*, root: Path = ROOT, tag: str | None = None) -> str:
+    version = check_versions(root=root, tag=tag)
+    check_bundled_pack_bounds(version, root)
+    return version
+
+
+def stage_rehearsal(*, root: Path = ROOT, version: str | None = None) -> str:
+    """Stage a newer version in a clean detached checkout; never push, tag or publish."""
+    if _git_output(["status", "--porcelain"], cwd=root):
+        raise ReleaseError("release rehearsal requires a clean disposable checkout")
+    if _git_output(["rev-parse", "--abbrev-ref", "HEAD"], cwd=root) != "HEAD":
+        raise ReleaseError("detach HEAD in a disposable checkout before staging a rehearsal")
+    current = check_release_preflight(root=root)
+    major, minor, _ = parse_semver(current)
+    target = version if version is not None else f"{major}.{minor + 1}.0"
+    if parse_semver(target) <= parse_semver(current):
+        raise ReleaseError(f"rehearsal version {target} must be newer than {current}")
+    stage_release_metadata(root, target)
+    return target
 
 
 def bump_pyproject_version(root: Path, new_version: str) -> None:
@@ -347,11 +408,11 @@ def prepare(
         f"Update pyproject.toml [project].version: {current_version} -> {version}",
         f"Align {SUPPORT_POLICY_PATH} release_line: "
         f"{release_line(current_version)} -> {release_line(version)}",
+        "Widen bundled presentation pack runtime bounds to include the new version",
         f"Assemble {len(fragments)} changelog fragment(s) into CHANGELOG.md with Towncrier: "
         + ", ".join(p.name for p in fragments),
         "Regenerate app/reference-data/openapi.json (uv run python scripts/generate_furatena_openapi.py --write)",
         "Refresh uv.lock (uv lock)",
-        "Widen bundled presentation pack runtime bounds to include the new version",
         f"Verify all version locations match {version} and CHANGELOG.md has ## [{version}]",
         f"Commit release changes and push {branch} to origin",
     ]
@@ -365,22 +426,7 @@ def prepare(
         return plan
 
     _run(["git", "checkout", "-b", branch], cwd=root)
-    bump_pyproject_version(root, version)
-    sync_support_policy(root, version)
-    _run(
-        ["uv", "run", "towncrier", "build", "--yes", "--version", version],
-        cwd=root,
-        capture=False,
-    )
-    _run(
-        ["uv", "run", "python", "scripts/generate_furatena_openapi.py", "--write"],
-        cwd=root,
-        capture=False,
-    )
-    _run(["uv", "lock"], cwd=root, capture=False)
-    widen_bundled_pack_bounds(version, root)
-
-    check_versions(root=root)
+    stage_release_metadata(root, version)
     notes = extract_changelog_section(root, version)
 
     _run(
@@ -405,7 +451,8 @@ def prepare(
             f"Automated release preparation for Furatena **{version}**.\n\n"
             f"## Release notes\n\n{notes}\n"
             f"## Next step after merge\n\n"
-            f"Run make release-publish from clean main to tag v{version} and trigger "
+            f"Wait for a successful exact-main Python qualification run, then run "
+            f"make release-publish from clean main to tag v{version} and trigger "
             f"python-publish.yml (PyPI Trusted Publishing + 3.14t install verification).\n"
         )
         pr_res = _run(
@@ -457,10 +504,11 @@ def publish(
             raise ReleaseError(f"GitHub release {tag} already exists")
 
     plan = [
+        f"Require retained qualified distributions from exact main {head[:12]}",
         f"Create annotated tag {tag} at merged main commit {head[:12]}",
         f"Push tag {tag} to origin",
         f"Create GitHub release {tag} (title: furatena {version}) from CHANGELOG.md",
-        "Trigger python-publish.yml -> release-gate -> release-build -> pypi-publish -> verify-pypi (3.14t) -> reader-rollout",
+        "Trigger python-publish.yml -> release-gate -> release-qualified-dist -> pypi-publish -> verify-pypi (3.14t) -> reader-rollout",
     ]
     if dry_run:
         print(f"Dry run for publishing Furatena {version} ({tag}):")
@@ -468,6 +516,20 @@ def publish(
             print(f"  {idx}. {step}")
         return plan
 
+    check_bundled_pack_bounds(version, root)
+    _run(
+        [
+            sys.executable,
+            "scripts/qualified_python_dist.py",
+            "locate",
+            "--repo",
+            RELEASE_REPOSITORY,
+            "--commit",
+            head,
+        ],
+        cwd=root,
+        capture=False,
+    )
     _run(["git", "tag", "-a", tag, "-m", f"Furatena {version}", head], cwd=root)
     _run(["git", "push", "origin", tag], cwd=root, capture=False)
     _run(
@@ -507,6 +569,11 @@ def main(argv: list[str] | None = None) -> int:
     prep_cmd.add_argument("--dry-run", action="store_true", help="Show steps without writing")
     prep_cmd.add_argument("--no-pr", action="store_true", help="Push branch without opening a PR")
 
+    stage_cmd = subparsers.add_parser(
+        "stage-rehearsal", help="Stage a next-version candidate in a disposable detached checkout"
+    )
+    stage_cmd.add_argument("--version", default=None, help="Defaults to the next minor version")
+
     pub_cmd = subparsers.add_parser(
         "publish",
         help="Tag merged main commit and create GitHub Release to trigger PyPI Trusted Publishing",
@@ -516,13 +583,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "check":
-            version = check_versions(tag=args.tag)
+            version = check_release_preflight(tag=args.tag)
             print(
                 f"version {version} matches pyproject.toml, furatena.__version__, "
-                f"openapi.json, uv.lock, and {SUPPORT_POLICY_PATH} release_line"
+                f"openapi.json, uv.lock, and {SUPPORT_POLICY_PATH} release_line; bundled packs admit it"
             )
         elif args.command == "prepare":
             prepare(version=args.version, dry_run=args.dry_run, open_pr=not args.no_pr)
+        elif args.command == "stage-rehearsal":
+            print(f"Staged a local rehearsal of Furatena {stage_rehearsal(version=args.version)}")
         elif args.command == "publish":
             publish(dry_run=args.dry_run)
     except ReleaseError as exc:

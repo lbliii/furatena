@@ -191,6 +191,7 @@ plume-check:
 	$(PYTHON) app/site_templates/verify.py
 
 ci-fast: format-check hygiene plume-check import-contracts
+	$(UV_RUN) python scripts/release.py check
 	$(UV_RUN) ruff check src tests app
 	$(MAKE) ty-ratchet
 	$(UV_RUN) ty check \
