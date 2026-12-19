@@ -8,8 +8,9 @@ published GitHub Release.
 
 `pyproject.toml` `[project].version` is the single source of truth for the
 version. `furatena.__version__` derives from it automatically, and
-`scripts/release.py` updates `app/reference-data/openapi.json` and `uv.lock`
-and checks them in CI.
+`scripts/release.py` updates `app/reference-data/openapi.json`, `uv.lock`,
+and the `MAJOR.MINOR` release line in `docs/support-policy.json`. The release
+gate checks their alignment before publishing.
 
 ## One-time setup (before first release)
 
