@@ -27,12 +27,24 @@ def test_python_publish_workflow_matches_trusted_publishing_pattern() -> None:
         "reader-rollout",
     }
     rollout = jobs["reader-rollout"]
-    assert rollout["needs"] == ["verify-pypi"]
+    assert rollout["needs"] == ["verify-pypi", "release-qualified-dist"]
     assert rollout["permissions"] == dict.fromkeys(
         ("contents", "actions", "checks", "statuses", "pull-requests"), "read"
     )
     called = yaml.safe_load((WORKFLOW.parent / "reader-rollout.yml").read_text())
     assert rollout["permissions"] == called["jobs"]["library"]["permissions"]
+    trigger = called.get("on") or called[True]
+    assert trigger["workflow_call"]["inputs"]["release-dist-artifact"]["required"] is True
+    download = next(
+        step
+        for step in called["jobs"]["prepare"]["steps"]
+        if step.get("uses") == "actions/download-artifact@v4"
+    )
+    assert download["if"] == "github.event_name == 'release'"
+    assert download["with"]["name"] == "${{ inputs.release-dist-artifact }}"
+    handoff = "${{ needs.release-qualified-dist.outputs.artifact }}"
+    assert rollout["with"]["release-dist-artifact"] == handoff
+    assert jobs["pypi-publish"]["steps"][0]["with"]["name"] == handoff
     assert rollout["uses"] == "./.github/workflows/reader-rollout.yml"
     assert "!github.event.release.prerelease" in rollout["if"]
 
