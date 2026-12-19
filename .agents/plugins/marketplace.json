@@ -1,0 +1,16 @@
+{
+  "name": "furatena",
+  "plugins": [
+    {
+      "name": "furatena-verify",
+      "source": {
+        "source": "local",
+        "path": "./plugins/furatena-verify"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

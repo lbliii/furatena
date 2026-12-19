@@ -254,6 +254,7 @@ ci-fast: format-check hygiene plume-check import-contracts
 		tests/test_reader_auth.py \
 		tests/test_reader_retention.py \
 		tests/test_support_policy.py \
+		tests/test_agent_verify_plugin.py \
 		tests/test_release_publishing.py \
 		tests/test_check_distributions.py \
 		tests/test_live_slo.py \

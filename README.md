@@ -115,6 +115,9 @@ uv run fura author status docs/get-started --json
 Contributor and CI validation use the same risk-based Make targets. See
 [CI lanes](docs/CI.md) for dependencies, scope, and expected runtimes.
 
+[Furatena Verify](plugins/furatena-verify/) adds opt-in content and agent contract
+checks to Claude Code and Codex without changing the Python package.
+
 ## Layout
 
 ```
