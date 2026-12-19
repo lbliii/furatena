@@ -103,14 +103,23 @@ def _site_with_pack(tmp_path: Path) -> Path:
     return site
 
 
-def test_migration_widens_library_pack_bounds_idempotently(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        ("0.8.0", ">=0.5.1,<0.9.0"),
+        ("0.9.0", ">=0.5.1,<0.10.0"),
+    ],
+)
+def test_migration_widens_library_pack_bounds_idempotently(
+    tmp_path: Path, target: str, expected: str
+) -> None:
     site = _site_with_pack(tmp_path)
     manifest = site / "presentation" / "gossip" / "presentation-pack.json"
-    results = {r.migration: r for r in migrate_config(site)}
+    results = {r.migration: r for r in migrate_config(site, target_version=target)}
     assert results["widen-pack-runtime"].status == "applied"
     assert results["widen-pack-runtime"].changed == ["presentation/gossip/presentation-pack.json"]
-    assert json.loads(manifest.read_text())["runtime"] == ">=0.5.1,<0.9.0"
-    again = {r.migration: r for r in migrate_config(site)}
+    assert json.loads(manifest.read_text())["runtime"] == expected
+    again = {r.migration: r for r in migrate_config(site, target_version=target)}
     assert again["widen-pack-runtime"].status == "unchanged"
 
 
