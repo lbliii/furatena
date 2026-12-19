@@ -9,11 +9,13 @@ import json
 import re
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 WORKFLOW = "python-qualify.yml"
 RECEIPT = "receipt.json"
+MINIMUM_RETENTION = timedelta(minutes=30)
 
 
 class QualificationError(ValueError):
@@ -60,6 +62,21 @@ def artifact_name(run_id: int, attempt: int) -> str:
     return f"qualified-python-dist-{run_id}-{attempt}"
 
 
+def _retained(artifact: dict[str, Any], name: str, *, now: datetime) -> bool:
+    expiry = artifact.get("expires_at")
+    if (
+        artifact.get("name") != name
+        or artifact.get("expired") is not False
+        or not isinstance(expiry, str)
+    ):
+        return False
+    try:
+        expires_at = datetime.fromisoformat(expiry)
+    except ValueError:
+        return False
+    return expires_at.tzinfo is not None and expires_at >= now + MINIMUM_RETENTION
+
+
 def locate(repo: str, commit: str) -> tuple[int, int]:
     if re.fullmatch(r"[0-9a-f]{40}", commit) is None:
         raise QualificationError("qualification requires a full lowercase source commit SHA")
@@ -82,15 +99,14 @@ def locate(repo: str, commit: str) -> tuple[int, int]:
         run_id, attempt = run["id"], run["run_attempt"]
         name = artifact_name(run_id, attempt)
         artifacts = _api(f"repos/{repo}/actions/runs/{run_id}/artifacts", name=name)
+        now = datetime.now(UTC)
         matches = [
-            artifact
-            for artifact in artifacts["artifacts"]
-            if artifact.get("name") == name and artifact.get("expired") is False
+            artifact for artifact in artifacts["artifacts"] if _retained(artifact, name, now=now)
         ]
         if len(matches) == 1:
             return run_id, attempt
     raise QualificationError(
-        f"{commit} has no successful exact-main {WORKFLOW} run with retained distributions; "
+        f"{commit} has no successful exact-main {WORKFLOW} run with at least 30 minutes of artifact retention; "
         "qualify that commit on main before publishing"
     )
 

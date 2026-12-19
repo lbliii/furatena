@@ -60,7 +60,8 @@ Start from clean, up-to-date `main` with at least one pending fragment in
    you will tag. It builds and install-tests the wheel and sdist, runs
    `twine check`, and tests that wheel against deployed library sites in Chromium,
    WebKit, and Firefox. It stores the tested files with a commit-, version-,
-   and run-attempt-bound checksum receipt for 30 days. If no eligible run
+   and run-attempt-bound checksum receipt for 30 days. Leave at least 30 minutes
+   before the artifact expires when promoting it. If no eligible run
    started and the intended commit is still the head of `main`, dispatch
    **Qualify Python distributions** on `main`. A PR run cannot qualify a release.
    To confirm the bundle without downloading or publishing:

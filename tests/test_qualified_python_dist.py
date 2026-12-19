@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -55,8 +56,13 @@ def test_rejects_ineligible_actions_runs(override):
     assert [run["id"] for run in eligible] == [100]
 
 
-@pytest.mark.parametrize("expired", [True, False])
-def test_locate_selects_exact_successful_attempt_with_retained_artifact(monkeypatch, expired):
+@pytest.mark.parametrize(
+    ("expired", "minutes", "eligible"),
+    [(True, 100, False), (False, 15, False), (False, None, False), (False, 60, True)],
+)
+def test_locate_selects_exact_successful_attempt_with_retained_artifact(
+    monkeypatch, expired, minutes, eligible
+):
     def api(route, **query):
         if route.endswith("/workflows/python-qualify.yml"):
             return {"id": 99, "path": ".github/workflows/python-qualify.yml"}
@@ -68,12 +74,18 @@ def test_locate_selects_exact_successful_attempt_with_retained_artifact(monkeypa
         return {
             "artifacts": [
                 {"name": f"qualified-python-dist-{RUN_ID}-1", "expired": False},
-                {"name": query["name"], "expired": expired},
+                {
+                    "name": query["name"],
+                    "expired": expired,
+                    "expires_at": (datetime.now(UTC) + timedelta(minutes=minutes)).isoformat()
+                    if minutes is not None
+                    else None,
+                },
             ]
         }
 
     monkeypatch.setattr(qualification, "_api", api)
-    if expired:
+    if not eligible:
         with pytest.raises(qualification.QualificationError, match="no successful exact-main"):
             qualification.locate(REPO, COMMIT)
     else:
