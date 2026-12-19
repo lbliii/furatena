@@ -1,0 +1,13 @@
+{
+  "name": "furatena",
+  "owner": {
+    "name": "Furatena"
+  },
+  "description": "Check Furatena content and optional agent contracts before a coding agent stops.",
+  "plugins": [
+    {
+      "name": "furatena-verify",
+      "source": "./plugins/furatena-verify"
+    }
+  ]
+}
