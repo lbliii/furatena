@@ -3,8 +3,9 @@
 Furatena's **primary distribution** is the open-source Python package on PyPI
 (`furatena`), published through one automated release train:
 `make release VERSION=x.y.z` opens the release PR from `changelog.d/`
-fragments, and after merge `make release-publish` creates the immutable
-`vx.y.z` tag and GitHub Release to trigger Trusted Publishing and automated
+fragments. After merge and successful exact-main package qualification,
+`make release-publish` creates the immutable `vx.y.z` tag and GitHub Release
+to promote the already tested distribution through Trusted Publishing and automated
 Python 3.14t PyPI install verification. Operator steps are in
 [PYPI.md](PYPI.md); the product decision is recorded in
 [OSS_DISTRIBUTION_DECISION.md](OSS_DISTRIBUTION_DECISION.md).
@@ -19,6 +20,27 @@ An optional proprietary-era **GHCR private image** workflow remains for Railway
 experiments that still pin digests. It is not the license boundary and is not
 required for open-source adopters. Prefer PyPI installs in Railway templates
 going forward.
+
+## Preflight and next-version rehearsal
+
+The fast lane runs `uv run --locked python scripts/release.py check` to check
+the version in package metadata, OpenAPI, the lockfile and the support policy,
+plus every bundled pack under `src/furatena/themes/` and `app/presentation/`.
+Release staging raises the bundled pack ceiling as needed; this does not
+change the bounds declared by externally maintained packs.
+
+[Rehearse next Furatena release](../.github/workflows/release-rehearsal.yml)
+runs on a weekly schedule, on release-input pull requests, or on demand.
+It stages the next minor version unless an explicit version is requested.
+It tests presentation layouts, installed distributions, and a browser upgrade
+using deployed library baselines. A separate job builds and boots the same
+staged source as a local image. Rehearsal evidence is diagnostic, never a release
+artifact. Railway PR previews are not part of the release gate and say nothing
+about production health.
+
+The same staging command is available in a clean, disposable **detached**
+checkout: `uv run --locked python scripts/release.py stage-rehearsal`. It
+modifies only that checkout and its index. It never pushes, tags or publishes.
 
 ## Library browser checks
 

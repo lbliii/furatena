@@ -1,0 +1,83 @@
+name: Qualify Python distributions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - pyproject.toml
+      - .github/workflows/python-qualify.yml
+      - scripts/qualified_python_dist.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-qualify-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      PYTHON_GIL: "0"
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          sync-args: --locked --group dev
+          cache-suffix: ${{ github.job }}
+      - name: Build once and smoke installed distributions
+        run: make ci-release
+      - name: Check distribution metadata
+        run: uvx twine check dist/*
+      - name: Install reader test runtime
+        run: uv run --locked playwright install --with-deps chromium webkit firefox
+      - name: Resolve successful Pages deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHON_GIL: "0"
+        run: uv run --no-project --python 3.14t python scripts/reader_baselines.py --write build/reader-baselines.json
+      - name: Test the distribution against deployed library sites
+        env:
+          FURA_READER_MANIFEST: build/reader-baselines.json
+          FURA_READER_WHEEL_DIR: dist
+          FURA_READER_REPORT_DIR: reader-reports
+          FURA_READER_BROWSERS: chromium,webkit,firefox
+        run: make ci-migrated-readers
+      - name: Keep browser evidence for all libraries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-candidates
+          path: reader-reports/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save deployed reader baselines
+        if: ${{ !cancelled() && hashFiles('build/reader-baselines.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-baselines
+          path: build/reader-baselines.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record exactly the distributions tested by this run
+        run: |
+          set -euo pipefail
+          mkdir qualified-python-dist
+          mv dist qualified-python-dist/dist
+          version="$(uv run python -c 'import furatena; print(furatena.__version__)')"
+          uv run python scripts/qualified_python_dist.py record \
+            --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --version "$version" \
+            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --bundle qualified-python-dist
+      - name: Retain immutable qualified distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualified-python-dist-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qualified-python-dist/
+          if-no-files-found: error
+          retention-days: 30

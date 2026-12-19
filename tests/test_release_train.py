@@ -22,6 +22,10 @@ def _init_fake_repo(tmp_path: Path, *, version: str = "0.7.0", with_fragment: bo
     (repo / "src" / "furatena").mkdir(parents=True)
     (repo / "app" / "reference-data").mkdir(parents=True)
     (repo / "changelog.d").mkdir()
+    (repo / "docs").mkdir()
+    (repo / release.SUPPORT_POLICY_PATH).write_text(
+        json.dumps({"release_line": release.release_line(version)}), encoding="utf-8"
+    )
 
     (repo / "pyproject.toml").write_text(
         f'[project]\nname = "furatena"\nversion = "{version}"\n',
@@ -143,3 +147,64 @@ def test_publish_refuses_to_move_existing_tag_and_supports_dry_run(tmp_path: Pat
     plan = release.publish(dry_run=True, root=repo, skip_fetch=True)
     assert any("Create annotated tag v0.7.0" in step for step in plan)
     assert any("verify-pypi" in step for step in plan)
+
+
+def test_rehearsal_requires_disposable_detached_checkout(tmp_path: Path) -> None:
+    repo = _init_fake_repo(tmp_path)
+    with pytest.raises(release.ReleaseError, match="detach HEAD"):
+        release.stage_rehearsal(root=repo)
+
+
+def test_detached_rehearsal_uses_the_shared_next_version_stage(tmp_path: Path, monkeypatch) -> None:
+    repo = _init_fake_repo(tmp_path)
+    subprocess.run(["git", "switch", "--detach"], cwd=repo, check=True, capture_output=True)
+    calls = []
+    monkeypatch.setattr(release, "check_release_preflight", lambda **_: "0.7.0")
+    monkeypatch.setattr(
+        release, "stage_release_metadata", lambda root, version: calls.append((root, version))
+    )
+
+    assert release.stage_rehearsal(root=repo) == "0.8.0"
+    assert calls == [(repo, "0.8.0")]
+
+
+def test_rehearsal_workflow_cannot_publish() -> None:
+    import yaml
+
+    workflow = yaml.safe_load((REPO / ".github/workflows/release-rehearsal.yml").read_text())
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["rehearse"]
+    assert job["strategy"]["matrix"]["surface"] == ["package", "image"]
+    assert "permissions" not in job and "environment" not in job
+    commands = "\n".join(step.get("run") or "" for step in job["steps"])
+    assert "stage-rehearsal" in commands and "ci-migrated-readers" in commands
+    assert "docker build" in commands
+    assert all(
+        cmd not in commands for cmd in ("docker push", "git push", "gh release", "release-publish")
+    )
+
+
+def test_publish_requires_qualified_artifacts_before_tagging(tmp_path: Path, monkeypatch) -> None:
+    repo = _init_fake_repo(tmp_path, with_fragment=False)
+    subprocess.run(["git", "tag", "-d", "v0.7.0"], cwd=repo, check=True, capture_output=True)
+    real_run = subprocess.run
+
+    def run(command, **kwargs):
+        if command[:3] == ["gh", "release", "view"]:
+            return subprocess.CompletedProcess(command, 1, "", "release not found")
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(release, "check_bundled_pack_bounds", lambda *_: None)
+    real_release_run = release._run
+
+    def fail_qualification(command, **kwargs):
+        if command[1:3] == ["scripts/qualified_python_dist.py", "locate"]:
+            assert "--commit" in command
+            raise release.ReleaseError("no exact-main qualification")
+        return real_release_run(command, **kwargs)
+
+    monkeypatch.setattr(release, "_run", fail_qualification)
+    with pytest.raises(release.ReleaseError, match="no exact-main qualification"):
+        release.publish(root=repo, skip_fetch=True)
+    assert not real_run(["git", "tag"], cwd=repo, check=True, capture_output=True).stdout
