@@ -234,7 +234,11 @@ The separate `private-image.yml` workflow publishes the optional runtime image
 when one of its protected image inputs changes. A qualifying merge to `main` builds one
 candidate, adds an SBOM and provenance,
 scans the published digest, and pulls and boots that exact subject in a clean
-job. After every exact-digest check passes, the smoke job stores a strict
+job. Both pull-request image checks and registry-digest smoke resolve the same
+versioned content-starter rollout refs for managed-content diagnostics, refresh,
+and rollback. Prepare those migrated refs through the library rollout before
+running image verification; the smoke job does not write to the starter.
+After every exact-digest check passes, the smoke job stores a strict
 promotion receipt for that workflow run and attempt. Protected manual promotion
 rechecks the successful current run metadata and rejects missing, stale, or
 mismatched evidence before selecting an existing digest without rebuilding it.

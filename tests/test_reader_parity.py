@@ -450,9 +450,14 @@ def test_reader_palette_and_sibling_navigation(
         "rgb(32, 23, 24)" if dark else "rgb(252, 250, 243)"
     )
     page.keyboard.press("Escape")
-    card = page.locator(".docs-section-card button")
-    assert card.is_visible()
-    assert card.locator("strong").inner_text() == "Guides"
+    sidebar = page.locator("#docs-sidebar")
+    # The initial HTML after a navigation can contain both the reader control
+    # and a hidden copy for visitors without JavaScript. Query the control a
+    # reader can use, while still requiring exactly one in the accessibility tree.
+    card = sidebar.get_by_role("button", name=re.compile(r"^Switch section, "))
+    expect(card).to_have_count(1)
+    expect(card).to_have_accessible_name("Switch section, Guides")
+    expect(card.locator("strong")).to_have_text("Guides")
     overview = page.locator('#docs-sidebar .chirp-theme-docs-nav a[href="/manual/docs/guides/"]')
     assert overview.inner_text().strip() == "Overview"
     sibling = '#reader-sections a[href="/manual/docs/stack/"]'
@@ -483,7 +488,33 @@ def test_reader_palette_and_sibling_navigation(
     page.locator(".docs-content").get_by_text("Introduction", exact=True).first.wait_for(
         timeout=5000
     )
-    assert card.locator("strong").inner_text() == "Resources"
+    expect(card).to_have_count(1)
+    expect(card).to_have_accessible_name("Switch section, Resources")
+    expect(card.locator("strong")).to_have_text("Resources")
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+def test_compact_static_sidebar_works_without_javascript(browser: Browser, manual: Path) -> None:
+    tab = browser.new_page(viewport={"width": 1280, "height": 900}, java_script_enabled=False)
+    try:
+        _serve_export(tab, manual / "public")
+        _visit(tab, "docs/guides/ink/")
+        sidebar = tab.locator("#docs-sidebar")
+        tree = sidebar.locator("[data-fura-nav-nojs]")
+        expect(tree.get_by_role("link", name="Ink", exact=True)).to_have_attribute(
+            "aria-current", "page"
+        )
+        card = sidebar.get_by_role("button", name="Switch section, Guides", exact=True)
+        expect(card).to_have_count(1)
+        expect(card).to_be_visible()
+        tree.get_by_role("link", name="Second guide", exact=True).click()
+        expect(tab).to_have_url(f"{_ORIGIN}/manual/docs/guides/two/")
+        expect(tree.get_by_role("link", name="Second guide", exact=True)).to_have_attribute(
+            "aria-current", "page"
+        )
+    finally:
+        tab.close()
 
 
 @pytest.mark.browser
@@ -525,7 +556,10 @@ def test_mobile_section_card_keeps_home_and_wraps_long_labels(page: Page) -> Non
         .is_visible()
     )
     page.locator(".docs-sidebar-toggle").click()
-    card = page.locator(".docs-section-card button")
+    card = page.locator("#docs-sidebar").get_by_role(
+        "button", name="Switch section, Guides", exact=True
+    )
+    expect(card).to_have_count(1)
     card.click()
     sheet = page.locator("#reader-sections")
     label = sheet.get_by_text("Quality and Operations", exact=True)
