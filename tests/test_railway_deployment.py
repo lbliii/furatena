@@ -153,6 +153,14 @@ def test_pull_request_image_conformance_does_not_publish_to_ghcr() -> None:
     assert "runtime-evidence/" in pull_request
     assert "if: github.event_name != 'pull_request'" in smoke
 
+    for job in (pull_request, smoke):
+        assert "--print-refs" in job
+        assert (
+            "FURA_DIAGNOSTIC_CONTENT_REF: ${{ steps.starter-candidate.outputs.diagnostic }}" in job
+        )
+        assert "FURA_CONFORMANCE_FIRST_REF: ${{ steps.starter-candidate.outputs.first }}" in job
+        assert "FURA_CONFORMANCE_SECOND_REF: ${{ steps.starter-candidate.outputs.second }}" in job
+
 
 def test_railway_uses_locked_pounce_without_keep_alive_workaround() -> None:
     start = (REPO / "scripts" / "railway-start.sh").read_text(encoding="utf-8")

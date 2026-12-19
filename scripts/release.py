@@ -18,6 +18,7 @@ SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 TAG_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 FRAGMENT_TYPES = frozenset({"added", "changed", "deprecated", "removed", "fixed", "security"})
 FRAGMENT_IGNORE = frozenset({"README.md", "TEMPLATE.md", ".gitkeep"})
+SUPPORT_POLICY_PATH = Path("docs/support-policy.json")
 
 
 class ReleaseError(RuntimeError):
@@ -117,6 +118,30 @@ def read_version_locations(root: Path = ROOT) -> VersionLocations:
     )
 
 
+def release_line(version: str) -> str:
+    major, minor, _ = parse_semver(version)
+    return f"{major}.{minor}"
+
+
+def read_support_policy(root: Path) -> dict[str, object]:
+    try:
+        policy = json.loads((root / SUPPORT_POLICY_PATH).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReleaseError(f"could not read {SUPPORT_POLICY_PATH}: {exc}") from exc
+    if not isinstance(policy, dict) or not isinstance(policy.get("release_line"), str):
+        raise ReleaseError(f"{SUPPORT_POLICY_PATH} must contain a string release_line")
+    return policy
+
+
+def sync_support_policy(root: Path, version: str) -> None:
+    policy = read_support_policy(root)
+    expected = release_line(version)
+    if policy["release_line"] != expected:
+        policy["release_line"] = expected
+        updated = json.dumps(policy, ensure_ascii=False, indent=2) + "\n"
+        (root / SUPPORT_POLICY_PATH).write_text(updated, encoding="utf-8")
+
+
 def check_versions(*, root: Path = ROOT, tag: str | None = None) -> str:
     locations = read_version_locations(root)
     mismatched = locations.mismatched()
@@ -124,7 +149,13 @@ def check_versions(*, root: Path = ROOT, tag: str | None = None) -> str:
         details = ", ".join(f"{name}={val!r}" for name, val in mismatched.items())
         raise ReleaseError(f"version mismatch across declared locations: {details}")
     version = locations.pyproject
-    parse_semver(version)
+    expected_line = release_line(version)
+    actual_line = read_support_policy(root)["release_line"]
+    if actual_line != expected_line:
+        raise ReleaseError(
+            f"{SUPPORT_POLICY_PATH} release_line is {actual_line!r}; "
+            f"expected {expected_line!r} for Furatena {version}"
+        )
     if tag is not None:
         tag_version = parse_tag(tag)
         if tag_version != version:
@@ -314,6 +345,8 @@ def prepare(
     plan = [
         f"Create branch {branch} from origin/main",
         f"Update pyproject.toml [project].version: {current_version} -> {version}",
+        f"Align {SUPPORT_POLICY_PATH} release_line: "
+        f"{release_line(current_version)} -> {release_line(version)}",
         f"Assemble {len(fragments)} changelog fragment(s) into CHANGELOG.md with Towncrier: "
         + ", ".join(p.name for p in fragments),
         "Regenerate app/reference-data/openapi.json (uv run python scripts/generate_furatena_openapi.py --write)",
@@ -333,6 +366,7 @@ def prepare(
 
     _run(["git", "checkout", "-b", branch], cwd=root)
     bump_pyproject_version(root, version)
+    sync_support_policy(root, version)
     _run(
         ["uv", "run", "towncrier", "build", "--yes", "--version", version],
         cwd=root,
@@ -358,6 +392,7 @@ def prepare(
             "changelog.d",
             "app/reference-data/openapi.json",
             "uv.lock",
+            SUPPORT_POLICY_PATH.as_posix(),
             *(manifest.relative_to(root).as_posix() for manifest in bundled_pack_manifests(root)),
         ],
         cwd=root,
@@ -483,7 +518,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check":
             version = check_versions(tag=args.tag)
             print(
-                f"version {version} matches across pyproject.toml, furatena.__version__, openapi.json, and uv.lock"
+                f"version {version} matches pyproject.toml, furatena.__version__, "
+                f"openapi.json, uv.lock, and {SUPPORT_POLICY_PATH} release_line"
             )
         elif args.command == "prepare":
             prepare(version=args.version, dry_run=args.dry_run, open_pr=not args.no_pr)
