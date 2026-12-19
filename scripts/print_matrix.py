@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
 from pypdf import PdfReader
 
 from furatena.catalog.pdf_proof import inspect_pdf
@@ -32,6 +32,7 @@ ROUTES = {
     "marketing": "/shared/",
     "cli-reference": "/docs/reference/cli/",
 }
+DIRECTIVES_REQUEST = "GET /search.json?q=installation"
 PROFILES = (
     ("letter-color-dark", "Letter", True, "dark"),
     ("a4-no-background-oled", "A4", False, "oled"),
@@ -68,6 +69,7 @@ def browser_matrix(
                         raise RuntimeError(f"{scope} fixture unavailable: {path}")
                     page.evaluate("document.fonts.ready")
                     page.add_style_tag(url=proof_css)
+                    _wait_for_fixture(page, name)
                     for profile in PROFILES:
                         record = _print_fixture(page, output, scope, name, path, profile)
                         record.update(source_revision=source_revision, browser=browser.version)
@@ -86,6 +88,16 @@ def browser_matrix(
         finally:
             browser.close()
     return records
+
+
+def _wait_for_fixture(page: Page, name: str) -> None:
+    if name != "directives":
+        return
+    # The API embed starts as a method and path. Its browser enhancement
+    # adds the authored query, sometimes after load. Compare the same
+    # reader state, not a hydrated preview against its fallback.
+    preview = page.locator('.fura-request[data-operation-id="searchDocuments"] [data-preview]')
+    expect(preview).to_have_text(DIRECTIVES_REQUEST, timeout=15_000)
 
 
 def _print_fixture(
@@ -204,6 +216,12 @@ def _print_fixture(
             gutter.get("contrast", 0) >= 4.5 and gutter.get("fill") != "rgba(0, 0, 0, 0)",
             "print.table-gutter",
             f"Expected a legible first column on paper, found {gutter}",
+        )
+    if name == "directives":
+        check(
+            _compact(DIRECTIVES_REQUEST).lower() in extracted,
+            "print.directive-example",
+            "missing the authored search query in the physical PDF",
         )
     if name == "long-code":
         for url in (
