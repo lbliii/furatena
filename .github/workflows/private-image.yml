@@ -17,6 +17,8 @@ on:
       - scripts/private_image_release.py
       - scripts/private_image_stable_target.py
       - scripts/railway-start.sh
+      - scripts/rollout_candidate.py
+      - scripts/starter_candidate.py
       - scripts/verify-content-diagnostics.sh
       - scripts/verify-unprivileged-image.sh
       - src/**
@@ -253,14 +255,27 @@ jobs:
         if: always()
         run: docker rm --force furatena-smoke 2>/dev/null || true
 
+      - name: Set up starter ref resolver
+        uses: ./.github/actions/setup-python-uv
+        with:
+          sync-args: --locked --no-dev
+          cache-suffix: private-image-smoke
+
+      - name: Resolve the starter rollout candidate refs
+        id: starter-candidate
+        run: uv run --locked --no-dev python -m scripts.starter_candidate --print-refs >> "$GITHUB_OUTPUT"
+
       - name: Prove sanitized managed-content failure diagnostics
         env:
           SUBJECT: ${{ env.IMAGE_NAME }}@${{ needs.candidate.outputs.digest }}
+          FURA_DIAGNOSTIC_CONTENT_REF: ${{ steps.starter-candidate.outputs.diagnostic }}
         run: scripts/verify-content-diagnostics.sh "$SUBJECT"
 
       - name: Prove unprivileged managed-content lifecycle on a read-only root
         env:
           SUBJECT: ${{ env.IMAGE_NAME }}@${{ needs.candidate.outputs.digest }}
+          FURA_CONFORMANCE_FIRST_REF: ${{ steps.starter-candidate.outputs.first }}
+          FURA_CONFORMANCE_SECOND_REF: ${{ steps.starter-candidate.outputs.second }}
         run: scripts/verify-unprivileged-image.sh "$SUBJECT"
 
       - name: Create exact candidate and smoke promotion evidence

@@ -904,6 +904,8 @@ def test_private_image_workflow_has_separate_candidate_and_lifecycle_authority()
         "scripts/private_image_release.py",
         "scripts/private_image_stable_target.py",
         "scripts/railway-start.sh",
+        "scripts/rollout_candidate.py",
+        "scripts/starter_candidate.py",
         "scripts/verify-content-diagnostics.sh",
         "scripts/verify-unprivileged-image.sh",
         "src/**",
