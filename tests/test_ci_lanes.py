@@ -78,7 +78,7 @@ def test_ci_lanes_use_shared_project_commands() -> None:
     assert "tests/test_federation_publish.py" in makefile
     assert "tests/test_federation_s3.py" in makefile
     assert "tests/test_cli_publish_shard.py" in makefile
-    assert "uv build --clear --no-sources" in makefile
+    assert "uv build --clear --no-sources --no-create-gitignore" in makefile
     assert "scripts/check_distributions.py --dist-dir dist" in makefile
     assert "env -u FURA_BASE_URL -u FURA_BASE_PATH -u FURA_WORKERS $(PYTEST)" in makefile
     assert "FURA_BASE_URL=https://lbliii.github.io/furatena" in makefile
