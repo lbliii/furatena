@@ -38,6 +38,7 @@ reviewed files in `changelog.d/`.
 - Run private-image managed-content conformance against the same migrated starter refs as pull-request image checks. ([#877](https://github.com/lbliii/furatena/issues/877))
 - Release preflight now checks every shipped presentation pack, and a read-only CI rehearsal exercises the next minor release before an actual release is prepared. ([#878](https://github.com/lbliii/furatena/issues/878))
 - Keep build-tool metadata out of qualified Python distribution bundles so verification records exactly the tested wheel and source archive. ([#880](https://github.com/lbliii/furatena/issues/880))
+- Wait for the authored API example before comparing live and exported PDFs, so release validation does not fail while the example is still loading. ([#881](https://github.com/lbliii/furatena/issues/881))
 
 
 ## [0.7.0] — 2026-12-17
