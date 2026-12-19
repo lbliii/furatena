@@ -1,0 +1,124 @@
+name: Rehearse next Furatena release
+
+on:
+  schedule:
+    - cron: "17 5 * * 2"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional MAJOR.MINOR.PATCH (defaults to the next minor)"
+        required: false
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-rehearsal.yml'
+      - 'scripts/release.py'
+      - 'scripts/check_distributions.py'
+      - 'src/furatena/catalog/runtime_bounds.py'
+      - 'src/furatena/catalog/presentation_pack.py'
+      - 'src/furatena/themes/**/presentation-pack.json'
+      - 'app/presentation/**/presentation-pack.json'
+      - 'tests/test_presentation_pack.py'
+      - 'tests/test_builtin_layouts.py'
+      - 'pyproject.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    name: Next-version ${{ matrix.surface }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        surface: [package, image]
+    env:
+      PYTHON_GIL: "0"
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          cache-suffix: release-rehearsal
+          sync-args: --locked --group dev
+      - name: Stage and verify the next version
+        env:
+          TARGET: ${{ inputs.version }}
+        run: |
+          git switch --detach
+          if [ -n "$TARGET" ]; then
+            uv run --locked python scripts/release.py stage-rehearsal --version "$TARGET"
+          else
+            uv run --locked python scripts/release.py stage-rehearsal
+          fi
+          uv run --locked python scripts/release.py check
+          uv run --locked python -c 'import furatena; print(f"Rehearsing {furatena.__version__}")' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Exercise presentation manifests and real layouts at the staged version
+        if: matrix.surface == 'package'
+        run: |
+          uv run --locked pytest -q tests/test_presentation_pack.py tests/test_runtime_bounds.py \
+            tests/test_builtin_layouts.py
+
+      - name: Build and smoke-test wheel and source distribution
+        if: matrix.surface == 'package'
+        run: make ci-release
+
+      - name: Install reader browser
+        if: matrix.surface == 'package'
+        run: uv run --locked playwright install --with-deps chromium
+
+      - name: Resolve deployed reader libraries
+        if: matrix.surface == 'package'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project --python 3.14t python scripts/reader_baselines.py --write build/reader-baselines.json
+
+      - name: Exercise the staged wheel against deployed libraries
+        if: matrix.surface == 'package'
+        env:
+          FURA_READER_MANIFEST: build/reader-baselines.json
+          FURA_READER_WHEEL_DIR: dist
+          FURA_READER_REPORT_DIR: rehearsal-reader-reports
+          FURA_READER_BROWSERS: chromium
+        run: make ci-migrated-readers
+
+      - name: Retain rehearsal reader evidence
+        if: ${{ always() && matrix.surface == 'package' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-version-reader-reports
+          path: rehearsal-reader-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Build the next-version image locally
+        if: matrix.surface == 'image'
+        run: docker build --tag furatena:release-rehearsal --build-arg FURA_IMAGE_CHANNEL=rehearsal .
+
+      - name: Boot the staged image and exercise the reader
+        if: matrix.surface == 'image'
+        run: |
+          expected="$(uv run --locked python -c 'import furatena; print(furatena.__version__)')"
+          docker run --rm furatena:release-rehearsal python -c \
+            'import sys, furatena; assert not sys._is_gil_enabled(); assert furatena.__version__ == sys.argv[1]' "$expected"
+          docker run --detach --name furatena-rehearsal --publish 127.0.0.1:18000:8000 furatena:release-rehearsal
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18000/readyz >/dev/null; then
+              curl --fail --silent --show-error -H 'Accept: text/markdown' \
+                http://127.0.0.1:18000/docs/get-started/ > /tmp/rehearsal-reader.md
+              test -s /tmp/rehearsal-reader.md
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs furatena-rehearsal
+          exit 1
+
+      - name: Stop the local rehearsal image
+        if: ${{ always() && matrix.surface == 'image' }}
+        run: docker rm --force furatena-rehearsal 2>/dev/null || true

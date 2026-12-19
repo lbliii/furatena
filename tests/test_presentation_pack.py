@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
+from furatena import __version__
 from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.config import (
     DeliveryConfig,
@@ -30,6 +31,7 @@ from furatena.catalog.presentation_pack import (
     resolve_presentation,
 )
 from furatena.catalog.renderer_fingerprint import renderer_fingerprint
+from furatena.catalog.runtime_bounds import ceiling
 from furatena.catalog.static_export import StaticExportOptions, export_static_site
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.view_kinds import VIEW_KINDS
@@ -88,7 +90,7 @@ def _manifest(
         "version": "1.2.3",
         "type": kind,
         "render_context_api_version": "1",
-        "runtime": ">=0.1.0,<0.8.0",
+        "runtime": f">=0.1.0,<{ceiling(__version__)}",
         "templates": declared_templates,
         "assets": assets,
         "capabilities": capabilities,
