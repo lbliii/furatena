@@ -71,6 +71,20 @@
   "rules": [
     {
       "paths": [
+        ".agents/plugins/marketplace.json",
+        ".claude-plugin/marketplace.json",
+        "plugins/furatena-verify/**",
+        "tests/test_agent_verify_plugin.py"
+      ],
+      "lanes": [
+        "fast",
+        "contract",
+        "public-safety",
+        "agent"
+      ]
+    },
+    {
+      "paths": [
         ".github/AGENTS.md",
         ".gitignore",
         ".gitkeep",

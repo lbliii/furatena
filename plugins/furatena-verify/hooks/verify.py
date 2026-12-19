@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 CONFIG = ".furatena-verify.json"
+TRUST_ROOT_ENV = "FURATENA_VERIFY_TRUST_ROOT"
 CONFIG_LIMIT = 16_384
 DIAGNOSTIC_LIMIT = 3_000
 CHECK_TIMEOUT = 40
@@ -122,9 +123,13 @@ def hook() -> int:
         cwd = cwd.resolve()
     except ValueError, OSError, RuntimeError:
         return 0
+    # A tracked project file is not consent to run a hook on a new checkout.
     try:
+        trusted = Path(os.environ.get(TRUST_ROOT_ENV, ""))
+        if not trusted.is_absolute() or not trusted.is_dir():
+            return 0
         config = find_config(cwd)
-        if config is not None:
+        if config is not None and config.parent == trusted.resolve():
             verify(config)
     except (CheckError, OSError, ValueError, RuntimeError) as exc:
         note = str(exc)[:DIAGNOSTIC_LIMIT]

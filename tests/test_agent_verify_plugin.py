@@ -15,11 +15,12 @@ PLUGIN = REPO / "plugins" / "furatena-verify"
 SCRIPT = PLUGIN / "hooks" / "verify.py"
 
 
-def call_config(project: Path, *, retry: bool | None = None):
+def call_config(project: Path, *, retry: bool | None = None, trust: Path | None = None):
     env = {
         **os.environ,
         "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.defpath}",
         "CLAUDE_PLUGIN_ROOT": str(PLUGIN),
+        "FURATENA_VERIFY_TRUST_ROOT": "" if trust is None else str(trust),
     }
     if retry is None:
         return subprocess.run(
@@ -65,9 +66,22 @@ def test_no_config_never_runs_checks_or_inherits_other_repos(tmp_path: Path) -> 
     project.mkdir()
     (project / ".git").mkdir()
     (tmp_path / ".furatena-verify.json").write_text("invalid")
-    result = call_config(project, retry=False)
+    result = call_config(project, retry=False, trust=tmp_path)
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
     assert call_config(project).returncode == 1
+
+
+def test_stop_hook_requires_an_exact_locally_trusted_config_root(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".git").mkdir()
+    (project / ".furatena-verify.json").write_text("invalid")
+    for trust in (None, tmp_path, Path("project")):
+        result = call_config(project, retry=False, trust=trust)
+        assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    local_trust = call_config(project, retry=False, trust=project)
+    assert local_trust.returncode == 2
+    assert "Invalid .furatena-verify.json" in local_trust.stderr
 
 
 @pytest.mark.parametrize("app_root", ["../outside", "/tmp", "outside-link"])
@@ -93,16 +107,16 @@ def test_real_checker_with_agent_contracts_and_bounded_retry(tmp_path: Path) -> 
     result = call_config(project)
     assert result.returncode == 0, result.stderr
     assert "content and agent contract checks passed" in result.stdout
-    clean = call_config(app, retry=False)
+    clean = call_config(app, retry=False, trust=project)
     assert (clean.returncode, clean.stdout, clean.stderr) == (0, "", "")
     assert source.read_text() == before
     source.write_text(before + "\n\n[Broken internal link](/docs/does-not-exist/)\n")
 
-    first = call_config(app, retry=False)
+    first = call_config(app, retry=False, trust=project)
     assert first.returncode == 2
     assert "fura check failed" in first.stderr
     assert "does-not-exist" in first.stderr
-    retry = call_config(app, retry=True)
+    retry = call_config(app, retry=True, trust=project)
     assert retry.returncode == 0
     assert "still did not pass after one retry" in json.loads(retry.stdout)["systemMessage"]
     assert call_config(project).returncode == 1

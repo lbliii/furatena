@@ -43,12 +43,24 @@ configuration file and cannot point outside that project. In a Git checkout
 the hook searches up to the current worktree root; outside Git it checks the
 current directory only. Without this file the automatic hook does nothing.
 
+Before launching the coding client, authorize this exact local configuration
+directory in your shell (normally the checkout root):
+
+```sh
+export FURATENA_VERIFY_TRUST_ROOT="$(pwd -P)"
+```
+
+Export this only in a shell for a checkout you trust. The automatic hook is
+inert if this variable is unset or points elsewhere, even if the repository
+ships a `.furatena-verify.json`. The manual command below does not require
+the variable because you invoke it directly.
+
 The hook runs `fura --app-root APP check --content-only --warnings-as-errors`.
 Set `"agent_contracts": true` to add the installed CLI's `--agent` contract
 check. Use this only with a checkout and docs configuration you trust.
 The hook does not sync dependencies, run project-defined shell commands,
-export a site, publish content, or run model calls. Fura still reads the
-inputs declared in the project's docs configuration.
+export a site, publish content, or run model calls. Fura may read local or
+remote inputs declared in the project's docs configuration.
 
 A failed check prompts one correction pass. If it still fails, the hook
 surfaces the diagnostic without asking for another retry. The underlying
