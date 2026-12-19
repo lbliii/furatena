@@ -4,7 +4,7 @@
 #
 # Free-threaded rule (shared across chirp / kida / furatena / pounce / milo-cli):
 #   - Set PYTHON_GIL=0 only on jobs that run this repo's 3.14t code
-#     (release-gate / release-build / verify-pypi).
+#     (release-gate / verify-pypi).
 #   - Never set PYTHON_GIL at workflow scope, and never on pypi-publish —
 #     pypa/gh-action-pypi-publish uses a non-free-threaded interpreter and
 #     aborts if PYTHON_GIL=0 is inherited.
@@ -39,6 +39,8 @@ jobs:
       PYTHON_GIL: "0"
     steps:
       - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@v8.2.0
         with:
@@ -61,68 +63,39 @@ jobs:
           fi
           echo "version $tag matches pyproject.toml, furatena.__version__, openapi.json, and uv.lock"
 
-      - name: Package integrity gate
-        run: make ci-release
-
-  release-build:
+  release-qualified-dist:
     runs-on: ubuntu-latest
     needs: [release-gate]
-    env:
-      PYTHON_GIL: "0"
+    outputs:
+      artifact: ${{ steps.artifact.outputs.name }}
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.0
-
-      - uses: astral-sh/setup-uv@v8.2.0
         with:
-          python-version: "3.14t"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-
-      - name: Build release distributions
-        run: uv build --clear --no-sources
-
-      - name: Check distribution metadata
-        run: uvx twine check dist/*
-      - name: Install reader test runtime
-        run: uv run --locked playwright install --with-deps chromium webkit firefox
-      - name: Resolve successful Pages deployments
+          persist-credentials: false
+      - name: Retrieve and verify the exact-main qualification bundle
         env:
           GH_TOKEN: ${{ github.token }}
-          PYTHON_GIL: "0"
-        run: uv run --no-project --python 3.14t python scripts/reader_baselines.py --write build/reader-baselines.json
-      - name: Test the distribution against deployed library sites
-        env:
-          FURA_READER_MANIFEST: build/reader-baselines.json
-          FURA_READER_WHEEL_DIR: dist
-          FURA_READER_REPORT_DIR: reader-reports
-          FURA_READER_BROWSERS: chromium,webkit,firefox
-        run: make ci-migrated-readers
-      - name: Keep browser evidence for all libraries
-        if: always()
+        run: |
+          set -euo pipefail
+          python3 scripts/qualified_python_dist.py retrieve \
+            --repo "$GITHUB_REPOSITORY" --commit "$(git rev-parse HEAD)" \
+            --version "${GITHUB_REF_NAME#v}" --bundle qualified-python-dist
+      - name: Name the run-attempt handoff
+        id: artifact
+        run: echo "name=release-dists-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - name: Pass verified distributions to the publisher
         uses: actions/upload-artifact@v4
         with:
-          name: reader-candidates
-          path: reader-reports/
+          name: ${{ steps.artifact.outputs.name }}
+          path: qualified-python-dist/dist/
           if-no-files-found: error
-          retention-days: 14
-      - name: Save deployed reader baselines
-        if: ${{ !cancelled() && hashFiles('build/reader-baselines.json') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: reader-baselines
-          path: build/reader-baselines.json
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload distributions
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-dists
-          path: dist/
 
   pypi-publish:
     runs-on: ubuntu-latest
-    needs: [release-build]
+    needs: [release-qualified-dist]
     permissions:
       id-token: write
 
@@ -134,7 +107,7 @@ jobs:
       - name: Retrieve release distributions
         uses: actions/download-artifact@v4
         with:
-          name: release-dists
+          name: ${{ needs.release-qualified-dist.outputs.artifact }}
           path: dist/
 
       - name: Publish release distributions to PyPI

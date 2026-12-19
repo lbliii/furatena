@@ -80,9 +80,7 @@ def test_firefox_covers_every_library_once_per_snapshot(monkeypatch, upgrade) ->
         upgrade.shard(tuple(PINS), "0/3")
 
 
-@pytest.mark.parametrize(
-    ("workflow", "job"), [("pages", "release"), ("python-publish", "release-build")]
-)
+@pytest.mark.parametrize(("workflow", "job"), [("pages", "release"), ("python-qualify", "qualify")])
 def test_release_gates_use_live_manifest(workflow, job):
     data = yaml.safe_load((ROOT / f".github/workflows/{workflow}.yml").read_text())
     steps = data["jobs"][job]["steps"]

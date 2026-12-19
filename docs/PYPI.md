@@ -2,9 +2,10 @@
 
 Furatena publishes the open-source `furatena` package to PyPI with **Trusted
 Publishing** (OIDC). No long-lived PyPI API token is stored in the repository.
-The workflow is `.github/workflows/python-publish.yml`: gate → build → OIDC
-publish → Python 3.14t PyPI install verification → library rollout on a
-published GitHub Release.
+`python-qualify.yml` builds once on the merged `main` commit, tests those bytes,
+and retains them without publication authority. After the GitHub Release is
+published, `python-publish.yml` selects the exact commit's qualified bytes →
+OIDC publish → Python 3.14t PyPI install verification → library rollout.
 
 `pyproject.toml` `[project].version` is the single source of truth for the
 version. `furatena.__version__` derives from it automatically, and
@@ -55,7 +56,21 @@ Start from clean, up-to-date `main` with at least one pending fragment in
 
 3. Review and merge the release PR to `main`.
 
-4. Pull clean `main` and publish the tag and GitHub Release:
+4. Confirm **Qualify Python distributions** is green on the exact `main` commit
+   you will tag. It builds and install-tests the wheel and sdist, runs
+   `twine check`, and tests that wheel against deployed library sites in Chromium,
+   WebKit, and Firefox. It stores the tested files with a commit-, version-,
+   and run-attempt-bound checksum receipt for 30 days. If no eligible run
+   started and the intended commit is still the head of `main`, dispatch
+   **Qualify Python distributions** on `main`. A PR run cannot qualify a release.
+   To confirm the bundle without downloading or publishing:
+
+   ```bash
+   python3 scripts/qualified_python_dist.py locate --repo lbliii/furatena --commit "$(git rev-parse HEAD)"
+   ```
+
+5. Pull clean `main`, verify its head is the qualified commit, and publish the tag
+   and GitHub Release:
 
    ```bash
    git checkout main && git pull --ff-only
@@ -66,13 +81,13 @@ Start from clean, up-to-date `main` with at least one pending fragment in
    commit (refusing to move an existing tag) and publishes the GitHub Release
    from the matching `CHANGELOG.md` section.
 
-5. `.github/workflows/python-publish.yml` runs automatically:
-   - **release-gate**: validates tag and version alignment across
-     `pyproject.toml`, `furatena.__version__`, `openapi.json`, and `uv.lock`,
-     then runs `make ci-release`.
-   - **release-build**: builds wheel and sdist, runs `twine check`, and tests
-     the wheel against deployed library sites in Chromium, WebKit, and Firefox.
-   - **pypi-publish**: uploads to PyPI via Trusted Publishing.
+6. `.github/workflows/python-publish.yml` runs automatically:
+   - **release-gate**: validates tag and source version alignment.
+   - **release-qualified-dist**: retrieves the successful exact-main qualification
+     attempt for the tagged commit and verifies the receipt against the retained
+     files. Missing, expired, mismatched, or unqualified artifacts block upload.
+   - **pypi-publish**: uploads those same distributions via Trusted Publishing.
+     It never rebuilds the package.
    - **verify-pypi**: installs `furatena==x.y.z` directly from PyPI on Python
      3.14t (`PYTHON_GIL=0`) and verifies `fura --version` and `fura --help`.
    - **reader-rollout**: runs the [library rollout](RELEASING.md#library-release-automation)
