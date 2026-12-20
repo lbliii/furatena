@@ -65,8 +65,9 @@ The second report names `ExampleRunner`. Decide whether readers need a
 working demo, a link to one or a static example. After publishing, try
 asking “What do I restart after upgrading?” Check the returned source as
 well as the answer. [Trace an incorrect citation](https://furatena.dev/agents/#why-an-agent-cites-the-wrong-page) if the
-agent opens the wrong guide. For a missing code block or image,
-[check the build before debugging search](https://lbliii.github.io/lbliii/python-docs-troubleshooting/).
+agent opens the wrong guide. If the published page itself is missing,
+[check the deployment path and built files](https://furatena.dev/docs/get-started/first-github-pages-deploy/#troubleshooting)
+before debugging search.
 
 ### Review the rest of the site
 
