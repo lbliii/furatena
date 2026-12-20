@@ -485,7 +485,7 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert "docs-home" in html
-        assert "<h1>Publish a guide <br><em>from Markdown.</em></h1>" in html
+        assert "<h1>Documentation <br><em>you can test.</em></h1>" in html
         assert 'href="#report"' in html
         assert 'id="report"' in html
         assert 'href="/platform/"' in html

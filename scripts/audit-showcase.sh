@@ -6,9 +6,11 @@ sites=$(mktemp -d)
 trap 'rm -rf -- "$sites"' EXIT
 origin=https://lbliii.github.io
 siblings=()
-for project in rosettes milo-cli kida patitas; do
+fetch_library() {
+    local project="$1" root route url file code
+    shift
     root="$sites/$project"
-    for route in '' docs/ api/; do
+    for route in search/ "$@"; do
         mkdir -p "$root/$route"
         url="$origin/$project/$route"
         file="$root/$route/index.html"
@@ -20,5 +22,17 @@ for project in rosettes milo-cli kida patitas; do
         fi
     done
     siblings+=(--sibling-site "/$project=$root")
-done
+}
+
+# Keep the four theme showcases and the exact destinations used by the
+# reader questions. Unlisted routes still fail the artifact audit.
+fetch_library kida '' docs/ api/ api/kida/tokens/ docs/advanced/scoped-slots/
+fetch_library patitas '' docs/ api/ api/patitas/ docs/get-started/quickstart/
+fetch_library rosettes '' docs/ api/ api/rosettes/profiling/ docs/highlighting/line-highlighting/
+fetch_library milo-cli '' docs/ api/ api/milo/commands/ docs/build-clis/mcp/
+fetch_library chirp api/chirp/pages/types/ docs/get-started/search/
+fetch_library plume docs/pages/ docs/get-started/
+fetch_library zoomies docs/ docs/concepts/connection-lifecycle/
+fetch_library pounce docs/deployment/workers/
+
 "$@" --base-path /furatena --site-url "$origin/furatena" "${siblings[@]}"

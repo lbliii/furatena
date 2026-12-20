@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from chirp.testing import TestClient
@@ -726,6 +727,30 @@ async def test_gilded_home_report_and_navigation() -> None:
                     "background-image", re.compile(rf"engraved-{scene}\.svg")
                 )
                 await intro.evaluate("el => delete el.dataset.docsFinish")
+            # Use the same destinations as the shipped reader regression tests.
+            cases = json.loads((REPO / "tests/fixtures/reader-questions.json").read_text())
+            cases.pop("furatena")
+            await page.get_by_role("link", name="Try a question", exact=True).click()
+            proof = page.locator("#reader-questions")
+            await expect(proof.get_by_role("radio")).to_have_count(len(cases))
+            await expect(proof.locator("#case-kida")).to_be_checked()
+            await proof.locator("#case-kida").press("ArrowRight")
+            await expect(proof.locator("#answer-chirp")).to_be_visible()
+            for site, case in cases.items():
+                await proof.locator(f'label[for="case-{site}"]').click()
+                answer = proof.locator(".reader-case section:visible")
+                await expect(answer).to_have_count(1)
+                await expect(answer.get_by_role("heading")).to_have_text(case["question"])
+                result = answer.locator(".rank-pair a").last
+                await expect(result).to_have_attribute(
+                    "href", "https://lbliii.github.io" + case["destination"]
+                )
+                replay = urlsplit(await answer.locator(".case-note a").get_attribute("href") or "")
+                assert replay.netloc == "lbliii.github.io" and replay.path == f"/{site}/search/"
+                assert parse_qs(replay.query) == {"q": [case["question"]]}
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await proof.locator("summary").click()
+            await expect(proof.get_by_role("link", name="See the test cases")).to_be_visible()
             await page.locator('a[href="#report"]').click()
             report = page.locator('[data-plume-timeline="retrieval"]')
             await page.emulate_media(reduced_motion="no-preference")
