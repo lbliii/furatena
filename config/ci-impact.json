@@ -332,6 +332,7 @@
     {
       "paths": [
         "scripts/pages-build.sh",
+        "scripts/pages_canonical.py",
         "scripts/audit-showcase.sh"
       ],
       "lanes": [

@@ -37,10 +37,10 @@
       "wheel_sha256": "cb84b116b2caa6050b96fbf0111dce17ff5db29773c2b89a3533cd8fce50f33b"
     },
     "zoomies": {
-      "revision": "0cd5834b6427e8216db662da2b48a85085c2805d",
-      "version": "0.6.10",
-      "lock_sha256": "2c65003f47545f3fcb2bf62a24e1bba0958d7b4049678d704ec1404abef79bb2",
-      "wheel_sha256": "cb84b116b2caa6050b96fbf0111dce17ff5db29773c2b89a3533cd8fce50f33b"
+      "revision": "dff4e4cdf9328dc47d4e7473921bdf5e33c21e7a",
+      "version": "0.7.0",
+      "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
+      "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
     }
   },
   "previous": {

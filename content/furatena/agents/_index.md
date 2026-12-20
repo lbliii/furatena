@@ -1,6 +1,6 @@
 ---
-title: What did the agent actually find?
-description: Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.
+title: "Test whether AI agents find the right docs with Furatena"
+description: "Check a documentation question against an expected source. Inspect a missed result, revise the guide and repeat the MCP search."
 layout: marketing_page
 type: page
 weight: 21
@@ -59,4 +59,16 @@ Returned   /docs/
 2. **Exercise the tools** Run the packaged questions through local search. Review the ranking and citations.
 3. **Verify the outcome** Try the retrieved commands on the target release. Retrieval alone cannot establish that a model will succeed.
 
-[Developer onboarding](/use-cases/developer-onboarding/) · [Get started](/start/)
+## Reproduce a retrieval check
+
+From a Furatena checkout, run the packaged questions against the local documentation.
+
+```bash
+PYTHON_GIL=0 uv run fura evals --json
+```
+
+Find `navigate-release-history` in the results. The [test case](https://github.com/lbliii/furatena/blob/main/src/furatena/catalog/eval_datasets/v1/known_answers.json) asks “Where is the Furatena release history?” and expects `/releases/`. In our run, `relevant_rank` was 1 and `recalled_at_3` was true. The release page came first.
+
+The earlier miss above used a shorter question. Keep the wording fixed when testing an edit. If the wrong reference wins, check that the release page is indexed, add “release history” to its opening sentence and rerun the same case. Compare ranks and open the returned page to confirm the answer is there.
+
+[Interpret the agent readiness score](/docs/operations/agent-readiness-score/) · [Developer onboarding](/use-cases/developer-onboarding/) · [Get started](/start/)
