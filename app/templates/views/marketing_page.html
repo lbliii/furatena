@@ -11,8 +11,8 @@
       <h1>{{ line }} <br><em>{{ accent }}</em></h1>
       <p class="lead">{{ summary }}</p>
       <div class="actions valley-links">
-        <a class="btn" href="#example" hx-boost="false">{{ action }} {{ gilt_icon("arrow") }}</a>
-        <a class="textlink" href="{{ guide }}" hx-boost="false">{% if kind == "enterprise" %}Read the strategy{% elif kind == "start" %}View GitHub{% else %}Read the guide{% end %} {{ gilt_icon("go") }}</a>
+        <a class="btn" href="{{ guide if kind == "start" else "#example" }}" hx-boost="false">{{ action }} {{ gilt_icon("arrow") }}</a>
+        <a class="textlink" href="{{ "#example" if kind == "start" else guide }}" hx-boost="false">{% if kind == "check" and group == "Product" %}Write a release check{% elif kind == "check" %}Build the example site{% elif kind == "enterprise" %}Read the strategy{% elif kind == "start" %}Run this site locally{% else %}Read the guide{% end %} {{ gilt_icon("go") }}</a>
       </div>
     </div>
     {% if group == "Product" %}<div class="figure" aria-hidden="true">
@@ -23,11 +23,17 @@
 <circle cx="235" cy="160" r="6"/><circle cx="235" cy="160" r="13" class="ring"/></svg>
 <div class="origin">{{ gilt_icon("studio") }}<span>guide.md</span></div>
 <div class="targets"><span>{{ gilt_icon("reader") }}Reader</span><span>{{ gilt_icon("api") }}Catalog</span><span>{{ gilt_icon("agents") }}MCP</span></div>
-{% elif kind == "agents" %}
+{% elif kind in ["agents", "check"] %}
 <svg viewBox="0 0 480 320"><path d="M66 73V262H126"/><path class="dash" d="M66 162H126M66 74H126"/><circle cx="66" cy="162" r="6"/><circle cx="66" cy="262" r="6"/></svg>
+{% if kind == "check" %}
+<div class="query">{{ gilt_icon("search") }} How do I pass data to a slot?</div>
+<div class="find hit1"><small>Before</small><strong>Scoped Slots</strong><code>12th</code></div>
+<div class="find hit2"><small>After</small>{{ gilt_icon("check") }}<strong>Scoped Slots</strong><code>1st</code></div>
+{% else %}
 <div class="query">{{ gilt_icon("agents") }} Where is the release history?</div>
 <div class="find hit1"><small>01</small>{{ gilt_icon("check") }}<strong>Releases</strong><code>/releases/</code></div>
 <div class="find hit2"><small>02</small>{{ gilt_icon("api") }}<strong>Operation lease</strong><code>/api/…</code></div>
+{% end %}
 {% elif kind == "editions" %}
 <svg viewBox="0 0 480 320"><path d="M36 66H435M127 66C195 66 147 160 216 160H435M40 66C115 66 58 254 137 254H435"/>
 <circle cx="127" cy="66" r="6"/><circle cx="40" cy="66" r="6"/><circle cx="209" cy="66" r="6"/><circle cx="219" cy="160" r="6"/><circle cx="151" cy="254" r="6"/><circle cx="235" cy="254" r="6"/>
@@ -42,11 +48,15 @@
 {% end %}
 
 {% block app_content %}
-{% if node.url in ["/platform/", "/agents/", "/migration/", "/product/editions/", "/product/studio/", "/use-cases/developer-onboarding/", "/use-cases/api-changes/", "/use-cases/technical-support/", "/enterprise/", "/start/", "/proof/", "/product/", "/use-cases/"] %}
+{% if node.url in ["/platform/", "/agents/", "/migration/", "/product/testing/", "/product/editions/", "/product/studio/", "/use-cases/release-checks/", "/use-cases/developer-onboarding/", "/use-cases/api-changes/", "/use-cases/technical-support/", "/enterprise/", "/start/", "/proof/", "/product/", "/use-cases/"] %}
 <article class="gilded">
-<div class="valley-story {% if node.url in ["/platform/", "/agents/", "/product/editions/", "/product/studio/"] %}product{% elif node.url != "/enterprise/" %}case{% end %}{% if node.url == "/start/" %} setup{% end %}">
-  {% if node.url == "/platform/" %}
-  {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Reach every reader.", node.description ?? "", "Compare outputs", "/docs/operations/build/") }}
+<div class="valley-story {% if node.url in ["/platform/", "/agents/", "/product/testing/", "/product/editions/", "/product/studio/"] %}product{% elif node.url != "/enterprise/" %}case{% end %}{% if node.url == "/start/" %} setup{% end %}">
+  {% if node.url == "/product/testing/" %}
+  {{ story_header("check", "Product", "Test your docs", "Test your docs", "with real questions.", node.description ?? "", "Compare results", "/use-cases/release-checks/") }}
+  {% elif node.url == "/use-cases/release-checks/" %}
+  {{ story_header("check", "Use cases", "Release checks", "Catch a search regression", "before release.", node.description ?? "", "Try the check", "/docs/get-started/one-edit/") }}
+  {% elif node.url == "/platform/" %}
+  {{ story_header("publishing", "Product", "Publishing", "Publish a guide", "you can test.", node.description ?? "", "Compare outputs", "/docs/operations/build/") }}
   {% elif node.url == "/agents/" %}
   {{ story_header("agents", "Product", "Agent readiness", "What did the", "agent actually find?", node.description ?? "", "Inspect the report", "/docs/operations/consume-agent-outputs/") }}
   {% elif node.url == "/product/editions/" %}
@@ -62,9 +72,9 @@
   {% elif node.url == "/migration/" %}
   {{ story_header("migration", "Use cases", "Migration", "Keep the guides.", "Plan the move.", node.description ?? "", "See a dry run", "/docs/operations/migrate-from-js-docs/") }}
   {% elif node.url == "/enterprise/" %}
-  {{ story_header("enterprise", "Enterprise", "Planning pilot", "Let teams ship", "at their own pace.", node.description ?? "", "Explore the pilot", "https://github.com/lbliii/furatena/blob/main/docs/ENTERPRISE_STRATEGY.md") }}
+  {{ story_header("enterprise", "Enterprise", "Planning pilot", "Test the guide", "for each release.", node.description ?? "", "Explore the pilot", "https://github.com/lbliii/furatena/blob/main/docs/ENTERPRISE_STRATEGY.md") }}
   {% elif node.url == "/start/" %}
-  {{ story_header("start", "Get started", "Local setup", "Try Furatena", "on your machine.", node.description ?? "", "Set up locally", "https://github.com/lbliii/furatena") }}
+  {{ story_header("start", "Get started", "Local setup", "Try Furatena", "with one guide.", node.description ?? "", "Publish your first guide", "/docs/get-started/one-edit/") }}
   {% else %}
   <header class="subhero story-hero story-case"><div class="wrap">
     <p class="label">{% if node.url == "/product/" %}Product{% elif node.url == "/use-cases/" %}Use cases{% else %}Published evidence{% end %}</p>
@@ -72,8 +82,11 @@
     <p class="lead">{{ node.description }}</p></div>
   </header>
   {% end %}
+  {% if node.url == "/proof/" %}{% include "partials/reader_questions.html" %}{% end %}
   <div id="example" class="wrap docs-content {% if node.url == "/proof/" %}valley-proof{% elif node.url in ["/product/", "/use-cases/"] %}story-directory{% else %}valley-study study{% end %}">
-    {% if node.url == "/platform/" %}<div class="label">{{ gilt_icon("spark") }} One source, many formats</div>
+    {% if node.url == "/product/testing/" %}<div class="label">{{ gilt_icon("spark") }} Site search</div>
+    {% elif node.url == "/use-cases/release-checks/" %}<div class="label">{{ gilt_icon("spark") }} Release checks</div>
+    {% elif node.url == "/platform/" %}<div class="label">{{ gilt_icon("spark") }} One source, many formats</div>
     {% elif node.url == "/agents/" %}<div class="label">{{ gilt_icon("spark") }} Retrieval and MCP</div>
     {% elif node.url == "/product/editions/" %}<div class="label">{{ gilt_icon("spark") }} Versioned documentation</div>
     {% elif node.url == "/product/studio/" %}<div class="label">{{ gilt_icon("spark") }} Editorial review</div>

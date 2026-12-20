@@ -1,0 +1,111 @@
+{% from "partials/gilded_icons.html" import gilt_icon %}
+
+{% def reader_case(key: str, name: str, question: str, rank: str, previous: str, old_link: str, answer: str, destination: str, note: str, search: str) %}
+<div class="reader-case">
+  <input type="radio" id="case-{{ key }}" name="library" aria-controls="answer-{{ key }}"{% if key == "kida" %} checked{% end %}>
+  <label for="case-{{ key }}">{{ name }}</label>
+  <section id="answer-{{ key }}" aria-labelledby="question-{{ key }}">
+    <h3 id="question-{{ key }}">{{ question }}</h3>
+    <div class="rank-pair">
+      <div>
+        <div class="micro">Before <span>Guide ranked {{ rank }}</span></div>
+        <span class="first-hit">First result</span>
+        <a href="{{ old_link }}" hx-boost="false" aria-label="Previous first result, {{ previous }}">{{ previous }} {{ gilt_icon("go") }}</a>
+      </div>
+      <div>
+        <div class="micro">After <span>Guide ranked 1st</span></div>
+        <span class="first-hit">First result</span>
+        <a href="{{ destination }}" hx-boost="false" aria-label="New first result, {{ answer }}">{{ answer }} {{ gilt_icon("go") }}</a>
+      </div>
+    </div>
+    <div class="case-note">
+      <p>{{ note }}</p>
+      <a class="textlink" href="{{ search }}" hx-boost="false">Try it on {{ name }} {{ gilt_icon("go") }}</a>
+    </div>
+  </section>
+</div>
+{% end %}
+  <section class="proof wrap reader-proof" id="reader-questions" aria-labelledby="reader-title" tabindex="-1">
+    <div class="frame">
+      <div class="reader-heading">
+        <h2 id="reader-title">Eight libraries. Eight questions.</h2>
+        <div class="reader-score">
+          <span>Guides ranked first</span>
+          <strong>1 of 8</strong> {{ gilt_icon("arrow") }} <strong>8 of 8</strong>
+        </div>
+      </div>
+      <div class="reader-choices" role="group" aria-label="Choose a library" aria-live="polite">
+      {{ reader_case(
+        "kida", "Kida",
+        "How do I pass data to a slot?", "12th",
+        "TokenType.DATA", "https://lbliii.github.io/kida/api/kida/tokens/#kidatokenstokentypedata",
+        "Scoped Slots", "https://lbliii.github.io/kida/docs/advanced/scoped-slots/#scoped-slots",
+        "The guide was there all along. Repeated names in the API reference pushed it down the list.",
+        "https://lbliii.github.io/kida/search/?q=How+do+I+pass+data+to+a+slot%3F"
+      ) }}
+      {{ reader_case(
+        "chirp", "Chirp",
+        "How do I update search results without reloading the page?", "8th",
+        "LayoutChain.domain_layers", "https://lbliii.github.io/chirp/api/chirp/pages/types/#chirppagestypeslayoutchaindomain_layers",
+        "Build live search", "https://lbliii.github.io/chirp/docs/get-started/search/",
+        "The guide shows how to update just the results while the cursor stays in the search field.",
+        "https://lbliii.github.io/chirp/search/?q=How+do+I+update+search+results+without+reloading+the+page%3F"
+      ) }}
+      {{ reader_case(
+        "patitas", "Patitas",
+        "How do I build a table of contents from Markdown headings?", "10th",
+        "Markdown.profile", "https://lbliii.github.io/patitas/api/patitas/#patitasmarkdownprofile",
+        "Quickstart", "https://lbliii.github.io/patitas/docs/get-started/quickstart/",
+        "The guide calls it a menu. Search now connects that wording with “table of contents.”",
+        "https://lbliii.github.io/patitas/search/?q=How+do+I+build+a+table+of+contents+from+Markdown+headings%3F"
+      ) }}
+      {{ reader_case(
+        "plume", "Plume",
+        "How do I preview my first page locally?", "6th",
+        "Look up a page rule", "https://lbliii.github.io/plume/docs/pages/#look-up-a-page-rule",
+        "Check and render the entry", "https://lbliii.github.io/plume/docs/get-started/#check-and-render-the-entry",
+        "The guide uses the word “render.” A search for “preview” now finds the command.",
+        "https://lbliii.github.io/plume/search/?q=How+do+I+preview+my+first+page+locally%3F"
+      ) }}
+      {{ reader_case(
+        "zoomies", "Zoomies",
+        "How do I start a QUIC handshake?", "5th",
+        "Start Here", "https://lbliii.github.io/zoomies/docs/#start-here",
+        "Client connect", "https://lbliii.github.io/zoomies/docs/concepts/connection-lifecycle/#client-connect",
+        "The first link now opens at the call that starts the handshake.",
+        "https://lbliii.github.io/zoomies/search/?q=How+do+I+start+a+QUIC+handshake%3F"
+      ) }}
+      {{ reader_case(
+        "milo-cli", "Milo",
+        "How do I expose my CLI commands as MCP tools?", "3rd",
+        "CLI.asgi_app", "https://lbliii.github.io/milo-cli/api/milo/commands/#milocommandscliasgi_app",
+        "How discovery works", "https://lbliii.github.io/milo-cli/docs/build-clis/mcp/#how-discovery-works",
+        "The first link explains how Milo makes commands available to an AI agent.",
+        "https://lbliii.github.io/milo-cli/search/?q=How+do+I+expose+my+CLI+commands+as+MCP+tools%3F"
+      ) }}
+      {{ reader_case(
+        "rosettes", "Rosettes",
+        "How do I highlight specific lines of code?", "3rd",
+        "HighlightTiming", "https://lbliii.github.io/rosettes/api/rosettes/profiling/#rosettesprofilinghighlighttiming",
+        "Highlight specific lines", "https://lbliii.github.io/rosettes/docs/highlighting/line-highlighting/#highlight-specific-lines",
+        "The example shows how to mark a line of code. The old result measured how long highlighting took.",
+        "https://lbliii.github.io/rosettes/search/?q=How+do+I+highlight+specific+lines+of+code%3F"
+      ) }}
+      {{ reader_case(
+        "pounce", "Pounce",
+        "How many workers should I run?", "1st",
+        "How many database connections can the workers open?", "https://lbliii.github.io/pounce/docs/deployment/workers/#how-many-database-connections-can-the-workers-open",
+        "How many Uvicorn or Pounce workers do I need?", "https://lbliii.github.io/pounce/docs/deployment/workers/",
+        "The right guide came first both times. The old link skipped the advice to start with one worker and jumped to database limits.",
+        "https://lbliii.github.io/pounce/search/?q=How+many+workers+should+I+run%3F"
+      ) }}
+      </div>
+    </div>
+    <p class="reader-rule">Each question has an expected destination. Our browser tests fail if the first result points anywhere else.</p>
+    <details class="reader-method">
+      <summary>How we tested site search</summary>
+      <p>We recorded the first result and the rank of the intended guide on each site. We repeated the searches on phone and desktop screens after upgrading from Furatena 0.8.2 to 0.8.3. Live results can change as the docs evolve.</p>
+      <a href="https://github.com/lbliii/furatena/blob/v0.8.3/tests/fixtures/reader-questions.json" hx-boost="false">See the test cases {{ gilt_icon("go") }}</a>
+      <a href="https://github.com/lbliii/furatena/blob/v0.8.3/tests/README.md#reader-questions-across-libraries" hx-boost="false">Run the checks {{ gilt_icon("go") }}</a>
+    </details>
+  </section>

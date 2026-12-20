@@ -143,7 +143,10 @@ def test_tested_wheel_must_be_the_published_wheel(rollout, tmp_path, monkeypatch
         rollout.target(tmp_path, other_tag)
 
 
-def test_bump_is_surgical_idempotent_and_forward_only(rollout, pin):
+def test_bump_is_surgical_idempotent_and_forward_only(rollout, pin, monkeypatch):
+    monkeypatch.setattr(
+        rollout, "resolve_publisher_lock", lambda version, lock: lock.replace("0.6.7", version)
+    )
     assert rollout.bump(pin, SOURCE, LOCK, "0.6.7") == {}
     changed = rollout.bump(pin, SOURCE, LOCK, "0.6.10")
     assert changed == {
@@ -157,6 +160,33 @@ def test_bump_is_surgical_idempotent_and_forward_only(rollout, pin):
         rollout.bump(pin, SOURCE, LOCK + b"other==1.0.0\n", "0.6.8")
     with pytest.raises(ValueError, match="inputs"):
         rollout.bump(pin, SOURCE + b"other==1.0.0\n", LOCK, "0.6.8")
+
+
+def test_upgrade_resolves_incompatible_pins_without_runner_credentials(rollout, monkeypatch):
+    lock = b"# generated\nfuratena==0.8.3\npatitas==0.7.0\n"
+    pin = rollout.Pin("a" * 40, "0.8.3", hashlib.sha256(lock).hexdigest(), "b" * 64)
+    monkeypatch.setenv("READER_WRITE_TOKEN", "private")
+    monkeypatch.setenv("GH_TOKEN", "private")
+
+    def compile_lock(args, *, cwd, env, input, **kwargs):
+        assert input == "furatena[woff2]==0.8.4\n"
+        assert "GH_TOKEN" not in env and "READER_WRITE_TOKEN" not in env
+        assert "--no-config" in args and args[args.index("--only-binary") + 1] == ":all:"
+        path = Path(cwd) / args[args.index("--output-file") + 1]
+        assert path.read_text() == "furatena==0.8.3\npatitas==0.7.0\n"
+        path.write_text("furatena==0.8.4\npatitas==0.7.1\n")
+
+    monkeypatch.setattr(rollout.subprocess, "run", compile_lock)
+    result = rollout.bump(pin, b"furatena[woff2]==0.8.3\n", lock, "0.8.4")
+    assert result[rollout.LOCK] == "# generated\nfuratena==0.8.4\npatitas==0.7.1\n"
+
+
+@pytest.mark.parametrize(
+    "item", ["-r other.txt", "--index-url https://example.org", "pkg @ file:/tmp/pkg"]
+)
+def test_publisher_rejects_untrusted_instructions(rollout, item):
+    with pytest.raises(ValueError, match="Unexpected requirement"):
+        rollout.resolve_publisher_lock("0.8.4", f"furatena==0.8.3\n{item}\n")
 
 
 def test_global_and_repository_switches_apply_before_merge(rollout, monkeypatch):
@@ -216,6 +246,9 @@ def test_draft_repeat_and_changed_branch(rollout, monkeypatch, pin, settings):
         return [pr] if "repos/lbliii/kida/pulls" in writes else []
 
     monkeypatch.setattr(rollout, "api", api)
+    monkeypatch.setattr(
+        rollout, "resolve_publisher_lock", lambda version, lock: lock.replace("0.6.7", version)
+    )
     monkeypatch.setattr(rollout, "fetch", lambda url: SOURCE if url.endswith(".in") else LOCK)
     # This library is already migrated: inline mounts and no mounts.yaml.
     monkeypatch.setattr(
@@ -323,7 +356,8 @@ def test_deployment_cannot_use_another_revision_or_a_failed_run(rollout, monkeyp
         rollout.deployed(settings, "chirp", "new", False)
 
 
-def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatch, tmp_path):
+@pytest.mark.parametrize("slug", ["docs", "docs/get-started", "docs/get-started/installation"])
+def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatch, tmp_path, slug):
     from scripts import reader_live
 
     files = {
@@ -336,6 +370,8 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
         "docs-theme/local/js/fura-static-search.js": b"recovery script",
         "docs/index.html": b"/docs-assets/theme.abcd.css",
         "docs/get-started/index.html": b"/docs-assets/theme.abcd.css",
+        "docs/get-started/installation/index.html": b"/docs-assets/theme.abcd.css installation",
+        "catalog.json": json.dumps({"pages": [{"slug": slug, "backlinks": ["/"]}]}).encode(),
     }
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w") as tar:
@@ -346,8 +382,11 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
     archive = tmp_path / "pages.zip"
     with zipfile.ZipFile(archive, "w") as zipped:
         zipped.writestr("artifact.tar", stream.getvalue())
-    expected = reader_live.expected_files("zoomies", archive)
+    expected, route = reader_live.expected_files("zoomies", archive)
+    assert route == slug + "/"
+    assert expected[route] == hashlib.sha256(files[route + "index.html"]).hexdigest()
     assert set(expected) == {
+        route,
         "",
         "docs/",
         "docs/get-started/",

@@ -72,6 +72,19 @@ def test_pages_workflow_builds_and_deploys_with_pages_permissions() -> None:
     assert workflow["permissions"] == {"contents": "read"}
 
 
+def test_agent_score_reads_the_public_deployment_without_publish_permissions() -> None:
+    jobs = yaml.safe_load(GITHUB_PAGES.workflow())["jobs"]
+    audit = jobs["agent-score"]
+    assert audit["needs"] == "deploy"
+    assert audit["permissions"] == {}
+    assert "github.event.repository.private == false" in audit["if"]
+    assert "vars.FURA_AGENT_SCORE != 'off'" in audit["if"]
+    assert "steps.deployment.outputs.page_url" in jobs["deploy"]["outputs"]["page_url"]
+    (step,) = audit["steps"]
+    assert re.fullmatch(r"lbliii/furatena/\.github/actions/afdocs@[a-f0-9]{40}", step["uses"])
+    assert "vars.FURA_BASE_URL || needs.deploy.outputs.page_url" in step["with"]["url"]
+
+
 def test_pages_workflow_for_an_app_subdirectory_targets_that_app() -> None:
     workflow = yaml.safe_load(GITHUB_PAGES.workflow(layout=APP_LAYOUT))
     upload = next(

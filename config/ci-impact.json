@@ -15,6 +15,7 @@
   },
   "full": [
     ".github/actions/**",
+    ".github/discovery/**",
     ".github/workflows/**",
     ".github/schemas/**",
     ".github/release.yml",
@@ -191,7 +192,8 @@
     {
       "paths": [
         "config/afdocs-baseline.json",
-        "scripts/check_afdocs_scores.py"
+        "scripts/check_afdocs_scores.py",
+        "scripts/check_stack_scores.py"
       ],
       "lanes": [
         "fast",
@@ -545,6 +547,7 @@
         "src/furatena/catalog/_scene_audit.py",
         "src/furatena/catalog/_scene_contracts.py",
         "src/furatena/catalog/_scene_probe.js",
+        "src/furatena/catalog/_wide_probe.js",
         "src/furatena/catalog/reader_contract.py",
         "src/furatena/catalog/reader_review.py",
         "scripts/reader_journey.py",

@@ -1,7 +1,7 @@
 ---
 title: Choose a Bengal stack project
 description: Start with documentation publishing, an interactive web app or one Python library.
-weight: 3
+weight: 39
 ---
 
 ## Publish documentation

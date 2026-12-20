@@ -11,7 +11,8 @@ tags: [config, docs-yaml]
 category: reference
 ---
 
-`app/docs.yaml` is the declarative configuration for a Furatena deployment.
+Edit `docs.yaml` in the root of a starter project. In Furatena’s own checkout,
+the file is `app/docs.yaml`.
 
 ## Top-level keys
 
@@ -24,7 +25,7 @@ category: reference
 | `catalog` | Physical sections or task-oriented journeys in the docs rail |
 | `site` | Product branding — name, home hero, navigation |
 | `theme` | Docs-core id, skin pack, tokens, effects |
-| `mounts` | Path to `docs.yaml (inline mounts)` |
+| `mounts` | [Content directories and URL prefixes](/docs/reference/mounts-yaml/) |
 | `rewrites` | Path to URL rewrite map |
 | `inventories` | Path to reference inventories |
 | `i18n` | Optional multilingual config |

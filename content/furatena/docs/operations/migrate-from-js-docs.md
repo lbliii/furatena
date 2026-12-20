@@ -1,5 +1,6 @@
 ---
-title: Migrate from JS docs
+title: "Migrate MDX from Docusaurus or Mintlify to Furatena"
+nav_title: Migrate from JS docs
 owner: devrel
 reviewed_at: "2026-07-07"
 description: Move MDX-heavy docs from Mintlify, Fern, Docusaurus, or custom React stacks into Furatena.
@@ -10,24 +11,65 @@ tags: [migration, mdx, mintlify, fern, docusaurus]
 category: operations
 ---
 
-# Migrate from JS docs
+# Migrate MDX from Docusaurus or Mintlify to Furatena
 
-Furatena's migration wedge is simple: keep the docs corpus, remove the build-time React
-surface, and lower MDX components into catalog-native directives where possible.
+Take a copy of one guide that contains both prose and an interactive example.
+Your first decision is which pieces can move unchanged and which need a
+replacement. Keep your original site available until you can compare the two.
 
 ## First pass
 
-Run a dry migration against a standalone app or the current repository:
+For a Docusaurus project, start with a file that uses [React components in MDX](https://docusaurus.io/docs/markdown-features/react).
+For Mintlify, try a page with a callout and an embedded demo.
 
-```bash
-fura migrate --dry-run
+### Try one MDX page
+
+With [Furatena installed](/docs/get-started/installation/), save this small
+example as `install.mdx` in an empty directory.
+
+```mdx
+---
+title: Install
+---
+
+<Note>
+Restart the server after upgrading.
+</Note>
 ```
 
-Then migrate once the report looks right:
+Preview the change. Check that the report lists `risk` as `safe` and
+`manual_count` as `0` before running the second command.
 
-```bash
-fura migrate
+```sh
+fura migrate --apply-safe install.mdx --dry-run --json
+fura migrate --apply-safe install.mdx --json
 ```
+
+Open `install.md` next to the untouched `install.mdx`. The sentence now
+sits inside a `:::note` directive. Run the second command again. The
+status is `unchanged`.
+
+Now copy the **original** to `demo.mdx` and add `<ExampleRunner />` on
+a separate line at the end. Run the same preview on the new file.
+
+```sh
+fura migrate --apply-safe demo.mdx --dry-run --json
+```
+
+```text
+install.mdx → Note alone            → safe to create install.md
+demo.mdx    → Note + ExampleRunner  → manual review, no demo.md
+```
+
+The second report names `ExampleRunner`. Decide whether readers need a
+working demo, a link to one or a static example. After publishing, try
+asking “What do I restart after upgrading?” Check the returned source as
+well as the answer. [Trace an incorrect citation](https://furatena.dev/agents/#why-an-agent-cites-the-wrong-page) if the
+agent opens the wrong guide. If the published page itself is missing,
+[check the deployment path and built files](https://furatena.dev/docs/get-started/first-github-pages-deploy/#troubleshooting)
+before debugging search.
+
+### Review the rest of the site
 
 For a read-only migration readiness report across mounted sources:
 

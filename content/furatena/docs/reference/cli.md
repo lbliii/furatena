@@ -11,7 +11,10 @@ tags: [cli, fura]
 category: reference
 ---
 
-The Furatena CLI is **`fura`**.
+In a starter site, prefix each command with `uv run` to use the version
+pinned by the project. For example, `uv run fura build` writes `public/`.
+Paths that start with `app/` below refer to Furatena’s own checkout.
+See [all flags and defaults](/docs/reference/generated-cli-config/).
 
 ## Global flags
 
@@ -31,8 +34,8 @@ fura --app-root ./docs-site --config ./docs-site/docs.yaml <command>
 fura init ./docs-site --name "Acme Docs"
 ```
 
-Scaffolds a standalone Furatena app with `docs.yaml`, `docs.yaml (inline mounts)`, starter content,
-minimal view templates, search template, and branding assets.
+Creates a project with `docs.yaml`, Markdown guides, branding assets, pinned
+dependencies and a GitHub Pages workflow. See [starter options](/docs/get-started/standalone-site/).
 
 ## Upgrade
 
@@ -72,9 +75,17 @@ Letter; use `--paper a4` for A4 publication output.
 
 ## Portable Markdown
 
-Use `fura pmd` with a Patitas build that provides `patitas.export.export_pmd`.
-The experimental translator is absent from Patitas 0.5.0.
-For local development with adjacent checkouts, run the following from Furatena.
+The normal build includes a Markdown copy of each guide. For an editable
+`.pmd` file with explicit heading IDs, use the experimental `fura pmd` command.
+Try it in a starter site after the [first build](/docs/get-started/one-edit/).
+
+```sh
+uv run fura pmd ./guide-pmd --page /docs/guides/write-a-guide/
+```
+
+Furatena 0.8.0 with Patitas 0.6.0 supports this example.
+The translator requires `patitas.export.export_pmd`, absent in Patitas 0.5.0.
+For local development with adjacent checkouts, run this from Furatena.
 
 ```bash
 uv run --with-editable ../patitas fura pmd ./guide-pmd --page /docs/get-started/

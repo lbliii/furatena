@@ -12,8 +12,9 @@ category: operations
 
 # Consume agent outputs and MCP
 
-Furatena projects one catalog into static files, live HTTP routes, and MCP. Choose
-the smallest surface that answers the consumer's question.
+For a single guide, use its Markdown URL. To link to a specific heading,
+[look it up in the catalog](/docs/get-started/one-edit/#find-the-same-edit).
+For interactive queries, use the Model Context Protocol (MCP) server.
 
 ## 1. Build a stable snapshot
 
@@ -31,6 +32,7 @@ routes while authoring when a consumer needs the newest indexed source.
 |---|---|---|
 | Site-level discovery | `/llms.txt` | Compact titles, descriptions, and page URLs |
 | Offline full-text context | `/llms-full.txt` | Public corpus ingestion without HTML parsing |
+| One guide as Markdown | `/docs/PATH.md` | Read the page without navigation |
 | One page as authored text | `/docs/PATH/index.txt` | Focused retrieval, review, or diffing |
 | Structured pages and graph | `/catalog.json` | Nodes, chunks, links, provenance, ownership, editions |
 | Search records | `/search.json` | Keyword/local search integration |
@@ -41,7 +43,23 @@ routes while authoring when a consumer needs the newest indexed source.
 All public outputs apply the same visibility/export policy. Draft, private,
 internal, unlisted, and archived source does not become public agent context.
 
+### Which pages belong in the index?
+
+Start with `/llms.txt` and follow its link to the relevant mount. Furatena
+builds these indexes from public documentation. When a site has a `docs/`
+tree, put guides there. To include a guide elsewhere, such as a release
+note, set `type: doc` in its front matter. That choice also affects search.
+Leave a marketing page out if it would distract readers from the answer.
+
+Give each guide a clear title and a description that tells readers when to
+use it. Write the answer in the Markdown body. Text that exists only in a
+custom HTML template won’t appear in the download. For dotted names such
+as `v1.2`, follow the index link to `v1.2/index.md` so a reader can tell the
+version from a file extension.
+
 ## 3. Inspect release metadata before ingesting
+
+These examples use the Furatena checkout. In a starter project use `public/` in place of `app/public/`.
 
 ```bash
 jq '.site, .channel, .source_fingerprint, .channels' app/public/channels.json

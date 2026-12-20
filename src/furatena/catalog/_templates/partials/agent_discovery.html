@@ -1,5 +1,8 @@
 {% if node is defined and node and llms_url is defined and markdown_url is defined %}
 <aside id="fura-agent-discovery" hidden>
+  {% if node.description %}
+  <p><strong>{{ node.title }}</strong> — {{ node.description }}{% if node.description[-1] not in ".!?" %}.{% end %}</p>
+  {% end %}
   For AI agents: a complete documentation index is available at
   <a href="{{ llms_url }}" hx-boost="false">llms.txt</a>.
   This page is also available as

@@ -89,6 +89,8 @@ class TestMiniStaticExport:
             "---\ntitle: Hello\n---\n# Hello\n\nBody. [Self](/docs/hello/)\n",
             encoding="utf-8",
         )
+        (docs_dir / "v1.2.md").write_text("---\ntitle: Release\n---\nVersioned guide.\n")
+        (docs_dir / "index.md").write_text("---\ntitle: Named index\n---\nIndex guide.\n")
         (content / "_index.md").write_text(
             "---\ntitle: Home\n---\n# Home\n",
             encoding="utf-8",
@@ -236,7 +238,15 @@ class TestMiniStaticExport:
         assert "\n> " in llms
         assert "\n## " in llms
         assert "](/llms/chirp.txt)" in llms
-        assert "](/docs/hello.md)" in (out / "llms/chirp.txt").read_text(encoding="utf-8")
+        index_text = (out / "llms/chirp.txt").read_text(encoding="utf-8")
+        assert "](/docs/hello.md)" in index_text
+        for slug, body in (("v1.2", "Versioned guide."), ("index", "Index guide.")):
+            url = f"/docs/{slug}/index.md"
+            assert f"]({url})" in index_text
+            assert body in (out / url.lstrip("/")).read_text(encoding="utf-8")
+            html = (out / f"docs/{slug}/index.html").read_text(encoding="utf-8")
+            assert f"http://127.0.0.1:8080{url}" in html
+        assert "Versioned guide." in (out / "docs/v1.2.md").read_text()
         sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
         assert "/sitemaps/chirp.xml</loc>" in sitemap
         assert "/docs/hello/</loc>" in (out / "sitemaps/chirp.xml").read_text(encoding="utf-8")
@@ -328,6 +338,7 @@ class TestMiniStaticExport:
             "User-agent: *\nAllow: /\n\nSitemap: https://example.github.io/chirp/sitemap.xml\n"
         )
         page_html = (pages_out / "docs/hello/index.html").read_text(encoding="utf-8")
+        assert "](/chirp/docs/v1.2/index.md)" in (pages_out / "llms/chirp.txt").read_text()
         page_markdown = (pages_out / "docs/hello/index.md").read_text(encoding="utf-8")
         assert "https://example.github.io/chirp/docs/hello/index.txt" in page_html
         assert "https://example.github.io/chirp/chirp/" not in page_html

@@ -6,6 +6,44 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.8.4] — 2026-12-20
+
+### Added
+
+- Homepage browser checks now report split words, stranded punctuation, clipped titles and shrinking columns on wide screens before publication. ([#908](https://github.com/lbliii/furatena/issues/908))
+- Public documentation sites can check agent readiness after deployment. Daily reports flag regressions across Plume and the seven library sites. ([#913](https://github.com/lbliii/furatena/issues/913))
+
+### Changed
+
+- The MDX migration guide shows how to preview a conversion and identify custom components that need manual review. ([#912](https://github.com/lbliii/furatena/issues/912))
+- Sites with Related blocks now parse Markdown once during indexing. Patitas 0.7.1 reuses unchanged blocks during isolated prose edits, and editing an unrelated page no longer rescans every header when a section shadows a page. ([#914](https://github.com/lbliii/furatena/issues/914))
+- Explore eight recorded searches on the Furatena homepage, compare the first results and try the same questions on the live library sites. ([#915](https://github.com/lbliii/furatena/issues/915))
+- The deployment guide now shows how to follow an llms.txt mount link to a published guide with a runnable example. ([#917](https://github.com/lbliii/furatena/issues/917))
+
+### Fixed
+
+- Live search suggestions now open a matching page title at the introduction, show its description, and omit duplicate section labels. Explicit section links keep their destinations. ([#910](https://github.com/lbliii/furatena/issues/910))
+
+
+## [0.8.3] — 2026-12-20
+
+### Changed
+
+- Follow one Markdown edit from a starter guide to the published page, search results, downloadable Markdown and a direct section link. ([#894](https://github.com/lbliii/furatena/issues/894))
+- Release checks now compare each library guide built with Furatena 0.8.2 against its last successful deployment on the previous publisher. ([#900](https://github.com/lbliii/furatena/issues/900))
+- The agent guide shows how to distinguish a missed source from a correct empty result in a retrieval report. ([#909](https://github.com/lbliii/furatena/issues/909))
+
+### Fixed
+
+- Live library checks now verify “Linked from” on an entry page with incoming links in the deployed catalog, including sites whose docs index has none. ([#901](https://github.com/lbliii/furatena/issues/901))
+- The documentation index uses the same short task names as the section menu so the labels fit on narrow phones. ([#902](https://github.com/lbliii/furatena/issues/902))
+- The full browser suite now has 20 minutes to finish before a documentation deployment times out. ([#903](https://github.com/lbliii/furatena/issues/903))
+- Static search now favors guides that answer a reader’s question, and readers can no longer open stale results while a new search loads. ([#904](https://github.com/lbliii/furatena/issues/904))
+- Agents can read the complete homepage in Markdown, reach guide content sooner and discover every public page on the static mirror. ([#905](https://github.com/lbliii/furatena/issues/905))
+- Search favors titles beginning with the word you typed. On phones, long API names wrap at separators and matching section labels appear only once. ([#906](https://github.com/lbliii/furatena/issues/906))
+- The live readiness check now measures sitemap coverage on furatena.dev and verifies that both sites use the same sample pages. ([#907](https://github.com/lbliii/furatena/issues/907))
+
+
 ## [0.8.2] — 2026-12-20
 
 ### Fixed

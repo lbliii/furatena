@@ -1,6 +1,6 @@
 ---
-title: Publish one guide. Reach every reader.
-description: Write a guide in your repository. Give developers a website, agents clean text, and your own tools a structured catalog.
+title: Publish a guide you can test.
+description: One Markdown edit updates the page, the Markdown download and the catalog. Use the catalog’s section links to check where search takes a reader.
 layout: marketing_page
 type: page
 weight: 20
@@ -22,7 +22,7 @@ Compare the same quickstart excerpt in three formats. The catalog example shows 
 
 **Start the server**
 
-From the repository root, run the development server.
+Run this from `my-docs` or the root of your existing project.
 
 ```text
 uv run fura serve
@@ -36,7 +36,7 @@ uv run fura serve
 ````text
 ## Start the server
 
-From the repository root:
+Run this from `my-docs` or the root of your existing project.
 
 ```bash
 uv run fura serve
@@ -63,6 +63,12 @@ Run fura serve and edit your first documentation page
 1. **Keep Git as the source** Review a correction in the same repository as the product.
 2. **Preview the change** Check the guide locally or share a [pull-request preview](/platform/governed-pr-previews/).
 3. **Publish a snapshot** Freeze the catalog and export portable files for your own host.
+
+## Test the link after an edit
+
+In [your first guide](/docs/get-started/one-edit/), the catalog records the page URL and the anchor `add-a-checkpoint`. Save that address before you edit. Search for `checkpoint` on the rebuilt site. Does the first result still take you to the two commands?
+
+The page can still exist after a heading changes. [Run a browser check](/use-cases/release-checks/) to catch a missing section. The [two representations of a guide](/docs/concepts/dual-ir/) explain how Furatena keeps the published page and its searchable content connected.
 
 ## Where does the site run?
 

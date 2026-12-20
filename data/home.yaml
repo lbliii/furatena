@@ -1,64 +1,73 @@
-# Product homepage. The comparison panel uses excerpts from this site's Quickstart.
-aria_label: Furatena documentation platform
+aria_label: Furatena documentation publishing
 
 cta_primary:
-  label: Explore a sample report
-  href: "#report"
+  label: Try a question
+  href: "#reader-questions"
 cta_secondary:
-  label: Compare outputs
-  href: "#example"
+  label: Publish your first guide
+  href: /docs/get-started/one-edit/
 
 visual:
-  eyebrow: Inside this site
-  title: One edit, three outputs.
+  eyebrow: Write a guide
+  title: Add a checkpoint
   description: >-
-    Say you change the command that starts your server. Update Quickstart once
-    and rebuild. Developers see the new command in their browser. Agents can
-    find the guide in the index and read the same command in Markdown.
-  cta_label: How agent delivery works
-  cta_href: /agents/
+    Search for “checkpoint” to find the guide. A support tool can use the
+    catalog to link straight to this heading.
+  cta_label: See what an agent found
+  cta_href: "#report"
 
 ideas:
-  eyebrow: The platform
-  title: From the first draft to the first answer.
+  eyebrow: Publishing
+  title: What happens after you save?
   features:
+    - eyebrow: Site search
+      title: Test your docs
+      body: Choose a question and check that the first result takes readers to the right passage.
+      action:
+        label: Test your docs
+        href: /product/testing/
     - eyebrow: One source, many formats
       title: Publishing
-      body: Write a guide in your repository. Give developers a website, agents clean text, and your own tools a structured catalog.
+      body: Compare a page on this site with its Markdown copy and catalog entry.
       action:
-        label: Explore Publishing
+        label: Compare outputs
         href: /platform/
     - eyebrow: Retrieval and MCP
       title: Agent readiness
-      body: Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.
+      body: Try a question your readers ask. Check which passage an agent finds.
       action:
-        label: Explore Agent readiness
+        label: Check a search result
         href: /agents/
     - eyebrow: Versioned documentation
       title: Editions
-      body: A developer on a released version needs the instructions for that version. Give every release a stable link and make the moving branch explicit.
+      body: Give readers a stable link to the instructions for their release.
       action:
-        label: Explore Editions
+        label: Compare editions
         href: /product/editions/
     - eyebrow: Editorial review
       title: Studio
-      body: Make a correction in the browser, save it and share a revision for review. Keep the author’s draft separate from public documentation.
+      body: Correct a page in the browser and share the draft for review.
       action:
-        label: Explore Studio
+        label: Review a change
         href: /product/studio/
 
+    - eyebrow: Published evidence
+      title: Eight real searches
+      body: See which guides readers found first before and after we updated search across eight libraries.
+      action:
+        label: Compare searches
+        href: /proof/
+
 quick_start:
-  eyebrow: From the repository
-  title: Run this site locally.
+  eyebrow: First guide
+  title: Preview a guide
   commands: |-
-    git clone https://github.com/lbliii/furatena.git
-    cd furatena
-    uv sync --group dev
-    PYTHON_GIL=0 uv run fura serve
+    uvx --python 3.14t --from furatena fura init my-docs
+    cd my-docs
+    uv run fura serve
   caption: >-
-    With Git and uv installed, run these commands. Open Quickstart at
-    127.0.0.1:8001/docs/get-started/quickstart/ and watch the page update
-    when you save a change to quickstart.md.
+    With uv installed, run these commands. Open /docs/guides/write-a-guide/
+    and edit content/docs/guides/write-a-guide.md.
 explore:
   title: Explore Furatena
   links:
@@ -66,6 +75,8 @@ explore:
       href: /product/
     - label: Theme showcase
       href: /themes/
+    - label: Test your docs
+      href: /product/testing/
     - label: Publishing
       href: /platform/
     - label: Agent readiness
@@ -76,6 +87,8 @@ explore:
       href: /product/studio/
     - label: Use cases
       href: /use-cases/
+    - label: Release checks
+      href: /use-cases/release-checks/
     - label: Developer onboarding
       href: /use-cases/developer-onboarding/
     - label: API changes
@@ -92,5 +105,5 @@ explore:
       href: /start/
     - label: Published outputs
       href: /develop/
-    - label: Inspect the evidence
+    - label: Eight real searches
       href: /proof/

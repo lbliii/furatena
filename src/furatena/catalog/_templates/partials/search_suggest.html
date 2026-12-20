@@ -1,21 +1,24 @@
 {% block search_suggest %}
 {% if hits | length > 0 %}
 <ul class="search-modal__results-list fura-search-suggest" role="presentation">
+  {% let needle = search_query | lower %}
   {% for hit in hits %}
-  {% set operation_hit = hit.node.meta?.api_operation ?? none %}
-  {% set hit_href = hit.node.url if operation_hit else search_hit_url(hit) %}
-  {% set hit_heading = search_hit_heading(hit) %}
+  {% set title = hit.node.title | lower %}
+  {% set page_match = hit.node.meta?.api_operation or (not hit?.anchor and (title == needle or title.startswith(needle ~ " "))) %}
+  {% set hit_href = hit.node.url if page_match else search_hit_url(hit) %}
+  {% set hit_heading = "" if page_match else search_hit_heading(hit) %}
   <li class="search-modal__result fura-search-suggest__item" role="presentation">
     <a class="search-modal__result-link"
        href="{{ hit_href }}"
        role="option"{{ route_link_attrs(hit_href) | html_attrs }}>
       <div class="search-modal__result-content">
         <span class="search-modal__result-title">{{ hit.node.title | highlight_search(search_query) }}</span>
-        {% if hit.node.section %}
-        <span class="search-modal__result-badge">{{ 'API' if hit.node.section == 'api' else hit.node.section | replace('-', ' ') | replace('_', ' ') }}</span>
+        {% set badge = (hit.node.section or "") | replace('-', ' ') | replace('_', ' ') %}
+        {% if badge and (badge | lower) != title %}
+        <span class="search-modal__result-badge">{{ 'API' if badge == 'api' else badge }}</span>
         {% end %}
       </div>
-      {% if operation_hit and hit.node.description %}
+      {% if page_match and hit.node.description %}
       <span class="search-modal__result-snippet">{{ hit.node.description }}</span>
       {% elif hit_heading %}
       <span class="search-modal__result-snippet">{{ hit_heading }}</span>

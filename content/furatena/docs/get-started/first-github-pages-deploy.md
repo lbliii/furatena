@@ -10,10 +10,27 @@ category: onboarding
 
 # First GitHub Pages deploy
 
-This tutorial takes a Furatena app in `app/` to a verified GitHub Pages project
-site at `https://OWNER.github.io/REPOSITORY/`. If your app lives at the repository
-root, as in a site made with `fura init`, use `frozen/` and `public/` below and drop
-`--app-root app` from the commands.
+For a site made with `fura init`, the workflow is already in
+`.github/workflows/docs.yml`. Put the contents of `my-docs` at the root
+of your GitHub repository, including `.github/`. Choose **Settings → Pages →
+GitHub Actions** and push to the default branch. When the deploy job finishes,
+open its URL and search for `checkpoint` if you followed the
+[first guide](/docs/get-started/one-edit/).
+
+To check the project URL locally before pushing, run these commands from
+the project root. Replace `OWNER` and `REPOSITORY` with your GitHub names.
+
+```sh
+export FURA_BASE_URL="https://OWNER.github.io/REPOSITORY"
+export FURA_BASE_PATH="/REPOSITORY"
+uv run fura check --content-only --warnings-as-errors
+uv run fura build --full
+uv run python -m furatena.catalog.artifact_audit public \
+  --site-url "$FURA_BASE_URL" --base-path "$FURA_BASE_PATH"
+```
+
+The detailed walkthrough below uses a repository with the site in `app/`.
+For a root project, keep using `public/` and `frozen/` and omit `--app-root app`.
 
 ## 1. Verify the source locally
 
@@ -127,6 +144,8 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -134,12 +153,36 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  agent-score:
+    needs: deploy
+    if: github.event.repository.private == false && vars.FURA_AGENT_SCORE != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: lbliii/furatena/.github/actions/afdocs@e7c6982c82b410619c19015c4a4bfb0c39c4c58a
+        with:
+          url: ${{ vars.FURA_BASE_URL || needs.deploy.outputs.page_url }}
 ```
 <!-- /fura:commands -->
 
 
 In repository **Settings → Pages**, choose **GitHub Actions** as the source. Push
-to the default branch, wait for both jobs, then open the environment URL from the deploy job.
+to the default branch. When the deploy job finishes, open its environment URL.
+
+## 6. Check what an agent can read
+
+On a public repository, the **agent-score** job reads the published sitemap,
+then runs afdocs against up to six pages. Open the job summary for the score
+or download the **agent-readiness** artifact for page URLs and fixes. A low
+score does not undo a deployment.
+
+GitHub Pages serves Markdown at explicit `.md` URLs. Expect a finding about
+content negotiation even when those files work. For missing pages, check
+[which guides belong in the index](/docs/operations/consume-agent-outputs/).
+Set the repository variable `FURA_AGENT_SCORE` to `off` to skip the job.
+Private repositories and pull requests skip it automatically.
 
 ## Troubleshooting
 

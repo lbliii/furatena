@@ -10297,6 +10297,17 @@
         },
         {
           "annotations": {
+            "return": "str",
+            "url": "str"
+          },
+          "description": "Select the unambiguous Markdown download for a public page URL.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.export.markdown_page_alias",
+          "signature": "def markdown_page_alias(url: str) -> str",
+          "url": "/api/furatena/catalog/export/#furatenacatalogexportmarkdown_page_alias"
+        },
+        {
+          "annotations": {
             "catalog": "Any | None",
             "config": "Any | None",
             "return": "dict[str, Any]"
@@ -12625,14 +12636,14 @@
       "symbols": [
         {
           "annotations": {
-            "new": "Document",
+            "new": "Document | None",
             "old": "Document | None",
             "return": "frozenset[str]"
           },
           "description": "Map an AST diff to catalog invalidation regions.",
           "kind": "function",
           "qualified_name": "furatena.catalog.incremental.invalidation_regions",
-          "signature": "def invalidation_regions(old: Document | None, new: Document) -> frozenset[str]",
+          "signature": "def invalidation_regions(old: Document | None, new: Document | None) -> frozenset[str]",
           "url": "/api/furatena/catalog/incremental/#furatenacatalogincrementalinvalidation_regions"
         },
         {
@@ -26663,11 +26674,24 @@
             "return": "tuple[Document, ContentIR]",
             "source": "str"
           },
-          "description": "Reparse the edited page with the catalog's complete Markdown configuration.\n\nThe regional parser cannot carry all plugins and role handlers, and a\nchanged delimiter can extend beyond the previous block boundary.",
+          "description": "Reparse a Markdown edit and extract current links, headings and directives.",
           "kind": "method",
           "qualified_name": "furatena.catalog.render.DocsRenderer.parse_incremental",
           "signature": "def parse_incremental(self, source: str, previous: Document | None, *, previous_source: str = '') -> tuple[Document, ContentIR]",
           "url": "/api/furatena/catalog/render/#furatenacatalogrenderdocsrendererparse_incremental"
+        },
+        {
+          "annotations": {
+            "previous": "Document | None",
+            "previous_source": "str",
+            "return": "Document",
+            "source": "str"
+          },
+          "description": "Describe a single replacement in Python character offsets to Patitas.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.render.DocsRenderer.parse_edit",
+          "signature": "def parse_edit(self, source: str, previous: Document | None, *, previous_source: str) -> Document",
+          "url": "/api/furatena/catalog/render/#furatenacatalogrenderdocsrendererparse_edit"
         },
         {
           "annotations": {
@@ -30637,6 +30661,8 @@
             "include_depth": "int",
             "include_stack": "set[str] | None",
             "mount": "str | None",
+            "previous": "Document | None",
+            "previous_body": "str",
             "render_markdown": "Callable[..., str]",
             "return": "AdaptedContent",
             "source": "PageSource"
@@ -30644,7 +30670,7 @@
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.sources.adapters.markdown.PatitasMarkdownAdapter.adapt",
-          "signature": "def adapt(self, source: PageSource, *, stubs, render_markdown: Callable[..., str], get_backlinks: Callable[[str], list[dict[str, str]]], content_root: Path, include_stack: set[str] | None = None, include_depth: int = 0, document: object | None = None, mount: str | None = None) -> AdaptedContent",
+          "signature": "def adapt(self, source: PageSource, *, stubs, render_markdown: Callable[..., str], get_backlinks: Callable[[str], list[dict[str, str]]], content_root: Path, include_stack: set[str] | None = None, include_depth: int = 0, document: object | None = None, mount: str | None = None, previous: Document | None = None, previous_body: str = '') -> AdaptedContent",
           "url": "/api/furatena/catalog/sources/adapters/markdown/#furatenacatalogsourcesadaptersmarkdownpatitasmarkdownadapteradapt"
         }
       ],
@@ -32411,6 +32437,17 @@
       "name": "furatena.catalog.theme_audit",
       "source_path": "src/furatena/catalog/theme_audit.py",
       "symbols": [
+        {
+          "annotations": {
+            "page": "Page",
+            "return": "None"
+          },
+          "description": "Check the loaded homepage once, independently of reader and theme interactions.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.theme_audit.check_wide_layout",
+          "signature": "def check_wide_layout(page: Page) -> None",
+          "url": "/api/furatena/catalog/theme_audit/#furatenacatalogtheme_auditcheck_wide_layout"
+        },
         {
           "annotations": {
             "engine": "str",

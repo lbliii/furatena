@@ -1,0 +1,376 @@
+{
+  "kida": {
+    "question": "How do I pass data to a slot?",
+    "destination": "/kida/docs/advanced/scoped-slots/#scoped-slots",
+    "entries": [
+      {
+        "url": "/kida/api/kida/tokens/",
+        "title": "kida.tokens",
+        "description": "Public lexer vocabulary for Kida.",
+        "sections": [
+          {
+            "heading": "kida.tokens.TokenType",
+            "anchor": "kidatokenstokentype",
+            "body": "Public lexer vocabulary for Kida"
+          },
+          {
+            "heading": "kida.tokens.TokenType.BLOCK_BEGIN",
+            "anchor": "kidatokenstokentypeblock_begin",
+            "body": "Public lexer vocabulary for Kida"
+          },
+          {
+            "heading": "kida.tokens.TokenType.DATA",
+            "anchor": "kidatokenstokentypedata",
+            "body": "Public lexer vocabulary for Kida"
+          }
+        ]
+      },
+      {
+        "url": "/kida/docs/advanced/scoped-slots/",
+        "title": "Scoped Slots",
+        "description": "Pass data from components back to their callers with let bindings",
+        "sections": [
+          {
+            "heading": "Scoped Slots",
+            "anchor": "scoped-slots",
+            "body": "Scoped slots let a component expose data up to the caller"
+          },
+          {
+            "heading": "Basic usage",
+            "anchor": "basic-usage",
+            "body": "A component provides data with let:name=expr on {% slot %}:"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I pass data back from a component to a slot?"
+  },
+  "chirp": {
+    "question": "How do I update search results without reloading the page?",
+    "destination": "/chirp/docs/get-started/search/",
+    "entries": [
+      {
+        "url": "/chirp/api/chirp/pages/types/",
+        "title": "chirp.pages.types",
+        "description": "Data models for filesystem-based page routing.",
+        "sections": [
+          {
+            "heading": "chirp.pages.types",
+            "anchor": "chirppagestypes",
+            "body": "Data models for filesystem-based page routing. Immutable frozen dataclasses representing discovered layouts, contextproviders, and page routes"
+          },
+          {
+            "heading": "chirp.pages.types.LayoutPreset",
+            "anchor": "chirppagestypeslayoutpreset",
+            "body": "Data models for filesystem-based page routing. Immutable frozen dataclasses representing discovered layouts, contextproviders, and page routes"
+          },
+          {
+            "heading": "chirp.pages.types.ActionInfo",
+            "anchor": "chirppagestypesactioninfo",
+            "body": "Data models for filesystem-based page routing. Immutable frozen dataclasses representing discovered layouts, contextproviders, and page routes"
+          }
+        ]
+      },
+      {
+        "url": "/chirp/docs/get-started/search/",
+        "title": "Build live search with Python and htmx in one route",
+        "description": "Serve a full search page and update only its results with Chirp. Download the two-file example and try the form with JavaScript off.",
+        "sections": [
+          {
+            "heading": "One URL, two responses",
+            "anchor": "one-url-two-responses",
+            "body": "Request to /search?q=ap HTML you get Visit the URL or submit the plain form A document with the search field, apple and apricot Send HX-Request: true and HX-Target: results Jus"
+          },
+          {
+            "heading": "Inspect the response",
+            "anchor": "inspect-the-response",
+            "body": "Open the filtered page in a new tab"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I build live search with htmx?"
+  },
+  "patitas": {
+    "question": "How do I build a table of contents from Markdown headings?",
+    "destination": "/patitas/docs/get-started/quickstart/",
+    "entries": [
+      {
+        "url": "/patitas/use-cases/",
+        "title": "What will you do with Markdown?",
+        "description": "Build an outline, write a compact guide or take your content to another Markdown reader.",
+        "sections": [
+          {
+            "heading": "Build a page outline",
+            "anchor": "build-a-page-outline",
+            "body": "Use typed heading nodes to check document structure before publishing a navigation menu."
+          }
+        ]
+      },
+      {
+        "url": "/patitas/docs/get-started/quickstart/",
+        "title": "Quickstart",
+        "description": "Build a menu from headings and keep code comments out of it.",
+        "sections": [
+          {
+            "heading": "Quickstart",
+            "anchor": "quickstart",
+            "body": "The release notes now include a shell command"
+          },
+          {
+            "heading": "Step 1: Parse Markdown",
+            "anchor": "step-1-parse-markdown",
+            "body": "Keep the Markdown string alongside the parsed document"
+          },
+          {
+            "heading": "Step 2: Explore the AST",
+            "anchor": "step-2-explore-the-ast",
+            "body": "doc.children contains the top-level blocks of the abstract syntax tree (AST)"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I build a menu from headings?"
+  },
+  "rosettes": {
+    "question": "How do I highlight specific lines of code?",
+    "destination": "/rosettes/docs/highlighting/line-highlighting/#highlight-specific-lines",
+    "entries": [
+      {
+        "url": "/rosettes/api/rosettes/profiling/",
+        "title": "rosettes.profiling",
+        "description": "Rosettes HighlightAccumulator — opt-in profiling for syntax highlighting.",
+        "sections": [
+          {
+            "heading": "rosettes.profiling.HighlightTiming",
+            "anchor": "rosettesprofilinghighlighttiming",
+            "body": "Rosettes HighlightAccumulator — opt-in profiling for syntax highlighting"
+          },
+          {
+            "heading": "rosettes.profiling.HighlightAccumulator",
+            "anchor": "rosettesprofilinghighlightaccumulator",
+            "body": "Rosettes HighlightAccumulator — opt-in profiling for syntax highlighting"
+          },
+          {
+            "heading": "rosettes.profiling.HighlightAccumulator.summary",
+            "anchor": "rosettesprofilinghighlightaccumulatorsummary",
+            "body": "Rosettes HighlightAccumulator — opt-in profiling for syntax highlighting"
+          }
+        ]
+      },
+      {
+        "url": "/rosettes/docs/highlighting/line-highlighting/",
+        "title": "Highlight specific lines in HTML code blocks with Python",
+        "description": "Use Rosettes hl_lines to mark one line or a range, style the hll class with CSS and check how blank lines affect numbering.",
+        "sections": [
+          {
+            "heading": "Highlight Specific Lines",
+            "anchor": "highlight-specific-lines",
+            "body": "Use hl_lines to point to an edit. Count from one, including blank lines"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I highlight a specific line?"
+  },
+  "pounce": {
+    "question": "How many workers should I run?",
+    "destination": "/pounce/docs/deployment/workers/",
+    "entries": [
+      {
+        "url": "/pounce/api/pounce/worker/",
+        "title": "pounce.worker",
+        "description": "Worker — the heart of pounce's request handling.",
+        "sections": [
+          {
+            "heading": "pounce.worker.Worker.run",
+            "anchor": "pounceworkerworkerrun",
+            "body": "Worker — the heart of pounce's request handling"
+          }
+        ]
+      },
+      {
+        "url": "/pounce/docs/deployment/workers/",
+        "title": "How many Uvicorn or Pounce workers do I need?",
+        "description": "Compare one and two ASGI workers under load. Calculate the database connections each process can use during a rolling deployment and check when threads share a pool.",
+        "sections": [
+          {
+            "heading": "How many database connections can the workers open?",
+            "anchor": "how-many-database-connections-can-the-workers-open",
+            "body": "Suppose the database allows 100 connections. Other services and maintenance need 20, leaving 80 for this app"
+          },
+          {
+            "heading": "Single Worker (workers=1)",
+            "anchor": "single-worker-workers1",
+            "body": "In automatic mode, the worker runs on the thread that calls Server.run(). The CLI uses the main thread"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How many workers do I need?"
+  },
+  "zoomies": {
+    "question": "How do I start a QUIC handshake?",
+    "destination": "/zoomies/docs/concepts/connection-lifecycle/#client-connect",
+    "entries": [
+      {
+        "url": "/zoomies/docs/",
+        "title": "Documentation",
+        "description": "Guides for using Zoomies — a sans-I/O QUIC and HTTP/3 library for free-threaded Python",
+        "sections": [
+          {
+            "heading": "Start Here",
+            "anchor": "start-here",
+            "body": "New to Zoomies? Start here to build QUIC and HTTP/3 applications in pure Python"
+          }
+        ]
+      },
+      {
+        "url": "/zoomies/docs/concepts/connection-lifecycle/",
+        "title": "Connection Lifecycle",
+        "description": "QUIC connection states — handshake, streams, loss recovery, and close.",
+        "sections": [
+          {
+            "heading": "Client connect",
+            "anchor": "client-connect",
+            "body": "Clients initiate the handshake by calling connect():"
+          },
+          {
+            "heading": "Handshake",
+            "anchor": "handshake",
+            "body": "The TLS 1.3 handshake runs inside QUIC CRYPTO frames"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I initiate a QUIC handshake?"
+  },
+  "milo-cli": {
+    "question": "How do I expose my CLI commands as MCP tools?",
+    "destination": "/milo-cli/docs/build-clis/mcp/#how-discovery-works",
+    "entries": [
+      {
+        "url": "/milo-cli/api/milo/commands/",
+        "title": "milo.commands",
+        "description": "CLI application with command decorator and dispatch.",
+        "sections": [
+          {
+            "heading": "milo.commands.CLI",
+            "anchor": "milocommandscli",
+            "body": "CLI application with command decorator and dispatch. milo.commands.ResolvedCommand A command was found and should be dispatched"
+          },
+          {
+            "heading": "milo.commands.CLI.global_option",
+            "anchor": "milocommandscliglobal_option",
+            "body": "CLI application with command decorator and dispatch. milo.commands.ResolvedCommand A command was found and should be dispatched"
+          },
+          {
+            "heading": "milo.commands.CLI.command",
+            "anchor": "milocommandsclicommand",
+            "body": "CLI application with command decorator and dispatch. milo.commands.ResolvedCommand A command was found and should be dispatched"
+          }
+        ]
+      },
+      {
+        "url": "/milo-cli/docs/build-clis/mcp/",
+        "title": "Expose Python CLI commands as MCP tools with Milo",
+        "description": "Use one typed Python command for a CLI and an MCP server. Compare flags with the tool schema and verify stdio and HTTP.",
+        "sections": [
+          {
+            "heading": "How discovery works",
+            "anchor": "how-discovery-works",
+            "body": "Every Milo CLI can run as an MCP (Model Context Protocol) server, exposing eligible registered commands as tools that AI agents can discover and invoke"
+          },
+          {
+            "heading": "Lazy commands and MCP",
+            "anchor": "lazy-commands-and-mcp",
+            "body": "Lazy commands with pre-computed schemas appear in tools/list without importing their handler modules. The import only happens on tools/call"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I expose CLI commands as MCP tools?"
+  },
+  "plume": {
+    "question": "How do I preview my first page locally?",
+    "destination": "/plume/docs/get-started/#check-and-render-the-entry",
+    "entries": [
+      {
+        "url": "/plume/docs/pages/",
+        "title": "Pages",
+        "description": "See how a journal entry gets its heading, its elevation and its unit of measure.",
+        "sections": [
+          {
+            "heading": "Render one page",
+            "anchor": "render-one-page",
+            "body": "Write and render a Field log or use this table to find the part you need."
+          },
+          {
+            "heading": "Look up a page rule",
+            "anchor": "look-up-a-page-rule",
+            "body": "Find a data source or read an error report."
+          }
+        ]
+      },
+      {
+        "url": "/plume/docs/get-started/",
+        "title": "Render a page",
+        "description": "Write one page, open it in a browser and catch an error you can’t see in the HTML.",
+        "sections": [
+          {
+            "heading": "Check and render the entry",
+            "anchor": "check-and-render-the-entry",
+            "body": "plume render --document ridge.plume > ridge.html"
+          },
+          {
+            "heading": "Render from Python",
+            "anchor": "render-from-python",
+            "body": "If you already have a Python program, you can use the same file"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I render a page in my browser?"
+  },
+  "furatena": {
+    "question": "How do I publish my first Markdown guide?",
+    "destination": "/docs/get-started/one-edit/",
+    "entries": [
+      {
+        "url": "/docs/",
+        "title": "Furatena documentation",
+        "description": "Write a Markdown guide, preview a site and publish it with search and a catalog.",
+        "sections": [
+          {
+            "heading": "How this site is organized",
+            "anchor": "how-this-site-is-organized",
+            "body": "Task Start here Adopt Create a site or move existing docs Author Write Markdown, order the sidebar or change the theme Publish Build and check the files or deploy to GitHub Pag"
+          },
+          {
+            "heading": "Start with the control-plane model",
+            "anchor": "start-with-the-control-plane-model",
+            "body": "When several tools need the same guide, the catalog records its address, sections and links"
+          }
+        ]
+      },
+      {
+        "url": "/docs/get-started/one-edit/",
+        "title": "Publish your first guide",
+        "description": "Add a checkpoint to a Markdown guide and find it on the page, in search and in the catalog.",
+        "sections": [
+          {
+            "heading": "Edit the Markdown",
+            "anchor": "edit-the-markdown",
+            "body": "Append this section to content/docs/guides/write-a-guide.md"
+          },
+          {
+            "heading": "Try Portable Markdown",
+            "anchor": "try-portable-markdown",
+            "body": "The regular build already includes the .md file"
+          }
+        ]
+      }
+    ],
+    "rephrased": "How can I publish my first guide?"
+  }
+}

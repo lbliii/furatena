@@ -2,7 +2,7 @@
 title: Quickstart
 description: Run fura serve and edit your first documentation page
 draft: false
-weight: 20
+weight: 4
 lang: en
 type: doc
 tags: [quickstart, fura, serve]
@@ -10,74 +10,75 @@ keywords: [fura serve, author mode, htmx]
 category: onboarding
 ---
 
-Create a new site with one command, preview it, and build it.
+Use live preview to see changes as you save. To inspect the files you’ll
+publish, [build the same guide](/docs/get-started/one-edit/).
 
-<!-- fura:commands quickstart -->
+Already have a site? Open its directory and skip to **Start the server**.
+For a new site, install [uv](https://docs.astral.sh/uv/) and run
+
+<!-- fura:commands install -->
 ```sh
 uvx --python 3.14t --from furatena fura init my-docs
-cd my-docs
-uv run fura serve
-```
-
-Open the printed URL and edit a page under `content/`.
-
-Build the static site into `public/`:
-
-```sh
-uv run fura build
 ```
 <!-- /fura:commands -->
 
-## Work in this repository
-
-Run the default Furatena app and edit markdown with live author reload.
+```sh
+cd my-docs
+```
 
 ## Start the server
 
-From the repository root:
+Run this from `my-docs` or the root of your existing project.
 
 ```bash
 uv run fura serve
 ```
 
-Or use the app wrapper:
-
-```bash
-./app/run
-```
-
-Both `make serve` and `./app/run` delegate to `uv run fura serve`. The wrapper defaults
-to the fast dogfood setting `CHIRP_SKIP_CONTRACT_CHECKS=1`; set the variable explicitly
-to override it. All serve flags pass through unchanged.
-
-Open http://127.0.0.1:8001/
-
-The default instance dogfoods this documentation corpus under `content/furatena/`.
-
 ## Edit a page
 
-1. Open `content/furatena/docs/get-started/quickstart.md` in your editor
-2. Change a paragraph and save
-3. With the page open in the browser, Furatena swaps updated fragments via htmx — no manual refresh loop
+Open [Write a guide](http://127.0.0.1:8001/docs/guides/write-a-guide/).
+Append this to `content/docs/guides/write-a-guide.md` and save.
+
+```markdown
+## Add a checkpoint
+
+Show readers how to tell a command worked.
+After `mkdir reports`, ask them to run `ls` and look for `reports`.
+```
+
+The open page updates with **Add a checkpoint**. If you’ve already added
+the section, change `reports` to `receipts` instead. Stop the server with Ctrl+C.
 
 ## Useful commands
 
-```bash
-uv run fura check              # broken links + content lint + theme lint
+```sh
 uv run fura check --content-only
-uv run fura build              # deployable static site → app/public/
+uv run fura build
 ```
+
+The first command checks the source. The second writes your site to `public/`.
+Use `uv run fura check` for theme and application checks too.
 
 ## Serve modes
 
-| Mode | Command | Use when |
-|------|---------|----------|
-| Author (default) | `uv run fura serve` | Editing content — live index + reload |
-| Preview | `uv run fura serve --preview` | Prod-like — serves what `fura build` wrote |
+| To see | Run |
+|---|---|
+| Your latest save | `uv run fura serve` |
+| The frozen catalog from your last build | `uv run fura serve --preview` |
+| The actual static files | `uv run python -m http.server 8001 --bind 127.0.0.1 --directory public` |
+
+## Work in this repository
+
+If you’re contributing to Furatena, follow the [checkout instructions](/docs/get-started/installation/#clone-and-sync).
+Run `uv run fura serve` at the repository root and edit
+`content/furatena/docs/get-started/quickstart.md` to change this page.
+The export goes to `app/public/`.
+
+Both `make serve` and `./app/run` call the same command. The wrapper forwards
+all flags and defaults to `CHIRP_SKIP_CONTRACT_CHECKS=1`. Set it to `0` to
+enable contract checks.
 
 ## Next
 
-→ [[docs/get-started/project-layout|Project layout]] — where config, content, and theme live.
-
-→ [[docs/get-started/first-github-pages-deploy|First GitHub Pages deploy]] — turn the
-page you just edited into a verified public artifact.
+[Find your settings](/docs/get-started/project-layout/) or
+[deploy to GitHub Pages](/docs/get-started/first-github-pages-deploy/).

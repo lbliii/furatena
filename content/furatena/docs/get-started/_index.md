@@ -1,6 +1,6 @@
 ---
 title: Get Started
-description: Install Furatena and run your first hypermedia documentation site
+description: Create a site, preview a guide and publish it on GitHub Pages
 draft: false
 weight: 1
 lang: en
@@ -14,35 +14,28 @@ cascade:
   type: doc
 ---
 
-Welcome to Furatena. This section takes you from zero to a running docs site with live
-reload — markdown in `content/`, hypermedia out in the browser.
-
-[Publish one change for readers and agents](/docs/get-started/one-edit/) or
-[choose a stack project](/docs/get-started/stack/).
+[Edit your first guide](/docs/get-started/one-edit/). Add a tip to **Write a
+guide**, see the published page and find the tip by searching for `checkpoint`.
 
 ## Prerequisites
 
-- **Python 3.14**
-- **[uv](https://docs.astral.sh/uv/)** (recommended) or pip
-- Basic familiarity with markdown and HTTP
+Install [uv](https://docs.astral.sh/uv/). It downloads free-threaded Python 3.14
+and Furatena for you. [Installation](/docs/get-started/installation/) also covers
+working from a checkout.
 
 ## Learning path
 
-1. [[docs/get-started/installation|Installation]] — clone, sync dependencies
-2. [[docs/get-started/quickstart|Quickstart]] — `fura serve` and your first edit
-3. [[docs/get-started/standalone-site|Starter repositories]] — choose minimal, API-portal, or multi-mount and validate through export
-4. [[docs/get-started/first-github-pages-deploy|First GitHub Pages deploy]] — build, verify, publish, and recover
-5. [[docs/get-started/project-layout|Project layout]] — `app/`, `content/`, `src/furatena/`
-6. [[docs/get-started/upgrades|Update an existing site]] — opt in to updates or review a new release
+1. [Preview as you write](/docs/get-started/quickstart/). Save a change and watch the open page update.
+2. [Find the files to edit](/docs/get-started/project-layout/). Set the site name and add your own pages.
+3. [Publish on GitHub Pages](/docs/get-started/first-github-pages-deploy/). Check links under your repository name.
 
 ## What you'll have running
 
-- A home page at `/` rendered from `content/furatena/_index.md`
-- A docs tree under `/docs/`
-- Search, theme switching, and htmx boosted navigation
+The starter serves a homepage at `/`, guides under `/docs/` and a search
+page at `/search/`. The build writes the site to `public/`.
 
 ## Next steps
 
-- Read [[docs/concepts/catalog-graph|Catalog graph]] for the mental model
-- Customize branding in `app/docs.yaml` under `site:`
-- Run `fura check` before you commit content changes
+- [Choose another starter](/docs/get-started/standalone-site/) for API documentation, multiple source directories or pull request previews.
+- [Update an existing site](/docs/get-started/upgrades/) when you’re ready to change its pinned version.
+- [Explore the catalog](/docs/concepts/catalog-graph/) or [choose a stack project](/docs/get-started/stack/).

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote_plus, urlsplit
 
 import pytest
 from chirp.testing import TestClient
@@ -603,6 +604,19 @@ async def test_layout_audit_distinguishes_broken_and_intentional_geometry(
                 </div></main>
             """)
             assert await check_page(page, "/new/") == []
+            await page.locator(".wrap").evaluate(
+                """el => el.insertAdjacentHTML('beforeend',
+                '<h1 class="cover">Markdown,<br><em>unfolded.</em></h1>')"""
+            )
+            await page.add_style_tag(
+                content="""
+                .cover { font: 24px/1 monospace; overflow-wrap: anywhere }
+                @media (min-width: 2048px) { .cover { width: 8.5ch } }
+            """
+            )
+            assert await check_page(page, "/new/") == []
+            assert '/ at 2048px: h1.cover stranded punctuation ","' in await check_page(page, "/")
+            await page.locator(".cover").evaluate("el => el.remove()")
             await page.add_style_tag(
                 content="""
                 @media (min-width: 1500px) {
@@ -713,6 +727,30 @@ async def test_gilded_home_report_and_navigation() -> None:
                     "background-image", re.compile(rf"engraved-{scene}\.svg")
                 )
                 await intro.evaluate("el => delete el.dataset.docsFinish")
+            # Use the same destinations as the shipped reader regression tests.
+            cases = json.loads((REPO / "tests/fixtures/reader-questions.json").read_text())
+            cases.pop("furatena")
+            await page.get_by_role("link", name="Try a question", exact=True).click()
+            proof = page.locator("#reader-questions")
+            await expect(proof.get_by_role("radio")).to_have_count(len(cases))
+            await expect(proof.locator("#case-kida")).to_be_checked()
+            await proof.locator("#case-kida").press("ArrowRight")
+            await expect(proof.locator("#answer-chirp")).to_be_visible()
+            for site, case in cases.items():
+                await proof.locator(f'label[for="case-{site}"]').click()
+                answer = proof.locator(".reader-case section:visible")
+                await expect(answer).to_have_count(1)
+                await expect(answer.get_by_role("heading")).to_have_text(case["question"])
+                result = answer.locator(".rank-pair a").last
+                await expect(result).to_have_attribute(
+                    "href", "https://lbliii.github.io" + case["destination"]
+                )
+                replay = urlsplit(await answer.locator(".case-note a").get_attribute("href") or "")
+                assert replay.netloc == "lbliii.github.io" and replay.path == f"/{site}/search/"
+                assert parse_qs(replay.query) == {"q": [case["question"]]}
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await proof.locator("summary").click()
+            await expect(proof.get_by_role("link", name="See the test cases")).to_be_visible()
             await page.locator('a[href="#report"]').click()
             report = page.locator('[data-plume-timeline="retrieval"]')
             await page.emulate_media(reduced_motion="no-preference")
@@ -735,7 +773,7 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.emulate_media(reduced_motion="no-preference")
             await page.locator('label[for="unsupported"]').click()
             await expect(page.locator(".result-unsupported .after").first).to_be_visible()
-            await page.get_by_role("link", name="See the platform").click()
+            await page.locator('.tiles a[href="/platform/"]').click()
             await expect(page).to_have_url(ORIGIN + "/platform/")
             await page.get_by_role("tab", name="Markdown").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text(
@@ -773,6 +811,14 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.locator('#gilded-links a[href="/enterprise/"]').click()
             await page.get_by_role("tab", name="Compute").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")
+            for query, path in (
+                ("Test your docs with real questions", "/product/testing/"),
+                ("Catch a search regression before release", "/use-cases/release-checks/"),
+            ):
+                await page.goto(ORIGIN + "/search?q=" + quote_plus(query))
+                first = page.locator("#search-results-panel article h3 a").first
+                await expect(first).to_be_visible()
+                assert urlsplit(await first.get_attribute("href") or "").path == path
         finally:
             await browser.close()
 
@@ -995,7 +1041,9 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                 ("/", ".docs-home"),
                 ("/agents/", ".story-hero"),
                 ("/platform/", ".story-hero"),
-                ("/proof/", ".story-hero"),
+                ("/proof/", ".reader-proof"),
+                ("/product/testing/", ".valley-study"),
+                ("/use-cases/release-checks/", ".valley-study"),
                 ("/migration/", ".story-hero"),
                 ("/product/editions/", ".valley-study"),
                 ("/product/studio/", ".valley-study"),
@@ -1019,6 +1067,16 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                 await expect(page.locator(selector).first).to_be_visible()
                 await expect(page.locator(".docs-modes")).to_have_count(1)
                 await expect(page.locator("#gilded-links")).to_have_count(1)
+                if path == "/proof/":
+                    assert await page.locator(".story-hero .lead").evaluate(
+                        """lead => lead.getBoundingClientRect().bottom <=
+                            document.querySelector('.reader-heading').getBoundingClientRect().top"""
+                    )
+                    await page.locator('label[for="case-pounce"]').click()
+                    await expect(page.locator("#answer-pounce")).to_be_visible()
+                if path in ("/product/testing/", "/use-cases/release-checks/", "/proof/"):
+                    for menu in ("#gilded-links", ".valley-footer"):
+                        await expect(page.locator(f'{menu} a[href="{path}"]')).to_have_count(1)
                 await expect(page.locator(".valley-footer")).to_have_count(1)
                 for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
                     await page.set_viewport_size({"width": width, "height": 844})
@@ -1133,7 +1191,7 @@ async def test_section_card_and_mobile_journey_labels() -> None:
                 await page.evaluate("document.fonts.ready")
                 labels = (
                     page.get_by_role("table")
-                    .filter(has_text="Journey")
+                    .filter(has=page.get_by_role("columnheader", name="Task", exact=True))
                     .locator("tr > :first-child")
                 )
                 await expect(labels).to_have_count(6)

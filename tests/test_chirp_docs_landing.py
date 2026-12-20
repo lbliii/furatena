@@ -86,7 +86,9 @@ class TestLandingSurface:
     @pytest.mark.parametrize(
         ("path", "heading", "content_marker"),
         (
-            ("/platform/", "Publish one guide.", "One edit travels with the page."),
+            ("/product/testing/", "Test your docs", "What counts as a good result?"),
+            ("/use-cases/release-checks/", "Catch a search regression", "Run the browser check"),
+            ("/platform/", "Publish a guide", "One edit travels with the page."),
             ("/agents/", "What did the", "Read the evidence behind a result."),
             ("/product/editions/", "One product.", "The command depends on the edition."),
             ("/product/studio/", "Review the change", "One instruction, before and after."),
@@ -106,11 +108,11 @@ class TestLandingSurface:
                 "The same error, two different fixes.",
             ),
             ("/migration/", "Keep the guides.", "Account for the hard parts first."),
-            ("/enterprise/", "Let teams ship", "Two products share one network guide."),
+            ("/enterprise/", "Test the guide", "Two products share one network guide."),
             ("/start/", "Try Furatena", "Run the example catalog."),
-            ("/product/", "From draft to delivery", "Review an edit"),
+            ("/product/", "Write, test and publish your docs", "Review an edit"),
             ("/use-cases/", "Where do readers get stuck?", "Follow a new required field"),
-            ("/proof/", "Follow a guide from source", "Inspect the published files"),
+            ("/proof/", "Can readers find the right guide?", "Inspect the published files"),
         ),
     )
     def test_marketing_pages_render_their_own_content(
@@ -135,7 +137,10 @@ class TestLandingSurface:
         assert 'id="gilded-links"' in html
         if path in {"/product/", "/use-cases/"}:
             assert "story-directory" in html
-        elif path != "/proof/":
+        elif path == "/proof/":
+            assert html.count('name="library"') == 8
+            assert 'id="reader-questions"' in html
+        else:
             assert "fura-doc-tabs" in html
         assert "Documentation is no longer one website" not in html
 

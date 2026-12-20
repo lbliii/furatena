@@ -1,6 +1,6 @@
 ---
-title: Try Furatena on your machine.
-description: Use the Furatena documentation site as a working example. Browse it, edit a guide, then run the evaluation suite.
+title: Try Furatena with one guide.
+description: Add a section to a Markdown guide. Open the page, find it in search and get a link to the section from the catalog.
 layout: marketing_page
 type: page
 weight: 29
@@ -14,7 +14,7 @@ category: product
 
 ## Run the example catalog.
 
-Use Git, uv and free-threaded Python 3.14. Run the evaluation in another terminal from the same directory while the site is running. The commands use macOS or Linux shell syntax.
+To work on Furatena itself, [clone this repository](https://github.com/lbliii/furatena) with Git and use uv to install free-threaded Python 3.14. Run the evaluation in another terminal from the same directory while the site is running. The commands use macOS or Linux shell syntax.
 
 [Installation guide](/docs/get-started/installation/)
 

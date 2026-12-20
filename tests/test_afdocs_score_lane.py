@@ -170,6 +170,24 @@ def test_cli_records_and_then_enforces_baseline(tmp_path: Path) -> None:
     assert main([*common, "--baseline", str(baseline)]) == 0
 
 
+def test_both_origins_match_the_baseline_and_sample_the_same_pages() -> None:
+    workflow = yaml.safe_load((REPO / ".github/workflows/agent-score.yml").read_text())
+    baseline = json.loads((REPO / "config/afdocs-baseline.json").read_text())
+    paths = (
+        "/",
+        "/docs/get-started/installation/",
+        "/docs/get-started/quickstart/",
+        "/docs/concepts/catalog-graph/",
+        "/docs/operations/consume-agent-outputs/",
+        "/docs/reference/cli/",
+    )
+    for channel in ("live", "static"):
+        origin = workflow["env"][f"{channel.upper()}_ORIGIN"]
+        assert origin == baseline["channels"][channel]["url"]
+        urls = workflow["env"][f"{channel.upper()}_URLS"]
+        assert [url.strip() for url in urls.split(",")] == [origin + path for path in paths]
+
+
 def test_workflow_runs_after_deploy_and_on_schedule_with_retained_json() -> None:
     path = REPO / ".github" / "workflows" / "agent-score.yml"
     source = path.read_text(encoding="utf-8")
@@ -184,7 +202,7 @@ def test_workflow_runs_after_deploy_and_on_schedule_with_retained_json() -> None
     assert 'workflows: ["Validate and deploy Furatena"]' in source
     assert workflow["env"]["AFDOCS_VERSION"] == "0.18.7"
     assert workflow["env"]["STATIC_ORIGIN"] == "https://lbliii.github.io/furatena"
-    assert workflow["env"]["LIVE_ORIGIN"] == "https://furatena-production.up.railway.app"
+    assert workflow["env"]["LIVE_ORIGIN"] == "https://furatena.dev"
     assert score["timeout-minutes"] == 20
     assert "afdocs@${AFDOCS_VERSION}" in steps["Run pinned afdocs checks"]["run"]
     for flag in ("--format json", "--score", "--fixes", "--verbose"):

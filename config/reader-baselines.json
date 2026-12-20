@@ -1,90 +1,90 @@
 {
   "current": {
     "chirp": {
-      "revision": "5b6f6921fd22c5904866e73c77e3334676fc7f0a",
-      "version": "0.7.0",
-      "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
-      "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
+      "revision": "9fd8e97285c570b586f2e4b41e50009c072596f1",
+      "version": "0.8.4",
+      "lock_sha256": "1cac2fd4b2567fcb81774d9c39b5732546915340d4c045a43b5e0f8b43be72a9",
+      "wheel_sha256": "1fdae606a1094a73bb5a677faacc35253953be9a735618a9427290a96eaf8ffb"
     },
     "kida": {
-      "revision": "ead4fa17c2a74940fb82a762ba5d6e3efce46c07",
-      "version": "0.6.11",
-      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+      "revision": "fc519e8225d5f2eb65c11a048966310a0626ddb9",
+      "version": "0.8.4",
+      "lock_sha256": "1cac2fd4b2567fcb81774d9c39b5732546915340d4c045a43b5e0f8b43be72a9",
+      "wheel_sha256": "1fdae606a1094a73bb5a677faacc35253953be9a735618a9427290a96eaf8ffb"
     },
     "milo-cli": {
-      "revision": "23bfca7428955e7ae98a8024ffb8ac402b5b7518",
-      "version": "0.6.11",
-      "lock_sha256": "dd726122727782f73d98df3778e47c0b6ae82d7862eacb4535f56c7c58eefbcf",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+      "revision": "62052407f9226a02059378db5c13e702772d6544",
+      "version": "0.8.4",
+      "lock_sha256": "1cac2fd4b2567fcb81774d9c39b5732546915340d4c045a43b5e0f8b43be72a9",
+      "wheel_sha256": "1fdae606a1094a73bb5a677faacc35253953be9a735618a9427290a96eaf8ffb"
     },
     "patitas": {
-      "revision": "d3aa8dd157ba2b7e2c610e4e6d183a94b6f3f4da",
-      "version": "0.6.11",
-      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+      "revision": "83dd690710f7fe9d87a99e33b19f037bd5567be5",
+      "version": "0.8.4",
+      "lock_sha256": "1cac2fd4b2567fcb81774d9c39b5732546915340d4c045a43b5e0f8b43be72a9",
+      "wheel_sha256": "1fdae606a1094a73bb5a677faacc35253953be9a735618a9427290a96eaf8ffb"
     },
     "pounce": {
-      "revision": "f14b56fb4be132d0b0056c9025aba218918906e6",
-      "version": "0.7.0",
-      "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
-      "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
+      "revision": "c3a77c38766833204ebdf4d6b8cf5c03b8f2909f",
+      "version": "0.8.4",
+      "lock_sha256": "1cac2fd4b2567fcb81774d9c39b5732546915340d4c045a43b5e0f8b43be72a9",
+      "wheel_sha256": "1fdae606a1094a73bb5a677faacc35253953be9a735618a9427290a96eaf8ffb"
     },
     "rosettes": {
-      "revision": "6aca01ac6d4c745cc53e8c2f9c38f91a5d31a5af",
-      "version": "0.6.11",
-      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+      "revision": "4f6de8f8f779aebbd9bb132227cb05cb50e1d056",
+      "version": "0.8.4",
+      "lock_sha256": "1cac2fd4b2567fcb81774d9c39b5732546915340d4c045a43b5e0f8b43be72a9",
+      "wheel_sha256": "1fdae606a1094a73bb5a677faacc35253953be9a735618a9427290a96eaf8ffb"
     },
     "zoomies": {
-      "revision": "dff4e4cdf9328dc47d4e7473921bdf5e33c21e7a",
-      "version": "0.7.0",
-      "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
-      "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
+      "revision": "101948ab35d0723cabffc3969c1d30da2aaf65bf",
+      "version": "0.8.4",
+      "lock_sha256": "1cac2fd4b2567fcb81774d9c39b5732546915340d4c045a43b5e0f8b43be72a9",
+      "wheel_sha256": "1fdae606a1094a73bb5a677faacc35253953be9a735618a9427290a96eaf8ffb"
     }
   },
   "previous": {
     "chirp": {
-      "revision": "4bea9f6b2f6c56b6b168aef967febb0b04912086",
-      "version": "0.6.11",
-      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+      "revision": "35fcc797a4f2229ecfc935b4714e59d6b6fd6818",
+      "version": "0.8.3",
+      "lock_sha256": "053a236c5bae8261116b8b985219ca0cc02ba9a961c60ed251383129ecf4038e",
+      "wheel_sha256": "34c8e5f92522c46a9e0e95fcaa0282a6f73abfa8ef4326763fff4f4da83dd262"
     },
     "kida": {
-      "revision": "af7d27fa1b6f4f1808572f0264dad5fdcaebf375",
-      "version": "0.6.10",
-      "lock_sha256": "2c65003f47545f3fcb2bf62a24e1bba0958d7b4049678d704ec1404abef79bb2",
-      "wheel_sha256": "cb84b116b2caa6050b96fbf0111dce17ff5db29773c2b89a3533cd8fce50f33b"
+      "revision": "184a350ba1a90a57866aad32804486cf717223ef",
+      "version": "0.8.3",
+      "lock_sha256": "053a236c5bae8261116b8b985219ca0cc02ba9a961c60ed251383129ecf4038e",
+      "wheel_sha256": "34c8e5f92522c46a9e0e95fcaa0282a6f73abfa8ef4326763fff4f4da83dd262"
     },
     "milo-cli": {
-      "revision": "8e82e04d888c7d0aa8efc9088985569b207a9999",
-      "version": "0.6.8",
-      "lock_sha256": "87519535442d6eaaed3def8f57edbd7053bc04a1714c776cc9bed8a8cd86eb2f",
-      "wheel_sha256": "a50593e940085c9713782adace8fd711e04be097fac5da43cd9bf6157edc3d87"
+      "revision": "37a5e600f2092da10fdbebc5d762968c3a0c0066",
+      "version": "0.8.3",
+      "lock_sha256": "053a236c5bae8261116b8b985219ca0cc02ba9a961c60ed251383129ecf4038e",
+      "wheel_sha256": "34c8e5f92522c46a9e0e95fcaa0282a6f73abfa8ef4326763fff4f4da83dd262"
     },
     "patitas": {
-      "revision": "0a4328af1f4fbb672e3f74e6984a7e7cee86c92e",
-      "version": "0.6.9",
-      "lock_sha256": "fb1223a7b721dae36d6a10bb3fc8466aa8fe48472adc02ed6d3c233de2a27a38",
-      "wheel_sha256": "2362c3cc97813b9d0ab7eb7312ea51b7150a872c9351bb9f3eb559f0242be32b"
+      "revision": "cb70c15c14532b1ff5ce37020216fb5b312fe02c",
+      "version": "0.8.3",
+      "lock_sha256": "053a236c5bae8261116b8b985219ca0cc02ba9a961c60ed251383129ecf4038e",
+      "wheel_sha256": "34c8e5f92522c46a9e0e95fcaa0282a6f73abfa8ef4326763fff4f4da83dd262"
     },
     "pounce": {
-      "revision": "1365ef05fe2d20ad6fcea05c8f2e9d703459d319",
-      "version": "0.6.11",
-      "lock_sha256": "dd726122727782f73d98df3778e47c0b6ae82d7862eacb4535f56c7c58eefbcf",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+      "revision": "f2317c128356e93bd866a35bc935e29fd4292dab",
+      "version": "0.8.3",
+      "lock_sha256": "053a236c5bae8261116b8b985219ca0cc02ba9a961c60ed251383129ecf4038e",
+      "wheel_sha256": "34c8e5f92522c46a9e0e95fcaa0282a6f73abfa8ef4326763fff4f4da83dd262"
     },
     "rosettes": {
-      "revision": "f74fe7414c3ce1f6315a97634d2050d7b7b689a7",
-      "version": "0.6.10",
-      "lock_sha256": "2c65003f47545f3fcb2bf62a24e1bba0958d7b4049678d704ec1404abef79bb2",
-      "wheel_sha256": "cb84b116b2caa6050b96fbf0111dce17ff5db29773c2b89a3533cd8fce50f33b"
+      "revision": "eead9aa95b4bd5d72537ea214af0d5e372f42c97",
+      "version": "0.8.3",
+      "lock_sha256": "053a236c5bae8261116b8b985219ca0cc02ba9a961c60ed251383129ecf4038e",
+      "wheel_sha256": "34c8e5f92522c46a9e0e95fcaa0282a6f73abfa8ef4326763fff4f4da83dd262"
     },
     "zoomies": {
-      "revision": "3f8f363be0580b36ed1e4a6d4d0bbff19beaf7e9",
-      "version": "0.6.11",
-      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+      "revision": "b3802478ec2fca5a43bed929ce5bb558c1b2586f",
+      "version": "0.8.3",
+      "lock_sha256": "053a236c5bae8261116b8b985219ca0cc02ba9a961c60ed251383129ecf4038e",
+      "wheel_sha256": "34c8e5f92522c46a9e0e95fcaa0282a6f73abfa8ef4326763fff4f4da83dd262"
     }
   }
 }

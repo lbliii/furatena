@@ -156,6 +156,47 @@ def test_upgrade_blocks_loss(pair, upgrade, filename, removed, reason) -> None:
         upgrade.compare_exports(old, new, version="0.6.1")
 
 
+@pytest.mark.parametrize("leaf", ["0.1.0", "index"])
+def test_generated_markdown_links_require_the_same_published_download(pair, upgrade, leaf):
+    old, new = pair
+    url = f"/example/docs/{leaf}"
+    for root, suffix in ((old, ".md"), (new, "/index.md")):
+        (root / "export.manifest.json").write_text(
+            json.dumps({"base_path": "/example", "site_url": "https://host/example"})
+        )
+        catalog = root / "catalog.json"
+        data = json.loads(catalog.read_bytes())
+        data["pages"].append({"node_id": "test", "url": url + "/", "title": "Test"})
+        catalog.write_text(json.dumps(data))
+        folder = root / "docs" / leaf
+        folder.mkdir(parents=True)
+        (folder / "index.md").write_text("# Child")
+        (root / "docs" / f"{leaf}.md").write_text("# Parent" if leaf == "index" else "# Child")
+        (folder / "index.html").write_text(
+            '<aside id="fura-agent-discovery" hidden>'
+            f'<a href="https://host{url}{suffix}" hx-boost="false">clean Markdown</a></aside>'
+            f'<a href="https://host{url}.md">Authored</a>'
+        )
+        (root / "llms").mkdir()
+        (root / "llms/example.txt").write_text(f"- [Test]({url}{suffix}): Summary")
+
+    upgrade.compare_exports(old, new, version="0.8.3")
+    for name, original, replacement in (
+        ("llms/example.txt", "Summary", "Rewritten"),
+        ("llms/example.txt", "/example/", "/different/"),
+        (f"docs/{leaf}/index.html", "https://host", "https://other"),
+        (f"docs/{leaf}/index.html", '.md">Authored', '/index.md">Authored'),
+        (f"docs/{leaf}/index.md", "Child", "Wrong"),
+        (f"docs/{leaf}.md", "# ", "Missing "),
+    ):
+        path = new / name
+        text = path.read_text()
+        path.write_text(text.replace(original, replacement))
+        with pytest.raises(AssertionError):
+            upgrade.compare_exports(old, new, version="0.8.3")
+        path.write_text(text)
+
+
 def test_allow_only_reviewed_api_changes(pair, upgrade) -> None:
     old, new = pair
     for root in pair:
@@ -459,7 +500,7 @@ def test_live_verification_requires_both_browsers(upgrade, monkeypatch, tmp_path
     )
     monkeypatch.setattr(reader_live, "sync_playwright", lambda: nullcontext(engines))
     files = {"": "abc", "404.html": "def"}
-    monkeypatch.setattr(reader_live, "expected_files", lambda *_: files)
+    monkeypatch.setattr(reader_live, "expected_files", lambda *_: (files, "docs/"))
     monkeypatch.setattr(reader_live, "wait_for_pages", lambda *_: None)
     monkeypatch.setattr(reader_live, "exercise", lambda *_: None)
     seen = []

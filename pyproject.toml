@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "furatena"
-version = "0.8.2"
+version = "0.8.4"
 description = "Hypermedia documentation catalog for Chirp — live graph, dual IR, fura CLI"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
@@ -31,7 +31,7 @@ dependencies = [
     "bengal-chirp[forms,sessions]>=0.15.3,<0.16",
     "kida-templates>=0.16.1,<0.17",
     "cryptography>=46.0.0",
-    "patitas[syntax]>=0.7.0",
+    "patitas[syntax]>=0.7.2",
     "pyyaml>=6.0",
     "jsonschema>=4.0.0",
     "idna>=3.10,<4.0",
@@ -101,6 +101,7 @@ where = ["src"]
   "_templates/**/*.html",
   "vendor/*.js",
   "_scene_probe.js",
+  "_wide_probe.js",
   "browser_assets/js/*.js",
   "browser_assets/examples/*",
   "browser_assets/css/*.css",

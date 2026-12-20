@@ -160,6 +160,8 @@ uses deployment manifest schema v3, the same `furatena.deployment` envelope used
 fields. PDF is advertised as `planned` until PDF artifacts exist, then the PDF
 channel lists the generated files.
 
+Open `/llms.txt` and follow one mount link. The root file can list a handbook while the next file lists its individual pages. [Build a one-page manual and check both indexes](https://github.com/lbliii/lbliii/tree/main/labs/examples/furatena). The example includes a browser checker for resolving relative destinations before deployment.
+
 ## Crawler discovery
 
 Serve `/robots.txt` at the root of the public host. Live sites and static exports

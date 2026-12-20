@@ -1,6 +1,6 @@
 ---
 title: Authoring
-description: Write markdown, directives, and navigation for Furatena corpora
+description: Write a guide, organize the sidebar and review a change
 draft: false
 weight: 30
 lang: en
@@ -12,8 +12,8 @@ cascade:
   type: doc
 ---
 
-Author documentation in Patitas markdown with YAML front matter. Furatena indexes structure
-at parse time — headings, links, and directives become Content IR on each `DocNode`.
+To add a guide to a starter site, save a Markdown file in `content/docs/guides/`.
+The filename sets the address. The title at the top sets the name readers see in navigation.
 
 ## Topics
 
@@ -37,11 +37,12 @@ weight: 10
 tags: [getting-started]
 ---
 
-Body markdown with [[docs/concepts/catalog-graph|wikilinks]] and directives below.
+Follow the [first guide](/docs/guides/write-a-guide/) before adding a second page.
 
 :::{note}
 Front matter `layout: doc` selects the standard documentation view.
 :::
 ```
 
-Try richer directives on the [home page](/) — the card grid is plain Patitas markdown.
+Save this as `content/docs/guides/install.md` and open `/docs/guides/install/`.
+The note uses a [directive](/docs/authoring/directives/).

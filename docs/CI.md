@@ -82,9 +82,16 @@ scope: `make ci-fast` depends on `format-check`, so formatting drift fails befor
 lint, typing, or unit tests run. Formatter upgrades must remain isolated from
 semantic changes and regenerate line-number-derived references before review.
 
+## Public documentation audits
+
+The [agent score workflows](AGENT_SCORE.md) measure the deployed sites. The
+daily stack check uses a fixed sample per library, stores each report separately
+and enforces both overall and individual check baselines. It runs independently
+of the publication jobs.
+
 ## Search metadata in the Pages artifact
 
-After the export checks, the Pages workflow fetches the public Furatena and shared sitemaps from furatena.dev. For paths present in both exports, `scripts/pages_canonical.py` points the canonical and Open Graph URLs to the live host and omits those duplicates from the Pages sitemap. Pages-only routes keep their own URLs. When every route has a live equivalent, the artifact omits the empty sitemap and its robots.txt entry. Navigation stays on Pages. Failed downloads stop publication and leave the previous deployment in place.
+After the export checks, the Pages workflow fetches the public Furatena and shared sitemaps from furatena.dev. For paths present in both exports, `scripts/pages_canonical.py` points the canonical and Open Graph URLs to the live host and keeps the full public inventory at `sitemap.xml` for clients that read the mirror. The sitemap advertised in `robots.txt` (`sitemap-canonical.xml`) lists only Pages-exclusive URLs. When every route has a live equivalent, the build omits that second sitemap and its robots entry. Navigation stays on Pages. Failed downloads stop publication and leave the previous deployment in place.
 
 ## Cross-repository export
 
@@ -587,11 +594,17 @@ enforces that contract so new browser tests cannot silently bypass tiered runs.
 | htmx 4 preview | `browser_htmx4` | `make ci-browser-htmx4-preview` | Browser checks for the exact beta5 and 4.0.2 pins |
 | Full | `browser_full` | `make ci-browser-full` or `make ci-browser` | Complete browser regression set used by main CI |
 
+The browser job gets 10 minutes for pull requests and 20 minutes when it runs
+the full suite. Both limits include installing Chromium and testing the pinned
+htmx versions.
 
 ### Theme showcase destinations
 
 The official `make ci-export` run uses `scripts/audit-showcase.sh` to fetch
-the public home, docs and API pages for each featured library over HTTPS.
+the public home, docs and API pages for the four theme showcases over HTTPS.
+It also fetches the search page and both linked results for each of the
+eight homepage questions. The auditor checks section links against the
+headings on those pages.
 Each destination needs to return HTML directly with status 200. The URL
 auditor checks references against these temporary sibling roots. Other
 routes, canonical URLs and asset references still obey the normal base path
@@ -663,6 +676,20 @@ runs against the candidate wheel on the current customer snapshot and again
 on the public site after deployment. Historical comparisons keep their
 original covers. The development group pins Plume's optional browser API.
 Neither the customer site nor its publisher needs that dependency.
+
+The theme audit, the official export layout check and the current reader journey
+run Plume's wide-screen check on the homepage. The audit checks the cover even
+when `--start` points to an article. Between 1440 and 5120 CSS pixels, look for
+clipped headings, split words, isolated punctuation, added lines and text
+columns losing more than 10% and 16 pixels of usable width. Reports identify
+the URL, viewport and affected element. Fix the column padding or sizing before
+forcing text onto one line.
+
+The wheel includes the MIT-licensed Plume probe for offline checks. To refresh it,
+copy `src/plume/static/wide-layout.js` from the tested Plume checkout to
+`src/furatena/catalog/_wide_probe.js` unchanged, including its license. Run the
+reader parity tests and `make ci-layout` after rebuilding the export. The probe
+stays out of published browser assets.
 
 The checks start with fresh contexts at 1440 × 768 and 390 × 844 in light
 mode and 320 × 740 and 1366 × 768 in dark mode. They verify the packaged
@@ -737,3 +764,7 @@ started, available API index and theme stylesheet byte for byte. The browser
 then checks canonical URLs, headings, responsive layout, keyboard focus,
 backlinks, Actions menus, code examples and interactive homepage playback.
 A failed site leaves evidence and does not prevent the other checks.
+
+## Search discovery
+
+After `make ci-export` the Pages workflow runs the [offline discovery audit](../.github/discovery/README.md) on `app/public` before the mirror rewrites its canonicals. It measures the full exported link graph. The separate hosted checks cover production responses.
