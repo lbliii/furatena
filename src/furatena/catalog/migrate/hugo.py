@@ -1278,6 +1278,7 @@ _IMPORT_BLOCK = re.compile(
 
 _TABLE_CONTENT = re.compile(
     r"<(?P<literal>code|pre|a|textarea|script|style)\b[^>]*>[\s\S]*?</(?P=literal)>"
+    r"|<tt>(?P<snippet>(?:[^<\n]|<(?!/?(?:tt|td|th)\b))+)<tt>"
     r"|<[^<>\n]+>"
     r"|(?P<gap>\n(?:[ \t]*\n)+)(?=(?: {4}|\t|:::\{note\} Feature state))"
     r"|^:::\{note\} Feature state\n(?P<state>[^\n]+)\n:::$"
@@ -1294,6 +1295,11 @@ def _import_block(match: re.Match[str]) -> str:
         return match[0]
 
     def cell(part: re.Match[str]) -> str:
+        # A repeated opening tag in place of </tt> leaves placeholders
+        # like <object> exposed to the HTML sanitizer, swallowing later rows.
+        if snippet := part["snippet"]:
+            literal = snippet.replace("<", "&lt;").replace(">", "&gt;")
+            return f"<tt>{literal}</tt>"
         if part["gap"]:
             return "\n"
         if state := part["state"]:

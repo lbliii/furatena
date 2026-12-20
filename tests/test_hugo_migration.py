@@ -625,6 +625,7 @@ api_metadata:
 Version 1 [stable]
 :::
     </td></tr>
+    <tr><td><tt>type(<object>)<tt> and <tt>name<T><tt></td></tr>
     <tr><td><code>[Literal](/docs/example/#Widget)</code></td></tr>
 </table>
 
@@ -662,6 +663,8 @@ Command | Usage
     assert "<td>[Sample](/docs/example/#Widget)</td>" in body
     assert "<div>" not in body
     published = (output / "public/docs/example/index.html").read_text()
+    assert "<tt>type(&lt;object&gt;)</tt>" in body
+    assert "type(&lt;object&gt;)" in published
     assert 'alt="A figure"' in published
     assert "&lt;/td&gt;" not in published.split("</table>", 1)[0]
     assert fragments["checked"] >= 4
