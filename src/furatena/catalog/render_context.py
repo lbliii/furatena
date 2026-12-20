@@ -63,6 +63,14 @@ from furatena.catalog.view_kinds import DEFAULT_CATALOG_VIEW_TEMPLATES
 _PLAYGROUND = re.compile(r'<pre><code class="language-api-playground">([^<>]+)</code></pre>')
 
 
+def _promoted_title(body: str, title: str) -> tuple[str, str] | None:
+    """Move only a matching leading title into the surrounding heading."""
+    heading = re.match(r'\s*<h1 id="([^"]+)">([^<]*|<code>[^<]*</code>)</h1>', body)
+    if heading and unescape(heading[2].removeprefix("<code>").removesuffix("</code>")) == title:
+        return unescape(heading[1]), body[heading.end() :]
+    return None
+
+
 def _example_query(query: str, operation: dict[str, Any]) -> dict[str, str] | None:
     """Examples can only fill documented query inputs. They never configure a request."""
     if len(query) > 2048 or re.search(r"%(?![0-9A-Fa-f]{2})", query):
@@ -573,6 +581,17 @@ class RenderContextService:
         if author_chrome is not None:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))
+        if view_name == "views/collection.html" and self.config.presentation.layout in (
+            None,
+            "docs",
+        ):
+            for index, section in enumerate(context.get("collection_sections", ())):
+                if title_is_first_heading(section.node) and (
+                    title := _promoted_title(section.body_html, section.node.title)
+                ):
+                    context["collection_sections"][index] = replace(
+                        section, title_anchor=title[0], body_html=title[1]
+                    )
         context.update(self.view_chrome_context(view_name, node, context))
         if view_name in ("views/doc.html", "views/api_reference.html"):
             layout = self.views.reference_layout(node, self.catalog)
@@ -607,14 +626,8 @@ class RenderContextService:
                 # the first visible element, preserving the renderer's fragment
                 # and every subsequent heading ID, even on frozen pages.
                 body = self.catalog.body_html(node)
-                heading = re.match(r'\s*<h1 id="([^"]+)">([^<]*|<code>[^<]*</code>)</h1>', body)
-                if (
-                    heading
-                    and unescape(heading[2].removeprefix("<code>").removesuffix("</code>"))
-                    == node.title
-                ):
-                    context["catalog_title_anchor"] = unescape(heading[1])
-                    context["catalog_body"] = body[heading.end() :]
+                if title := _promoted_title(body, node.title):
+                    context["catalog_title_anchor"], context["catalog_body"] = title
             if "catalog_title_anchor" not in context and has_leading_title(node):
                 # Other layouts keep the authored heading in the article.
                 context["catalog_title"] = ""
@@ -868,7 +881,7 @@ class RenderContextService:
                 "catalog_with_toc": len(sections) > 0,
                 "catalog_layout_extra": "chirp-theme-track-layout",
                 "catalog_title": getattr(node, "title", ""),
-                "catalog_subtitle": subtitle,
+                "catalog_subtitle": subtitle if subtitle != node.title else "",
             }
         if view_name == "views/home.html":
             return {

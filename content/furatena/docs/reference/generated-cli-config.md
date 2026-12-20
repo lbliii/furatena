@@ -1141,7 +1141,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:869`, `furatena/catalog/renderer_fingerprint.py:68` |
 | `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:117` |
 | `FURA_PLAYGROUND_HOST` | read | '0.0.0.0' | `furatena/catalog/playground.py:286` |
-| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:91` |
+| `FURA_PLAYGROUND_URL` | read | '' | `furatena/catalog/render_context.py:99` |
 | `FURA_PORT` | read, write | '8001', None | `furatena/catalog/dev_reload.py:153`, `furatena/cli/commands/serve.py:131`, `furatena/cli/commands/serve.py:46`, `furatena/cli/commands/stop.py:17` |
 | `FURA_PREVIEW_AUTH_TOKEN` | read | '' | `furatena/catalog/preview_security.py:197` |
 | `FURA_PREVIEW_ORIGIN` | read | '' | `furatena/catalog/preview_security.py:143` |

@@ -17,6 +17,8 @@ from tests.test_kida_shell_browser import (
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_responsive
 @pytest.mark.browser_full
 async def test_find_python_symbol_and_follow_its_types(tmp_path: Path) -> None:
     site = _packaged_site(tmp_path)

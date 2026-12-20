@@ -1775,6 +1775,7 @@ def test_motion_packet_must_follow_its_caption(page: Page) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+@pytest.mark.browser_smoke
 def test_large_catalog_navigation(browser: Browser, tmp_path: Path) -> None:
     """Cover large-catalog controls without checking in a vendor spec or using the network."""
     root = tmp_path / "volume"
@@ -1900,6 +1901,7 @@ def test_large_catalog_navigation(browser: Browser, tmp_path: Path) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+@pytest.mark.browser_smoke
 def test_run_isolated_examples(page: Page) -> None:
     _visit(page, "docs/guides/play/")
     block = page.locator(".code-block-wrapper").first

@@ -11,6 +11,8 @@ from tests.test_kida_shell_browser import ORIGIN, REPO, _launch_chromium, _serve
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_responsive
 @pytest.mark.browser_full
 async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
     docs = DocsApp.from_paths(

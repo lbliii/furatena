@@ -216,7 +216,7 @@ Development tools and catalog tests use free-threaded CPython 3.14t.
 Each job scopes the uv cache with its GitHub job name, so a cache or install
 failure identifies one owning lane. The export job alone uploads the Pages
 artifact, while the release job uploads a commit-named wheel/sdist artifact;
-the browser job retains JUnit XML for 14 days, and the remaining jobs keep their
+the browser job retains JUnit XML and changed reader screenshots for 14 days, and the remaining jobs keep their
 diagnostics in their named job logs. Browser tests have zero automatic retries:
 a flaky failure remains visible and blocks the owning PR or main run.
 
@@ -555,6 +555,30 @@ test `test_marketing_heroes_fill_the_viewport` checks both viewport edges,
 horizontal overflow and the centered homepage report from phone to wide desktop.
 The frozen-site suite repeats the edge check for marketing headers. Keep these
 assertions scoped to full-width regions so reading columns can stay narrow.
+
+### Reader visual regression
+
+Run `PYTHON_GIL=0 uv run pytest tests/test_reader_visuals_browser.py` with
+the locked Chromium installed. The smoke and full browser lanes render an
+offline Atlas export. Every built-in view kind has a baseline. Extra states
+cover the HTTP editor, Python and CLI references, section switcher, palette,
+search with and without results, and recovery. A fresh browser context per
+state isolates drafts and history. Desktop uses light mode at 1400 × 960 and
+phone uses dark mode at 390 × 844. The responsive lane checks intermediate
+widths separately.
+
+Compare the tracked PNG in `tests/fixtures/reader/<platform>/` with
+`browser-results/reader/<platform>/actual/` and the magenta overlay in
+`diff/`. The Linux CI artifact and macOS references are separate because
+system fonts and rasterization differ. Missing references fail the check.
+Pixels count when any channel changes by more than 16 levels. More than
+0.05% changed pixels fails the capture. A sensitivity test moves a button
+four pixels to check that the comparison catches spacing changes.
+
+For an intentional change, inspect the affected views at actual size, copy
+only the approved PNGs from that run into the matching platform directory,
+and explain the change in the PR. Re-run the check with a fresh export.
+Neither local tests nor CI write to the tracked references.
 
 ### Automatic layout checks
 

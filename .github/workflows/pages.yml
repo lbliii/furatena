@@ -153,7 +153,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: browser-results-${{ github.event_name }}-${{ github.sha }}
-          path: browser-results/*.xml
+          path: |
+            browser-results/*.xml
+            browser-results/reader/**/*.png
           if-no-files-found: error
           retention-days: 14
 

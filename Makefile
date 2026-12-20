@@ -25,6 +25,9 @@ CORE_COVERAGE_TESTS = \
 	tests/test_chirp_docs_link_and_inventory_contracts.py \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
+	tests/test_reader_visuals_browser.py \
+	tests/test_cli_reference_browser.py \
+	tests/test_python_reference_browser.py \
 	tests/test_reader_review.py \
 	tests/test_api_execution_browser.py \
 	tests/test_api_sidebar_labels_browser.py \
