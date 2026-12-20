@@ -427,6 +427,7 @@ Lower MDX JSX to Patitas directives
 | `--build-output` | no | — | — | `str` | Output directory for static export (--hugo --build) |
 | `--hugo-link-map` | no | — | — | `str` | JSON map of unresolved source paths to reviewed local or HTTPS destinations |
 | `--hugo-public` | no | — | — | `str` | Existing Hugo public directory for verifying source-hosted links |
+| `--hugo-sitemap` | no | — | — | `str` | Local XML sitemap of source URLs for missing pages (repeatable, no network access) |
 | `--report-dir` | no | — | — | `str` | Directory for dry-run-report.{md,json} (--hugo) |
 | `--no-fallback` | no | false | — | `bool` | Disable default-language fallback (--hugo) |
 | `--include-drafts` | no | false | — | `bool` | Include Hugo draft pages (--hugo) |

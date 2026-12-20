@@ -20,6 +20,7 @@ from furatena.catalog.migrate.hugo_links import (
     ImportLinks,
     audit_rendered_articles,
     load_link_map,
+    load_source_sitemaps,
     local_redirects,
     redirect_chain,
 )
@@ -128,6 +129,10 @@ class HugoSiteConfig:
     i18n_strings: dict[str, dict[str, str]]
     layout_style: str
     redirects: dict[str, str] = field(default_factory=dict)
+    ignored_suffixes: tuple[str, ...] = ()
+    ignored_prefixes: tuple[str, ...] = ()
+    unrendered_pages: tuple[str, ...] = ()
+    review_patterns: tuple[str, ...] = ()
 
 
 @dataclass
@@ -284,6 +289,14 @@ def parse_hugo_site_config(source_root: Path) -> HugoSiteConfig:
 
     title = str(raw.get("title") or root.name).strip()
     base_url = str(raw.get("baseURL") or raw.get("baseUrl") or "").strip()
+    if not base_url:
+        for filename in single_candidates:
+            live = root / "config/live" / filename
+            if live.is_file() and live.resolve().is_relative_to(root):
+                origin = str(_load_structured_file(live).get("baseURL", ""))
+                if re.fullmatch(r"https://[\w.-]+/?", origin):
+                    base_url = origin
+                    break
     default_lang = (
         str(raw.get("defaultContentLanguage") or raw.get("languageCode") or "en").strip().lower()
     )
@@ -384,6 +397,12 @@ def parse_hugo_site_config(source_root: Path) -> HugoSiteConfig:
                 )
             )
 
+    for code in (default_lang, *(item.code for item in languages)):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", code):
+            raise ValueError(
+                f"Invalid Hugo language code {code!r}. Use a single safe directory name."
+            )
+
     languages.sort(key=lambda item: (item.code != default_lang, item.weight, item.code))
 
     distinct_dirs = {lang.content_dir for lang in languages}
@@ -396,6 +415,39 @@ def parse_hugo_site_config(source_root: Path) -> HugoSiteConfig:
 
     params = raw.get("params") if isinstance(raw.get("params"), dict) else {}
     i18n_strings = _load_i18n_strings(root)
+
+    # Only interpret literal ignore rules and simple page cascades. Do not
+    # execute arbitrary regular expressions from an imported repository.
+    suffixes, prefixes, excluded, review = [], [], [], []
+    ignore_files = raw.get("ignoreFiles")
+    for rule in ignore_files if isinstance(ignore_files, list) else ():
+        if not isinstance(rule, str):
+            continue
+        if re.fullmatch(r"(?:\\\.[\w-]+)+\$", rule):
+            suffixes.append(rule[:-1].replace("\\.", "."))
+        elif re.fullmatch(r"\^[\w/-]+/", rule):
+            prefixes.append(rule[1:])
+        elif re.fullmatch(r"[\w/-]+", rule):
+            prefixes.append(rule)
+        else:
+            review.append(rule)
+    cascade = raw.get("cascade")
+    for entry in cascade if isinstance(cascade, list) else ():
+        if not isinstance(entry, dict) or not _non_rendering(entry):
+            continue
+        target = entry.get("target", entry.get("_target", {}))
+        if not isinstance(target, dict):
+            continue
+        path = str(target.get("path", ""))
+        if (
+            set(target) <= {"kind", "path"}
+            and target.get("kind") == "page"
+            and re.fullmatch(r"/[\w*/.-]+", path)
+            and "**" not in path
+        ):
+            excluded.append(path.strip("/"))
+        else:
+            review.append(f"cascade {target}")
 
     return HugoSiteConfig(
         source_root=root,
@@ -410,6 +462,10 @@ def parse_hugo_site_config(source_root: Path) -> HugoSiteConfig:
         i18n_strings=i18n_strings,
         layout_style=layout_style,
         redirects=local_redirects(root),
+        ignored_suffixes=tuple(suffixes),
+        ignored_prefixes=tuple(prefixes),
+        unrendered_pages=tuple(excluded),
+        review_patterns=tuple(review),
     )
 
 
@@ -526,6 +582,21 @@ def _source_file(
                     break
         if candidate.is_file() and candidate.resolve().is_relative_to(site.source_root):
             return candidate
+    return None
+
+
+def _included_page(site: HugoSiteConfig, lang: str, name: str) -> Path | None:
+    slug = name.strip("/")
+    if not slug:
+        return None
+    names = (
+        (slug,) if slug.endswith(".md") else (slug + ".md", slug + "/index.md", slug + "/_index.md")
+    )
+    for root in _content_dirs(site, lang):
+        for filename in names:
+            path = _source_file(site, (root,), filename)
+            if path and path.resolve().is_relative_to(root.resolve()):
+                return path
     return None
 
 
@@ -717,6 +788,34 @@ def _docsy_version_list(site: HugoSiteConfig, lang: str, source: Path, title: st
     return "\n\n" + "\n".join(links) + "\n\n" if links else None
 
 
+def _resource_link(label: str, destination: str) -> str:
+    """Convert link-bearing shortcodes without activating executable URL schemes."""
+    target = destination.strip()
+    if re.fullmatch(r"[\w-]+(?:[/?#][^:]*)?", target):
+        target = "/" + target
+    if not re.fullmatch(r"(?:https?://[^/\s]+/?.*|/(?!/).*|#.+)", target):
+        return ""
+    if re.search(r"""[\s<>"'()\\]""", target):
+        return ""
+    text = " ".join(label.split()).replace("[", r"\[").replace("]", r"\]")
+    return f"- [{text or target}]({target})"
+
+
+def _reading_links(meta: dict[str, Any]) -> str:
+    entries = meta.get("further_reading")
+    if not isinstance(entries, list):
+        return ""
+    links = []
+    for entry in entries:
+        if (
+            isinstance(entry, dict)
+            and isinstance(entry.get("link"), str)
+            and (link := _resource_link(str(entry.get("text") or ""), entry["link"]))
+        ):
+            links.append(link)
+    return "\n".join(links)
+
+
 def transform_hugo_shortcodes(
     body: str,
     *,
@@ -733,10 +832,13 @@ def transform_hugo_shortcodes(
     rel_label = str(source_path.relative_to(site.source_root))
     fence = "```"
 
-    def include(name: str, language: str = "") -> str | None:
-        local = (source_path.parent, source_path.parent / "includes")
-        roots = local + tuple(root / "includes" for root in _content_dirs(site, lang))
-        path = _source_file(site, roots, name, infer=True)
+    def include(name: str, language: str = "", *, page: bool = False) -> str | None:
+        if page:
+            path = _included_page(site, lang, name)
+        else:
+            local = (source_path.parent, source_path.parent / "includes")
+            roots = local + tuple(root / "includes" for root in _content_dirs(site, lang))
+            path = _source_file(site, roots, name, infer=True)
         if path is None or path == source_path or path in _parents or len(_parents) >= 12:
             return None
         try:
@@ -1038,14 +1140,44 @@ def transform_hugo_shortcodes(
             stats.record_unsupported(low, f"{rel_label}:{line_no}")
             return f"\n:::{{note}} Code sample\nSource file: `{file_arg}`\n:::\n"
 
-        if low == "include":
+        if low in {"include", "include-markdown"}:
             file_arg = named.get("file") or (pos[0] if pos else "")
-            included = include(file_arg) if file_arg else None
+            included = include(file_arg, page=low == "include-markdown") if file_arg else None
             if included is not None:
                 stats.record_converted(low)
                 return f"\n{included}\n"
             stats.record_unsupported(low, f"{rel_label}:{line_no}")
             return f"<!-- hugo-include: {file_arg} -->"
+
+        if (
+            low == "partial"
+            and Path(named.get("name", "")).stem == "whats-next"
+            and (links := _reading_links(page_meta))
+        ):
+            stats.record_substitution(low)
+            return f"\n\n{links}\n\n"
+
+        if low == "image-card":
+            title = named.get("title") or named.get("alt") or named.get("tooltip") or ""
+            if card := _resource_link(title, named.get("href", "")):
+                stats.record_substitution(low)
+                return f"\n{card}\n"
+
+        if low == "region-param" and re.fullmatch(r"[A-Za-z_]\w*", named.get("key", "")):
+            # A static site has no selected region. Preserve a visible
+            # variable in examples instead of choosing an arbitrary endpoint.
+            stats.record_substitution(low)
+            return "${" + named["key"].upper() + "}"
+
+        if low == "x":
+            template = site.source_root / "layouts/shortcodes" / f"{name}.html"
+            if (
+                template.is_file()
+                and template.resolve().is_relative_to(site.source_root)
+                and "icon-check" in template.read_text(encoding="utf-8", errors="replace")
+            ):
+                stats.record_substitution(low)
+                return "✓"
 
         if low in {"figure", "img"}:
             src = named.get("src") or named.get("link") or (pos[0] if pos else "")
@@ -1090,6 +1222,47 @@ def transform_hugo_shortcodes(
         if low == "comment":
             stats.record_converted(low)
             return ""
+
+        if low == "ui":
+            stats.record_converted(low)
+            return f"**{inner_clean}**" if inner_clean else ""
+
+        if low == "code-block":
+            language = named.get("lang", "")
+            if not re.fullmatch(r"[\w.+-]*", language):
+                language = ""
+            stats.record_converted(low)
+            return "\n\n" + _code_block(inner.strip("\n"), language) + "\n\n"
+
+        if low == "nextlink" and (link := _resource_link(inner_clean, named.get("href", ""))):
+            stats.record_converted(low)
+            return f"\n{link}\n"
+
+        if low in {"whatsnext", "card-grid", "programming-lang-wrapper"}:
+            stats.record_converted(low)
+            description = named.get("desc", "")
+            return f"\n\n{description}\n\n{inner_clean}\n\n"
+
+        if low in {"programming-lang", "site-region"}:
+            label = named.get("lang" if low == "programming-lang" else "region")
+            if label:
+                stats.record_substitution(low)
+                return f"\n\n**{label}**\n\n{inner_clean}\n\n"
+
+        if low == "collapse-content" and named.get("title"):
+            level = named.get("level", "h3")
+            depth = int(level[1]) if re.fullmatch("h[2-6]", level) else 3
+            anchor = named.get("id", "")
+            suffix = " {#" + anchor + "}" if re.fullmatch(r"[\w.-]+", anchor) else ""
+            stats.record_substitution(low)
+            return f"\n\n{'#' * depth} {named['title']}{suffix}\n\n{inner_clean}\n\n"
+
+        if low == "callout" and inner_clean:
+            stats.record_substitution(low)
+            title = named.get("header", "")
+            if title == "false":
+                title = ""
+            return f"\n:::{{note}} {title}\n{inner_clean}\n:::\n"
 
         if low in _ADMONITION_MAP:
             kind = _ADMONITION_MAP[low]
@@ -1448,6 +1621,21 @@ def _canonical_slug_for(rel_path: Path) -> str:
     return "/".join(parts)
 
 
+def _excluded_page(site: HugoSiteConfig, file: Path, relative: Path, meta: dict[str, Any]) -> bool:
+    if file.name.endswith(site.ignored_suffixes) or any(
+        path.as_posix().startswith(site.ignored_prefixes)
+        for path in (relative, file.relative_to(site.source_root))
+    ):
+        return True
+    if _non_rendering(meta):
+        return True
+    build = meta.get("build") or meta.get("_build")
+    if relative.name == "_index.md" or (isinstance(build, dict) and "render" in build):
+        return False
+    slug = _canonical_slug_for(relative)
+    return any(Path(slug).full_match(pattern) for pattern in site.unrendered_pages)
+
+
 def _outside_section(site: HugoSiteConfig, section: str | None, url: str) -> bool:
     """Verify a conventional Hugo content path omitted by a section-only import."""
     if not section or site.layout_style == "filename_suffix":
@@ -1476,7 +1664,7 @@ def _outside_section(site: HugoSiteConfig, section: str | None, url: str) -> boo
             or meta.get("draft")
             or meta.get("url")
             or meta.get("slug")
-            or _non_rendering(meta)
+            or _excluded_page(site, file, file.relative_to(root), meta)
         )
     return False
 
@@ -1489,13 +1677,18 @@ def _iter_locale_markdown_files(
 ) -> list[tuple[Path, Path]]:
     base = site.source_root / lang.content_dir
     scan_root = base / section if section else base
-    if not scan_root.is_dir():
+    if (
+        not scan_root.is_dir()
+        or not base.resolve().is_relative_to(site.source_root)
+        or not scan_root.resolve().is_relative_to(base.resolve())
+    ):
         return []
 
     known_other_langs = {item.code for item in site.languages if item.code != lang.code}
     results: list[tuple[Path, Path]] = []
+    content_root = base.resolve()
     for path in sorted(scan_root.rglob("*.md")):
-        if not path.is_file():
+        if not path.is_file() or not path.resolve().is_relative_to(content_root):
             continue
         rel = path.relative_to(base)
         if site.layout_style == "filename_suffix":
@@ -1611,6 +1804,7 @@ def import_hugo_site(
     include_drafts: bool = False,
     dry_run: bool = False,
     hugo_public: Path | None = None,
+    hugo_sitemaps: tuple[Path, ...] = (),
     hugo_link_map: Path | None = None,
 ) -> HugoImportResult:
     """Import a Hugo site (including multi-locale trees) into a Furatena project."""
@@ -1630,6 +1824,7 @@ def import_hugo_site(
     stats = ShortcodeStats()
     links = ImportLinks()
     link_map = load_link_map(hugo_link_map)
+    sitemap = load_source_sitemaps(hugo_sitemaps, site.base_url)
     images = ArticleImages(site.source_root, None if dry_run else out_root)
     if hugo_public is not None:
         hugo_public = hugo_public.resolve()
@@ -1638,7 +1833,7 @@ def import_hugo_site(
                 "Choose a separate existing directory containing Hugo's public output."
             )
     aliases: list[tuple[str, str]] = []
-    warnings: list[str] = []
+    warnings = [f"Review unsupported Hugo exclusion: {rule}" for rule in site.review_patterns]
     slugs_by_locale: dict[str, set[str]] = {}
     raw_counts: dict[str, dict[str, int]] = {}
 
@@ -1656,9 +1851,14 @@ def import_hugo_site(
             fallback_to_default=fallback_to_default,
         )
 
+    # Preserve authored guides at a distinct path if they occupy a service
+    # route. Rewrite their incoming links without shadowing a live endpoint.
+    service_links: dict[str, str] = {}
+    native_search = False
     default_rel_by_lower: dict[str, Path] = {}
     for lang in ordered:
         files = _iter_locale_markdown_files(site, lang, section=section)
+        source_slugs = {_canonical_slug_for(rel) for _, rel in files}
         landing: dict[str, Any] = {}
         imported = 0
         skipped_drafts = 0
@@ -1687,7 +1887,7 @@ def import_hugo_site(
                 skipped_drafts += 1
                 continue
 
-            if _non_rendering(meta):
+            if _excluded_page(site, src_path, rel_path, meta):
                 skipped_headless += 1
                 continue
 
@@ -1696,6 +1896,31 @@ def import_hugo_site(
                 dest_rel = dest_rel.with_name("_index.md")
 
             canonical_slug = _canonical_slug_for(dest_rel)
+            if canonical_slug in {"search", "search/suggest", "portal", "healthz", "readyz"}:
+                source_url = f"/{canonical_slug}/"
+                if lang.code != site.default_language:
+                    source_url = f"/{lang.code}{source_url}"
+                if (
+                    canonical_slug == "search"
+                    and not re.sub(r"</?div(?:\s[^>]*)?>", "", body).strip()
+                ):
+                    # Empty client-side search containers have no content to import.
+                    native_search = True
+                    if source_url != "/search/":
+                        service_links[source_url] = "/search/"
+                    skipped_headless += 1
+                    warnings.append(f"{source_url} uses built-in search instead of an empty shell")
+                    continue
+                guide = canonical_slug + "-guide"
+                number = 1
+                while guide in source_slugs:
+                    number += 1
+                    guide = f"{canonical_slug}-guide-{number}"
+                dest_rel = Path(guide + ".md")
+                canonical_slug = guide
+                prefix = "" if lang.code == site.default_language else f"/{lang.code}"
+                service_links[source_url] = f"{prefix}/{guide}/"
+                warnings.append(f"Reserved route {source_url} moved to {service_links[source_url]}")
             locale_slugs.add(canonical_slug)
 
             norm_meta, page_aliases = _normalize_frontmatter(
@@ -1825,6 +2050,8 @@ def import_hugo_site(
         )
 
     published = {"/"}
+    if native_search and "/search/" not in service_links:
+        published.add("/search/")
     for code, slugs in slugs_by_locale.items():
         prefix = "" if code == site.default_language else f"/{code}"
         paths = slugs | default_slugs if fallback_to_default else slugs
@@ -1837,9 +2064,10 @@ def import_hugo_site(
         locales=tuple(code for code in slugs_by_locale if code != site.default_language),
         outside_section=lambda url: _outside_section(site, section, url),
         aliases=aliases,
-        redirects=site.redirects,
+        redirects={**site.redirects, **service_links},
         write=not dry_run,
         link_map=link_map,
+        sitemap=sitemap,
     )
     elapsed = round(time.perf_counter() - t0, 2)
     return HugoImportResult(
@@ -2456,6 +2684,7 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
             "## 5. Broken Internal Links",
             f"- **Internal links scanned:** {links['total_internal_links']}",
             f"- **Redirected to imported pages:** {links.get('redirected_count', 0)}",
+            f"- **Sitemap matches:** {links.get('sitemap_count', 0)} source links rely on saved URLs. Remote fragments are unverified.",
             f"- **Pages on the source site:** {links.get('source_hosted_count', 0)} links still require the original host.",
             f"- **Other external destinations:** {links.get('external_count', 0)} references use reviewed HTTPS links.",
             f"- **Section links repaired:** {links.get('fragment_rewrite_count', 0)} references now target verified sections or replacement pages.",

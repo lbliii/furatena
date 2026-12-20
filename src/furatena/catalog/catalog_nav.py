@@ -156,7 +156,7 @@ def parse_catalog_nav(raw: object) -> CatalogNavConfig:
 
 
 def _section_label(section_id: str) -> str:
-    return "API" if section_id == "api" else section_id.replace("-", " ").title()
+    return "API" if section_id == "api" else section_id.replace("-", " ").replace("_", " ").title()
 
 
 def resolve_doc_sections(

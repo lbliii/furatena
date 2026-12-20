@@ -1026,7 +1026,7 @@ def build_search_workspace_context(
         "search_incomplete": scoped is not None and not scoped.complete,
         "search_named_links": [
             {
-                "label": name.replace("-", " ").title(),
+                "label": name.replace("-", " ").replace("_", " ").title(),
                 "value": name,
                 "href": build_search_url(query=query, scope=name),
             }
