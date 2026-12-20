@@ -300,6 +300,20 @@ Report active and last-known-good generations
 | Argument or option | Required | Default | Choices | Type | Purpose |
 |---|---:|---|---|---|---|
 
+### `fura contracts`
+
+Discover documentation contracts and verify reviewed examples
+
+| Argument or option | Required | Default | Choices | Type | Purpose |
+|---|---:|---|---|---|---|
+| `paths` | yes | — | — | `Path` | Local Markdown files or directories |
+| `--probe` | no | — | — | `str` | Import a trusted installed package and documented submodules (repeatable) |
+| `--run` | no | false | — | `bool` | Execute eligible Python examples in trusted files only. Not sandboxed. |
+| `--python` | no | — | — | `str` | Path to the Python executable under test |
+| `--timeout` | no | `10.0` | — | `float` | Seconds per example or import batch |
+| `--strict` | no | false | — | `bool` | Also fail on pending checks or no contracts |
+| `--json` | no | false | — | `bool` | Emit the standard command result JSON |
+
 ### `fura docs-inventory`
 
 Inventory public surfaces and documentation coverage

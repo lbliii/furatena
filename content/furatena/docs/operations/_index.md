@@ -25,6 +25,7 @@ Upload the contents of `public/` to a static host. For GitHub Pages, use the
 | [[docs/operations/serve-and-author|Serve and author]] | Live index, reload, serve modes |
 | [[docs/operations/build|Build]] | `fura build`, GitHub Pages |
 | [[docs/operations/check-and-lint|Check and lint]] | `fura check`, content lint, theme lint |
+| [[docs/operations/documentation-contracts|Test the examples in a guide]] | Check imports, assertions and expected output |
 | [[docs/operations/docs-quality|Gate documentation completeness]] | Orphans, navigation, links, public coverage, and reasoned exemptions |
 | [[docs/operations/migrate-from-js-docs|Migrate from JS docs]] | MDX lowering and platform migration path |
 | [[docs/operations/consume-agent-outputs|Consume agent outputs and MCP]] | llms, page indexes, sidecars, channels, and MCP |
