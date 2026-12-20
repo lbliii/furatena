@@ -587,6 +587,9 @@ enforces that contract so new browser tests cannot silently bypass tiered runs.
 | htmx 4 preview | `browser_htmx4` | `make ci-browser-htmx4-preview` | Browser checks for the exact beta5 and 4.0.2 pins |
 | Full | `browser_full` | `make ci-browser-full` or `make ci-browser` | Complete browser regression set used by main CI |
 
+The browser job gets 10 minutes for pull requests and 20 minutes when it runs
+the full suite. Both limits include installing Chromium and testing the pinned
+htmx versions.
 
 ### Theme showcase destinations
 
