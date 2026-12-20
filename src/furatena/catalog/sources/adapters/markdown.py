@@ -16,7 +16,7 @@ from furatena.catalog.incremental import htmx_swap_hints, invalidation_regions
 from furatena.catalog.models import ContentIR
 from furatena.catalog.render import DocsRenderer
 from furatena.catalog.sources.types import AdaptedContent, PageSource
-from furatena.catalog.text import derive_body_text, derive_sections
+from furatena.catalog.text import derive_search_content
 
 
 class PatitasMarkdownAdapter:
@@ -119,8 +119,7 @@ class PatitasMarkdownAdapter:
             ) from exc
 
         toc = content_ir_to_toc(content_ir) if content_ir else ()
-        body_text = derive_body_text(content_ir, document, source=source.body)
-        sections = derive_sections(content_ir, document, source=source.body)
+        body_text, sections = derive_search_content(content_ir, document, source=source.body)
         ast_json = document_to_json(document) if document is not None else None
         return AdaptedContent(
             body_html=str(markup),
