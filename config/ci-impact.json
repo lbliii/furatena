@@ -545,6 +545,7 @@
         "src/furatena/catalog/_scene_audit.py",
         "src/furatena/catalog/_scene_contracts.py",
         "src/furatena/catalog/_scene_probe.js",
+        "src/furatena/catalog/_wide_probe.js",
         "src/furatena/catalog/reader_contract.py",
         "src/furatena/catalog/reader_review.py",
         "scripts/reader_journey.py",

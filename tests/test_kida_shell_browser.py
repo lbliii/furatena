@@ -603,6 +603,19 @@ async def test_layout_audit_distinguishes_broken_and_intentional_geometry(
                 </div></main>
             """)
             assert await check_page(page, "/new/") == []
+            await page.locator(".wrap").evaluate(
+                """el => el.insertAdjacentHTML('beforeend',
+                '<h1 class="cover">Markdown,<br><em>unfolded.</em></h1>')"""
+            )
+            await page.add_style_tag(
+                content="""
+                .cover { font: 24px/1 monospace; overflow-wrap: anywhere }
+                @media (min-width: 2048px) { .cover { width: 8.5ch } }
+            """
+            )
+            assert await check_page(page, "/new/") == []
+            assert '/ at 2048px: h1.cover stranded punctuation ","' in await check_page(page, "/")
+            await page.locator(".cover").evaluate("el => el.remove()")
             await page.add_style_tag(
                 content="""
                 @media (min-width: 1500px) {

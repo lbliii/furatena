@@ -8,6 +8,8 @@ from urllib.parse import quote, unquote, urlsplit
 
 from playwright.async_api import Page, Route, async_playwright
 
+from furatena.catalog.theme_audit import WIDE_PROBE, WIDE_WIDTHS
+
 PREFIX = "/furatena/"
 ORIGIN = "https://layout.test" + PREFIX
 WIDTHS = (320, 390, 768, 1280, 1680)
@@ -84,6 +86,15 @@ MEASURE = """async () => {
 async def check_page(page: Page, path: str) -> list[str]:
     """Measure each breakpoint after the current document and fonts load."""
     failures = []
+    if path == "/":
+        peaks = {}
+        for width in WIDE_WIDTHS:
+            await page.set_viewport_size({"width": width, "height": 844})
+            result = await page.evaluate(WIDE_PROBE, peaks)
+            peaks = result["peaks"]
+            if result["issues"]:
+                failures.extend(f"{path} at {width}px: {issue}" for issue in result["issues"])
+                break
     for width in WIDTHS:
         await page.set_viewport_size({"width": width, "height": 844})
         for problem in await page.evaluate(MEASURE):

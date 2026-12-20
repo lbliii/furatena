@@ -667,6 +667,20 @@ on the public site after deployment. Historical comparisons keep their
 original covers. The development group pins Plume's optional browser API.
 Neither the customer site nor its publisher needs that dependency.
 
+The theme audit, the official export layout check and the current reader journey
+run Plume's wide-screen check on the homepage. The audit checks the cover even
+when `--start` points to an article. Between 1440 and 5120 CSS pixels, look for
+clipped headings, split words, isolated punctuation, added lines and text
+columns losing more than 10% and 16 pixels of usable width. Reports identify
+the URL, viewport and affected element. Fix the column padding or sizing before
+forcing text onto one line.
+
+The wheel includes the MIT-licensed Plume probe for offline checks. To refresh it,
+copy `src/plume/static/wide-layout.js` from the tested Plume checkout to
+`src/furatena/catalog/_wide_probe.js` unchanged, including its license. Run the
+reader parity tests and `make ci-layout` after rebuilding the export. The probe
+stays out of published browser assets.
+
 The checks start with fresh contexts at 1440 × 768 and 390 × 844 in light
 mode and 320 × 740 and 1366 × 768 in dark mode. They verify the packaged
 presentation, visible appearance icon, install example before scrolling,
