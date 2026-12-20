@@ -353,10 +353,13 @@ def _check_homepage(page: Page, name: str) -> None:
     )
 
 
+BACKLINK_SLUGS = ("docs", "docs/get-started", "docs/get-started/installation")
+
+
 def _backlink_route(pages: list[dict[str, Any]]) -> str:
     """Choose a real backlink fixture from the released graph, shared by both runs."""
     linked = {page["slug"] for page in pages if page.get("backlinks")}
-    for slug in ("docs", "docs/get-started", "docs/get-started/installation"):
+    for slug in BACKLINK_SLUGS:
         if slug in linked:
             return slug + "/"
     raise AssertionError("Expected a documentation entry point with incoming links.")

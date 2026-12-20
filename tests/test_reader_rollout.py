@@ -323,7 +323,8 @@ def test_deployment_cannot_use_another_revision_or_a_failed_run(rollout, monkeyp
         rollout.deployed(settings, "chirp", "new", False)
 
 
-def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatch, tmp_path):
+@pytest.mark.parametrize("slug", ["docs", "docs/get-started", "docs/get-started/installation"])
+def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatch, tmp_path, slug):
     from scripts import reader_live
 
     files = {
@@ -336,6 +337,8 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
         "docs-theme/local/js/fura-static-search.js": b"recovery script",
         "docs/index.html": b"/docs-assets/theme.abcd.css",
         "docs/get-started/index.html": b"/docs-assets/theme.abcd.css",
+        "docs/get-started/installation/index.html": b"/docs-assets/theme.abcd.css installation",
+        "catalog.json": json.dumps({"pages": [{"slug": slug, "backlinks": ["/"]}]}).encode(),
     }
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w") as tar:
@@ -346,8 +349,11 @@ def test_artifact_matches_actual_site_and_rejects_stale_html(rollout, monkeypatc
     archive = tmp_path / "pages.zip"
     with zipfile.ZipFile(archive, "w") as zipped:
         zipped.writestr("artifact.tar", stream.getvalue())
-    expected = reader_live.expected_files("zoomies", archive)
+    expected, route = reader_live.expected_files("zoomies", archive)
+    assert route == slug + "/"
+    assert expected[route] == hashlib.sha256(files[route + "index.html"]).hexdigest()
     assert set(expected) == {
+        route,
         "",
         "docs/",
         "docs/get-started/",
