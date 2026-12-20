@@ -589,6 +589,9 @@ body.search-modal-open {
 
 .search-modal__result-badge {
   display: inline-flex;
+  flex: none;
+  max-inline-size: 42%;
+  overflow-wrap: anywhere;
   margin-inline-start: auto;
   padding: 0.125rem 0.375rem;
   font-size: 0.625rem;
