@@ -230,13 +230,96 @@
     return "";
   }
 
+  // Match English questions as concepts, leaving literal identifiers,
+  // partial words and other languages on the usual lookup path.
+  function questionWords(text) {
+    return tokenize((text || "").replace(/\btable of contents\b/gi, "toc"));
+  }
+
+  function questionTerms(needle) {
+    if (!/^(how|what|where|when|why|which|can|should|could|does|is)\s/.test(needle) ||
+        /\w\.\w/.test(needle)) return null;
+    var words = questionWords(needle);
+    var terms = new Set(words.filter(word =>
+      !/^(how|what|where|when|why|which|can|should|could|do|does|did|is|are|my|we|you|your|the|an|to|as|at|in|on|of|for|with|from|without|and|it)$/.test(word)));
+    if (!terms.size) return null;
+    var forms = new Map();
+    for (var term of terms) {
+      if (term.length > 3 && !term.endsWith("ss")) {
+        forms.set(term.endsWith("s") ? term.slice(0, -1) : term + "s", term);
+      }
+      if (term === "preview") forms.set("render", term);
+      if (term === "start") forms.set("initiate", term);
+      if (term === "toc") {
+        forms.set("menu", term);
+        forms.set("outline", term);
+      }
+    }
+    for (var word of terms) forms.set(word, word);
+    return forms;
+  }
+
+  // Each passage competes on its own. Repeated headings cannot accumulate
+  // points, and a short opening sentence is stronger than scattered mentions.
+  function rankQuestion(entry, needle, terms) {
+    function matches(text) {
+      var found = new Set();
+      for (var word of questionWords(text)) {
+        if (terms.has(word)) found.add(terms.get(word));
+      }
+      return found.size;
+    }
+    var title = matches(entry.title);
+    var summary = matches(entry.description);
+    var intro = matches(entry.snippet?.slice(0, 160));
+    // Prefer terms next to one another in a title or description.
+    // A list of unrelated topics can match as many words as a focused guide.
+    var together = 0;
+    for (var field of [entry.title, entry.description]) {
+      var run = new Set();
+      for (var word of questionWords(field)) {
+        if (terms.has(word)) run.add(terms.get(word));
+        else if (!/^(a|the|an|from|with|to|in|of|as|and|or|on|for)$/.test(word)) run.clear();
+        together = Math.max(together, run.size);
+      }
+    }
+    var score = 5 * title + 4 * summary + intro + 16 * together;
+    var best = null;
+    for (var section of entry.sections || []) {
+      var role = namesRole(section, needle);
+      var heading = matches(section.heading);
+      var lead = matches(section.body?.split(/[.?!\n]/, 1)[0]);
+      var phrase = (section.heading || "").toLowerCase() === needle;
+      var points = 3 * heading + 4 * lead + matches(section.body) + (role ? 14 : 0);
+      if (phrase) points += 12;
+      if (points && (!best || points > best.score)) {
+        best = {section, score: points, heading, role, phrase};
+      }
+    }
+    var exact = (entry.title || "").toLowerCase() === needle;
+    // Keep an answer at the top of its page when a section only echoes
+    // incidental words. Explicit headings and named roles can stand alone.
+    var atTop = exact || (title >= 2 && entry.title.endsWith("?"));
+    var specific = best && (best.role || best.phrase || best.heading >= 2 ||
+      best.score > 3 * Math.max(title, summary, intro));
+    return {
+      entry: entry,
+      exact: exact,
+      score: score + (best?.score || 0),
+      phrase: Boolean(best?.phrase || best?.role),
+      sectionMatch: !atTop && specific ? best : null,
+    };
+  }
+
   function searchEntries(entries, query, limit, language) {
     var needle = query.trim().toLowerCase();
     if (!needle) return [];
     var terms = tokenize(needle);
     if (!terms.length) terms = [needle];
+    var question = questionTerms(needle);
     return entries
       .map(function (entry) {
+        if (question) return rankQuestion(entry, needle, question);
         return rankEntry(entry, needle, terms);
       })
       .filter(function (hit) {
@@ -745,7 +828,10 @@
       } catch (error) {
         if (id === request) panel.textContent = "Couldn’t load the search index. Check your connection and try again.";
       } finally {
-        if (id === request) panel.removeAttribute("aria-busy");
+        if (id === request) {
+          panel.inert = false;
+          panel.removeAttribute("aria-busy");
+        }
       }
     }
 
@@ -756,6 +842,8 @@
       render();
     });
     form.addEventListener("input", function () {
+      // A click during the debounce must not open the previous query's link.
+      panel.inert = true;
       request++;
       window.clearTimeout(timer);
       timer = window.setTimeout(render, 180);
