@@ -69,6 +69,47 @@ type = "str"
 input = true
 
 @layout
+{% def directory_art() %}
+{# A stack of pages plotted on an isometric grid. The skin supplies the ink. #}
+<svg class="docs-atlas" width="0" height="0" viewBox="0 0 540 400" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="atlas-cover" x2=".8" y2="1">
+      <stop class="atlas-highlight"/>
+      <stop offset=".72" stop-color="currentColor"/>
+      <stop offset="1" class="atlas-edge"/>
+    </linearGradient>
+    <path id="atlas-page" d="M112 134q-9-5 0-10l172-94q9-5 18 0l126 69q9 5 0 10L256 203q-9 5-18 0Z"/>
+  </defs>
+  <g opacity=".24" stroke-dasharray="4 5">
+    <path d="M22 171 289 25l227 125M19 254l229 125 275-150M106 130v163m328-189v162M247 206v171M293 30v165"/>
+    <ellipse cx="270" cy="243" rx="244" ry="114" transform="rotate(-12 270 243)"/>
+  </g>
+  <g stroke-width="1.3">
+    <use href="#atlas-page" y="154" class="atlas-paper"/>
+    {% for y in [144,139,134,129,124,119,114] %}
+    <use href="#atlas-page" y="{{ y }}" class="atlas-page"/>
+    {% end %}
+    <use href="#atlas-page" y="73" class="atlas-page"/>
+    <path d="m133 202 113 62 160-87M266 229l106-58m-80 32 64-35" opacity=".55"/>
+    <use href="#atlas-page" y="17" class="atlas-edge"/>
+    <use href="#atlas-page" y="10" fill="url(#atlas-cover)"/>
+  </g>
+  <g transform="matrix(.93 .51 -.93 .51 292 40)" stroke="var(--bg)" stroke-linecap="round">
+    <path d="M15 0v191" opacity=".5"/>
+    <path d="M33 31h54M33 43h78M33 51h66" stroke-width="4"/>
+    <path d="M33 156h34m-34 8h50" stroke-width="3" opacity=".7"/>
+    <g transform="translate(102 134)" stroke-width="3">
+      <path d="m0-27 29 16L0 5l-29-16ZM-29 0 0 16 29 0m-58 11L0 27l29-16"/>
+    </g>
+  </g>
+  <g fill="var(--bg)" stroke-width="2">
+    <circle cx="68" cy="206" r="5"/><circle cx="458" cy="142" r="5"/>
+    <circle cx="247" cy="379" r="4"/><circle cx="434" cy="266" r="3"/>
+    <path d="M90 67h18m-9-9v18m333 239h18m-9-9v18M46 278h12m-6-6v12m409-214h12m-6-6v12"/>
+  </g>
+</svg>
+{% end %}
+
 {% block app_content %}
 {% let home = site_home %}
 {% let visual = home.visual %}
@@ -84,6 +125,7 @@ input = true
 {% if landing | default(false) %}
 {% block host_landing %}{% end %}
 {% else %}
+{% let directory = not (visual.title or home.metrics or ideas or sources or pipeline or deployments or explore or quick_start or cta or home.exports) and site_nav.documentation.links %}
 <div class="chirp-theme-home" aria-label="{{ home.aria_label }}">
   {% call marketing_container(max_width="80rem") %}
     {% call marketing_stack(gap="xl", extra_class="chirp-theme-home__flow") %}
@@ -92,7 +134,7 @@ input = true
         <header class="chirp-theme-home__hero-copy" data-fura-part="home-intro">
           <p class="chirp-theme-home__hero-eyebrow">
             <span class="chirp-theme-home__mark" aria-hidden="true">{{ site_mark }}</span>
-            {{ site_name }}
+            {% if directory and not site_tagline %}{{ t("Documentation") }}{% else %}{{ site_name }}{% end %}
             {% if site_tagline %}<span class="chirp-theme-home__hero-tagline">{{ site_tagline }}</span>{% end %}
           </p>
           {% if home_body_has_title ?? false %}
@@ -116,6 +158,7 @@ input = true
             {% end %}
           </ul>
           {% end %}
+          {% if directory %}{{ directory_art() }}{% end %}
         </header>
 
         {% if visual.title %}
@@ -160,7 +203,7 @@ input = true
       </article>
       {% end %}
 
-      {% if not (visual.title or home.metrics or ideas or sources or pipeline or deployments or explore or quick_start or cta or home.exports) and site_nav.documentation.links %}
+      {% if directory %}
       <nav class="docs-home-directory" aria-label="Documentation sections">
         {% for link in site_nav.documentation.links %}
         {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}

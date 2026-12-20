@@ -100,6 +100,8 @@ input = true
             aria-controls="fura-shell-mobile-nav">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
+    {# Quick search already links to the full search page. Keep custom menus. #}
+    {% let show_develop = (extras_develop | default(true)) and develop_nav and (develop_nav.links or develop_nav.overview_href != "/search" or develop_nav.menu_label != "Search") %}
     <div class="chirp-theme-shell__desktop-nav">
       {% call shell_nav_dropdown("Browse" if docs_nav.menu_label == site_name and site_name == "Documentation" else docs_nav.menu_label, current_path=active_url, match="prefix", href=docs_nav.dropdown_href) %}
         <div class="chirp-theme-shell__mega">
@@ -113,7 +115,14 @@ input = true
       {% end %}
 
 
-      {% if extras_develop | default(true) and develop_nav %}
+      {% if not show_develop and docs_nav.links %}
+      <div class="docs-direct-links" hidden>
+        {% for link in docs_nav.links %}
+        <a href="{{ link.href }}"{{ route_link_attrs(link.href) | html_attrs }}{% if active_url and (active_url == link.href or active_url.startswith(link.href.rstrip("/") ~ "/")) %} aria-current="location"{% end %}>{{ link.label }}</a>
+        {% end %}
+      </div>
+      {% end %}
+      {% if show_develop %}
       {% call shell_nav_dropdown(develop_nav.menu_label, current_path=active_url, match="prefix", href=develop_nav.dropdown_href) %}
         <div class="chirp-theme-shell__mega">
           {{ shell_mega_overview(develop_nav.overview_href, develop_nav.overview_kicker, develop_nav.overview_title, develop_nav.overview_blurb) }}
@@ -179,7 +188,7 @@ input = true
     </section>
 
 
-    {% if extras_develop | default(true) and develop_nav %}
+    {% if show_develop %}
     <section class="chirp-theme-shell__mobile-section" aria-label="{{ develop_nav.menu_label }}">
       <p class="chirp-theme-shell__mobile-section-label">{{ develop_nav.menu_label }}</p>
       <div class="chirp-theme-shell__mobile-links">

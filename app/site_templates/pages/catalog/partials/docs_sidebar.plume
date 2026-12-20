@@ -149,7 +149,7 @@ input = true
     <div class="docs-sibling-sections">
       {% for section in sections %}
       {% if not loop.first and section.href != '/search' and not section.active and section.href not in branches %}
-      <a href="{{ section.href }}"{{ route_link_attrs(section.href) | html_attrs }}>{{ section.title }}</a>
+      <a href="{{ section.href }}"{{ route_link_attrs(section.href) | html_attrs }}>{{ docs_icon(section?.icon ?? (section_icon_name(section.title, section.href) | trim), 16) }}{{ section.title }}</a>
       {% end %}
       {% endfor %}
     </div>

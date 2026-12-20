@@ -8,6 +8,7 @@ href = "str?"
 
 [types.Section]
 anchor = "str"
+title_anchor = "str"
 index = "int"
 body_html = "str"
 node = "Node"
@@ -69,7 +70,7 @@ input = true
       <header class="chirp-theme-track-section__header">
         <span class="chirp-theme-track-section__number" aria-hidden="true">{{ section.index }}</span>
         <div class="chirp-theme-track-section__heading">
-          <h2 class="chirp-theme-track-section__title">{{ section.node.title }}</h2>
+          <h2 class="chirp-theme-track-section__title"{% if section.title_anchor %} id="{{ section.title_anchor }}"{% end %}>{{ section.node.title }}</h2>
           {% if section.node.description %}
           <p class="chirp-theme-track-section__lede">{{ section.node.description }}</p>
           {% end %}
