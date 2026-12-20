@@ -82,6 +82,13 @@ scope: `make ci-fast` depends on `format-check`, so formatting drift fails befor
 lint, typing, or unit tests run. Formatter upgrades must remain isolated from
 semantic changes and regenerate line-number-derived references before review.
 
+## Public documentation audits
+
+The [agent score workflows](AGENT_SCORE.md) measure the deployed sites. The
+daily stack check uses a fixed sample per library, stores each report separately
+and enforces both overall and individual check baselines. It runs independently
+of the publication jobs.
+
 ## Search metadata in the Pages artifact
 
 After the export checks, the Pages workflow fetches the public Furatena and shared sitemaps from furatena.dev. For paths present in both exports, `scripts/pages_canonical.py` points the canonical and Open Graph URLs to the live host and keeps the full public inventory at `sitemap.xml` for clients that read the mirror. The sitemap advertised in `robots.txt` (`sitemap-canonical.xml`) lists only Pages-exclusive URLs. When every route has a live equivalent, the build omits that second sitemap and its robots entry. Navigation stays on Pages. Failed downloads stop publication and leave the previous deployment in place.
