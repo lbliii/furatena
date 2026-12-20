@@ -6,6 +6,23 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.8.3] — 2026-12-20
+
+### Changed
+
+- Follow one Markdown edit from a starter guide to the published page, search results, downloadable Markdown and a direct section link. ([#894](https://github.com/lbliii/furatena/issues/894))
+- Release checks now compare each library guide built with Furatena 0.8.2 against its last successful deployment on the previous publisher. ([#900](https://github.com/lbliii/furatena/issues/900))
+
+### Fixed
+
+- Live library checks now verify “Linked from” on an entry page with incoming links in the deployed catalog, including sites whose docs index has none. ([#901](https://github.com/lbliii/furatena/issues/901))
+- The documentation index uses the same short task names as the section menu so the labels fit on narrow phones. ([#902](https://github.com/lbliii/furatena/issues/902))
+- The full browser suite now has 20 minutes to finish before a documentation deployment times out. ([#903](https://github.com/lbliii/furatena/issues/903))
+- Static search now favors guides that answer a reader’s question, and readers can no longer open stale results while a new search loads. ([#904](https://github.com/lbliii/furatena/issues/904))
+- Agents can read the complete homepage in Markdown, reach guide content sooner and discover every public page on the static mirror. ([#905](https://github.com/lbliii/furatena/issues/905))
+- Search favors titles beginning with the word you typed. On phones, long API names wrap at separators and matching section labels appear only once. ([#906](https://github.com/lbliii/furatena/issues/906))
+
+
 ## [0.8.2] — 2026-12-20
 
 ### Fixed
