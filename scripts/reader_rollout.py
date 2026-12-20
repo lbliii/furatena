@@ -6,8 +6,10 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import subprocess
+import tempfile
 import time
 import tomllib
 from pathlib import Path
@@ -128,6 +130,59 @@ def guard(name: str, version: str, rollout: LibraryRollout) -> None:
                 raise ValueError(f"{repo} has disabled {key}")
 
 
+def resolve_publisher_lock(version: str, previous: str) -> str:
+    """Resolve wheel dependencies with deployed versions as preferences.
+
+    Only pass plain pins to uv. Never interpret library-provided options, URLs,
+    requirements includes or build scripts on the credentialed runner.
+    """
+    header = []
+    pins = []
+    for line in previous.splitlines():
+        if not pins and line.startswith("#"):
+            header.append(line)
+        elif re.fullmatch(
+            r"[a-zA-Z0-9][a-zA-Z0-9._-]*==[a-zA-Z0-9][a-zA-Z0-9.!+_-]*"
+            r"(?: ; [a-zA-Z0-9_ '<>=!().*-]+)?",
+            line,
+        ):
+            pins.append(line)
+        else:
+            raise ValueError(f"Unexpected requirement in {LOCK}")
+    with tempfile.TemporaryDirectory(prefix="publisher-lock-") as tmp:
+        output = Path(tmp) / "publisher.txt"
+        output.write_text("\n".join(pins) + "\n", encoding="utf-8")
+        subprocess.run(
+            [
+                "uv",
+                "pip",
+                "compile",
+                "--no-config",
+                "--only-binary",
+                ":all:",
+                "--python-version",
+                "3.14",
+                "--universal",
+                "--no-annotate",
+                "--no-header",
+                "--quiet",
+                "--output-file",
+                output.name,
+                "-",
+            ],
+            cwd=tmp,
+            env={"PATH": os.environ["PATH"], "HOME": tmp},
+            input=f"furatena[woff2]=={version}\n",
+            text=True,
+            check=True,
+            timeout=120,
+        )
+        resolved = output.read_text(encoding="utf-8").splitlines()
+    if resolved.count(f"furatena=={version}") != 1:
+        raise ValueError(f"Missing requested Furatena version in {LOCK}")
+    return "\n".join([*header, *resolved, ""])
+
+
 def bump(pin: Pin, source: bytes, lock: bytes, version: str) -> dict[str, str]:
     if not re.fullmatch(VERSION, version) or tuple(map(int, version.split("."))) < tuple(
         map(int, pin.version.split("."))
@@ -143,9 +198,7 @@ def bump(pin: Pin, source: bytes, lock: bytes, version: str) -> dict[str, str]:
         return {}
     return {
         SOURCE: source.decode().replace(requirement, f"furatena[woff2]=={version}"),
-        LOCK: re.sub(
-            rf"^{re.escape(old)}(?=\r?$)", f"furatena=={version}", lock.decode(), flags=re.M
-        ),
+        LOCK: resolve_publisher_lock(version, lock.decode()),
     }
 
 
@@ -235,7 +288,12 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
             head=branch,
             base="main",
             draft=mode == "draft",
-            body=f"Update only the Docs publisher pins from {pin.version} to [{version}](https://pypi.org/project/furatena/{version}/). Furatena checks the deployed Pages build after merge.",
+            body=(
+                f"Update the Docs publisher from {pin.version} to "
+                f"[{version}](https://pypi.org/project/furatena/{version}/). "
+                "Review any dependency changes in the resolved publisher lock. "
+                "Furatena checks the deployed Pages build after merge."
+            ),
         )
     summary(f"**{name}** [{title}]({pr['html_url']})", step_summary)
     if mode == "draft":

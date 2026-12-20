@@ -22,9 +22,8 @@ Each question has an expected destination. Our browser tests fail if the first r
 
 ### How do I pass data to a slot?
 
-Before, the guide ranked 12th. The first result was [TokenType.DATA](https://lbliii.github.io/kida/api/kida/tokens/#kidatokenstokentypedata).
-
-After, the guide ranked 1st. The first result was [Scoped Slots](https://lbliii.github.io/kida/docs/advanced/scoped-slots/#scoped-slots).
+- **Before** Guide ranked 12th. The first result was [TokenType.DATA](https://lbliii.github.io/kida/api/kida/tokens/#kidatokenstokentypedata).
+- **After** Guide ranked 1st. The first result was [Scoped Slots](https://lbliii.github.io/kida/docs/advanced/scoped-slots/#scoped-slots).
 
 The guide was there all along. Repeated names in the API reference pushed it down the list.
 
@@ -32,9 +31,8 @@ The guide was there all along. Repeated names in the API reference pushed it dow
 
 ### How do I update search results without reloading the page?
 
-Before, the guide ranked 8th. The first result was [LayoutChain.domain_layers](https://lbliii.github.io/chirp/api/chirp/pages/types/#chirppagestypeslayoutchaindomain_layers).
-
-After, the guide ranked 1st. The first result was [Build live search](https://lbliii.github.io/chirp/docs/get-started/search/).
+- **Before** Guide ranked 8th. The first result was [LayoutChain.domain_layers](https://lbliii.github.io/chirp/api/chirp/pages/types/#chirppagestypeslayoutchaindomain_layers).
+- **After** Guide ranked 1st. The first result was [Build live search](https://lbliii.github.io/chirp/docs/get-started/search/).
 
 The guide shows how to update just the results while the cursor stays in the search field.
 
@@ -42,9 +40,8 @@ The guide shows how to update just the results while the cursor stays in the sea
 
 ### How do I build a table of contents from Markdown headings?
 
-Before, the guide ranked 10th. The first result was [Markdown.profile](https://lbliii.github.io/patitas/api/patitas/#patitasmarkdownprofile).
-
-After, the guide ranked 1st. The first result was [Quickstart](https://lbliii.github.io/patitas/docs/get-started/quickstart/).
+- **Before** Guide ranked 10th. The first result was [Markdown.profile](https://lbliii.github.io/patitas/api/patitas/#patitasmarkdownprofile).
+- **After** Guide ranked 1st. The first result was [Quickstart](https://lbliii.github.io/patitas/docs/get-started/quickstart/).
 
 The guide calls it a menu. Search now connects that wording with “table of contents.”
 
@@ -52,9 +49,8 @@ The guide calls it a menu. Search now connects that wording with “table of con
 
 ### How do I preview my first page locally?
 
-Before, the guide ranked 6th. The first result was [Look up a page rule](https://lbliii.github.io/plume/docs/pages/#look-up-a-page-rule).
-
-After, the guide ranked 1st. The first result was [Check and render the entry](https://lbliii.github.io/plume/docs/get-started/#check-and-render-the-entry).
+- **Before** Guide ranked 6th. The first result was [Look up a page rule](https://lbliii.github.io/plume/docs/pages/#look-up-a-page-rule).
+- **After** Guide ranked 1st. The first result was [Check and render the entry](https://lbliii.github.io/plume/docs/get-started/#check-and-render-the-entry).
 
 The guide uses the word “render.” A search for “preview” now finds the command.
 
@@ -62,9 +58,8 @@ The guide uses the word “render.” A search for “preview” now finds the c
 
 ### How do I start a QUIC handshake?
 
-Before, the guide ranked 5th. The first result was [Start Here](https://lbliii.github.io/zoomies/docs/#start-here).
-
-After, the guide ranked 1st. The first result was [Client connect](https://lbliii.github.io/zoomies/docs/concepts/connection-lifecycle/#client-connect).
+- **Before** Guide ranked 5th. The first result was [Start Here](https://lbliii.github.io/zoomies/docs/#start-here).
+- **After** Guide ranked 1st. The first result was [Client connect](https://lbliii.github.io/zoomies/docs/concepts/connection-lifecycle/#client-connect).
 
 The first link now opens at the call that starts the handshake.
 
@@ -72,9 +67,8 @@ The first link now opens at the call that starts the handshake.
 
 ### How do I expose my CLI commands as MCP tools?
 
-Before, the guide ranked 3rd. The first result was [CLI.asgi_app](https://lbliii.github.io/milo-cli/api/milo/commands/#milocommandscliasgi_app).
-
-After, the guide ranked 1st. The first result was [How discovery works](https://lbliii.github.io/milo-cli/docs/build-clis/mcp/#how-discovery-works).
+- **Before** Guide ranked 3rd. The first result was [CLI.asgi_app](https://lbliii.github.io/milo-cli/api/milo/commands/#milocommandscliasgi_app).
+- **After** Guide ranked 1st. The first result was [How discovery works](https://lbliii.github.io/milo-cli/docs/build-clis/mcp/#how-discovery-works).
 
 The first link explains how Milo makes commands available to an AI agent.
 
@@ -82,9 +76,8 @@ The first link explains how Milo makes commands available to an AI agent.
 
 ### How do I highlight specific lines of code?
 
-Before, the guide ranked 3rd. The first result was [HighlightTiming](https://lbliii.github.io/rosettes/api/rosettes/profiling/#rosettesprofilinghighlighttiming).
-
-After, the guide ranked 1st. The first result was [Highlight specific lines](https://lbliii.github.io/rosettes/docs/highlighting/line-highlighting/#highlight-specific-lines).
+- **Before** Guide ranked 3rd. The first result was [HighlightTiming](https://lbliii.github.io/rosettes/api/rosettes/profiling/#rosettesprofilinghighlighttiming).
+- **After** Guide ranked 1st. The first result was [Highlight specific lines](https://lbliii.github.io/rosettes/docs/highlighting/line-highlighting/#highlight-specific-lines).
 
 The example shows how to mark a line of code. The old result measured how long highlighting took.
 
@@ -92,13 +85,14 @@ The example shows how to mark a line of code. The old result measured how long h
 
 ### How many workers should I run?
 
-Before, the guide ranked 1st. The first result was [How many database connections can the workers open?](https://lbliii.github.io/pounce/docs/deployment/workers/#how-many-database-connections-can-the-workers-open).
-
-After, the guide ranked 1st. The first result was [How many Uvicorn or Pounce workers do I need?](https://lbliii.github.io/pounce/docs/deployment/workers/).
+- **Before** Guide ranked 1st. The first result was [How many database connections can the workers open?](https://lbliii.github.io/pounce/docs/deployment/workers/#how-many-database-connections-can-the-workers-open).
+- **After** Guide ranked 1st. The first result was [How many Uvicorn or Pounce workers do I need?](https://lbliii.github.io/pounce/docs/deployment/workers/).
 
 The right guide came first both times. The old link skipped the advice to start with one worker and jumped to database limits.
 
 [Try it on Pounce](https://lbliii.github.io/pounce/search/?q=How+many+workers+should+I+run%3F)
+
+### How we tested site search
 
 We recorded the first result and the rank of the intended guide on each site. We repeated the searches on phone and desktop screens after upgrading from Furatena 0.8.2 to 0.8.3. Live results can change as the docs evolve.
 
