@@ -54,6 +54,15 @@ def test_workflow_isolates_automation_and_browser(rollout):
     assert data["permissions"] == {"contents": "read"}
     jobs = data["jobs"]
     assert "refs/heads/main" in jobs["prepare"]["if"]
+    for job, module in (("library", "reader_rollout"), ("starter", "starter_candidate")):
+        steps = jobs[job]["steps"]
+        install = next(
+            i for i, s in enumerate(steps) if s.get("run") == "uv sync --locked --no-dev"
+        )
+        mint = next(i for i, s in enumerate(steps) if s.get("id") == "app")
+        run = next(i for i, s in enumerate(steps) if f"-m scripts.{module}" in s.get("run", ""))
+        assert install < mint < run
+        assert steps[run]["run"].startswith(".venv/bin/python -m ")
     library = jobs["library"]
     assert library["strategy"]["fail-fast"] is False
     assert "needs.prepare.outputs.libraries" in library["strategy"]["matrix"]["library"]

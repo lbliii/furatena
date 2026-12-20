@@ -27,8 +27,11 @@ reviewed files in `changelog.d/`.
   Successive local paragraph edits can reuse one verified staging directory in .docs-cache, and static builds skip unused semantic scoring vectors. ([#891](https://github.com/lbliii/furatena/issues/891))
 - Local documentation builds reuse unchanged catalog pages and verified asset requirements after paragraph edits. Publication rechecks the source and frozen content before replacing a working site. ([#893](https://github.com/lbliii/furatena/issues/893))
 - Local paragraph edits now reuse verified images and page assets and publish large catalogs without decoding the entire document. On supported Mac filesystems, builds clone the staging directory in one operation. ([#895](https://github.com/lbliii/furatena/issues/895))
+- The agent guide now shows how to repeat a retrieval check. Equivalent GitHub Pages articles identify furatena.dev as their preferred search URL. ([#896](https://github.com/lbliii/furatena/issues/896))
 
 ### Fixed
+
+- Library and starter upgrades now install the dependencies required by configuration migrations before preparing a rollout.
 
 - New sites include working guides, labeled mobile controls, portable sharing and search suggestions from the current catalog. Pages load a smaller shared stylesheet and fetch specialized styles as needed. Large navigation menus keep usable links and offer Retry if the full menu fails to load. Static builds flag local-only publishing URLs.
 
