@@ -30,10 +30,10 @@ def _digest(path: Path) -> str:
 def validate_bundle(root: Path) -> None:
     """Only the files prepared for publication can be exposed as static assets."""
     if root.is_symlink() or not root.is_dir():
-        raise ValueError("Use a directory for example-python, without symlinks.")
+        raise ValueError("Use a real directory for example-python, without symlinks.")
     files = {path.name for path in root.iterdir() if path.is_file() and not path.is_symlink()}
     if files != {*BUNDLE, MANIFEST} or len(list(root.iterdir())) != len(files):
-        raise ValueError("Publish only the generated example-python bundle.")
+        raise ValueError("Publish only the files in the generated example-python bundle.")
     manifest = json.loads((root / MANIFEST).read_text())
     if manifest.get("files") != {name: _digest(root / name) for name in BUNDLE}:
         raise ValueError("Rebuild the example-python bundle after changing its assets.")
@@ -75,7 +75,7 @@ def prepare(runtime: Path, wheels: list[Path], output: Path, *, setup: Path | No
     lock = json.loads((runtime / "pyodide-lock.json").read_text())
     version = lock["info"]["python"]
     if not version.startswith("3.14."):
-        raise ValueError("Supply a Pyodide distribution with CPython 3.14.")
+        raise ValueError("Supply a Pyodide distribution that includes CPython 3.14.")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         folder = Path(tmp) / "bundle"
         folder.mkdir()

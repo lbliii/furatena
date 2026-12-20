@@ -55,7 +55,7 @@ def auth_header(
 ) -> tuple[str, tuple[str, ...]]:
     """Return one operator-pinned header and all secret forms to check for echoes."""
     if not re.fullmatch(r"[!-~]+", credential):
-        raise ValueError("Empty or invalid credential.")
+        raise ValueError("Supply a nonempty credential using printable ASCII without spaces.")
     if header == "Authorization":
         if scheme in {"bearer", "oauth2"}:
             return "Authorization: Bearer " + credential, (credential,)
@@ -73,7 +73,7 @@ def auth_header(
         and not any(c in credential for c in '";,\\')
     ):
         return f"Cookie: {cookie}={credential}", (credential,)
-    raise ValueError("Invalid upstream authentication configuration.")
+    raise ValueError("Check the upstream authentication scheme, header and credential format.")
 
 
 def _public(address: str) -> bool:

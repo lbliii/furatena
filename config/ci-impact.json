@@ -524,6 +524,7 @@
         "src/furatena/catalog/context.py",
         "src/furatena/catalog/csp.py",
         "src/furatena/catalog/playground*.py",
+        "src/furatena/catalog/example_runtime.py",
         "src/furatena/catalog/diagrams.py",
         "src/furatena/catalog/docs_app.py",
         "src/furatena/catalog/develop_exports.py",

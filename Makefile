@@ -352,7 +352,7 @@ ci-contract:
 	$(PYTHON) scripts/generate_furatena_openapi.py --check
 	$(PYTHON) scripts/generate_furatena_references.py --check
 	$(PYTEST) tests/test_furatena_openapi.py tests/test_furatena_references.py
-	$(PYTEST) tests/test_playground*.py
+	$(PYTEST) tests/test_playground*.py tests/test_example_runtime.py
 	$(PYTEST) -m "not browser" tests/test_reader_parity.py
 	$(UV_RUN) fura check
 	$(UV_RUN) fura docs-reference \
