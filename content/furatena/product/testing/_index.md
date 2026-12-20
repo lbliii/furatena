@@ -2,7 +2,7 @@
 title: Test your docs with real questions.
 description: Choose a question and the passage that answers it. Run the same search after each edit to catch a guide that slips out of reach.
 layout: marketing_page
-type: page
+type: doc
 weight: 19
 draft: false
 lang: en

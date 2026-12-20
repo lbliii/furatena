@@ -2,7 +2,7 @@
 title: Catch a search regression before release.
 description: A guide can still build after an edit moves the answer. Check that the first search result opens the section your reader needs.
 layout: marketing_page
-type: page
+type: doc
 weight: 25
 draft: false
 lang: en
@@ -47,7 +47,7 @@ Restore “Add a checkpoint” to preserve existing links. If the move was inten
 
 ## Run the browser check
 
-Save this as `check_search.py` in `my-docs`. It uses the default Furatena search layout. If you customize the result links, adapt the selector to your theme.
+Save this as `check_search.py` in `my-docs`. It uses Furatena’s default static search page. If you customize the result links, adapt the selector to your theme.
 
 ```python
 from playwright.sync_api import sync_playwright
@@ -79,7 +79,7 @@ A passing run prints `Found http://127.0.0.1:8001/docs/guides/write-a-guide/#add
 
 ## Run it before each release
 
-Commit the script with your guide. In CI, build and serve the proposed site, wait for the server to respond and run the same check. If you use a [pull request preview](/platform/governed-pr-previews/), set `site` to its base URL without a trailing slash. Use a browser session with access to the preview.
+Commit the script with your guide. In CI, build and serve the proposed site, wait for the server to respond and run the same check. For a [live preview](/platform/governed-pr-previews/), check the results separately. The server renders different links and may send you to the top of the guide.
 
 This script tests one question you chose. Furatena’s own [retrieval evaluation](/docs/operations/check-and-lint/#retrieval-regression-gate) runs a separate set of questions against MCP search.
 
