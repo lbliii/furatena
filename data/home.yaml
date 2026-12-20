@@ -1,11 +1,11 @@
 aria_label: Furatena documentation publishing
 
 cta_primary:
+  label: Try a question
+  href: "#reader-questions"
+cta_secondary:
   label: Publish your first guide
   href: /docs/get-started/one-edit/
-cta_secondary:
-  label: Browse the docs
-  href: /docs/
 
 visual:
   eyebrow: Write a guide
@@ -13,7 +13,7 @@ visual:
   description: >-
     Search for “checkpoint” to find the guide. A support tool can use the
     catalog to link straight to this heading.
-  cta_label: See a search report
+  cta_label: See what an agent found
   cta_href: "#report"
 
 ideas:

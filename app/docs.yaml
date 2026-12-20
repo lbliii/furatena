@@ -90,9 +90,9 @@ catalog:
 
 site:
   name: Furatena
-  tagline: Publish searchable guides from Markdown
+  tagline: Documentation you can test
   description: >
-    Publish a docs site, clean Markdown and an index for AI agents from the same source files.
+    Publish searchable documentation from Markdown and test what readers and AI agents find.
   mark: "𐂛"
   home:
     data: ../data/home.yaml
