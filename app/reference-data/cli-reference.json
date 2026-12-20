@@ -1144,6 +1144,76 @@
       "url": "/docs/reference/generated-cli-config/#fura-content-status"
     },
     {
+      "command": "fura contracts",
+      "description": "Discover documentation contracts and verify reviewed examples",
+      "options": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "Local Markdown files or directories",
+          "label": "paths",
+          "nargs": "+",
+          "required": true,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": [],
+          "help": "Import a trusted installed package and documented submodules (repeatable)",
+          "label": "--probe",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Execute eligible Python examples in trusted files only. Not sandboxed.",
+          "label": "--run",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Path to the Python executable under test",
+          "label": "--python",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": 10.0,
+          "help": "Seconds per example or import batch",
+          "label": "--timeout",
+          "nargs": null,
+          "required": false,
+          "type": "float"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Also fail on pending checks or no contracts",
+          "label": "--strict",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": false,
+          "help": "Emit the standard command result JSON",
+          "label": "--json",
+          "nargs": 0,
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "url": "/docs/reference/generated-cli-config/#fura-contracts"
+    },
+    {
       "command": "fura docs-inventory",
       "description": "Inventory public surfaces and documentation coverage",
       "options": [
