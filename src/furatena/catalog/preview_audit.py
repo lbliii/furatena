@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -39,6 +40,50 @@ def _locations(path: Path, tag: str) -> set[str]:
     return {item.text or "" for item in tree.findall(f"{{*}}{tag}/{{*}}loc")}
 
 
+class PreviewCache:
+    """Memoize verified page/image associations in private build state."""
+
+    def __init__(self, path: Path, hashes: Mapping[str, str], *, reuse: bool) -> None:
+        from furatena.catalog.deployment_manifest import read_deployment_manifest
+
+        self.path = path
+        self.hashes = hashes
+        prior = read_deployment_manifest(path) if reuse else None
+        self.previous = prior.fingerprints if prior and prior.target == "preview-v1" else {}
+        self.current: dict[str, list[str]] = {}
+
+    def key(self, relative: str, url: str, kind: str) -> str:
+        payload = [relative, url, kind, self.hashes.get(relative)]
+        return hashlib.sha256(json.dumps(payload).encode()).hexdigest() if payload[-1] else ""
+
+    def verified_images(self, key: str) -> tuple[str, str] | None:
+        row = self.previous.get(key)
+        if not key or not isinstance(row, list) or len(row) != 4:
+            return None
+        if not all(isinstance(value, str) and value for value in row):
+            return None
+        if any(self.hashes.get(row[i]) != row[i + 1] for i in (0, 2)):
+            return None
+        self.current[key] = row
+        return row[0], row[2]
+
+    def save(self) -> None:
+        from furatena.catalog.deployment_manifest import (
+            DeploymentManifest,
+            write_deployment_manifest,
+        )
+
+        write_deployment_manifest(
+            self.path,
+            DeploymentManifest(
+                target="preview-v1",
+                mode="static",
+                page_count=len(self.current),
+                fingerprints=self.current,
+            ),
+        )
+
+
 def verify_previews(
     root: Path,
     site_url: str,
@@ -46,6 +91,7 @@ def verify_previews(
     *,
     scope: str = "",
     indexes: tuple[str, ...] = ("/sitemap.xml",),
+    cache: PreviewCache | None = None,
 ) -> None:
     """Check independently expected routes, even if their entire head is missing."""
     root = root.resolve()
@@ -81,6 +127,16 @@ def verify_previews(
         if not relative.endswith(".html"):
             relative = relative.rstrip("/") + "/index.html" if relative else "index.html"
         path = _local(root, relative)
+        key = cache.key(path.relative_to(root).as_posix(), url, kind) if cache else ""
+        # Sitemap membership and image uniqueness are global invariants. Recheck
+        # them even when both social cards and the HTML match a verified page.
+        if cache and (images := cache.verified_images(key)):
+            for name in images:
+                image = _local(root, name)
+                if image in seen:
+                    raise ValueError(f"Use distinct social images for each page at {url}.")
+                seen.add(image)
+            continue
         parser = _HTMLReferenceParser(source=path, referrer=url)
         with path.open(encoding="utf-8") as stream:
             for line in stream:
@@ -91,6 +147,7 @@ def verify_previews(
         parser.close()
         if findings := parser.social_findings(expected_url=url, page_type=kind):
             raise ValueError(findings[0].format())
+        verified: list[str] = []
         for field in ("og:image", "twitter:image"):
             src = parser.metadata[field]
             if not src.startswith(base + "/og/") or not re.fullmatch(
@@ -104,6 +161,13 @@ def verify_previews(
             ref = ArtifactReference(path, url, src, field)
             if failure := check_social_image(ref, image, generated=True):
                 raise ValueError(failure.format())
+            if cache and key:
+                name = image.relative_to(root).as_posix()
+                verified.extend((name, cache.hashes.get(name, "")))
+        if cache and key and all(verified):
+            cache.current[key] = verified
+    if cache:
+        cache.save()
 
 
 def main(argv: list[str] | None = None) -> int:

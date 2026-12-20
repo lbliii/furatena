@@ -101,6 +101,7 @@ class StaticExportOptions:
     allow_lifecycle_errors: bool = False
     expected_build: dict[str, str] | None = None
     release_feed: bool = False
+    local_receipt: str = ""
 
 
 class StaticExportLifecycleError(PackagingLifecycleError):
@@ -1028,14 +1029,7 @@ def _export_worker_count() -> int:
     return max(1, min(8, os.cpu_count() or 4))
 
 
-async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
-    output_dir = options.output_dir.resolve()
-    site_url, base_path = _export_location(options.site_url, options.base_path)
-    options = replace(options, site_url=site_url, base_path=base_path)
-    frozen_dir = options.frozen_dir
-    if frozen_dir is None and docs_app.serve.frozen_dir is not None:
-        frozen_dir = docs_app.serve.frozen_dir
-    frozen_dir = _effective_frozen_dir(docs_app, frozen_dir)
+def _validate_lifecycle(docs_app: DocsApp, options: StaticExportOptions) -> None:
     try:
         validate_packaging_lifecycle(
             docs_app.catalog,
@@ -1044,6 +1038,17 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
     except PackagingLifecycleError as exc:
         raise StaticExportLifecycleError(exc.errors, exc.warnings) from exc
+
+
+async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
+    output_dir = options.output_dir.resolve()
+    site_url, base_path = _export_location(options.site_url, options.base_path)
+    options = replace(options, site_url=site_url, base_path=base_path)
+    frozen_dir = options.frozen_dir
+    if frozen_dir is None and docs_app.serve.frozen_dir is not None:
+        frozen_dir = docs_app.serve.frozen_dir
+    frozen_dir = _effective_frozen_dir(docs_app, frozen_dir)
+    _validate_lifecycle(docs_app, options)
 
     if options.incremental and output_dir.is_dir():
         pass
@@ -1652,13 +1657,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
         # Hash final bytes after prefix rewriting and the static channels write.
         # Only include files produced by this export, never arbitrary directory entries.
-        file_hashes = {
-            rel.as_posix(): _file_fingerprint(output_dir / rel)
-            for rel in written_paths
-            if rel in asset_paths
-            or rel in reader_files
-            or rel.suffix in {".json", ".txt", ".xml", ".inv", ".html", ".md"}
-        }
+        file_hashes = {rel.as_posix(): _file_fingerprint(output_dir / rel) for rel in written_paths}
         fingerprints: dict[str, Any] = {"renderer": renderer_fp, "routes": route_fps}
         if reader_files:
             fingerprints["reader_index"] = _reader_index_fingerprint(file_hashes, reader_files)
@@ -1725,7 +1724,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             raise StaticExportVisibilityError(visibility_report)
 
         if getattr(getattr(docs_app.config, "extras", None), "og_images", True):
-            from furatena.catalog.preview_audit import verify_previews
+            from furatena.catalog.preview_audit import PreviewCache, verify_previews
 
             try:
                 verify_previews(
@@ -1735,6 +1734,11 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         route: "website" if node.url == "/" or node.layout == "home" else "article"
                         for route, node in pages.items()
                     },
+                    cache=PreviewCache(
+                        docs_app.roots.state / "preview-validation.json",
+                        file_hashes,
+                        reuse=options.incremental,
+                    ),
                     scope=docs_app.catalog.scoped_url("/").rstrip("/"),
                     indexes=tuple(
                         route for route in sidecar_routes if route.endswith("/sitemap.xml")
@@ -1759,6 +1763,108 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
     )
 
 
+def _export_receipt(options: StaticExportOptions, manifest_path: Path) -> bytes:
+    """Bind a successful local export to its exact frozen input, location and options."""
+    identity = [
+        "static-output-v1",
+        options.local_receipt,
+        str(options.output_dir.resolve()),
+        _export_location(options.site_url, options.base_path),
+        options.include_index_txt,
+        options.include_portal,
+        options.include_search,
+        options.release_feed,
+        options.extra_routes,
+        options.allow_lifecycle_errors,
+        _file_fingerprint(manifest_path),
+    ]
+    return hashlib.sha256(json.dumps(identity).encode()).digest()
+
+
+def _matches_public_tree(root: Path, manifest: DeploymentManifest) -> bool:
+    """Walk real files only. Never use a manifest entry to construct a read path."""
+    remaining = {item.path: item for item in manifest.artifacts}
+    if not remaining:
+        return False
+    pending = [root]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                if entry.is_symlink():
+                    return False
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(Path(entry.path))
+                    continue
+                if not entry.is_file(follow_symlinks=False):
+                    return False
+                path = Path(entry.path)
+                relative = path.relative_to(root).as_posix()
+                if relative == "export.manifest.json":
+                    continue
+                item = remaining.pop(relative, None)
+                if not item or item.bytes != entry.stat().st_size or not item.fingerprint:
+                    return False
+                if _file_fingerprint(path) != item.fingerprint:
+                    return False
+    return not remaining
+
+
+def _reuse_public_tree(
+    docs_app: DocsApp, options: StaticExportOptions, target: Path, receipt: Path
+) -> StaticExportResult | None:
+    """Reuse validated previews only when every published byte still matches."""
+    from furatena.catalog.visibility_audit import (
+        StaticExportVisibilityError,
+        scan_visibility_leaks,
+        visibility_canaries,
+    )
+
+    path = target / "export.manifest.json"
+    if not receipt.is_file() or path.is_symlink() or not path.is_file():
+        return None
+    if receipt.read_bytes() != _export_receipt(options, path):
+        return None
+    manifest = read_deployment_manifest(path, target_hint="static")
+    if manifest is None or not _matches_public_tree(target, manifest):
+        return None
+    _validate_lifecycle(docs_app, options)
+    canaries = visibility_canaries(docs_app.catalog)
+    skipped = len(manifest.artifacts)
+    scanned = skipped + 1
+    if canaries:
+        report = scan_visibility_leaks(target, canaries)
+        if not report.ok:
+            raise StaticExportVisibilityError(report)
+        scanned = report.scanned_artifacts
+
+    # Only a full build can attest build provenance. The first reuse updates
+    # the manifest atomically. Consecutive unchanged builds write nothing.
+    sync = {
+        "rendered_page_count": 0,
+        "reused_page_count": manifest.page_count,
+        "incremental": True,
+        "skipped_count": skipped,
+    }
+    if manifest.sync != sync:
+        updated = replace(
+            manifest,
+            sync=sync,
+            fingerprints={k: v for k, v in manifest.fingerprints.items() if k != "build"},
+            extensions={**manifest.extensions, "skipped_count": skipped, "incremental": True},
+        )
+        write_deployment_manifest(path, updated)
+        receipt.write_bytes(_export_receipt(options, path))
+    return StaticExportResult(
+        output_dir=target,
+        page_count=0,
+        sidecar_count=0,
+        asset_mounts=len(docs_app.theme.static_mounts),
+        skipped_count=skipped,
+        visibility_canary_count=len(canaries),
+        visibility_scanned_artifacts=scanned,
+    )
+
+
 def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
     """Render the docs app to a static directory tree."""
     # CLI exports already hold the environment lock while freezing. Acquire it
@@ -1778,11 +1884,18 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
         if options.frozen_dir is not None:
             require_public_tree(options.frozen_dir)
         transaction = AtomicDirectoryTransaction(target, operation="export")
+        receipt = docs_app.roots.state / "local-export.sha256"
+        if options.local_receipt and options.incremental:
+            transaction.reconcile(target, operation="export")
+            if reused := _reuse_public_tree(docs_app, options, target, receipt):
+                return reused
         staging = transaction.prepare(seed_existing=options.incremental)
         try:
             staged_result = asyncio.run(
                 _export_async(docs_app, replace(options, output_dir=staging))
             )
+            if options.local_receipt:
+                receipt.write_bytes(_export_receipt(options, staging / "export.manifest.json"))
             transaction.commit()
             return replace(staged_result, output_dir=target)
         finally:

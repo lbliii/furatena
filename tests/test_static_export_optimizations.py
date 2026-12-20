@@ -199,6 +199,8 @@ def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
 
     site = tmp_path / "site"
     main(["init", str(site), "--name", "Reuse"])
+    config = site / "docs.yaml"
+    config.write_text(config.read_text().replace("og_images: false", "og_images: true"))
     capsys.readouterr()
     args = [
         "--app-root",
@@ -223,23 +225,51 @@ def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
     page = public / "docs/get-started/index.html"
     original = page.read_bytes()
     assert first["page_count"] > 0
-    assert build("--incremental")["page_count"] == 0
+    from unittest.mock import patch
+
+    from furatena.catalog import preview_audit
+
+    # A clean build must verify output bytes without cloning the publication
+    # tree, re-rendering HTML, or decoding social images a second time.
+    with (
+        patch("furatena.catalog.static_export._export_async", side_effect=AssertionError),
+        patch("furatena.catalog.atomic_directory.shutil.copytree", side_effect=AssertionError),
+    ):
+        assert build("--incremental")["page_count"] == 0
+        before = (public / "export.manifest.json").stat().st_ino
+        assert build("--incremental")["sidecar_count"] == 0
+        assert (public / "export.manifest.json").stat().st_ino == before
     assert assets.read_bytes() == identity
     assert page.read_bytes() == original
     manifest = json.loads((public / "export.manifest.json").read_bytes())
     assert manifest["page_count"] == first["page_count"]
     assert manifest["sync"]["reused_page_count"] == first["page_count"]
     assert manifest["sync"]["rendered_page_count"] == 0
+    image = next((public / "og").glob("*.jpg"))
+    original_image = image.read_bytes()
+    image.write_bytes(b"?" + original_image[1:])
+    obsolete = public / "obsolete.txt"
+    obsolete.write_text("stale")
+    build("--incremental")
+    assert image.read_bytes() == original_image
+    assert not obsolete.exists()
+
     page.write_bytes(b"?" + original[1:])
     md = public / "docs/get-started.md"
     old_md = md.read_bytes()
     md.write_bytes(b"?" + old_md[1:])
-    assert build("--incremental")["page_count"] == 1
+    with patch.object(preview_audit, "check_social_image", side_effect=AssertionError):
+        # Restoring the original bytes also restores their verified previews.
+        assert build("--incremental")["page_count"] == 1
     assert page.read_bytes()[0] == original[0]
     assert md.read_bytes() == old_md
     with (site / "content/docs/get-started.md").open("a") as handle:
         handle.write("\n\nNewly published paragraph.\n")
-    edited = build("--incremental")
+    with patch.object(
+        preview_audit, "check_social_image", wraps=preview_audit.check_social_image
+    ) as checked:
+        edited = build("--incremental")
+        assert 0 < checked.call_count < 2 * first["page_count"]
     assert 0 < edited["page_count"] < first["page_count"]
     assert "Newly published paragraph." in page.read_text()
     assert "Newly published paragraph." in md.read_text()
