@@ -1,13 +1,13 @@
 {
   "algorithms": {
     "hybrid": {
-      "estimated_index_memory_bytes": 4251381,
+      "estimated_index_memory_bytes": 4273693,
       "latency_ms_per_query": {
-        "median": 27.181095,
+        "median": 30.473929,
         "samples": [
-          27.181095,
-          27.036488,
-          27.985054
+          31.60547,
+          30.473929,
+          29.793655
         ],
         "unit": "ms"
       },
@@ -45,16 +45,16 @@
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2320611
+      "serialized_index_bytes": 2331879
     },
     "keyword": {
       "estimated_index_memory_bytes": 0,
       "latency_ms_per_query": {
-        "median": 12.321363,
+        "median": 14.254649,
         "samples": [
-          12.321363,
-          12.330161,
-          12.308411
+          13.468881,
+          14.254649,
+          14.939214
         ],
         "unit": "ms"
       },
@@ -95,13 +95,13 @@
       "serialized_index_bytes": 0
     },
     "reranked_hybrid": {
-      "estimated_index_memory_bytes": 4251381,
+      "estimated_index_memory_bytes": 4273693,
       "latency_ms_per_query": {
-        "median": 33.464935,
+        "median": 37.546184,
         "samples": [
-          33.575268,
-          33.407542,
-          33.464935
+          37.546184,
+          37.922685,
+          36.706899
         ],
         "unit": "ms"
       },
@@ -139,16 +139,16 @@
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2320611
+      "serialized_index_bytes": 2331879
     },
     "tfidf": {
-      "estimated_index_memory_bytes": 4251381,
+      "estimated_index_memory_bytes": 4273693,
       "latency_ms_per_query": {
-        "median": 7.505964,
+        "median": 9.173351,
         "samples": [
-          13.637714,
-          7.505964,
-          7.501179
+          14.505625,
+          9.132202,
+          9.173351
         ],
         "unit": "ms"
       },
@@ -177,21 +177,21 @@
           },
           {
             "case_id": "navigate-release-history",
-            "relevant_rank": 12
+            "relevant_rank": 11
           }
         ],
-        "mrr": 0.763889,
+        "mrr": 0.765152,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
         "recall_at_3": 0.833333,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2320611
+      "serialized_index_bytes": 2331879
     }
   },
   "dataset": {
     "id": "furatena-known-answers",
-    "version": "1.1.30"
+    "version": "1.1.31"
   },
   "default_algorithm": "reranked_hybrid",
   "environment": {

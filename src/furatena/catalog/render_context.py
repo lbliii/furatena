@@ -21,6 +21,7 @@ from furatena.catalog.config import default_site_navigation
 from furatena.catalog.context import catalog_children
 from furatena.catalog.delivery import resolve_delivery_for_node
 from furatena.catalog.develop_exports import DEVELOP_EXPORTS
+from furatena.catalog.export import markdown_page_alias
 from furatena.catalog.home_landing import (
     Landing,
     resolve_home,
@@ -79,8 +80,7 @@ def _example_query(query: str, operation: dict[str, Any]) -> dict[str, str] | No
 
 def markdown_page_url(base: str, page_url: str) -> str:
     """Return the canonical extension alias for a content page."""
-    path = page_url.rstrip("/")
-    alias = f"{path}.md" if path else "/index.md"
+    alias = markdown_page_alias(page_url)
     return f"{base.rstrip('/')}/{alias.lstrip('/')}"
 
 

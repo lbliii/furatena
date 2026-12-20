@@ -46,6 +46,8 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -53,3 +55,14 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  agent-score:
+    needs: deploy
+    if: github.event.repository.private == false && vars.FURA_AGENT_SCORE != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: lbliii/furatena/.github/actions/afdocs@e7c6982c82b410619c19015c4a4bfb0c39c4c58a
+        with:
+          url: ${{ vars.FURA_BASE_URL || needs.deploy.outputs.page_url }}
