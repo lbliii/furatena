@@ -75,6 +75,9 @@ shipped in `src/furatena/catalog/schemas/`.
 
 ## Retrieval regression gate
 
+When a check fails, [read a release query and a no-result case side by side](/agents/#why-an-agent-cites-the-wrong-page)
+before changing the threshold. A missing result can be the expected outcome.
+
 `fura evals` compares the versioned known-answer dataset with its packaged
 Recall@3, MRR, no-result, stale-answer, and private-leak thresholds. An
 unapproved regression emits `fura.evals.retrieval_regression` and exits with a
