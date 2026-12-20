@@ -70,9 +70,9 @@ fura = "furatena.cli.entry:main"
 vanilla = "furatena.catalog.theme_pack:VANILLA"
 
 [project.urls]
-Homepage = "https://github.com/lbliii/furatena"
+Homepage = "https://furatena.dev/"
 Repository = "https://github.com/lbliii/furatena"
-Documentation = "https://github.com/lbliii/furatena/tree/main/docs"
+Documentation = "https://furatena.dev/docs/get-started/"
 
 [tool.uv]
 python-preference = "only-managed"

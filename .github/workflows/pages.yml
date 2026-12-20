@@ -108,6 +108,14 @@ jobs:
         run: uv run playwright install --with-deps chromium
       - name: Export lane
         run: make ci-export
+      - name: Prefer live articles in search results
+        run: |
+          for mount in furatena shared; do
+            curl --fail --silent --show-error --max-time 25 --retry 2 \
+              "https://furatena.dev/sitemaps/$mount.xml" -o "$RUNNER_TEMP/$mount.xml"
+          done
+          uv run python scripts/pages_canonical.py app/public "$RUNNER_TEMP/furatena.xml" "$RUNNER_TEMP/shared.xml"
+          printf '%s\n' 'google-site-verification: google5f2426d7aeb66519.html' > app/public/google5f2426d7aeb66519.html
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v3
