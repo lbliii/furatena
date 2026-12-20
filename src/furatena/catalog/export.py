@@ -6,7 +6,7 @@ import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from furatena.catalog.access import (
     AccessPermission,
@@ -16,6 +16,7 @@ from furatena.catalog.access import (
 )
 from furatena.catalog.content_ir import content_ir_record
 from furatena.catalog.graph_schema import graph_node_records
+from furatena.catalog.models import DocNode
 from furatena.catalog.node_text import excerpt_text, llm_text, plain_text
 from furatena.catalog.record_types import (
     CatalogGraphRecord,
@@ -30,6 +31,9 @@ from furatena.catalog.record_types import (
 from furatena.catalog.search import search_nodes
 from furatena.catalog.snapshot import CatalogReadable
 from furatena.catalog.text import intro_titles, search_excerpt, section_texts, sections_record
+
+if TYPE_CHECKING:
+    from furatena.catalog.content_profiles import ContentProfile
 
 
 def compact_json(payload: object) -> str:
@@ -724,9 +728,7 @@ def search_json(
     lang: str | None = None,
 ) -> SearchIndexRecord:
     """Machine-readable search index for tools and agents."""
-    from patitas.nodes import Document
-
-    from furatena.catalog.content_profiles import search_rules, starters
+    from furatena.catalog.content_profiles import starters
 
     profiles = getattr(catalog, "profiles", None)
     if profiles is None:
@@ -764,102 +766,7 @@ def search_json(
         document = None
         if isinstance(documents, dict):
             document = documents.get(node.node_id) or documents.get(node.slug)
-        # HTML and RST adapters store ContentIR in the native document slot.
-        if not isinstance(document, Document):
-            document = None
-        body_text = (
-            node.body_text.strip()
-            or plain_text(node, document, source=node.body_md)
-            or node.description
-        )
-        blocks: list[SearchSectionRecord] = []
-        intro = intro_titles(document, node.body_md)
-        compact: dict[str, str] = {}
-        if (
-            document is not None
-            and node.content_ir
-            and node.content_ir.directives
-            and any(len(section.text) > 500 for section in node.sections)
-        ):
-            compact = {
-                anchor: body
-                for anchor, _, body in section_texts(
-                    document, source=node.body_md, content_ir=node.content_ir, max_chars=500
-                )
-            }
-        if node.sections:
-            for section in node.sections:
-                blocks.append(
-                    {
-                        "id": section.id,
-                        "heading": section.heading,
-                        "anchor": section.id if section.heading else "",
-                        "depth": section.depth,
-                        "body": (
-                            compact.get(section.id, section.text[:500])
-                            if section.heading
-                            else search_excerpt(section.text, intro, 500)
-                        ),
-                    }
-                )
-        elif document is not None:
-            for anchor, heading, section_body in section_texts(
-                document, source=node.body_md, max_chars=500
-            ):
-                blocks.append(
-                    {
-                        "id": anchor,
-                        "heading": heading,
-                        "anchor": anchor,
-                        "depth": 2,
-                        "body": section_body,
-                    }
-                )
-        if not blocks:
-            blocks = [
-                {
-                    "id": entry.anchor,
-                    "heading": entry.text,
-                    "anchor": entry.anchor,
-                    "depth": entry.depth,
-                    "body": excerpt_text(
-                        node,
-                        document,
-                        source=node.body_md,
-                        max_chars=500,
-                    ),
-                }
-                for entry in node.toc
-            ]
-        entry: SearchEntryRecord = {
-            "node_id": node.node_id,
-            "url": _absolute_url(base_url, node.url),
-            "title": node.title,
-            "description": node.description,
-            "section": node.section,
-            "snippet": search_excerpt(body_text, intro, 240),
-            "mount": node.mount,
-            "edition": node.edition,
-            "edition_status": _edition_status(catalog, node),
-            "tags": sorted(node.tags),
-            "lang": getattr(node, "lang", "en"),
-            "provenance": provenance_record(catalog, node),
-        }
-        if getattr(node, "translation_key", None):
-            entry["translation_key"] = node.translation_key
-        api_agent_operation = _api_agent_operation(catalog, node, base_url=base_url)
-        if api_agent_operation is not None:
-            entry["api_operation"] = api_agent_operation
-        if blocks:
-            rules = search_rules(node, profiles)
-            for block in blocks:
-                rule = rules.get(block["anchor"])
-                if rule:
-                    entry["profile"] = node.meta["profile"]
-                    block["role"] = rule.role
-                    block["role_terms"] = list(rule.terms)
-            entry["sections"] = blocks
-        entries.append(entry)
+        entries.append(_search_entry(catalog, node, document, base_url, profiles))
 
     return {
         "version": 1,
@@ -873,6 +780,115 @@ def search_json(
         },
         "entries": entries,
     }
+
+
+def _search_entry(
+    catalog: CatalogReadable,
+    node: DocNode,
+    document: Any,
+    base_url: str,
+    profiles: dict[str, ContentProfile],
+) -> SearchEntryRecord:
+    from patitas.nodes import Document
+
+    from furatena.catalog.content_profiles import search_rules
+
+    # HTML and RST adapters store ContentIR in the native document slot.
+    if not isinstance(document, Document):
+        document = None
+    body_text = (
+        node.body_text.strip()
+        or plain_text(node, document, source=node.body_md)
+        or node.description
+    )
+    blocks: list[SearchSectionRecord] = []
+    intro = intro_titles(document, node.body_md)
+    compact: dict[str, str] = {}
+    if (
+        document is not None
+        and node.content_ir
+        and node.content_ir.directives
+        and any(len(section.text) > 500 for section in node.sections)
+    ):
+        compact = {
+            anchor: body
+            for anchor, _, body in section_texts(
+                document, source=node.body_md, content_ir=node.content_ir, max_chars=500
+            )
+        }
+    if node.sections:
+        for section in node.sections:
+            blocks.append(
+                {
+                    "id": section.id,
+                    "heading": section.heading,
+                    "anchor": section.id if section.heading else "",
+                    "depth": section.depth,
+                    "body": (
+                        compact.get(section.id, section.text[:500])
+                        if section.heading
+                        else search_excerpt(section.text, intro, 500)
+                    ),
+                }
+            )
+    elif document is not None:
+        for anchor, heading, section_body in section_texts(
+            document, source=node.body_md, max_chars=500
+        ):
+            blocks.append(
+                {
+                    "id": anchor,
+                    "heading": heading,
+                    "anchor": anchor,
+                    "depth": 2,
+                    "body": section_body,
+                }
+            )
+    if not blocks:
+        blocks = [
+            {
+                "id": entry.anchor,
+                "heading": entry.text,
+                "anchor": entry.anchor,
+                "depth": entry.depth,
+                "body": excerpt_text(
+                    node,
+                    document,
+                    source=node.body_md,
+                    max_chars=500,
+                ),
+            }
+            for entry in node.toc
+        ]
+    entry: SearchEntryRecord = {
+        "node_id": node.node_id,
+        "url": _absolute_url(base_url, node.url),
+        "title": node.title,
+        "description": node.description,
+        "section": node.section,
+        "snippet": search_excerpt(body_text, intro, 240),
+        "mount": node.mount,
+        "edition": node.edition,
+        "edition_status": _edition_status(catalog, node),
+        "tags": sorted(node.tags),
+        "lang": getattr(node, "lang", "en"),
+        "provenance": provenance_record(catalog, node),
+    }
+    if translation_key := getattr(node, "translation_key", None):
+        entry["translation_key"] = translation_key
+    api_agent_operation = _api_agent_operation(catalog, node, base_url=base_url)
+    if api_agent_operation is not None:
+        entry["api_operation"] = api_agent_operation
+    if blocks:
+        rules = search_rules(node, profiles)
+        for block in blocks:
+            rule = rules.get(block["anchor"])
+            if rule:
+                entry["profile"] = node.meta["profile"]
+                block["role"] = rule.role
+                block["role_terms"] = list(rule.terms)
+        entry["sections"] = blocks
+    return entry
 
 
 def search_json_for_query(

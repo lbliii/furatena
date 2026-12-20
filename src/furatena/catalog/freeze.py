@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from furatena.catalog.access import AccessPermission, accessible_nodes
+from furatena.catalog.access import AccessPermission, accessible_nodes, is_public_meta
 from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.assets import (
     bundle_css,
@@ -60,6 +60,7 @@ from furatena.catalog.freeze_incremental import (
     write_mount_fingerprint,
 )
 from furatena.catalog.identity import scoped_frozen_dir
+from furatena.catalog.models import DocNode
 from furatena.catalog.operation_lease import (
     OperationLease,
     operation_lease_seconds,
@@ -129,6 +130,7 @@ class FreezeCatalogResult:
     reused_editions: tuple[str, ...] = ()
     edition_seconds: float = 0.0
     local_receipt: str = ""
+    previous_local_receipt: str = ""
 
 
 def _write_version_artifacts(
@@ -217,6 +219,220 @@ def _write_bulk_json(path: Path, payload: Mapping[str, object]) -> None:
             else:
                 stream.write(encoder.encode(value).encode("utf-8"))
         stream.write(b"}\n")
+
+
+@dataclass(frozen=True, slots=True)
+class _BodyEdit:
+    """One replacement in a previously validated, byte-verified local generation."""
+
+    after: DocNode
+    validation_graph: CatalogGraphRecord
+    corpus: str | None
+
+    def write_page(self, root: Path) -> None:
+        mount = root / "mounts" / self.after.mount
+        slug = self.after.slug or "index"
+        graph_path = mount / "catalog.json"
+        graph = json.loads(graph_path.read_bytes())
+        previous = next(row for row in graph["pages"] if row["node_id"] == self.after.node_id)
+        self.validation_graph["pages"][0]["backlinks"] = previous["backlinks"]
+        old_path = previous.get("ast_path")
+        new_path = sidecar_path(slug, self.after.ast_json or "")
+        if old_path != new_path and old_path in {f"{slug}.json", f"{slug}.json.gz"}:
+            (mount / "ast" / old_path).unlink(missing_ok=True)
+        _write_frozen_page(
+            pages_dir=mount / "pages",
+            mount_dir=mount,
+            slug_path=slug,
+            html=self.after.body_html,
+            ast_json=self.after.ast_json,
+        )
+        _record_sidecar_paths(self.validation_graph, root)
+        # Only substitute a complete, uniquely identified record from the
+        # verified shard. A federated graph can have different backlinks.
+        old = compact_json(previous).rstrip().encode()
+        current = self.validation_graph["pages"][0]
+        new = compact_json(current).rstrip().encode()
+        prefix = (
+            compact_json(
+                {"node_id": self.after.node_id, "url": self.after.url, "slug": self.after.slug}
+            )
+            .rstrip()[:-1]
+            .encode()
+            + b","
+        )
+        del graph
+        for path in (graph_path, root / "catalog.json"):
+            payload = path.read_bytes()
+            if (
+                old.startswith(prefix)
+                and payload.count(prefix) == 1
+                and (offset := payload.find(old)) >= 0
+            ):
+                view = memoryview(payload)
+                with path.open("wb") as stream:
+                    stream.write(view[:offset])
+                    stream.write(new)
+                    stream.write(view[offset + len(old) :])
+                del view, payload
+                continue
+            full = json.loads(payload)
+            for index, record in enumerate(full["pages"]):
+                if record["node_id"] == self.after.node_id:
+                    full["pages"][index] = {**current, "backlinks": record["backlinks"]}
+                    break
+            else:
+                raise ExportError("The edited document is absent from the frozen catalog.")
+            _write_bulk_json(path, full)
+
+    def write_projections(self, root: Path, registry: CatalogRegistry, *, base_url: str) -> None:
+        from furatena.catalog.chunks import chunk_node
+        from furatena.catalog.embeddings import EmbeddingIndex
+        from furatena.catalog.export import _search_entry
+        from furatena.catalog.node_text import node_document
+
+        search_path = root / "search.json"
+        index = json.loads(search_path.read_bytes())
+        for i, entry in enumerate(index["entries"]):
+            if entry["node_id"] == self.after.node_id:
+                index["entries"][i] = _search_entry(
+                    registry, self.after, node_document(self.after), base_url, registry.profiles
+                )
+                _write_bulk_json(search_path, index)
+                break
+        if self.corpus is not None:
+            (root / "llms-full.txt").write_text(self.corpus, encoding="utf-8")
+
+        path = root / "semantic.json"
+        payload = json.loads(path.read_bytes())
+        chunks = payload["chunks"]
+        positions = [i for i, row in enumerate(chunks) if row["node_id"] == self.after.node_id]
+        if positions:
+            from dataclasses import asdict
+
+            chunks[positions[0] : positions[-1] + 1] = [
+                asdict(chunk) for chunk in chunk_node(self.after)
+            ]
+            _write_bulk_json(path, EmbeddingIndex.from_json(payload).to_json())
+        else:
+            # An empty document had no position in the old chunk list.
+            semantic = build_embedding_index(
+                accessible_nodes(registry, registry.nodes, permission=AccessPermission.EXPORT),
+                documents=registry.ast_documents(),
+            )
+            _write_bulk_json(path, semantic.to_json())
+
+
+def _prepare_body_edit(
+    registry: CatalogRegistry, root: Path, relative: str, old_digest: str
+) -> _BodyEdit | None:
+    """Prove this edit cannot change any other page before reusing its projection."""
+    import hashlib
+
+    from furatena.catalog.export import _page_record
+    from furatena.catalog.node_text import llm_text
+    from furatena.catalog.sources import source_provider_for_config
+
+    (mount,) = registry.mounts
+    shard = registry._shards.get(mount.id)
+    if (
+        shard is None
+        or mount.url_prefix
+        or mount.source.content_format_for(mount.content_root / relative) != "patitas-markdown"
+    ):
+        return None
+    old = next((n for n in shard.nodes if n.source_path == relative), None)
+    if (
+        old is None
+        or not is_public_meta(old.meta)
+        or not old.body_md
+        or not old.ast_json
+        or old.content_format != "patitas-markdown"
+    ):
+        return None
+    if any(
+        d.name in {"include", "literalinclude", "related", "child-cards"}
+        for n in shard.nodes
+        if n.content_ir
+        for d in n.content_ir.directives
+    ):
+        return None
+    path = mount.content_root / relative
+    shard.identity_meta = registry.catalog_identity.copy()
+    shard.source_config = mount.source
+    shard._source_provider = source_provider_for_config(mount.source)
+    shard._scanner = shard._source_provider.scanner
+    page = shard._scan_single_path(path.resolve())
+    if (
+        page is None
+        or not page.body
+        or page.slug != old.slug
+        or page.url != old.url
+        or "[[" in page.body
+    ):
+        return None
+
+    # Reconstruct the previous input using the *current* exact header and
+    # surrounding whitespace. This rules out even unpublished metadata edits.
+    raw = path.read_bytes()
+    body = page.body.encode()
+    if not raw.rstrip().endswith(body):
+        return None
+    start = len(raw.rstrip()) - len(body)
+    prior = raw[:start] + old.body_md.encode() + raw[start + len(body) :]
+    if hashlib.sha256(prior).hexdigest() != old_digest:
+        return None
+    if (
+        old.content_ir is None
+        or old.content_ir.directives
+        or ":::" in page.body
+        or "\x00" in page.body
+    ):
+        return None
+    updated = shard._render_body_edit(page)
+    if (
+        updated.content_ir != old.content_ir
+        or updated.toc != old.toc
+        or not updated.ast_json
+        or updated.title != old.title
+        or updated.description != old.description
+        or updated.section != old.section
+        or updated.tags != old.tags
+        or updated.translation_key != old.translation_key
+        or updated.node_id != old.node_id
+        or updated.lang != old.lang
+        or updated.section_root != old.section_root
+        or updated.layout != old.layout
+        or not is_public_meta(updated.meta)
+    ):
+        return None
+    corpus = None
+    if old in registry.doc_nodes():
+        original = (root / "llms-full.txt").read_text(encoding="utf-8")
+        previous = llm_text(old, source=old.body_md)
+        replacement = llm_text(updated, source=updated.body_md)
+        needle = f"\n{previous}\n\n---\n"
+        if not previous or not replacement or original.count(needle) != 1:
+            return None
+        corpus = original.replace(needle, f"\n{replacement}\n\n---\n", 1)
+
+    shard._replace_body_edit(old, updated)
+    registry._finalize_federated({mount.id: shard})
+    record = _page_record(
+        registry, updated, schema_version=3, public_urls={n.url for n in shard.nodes}
+    )
+    graph: CatalogGraphRecord = {
+        "schema_version": 3,
+        "version": 3,
+        "channel": registry.active_channel,
+        "edition": registry.active_channel,
+        "page_count": 1,
+        "pages": [record],
+        "edges": [],
+        "graph_nodes": [],
+        "namespaces": [],
+    }
+    return _BodyEdit(updated, graph, corpus)
 
 
 def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, workers: int) -> int:
@@ -488,6 +704,10 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
         require_public_tree(target, descendants=True)
         transaction = AtomicDirectoryTransaction(target, operation="freeze")
         identity = None
+        files = None
+        edit = None
+        stored = b""
+        inventory = state_root / "local-sources.json"
         receipt = state_root / "local-catalog.sha256"
         if (
             options.cache_local_catalog
@@ -498,15 +718,19 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
             and target == options.app_root.resolve() / "frozen"
         ):
             from furatena.catalog.static_provenance import (
+                _changed_source,
+                _local_snapshot,
+                _snapshot_identity,
                 local_catalog_identity,
                 local_catalog_receipt,
             )
 
             started = time.perf_counter()
             transaction.reconcile(target, operation="freeze")
-            identity = local_catalog_identity(options.app_root.resolve())
+            files = _local_snapshot(options.app_root.resolve())
+            identity = _snapshot_identity(files) if files else None
             if identity and not options.full_rebuild:
-                stored = receipt.read_bytes() if receipt.is_file() else None
+                stored = receipt.read_bytes() if receipt.is_file() else b""
                 if (
                     stored
                     and (target / "catalog.json").is_file()
@@ -521,13 +745,22 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
                         index_seconds=time.perf_counter() - started,
                         export_seconds=0.0,
                     )
+                if stored and files:
+                    edit = _changed_source(inventory, files, stored, target)
                 # The cache also covers inputs beyond the mount (including
                 # routing and locales) and damage to individual frozen files.
                 options = replace(options, full_rebuild=True)
         staging = transaction.prepare()
         try:
             try:
-                staged_result = _freeze_catalog_locked(replace(options, output_dir=staging))
+                staged = replace(options, output_dir=staging)
+                staged_result = (
+                    _freeze_catalog_locked(
+                        staged, edit=edit, previous_receipt=stored.decode("ascii")
+                    )
+                    if edit
+                    else _freeze_catalog_locked(staged)
+                )
             except ExportError:
                 if not target.exists():
                     transaction.commit()
@@ -538,6 +771,7 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
                     raise ExportError("Catalog inputs changed during freeze. Retry the site build.")
                 receipt.parent.mkdir(parents=True, exist_ok=True)
                 digest = local_catalog_receipt(identity, staging)
+                inventory.write_text(compact_json(files), encoding="utf-8")
                 receipt.write_text(digest, encoding="ascii")
                 staged_result = replace(staged_result, local_receipt=digest)
             transaction.commit()
@@ -546,7 +780,12 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
             transaction.cleanup()
 
 
-def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult:
+def _freeze_catalog_locked(
+    options: FreezeCatalogOptions,
+    *,
+    edit: tuple[str, str] | None = None,
+    previous_receipt: str = "",
+) -> FreezeCatalogResult:
     base_out_dir = options.output_dir.resolve()
     base_out_dir.mkdir(parents=True, exist_ok=True)
     worker_count = resolve_workers(options.workers)
@@ -578,8 +817,13 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         else None
     )
     index_start = time.perf_counter()
+    from furatena.catalog.runtime import ServeMode
+
     registry = CatalogRegistry(
         docs_config.mounts,
+        serve_mode=ServeMode.PREVIEW if edit else ServeMode.AUTHOR,
+        frozen_dir=out_dir if edit else None,
+        lazy_html=edit is not None,
         repo_root=options.repo_root,
         app_root=options.app_root,
         rewrites_path=docs_config.rewrites_path,
@@ -592,6 +836,11 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         workers=worker_count,
         state_root=(options.state_root / "source-sync-state" if options.state_root else None),
     )
+    change = None
+    if edit:
+        change = _prepare_body_edit(registry, out_dir, *edit)
+        if change is None:
+            return _freeze_catalog_locked(options)
     if errors := registry.compact_group_errors():
         from furatena.catalog.exceptions import ContentParseError
 
@@ -655,7 +904,11 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 continue
             try:
                 snap = registry.snapshot()
-                total += _freeze_shard(snap, mount.id, out_dir, workers=worker_count)
+                if change is None:
+                    total += _freeze_shard(snap, mount.id, out_dir, workers=worker_count)
+                else:
+                    total += len(snap.shards[mount.id].nodes)
+                    change.write_page(out_dir)
                 mount_dir = out_dir / "mounts" / mount.id
                 shard = registry._shards[mount.id]
                 fingerprint = mount_content_fingerprint(
@@ -761,11 +1014,11 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             for mount in visible_discovery_mounts
         )
     ):
-        merged_graph = catalog_graph(registry)
+        merged_graph = change.validation_graph if change else catalog_graph(registry)
         _record_sidecar_paths(merged_graph, out_dir)
         from furatena.catalog.dcp_validate import validate_catalog_payload
 
-        dcp_errors = validate_catalog_payload(merged_graph)
+        dcp_errors = validate_catalog_payload(dict(merged_graph))
         if dcp_errors:
             preview = "\n".join(f"  - {line}" for line in dcp_errors[:8])
             extra = f"\n  ... and {len(dcp_errors) - 8} more" if len(dcp_errors) > 8 else ""
@@ -774,9 +1027,12 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 path=out_dir / "catalog.json",
                 operation="freeze_catalog",
             )
-        _write_bulk_json(out_dir / "catalog.json", merged_graph)
-        del merged_graph
-        _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
+        if change:
+            change.write_projections(out_dir, registry, base_url=base)
+        else:
+            _write_bulk_json(out_dir / "catalog.json", merged_graph)
+            del merged_graph
+            _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
         (out_dir / "tools.json").write_text(
             compact_json(
                 tools_manifest(
@@ -793,7 +1049,8 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             compact_json(api_operations_json(registry, base_url=base)),
             encoding="utf-8",
         )
-        _write_bulk_json(out_dir / "structure.json", build_structure_index(registry))
+        if not change:
+            _write_bulk_json(out_dir / "structure.json", build_structure_index(registry))
         (out_dir / "sitemap.xml").write_text(
             sitemap_hub,
             encoding="utf-8",
@@ -833,10 +1090,11 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             {Path(name) for name in expected_llms},
             suffixes=(".txt",),
         )
-        (out_dir / "llms-full.txt").write_text(
-            llms_full_txt(registry, site_name=docs_config.site.name),
-            encoding="utf-8",
-        )
+        if not change:
+            (out_dir / "llms-full.txt").write_text(
+                llms_full_txt(registry, site_name=docs_config.site.name),
+                encoding="utf-8",
+            )
         (out_dir / "meta.json").write_text(
             json.dumps(meta_json(registry), indent=2) + "\n",
             encoding="utf-8",
@@ -855,15 +1113,16 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             + "\n",
             encoding="utf-8",
         )
-        semantic = build_embedding_index(
-            accessible_nodes(
-                registry,
-                registry.nodes,
-                permission=AccessPermission.EXPORT,
-            ),
-            documents=registry.ast_documents(),
-        )
-        _write_bulk_json(out_dir / "semantic.json", semantic.to_json())
+        if not change:
+            semantic = build_embedding_index(
+                accessible_nodes(
+                    registry,
+                    registry.nodes,
+                    permission=AccessPermission.EXPORT,
+                ),
+                documents=registry.ast_documents(),
+            )
+            _write_bulk_json(out_dir / "semantic.json", semantic.to_json())
         artifact_paths = [*required_agent_sidecars[:-1], *mount_discovery_paths]
         artifact_paths.extend(version_artifact_paths)
         artifact_paths.extend(
@@ -942,4 +1201,5 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         frozen_editions=frozen_editions,
         reused_editions=reused_editions,
         edition_seconds=edition_seconds,
+        previous_local_receipt=previous_receipt if change else "",
     )

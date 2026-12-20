@@ -21,10 +21,12 @@ class AtomicDirectoryTransaction:
         self.backup = self.target.parent / f".{self.target.name}.{operation}.backup.{token}"
         self._committed = False
 
-    def prepare(self, *, seed_existing: bool = True) -> Path:
+    def prepare(self, *, seed_existing: bool = True, verified_seed: Path | None = None) -> Path:
         self.reconcile(self.target, operation=self.operation)
         self.target.parent.mkdir(parents=True, exist_ok=True)
-        if seed_existing and self.target.is_dir():
+        if seed_existing and verified_seed is not None:
+            os.replace(verified_seed, self.staging)
+        elif seed_existing and self.target.is_dir():
             self._seed()
         else:
             self.staging.mkdir(parents=True)
@@ -57,7 +59,7 @@ class AtomicDirectoryTransaction:
                     shutil.rmtree(self.staging)
         shutil.copytree(self.target, self.staging, copy_function=shutil.copy2)
 
-    def commit(self) -> None:
+    def commit(self, *, recycle: Path | None = None) -> None:
         if not self.staging.is_dir():
             raise RuntimeError(f"{self.operation} staging directory is missing: {self.staging}")
         if self.target.exists():
@@ -68,8 +70,17 @@ class AtomicDirectoryTransaction:
             if self.backup.exists() and not self.target.exists():
                 os.replace(self.backup, self.target)
             raise
-        shutil.rmtree(self.backup, ignore_errors=True)
         self._committed = True
+        if recycle is not None and self.backup.is_dir():
+            try:
+                os.replace(self.backup, recycle)
+                return
+            except OSError:
+                # The published tree is already committed. Losing a cache
+                # generation must not report this as a failed deployment.
+                shutil.rmtree(self.backup, ignore_errors=True)
+        else:
+            shutil.rmtree(self.backup, ignore_errors=True)
 
     def cleanup(self) -> None:
         shutil.rmtree(self.staging, ignore_errors=True)

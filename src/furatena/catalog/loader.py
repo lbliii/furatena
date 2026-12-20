@@ -701,6 +701,23 @@ class DocCatalog:
             include_private=self.include_private,
         )
 
+    def _render_body_edit(self, source: PageSource) -> DocNode:
+        """Render one independent local source against a verified frozen shard."""
+        self._stubs = {n.slug: NodeStub.from_node(n) for n in self._nodes}
+        (page,) = self._scanner.page_dicts([source])
+        self._stubs[source.slug] = self._build_stub_for_page(page, source)
+        return self._sanitize_node(self._page_to_node(page, md_backlinks={}))
+
+    def _replace_body_edit(self, old: DocNode, updated: DocNode) -> None:
+        """Replace a verified body in place in a private, unpublished generation."""
+        self._nodes[self._nodes.index(old)] = updated
+        self._nodes_by_slug[updated.slug] = updated
+        self._nodes_by_url[updated.url] = updated
+        if updated.url != "/":
+            self._nodes_by_url[updated.url.rstrip("/")] = updated
+        self._doc_nodes_by_lang.clear()
+        self._nav_cache.clear()
+
     def _scan_changed_sources(self, changed_paths: set[Path]) -> list[dict[str, Any]] | None:
         """Incrementally rescan only changed_paths instead of walking the full content tree."""
         from furatena.catalog.sources.providers import FilesystemSourceProvider
@@ -1688,6 +1705,7 @@ class DocCatalog:
         catalog._slug_to_url = {}
         catalog._renderer = DocsRenderer(rewrite_table)
         catalog._ast_documents = {}
+        catalog._body_by_slug = {}
         catalog._author_updates = {}
         catalog._last_invalidations = {}
         catalog._last_invalidation_regions = {}

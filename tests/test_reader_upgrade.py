@@ -561,3 +561,28 @@ def test_discovery_replacements_must_match_real_titles(upgrade) -> None:
     ):
         with pytest.raises(AssertionError):
             upgrade._compare_discovery(old, invalid, {"API guide"})
+
+
+def test_legacy_nested_fence_only_allows_verified_page_prefixes(tmp_path, upgrade):
+    (tmp_path / "export.manifest.json").write_text('{"base_path":"/project"}')
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/index.html").write_text("Docs")
+    before = (
+        "[Before](/docs/)\n````md\n   ```sh\n[Example](/docs/)\n[a]: /docs/\n````\n"
+        "See [Docs](/docs/) and [Other](/missing/).\n"
+    )
+    after = before.replace("[Docs](/docs/)", "[Docs](/project/docs/)")
+    path = Path("guide/index.md")
+    upgrade._compare_download(path, before, after, version="0.6.11", released=tmp_path)
+    for changed in (
+        after.replace("See ", "Read "),
+        after.replace("/project/docs/", "/project/else/"),
+        after.replace("[Example](/docs/)", "[Example](/project/docs/)"),
+        after.replace("[Before](/docs/)", "[Before](/project/docs/)"),
+        after.replace("[a]: /docs/", "[a]: /project/docs/"),
+        after.replace("/missing/", "/project/missing/"),
+    ):
+        with pytest.raises(AssertionError, match="changed downloadable content"):
+            upgrade._compare_download(path, before, changed, version="0.6.11", released=tmp_path)
+    with pytest.raises(AssertionError, match="changed downloadable content"):
+        upgrade._compare_download(path, before, after, version="0.6.12", released=tmp_path)

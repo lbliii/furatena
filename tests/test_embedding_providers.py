@@ -176,3 +176,25 @@ def test_legacy_index_payload_loads_with_local_provider_provenance() -> None:
 
     assert loaded.to_json()["provider"]["id"] == "furatena-local-tfidf"
     assert loaded.fingerprint() == EmbeddingIndex.from_nodes([_node()]).fingerprint()
+
+
+def test_serializing_chunks_skips_scoring_and_concurrent_queries_share_vectors() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest.mock import patch
+
+    with patch.object(EmbeddingIndex, "_build", side_effect=AssertionError):
+        payload = build_embedding_index([_node()]).to_json()
+        index = EmbeddingIndex.from_json(payload)
+        assert index.to_json() == payload
+        chunk_id = index.chunks[0].chunk_id
+        assert index.get_chunk(chunk_id)
+
+    with patch.object(index, "_build", wraps=index._build) as build:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            queries = [pool.submit(index.search, "deterministic") for _ in range(8)]
+            results = [query.result() for query in queries]
+        assert results[0] and all(hits == results[0] for hits in results)
+        index.similar(chunk_id)
+        build.assert_called_once()
+    assert index.to_json() == payload
+    assert EmbeddingIndex.from_json(payload).similar(chunk_id) == index.similar(chunk_id)
