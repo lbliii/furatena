@@ -9,15 +9,6 @@ SITE = "https://furatena.dev/"
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 
 
-def _save(path: Path, node: ET.Element) -> None:
-    if len(node):
-        ET.ElementTree(node).write(
-            path, encoding="utf-8", xml_declaration=True, default_namespace=NS[1:-1]
-        )
-    else:
-        path.unlink()
-
-
 def prefer_live(root: Path, snapshots: list[Path]) -> None:
     """Only use remote locations for membership checks against local public paths."""
     live = {node.text for path in snapshots for node in ET.parse(path).iter(NS + "loc")}
@@ -31,13 +22,17 @@ def prefer_live(root: Path, snapshots: list[Path]) -> None:
     index = root / "sitemap.xml"
     catalog = ET.parse(index)
     shards = {PAGES + "sitemaps/" + p.name: p for p in (root / "sitemaps").glob("*.xml")}
-    for entry in list(catalog.getroot()):
+    # The public export is also the inventory for clients of this mirror.
+    # Advertise only Pages-exclusive URLs to crawlers via robots.txt.
+    exclusive = ET.Element(NS + "urlset")
+    for entry in catalog.getroot():
         shard = shards[entry.findtext(NS + "loc", "")]
         tree = ET.parse(shard)
-        for url in list(tree.getroot()):
+        for url in tree.getroot():
             old = url.findtext(NS + "loc", "")
             new = SITE + old.removeprefix(PAGES)
             if old not in local or new not in live:
+                exclusive.append(url)
                 continue
             path = local[old]
             html = path.read_text(encoding="utf-8")
@@ -50,20 +45,21 @@ def prefer_live(root: Path, snapshots: list[Path]) -> None:
                     raise ValueError(f"Unexpected metadata in {path}: {prefix}")
                 html = html.replace(original, f'{prefix}"{new}"')
             path.write_text(html, encoding="utf-8")
-            tree.getroot().remove(url)
-        _save(shard, tree.getroot())
-        if not shard.exists():
-            catalog.getroot().remove(entry)
-    _save(index, catalog.getroot())
-    if not index.exists():
-        robots = root / "robots.txt"
-        robots.write_text(
-            robots.read_text(encoding="utf-8")
-            .replace("Sitemap: " + PAGES + "sitemap.xml", "")
-            .rstrip()
-            + "\n",
-            encoding="utf-8",
+    advertised = ""
+    if len(exclusive):
+        canonical = root / "sitemap-canonical.xml"
+        ET.ElementTree(exclusive).write(
+            canonical, encoding="utf-8", xml_declaration=True, default_namespace=NS[1:-1]
         )
+        advertised = f"Sitemap: {PAGES}{canonical.name}"
+    robots = root / "robots.txt"
+    robots.write_text(
+        robots.read_text(encoding="utf-8")
+        .replace("Sitemap: " + PAGES + "sitemap.xml", advertised)
+        .rstrip()
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":
