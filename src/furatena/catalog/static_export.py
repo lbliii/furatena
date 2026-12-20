@@ -223,6 +223,12 @@ def _load_manifest_fingerprints(
     previous = {item.path: item.fingerprint for item in manifest.artifacts}
     reusable = {}
     for route, fingerprint in manifest.route_fingerprints.items():
+        # Image routes are not directories. _write_card derives its own safe
+        # path and verifies both variants independently before reusing either.
+        if route.startswith("/og/") and route.endswith((".jpg", ".png")):
+            if previous.get(route[1:]) == "sha256:" + fingerprint:
+                reusable[route] = fingerprint
+            continue
         rel = url_path_to_output_file(route)
         if rel.suffix in {".txt", ".json", ".xml", ".html", ".md"}:
             expected = previous.get(rel.as_posix())
@@ -239,8 +245,8 @@ def _load_manifest_fingerprints(
     return reusable, str(manifest.fingerprints.get("reader_index") or "")
 
 
-def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
-    parts = [renderer_fp, node.slug, node.title, node.description, node.body_md, node.layout]
+def _source_digest(node: DocNode, frozen_dir: Path | None) -> str:
+    parts = [node.slug, node.title, node.description, node.body_md, node.layout]
     parts.append(publication_date(node.meta.get("date")) or "")
     html_digest = None
     html_ref = getattr(node, "html_path", None)
@@ -251,8 +257,17 @@ def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None)
                 html_digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 break
     parts.append(html_digest or hashlib.sha256(node.body_html.encode("utf-8")).hexdigest())
-    digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
-    return digest[:16]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def _node_source_fingerprint(
+    node: DocNode, *, renderer_fp: str, frozen_dir: Path | None, digests: dict[str, str]
+) -> str:
+    # One frozen document can serve HTML, text, both Markdown routes and
+    # multiple fallback languages. Only their renderer inputs vary.
+    if node.node_id not in digests:
+        digests[node.node_id] = _source_digest(node, frozen_dir)
+    return hashlib.sha256(f"{renderer_fp}:{digests[node.node_id]}".encode()).hexdigest()[:16]
 
 
 def _export_source_node(docs_app: DocsApp, url_path: str) -> DocNode | None:
@@ -273,7 +288,12 @@ def _export_source_node(docs_app: DocsApp, url_path: str) -> DocNode | None:
 
 
 def _route_fingerprint(
-    docs_app: DocsApp, url_path: str, *, renderer_fp: str, frozen_dir: Path | None
+    docs_app: DocsApp,
+    url_path: str,
+    *,
+    renderer_fp: str,
+    frozen_dir: Path | None,
+    digests: dict[str, str],
 ) -> str:
     if url_path in {"/search", "/search/"}:
         return hashlib.sha256(
@@ -329,7 +349,9 @@ def _route_fingerprint(
         renderer_fp = hashlib.sha256(
             repr((renderer_fp, docs_app.config.site, landing)).encode()
         ).hexdigest()
-    return _node_source_fingerprint(node, renderer_fp=renderer_fp, frozen_dir=frozen_dir)
+    return _node_source_fingerprint(
+        node, renderer_fp=renderer_fp, frozen_dir=frozen_dir, digests=digests
+    )
 
 
 def _is_single_mount_catalog_alias(docs_app: DocsApp, mount_id: str) -> bool:
@@ -578,7 +600,9 @@ def _write_response(
     routes: frozenset[str] = frozenset(),
     search_script: str = "/docs-theme/local/js/fura-static-search.js",
     compact_search: bool = False,
-) -> Path:
+    incremental: bool,
+) -> tuple[Path, bool]:
+    """Prepare once, including when the incremental comparison misses."""
     rel = url_path_to_output_file(url_path)
     target = output_dir / rel
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -591,38 +615,11 @@ def _write_response(
         search_script=search_script,
         compact_search=compact_search,
     )
-    target.write_text(prepared, encoding="utf-8")
-    return target
-
-
-def _maybe_skip_existing(
-    output_dir: Path,
-    url_path: str,
-    *,
-    body: str,
-    content_type: str,
-    base_path: str,
-    routes: frozenset[str] = frozenset(),
-    search_script: str = "/docs-theme/local/js/fura-static-search.js",
-    compact_search: bool = False,
-    incremental: bool,
-) -> bool:
-    if not incremental:
-        return False
-    rel = url_path_to_output_file(url_path)
-    target = output_dir / rel
-    if not target.is_file():
-        return False
-    prepared = _prepare_body(
-        body,
-        content_type=content_type,
-        base_path=base_path,
-        rel=rel,
-        routes=routes,
-        search_script=search_script,
-        compact_search=compact_search,
-    )
-    return target.read_bytes() == prepared.encode("utf-8")
+    payload = prepared.encode("utf-8")
+    if incremental and target.is_file() and target.read_bytes() == payload:
+        return rel, True
+    target.write_bytes(payload)
+    return rel, False
 
 
 def _copy_theme_assets(
@@ -1154,6 +1151,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             search_script_url = docs_app.asset_release.url(
                 "/docs-theme/local/js/fura-static-search.js"
             )
+            digests: dict[str, str] = {}
             page_jobs: list[tuple[str, Path, DocNode | None]] = []
             unique_cards: dict[str, Any] = {}
             page_asset_records: dict[str, PageAssetRecord] = {}
@@ -1162,6 +1160,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     docs_app,
                     url_path,
                     renderer_fp=f"{renderer_fp}:{docs_app.asset_release.identity}",
+                    digests=digests,
                     frozen_dir=frozen_dir,
                 )
                 node = pages.get(url_path)
@@ -1232,7 +1231,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 if options.release_feed and "html" in content_type:
                     discovery = '<link rel="alternate" type="application/rss+xml" href="/rss.xml">'
                     page_body = page_body.replace("</head>", discovery + "\n</head>", 1)
-                if _maybe_skip_existing(
+                return _write_response(
                     output_dir,
                     url_path,
                     body=page_body,
@@ -1242,19 +1241,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     base_path=base_path,
                     routes=overlap,
                     incremental=options.incremental,
-                ):
-                    return (url_path_to_output_file(url_path), True)
-                target = _write_response(
-                    output_dir,
-                    url_path,
-                    body=page_body,
-                    search_script=search_script_url,
-                    compact_search=compact_search,
-                    content_type=content_type,
-                    base_path=base_path,
-                    routes=overlap,
                 )
-                return (target.relative_to(output_dir), False)
 
             def _render_page_job(job: tuple[str, Path, DocNode | None]) -> tuple[Path, bool]:
                 return asyncio.run(_render_page_job_async(job))
@@ -1357,7 +1344,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     "content-type",
                     _default_content_type(url_path),
                 )
-                if _maybe_skip_existing(
+                written, reused = _write_response(
                     output_dir,
                     url_path,
                     body=response.text,
@@ -1365,20 +1352,12 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     base_path=base_path,
                     routes=overlap,
                     incremental=options.incremental,
-                ):
-                    skipped_count += 1
-                    written_paths.add(url_path_to_output_file(url_path))
-                    continue
-                target = _write_response(
-                    output_dir,
-                    url_path,
-                    body=response.text,
-                    content_type=content_type,
-                    base_path=base_path,
-                    routes=overlap,
                 )
-                written_paths.add(target.relative_to(output_dir))
-                sidecar_count += 1
+                written_paths.add(written)
+                if reused:
+                    skipped_count += 1
+                else:
+                    sidecar_count += 1
 
             reader_files: set[Path] = set()
             if compact_search:
@@ -1398,7 +1377,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     node = _export_source_node(docs_app, doc_path)
                     fp = (
                         _node_source_fingerprint(
-                            node, renderer_fp=renderer_fp, frozen_dir=frozen_dir
+                            node, renderer_fp=renderer_fp, frozen_dir=frozen_dir, digests=digests
                         )
                         + "|index.txt"
                         if node is not None
@@ -1428,6 +1407,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         node,
                         renderer_fp=renderer_fp,
                         frozen_dir=frozen_dir,
+                        digests=digests,
                     )
                     + "|markdown"
                     if node is not None
@@ -1450,7 +1430,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 response = await client.get(url_path)
                 if response.status != 200:
                     return None
-                if _maybe_skip_existing(
+                return _write_response(
                     output_dir,
                     url_path,
                     body=response.text,
@@ -1458,17 +1438,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     base_path=base_path,
                     routes=overlap,
                     incremental=options.incremental,
-                ):
-                    return (url_path_to_output_file(url_path), True)
-                target = _write_response(
-                    output_dir,
-                    url_path,
-                    body=response.text,
-                    content_type="text/plain",
-                    base_path=base_path,
-                    routes=overlap,
                 )
-                return (target.relative_to(output_dir), False)
 
             async def _render_md_job_async(job: tuple[str, Path]) -> tuple[Path, bool]:
                 url_path, rel = job
@@ -1485,7 +1455,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     "content-type",
                     "text/markdown; charset=utf-8",
                 )
-                if _maybe_skip_existing(
+                return _write_response(
                     output_dir,
                     url_path,
                     body=response.text,
@@ -1493,17 +1463,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     base_path=base_path,
                     routes=overlap,
                     incremental=options.incremental,
-                ):
-                    return (rel, True)
-                target = _write_response(
-                    output_dir,
-                    url_path,
-                    body=response.text,
-                    content_type=content_type,
-                    base_path=base_path,
-                    routes=overlap,
                 )
-                return (target.relative_to(output_dir), False)
 
             def _render_text_job(job: tuple[str, Path]) -> tuple[Path, bool] | None:
                 return asyncio.run(_render_text_job_async(job))

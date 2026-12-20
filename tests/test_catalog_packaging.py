@@ -25,6 +25,17 @@ def test_prefix_root_paths_rewrites_html_and_json_once() -> None:
     assert packaging.prefix_root_paths(rewritten, "/furatena") == rewritten
 
 
+def test_large_sidecar_scoping_only_changes_url_fields() -> None:
+    source = (
+        '{"otherurl":"/unchanged","image_href" : "/image/","next_url":"/docs/",'
+        '"nested":{"self":"/","src":"/unchanged","href":"//external","url":"/guide/"}}'
+    )
+    assert packaging.prefix_root_paths(source, "/manual") == (
+        '{"otherurl":"/unchanged","image_href" : "/manual/image/","next_url":"/manual/docs/",'
+        '"nested":{"self":"/manual/","src":"/unchanged","href":"//external","url":"/manual/guide/"}}'
+    )
+
+
 def test_prefix_markdown_links_preserves_code() -> None:
     source = "[Docs](/docs/) and `[raw](/raw/)`\n```md\n[example](/example/)\n```\n"
 
