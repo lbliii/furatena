@@ -9,6 +9,7 @@ from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from copy import copy
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from threading import Event, Lock
 from typing import TYPE_CHECKING, Any, cast
@@ -41,7 +42,7 @@ from furatena.catalog.incremental import (
     metadata_invalidation_regions,
     needs_graph_rebuild,
 )
-from furatena.catalog.models import DocNode, SectionChunk, TocEntry
+from furatena.catalog.models import ContentIR, DocNode, SectionChunk, TocEntry
 from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
 from furatena.catalog.render import DocsRenderer
 from furatena.catalog.rewrites import RewriteTable
@@ -53,6 +54,7 @@ from furatena.catalog.sources import (
     get_content_adapter,
     source_provider_for_config,
 )
+from furatena.catalog.sources.adapters.markdown import PatitasMarkdownAdapter
 from furatena.catalog.versions import (
     DocChannel,
     active_channel_id,
@@ -237,16 +239,19 @@ def _build_md_backlinks(
     *,
     renderer: DocsRenderer | None = None,
     formats: dict[str, str] | None = None,
+    parse_page: Callable[[str, str], ContentIR | None] | None = None,
 ) -> dict[str, list[dict[str, str]]]:
     """Resolve authored backlinks for the catalog and Patitas snapshot exporter."""
     renderer = renderer or DocsRenderer()
-    formats = formats or {}
     incoming: dict[str, list[dict[str, str]]] = {}
     for url, slug, title, body in pages:
         if not body:
             continue
-        adapter = get_content_adapter(formats.get(slug, "patitas-markdown"), renderer=renderer)
-        _, ir = adapter.parse(body)
+        if parse_page is None:
+            fmt = (formats or {}).get(slug, "patitas-markdown")
+            _, ir = get_content_adapter(fmt, renderer=renderer).parse(body)
+        else:
+            ir = parse_page(slug, body)
         if ir is None:
             continue
         targets = collect_content_ir_urls(ir, renderer.rewrite_table, source_url=url)
@@ -256,6 +261,14 @@ def _build_md_backlinks(
     for refs in incoming.values():
         refs.sort(key=lambda ref: ref["title"].lower())
     return incoming
+
+
+@dataclass(slots=True)
+class _RenderBatch:
+    """Backlinks and immutable Markdown trees from the same source scan."""
+
+    backlinks: dict[str, list[dict[str, str]]]
+    documents: dict[str, Document]
 
 
 @dataclass(slots=True)
@@ -495,9 +508,11 @@ class DocCatalog:
         return tuple(dict.fromkeys(slugs))
 
     def _iter_source_files(self) -> list[Path]:
+        # Scanner keys are absolute, including when the project root is a symlink.
+        root = self.content_root.resolve()
         files: list[Path] = []
         for ext in self.source_config.tracked_extensions():
-            files.extend(self.content_root.rglob(f"*{ext}"))
+            files.extend(root.rglob(f"*{ext}"))
         return sorted(files)
 
     def pending_source_paths(self) -> set[Path]:
@@ -749,7 +764,7 @@ class DocCatalog:
         self._stubs = {n.slug: NodeStub.from_node(n) for n in self._nodes}
         (page,) = self._scanner.page_dicts([source])
         self._stubs[source.slug] = self._build_stub_for_page(page, source)
-        return self._sanitize_node(self._page_to_node(page, md_backlinks={}))
+        return self._sanitize_node(self._page_to_node(page, batch=_RenderBatch({}, {})))
 
     def _replace_body_edit(self, old: DocNode, updated: DocNode) -> None:
         """Replace a verified body in place in a private, unpublished generation."""
@@ -769,15 +784,13 @@ class DocCatalog:
             return None
         if not isinstance(self._source_provider, FilesystemSourceProvider):
             return None
-        if len(self._source_mtimes) > len(self._raw_pages):
-            # A section may have lost precedence or disappeared.
-            return None
+        has_shadowed_sources = len(self._source_mtimes) > len(self._raw_pages)
         if len(changed_paths) > max(1, len(self._raw_pages) // 2):
             return None
 
-        raw_by_path: dict[Path, dict[str, Any]] = {
-            page["path"].resolve(): page for page in self._raw_pages
-        }
+        # FilesystemScanner already canonicalized every page. Resolve only
+        # incoming notifications, never the entire tree for a one-file edit.
+        raw_by_path: dict[Path, dict[str, Any]] = {page["path"]: page for page in self._raw_pages}
         stubs = dict(self._stubs)
         slug_to_url = dict(self._slug_to_url)
         source_mtimes = dict(self._source_mtimes)
@@ -792,6 +805,17 @@ class DocCatalog:
                 slug_to_url.pop(old_slug, None)
 
             scanned = self._scan_single_path(resolved)
+            if has_shadowed_sources and (
+                old_page is None
+                or scanned is None
+                or scanned.slug != old_page["slug"]
+                or scanned.url != old_page["url"]
+                or (scanned.meta.get("section_root") is True)
+                != (old_page["meta"].get("section_root") is True)
+            ):
+                # Only a change in route ownership can expose a hidden leaf.
+                # Unrelated edits keep the other sources and their mtimes.
+                return None
             if scanned is None:
                 continue
             if scanned.slug in slug_to_url:
@@ -820,10 +844,10 @@ class DocCatalog:
         """Backward-compatible alias for markdown-era callers."""
         return self._scan_sources()
 
-    def _compute_md_backlinks(self) -> dict[str, list[dict[str, str]]]:
+    def _prepare_render_batch(self) -> _RenderBatch:
         # Only a related block needs references before the normal render pass.
         if not any("{related}" in page["body"] for page in self._raw_pages):
-            return {}
+            return _RenderBatch({}, {})
         pages = []
         formats = {}
         for page in self._raw_pages:
@@ -831,26 +855,54 @@ class DocCatalog:
             if stub.public:
                 pages.append((stub.url, page["slug"], stub.title, page["body"]))
                 formats[page["slug"]] = page["content_format"]
-        return _build_md_backlinks(
+
+        documents: dict[str, Document] = {}
+
+        def parse_page(slug: str, body: str) -> ContentIR | None:
+            adapter = get_content_adapter(formats[slug], renderer=self._renderer)
+            if type(adapter) is not PatitasMarkdownAdapter:
+                return adapter.parse(body)[1]
+            # Only links and directive options are read from a previous IR.
+            # Recompute targets against the current public stubs and rewrites.
+            node = self._nodes_by_slug.get(slug)
+            previous = self._ast_documents.get(slug)
+            if (
+                node is not None
+                and node.content_format == formats[slug]
+                and node.content_ir is not None
+                and previous is not None
+                and self._body_by_slug.get(slug) == body
+            ):
+                documents[slug] = previous
+                return node.content_ir
+            if previous is not None and node is not None and node.content_format == formats[slug]:
+                document, ir = self._renderer.parse_incremental(
+                    body, previous, previous_source=self._body_by_slug.get(slug, "")
+                )
+            else:
+                document, ir = self._renderer.parse(body)
+            documents[slug] = document
+            return ir
+
+        backlinks = _build_md_backlinks(
             pages,
             {_normalize_url(url) for url, _, _, _ in pages},
             renderer=self._renderer,
-            formats=formats,
+            parse_page=parse_page,
         )
+        return _RenderBatch(backlinks, documents)
 
     def _page_to_node(
         self,
         page: dict[str, Any],
         *,
-        renderer: DocsRenderer | None = None,
-        md_backlinks: dict[str, list[dict[str, str]]] | None = None,
+        batch: _RenderBatch,
     ) -> DocNode:
         meta = dict(page["meta"])
         slug = page["slug"]
         body = page["body"]
         content_format = str(page.get("content_format") or "patitas-markdown")
-        active_renderer = renderer or self._renderer
-        adapter = get_content_adapter(content_format, renderer=active_renderer)
+        adapter = get_content_adapter(content_format, renderer=self._renderer)
         page_source = PageSource(
             path=page["path"],
             content_format=content_format,
@@ -861,8 +913,7 @@ class DocCatalog:
             slug=slug,
         )
 
-        if md_backlinks is None:
-            md_backlinks = self._compute_md_backlinks()
+        md_backlinks = batch.backlinks
 
         def render_markdown(
             nested_body: str,
@@ -894,17 +945,29 @@ class DocCatalog:
             )
             return adapted.body_html
 
-        adapted = adapter.adapt(
+        document = batch.documents.get(slug)
+        adapt = adapter.adapt
+        if type(adapter) is PatitasMarkdownAdapter and document is None:
+            old_node = self._nodes_by_slug.get(slug)
+            previous = self._ast_documents.get(slug)
+            if previous is not None and old_node and old_node.content_format == content_format:
+                previous_body = self._body_by_slug.get(slug)
+                if previous_body == body:
+                    # Includes and metadata can change without a syntax edit.
+                    document = previous
+                elif previous_body is not None:
+                    adapt = partial(adapter.adapt, previous=previous, previous_body=previous_body)
+        adapted = adapt(
             page_source,
             stubs=self._stubs,
             render_markdown=render_markdown,
             get_backlinks=lambda url: md_backlinks.get(_normalize_url(url), []),
             content_root=self.content_root,
             mount=self.mount,
+            document=document,
         )
-        document = adapted.native_document
-        if document is not None:
-            self._ast_documents[slug] = cast("Document", document)
+        if adapted.native_document is not None:
+            self._ast_documents[slug] = cast("Document", adapted.native_document)
         self._body_by_slug[slug] = body
         doc_version = meta.get("doc_version") or meta.get("version")
         if doc_version is not None:
@@ -1052,7 +1115,7 @@ class DocCatalog:
         # Include chains can cross nested directives and depend on files that
         # were just deleted. Re-evaluate dependency readers against the fresh
         # source set, sharing one computed backlink table for the whole batch.
-        md_backlinks = self._compute_md_backlinks()
+        batch = self._prepare_render_batch()
         for page in self._raw_pages:
             slug = page["slug"]
             old_node = self._nodes_by_slug.get(slug)
@@ -1062,7 +1125,7 @@ class DocCatalog:
                 if ir is None or not any(d.name in _DEPENDENCY_DIRECTIVES for d in ir.directives):
                     continue
             old_document = self._ast_documents.get(slug)
-            node = self._page_to_node(page, md_backlinks=md_backlinks)
+            node = self._page_to_node(page, batch=batch)
             if not dirty and old_node and node.body_html == old_node.body_html:
                 continue
             self._unregister_slug(slug)
@@ -1118,18 +1181,18 @@ class DocCatalog:
         return sorted(self._last_invalidations.items())
 
     def _load_pages_parallel(self, raw_pages: list[dict[str, Any]]) -> None:
-        md_backlinks = self._compute_md_backlinks()
+        batch = self._prepare_render_batch()
 
         # Thread context inheritance depends on the interpreter configuration.
         inert = inert_code_blocks.get()
 
         def adapt_page(page: dict[str, Any]) -> DocNode:
             with inert_code_blocks.set(inert):
-                renderer = DocsRenderer(self.rewrite_table)
-                node = self._page_to_node(page, renderer=renderer, md_backlinks=md_backlinks)
+                node = self._page_to_node(page, batch=batch)
                 return self._sanitize_node(node)
 
-        # Each parser owns its own state. Register strictly in source order.
+        # Patitas keeps parse state per call. Share its immutable configuration
+        # so edits retain registry provenance, and register in source order.
         with ThreadPoolExecutor(max_workers=self._workers) as pool:
             for node in pool.map(adapt_page, raw_pages, buffersize=self._workers * 4):
                 self._index_sanitized_node(node)
@@ -1141,9 +1204,9 @@ class DocCatalog:
         if self._workers > 1 and len(raw_pages) > 1:
             self._load_pages_parallel(raw_pages)
         else:
-            md_backlinks = self._compute_md_backlinks()
+            batch = self._prepare_render_batch()
             for page in raw_pages:
-                self._register_node(self._page_to_node(page, md_backlinks=md_backlinks))
+                self._register_node(self._page_to_node(page, batch=batch))
         for node in generated:
             self._register_node(node)
         self._finalize_graph()
