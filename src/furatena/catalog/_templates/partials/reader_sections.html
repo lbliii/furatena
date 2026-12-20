@@ -1,3 +1,4 @@
+{% from "partials/docs_nav_icons.html" import docs_icon, section_icon_name %}
   <nav class="{{ reader_prefix }}-tools" data-reader-tools aria-label="Reading tools">
     <button type="button" popovertarget="reader-sections" aria-label="{{ t('All sections') }}" title="{{ t('All sections') }}">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12"/></svg>
@@ -20,7 +21,7 @@
     <h2>{{ t('All sections') }}</h2>
     {% for item in catalog_rail_items ?? () %}
     {% if not loop.first and item.href != '/search' %}
-    <a href="{{ item.href }}"{{ route_link_attrs(item.href) | html_attrs }}{% if item.active %} aria-current="true"{% end %}>{{ item.title }}</a>
+    <a href="{{ item.href }}"{{ route_link_attrs(item.href) | html_attrs }}{% if item.active %} aria-current="true"{% end %}>{{ docs_icon(item?.icon ?? (section_icon_name(item.title, item.href) | trim), 17) }}{{ item.title }}</a>
     {% end %}
     {% end %}
     <a href="/portal/" hx-boost="false">Your spaces</a>

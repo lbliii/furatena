@@ -2,7 +2,8 @@
 {% if hits | length > 0 %}
 <ul class="search-modal__results-list fura-search-suggest" role="presentation">
   {% for hit in hits %}
-  {% set hit_href = search_hit_url(hit) %}
+  {% set operation_hit = hit.node.meta?.api_operation ?? none %}
+  {% set hit_href = hit.node.url if operation_hit else search_hit_url(hit) %}
   {% set hit_heading = search_hit_heading(hit) %}
   <li class="search-modal__result fura-search-suggest__item" role="presentation">
     <a class="search-modal__result-link"
@@ -14,7 +15,9 @@
         <span class="search-modal__result-badge">{{ 'API' if hit.node.section == 'api' else hit.node.section | replace('-', ' ') | replace('_', ' ') }}</span>
         {% end %}
       </div>
-      {% if hit_heading %}
+      {% if operation_hit and hit.node.description %}
+      <span class="search-modal__result-snippet">{{ hit.node.description }}</span>
+      {% elif hit_heading %}
       <span class="search-modal__result-snippet">{{ hit_heading }}</span>
       {% elif hit.snippet %}
       <span class="search-modal__result-snippet">{{ hit.snippet }}</span>

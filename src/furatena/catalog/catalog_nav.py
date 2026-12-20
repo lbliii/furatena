@@ -83,7 +83,7 @@ _DEFAULT_SECTION_ICONS: dict[str, str] = {
     "tutorials": "graduation-cap",
     "examples": "stack",
     "quality": "check-circle",
-    "reference": "code",
+    "reference": "layers",
     "api": "code",
     "releases": "rocket",
 }
@@ -160,7 +160,7 @@ def section_label(section_id: str) -> str:
     words = section_id.replace("-", " ").replace("_", " ").split()
     return " ".join(
         word.upper()
-        if word.lower() in {"ai", "api", "apm", "aws", "ci", "sdk", "ui", "url"}
+        if word.lower() in {"ai", "api", "apm", "aws", "ci", "cli", "sdk", "ui", "url"}
         else word.title()
         if word.islower()
         else word

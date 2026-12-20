@@ -14,12 +14,19 @@
 
   function searchModalResultLinks(results) {
     if (!results) return [];
-    return Array.prototype.slice.call(results.querySelectorAll(".search-modal__result-link"));
+    return Array.from(results.querySelectorAll(".search-modal__result-link")).filter(function (link) {
+      return !link.closest("[hidden]");
+    });
   }
 
   function setSearchModalActiveIndex(index) {
     var els = searchModalElements();
     if (!els.input || !els.results) return;
+    els.results.querySelectorAll("[aria-selected], [id^=search-option-]").forEach(function (link) {
+      link.removeAttribute("aria-selected");
+      link.removeAttribute("id");
+      link.classList.remove("is-active");
+    });
     var links = searchModalResultLinks(els.results);
     searchModalActiveIndex = links.length ? Math.max(0, Math.min(index, links.length - 1)) : -1;
     links.forEach(function (link, i) {
@@ -35,6 +42,32 @@
     if (!links.length) els.input.removeAttribute("aria-activedescendant");
     els.input.setAttribute("aria-expanded", links.length > 0 ? "true" : "false");
   }
+
+  // Preserve query highlights, text and accessible names while distinguishing verbs.
+  function markOperations(root) {
+    root.querySelectorAll(".search-modal__result-title, .search-product-card__title a").forEach(function (title) {
+      if (title.querySelector("[data-method]")) return;
+      var match = /^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE) \//.exec(title.textContent);
+      if (!match) return;
+      var method = document.createElement("span");
+      method.dataset.method = match[1];
+      method.className = "fura-verb";
+      var text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      var remaining = match[1].length;
+      var node = text.nextNode();
+      while (node && remaining > node.length) {
+        remaining -= node.length;
+        node = text.nextNode();
+      }
+      if (!node) return;
+      var range = document.createRange();
+      range.setStart(title, 0);
+      range.setEnd(node, remaining);
+      method.append(range.extractContents());
+      title.prepend(method);
+    });
+  }
+  document.addEventListener("fura:search-results", function (event) { markOperations(event.target); });
 
   function isTypingTarget(target) {
     if (!target || typeof target.closest !== "function") return false;
@@ -125,28 +158,144 @@
       if (event.isComposing || !links.length) return;
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        setSearchModalActiveIndex(searchModalActiveIndex + 1);
+        setSearchModalActiveIndex((searchModalActiveIndex + 1) % links.length);
       } else if (event.key === "ArrowUp") {
         event.preventDefault();
         setSearchModalActiveIndex(searchModalActiveIndex <= 0 ? links.length - 1 : searchModalActiveIndex - 1);
       } else if (event.key === "Enter" && searchModalActiveIndex >= 0 && links[searchModalActiveIndex]) {
         event.preventDefault();
-        links[searchModalActiveIndex].click();
+        var target = links[searchModalActiveIndex];
+        if (event.metaKey || event.ctrlKey) window.open(target.href, "_blank", "noopener");
+        else target.click();
       }
     });
 
     var empty = els.modal.querySelector("#search-modal-empty");
     var shortcutsList = empty?.querySelector("[data-search-shortcuts]");
+    // Resolve the current outline on each open, including after a boosted page change.
+    function outline() {
+      return Array.from(document.querySelectorAll('[data-reader-guide] a.toc-link[href^="#"]'))
+        .filter(item => !item.closest(".toc-item")?.matches(".toc-level-1"))
+        .map(item => ({
+          label: (item.querySelector(".chirp-theme-doc-toc__label") || item).textContent.trim(),
+          href: item.getAttribute("href"),
+        })).filter(item => item.label);
+    }
+    function pageShortcuts() {
+      if (!shortcutsList || scopes) return;
+      shortcutsList.querySelector("[data-current-outline]")?.remove();
+      var items = outline();
+      if (!items.length) return;
+      var group = document.createElement("div");
+      group.dataset.currentOutline = "";
+      var heading = document.createElement("span");
+      heading.textContent = document.querySelector("[data-reader-guide]").dataset.outlineLabel || "On this page";
+      group.append(heading);
+      if (items.length > 5) {
+        var browse = document.createElement("button");
+        browse.type = "button";
+        browse.textContent = "Find a heading (" + items.length + ")";
+        browse.addEventListener("click", function () {
+          els.input.value = "# ";
+          els.input.dispatchEvent(new Event("input"));
+          els.input.focus();
+        });
+        heading.append(browse);
+      }
+      items.slice(0, 5).forEach(function (item) {
+        var link = document.createElement("a");
+        link.href = item.href;
+        link.textContent = item.label;
+        group.append(link);
+      });
+      shortcutsList.append(group);
+    }
+
+    function findHeading(query) {
+      var terms = query.slice(1).toLowerCase().trim().split(/\s+/);
+      var items = outline();
+      if (items.length <= 5) return false;
+      items.forEach(function (item) {
+        if (!terms.every(term => item.label.toLowerCase().includes(term))) return;
+        var link = document.createElement("a");
+        link.href = item.href;
+        link.className = "search-modal__result-link";
+        link.setAttribute("role", "option");
+        link.textContent = item.label;
+        els.results.append(link);
+      });
+      if (status) status.textContent = els.results.children.length ? "" : "No matching headings on this page.";
+      setSearchModalActiveIndex(0);
+      return true;
+    }
+
     if (shortcutsList) els.modal.addEventListener("keydown", function (event) {
-      if (empty.hidden || event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+      if (empty.hidden || event.isComposing || !["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      var sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
+      if (sideways && event.target === els.input) return;
       var shortcuts = Array.from(shortcutsList.querySelectorAll("a:not([hidden])"));
       var current = shortcuts.indexOf(event.target);
       if (!shortcuts.length || (current < 0 && event.target !== els.input)) return;
       event.preventDefault();
-      var next = current + (event.key === "ArrowDown" ? 1 : -1);
+      var step = 1;
+      // Use the rendered grid, leaving text editing and single-column lists alone.
+      if (!sideways && current >= 0 && shortcuts[current].parentElement === shortcutsList &&
+          shortcuts.length > 1 && shortcuts[1].offsetTop === shortcuts[0].offsetTop) {
+        step = 2;
+      }
+      var next = current + (["ArrowDown", "ArrowRight"].includes(event.key) ? step : -step);
+      if (next < 0 && step > 1) next = -1;
       if (next < -1) next = shortcuts.length - 1;
       (shortcuts[next] || els.input).focus();
     });
+    // Only filter suggestions already returned by the authorized search surface.
+    var filters = document.createElement("div");
+    filters.className = "search-suggestion-filters";
+    filters.setAttribute("role", "group");
+    filters.setAttribute("aria-label", "Filter suggestions by section");
+    filters.hidden = true;
+    els.modal.querySelector(".search-modal__header").after(filters);
+    function groupSuggestions() {
+      if (scopes) return;
+      var links = searchModalResultLinks(els.results);
+      var groups = new Map();
+      links.forEach(function (link) {
+        var label = link.querySelector(".search-modal__result-badge")?.textContent.trim();
+        if (label) groups.set(label, (groups.get(label) || 0) + 1);
+        // Keep badges machine-readable for filtering. Disambiguate similar
+        // titles with the parent section, never the domain or export prefix.
+        var path = new URL(link.href, location.href).pathname.split("/").filter(Boolean);
+        var index = path.findIndex(part => part.toLowerCase() === label?.toLowerCase());
+        var trail = path.slice(index + 1, -1);
+        var badge = link.querySelector(".search-modal__result-badge");
+        if (badge && index >= 0 && trail.length && !link.querySelector(".fura-verb, .fura-suggestion-path")) {
+          var parent = document.createElement("span");
+          parent.className = "fura-suggestion-path";
+          parent.textContent = trail.slice(-2).join(" › ").replace(/[-_]/g, " ");
+          badge.before(parent);
+        }
+      });
+      if (groups.size < 2) return;
+      filters.hidden = false;
+      [[null, links.length], ...groups].forEach(function ([label, count]) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.textContent = (label || "All") + " " + count;
+        button.setAttribute("aria-pressed", String(!label));
+        button.addEventListener("click", function () {
+          links.forEach(function (link) {
+            var section = link.querySelector(".search-modal__result-badge")?.textContent.trim();
+            (link.closest("li") || link).hidden = Boolean(label && label !== section);
+          });
+          Array.from(filters.children).forEach(function (item) {
+            item.setAttribute("aria-pressed", String(item === button));
+          });
+          setSearchModalActiveIndex(0);
+          els.input.focus();
+        });
+        filters.append(button);
+      });
+    }
     var status = els.modal.querySelector(".search-modal__status");
     var full = els.modal.querySelector("[data-search-all]");
     var fullLabel = full?.textContent;
@@ -210,6 +359,8 @@
       var request = ++searchRequest;
       window.clearTimeout(searchModalSuggestTimer);
       els.results.replaceChildren();
+      filters.replaceChildren();
+      filters.hidden = true;
       setSearchModalActiveIndex(-1);
       if (empty) empty.hidden = Boolean(query);
       if (full) {
@@ -230,7 +381,11 @@
           return;
         }
       }
-      if (!query) return;
+      if (!query) {
+        pageShortcuts();
+        return;
+      }
+      if (!scopes && /^#\s/.test(els.input.value) && findHeading(query)) return;
       searchModalSuggestTimer = window.setTimeout(async function () {
         try {
           var content;
@@ -258,6 +413,8 @@
             if (!searchModalResultLinks(els.results).length) els.results.replaceChildren();
             if (scope === allScope) els.results.append(stories);
           }
+          markOperations(els.results);
+          groupSuggestions();
           // A listbox contains options only. Announce an empty response once.
           var hasMatches = searchModalResultLinks(els.results).length > 0;
           if (!hasMatches) els.results.replaceChildren();
@@ -276,6 +433,19 @@
     document.body.dataset.furaSearchUiBound = "1";
 
     document.addEventListener("keydown", function (event) {
+      if (!event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey &&
+          (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        var pageInput = document.getElementById("search-page-input");
+        var pageLinks = Array.from(document.querySelectorAll(".search-page__result-link, .search-product-card__title a"));
+        var cursor = pageLinks.indexOf(event.target);
+        if (pageLinks.length && (event.target === pageInput || cursor !== -1)) {
+          event.preventDefault();
+          var next = cursor + (event.key === "ArrowUp" ? -1 : 1);
+          if (next < -1) next = pageLinks.length - 1;
+          (pageLinks[next] || pageInput)?.focus();
+          return;
+        }
+      }
       var modal = searchModalElements().modal;
       if (!modal && !document.getElementById("search-page-input")) return;
       var modalOpen = !!(modal && (modal.open || modal.hasAttribute("open")));
@@ -326,6 +496,7 @@
     var sectionSelect = document.getElementById("search-page-section");
     if (!panel || (!swapped && panel.dataset.furaSearchSyncBound)) return;
     panel.dataset.furaSearchSyncBound = "1";
+    markOperations(panel);
 
     var params = new URLSearchParams(window.location.search);
     var query = params.get("q") || "";

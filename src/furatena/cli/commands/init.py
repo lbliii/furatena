@@ -337,6 +337,7 @@ def _docs_yaml(
     skin: str,
     get_started_href: str,
     docs_href: str,
+    docs_label: str = "Browse docs",
     mounts_block: str = "",
     og_images: bool = False,
     develop: bool = False,
@@ -353,7 +354,7 @@ def _docs_yaml(
         + "      label: Get started\n"
         + f"      href: {get_started_href}\n"
         + "    cta_secondary:\n"
-        + "      label: Browse docs\n"
+        + f"      label: {docs_label}\n"
         + f"      href: {docs_href}\n"
         + _extras_block(og_images=og_images, develop=develop, pdf=pdf)
         + mounts_section
@@ -567,7 +568,16 @@ def _api_portal_files(name: str) -> dict[str, str]:
                 get:
                   operationId: listWidgets
                   summary: List widgets
-                  description: Return the widgets visible to the current API consumer.
+                  description: Return the widgets available to your account.
+                  parameters:
+                    - in: query
+                      name: limit
+                      description: Maximum number of widgets to return.
+                      schema:
+                        type: integer
+                        minimum: 1
+                        maximum: 100
+                        examples: [10, 25, 50]
                   tags: [Widgets]
                   responses:
                     '200':
@@ -583,6 +593,45 @@ def _api_portal_files(name: str) -> dict[str, str]:
                               value:
                                 - id: widget-1
                                   name: Example widget
+                post:
+                  operationId: createWidget
+                  summary: Create a widget
+                  tags: [Widgets]
+                  requestBody:
+                    required: true
+                    content:
+                      application/json:
+                        schema:
+                          type: object
+                          required: [name]
+                          properties:
+                            name: {{type: string}}
+                  responses:
+                    '201':
+                      description: Newly created widget
+                      content:
+                        application/json:
+                          schema:
+                            $ref: '#/components/schemas/Widget'
+              /widgets/{{id}}:
+                get:
+                  operationId: getWidget
+                  summary: Get a widget
+                  tags: [Widgets]
+                  parameters:
+                    - in: path
+                      name: id
+                      required: true
+                      schema: {{type: string}}
+                  responses:
+                    '200':
+                      description: Widget details
+                      content:
+                        application/json:
+                          schema:
+                            $ref: '#/components/schemas/Widget'
+                    '404':
+                      description: Widget not found
             components:
               schemas:
                 Widget:
@@ -591,8 +640,12 @@ def _api_portal_files(name: str) -> dict[str, str]:
                   properties:
                     id:
                       type: string
+                      description: Unique identifier for this widget.
+                      example: widget-1
                     name:
                       type: string
+                      description: Display name for this widget.
+                      example: Example widget
             """
         ),
         "content/docs/get-started.md": dedent(
@@ -605,15 +658,17 @@ def _api_portal_files(name: str) -> dict[str, str]:
 
             # Get started
 
-            You already ran `fura serve` — this page is proof it worked.
+            Open the [REST API](/api/rest/) and select **List widgets**.
+            Change the limit to see the request update in cURL, Python and JavaScript.
+            The local preview sends no request.
 
             ## Edit the portal
 
             1. Change a sentence in this guide (`content/docs/get-started.md`)
             2. Edit an operation in `specs/openapi.yaml`
 
-            Furatena projects OpenAPI operations into `/api/rest/`, search, static
-            output, and agent sidecars from the same source contract.
+            Save your changes and search for the new wording. The API reference
+            and the downloadable Markdown use the same OpenAPI file.
             """
         ),
     }
@@ -770,7 +825,8 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
                 args.name,
                 skin=skin,
                 get_started_href="/docs/get-started/",
-                docs_href="/docs/",
+                docs_href="/api/rest/" if args.starter == "api-portal" else "/docs/",
+                docs_label="Explore API" if args.starter == "api-portal" else "Browse docs",
                 og_images=og_images,
                 develop=develop,
                 pdf=pdf,

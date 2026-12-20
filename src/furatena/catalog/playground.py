@@ -19,7 +19,8 @@ from chirp.config import AppConfig
 from chirp.http.request import Request
 from chirp.http.response import Response
 
-from furatena.catalog.playground_live import LiveError, execute_live
+from furatena.catalog.playground_live import LiveError, execute_live, valid_headers
+from furatena.catalog.playground_oauth import OAuth
 from furatena.catalog.playground_policy import ROUTE, Operation, Policy, valid_segment
 from furatena.catalog.playground_sandbox import SandboxError, SandboxStore
 
@@ -76,6 +77,8 @@ class Playground:
 
     def __init__(self, config: dict[str, Any], manifest: dict[str, Any], env: Mapping[str, str]):
         self.policy = Policy.bind(config, manifest, env)
+        live = self.policy.live
+        self.oauth = OAuth(live.provider) if live and live.provider else None
         self.ttl = config.get("ttl_seconds", 900)
         self.store = (
             SandboxStore(
@@ -100,6 +103,16 @@ class Playground:
                 "Check the playground policy keys and public operation export."
             ) from exc
 
+    def _acquire(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            if now - self._window >= 60:
+                self._remaining = 60
+                self._window = now
+            if self._remaining <= 0 or not self._slots.acquire(blocking=False):
+                raise SandboxError(429, "Live request limit reached. Try again in a minute.")
+            self._remaining -= 1
+
     async def _run(self, data: dict[str, Any], origin: str, auth: str) -> dict[str, Any]:
         key = data.get("operation_id")
         op = self.policy.operations.get(key) if isinstance(key, str) else None
@@ -112,6 +125,12 @@ class Playground:
             return {
                 "sandbox": bool(op.collection),
                 "live": op.live,
+                "live_auth": live.scheme
+                if op.live and live and (live.credential or live.provider)
+                else "",
+                "oauth": self.oauth.provider.describe() if op.live and self.oauth else None,
+                "cookie_name": live.cookie_name if op.live and live else "",
+                "headers": op.headers if op.live else (),
                 "live_base_url": live.base_url if live and op.live else None,
                 "ttl_seconds": self.ttl,
                 "demo": bool(op.demo_base_url),
@@ -121,6 +140,20 @@ class Playground:
                 "required_query": op.required_query if op.live or op.demo_base_url else (),
                 "example": op.example,
             }
+        if (
+            isinstance(action, str)
+            and action.startswith("oauth_")
+            and self.oauth
+            and op.live
+            and live
+        ):
+            if not hmac.compare_digest(auth.encode(), ("Bearer " + live.token).encode()):
+                raise SandboxError(401, "Enter a valid playground access token.")
+            self._acquire()
+            try:
+                return await self.oauth.run(origin, op.node_id, action, {k: data[k] for k in extra})
+            finally:
+                self._slots.release()
         session = data.get("session", "")
         if not isinstance(session, str):
             raise SandboxError(410, "Start a new sandbox session.")
@@ -134,6 +167,18 @@ class Playground:
                 return {"closed": True}
         mode = data.get("mode")
         allowed = {"mode", "path_params", "body", "session" if mode == "sandbox" else "query"}
+        options: dict[str, Any] = {}
+        if mode == "live" and live and op.live:
+            if self.oauth:
+                allowed.add("connection")
+            if live.scheme not in {"bearer", "api_key"}:
+                options.update(scheme=live.scheme, cookie_name=live.cookie_name)
+            if op.headers:
+                allowed.add("headers")
+                if not valid_headers(data.get("headers", {}), op.headers):
+                    raise SandboxError(400, "Choose approved headers with short printable values.")
+                if data.get("headers"):
+                    options["headers"] = data["headers"]
         if action != "execute" or not extra <= allowed:
             raise SandboxError(400, "Choose an available action and remove unexpected fields.")
         body = data.get("body")
@@ -158,20 +203,15 @@ class Playground:
                 if not hmac.compare_digest(auth.encode(), ("Bearer " + live.token).encode()):
                     raise SandboxError(401, "Enter a valid playground access token.")
                 base_url, credential, header = live.base_url, live.credential, live.header
+                if self.oauth:
+                    credential = self.oauth.credential(origin, op.node_id, data.get("connection"))
             elif mode == "demo" and op.demo_base_url and not auth:
                 base_url = op.demo_base_url
             else:
                 raise SandboxError(403, "Choose an enabled execution mode.")
             if any(not data.get("query", {}).get(name, "").strip() for name in op.required_query):
                 raise SandboxError(400, "Fill in the required query parameters.")
-            with self._lock:
-                now = time.monotonic()
-                if now - self._window >= 60:
-                    self._remaining = 60
-                    self._window = now
-                if self._remaining <= 0 or not self._slots.acquire(blocking=False):
-                    raise SandboxError(429, "Live request limit reached. Try again in a minute.")
-                self._remaining -= 1
+            self._acquire()
             try:
                 status, result = await execute_live(
                     base_url=base_url,
@@ -180,6 +220,7 @@ class Playground:
                     body=body,
                     credential=credential,
                     header=header,
+                    **options,
                 )
             finally:
                 self._slots.release()

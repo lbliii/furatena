@@ -131,6 +131,21 @@
     return /\s/.test(needle) && (text || "").toLowerCase().includes(needle);
   }
 
+  var operationTitle = /^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE) (\/.*)$/;
+
+  // For otherwise equivalent route matches, prefer the named resource and
+  // short paths. Alphabetical method ordering would fill the palette with DELETE.
+  function routeRelevance(title, needle) {
+    var match = operationTitle.exec(title);
+    if (!match) return 0;
+    var path = match[2].toLowerCase();
+    if (!path.includes(needle)) return 0;
+    var segments = path.split("/").filter(part => part && !part.startsWith("{"));
+    var name = needle.replace(/^\//, "");
+    return (segments.at(-1) === name ? 6 : 0) + (segments[0]?.startsWith(name) ? 3 : 0)
+      + (match[1] === "GET" ? 1 : 0) + 1 / (1 + path.length);
+  }
+
   // Rank the page and choose its destination in one pass. A heading match
   // contributes once per query term to the page, once to the section.
   function rankEntry(entry, needle, terms) {
@@ -145,7 +160,8 @@
     });
     var best = null;
     var roleMatch = false;
-    var bodyMatches;
+    var bodyMatches, headingMatches;
+    var matchedPhrase = false;
     var multi = /\s/.test(needle);
     (entry.sections || []).forEach(function (section) {
       var heading = (section.heading || "").toLowerCase();
@@ -154,7 +170,12 @@
       var role = namesRole(section, needle);
       var exact = heading.includes(needle);
       var score = exact ? 12 : 0;
-      total += score * terms.length;
+      // A qualified Python name can repeat its module in every heading.
+      // Do not let that repetition outrank an exact resource match.
+      if (exact && !matchedPhrase) {
+        total += score * terms.length;
+        matchedPhrase = true;
+      }
       if (role) {
         roleMatch = true;
         score = 14 + ((" " + needle + " ").includes(" " + heading + " ") ? 12 : 0);
@@ -164,7 +185,10 @@
         // Repeated boilerplate across sections is one piece of evidence
         // for the page. Still score each section to choose its own anchor.
         var headingPoints = heading.includes(term) ? 8 : 0;
-        total += headingPoints;
+        if (headingPoints && !headingMatches?.has(term)) {
+          (headingMatches ??= new Set()).add(term);
+          total += headingPoints;
+        }
         if (inBody && !bodyMatches?.has(term)) {
           (bodyMatches ??= new Set()).add(term);
           total += 3;
@@ -180,10 +204,12 @@
       }
     });
     if (best && !best.phrase && multi && snippet.includes(needle)) best = null;
+    var route = routeRelevance(entry.title, needle);
     return {
       entry: entry,
       exact: title === needle,
-      score: total + (roleMatch ? 14 : 0),
+      score: total + (roleMatch ? 14 : 0) + (route >= 3 ? 12 : 0),
+      route: route,
       phrase: Boolean(best && best.phrase) ||
         (multi && (title.includes(needle) || desc.includes(needle) || snippet.includes(needle))),
       sectionMatch: best,
@@ -233,14 +259,26 @@
         return Number(b.exact) - Number(a.exact) ||
           Number(b.phrase) - Number(a.phrase) ||
           Number(b.entry.lang === language) - Number(a.entry.lang === language) ||
-          b.score - a.score || (a.entry.title || "").localeCompare(b.entry.title || "");
+          b.score - a.score || b.route - a.route ||
+          (a.entry.title || "").localeCompare(b.entry.title || "");
       })
       .slice(0, limit || 12);
   }
 
   // Only read section bodies for visible rows that need an excerpt.
   function excerpt(hit, query) {
-    if (hit.entry.description || hit.snippet) return hit.entry.description || hit.snippet;
+    if (hit.snippet) return hit.snippet;
+    const needleText = query.trim().toLowerCase();
+    if (needleText) {
+      const match = [hit.sectionMatch?.section, ...(hit.entry.sections || [])].find(
+        section => section?.body?.toLowerCase().includes(needleText));
+      if (match) {
+        const text = match.body.replace(/\s+/g, " ");
+        const index = text.toLowerCase().indexOf(needleText);
+        const from = Math.max(0, index - 35);
+        return (from ? "…" : "") + text.slice(from, from + 180);
+      }
+    }
     if (!query.trim()) return hit.entry.snippet || "";
     var needle = query.trim().toLowerCase();
     var terms = tokenize(needle);
@@ -344,18 +382,57 @@
       }
       if (kind !== "suggest") pages.set(kind, {key: key, hits: hits, query: query});
     }
+    // A title can match even when its description gives no context. For the
+    // compact index, read only the blocks containing those visible matches.
+    if (kind === "suggest" && request.readerIndex && !useLegacyIndex && hits.length &&
+        typeof DecompressionStream !== "undefined") {
+      const index = await readBlock(request.readerIndex);
+      const needle = query.toLowerCase();
+      await Promise.all(hits.slice(0, 6).map(async hit => {
+        if (operationTitle.test(hit.entry.title) || hit.entry.description?.toLowerCase().includes(needle) ||
+            hit.entry.sections?.some(part => part.body)) return;
+        const position = index.entries.indexOf(hit.entry);
+        const i = position < 0 ? outlinedEntries?.indexOf(hit.entry) : position;
+        const block = index.parts.find(([start, count]) => i >= start && i < start + count);
+        if (!block || stale(request)) return;
+        try {
+          const rows = await readBlock(new URL(block[2], request.readerIndex).href);
+          const bodies = rows[i - block[0]][1];
+          const match = bodies.find(body => body?.toLowerCase().includes(needle));
+          if (match) hit.snippet = excerpt({entry: {sections: [{body: match}]}}, query);
+        } catch {
+          // The title and description still work during a partial export.
+          return;
+        }
+      }));
+      if (stale(request)) throw new Error("Superseded search");
+    }
     var count = kind === "page" ? 30 : 6;
     var rows = hits.slice(offset, offset + count).map(function (hit) {
       var entry = hit.entry;
-      var matched = hit.sectionMatch && hit.sectionMatch.section;
+      // An operation-title match belongs at the editor, not an unrelated
+      // repeated heading such as "Query parameters" or "External docs".
+      var operation = operationTitle.test(entry.title);
+      var sectionMatch = operation && kind === "suggest" ? null : hit.sectionMatch;
+      var matched = sectionMatch && sectionMatch.section;
       return {
-        entry: {title: entry.title, url: pageUrl(entry, hit.sectionMatch), section: entry.section, lang: entry.lang,
+        entry: {title: entry.title, url: pageUrl(entry, sectionMatch), section: entry.section, lang: entry.lang,
           description: (entry.description || "").slice(0, 200)},
         sectionMatch: matched ? {section: {heading: matched.heading}} : null,
-        snippet: entry.description ? "" : excerpt(hit, query).slice(0, 200),
+        snippet: excerpt(hit, query).slice(0, 200),
       };
     });
-    return {hits: rows, total: hits.length, query: query,
+    // Count the complete authorized result set, before pagination. A
+    // section-limited search may not have fetched other sections' bodies.
+    var facets = null;
+    if (kind === "page" && query && !offset && !filters?.section) {
+      facets = Object.create(null);
+      for (const hit of hits) {
+        const key = hit.entry.section || "Documentation";
+        facets[key] = (facets[key] || 0) + 1;
+      }
+    }
+    return {hits: rows, total: hits.length, query: query, facets: facets,
       links: kind === "recovery" && !offset && hits.length
         ? graphLinks(entries, hits[0].entry, request.graph) : []};
   }
@@ -422,6 +499,24 @@
     return el;
   }
 
+  // Match the live reader's literal highlights without parsing any index text as markup.
+  function highlighted(className, text, query) {
+    var span = element("span", className);
+    var phrase = query.trim();
+    if (!phrase) {
+      span.textContent = text;
+      return span;
+    }
+    var pattern = new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+    var start = 0;
+    for (var match of text.matchAll(pattern)) {
+      span.append(text.slice(start, match.index), element("mark", "", match[0]));
+      start = match.index + match[0].length;
+    }
+    span.append(text.slice(start));
+    return span;
+  }
+
   function renderHits(hits, query, compact) {
     if (!hits.length) {
       return element("p", compact ? "search-modal__no-results-text" : "search-results-empty__title",
@@ -438,7 +533,7 @@
         link.setAttribute("role", "option");
       }
       var content = element("div", "search-modal__result-content");
-      content.append(element("span", "search-modal__result-title", hit.entry.title));
+      content.append(highlighted("search-modal__result-title", hit.entry.title, query));
       var section = hit.entry.section || "";
       var badge = section === "api" ? "API" : section.replace(/[-_]/g, " ");
       // Translations often have identical technical titles. Make the destination
@@ -453,12 +548,13 @@
       link.append(content);
       var heading = hit.sectionMatch && hit.sectionMatch.section.heading;
       var distinct = heading && heading.toLowerCase() !== hit.entry.title.toLowerCase();
-      var snippet = compact && distinct ? heading : hit.entry.description || hit.snippet;
+      var snippet = hit.snippet || hit.entry.description || heading;
+      if (compact && distinct && !snippet.toLowerCase().includes(query.toLowerCase())) snippet = heading;
       if (!compact && distinct && hit.entry.description) snippet = heading + " — " + snippet;
       if (snippet) {
         var limit = compact ? 110 : 155;
         if (snippet.length > limit) snippet = snippet.slice(0, limit).replace(/\s+\S*$/, "") + "…";
-        link.append(element("span", "search-modal__result-snippet", snippet));
+        link.append(highlighted("search-modal__result-snippet", snippet, query));
       }
       row.append(link);
       list.append(row);
@@ -493,8 +589,10 @@
   function renderSearchPage(panel, data, request) {
     var list = renderHits(data.hits, data.query, false);
     panel.replaceChildren(list);
+    panel.dispatchEvent(new Event("fura:search-results", {bubbles: true}));
     addPagination(panel, list, request, data.total, function (hits) {
       list.append(...renderHits(hits, data.query, false).children);
+      panel.dispatchEvent(new Event("fura:search-results", {bubbles: true}));
     });
   }
 
@@ -558,7 +656,7 @@
       if (section && section.heading && section.heading.toLowerCase() !== entry.title.toLowerCase()) {
         row.append(element("span", "recovery-section", section.heading));
       }
-      var text = (entry.description || hit.snippet).replace(/\s+/g, " ").trim();
+      var text = (hit.snippet || entry.description || "").replace(/\s+/g, " ").trim();
       if (text) {
         var snippet = element("p");
         if (text.length > 190) text = text.slice(0, 187).replace(/\s+\S*$/, "") + "…";
@@ -706,6 +804,17 @@
         var data = await lookup(options);
         if (id !== request || !form.isConnected) return;
         renderSearchPage(panel, data, options);
+        for (const link of document.querySelectorAll('.search-shell-scope-rail__item')) {
+          const count = link.querySelector('.search-shell-scope-rail__count');
+          if (!count) continue;
+          count.dataset.catalogTotal ??= count.textContent;
+          const key = new URL(link.href).searchParams.get('section');
+          const value = data.facets ? (key ? data.facets[key] || 0 : data.total)
+            : key === scope && !global ? data.total : null;
+          count.hidden = !!query && (value === null || !data.total);
+          count.textContent = query && value !== null ? value : count.dataset.catalogTotal;
+          link.toggleAttribute('data-empty', !!query && value === 0);
+        }
         var empty = document.getElementById("static-empty-page");
         if (query && !data.total && empty) panel.prepend(empty.content.cloneNode(true));
         if (filters) {

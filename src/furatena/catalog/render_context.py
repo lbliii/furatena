@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass, field, replace
@@ -92,6 +93,44 @@ def _playground_url() -> str:
 
 # Approved nav design: a (locale, section) sidebar with <= 40 links may be inline.
 NAV_NOJS_INLINE_MAX_LINKS = 40
+
+
+def _operation_preview(operation: dict[str, Any]) -> str:
+    """Only include public summary data. Never serialize the whole operation into the index."""
+    preview = {
+        key: operation[key]
+        for key in ("tags", "auth", "query_names", "responses")
+        if operation.get(key)
+    }
+    if operation.get("request_bodies"):
+        preview["body"] = (
+            "JSON" if operation.get("request_skeleton") else ", ".join(operation["request_bodies"])
+        )
+    if fields := operation.get("response_fields"):
+        first = fields[0]
+        kind = "Array of objects" if first.get("array_item") else "Object"
+        if first.get("variant"):
+            kind = "Response variants"
+        preview["shape"] = f"{first['status']} · {kind}"
+        preview["fields"] = [(field["name"], field["type"]) for field in fields[:5]]
+        preview["total"] = len(fields)
+    return json.dumps(preview, ensure_ascii=False, separators=(",", ":"))
+
+
+def _api_neighbors(node: Any, operations: list[Any]) -> list[Any]:
+    """Include the resource group, bounding very large or untagged specifications."""
+
+    def group(page: Any) -> tuple[str, str]:
+        operation = page.meta["api_operation"]
+        tags = operation.get("tags") or []
+        return operation.get("source_spec", ""), tags[0] if tags else ""
+
+    current = group(node)
+    peers = [page for page in operations if group(page) == current]
+    position = next((i for i, page in enumerate(peers) if page.node_id == node.node_id), 0)
+    limit = 220 if current[1] else 32
+    start = max(0, min(position - limit // 2, len(peers) - limit))
+    return peers[start : start + limit]
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,12 +269,16 @@ class RenderContextService:
             self.views.home_members(node),
         )
 
-    def api_operations(self, node: Any, pages: list[Any]) -> list[Any]:
-        """Restrict an OpenAPI index to readable operations in its own namespace."""
-        prefix = node.url.rstrip("/") + "/"
+    @staticmethod
+    def api_index_path(node: Any) -> str:
         if node.meta.get("api_operation"):
             # Generated operations sit below <index>/<spec>/<operation>/.
-            prefix = node.url.rstrip("/").rsplit("/", 2)[0] + "/"
+            return node.url.rstrip("/").rsplit("/", 2)[0] + "/"
+        return node.url.rstrip("/") + "/"
+
+    def api_operations(self, node: Any, pages: list[Any]) -> list[Any]:
+        """Restrict an OpenAPI index to readable operations in its own namespace."""
+        prefix = self.api_index_path(node)
         return sorted(
             accessible_nodes(
                 self.catalog,
@@ -539,7 +582,18 @@ class RenderContextService:
         if view_name == "views/api_reference.html":
             context["playground_url"] = self.playground_url
             if node.meta.get("source_provider") == "openapi":
-                context["api_operations"] = self.api_operations(node, pages)
+                operations = self.api_operations(node, pages)
+                context["api_operations"] = operations
+                if not node.meta.get("api_operation"):
+                    context["api_previews"] = {
+                        op.node_id: _operation_preview(op.meta["api_operation"])
+                        for op in operations
+                    }
+                elif len(operations) > 32:
+                    index = self.catalog.get_path(self.api_index_path(node))
+                    if index and index in pages and self.catalog.can_access_node(index):
+                        context["api_index_href"] = index.url
+                        context["api_neighbors"] = _api_neighbors(node, operations)
         if (
             surface == "catalog"
             and title_is_first_heading(node)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 from collections.abc import Iterator
@@ -74,6 +75,12 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "Ink",
             "Use `print`.\n\n~~~python\nfrom example import greet\ngreet('hello')\n~~~\n\n"
             "| Example | Value |\n| --- | --- |\n| Ink | Paper |",
+        ),
+        (
+            "guides/play",
+            "Play",
+            "~~~javascript\nconsole.log([1, 2].map(n => n * 3).join(','))\n~~~\n\n"
+            '~~~python\nprint(sum(range(5)))\n~~~\n\n~~~json\n{"example":true}\n~~~',
         ),
         ("guides/two", "Second guide", "Second steps."),
         ("stack/_index", "Resources", ":::{child-cards}\n:columns: 1\n:::{/child-cards}"),
@@ -167,6 +174,9 @@ def test_starter_shows_authored_home_copy(manual: Path, page: Page) -> None:
     assert page.locator("#main h1:visible").all_inner_texts() == ["Welcome to Example manual"]
     assert page.locator("#welcome-to-example-manual").is_visible()
     assert page.locator("#main :is(h1, h2)").first.inner_text() == "Welcome to Example manual"
+    expect(page.locator(".docs-atlas")).to_be_hidden()
+    page.set_viewport_size({"width": 1280, "height": 800})
+    expect(page.locator(".docs-atlas")).to_be_visible()
     assert _WELCOME in page.locator(".chirp-theme-home__hero-copy").inner_text()
     assert page.locator("#main").inner_text().count(_WELCOME) == 1
 
@@ -203,7 +213,7 @@ def test_export_promotes_only_the_leading_rendered_title(
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-@pytest.mark.parametrize(("width", "column", "heading"), [(1440, 690, 54), (390, 351, 35)])
+@pytest.mark.parametrize(("width", "column", "heading"), [(1440, 690, 46), (390, 351, 32)])
 def test_docs_reader_geometry_and_palette(
     page: Page, width: int, column: int, heading: int
 ) -> None:
@@ -229,8 +239,8 @@ def test_docs_reader_geometry_and_palette(
         return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
     }""")
     for scheme, paper, ink, accent in (
-        ("dark", "rgb(22, 22, 22)", "rgb(245, 245, 245)", "rgb(255, 255, 255)"),
-        ("light", "rgb(255, 255, 255)", "rgb(24, 24, 24)", "rgb(0, 0, 0)"),
+        ("dark", "rgb(16, 22, 34)", "rgb(238, 243, 255)", "rgb(148, 181, 255)"),
+        ("light", "rgb(255, 255, 255)", "rgb(20, 33, 59)", "rgb(36, 84, 204)"),
     ):
         page.emulate_media(color_scheme=scheme)
         expect(menu).to_have_css("background-color", paper)
@@ -834,19 +844,56 @@ paths:
     post:
       operationId: createTeam
       summary: Create a team
+      tags: [Teams, Admin]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, default: never-publish-this}
+                members:
+                  type: array
+                  items:
+                    type: object
+                    required: [handle]
+                    properties:
+                      handle: {type: string}
+                      password: {type: string, format: password, example: never-publish-this}
+                      role:
+                        oneOf: [{type: string}, {type: integer}]
+                secret: {type: string, writeOnly: true, example: never-publish-this}
+                id: {type: integer, readOnly: true}
       responses:
-        '201': {description: Created}
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Team'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /teams/{id}:
     parameters:
       - {in: query, name: lookup, description: Superseded}
     get:
       operationId: getTeam
       summary: Get a team
+      tags: [Teams]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string}}
         - {in: query, name: lookup, required: true, description: 'Name | <img>', schema: {type: string}}
       responses:
         '200': {description: Success}
+components:
+  responses:
+    Conflict: {description: Team name already in use}
+  schemas:
+    Team:
+      type: object
+      properties:
+        id: {type: integer, example: 7}
+        secret: {type: string, writeOnly: true, example: never-publish-this}
 """
     )
     (root / "sample").mkdir()
@@ -955,6 +1002,82 @@ async def _check_reference_reader(reference_manual: Path) -> None:
             await page.route("**/*", serve)
             await page.goto(_ORIGIN + "/manual/rest/")
             search = page.locator(".fura-jump input")
+            inspector = page.locator(".fura-inspector")
+            assert "createTeam" in await inspector.inner_text()
+            await search.press("ArrowDown")
+            assert "getTeam" in await inspector.inner_text()
+            assert await inspector.get_by_role("link").get_attribute("href") == (
+                "/manual/rest/teams/getteam/"
+            )
+            tags = page.get_by_role("combobox", name="Filter by tag")
+            await tags.select_option(label="Admin")
+            assert await page.locator(".fura-endpoints li:visible").count() == 1
+            assert "createTeam" in await inspector.inner_text()
+            await tags.select_option(label="All tags")
+            methods = page.get_by_role("group", name="Operation filters")
+            await methods.get_by_role("button", name="POST").click()
+            await search.fill("getTeam")
+            assert await page.locator(".fura-jump [role=status]").inner_text() == "No matches"
+            await search.fill("team")
+            assert await page.locator(".fura-endpoints li:visible small").all_inner_texts() == [
+                "createTeam"
+            ]
+            await search.press("Enter")
+            await page.wait_for_url("**/manual/rest/teams/createteam/")
+            example = page.locator("[data-response-example]")
+            assert not await page.locator(".fura-request__schema .code-block-wrapper").count()
+            await example.wait_for(state="visible")
+            assert json.loads(await example.inner_text()) == [{"id": 7}]
+            assert await example.locator(".syntax-number").inner_text() == "7"
+            assert await example.locator(".syntax-attribute").inner_text() == '"id"'
+            assert "never-publish-this" not in await page.content()
+            await page.get_by_role("button", name="Schema", exact=True).click()
+            assert "integer" in await page.locator("[data-schema-tree]").inner_text()
+            await page.get_by_role("button", name="JSON", exact=True).click()
+            body = page.locator("[data-body] textarea")
+            await page.locator(".fura-response-notes summary").click()
+            assert (
+                "Team name already in use"
+                in await page.locator(".fura-response-notes").inner_text()
+            )
+            add_name = page.get_by_role("button", name="Add name", exact=True)
+            await body.fill("[]")
+            assert await add_name.is_disabled()
+            await body.fill('{"id":9876543210987654321,"id":2}')
+            await add_name.click()
+            await page.keyboard.insert_text("Ada")
+            assert '{"id":9876543210987654321,"id":2,' in await body.input_value()
+            assert json.loads(await body.input_value())["name"] == "Ada"
+            assert await page.get_by_role("button", name="Included name").is_disabled()
+            await body.fill("")
+            await page.get_by_role("button", name="Insert template").click()
+            assert json.loads(await body.input_value()) == {
+                "name": "string",
+                "members": [{"handle": "string"}],
+            }
+            await body.fill("{}")
+            await page.locator(".fura-property summary").click()
+            await page.get_by_label("members item 1.handle", exact=True).fill("ada")
+            await page.get_by_role("checkbox", name="role").check()
+            await page.get_by_label("members item 1.role type").select_option(label="integer")
+            await page.get_by_label("members item 1.role", exact=True).fill("2")
+            await page.get_by_role("button", name="+ Item").click()
+            await page.get_by_label("members item 2.handle", exact=True).fill("grace")
+            await page.get_by_role("button", name="Add members").click()
+            assert json.loads(await body.input_value()) == {
+                "members": [{"handle": "ada", "role": 2}, {"handle": "grace"}]
+            }
+            await body.fill("{")
+            assert await body.get_attribute("aria-invalid") == "true"
+            assert await page.locator("[data-format-json]").is_disabled()
+            await body.fill('{"id":9876543210987654321,"text":"a, b"}')
+            await page.locator("[data-format-json]").click()
+            assert '  "id": 9876543210987654321,' in await body.input_value()
+            await page.locator('[data-lang="python"]').click()
+            await page.locator("[data-expand-code]").click()
+            assert "import requests" in await page.locator(".fura-code-viewer").inner_text()
+            await page.keyboard.press("Escape")
+            await page.goto(_ORIGIN + "/manual/rest/")
             await search.fill("GET /teams")
             assert await page.locator(".fura-endpoints li:visible small").all_inner_texts() == [
                 "getTeam"
@@ -962,11 +1085,43 @@ async def _check_reference_reader(reference_manual: Path) -> None:
             await search.press("Enter")
             await page.wait_for_url("**/manual/rest/teams/getteam/")
             panel = page.locator(".fura-request")
+            await panel.locator("[data-snippet]").wait_for(state="visible")
+            assert "import requests" in await panel.locator("[data-snippet]").inner_text()
             await panel.get_by_label("Server").select_option(label="Sandbox")
             await panel.get_by_label("id", exact=True).fill("design / QA")
             assert await panel.locator("[data-preview]").inner_text() == (
                 "GET https://sandbox.example.org/teams/design%20%2F%20QA"
             )
+            await page.get_by_role("button", name="Open client").click()
+            client = page.get_by_role("dialog", name="API client")
+            await client.locator(".fura-http summary").click()
+            auth = client.get_by_label("Authentication", exact=True)
+            await auth.select_option("basic")
+            await client.get_by_role("button", name="+ Header").click()
+            name = client.get_by_label("Header name", exact=True)
+            await name.fill("Prefer")
+            await client.get_by_label("Header value", exact=True).fill("return=minimal")
+            snippet = client.locator("[data-snippet]")
+            assert 'os.environ["API_PASSWORD"]' in await snippet.inner_text()
+            assert "return=minimal" in await snippet.inner_text()
+            await name.fill("Authorization")
+            assert await client.get_by_role("button", name="Copy example", exact=True).is_disabled()
+            await name.fill("Prefer")
+            await client.get_by_role("button", name="+ Query").click()
+            await client.get_by_label("Query name", exact=True).fill("q")
+            await client.get_by_label("Query value", exact=True).fill("a & b")
+            assert "q=a+%26+b" in await snippet.inner_text()
+            await client.get_by_role("button", name="Duplicate").click()
+            await auth.select_option("cookie")
+            assert "API_COOKIE" in await snippet.inner_text()
+            await client.get_by_label("id", exact=True).fill("second")
+            await client.get_by_label("Request drafts").select_option(index=0)
+            assert await auth.input_value() == "basic"
+            assert await client.get_by_label("id", exact=True).input_value() == "design / QA"
+            await client.get_by_role("button", name="Discard").click()
+            assert await client.get_by_label("id", exact=True).input_value() == "second"
+            await client.get_by_role("button", name="Close", exact=True).click()
+            assert await panel.get_by_label("id", exact=True).input_value() == "second"
             assert "example.org" not in outside and "sandbox.example.org" not in outside
             assert await panel.locator("[data-action]").count() == 0
             assert await page.evaluate("document.body.scrollWidth") <= 390
@@ -1120,6 +1275,83 @@ def test_theme_edges_follow_swapped_app_root(page: Page, width: int, mode: str) 
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_smoke
+def test_appearance_menu_tracks_device_and_reader_choice(page: Page) -> None:
+    page.emulate_media(color_scheme="dark")
+    _visit(page)
+    trigger = page.get_by_role("button", name="Open appearance menu")
+    trigger.click()
+    menu = page.locator("#theme-menu-desktop")
+    expect(menu).to_have_css("background-color", "rgb(16, 22, 34)")
+    expect(menu.get_by_role("button", name="System")).to_have_attribute("aria-pressed", "true")
+    menu.get_by_role("button", name="Light").click()
+    _visit(page, "docs/get-started/")
+    trigger.click()
+    expect(menu).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(menu.get_by_role("button", name="Light")).to_have_attribute("aria-pressed", "true")
+    menu.get_by_role("button", name="OLED").click()
+    expect(page.locator("body")).to_have_css("background-color", "rgb(0, 0, 0)")
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_section_shortcuts_and_fallback_keep_export_prefix(page: Page) -> None:
+    _visit(page)
+    page.keyboard.press("Control+k")
+    dialog = page.locator("#search-modal")
+    dialog.get_by_role("combobox").press("ArrowDown")
+    shortcut = dialog.locator("[data-search-shortcuts] a").first
+    expect(shortcut).to_be_focused()
+    assert (shortcut.get_attribute("href") or "").startswith("/manual/")
+    shortcut.press("Enter")
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/reference/")
+    expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
+    page.get_by_role("button", name="All sections", exact=True).click()
+    field = page.locator("#reader-sections input")
+    field.fill("zircon & silver")
+    expect(page.locator("#reader-sections a:visible")).to_have_attribute(
+        "href", _ORIGIN + "/manual/search/?q=zircon+%26+silver"
+    )
+    field.fill("Resources")
+    field.press("Enter")
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/stack/")
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_expand_code_and_filter_quick_search_with_keyboard(page: Page) -> None:
+    _visit(page, "docs/guides/ink/")
+    expand = page.get_by_role("button", name="Expand code")
+    expand.click()
+    expect(page.locator(".fura-code-viewer pre")).to_contain_text("from example import greet")
+    viewer = page.locator(".fura-code-viewer")
+    viewer.get_by_role("button", name="Edit").click()
+    viewer.get_by_role("textbox").fill("temporary")
+    viewer.get_by_role("button", name="Reset").click()
+    expect(viewer.locator("pre")).to_contain_text("from example import greet")
+    page.keyboard.press("Escape")
+    expect(expand).to_be_focused()
+    page.keyboard.press("Control+k")
+    search = page.locator("#search-modal-input")
+    search.fill("guide")
+    filters = page.get_by_role("group", name="Filter suggestions by section")
+    expect(filters).to_be_visible()
+    filters.get_by_role("button").last.click()
+    expect(search).to_be_focused()
+    visible = page.locator("#search-modal .search-modal__result-link:visible")
+    badges = visible.locator(".search-modal__result-badge").all_inner_texts()
+    assert len(set(badges)) == 1
+    search.press("ArrowUp")
+    expect(visible.last).to_have_attribute("aria-selected", "true")
+    assert page.locator("#search-option-0").count() == 1
+    search.clear()
+    expect(filters).to_be_hidden()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
 def test_search_replaces_prompt_and_announces_one_empty_state(page: Page) -> None:
     from playwright.sync_api import expect
 
@@ -1132,6 +1364,7 @@ def test_search_replaces_prompt_and_announces_one_empty_state(page: Page) -> Non
     expect(prompt).to_be_visible()
     field.fill("Zircon")
     expect(dialog.get_by_role("option").first).to_be_visible()
+    expect(dialog.locator("mark").first).to_have_text("Zircon")
     expect(prompt).to_be_hidden()
     field.fill("zzzznosuchtopic9821")
     expect(dialog.locator('[role="status"]')).to_contain_text("No matches")
@@ -1255,7 +1488,9 @@ def test_default_menus_announce_and_reverse_without_stale_focus(page: Page) -> N
     page.keyboard.press("Enter")
     expect(panel).to_have_css("opacity", "1")
     expect(panel).not_to_have_attribute("inert", "")
-    page.locator("h1").click()
+    # The open menu must receive clicks even where it covers the landing title.
+    panel.locator("a").first.click(trial=True)
+    page.mouse.click(8, 8)
     expect(panel).to_be_hidden()
 
     page.set_viewport_size({"width": 390, "height": 810})
@@ -1513,3 +1748,167 @@ def test_motion_packet_must_follow_its_caption(page: Page) -> None:
     with pytest.raises(ValueError, match="packet off path"):
         check_trajectory(scene, "fura-relay", 0.35)
     assert scene.evaluate("el => PlumeMotion.getTimeline(el).progress") == 1
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+def test_large_catalog_navigation(browser: Browser, tmp_path: Path) -> None:
+    """Cover large-catalog controls without checking in a vendor spec or using the network."""
+    root = tmp_path / "volume"
+    run_command(["init", str(root), "--name", "Volume"])
+    (root / "config").mkdir(exist_ok=True)
+    (root / "config/autodoc.yaml").write_text(
+        "autodoc:\n  python:\n    enabled: false\n"
+        "  openapi:\n    enabled: true\n    output_prefix: rest\n    specs: [spec.json]\n"
+    )
+    schema = {"type": "object", "properties": {f"field{i}": {"type": "string"} for i in range(12)}}
+    query = {"in": "query", "name": "per_page", "schema": {"type": "integer"}}
+    paths = {
+        f"/records/{i:02}": {
+            "delete" if i == 2 else "get": {
+                "operationId": f"read{i:02}",
+                "summary": f"Read record {i:02}",
+                "tags": ["records" if i < 34 else "jobs"],
+                "parameters": [{"$ref": "#/components/parameters/page"}]
+                + [dict(query, name=f"option{j}") for j in range(8)],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {"application/json": {"schema": schema}},
+                    }
+                },
+            }
+        }
+        for i in range(40)
+    }
+    (root / "spec.json").write_text(
+        json.dumps(
+            {
+                "openapi": "3.1.0",
+                "info": {"title": "Volume", "version": "1.0.0"},
+                "paths": paths,
+                "components": {"parameters": {"page": query}},
+            }
+        )
+    )
+    for i in range(28):
+        headings = "".join(f"## Heading {j}\n\nText.\n\n" for j in range(8))
+        (root / f"content/docs/guides/item{i}.md").write_text(
+            f"---\ntitle: Item {i}\n---\n\n{headings}"
+        )
+    args = ["--app-root", str(root), "build", "--full", "--base-path", "/manual"]
+    with pytest.MonkeyPatch.context() as env, ThreadPoolExecutor(max_workers=1) as worker:
+        env.delenv("FURA_PLAYGROUND_URL", raising=False)
+        result = worker.submit(run_command, args).result()
+        assert result is None or result.ok, result
+    public = root / "public"
+    index = (public / "rest/index.html").read_text()
+    assert all(f'href="/manual/rest/volume/read{i:02}/"' in index for i in range(40))
+    tab = browser.new_page(viewport={"width": 1440, "height": 860}, reduced_motion="reduce")
+    try:
+        _serve_export(tab, public)
+        _visit(tab, "rest/")
+        rows = tab.locator(".fura-endpoints > li:visible")
+        expect(rows).to_have_count(12)
+        tab.keyboard.press("Control+k")
+        tab.locator("#search-modal-input").fill("records")
+        expect(tab.locator("#search-modal-results-list a").first).to_contain_text("GET")
+        tab.keyboard.press("Escape")
+        resources = tab.locator(".fura-resource-list button[value]")
+        tab.get_by_role("button", name="Sort by operation count").click()
+        expect(resources.first).to_have_attribute("value", "records")
+        tab.get_by_role("button", name="Pin jobs").click()
+        expect(resources.first).to_have_attribute("value", "jobs")
+        tab.reload()
+        expect(tab.get_by_role("button", name="Pin jobs")).to_have_attribute("aria-pressed", "true")
+        tab.get_by_label("Filter API resources").fill("job")
+        expect(tab.locator(".fura-resource-list button[value]:visible")).to_have_count(1)
+        resources.first.click()
+        expect(rows).to_have_count(6)
+        tab.locator(".fura-resource-all").click()
+        expect(rows).to_have_count(12)
+        tab.locator(".fura-operation-pages").get_by_text("Next").click()
+        expect(rows.first).to_contain_text("/records/12")
+        field = tab.locator(".fura-jump input")
+        field.fill("nothing-matches")
+        expect(tab.locator(".fura-jump [role=status]")).to_be_visible()
+        origin = field.bounding_box()
+        assert origin
+        expect(tab.locator(".fura-resource-all span")).to_have_text("0")
+        field.fill("/records/39")
+        expect(tab.locator(".fura-resource-all span")).to_have_text("1")
+        expect(resources.first).to_contain_text("1")
+        expect(field).to_be_visible()
+        position = field.bounding_box()
+        assert position and abs(origin["y"] - position["y"]) < 1
+        expect(rows).to_have_count(1)
+        field.press("Enter")
+        expect(tab.locator(".fura-all-operations")).to_have_attribute("href", "/manual/rest/")
+        expect(tab.locator(".fura-api-links li[data-operation]")).to_have_count(6)
+        expect(tab.locator(".fura-api-links [aria-current=page]")).to_contain_text("/records/39")
+        expect(tab.locator("[data-local-field=per_page]")).to_be_visible()
+        tab.locator("[data-local-fields] details summary").click()
+        tab.get_by_placeholder("Filter optional parameters").fill("option7")
+        expect(tab.locator("details [data-local-field]:visible")).to_have_count(1)
+        tab.get_by_placeholder("Filter response fields").fill("field11")
+        expect(tab.locator(".fura-response-fields [data-variant]:visible")).to_have_count(1)
+        tab.go_back()
+        expect(field).to_have_value("/records/39")
+        expect(rows).to_have_count(1)
+        expect(tab.locator(".fura-inspector h3")).to_have_text("Read record 39")
+        _visit(tab, "docs/guides/item27/")
+        sidebar = tab.get_by_placeholder("Filter this section")
+        expect(sidebar).to_be_visible()
+        expect(
+            tab.locator('#docs-sidebar .chirp-theme-docs-nav a[aria-current="page"]')
+        ).to_be_visible()
+        sidebar.fill("Item 13")
+        expect(tab.locator("div[data-tree-filter] a")).to_have_count(1)
+        sidebar.fill("")
+        tab.keyboard.press("Control+k")
+        tab.locator("#search-modal-input").fill("# Heading 7")
+        expect(tab.locator("#search-modal-results-list a")).to_have_count(1)
+        tab.locator("#search-modal-input").press("Enter")
+        expect(tab).to_have_url(re.compile("#heading-7$"))
+        expect(tab.locator("#search-modal")).not_to_be_visible()
+    finally:
+        tab.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+def test_run_isolated_examples(page: Page) -> None:
+    _visit(page, "docs/guides/play/")
+    block = page.locator(".code-block-wrapper").first
+    block.locator("[data-try-code]").click()
+    expect(block.get_by_label("Example output")).to_have_text("3,6")
+    block.locator("[data-inline-edit]").click()
+    inline = block.get_by_label("Edit inline example")
+    inline.fill("console.log(40 + 2)")
+    inline.press("Control+Enter")
+    expect(block.get_by_label("Example output")).to_have_text("42")
+    block.locator("[data-expand-code]").click()
+    viewer = page.locator(".fura-code-viewer")
+    result = viewer.get_by_label("Example output")
+    expect(viewer.locator("pre")).to_have_text("console.log(40 + 2)")
+    viewer.get_by_role("button", name="Edit").click()
+    editor = viewer.get_by_label("Edit example")
+    editor.fill("console.log(typeof document, typeof localStorage)")
+    editor.press("Control+Enter")
+    expect(result).to_have_text("undefined undefined")
+    editor.fill("await fetch('https://manual.test/no-network')")
+    editor.press("Control+Enter")
+    expect(viewer.get_by_role("status")).to_contain_text("Error")
+    expect(result).to_contain_text("TypeError")
+    editor.fill("while(true){}")
+    editor.press("Control+Enter")
+    viewer.get_by_role("button", name="Stop").click()
+    expect(viewer.get_by_role("status")).to_have_text("Stopped")
+    viewer.get_by_label("Code examples").select_option(index=1)
+    viewer.get_by_role("button", name="Run").click()
+    expect(result).to_have_text("10")
+    viewer.get_by_label("Code examples").select_option(index=2)
+    viewer.get_by_role("button", name="Validate").click()
+    expect(result).to_contain_text('"example": true')
+    page.keyboard.press("Escape")
+    expect(page.locator("iframe[title='Example runtime']")).to_have_count(0)

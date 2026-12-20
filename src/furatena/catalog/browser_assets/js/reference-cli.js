@@ -75,7 +75,14 @@
     const results = element('div', 'results');
     const status = element('span', 'status');
     status.setAttribute('role', 'status');
-    nav.append(element('strong', 'label', 'Command line'), search, status, results);
+    const root = commands[0].name.split(' ')[0];
+    const shared = commands.every(item => item.name.split(' ')[0] === root);
+    nav.append(element('strong', 'label', shared ? root : 'Command line'), search, status, results);
+    // A large command set starts with one working group. Preserve the
+    // reader's own disclosure choices when navigating between commands.
+    const dense = commands.length > 30;
+    const closed = new Set(dense ? commands.map(item => item.group) : []);
+    const names = new Set(commands.filter(item => !item.options.length).map(item => item.name));
 
     function render(active) {
       const query = search.value.trim().toLowerCase();
@@ -86,7 +93,9 @@
       results.replaceChildren();
       let count = 0;
       for (const group of [...Object.keys(tasks), 'Other commands']) {
-        let first = true;
+        const branch = element('details', 'group');
+        const label = element('summary', '', group);
+        branch.append(label);
         for (const command of ordered) {
           if (command.group !== group) continue;
           const name = command.name.toLowerCase();
@@ -96,18 +105,40 @@
             return words.every(word => text.includes(word));
           });
           if (!matched && !flags.length) continue;
-          if (first) results.append(element('strong', '', group));
-          first = false;
           count++;
-          const anchor = link(command.id, command.name);
+          const short = shared && !query && command.name !== root ? command.name.slice(root.length + 1) : command.name;
+          const anchor = link(command.id, short);
+          anchor.setAttribute('aria-label', command.name);
+          if (short.includes(' ') && !query && shared) {
+            const parent = command.name.slice(0, command.name.lastIndexOf(' '));
+            // Parent commands list their children in the editor. In a long
+            // rail expose only the branch containing the selected command.
+            if (dense && names.has(parent) && !active?.name.startsWith(parent + ' ')) continue;
+            anchor.className = 'fura-cli-subcommand';
+            if (names.has(parent)) anchor.textContent = command.name.slice(parent.length + 1);
+          }
           anchor.title = command.summary;
           if (active === command) anchor.setAttribute('aria-current', 'true');
           if (flags.length) {
-            results.append(element('span', '', command.name));
-            for (const flag of flags) results.append(link(flag.id, flag.label));
+            branch.append(element('span', '', command.name));
+            for (const flag of flags) branch.append(link(flag.id, flag.label));
           } else {
-            results.append(anchor);
+            branch.append(anchor);
           }
+        }
+        if (branch.childElementCount > 1) {
+          const initiallyOpen = !!query || !closed.has(group) || active?.group === group;
+          branch.open = initiallyOpen;
+          let open = initiallyOpen;
+          branch.addEventListener('toggle', () => {
+            if (query || !branch.isConnected || open === branch.open) return;
+            open = branch.open;
+            if (branch.open) closed.delete(group);
+            else closed.add(group);
+          });
+          const size = query ? branch.querySelectorAll('a').length : commands.filter(item => item.group === group).length;
+          label.append(element('small', '', String(size)));
+          results.append(branch);
         }
       }
       status.textContent = !count ? 'No matches' : query ? count + ' of ' + commands.length + ' commands' : '';
@@ -121,7 +152,7 @@
       if (event.isComposing) return;
       if (event.key === 'Enter') {
         event.preventDefault();
-        results.querySelector('a')?.click();
+        results.querySelector('details[open] a, :scope > a')?.click();
       } else if (event.key === 'Escape') {
         search.value = '';
         render(current);
@@ -133,6 +164,11 @@
       select(command) {
         current = command;
         render(command);
+        const target = results.querySelector('[aria-current]');
+        if (target) {
+          const y = target.getBoundingClientRect().top - results.getBoundingClientRect().top;
+          if (y < 0 || y + target.offsetHeight > results.clientHeight) results.scrollTop += y - results.clientHeight / 3;
+        }
       },
     };
   }
@@ -177,7 +213,14 @@
     return { ...option, field, row };
   }
 
-  function buildExamples(command) {
+  function commandExamples(command) {
+    if (command.name === 'fura serve') {
+      return {
+        Configured: {},
+        Preview: { '--preview': true },
+        'Alternate port': { '--host': '127.0.0.1', '--port': '8080' },
+      };
+    }
     if (command.name !== 'fura build') return {};
     const prefix = window.FURA_STATIC?.basePath || '/manual';
     return {
@@ -193,10 +236,10 @@
     title.tabIndex = -1;
     const permalink = link(command.id, command.name);
     title.append(permalink);
-    article.append(element('span', 'crumb', 'CLI / ' + command.group), title,
+    article.append(title,
       element('p', 'intro', command.summary));
 
-    const examples = buildExamples(command);
+    const examples = commandExamples(command);
     const presets = element('div', 'presets');
     for (const name of Object.keys(examples)) presets.append(button(name, () => reset(name)));
     const terminal = element('div', 'terminal');
@@ -220,7 +263,24 @@
     tools.append(terminal);
     const address = element('div', 'address');
     if (command.name === 'fura serve') tools.append(address);
-    article.append(presets);
+    if (presets.childElementCount) {
+      presets.setAttribute('role', 'group');
+      presets.setAttribute('aria-label', 'Command examples');
+      for (const preset of presets.children) {
+        const name = preset.textContent;
+        const args = examples[name];
+        const tokens = [command.name];
+        for (const { key } of command.options) {
+          if (!Object.hasOwn(args, key)) continue;
+          if (key.startsWith('-')) tokens.push(key);
+          if (args[key] !== true) tokens.push(quote(args[key]));
+        }
+        preset.dataset.example = name;
+        preset.setAttribute('aria-label', name);
+        preset.append(element('code', '', tokens.join(' ')));
+      }
+      tools.append(presets);
+    }
 
     const fields = command.options.map(optionRow);
     const byKey = new Map(fields.map(item => [item.key, item.field]));
@@ -245,7 +305,35 @@
       const heading = element('div', 'heading');
       heading.append(element('strong', '', modeFields.length ? 'Serving mode' : 'Options'), button('Reset example', () => reset(active)));
       article.append(heading);
-      if (presets.childElementCount) {
+      if (fields.length >= 10 && !presets.childElementCount && !modeFields.length) {
+        const filter = element('input', 'filter');
+        filter.type = 'search';
+        filter.placeholder = 'Filter flags';
+        filter.setAttribute('aria-label', filter.placeholder);
+        const count = element('small');
+        count.setAttribute('role', 'status');
+        const refresh = () => {
+          const terms = filter.value.trim().toLowerCase().split(/\s+/);
+          let matches = 0;
+          for (const item of fields) {
+            const text = [item.label, item.type, item.help].join(' ').toLowerCase();
+            item.row.hidden = !terms.every(term => text.includes(term));
+            if (!item.row.hidden) matches++;
+          }
+          count.textContent = matches === fields.length ? fields.length : matches + ' / ' + fields.length;
+        };
+        filter.addEventListener('input', refresh);
+        filter.addEventListener('keydown', event => {
+          if (event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            fields.find(item => !item.row.hidden)?.field.focus();
+          }
+        });
+        heading.firstChild.append(count);
+        article.append(filter);
+        refresh();
+      }
+      if (command.name === 'fura build') {
         for (const key of main) {
           const item = fields.find(option => option.key === key);
           if (item) article.append(item.row);
@@ -277,10 +365,10 @@
     }
     const help = element('div', 'help-command', 'Terminal help ');
     help.append(element('code', '', command.name + ' --help'));
-    tools.append(help);
+    if (!children.length) tools.append(help);
     const related = commands.filter(other => other !== command && other.group === command.group &&
       other.name.split(' ').length === 2);
-    if (related.length && command.group !== 'Other commands') {
+    if (related.length && !children.length && command.group !== 'Other commands') {
       const links = element('nav', 'related');
       links.setAttribute('aria-label', 'Related commands');
       links.append(element('strong', '', 'Related commands'));
@@ -292,7 +380,16 @@
       tools.append(links);
     }
     if (children.length && !fields.length) {
-      for (const child of children) article.append(link(child.id, child.name));
+      const choices = element('nav', 'children');
+      choices.setAttribute('aria-label', command.name + ' subcommands');
+      for (const child of children) {
+        const anchor = link(child.id, '');
+        anchor.setAttribute('aria-label', child.name);
+        anchor.append(element('code', '', child.name.slice(command.name.length + 1)),
+          element('small', '', child.summary));
+        choices.append(anchor);
+      }
+      article.append(choices);
     }
 
     const settings = element('div', 'settings');
@@ -301,7 +398,7 @@
 
     function update(selected) {
       for (const preset of presets.children) {
-        preset.setAttribute('aria-pressed', String(preset.textContent === selected));
+        preset.setAttribute('aria-pressed', String(preset.dataset.example === selected));
       }
       feedback.textContent = '';
       const parts = [element('span', '', command.name)];
@@ -337,11 +434,11 @@
       }
       if (missing.length) {
         note.textContent = 'Complete ' + missing.join(', ') + ' to copy.';
-      } else if (presets.childElementCount) {
+      } else if (command.name === 'fura build') {
         note.textContent = 'Output → ' + (byKey.get('output')?.value || 'Default public directory') +
           '  ·  URL prefix → ' + (byKey.get('--base-path')?.value || 'Derived from site URL');
       } else {
-        note.textContent = 'Preview only. Run this command in your terminal.';
+        note.textContent = '';
       }
     }
 
@@ -353,10 +450,19 @@
         if (field.type === 'checkbox' || field.type === 'radio') field.checked = !!values[key];
         else field.value = values[key] || '';
       }
-      if (modeFields.length) defaultMode.checked = true;
+      if (modeFields.length) defaultMode.checked = !modeFields.some(item => item.field.checked);
       update(name);
     }
-    article.addEventListener('input', () => update());
+    article.addEventListener('input', event => {
+      if (command.name === 'fura build' && event.target.checked) {
+        const full = byKey.get('--full');
+        const incremental = byKey.get('--incremental');
+        if (full && incremental && (event.target === full || event.target === incremental)) {
+          (event.target === full ? incremental : full).checked = false;
+        }
+      }
+      update();
+    });
     reset(Object.keys(examples)[0]);
     return article;
   }
@@ -376,7 +482,7 @@
     if (window.htmx?.version?.startsWith('2.')) frame.setAttribute('hx-history', 'false');
     frame.append(navigation.nav);
     let active;
-    function show() {
+    function show(initial = false) {
       const id = location.hash.slice(1);
       const match = commands.find(item => item.id === id || item.options.some(option => option.id === id));
       const command = match || (id && active) || commands.find(item => item.name === 'fura build') || commands[0];
@@ -390,8 +496,18 @@
       const details = field?.closest('details');
       if (details) details.open = true;
       const target = field || frame.querySelector('.fura-cli-title');
-      target.focus({ preventScroll: true });
-      (field?.closest('.fura-cli-option') || target).scrollIntoView({ block: field ? 'center' : 'start' });
+      if (field || !initial) target.focus({ preventScroll: true });
+      if (field) {
+        const filter = frame.querySelector('.fura-cli-filter');
+        if (filter && field.closest('[hidden]')) {
+          filter.value = '';
+          filter.dispatchEvent(new Event('input'));
+          field.focus({preventScroll: true});
+        }
+        field.closest('.fura-cli-option').scrollIntoView({block: 'center'});
+      } else if (target.getBoundingClientRect().top < 72 || target.getBoundingClientRect().bottom > innerHeight) {
+        target.scrollIntoView({block: 'start'});
+      }
     }
     frame.addEventListener('click', event => {
       const anchor = event.target.closest('a');
@@ -405,7 +521,7 @@
     for (const command of commands) {
       for (const node of command.source) node.classList.add('fura-cli-source');
     }
-    show();
+    show(true);
   }
 
   window.addEventListener('hashchange', () => {

@@ -92,6 +92,62 @@ def test_typed_doctests_and_signatures_stay_literal(tmp_path: Path) -> None:
     assert "&gt;&gt;&gt;" not in module.body_md
 
 
+def test_docstring_fields_preserve_continuations_and_literal_examples(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    (tmp_path / "src/sample/cache.py").write_text(
+        '''class Settings:
+    """Options.
+
+    Attributes:
+        loader: Lookup provider
+            with a fallback.
+        enabled (bool): Set when ready.
+
+    ```text
+    Attributes:
+        untouched: value
+    ```
+    """
+'''
+    )
+    nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site, workers=1)
+    module = next(n for n in nodes if n.slug == "api/sample/cache")
+    body = " ".join(module.body_html.split())
+    assert "<li><code>loader</code>: Lookup provider with a fallback.</li>" in body
+    assert "<li><code>enabled</code> (bool): Set when ready.</li>" in body
+    assert any("    untouched: value" in code for code in _Article(body=module.body_html).code)
+
+
+def test_declared_constructor_inputs_reach_static_reference(tmp_path: Path) -> None:
+    site = _fixture(tmp_path)
+    (tmp_path / "src/sample/cache.py").write_text(
+        """from dataclasses import dataclass, field
+
+@dataclass(kw_only=True)
+class Settings:
+    name: str
+    enabled: bool = True
+    keys: list = field(default_factory=list)
+    state: str = field(init=False)
+
+class Client:
+    def __init__(self, key: str, /, *, enabled: bool = True):
+        raise RuntimeError("never import")
+"""
+    )
+    run_command(["--app-root", str(site), "build", "--full"])
+    module = site / "public/api/sample/cache"
+    code = "".join(_Article((module / "index.html").read_text()).code)
+    markdown = (module / "index.md").read_text()
+    for signature in (
+        "Settings(*, name, enabled=True, keys=...)",
+        "Client(key: str, /, *, enabled: bool = True)",
+    ):
+        assert signature in code
+        assert signature in markdown
+    assert "never import" not in code
+
+
 def test_parameter_boundaries_reach_reader_and_agent_signatures(tmp_path: Path) -> None:
     site = _fixture(tmp_path)
     signatures = [

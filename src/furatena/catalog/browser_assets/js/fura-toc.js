@@ -118,11 +118,12 @@
   function updateProgress() {
     const scrollTop = window.scrollY;
     const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = Math.min((scrollTop / docHeight) * 100, 100);
+    const progress = docHeight > 0 ? Math.min(Math.max(scrollTop / docHeight, 0) * 100, 100) : 100;
 
     // Update progress bar
     if (progressBar) {
       progressBar.style.height = `${progress}%`;
+      progressBar.style.setProperty("--read-progress", progress + "%");
     }
 
     // Update progress position indicator

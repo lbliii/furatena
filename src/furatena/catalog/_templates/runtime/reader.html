@@ -1,7 +1,7 @@
 <script src="/docs-theme/local/js/fura-utils.js" defer></script>
 <script src="/docs-theme/local/js/fura-toc.js" defer></script>
 <script src="/docs-theme/local/js/fura-nav.js" defer></script>
-<script src="/docs-theme/local/js/docs-enhance.js" defer></script>
+<script src="/docs-theme/local/js/docs-enhance.js" defer{% if fura_python_runtime() %} data-project-python="{{ fura_python_runtime() }}"{% end %}></script>
 <script src="/docs-theme/local/js/fura-theme.js" defer></script>
 {% let _pa = page_assets ?? none %}
 {% if _pa %}

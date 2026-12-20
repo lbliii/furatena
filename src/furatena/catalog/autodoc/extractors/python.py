@@ -62,6 +62,8 @@ def _default(node: ast.expr | None) -> str | None:
 
 def _signature(
     func: ast.FunctionDef | ast.AsyncFunctionDef,
+    *,
+    constructor: str = "",
 ) -> tuple[str, dict[str, str | None]]:
     args = func.args
     parts: list[str] = []
@@ -81,6 +83,8 @@ def _signature(
     positional = args.posonlyargs + args.args
     offset = len(positional) - len(args.defaults)
     for index, arg in enumerate(positional):
+        if constructor and index == 0:
+            continue
         add(arg, args.defaults[index - offset] if index >= offset else None)
         if index + 1 == len(args.posonlyargs):
             parts.append("/")
@@ -92,10 +96,76 @@ def _signature(
         add(arg, value)
     if args.kwarg:
         add(args.kwarg, prefix="**")
+    if constructor:
+        return f"{constructor}({', '.join(parts)})", defaults
     prefix = "async def" if isinstance(func, ast.AsyncFunctionDef) else "def"
     ret = _annotation(func.returns)
     ret_suffix = f" -> {ret}" if ret else ""
     return f"{prefix} {func.name}({', '.join(parts)}){ret_suffix}", defaults
+
+
+def _constructor(node: ast.ClassDef) -> str:
+    """Show declared inputs only. Do not guess inherited or runtime-generated signatures."""
+    for method in node.body:
+        if (
+            isinstance(method, ast.FunctionDef)
+            and method.name == "__init__"
+            and not method.decorator_list
+        ):
+            return _signature(method, constructor=node.name)[0]
+    if node.bases or node.keywords:
+        return ""
+    decorator = next(
+        (
+            d
+            for d in node.decorator_list
+            if _annotation(d.func if isinstance(d, ast.Call) else d)
+            in {"dataclass", "dataclasses.dataclass"}
+        ),
+        None,
+    )
+    if not decorator:
+        return ""
+    settings = (
+        {k.arg: _annotation(k.value) for k in decorator.keywords}
+        if isinstance(decorator, ast.Call)
+        else {}
+    )
+    if settings.get("init", "True") != "True":
+        return ""
+    keyword_only = settings.get("kw_only") == "True"
+    regular: list[str] = []
+    keywords: list[str] = []
+    for field in node.body:
+        if not isinstance(field, ast.AnnAssign) or not isinstance(field.target, ast.Name):
+            continue
+        annotation = _annotation(field.annotation) or ""
+        if annotation in {"KW_ONLY", "dataclasses.KW_ONLY"}:
+            keyword_only = True
+            continue
+        if annotation.startswith(("ClassVar[", "typing.ClassVar[")):
+            continue
+        default = _default(field.value)
+        named = keyword_only
+        if isinstance(field.value, ast.Call) and _annotation(field.value.func) in {
+            "field",
+            "dataclasses.field",
+        }:
+            options = {k.arg: _annotation(k.value) for k in field.value.keywords}
+            if options.get("init") == "False":
+                continue
+            named = options.get("kw_only", str(named)) == "True"
+            default = "..." if "default_factory" in options else options.get("default")
+        if field.target.id.startswith("_"):
+            # Optional private implementation fields are not public call arguments.
+            if default is None:
+                return ""
+            continue
+        part = field.target.id + (f"={default}" if default is not None else "")
+        (keywords if named else regular).append(part)
+    if keywords:
+        regular.extend(["*", *keywords])
+    return f"{node.name}({', '.join(regular)})"
 
 
 class PythonExtractor:
@@ -181,6 +251,8 @@ class PythonExtractor:
             source_file=path,
             line_number=node.lineno,
         )
+        if signature := _constructor(node):
+            element.metadata["signature"] = signature
         decorators = [d.func if isinstance(d, ast.Call) else d for d in node.decorator_list]
         element.metadata["dataclass"] = any(
             _annotation(d) in {"dataclass", "dataclasses.dataclass"} for d in decorators

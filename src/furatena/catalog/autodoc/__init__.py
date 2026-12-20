@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from http import HTTPStatus
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
@@ -99,6 +100,31 @@ def _escape_docstring_prose(markdown: str) -> str:
     return re.sub(r"[<>]", escape, markdown)
 
 
+_DOC_FIELD = re.compile(r"    (\*{0,2}\w+(?:\.\w+)*)( \([^)]*\))?:(?: (.*))?")
+
+
+def _doc_fields(lines: list[str], start: int, result: list[str]) -> int:
+    """Keep Google-style fields distinct without treating prose as a definition."""
+    if lines[start] not in {"Attributes:", "Args:", "Keyword Args:", "Arguments:", "Raises:"}:
+        return start
+    pos = start + 1
+    fields: list[str] = []
+    while pos < len(lines) and lines[pos].startswith("    "):
+        line = lines[pos]
+        if match := _DOC_FIELD.fullmatch(line):
+            name, annotation, description = match.groups("")
+            fields.append(f"- `{name}`{annotation}: {description}".rstrip())
+        elif fields and line.startswith("      "):
+            fields.append("  " + line[8:] if line.startswith("        ") else line[4:])
+        else:
+            return start
+        pos += 1
+    if not fields:
+        return start
+    result.extend(("", f"**{lines[start][:-1]}**", "", *fields, ""))
+    return pos
+
+
 def _python_docstring(text: str) -> str:
     """Protect doctests before escaping prose or looking for Markdown links."""
     lines = text.split("\n")
@@ -133,6 +159,11 @@ def _python_docstring(text: str) -> str:
             else:
                 # One unclosed docstring must not absorb the next API member.
                 result.append(marker)
+            continue
+
+        end = _doc_fields(lines, pos - 1, result)
+        if end >= pos:
+            pos = end
             continue
 
         # Protect unfenced snippets such as Example: followed by a typed call.
@@ -264,7 +295,7 @@ def _element_to_markdown(element: Any, *, depth: int = 0) -> str:
         lines.append(_python_docstring(element.description))
         lines.append("")
 
-    if element.element_type in {"function", "method"}:
+    if element.element_type in {"class", "function", "method"}:
         signature = (element.metadata or {}).get("signature")
         if signature:
             lines.append(_python_block(signature))
@@ -631,11 +662,13 @@ def _openapi_nodes(
     if not operation_nodes:
         return []
 
+    count = len(operation_nodes)
+    total = f"{count} operation{'s' if count != 1 else ''}"
     index_md = "\n".join(
         [
             f"# {display_name}",
             "",
-            f"Catalog-native API operation reference ({len(operation_nodes)} operations).",
+            f"Catalog-native API operation reference ({total}).",
             "",
             "## Operations",
             "",
@@ -651,7 +684,7 @@ def _openapi_nodes(
             url=f"/{output_prefix}/",
             slug=output_prefix,
             title=display_name,
-            description=f"OpenAPI operation reference ({len(operation_nodes)} operations)",
+            description=f"OpenAPI operation reference ({total})",
             layout="api_reference",
             weight=60,
             section=output_prefix.split("/", 1)[0],
@@ -715,20 +748,111 @@ def _query_examples(param: dict[str, Any]) -> list[str]:
     return presets[:6]
 
 
+def _local_component(spec: dict[str, Any], value: Any, kind: str = "schemas") -> dict[str, Any]:
+    """Resolve a single local OpenAPI reference without fetching external documents."""
+    record = _openapi_mapping(value)
+    ref = str(record.get("$ref", ""))
+    prefix = f"#/components/{kind}/"
+    if not ref.startswith(prefix):
+        return record
+    components = _openapi_mapping(spec.get("components"))
+    return _openapi_mapping(_openapi_mapping(components.get(kind)).get(ref.removeprefix(prefix)))
+
+
+def _response_note(spec: dict[str, Any], code: str, value: Any) -> str:
+    note = _schema_summary(_openapi_mapping(value)) or _schema_summary(
+        _local_component(spec, value, "responses")
+    )
+    if note.lower() in {"", "response"} and re.fullmatch(r"[0-9]{3}", code):
+        try:
+            return HTTPStatus(int(code)).phrase
+        except ValueError:
+            return note
+    return note
+
+
+def _schema_summary(prop: dict[str, Any]) -> str:
+    """Short plain text for inline controls, independent of example payloads."""
+    text = str(prop.get("description") or "").strip().partition("\n")[0]
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text).replace("`", "")
+    return text if len(text) <= 160 else text[:159].rsplit(" ", 1)[0] + "…"
+
+
+def _request_shape(
+    spec: dict[str, Any], operation: dict[str, Any]
+) -> tuple[str, list[dict[str, Any]]]:
+    """Offer an editable JSON outline from public field types, never authored values."""
+    body = _local_component(spec, operation.get("requestBody"), "requestBodies")
+    media = _openapi_mapping(_openapi_mapping(body.get("content")).get("application/json"))
+    # Only project names and types. Bound the whole tree, including recursive
+    # references, and never serialize a component, default or example verbatim.
+    remaining = 160
+    scalar = {"string": "string", "integer": 0, "number": 0, "boolean": False}
+
+    def project(raw: Any, depth: int) -> dict[str, Any] | None:
+        nonlocal remaining
+        if remaining <= 0 or depth > 5:
+            return None
+        remaining -= 1
+        prop = _local_component(spec, raw)
+        if any(
+            item.get("readOnly") or item.get("writeOnly") or item.get("format") == "password"
+            for item in (prop, _openapi_mapping(raw))
+        ):
+            return None
+        choices = prop.get("oneOf") or prop.get("anyOf")
+        if isinstance(choices, list):
+            variants = [v for item in choices[:12] if (v := project(item, depth + 1))]
+            if not variants:
+                return None
+            return {
+                "type": "choice",
+                "description": _schema_summary(prop),
+                "choices": variants,
+                "value": variants[0]["value"],
+            }
+        kind = str(prop.get("type", "object" if "properties" in prop else ""))
+        result: dict[str, Any] = {"type": kind, "description": _schema_summary(prop)}
+        if kind in scalar:
+            return {**result, "value": scalar[kind]}
+        if kind == "array":
+            item = project(prop.get("items"), depth + 1)
+            return {**result, "items": item, "value": [item["value"]]} if item else None
+        if kind != "object":
+            return None
+        required = prop.get("required")
+        required = (
+            {name for name in required if isinstance(name, str)}
+            if isinstance(required, list)
+            else set()
+        )
+        properties = _openapi_mapping(prop.get("properties"))
+        children = []
+        for name in sorted(properties, key=lambda name: name not in required):
+            if remaining <= 0:
+                break
+            if field := project(properties[name], depth + 1):
+                children.append({**field, "name": name, "required": name in required})
+        if not children:
+            return None
+        value = {child["name"]: child["value"] for child in children if child["required"]}
+        return {**result, "children": children, "value": value}
+
+    root = project(media.get("schema"), 0)
+    if not root or root["type"] != "object":
+        return "", []
+    fields = root["children"]
+    skeleton = {field["name"]: field["value"] for field in fields[:24]}
+    for field in fields:
+        field["schema_json"] = json.dumps(field, ensure_ascii=False, separators=(",", ":"))
+        # The reader receives the tree only once, as inert, escaped data.
+        for detail in ("children", "items", "choices", "value"):
+            field.pop(detail, None)
+    return json.dumps(skeleton, indent=2, ensure_ascii=False), fields
+
+
 def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[dict[str, Any]]:
     """Summarize the first documented success payload, following local schema refs only."""
-
-    components = _openapi_mapping(spec.get("components"))
-
-    def resolve(value: Any, kind: str = "schemas") -> dict[str, Any]:
-        record = _openapi_mapping(value)
-        ref = str(record.get("$ref", ""))
-        prefix = f"#/components/{kind}/"
-        if ref.startswith(prefix):
-            return _openapi_mapping(
-                _openapi_mapping(components.get(kind)).get(ref.removeprefix(prefix))
-            )
-        return record
 
     def properties(shape: dict[str, Any], *, nested: bool) -> list[dict[str, Any]]:
         # Limit expansion to one level, including self-referential array items.
@@ -736,7 +860,7 @@ def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[di
         fields: list[dict[str, Any]] = []
         required = shape.get("required")
         for name, raw in _openapi_mapping(shape.get("properties")).items():
-            prop = resolve(raw)
+            prop = _local_component(spec, raw)
             if prop.get("writeOnly") is True or _openapi_mapping(raw).get("writeOnly") is True:
                 continue
             field: dict[str, Any] = {
@@ -749,7 +873,9 @@ def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[di
             if isinstance(example, str | bool | int) and len(str(example)) <= 160:
                 field["example_json"] = json.dumps(example)
             if not nested:
-                child = resolve(prop.get("items")) if field["type"] == "array" else prop
+                child = (
+                    _local_component(spec, prop.get("items")) if field["type"] == "array" else prop
+                )
                 field["children"] = properties(child, nested=True)
             fields.append(field)
         return fields
@@ -758,18 +884,29 @@ def _response_fields(spec: dict[str, Any], operation: dict[str, Any]) -> list[di
     for code in sorted(responses, key=str):
         if not str(code).startswith("2"):
             continue
-        content = _openapi_mapping(resolve(responses[code], "responses").get("content"))
-        schema = resolve(_openapi_mapping(content.get("application/json")).get("schema"))
+        content = _openapi_mapping(
+            _local_component(spec, responses[code], "responses").get("content")
+        )
+        schema = _local_component(
+            spec, _openapi_mapping(content.get("application/json")).get("schema")
+        )
         choices = schema.get("oneOf") or schema.get("anyOf")
         variants = choices if isinstance(choices, list) else [schema]
         fields = []
         for index, variant in enumerate(variants, start=1):
-            shape = resolve(variant)
+            shape = _local_component(spec, variant)
             label = ""
             if len(variants) > 1:
                 ref = str(_openapi_mapping(variant).get("$ref", "")).rsplit("/", 1)[-1]
                 label = str(shape.get("title") or ref or f"Option {index}")
+            collection = shape.get("type") == "array"
+            if collection:
+                shape = _local_component(spec, shape.get("items"))
+                if shape.get("writeOnly") is True:
+                    continue
             for field in properties(shape, nested=False):
+                if collection:
+                    field["array_item"] = True
                 fields.append({**field, "variant": label, "status": str(code)})
         if fields:
             return fields
@@ -822,7 +959,8 @@ def _openapi_operation_nodes(
                 operation.get("summary") or operation.get("description") or operation_id
             ).strip()
             description = summary.split("\n", 1)[0][:240]
-            parameters = _query_parameters(item, operation)
+            parameters = _query_parameters(item, operation, spec)
+            skeleton, request_fields = _request_shape(spec, operation)
             api_operation = {
                 "operation_id": operation_id,
                 "method": method_l.upper(),
@@ -831,7 +969,13 @@ def _openapi_operation_nodes(
                 "tags": tags,
                 "schemas": schemas,
                 "request_bodies": request_bodies,
+                "request_skeleton": skeleton,
+                "request_fields": request_fields,
                 "responses": responses,
+                "response_notes": {
+                    str(code): _response_note(spec, str(code), value)
+                    for code, value in _openapi_mapping(operation.get("responses")).items()
+                },
                 "response_fields": _response_fields(spec, operation),
                 "query_names": list(parameters),
                 "query_examples": {
@@ -854,7 +998,7 @@ def _openapi_operation_nodes(
                 spec_path=spec_path,
                 config=config,
             )
-            body_md = _openapi_operation_markdown(api_operation, operation, item)
+            body_md = _openapi_operation_markdown(api_operation, operation, parameters)
             slug = f"{spec_prefix}/{_slugify(operation_id) or operation_id.lower()}".strip("/")
             meta = {
                 "source": "autodoc",
@@ -1101,15 +1245,21 @@ def _openapi_external_docs(value: Any) -> list[dict[str, str]]:
 
 
 def _query_parameters(
-    path_item: dict[str, Any], operation: dict[str, Any]
+    path_item: dict[str, Any], operation: dict[str, Any], spec: dict[str, Any]
 ) -> dict[str, dict[str, Any]]:
     """An operation may override a path-level parameter of the same name."""
     params: dict[str, dict[str, Any]] = {}
+    shared = _openapi_mapping(_openapi_mapping(spec.get("components")).get("parameters"))
+    prefix = "#/components/parameters/"
     for scope in (path_item, operation):
         entries = scope.get("parameters")
         if not isinstance(entries, list):
             continue
         for entry in entries:
+            ref = str(_openapi_mapping(entry).get("$ref", ""))
+            if ref.startswith(prefix):
+                key = ref.removeprefix(prefix).replace("~1", "/").replace("~0", "~")
+                entry = shared.get(key)
             if not isinstance(entry, dict) or entry.get("in") != "query":
                 continue
             name = entry.get("name")
@@ -1118,9 +1268,7 @@ def _query_parameters(
     return params
 
 
-def _query_parameter_rows(path_item: dict[str, Any], operation: dict[str, Any]) -> list[str]:
-    params = _query_parameters(path_item, operation)
-
+def _query_parameter_rows(params: dict[str, dict[str, Any]]) -> list[str]:
     def cell(value: object) -> str:
         # Keep table cells on one line and render user-supplied prose as text.
         text = " ".join(str(value).split())
@@ -1140,7 +1288,7 @@ def _query_parameter_rows(path_item: dict[str, Any], operation: dict[str, Any]) 
 
 
 def _openapi_operation_markdown(
-    api_operation: dict[str, Any], operation: dict[str, Any], path_item: dict[str, Any]
+    api_operation: dict[str, Any], operation: dict[str, Any], parameters: dict[str, dict[str, Any]]
 ) -> str:
     lines = [
         f"# {api_operation['method']} {api_operation['path']}",
@@ -1163,8 +1311,16 @@ def _openapi_operation_markdown(
             lines.append(f"- {label}: " + ", ".join(f"`{value}`" for value in values))
     description = str(operation.get("description") or "").strip()
     if description and description != api_operation["summary"]:
-        lines.extend(("", "## Description", "", _markdown_safe_text(description)))
-    if rows := _query_parameter_rows(path_item, operation):
+        prose = _markdown_safe_text(description)
+        # Keep blockquote markers while continuing to escape raw HTML in the spec.
+        prose = re.sub(r"(?m)^&gt;(?= |$)", ">", prose)
+        prose = re.sub(
+            r"(?m)^> \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$",
+            lambda match: "> **" + match[1].title() + "**",
+            prose,
+        )
+        lines.extend(("", "## Description", "", prose))
+    if rows := _query_parameter_rows(parameters):
         lines.extend(
             (
                 "",
