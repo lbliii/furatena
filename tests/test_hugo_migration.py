@@ -700,3 +700,35 @@ title: Example
     translated = (out / "content/_locale/zh-cn/docs/example.md").read_text()
     assert "[中文](/zh-cn/docs/types/#ports-zh)" in translated
     assert "[English](/docs/types/#Ready)" in translated
+
+
+def test_qualified_symbol_requires_a_unique_sibling_heading(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "src")
+    docs = src / "content/en/docs"
+    (docs / "first.md").write_text("""---
+title: First
+---
+[TypeName](#api-v2-TypeName)
+[OtherType](#api-v2-OtherType)
+[ThirdType](#api-v2-ThirdType)
+[Unqualified](#Unqualified)
+[Wrong label](#api-v2-TypeName)
+""")
+    (docs / "second.md").write_text("""---
+title: Second
+---
+## `TypeName` {#api-v2-TypeName}
+## OtherType {#api-v2-OtherType}
+## Wrong title {#api-v2-ThirdType}
+## Unqualified {#Unqualified}
+""")
+    (docs / "third.md").write_text("---\ntitle: Third\n---\n## OtherType {#api-v2-OtherType}\n")
+    out = tmp_path / "out"
+    report = import_hugo_site(src, out, section="docs")
+    body = (out / "content/docs/first.md").read_text()
+    assert "[TypeName](/docs/second/#api-v2-TypeName)" in body
+    for name in ("OtherType", "ThirdType"):
+        assert f"[{name}](#api-v2-{name})" in body
+    assert "[Unqualified](#Unqualified)" in body
+    assert "[Wrong label](#api-v2-TypeName)" in body
+    assert any(r["reason"] == "sibling-symbol" for r in report.link_audit["fragment_rewrites"])

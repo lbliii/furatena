@@ -107,7 +107,9 @@ such as `/docs/types/#new`. Existing anchors always win. The importer checks
 the replacement against the target article, then records accepted changes in
 `fragment_rewrites` with their source and reason. Without a rule it uses a
 unique heading match, an explicit symbol label, or the same section ID on the
-reader's translation or default page. Review ambiguous IDs in the rendered audit.
+reader's translation or default page. For local references to qualified API
+symbols, it also checks sibling pages for a unique match on both the complete
+ID and the symbol title. Review ambiguous IDs in the rendered audit.
 Check `rewrites` for entries marked `reviewed` and `unused_link_map` for stale
 or unresolved rules. The rendered article audit checks local paths, including
 fallback pages. The separate `rendered_links.fragments` section checks IDs and named
