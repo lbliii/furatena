@@ -764,3 +764,7 @@ started, available API index and theme stylesheet byte for byte. The browser
 then checks canonical URLs, headings, responsive layout, keyboard focus,
 backlinks, Actions menus, code examples and interactive homepage playback.
 A failed site leaves evidence and does not prevent the other checks.
+
+## Search discovery
+
+After `make ci-export` the Pages workflow runs the [offline discovery audit](../.github/discovery/README.md) on `app/public` before the mirror rewrites its canonicals. It measures the full exported link graph. The separate hosted checks cover production responses.
