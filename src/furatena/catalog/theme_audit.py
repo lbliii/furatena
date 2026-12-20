@@ -24,7 +24,7 @@ def check_wide_layout(page: Page) -> None:
     """Check the loaded homepage once, independently of reader and theme interactions."""
     original = page.viewport_size
     if original is None:
-        raise ValueError("Wide layout checks require a fixed browser viewport")
+        raise ValueError("Wide layout checks require a fixed browser viewport.")
     peaks = {}
     try:
         for width in WIDE_WIDTHS:
@@ -32,7 +32,10 @@ def check_wide_layout(page: Page) -> None:
             result = page.evaluate(WIDE_PROBE, peaks)
             peaks = result["peaks"]
             if result["issues"]:
-                raise ValueError(f"{page.url} at {width}px: " + "; ".join(result["issues"]))
+                details = "; ".join(result["issues"])
+                raise ValueError(
+                    f"The wide layout check failed for {page.url} at {width}px. {details}."
+                )
     finally:
         page.set_viewport_size(original)
 
