@@ -73,9 +73,6 @@ input = true
   <span>Publishing disabled</span>
 </aside>
 {% end %}
-{% if search_enabled ?? true %}
-{% block host_search_modal %}{% end %}
-{% end %}
 <main id="main" class="fura-main"
       data-chirp-scroll="auto" tabindex="-1"
       hx-boost:inherited="true" hx-target:inherited="#main" hx-swap:inherited="innerHTML" hx-select:inherited="#page-root" hx-sync:inherited="#main:replace">
@@ -83,6 +80,9 @@ input = true
   {% block page_root %}{% end %}
   {% end %}
 </main>
+{% if search_enabled ?? true %}
+{% block host_search_modal %}{% end %}
+{% end %}
 {% if fura_brand() and fura_brand().show_credit %}<footer class="fura-credit">Powered by Furatena</footer>{% end %}
 {# Chirp boosted responses swap these shell regions by id. They stay outside #main. #}
 <div id="chirp-shell-actions" hidden></div>
