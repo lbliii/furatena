@@ -589,6 +589,32 @@ def test_legacy_nested_fence_only_allows_verified_page_prefixes(tmp_path, upgrad
             upgrade._compare_download(path, before, after, version=version, released=tmp_path)
 
 
+def test_legacy_prefix_repair_preserves_verified_section(tmp_path, upgrade):
+    old, new = tmp_path / "old", tmp_path / "new"
+    for root in (old, new):
+        (root / "docs").mkdir(parents=True)
+        (root / "docs/index.html").write_text('<h2 id="set_highlighter">API</h2>')
+    (old / "export.manifest.json").write_text('{"base_path":"/project"}')
+    before = "````md\n```sh\n````\nSee [API](/docs/#set_highlighter)"
+    after = before.replace("/docs/", "/project/docs/")
+
+    def check(text):
+        upgrade._compare_download(
+            Path("guide/index.md"), before, text, version="0.6.11", released=old, candidate=new
+        )
+
+    check(after)
+    with pytest.raises(AssertionError, match="changed downloadable content"):
+        check(after.replace("#set_highlighter", "#other"))
+    for root in (new, old):
+        page = root / "docs/index.html"
+        html = page.read_text()
+        page.write_text("<h2>API</h2>")
+        with pytest.raises(AssertionError, match="changed downloadable content"):
+            check(after)
+        page.write_text(html)
+
+
 def test_wiki_example_upgrade_requires_source_and_code_on_both_sides(tmp_path, upgrade):
     old = tmp_path / "released/output/public"
     new = tmp_path / "candidate/output/public"

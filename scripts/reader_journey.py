@@ -114,20 +114,29 @@ def _custom_home(page: Page, name: str, base: str, capture: Path) -> None:
             check_contrast(target)
         check_contrast(action)
     check_in_view(action)
-    # Kida moved the primary example onto the home page. Keep the older
-    # component tutorial contract for deployed archives that still link to it.
-    inline = name == "kida" and action.get_attribute("href") == "#run"
-    if inline:
-        destination = "#run"
-    expect(action).to_have_attribute("href", destination if inline else f"/{name}/{destination}")
+    # Some releases put the primary tutorial directly on the home page.
+    inline = {"kida": "#run", "patitas": "#heading"}.get(name)
+    if inline and action.get_attribute("href") == inline:
+        destination = inline
+    href = destination if destination.startswith("#") else f"/{name}/{destination}"
+    expect(action).to_have_attribute("href", href)
     page.screenshot(path=capture)
     click_stable(action)
     expect(page).to_have_url(base + destination)
-    if inline:
+    if destination == "#run":
         heading = page.locator("#run h2").first
         expect(heading).to_have_text("Run it locally")
         expect(heading).to_be_in_viewport()
         expect(page.locator("#run pre").first).to_be_visible()
+    elif destination == "#heading":
+        heading = page.locator("#heading h2").first
+        expect(heading).to_have_text("Make it a heading")
+        expect(heading).to_be_in_viewport()
+        example = page.locator("#booktext .after").first
+        expect(example).to_be_hidden()
+        page.locator("#make-heading").check()
+        expect(example).to_be_visible()
+        expect(example).to_have_text("##")
     expect(page.locator("h1:visible").first).to_be_visible()
     page.evaluate("document.fonts.ready")
     check_viewport(page)

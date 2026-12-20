@@ -185,7 +185,7 @@ def _without_generated_fields(text: str) -> str:
     )
 
 
-def _repair_legacy_fence_links(text: str, released: Path) -> str:
+def _repair_legacy_fence_links(text: str, released: Path, candidate: Path | None) -> str:
     """Model the 0.6.11 fence toggle independently of the candidate renderer.
 
     After a short example fence inside a longer one, the old publisher
@@ -199,12 +199,19 @@ def _repair_legacy_fence_links(text: str, released: Path) -> str:
         return text
 
     def scope(match: re.Match[str]) -> str:
-        url = match[1]
+        url, fragment = match.groups()
         if url.startswith(base + "/") or ".." in url.split("/"):
             return match[0]
-        if (released / url[1:] / "index.html").is_file():
-            return f"]({base}{url})"
-        return match[0]
+        page = Path(url[1:]) / "index.html"
+        if not (released / page).is_file():
+            return match[0]
+        if fragment:
+            if candidate is None or not (candidate / page).is_file():
+                return match[0]
+            anchor = f' id="{fragment[1:]}"'
+            if any(anchor not in (root / page).read_text() for root in (released, candidate)):
+                return match[0]
+        return f"]({base}{url}{fragment or ''})"
 
     legacy = ""
     fence = ""
@@ -219,7 +226,7 @@ def _repair_legacy_fence_links(text: str, released: Path) -> str:
             elif run.startswith(fence) and not rest.strip():
                 fence = ""
         elif legacy and not fence and "`" not in line:
-            line = re.sub(r"\]\((/[\w.-]+(?:/[\w.-]+)*/?)\)", scope, line)
+            line = re.sub(r"\]\((/[\w.-]+(?:/[\w.-]+)*/?)(#[\w-]+)?\)", scope, line)
         lines.append(line)
     return "".join(lines)
 
@@ -284,7 +291,7 @@ def _compare_download(
         if candidate is not None:
             after = _legacy_wiki_examples(path, after, released, candidate)
         if version == "0.6.11":
-            before = _repair_legacy_fence_links(before, released)
+            before = _repair_legacy_fence_links(before, released, candidate)
         if before == after:
             return
     if path.parts[0] == "api":
