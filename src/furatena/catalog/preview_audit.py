@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = args.output_dir.resolve()
         prefix = urlsplit(args.site_url).path.rstrip("/")
-        catalog = json.loads(_local(root, "catalog.json").read_text(encoding="utf-8"))
+        catalog = json.loads(_local(root, "catalog.json").read_bytes().decode("utf-8"))
         pages = {}
         for item in catalog["pages"]:
             path = item["url"]

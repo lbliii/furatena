@@ -258,7 +258,7 @@ def _representative_smoke(frozen_root: Path, *, page_count: int) -> dict[str, st
     values: dict[str, Any] = {}
     for name in _REQUIRED_FROZEN[:3]:
         try:
-            values[name] = json.loads((frozen_root / name).read_text(encoding="utf-8"))
+            values[name] = json.loads((frozen_root / name).read_bytes().decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise GenerationContractError(
                 "representative_surface_failed",
