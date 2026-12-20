@@ -24,10 +24,10 @@ _ROOT_PATH_RE = re.compile(
     rf"""(?P<prefix>\s(?:{"|".join(_ROOT_PATH_ATTRS)})=(["']))(?P<url>/[^"']*)""",
     re.IGNORECASE,
 )
-_JSON_URL_KEYS = ("canonical_url", "href", "og_url", "page_url", "self", "url")
-_JSON_URL_RE = re.compile(
-    rf'("(?:{"|".join(_JSON_URL_KEYS)}|[^"]*(?:_href|_url))"\s*:\s*")(/[^"]*)(")'
-)
+# Look for a root-relative value first. Searching every quoted string for
+# a possible key suffix also scans all the article bodies in large catalogs.
+_JSON_URL_ENDINGS = ('"url', '"href', '"self', "_url", "_href")
+_JSON_URL_RE = re.compile(r'("\s*:\s*")(/[^"]*)(")')
 
 
 READER_MANIFEST = "reader-manifest.json"
@@ -145,6 +145,8 @@ def prefix_root_paths(text: str, base_path: str, *, routes: frozenset[str] = fro
         return f"{match.group('prefix')}{normalized}{url}"
 
     def json_repl(match: re.Match[str]) -> str:
+        if not match.string.endswith(_JSON_URL_ENDINGS, 0, match.start()):
+            return match[0]
         url = match.group(2)
         if _already_scoped(url, normalized, routes):
             return match.group(0)
@@ -158,8 +160,10 @@ def prefix_root_paths(text: str, base_path: str, *, routes: frozenset[str] = fro
         urls = re.sub(r"(?<!\S)/(?!/)[^\s,]+", scope_url, value)
         return attrs + quote + urls + quote
 
-    text = re.sub(r"""(\s(?:imagesrcset|srcset)\s*=\s*)(["'])([^"']+)\2""", srcset_repl, text)
-    text = _ROOT_PATH_RE.sub(html_repl, text)
+    if "srcset" in text:
+        text = re.sub(r"""(\s(?:imagesrcset|srcset)\s*=\s*)(["'])([^"']+)\2""", srcset_repl, text)
+    if '="/' in text or "='/" in text:
+        text = _ROOT_PATH_RE.sub(html_repl, text)
     return _JSON_URL_RE.sub(json_repl, text)
 
 

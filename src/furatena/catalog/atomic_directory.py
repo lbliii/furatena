@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
+import sys
 import uuid
 from pathlib import Path
 
@@ -23,10 +25,37 @@ class AtomicDirectoryTransaction:
         self.reconcile(self.target, operation=self.operation)
         self.target.parent.mkdir(parents=True, exist_ok=True)
         if seed_existing and self.target.is_dir():
-            shutil.copytree(self.target, self.staging, copy_function=shutil.copy2)
+            self._seed()
         else:
             self.staging.mkdir(parents=True)
         return self.staging
+
+    def _seed(self) -> None:
+        # Darwin's system copy can clone a complete tree on APFS. The staged
+        # files have independent inodes even if the exporter writes in place.
+        # Never hard-link writable output to the last successful publication.
+        # A seeded link could redirect a later in-place write outside staging.
+        pending = [self.target]
+        while pending:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+                    elif not entry.is_file(follow_symlinks=False):
+                        self.staging.mkdir()
+                        return
+        if sys.platform == "darwin":
+            try:
+                subprocess.run(
+                    ["/bin/cp", "-cRp", str(self.target), str(self.staging)],
+                    check=True,
+                    stderr=subprocess.PIPE,
+                )
+                return
+            except OSError, subprocess.CalledProcessError:
+                if self.staging.exists():
+                    shutil.rmtree(self.staging)
+        shutil.copytree(self.target, self.staging, copy_function=shutil.copy2)
 
     def commit(self) -> None:
         if not self.staging.is_dir():

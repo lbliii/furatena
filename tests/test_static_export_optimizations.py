@@ -227,7 +227,7 @@ def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
     assert first["page_count"] > 0
     from unittest.mock import patch
 
-    from furatena.catalog import preview_audit
+    from furatena.catalog import preview_audit, static_export
 
     # A clean build must verify output bytes without cloning the publication
     # tree, re-rendering HTML, or decoding social images a second time.
@@ -250,7 +250,10 @@ def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
     image.write_bytes(b"?" + original_image[1:])
     obsolete = public / "obsolete.txt"
     obsolete.write_text("stale")
-    build("--incremental")
+    with patch.object(static_export, "render_images", wraps=static_export.render_images) as cards:
+        build("--incremental")
+        cards.assert_called_once()
+        assert cards.call_args.args[1] == ("jpg",)
     assert image.read_bytes() == original_image
     assert not obsolete.exists()
 
@@ -258,17 +261,27 @@ def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
     md = public / "docs/get-started.md"
     old_md = md.read_bytes()
     md.write_bytes(b"?" + old_md[1:])
-    with patch.object(preview_audit, "check_social_image", side_effect=AssertionError):
+    with (
+        patch.object(preview_audit, "check_social_image", side_effect=AssertionError),
+        patch.object(static_export, "render_images", side_effect=AssertionError),
+    ):
         # Restoring the original bytes also restores their verified previews.
         assert build("--incremental")["page_count"] == 1
     assert page.read_bytes()[0] == original[0]
     assert md.read_bytes() == old_md
     with (site / "content/docs/get-started.md").open("a") as handle:
         handle.write("\n\nNewly published paragraph.\n")
-    with patch.object(
-        preview_audit, "check_social_image", wraps=preview_audit.check_social_image
-    ) as checked:
+    with (
+        patch.object(
+            preview_audit, "check_social_image", wraps=preview_audit.check_social_image
+        ) as checked,
+        patch.object(
+            static_export, "_source_digest", wraps=static_export._source_digest
+        ) as digests,
+    ):
         edited = build("--incremental")
+        ids = [item.args[0].node_id for item in digests.call_args_list]
+        assert ids and len(ids) == len(set(ids))
         assert 0 < checked.call_count < 2 * first["page_count"]
     assert 0 < edited["page_count"] < first["page_count"]
     assert "Newly published paragraph." in page.read_text()

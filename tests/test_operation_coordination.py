@@ -289,6 +289,44 @@ def test_partial_write_and_interrupted_promotion_restore_last_known_good(tmp_pat
     assert not pending.exists()
 
 
+def test_staging_recovers_from_partial_clone(tmp_path: Path, monkeypatch) -> None:
+    from furatena.catalog import atomic_directory
+
+    target = tmp_path / "live"
+    target.mkdir()
+    (target / "page").write_text("original")
+    transaction = AtomicDirectoryTransaction(target, operation="export")
+
+    def partial_copy(*args, **kwargs):
+        transaction.staging.mkdir()
+        (transaction.staging / "partial").touch()
+        raise OSError("clone unsupported")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(atomic_directory.sys, "platform", "darwin")
+        patch.setattr(atomic_directory.subprocess, "run", partial_copy)
+        staging = transaction.prepare()
+    assert not (staging / "partial").exists()
+    assert (staging / "page").read_text() == "original"
+    (staging / "page").write_text("edit")
+    transaction.cleanup()
+    assert (target / "page").read_text() == "original"
+
+
+def test_staging_does_not_follow_links(tmp_path: Path) -> None:
+    target = tmp_path / "live"
+    target.mkdir()
+    outside = tmp_path / "outside"
+    outside.write_text("private")
+    (target / "page").symlink_to(outside)
+    transaction = AtomicDirectoryTransaction(target, operation="export")
+    staging = transaction.prepare()
+    assert not list(staging.iterdir())
+    (staging / "page").write_text("new")
+    transaction.cleanup()
+    assert outside.read_text() == "private"
+
+
 def test_manifest_write_failure_preserves_previous_manifest(tmp_path: Path, monkeypatch) -> None:
     path = tmp_path / "export.manifest.json"
     first = DeploymentManifest(
