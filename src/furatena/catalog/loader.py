@@ -880,9 +880,16 @@ class DocCatalog:
             sections=adapted.sections,
         )
 
-    def _register_node(self, node: DocNode) -> None:
+    @staticmethod
+    def _sanitize_node(node: DocNode) -> DocNode:
         if node.body_html:
-            node = replace(node, body_html=sanitize_rendered_html(node.body_html))
+            return replace(node, body_html=sanitize_rendered_html(node.body_html))
+        return node
+
+    def _register_node(self, node: DocNode) -> None:
+        self._index_sanitized_node(self._sanitize_node(node))
+
+    def _index_sanitized_node(self, node: DocNode) -> None:
         # The generated API index already wins route lookup. Its shadowed
         # source must not supply a second TOC or search document for that URL.
         if node.meta.get("source") == "autodoc" and node.slug in self._nodes_by_slug:
@@ -1052,11 +1059,13 @@ class DocCatalog:
         def adapt_page(page: dict[str, Any]) -> DocNode:
             with inert_code_blocks.set(inert):
                 renderer = DocsRenderer(self.rewrite_table)
-                return self._page_to_node(page, renderer=renderer, md_backlinks=md_backlinks)
+                node = self._page_to_node(page, renderer=renderer, md_backlinks=md_backlinks)
+                return self._sanitize_node(node)
 
+        # Each parser owns its own state. Register strictly in source order.
         with ThreadPoolExecutor(max_workers=self._workers) as pool:
-            for node in pool.map(adapt_page, raw_pages):
-                self._register_node(node)
+            for node in pool.map(adapt_page, raw_pages, buffersize=self._workers * 4):
+                self._index_sanitized_node(node)
 
     def _load(self) -> None:
         self._reset_indexes()

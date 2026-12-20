@@ -217,6 +217,18 @@ class TestFilesystemScanner:
 
         assert scanner.scan(tmp_path) == []
 
+    def test_frontmatter_keeps_first_key_indentation(self) -> None:
+        meta, _ = parse_source_text(
+            "---\n  title: Example\n  visibility: private\n---\nBody",
+            content_format="patitas-markdown",
+        )
+        assert meta["visibility"] == "private"
+        with pytest.raises(Exception, match="block mapping"):
+            parse_source_text(
+                "---\n  title: Example\nvisibility: private\n---\nBody",
+                content_format="patitas-markdown",
+            )
+
     def test_source_parser_rejects_malformed_frontmatter(self) -> None:
         with pytest.raises(Exception, match="flow sequence"):
             parse_source_text(

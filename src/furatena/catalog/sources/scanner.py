@@ -66,20 +66,10 @@ class FilesystemScanner:
         files: list[Path] = []
         for ext in extensions:
             files.extend(content_root.rglob(f"*{ext}"))
-        files = sorted({path.resolve() for path in files})
-
-        slug_to_url: dict[str, str] = {}
-        for path in files:
-            url, slug = file_to_url(
-                content_root,
-                path,
-                url_prefix=url_prefix,
-                index_files=self._config.index_files,
-            )
-            slug_to_url[slug] = url
+        files = sorted({path.resolve() for path in files}, key=str)
 
         pages: list[PageSource] = []
-        for path in sorted(files, key=lambda item: str(item)):
+        for path in files:
             rel_path = path.relative_to(content_root)
             source = path.read_text(encoding="utf-8")
             content_format = self._config.content_format_for(path)

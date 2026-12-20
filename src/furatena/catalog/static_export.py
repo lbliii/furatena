@@ -201,7 +201,33 @@ def url_path_to_output_file(url_path: str) -> Path:
 
 def _file_fingerprint(path: Path) -> str:
     with path.open("rb") as stream:
-        return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
+        # file_digest allocates a large scratch buffer even for a short page.
+        # Bound the one-shot read and continue streaming large sidecars.
+        block = stream.read(65536)
+        digest = hashlib.sha256(block)
+        if len(block) == 65536:
+            hashlib.file_digest(stream, lambda: digest)
+        return "sha256:" + digest.hexdigest()
+
+
+def _file_hashes(root: Path, paths: set[Path]) -> dict[str, str]:
+    """Verify every byte, scheduling groups rather than a future per file."""
+
+    def read_batch(batch: tuple[Path, ...]) -> dict[str, str]:
+        return {rel.as_posix(): _file_fingerprint(root / rel) for rel in batch}
+
+    workers = min(8, _export_worker_count())
+    if workers == 1 or len(paths) < 256:
+        return read_batch(tuple(paths))
+    from itertools import batched
+
+    hashes = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for completed in pool.map(
+            read_batch, batched(paths, 64, strict=False), buffersize=workers * 2
+        ):
+            hashes.update(completed)
+    return hashes
 
 
 def _load_manifest_fingerprints(
@@ -222,6 +248,7 @@ def _load_manifest_fingerprints(
     # Older manifests have no file hashes, so regenerate those sidecars once.
     previous = {item.path: item.fingerprint for item in manifest.artifacts}
     reusable = {}
+    candidates: dict[str, Path] = {}
     for route, fingerprint in manifest.route_fingerprints.items():
         # Image routes are not directories. _write_card derives its own safe
         # path and verifies both variants independently before reusing either.
@@ -233,15 +260,14 @@ def _load_manifest_fingerprints(
         if rel.suffix in {".txt", ".json", ".xml", ".html", ".md"}:
             expected = previous.get(rel.as_posix())
             target = output_dir / rel
-            if (
-                not expected
-                or rel.is_absolute()
-                or ".." in rel.parts
-                or not target.is_file()
-                or _file_fingerprint(target) != expected
-            ):
+            if not expected or rel.is_absolute() or ".." in rel.parts or not target.is_file():
                 continue
+            candidates[route] = rel
         reusable[route] = fingerprint
+    hashes = _file_hashes(output_dir, set(candidates.values()))
+    for route, rel in candidates.items():
+        if hashes[rel.as_posix()] != previous[rel.as_posix()]:
+            del reusable[route]
     return reusable, str(manifest.fingerprints.get("reader_index") or "")
 
 
@@ -799,6 +825,40 @@ def _nav_fragment_routes(docs_app: DocsApp) -> tuple[str, ...]:
     return tuple(routes)
 
 
+def _search_projections(path: Path, site_url: str, localized: tuple[str, ...]) -> dict[str, str]:
+    """Partition a verified local public index before applying deployment prefixes."""
+    from furatena.catalog.export import compact_json
+
+    raw = path.read_text(encoding="utf-8")
+    index = json.loads(raw)
+    if index.get("version") != 1 or index.get("base_url") != site_url.rstrip("/"):
+        return {}
+    output = {"/search.json": raw}
+    if not localized:
+        return output
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for entry in index["entries"]:
+        groups.setdefault(entry.get("lang", "en"), []).append(entry)
+    for route in localized:
+        if not route.endswith("/search.json"):
+            continue
+        lang = route.rsplit("/", 2)[-2]
+        entries = groups.get(lang, [])
+        output[route] = compact_json(
+            {
+                **index,
+                "page_count": len(entries),
+                "facets": {
+                    "section": sorted({entry["section"] for entry in entries}),
+                    "tags": sorted({tag for entry in entries for tag in entry["tags"]}),
+                    "lang": [lang] if entries else [],
+                },
+                "entries": entries,
+            }
+        )
+    return output
+
+
 def _i18n_sidecar_routes(docs_app: DocsApp) -> tuple[str, ...]:
     i18n = docs_app.config.i18n
     if not i18n.enabled:
@@ -1276,6 +1336,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     else:
                         page_count += 1
 
+            search_projections: dict[str, str] | None = None
             for url_path in sidecar_routes:
                 name = url_path.lstrip("/")
                 # A generated sidecar has no independent source file. Hash
@@ -1322,6 +1383,23 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         skipped_count += 1
                         written_paths.add(rel)
                         continue
+                # Only the local CLI handoff verifies the catalog, deployment
+                # settings and every frozen file. Pinned or live exports must
+                # still ask the routes to project the current audience/origin.
+                if (
+                    options.local_receipt
+                    and frozen_dir is not None
+                    and url_path.endswith("/search.json")
+                    and (url_path == "/search.json" or url_path in localized)
+                ):
+                    if search_projections is None:
+                        index_path = frozen_dir / "search.json"
+                        search_projections = (
+                            _search_projections(index_path, site_url, localized)
+                            if index_path.is_file()
+                            else {}
+                        )
+                    pointer = search_projections.pop(url_path, None)
                 if pointer is not None:
                     response = _CapturedResponse(
                         status=200,
@@ -1617,7 +1695,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         )
         # Hash final bytes after prefix rewriting and the static channels write.
         # Only include files produced by this export, never arbitrary directory entries.
-        file_hashes = {rel.as_posix(): _file_fingerprint(output_dir / rel) for rel in written_paths}
+        file_hashes = _file_hashes(output_dir, written_paths)
         fingerprints: dict[str, Any] = {"renderer": renderer_fp, "routes": route_fps}
         if reader_files:
             fingerprints["reader_index"] = _reader_index_fingerprint(file_hashes, reader_files)

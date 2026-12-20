@@ -88,7 +88,9 @@ def _parse_explicit_frontmatter(source: str) -> tuple[dict[str, Any], str] | str
     if closing_start is None or closing_end is None:
         return "closing frontmatter marker was not found"
 
-    frontmatter = source[first_newline + 1 : closing_start].strip()
+    # Keep YAML indentation intact. Stripping the first key can hide
+    # inconsistent indentation when this is the only validation pass.
+    frontmatter = source[first_newline + 1 : closing_start]
     body = source[closing_end:].strip()
     if not frontmatter:
         return {}, body
