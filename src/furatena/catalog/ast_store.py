@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import gzip
 import zlib
+from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
+from typing import BinaryIO
 
 from patitas.nodes import Document
 from patitas.serialization import from_json, to_json
-
-from furatena.catalog.directives.registry import create_directive_registry
 
 # Maximum decoded bytes per compressed sidecar. Larger documents use plain
 # JSON so the writer cannot create a shard that the reader refuses to load.
@@ -31,8 +32,29 @@ def write_sidecar(path: Path, raw: str) -> None:
     path.write_bytes(payload)
 
 
-def read_sidecar(root: Path, relative: str) -> str | None:
-    """Resolve only local sidecars, bounding inflation even for malformed shards."""
+def _inflate(stream: BinaryIO) -> str:
+    with gzip.GzipFile(fileobj=stream, mode="rb") as reader:
+        data = reader.read(_MAX_AST_BYTES + 1)
+    if len(data) > _MAX_AST_BYTES:
+        msg = "decoded AST exceeds the sidecar size limit"
+        raise ValueError(msg)
+    return data.decode("utf-8")
+
+
+@dataclass(frozen=True, slots=True)
+class PackedSidecar:
+    """Validated bytes belonging to a single immutable catalog generation."""
+
+    data: bytes
+
+    def text(self) -> str:
+        return _inflate(BytesIO(self.data))
+
+
+def read_sidecar(
+    root: Path, relative: str, *, keep_compressed: bool = False
+) -> str | PackedSidecar | None:
+    """Validate local sidecars before publication, even when retaining gzip bytes."""
     from furatena.catalog.exceptions import CatalogLoadError
 
     path = root / relative
@@ -44,12 +66,19 @@ def read_sidecar(root: Path, relative: str) -> str | None:
             return None
         if path.suffix != ".gz":
             return path.read_text(encoding="utf-8")
-        with gzip.open(path, "rb") as stream:
-            data = stream.read(_MAX_AST_BYTES + 1)
-        if len(data) > _MAX_AST_BYTES:
-            msg = "decoded AST exceeds the sidecar size limit"
-            raise ValueError(msg)
-        return data.decode("utf-8")
+        with path.open("rb") as stream:
+            if keep_compressed:
+                # Bound the input too. Oversized gzip headers or padding
+                # must not become permanent residents of the catalog.
+                size = stream.seek(0, 2)
+                stream.seek(0)
+                packed = stream.read(min(size, _MAX_AST_BYTES) + 1)
+                if len(packed) <= _MAX_AST_BYTES:
+                    sidecar = PackedSidecar(packed)
+                    text = sidecar.text()
+                    return sidecar if len(packed) < len(text) else text
+                stream.seek(0)
+            return _inflate(stream)
     except (OSError, EOFError, ValueError, zlib.error) as exc:
         raise CatalogLoadError(
             f"Invalid frozen AST sidecar {relative}. Check the path and JSON encoding. Details: {exc}.",
@@ -65,6 +94,8 @@ def document_to_json(document: Document) -> str:
 
 def document_from_json(raw: str) -> Document:
     """Restore a Patitas document AST from JSON."""
+    from furatena.catalog.directives.registry import create_directive_registry
+
     return from_json(raw, directive_registry=create_directive_registry())
 
 

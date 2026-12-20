@@ -1,10 +1,13 @@
 """Doc catalog data models."""
 
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 from patitas.nodes import Document
+
+from furatena.catalog.ast_store import PackedSidecar
 
 __all__ = ["DocNode", "TocEntry"]
 
@@ -86,15 +89,16 @@ class _AstJSON:
             from furatena.catalog.ast_store import document_to_json
 
             return document_to_json(payload)
+        if isinstance(payload, PackedSidecar):
+            return payload.text()
         return payload
 
-    def __set__(self, node: DocNode, payload: Document | str | None) -> None:
+    def __set__(self, node: DocNode, payload: Document | PackedSidecar | str | None) -> None:
         object.__setattr__(node, "_ast_payload", payload)
 
 
 class _AstStorage:
-    __slots__ = ("_ast_payload",)
-    _ast_payload: Document | str | None
+    _ast_payload: Document | PackedSidecar | str | None
 
 
 # slots=True would replace the descriptor with a plain member slot.
@@ -126,6 +130,12 @@ class DocNode(_AstStorage):
     content_format: str = "patitas-markdown"
     body_text: str = ""
     sections: tuple[SectionChunk, ...] = ()
+
+    @cached_property
+    def _ast_fingerprint(self) -> int:
+        # Incremental validation compares every page after each edit. Retain
+        # only its small fingerprint across sweeps.
+        return hash(self.ast_json or "")
 
     @property
     def has_ast(self) -> bool:

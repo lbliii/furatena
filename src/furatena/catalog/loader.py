@@ -956,7 +956,7 @@ class DocCatalog:
                     # Includes and metadata can change without a syntax edit.
                     document = previous
                 elif previous_body is not None:
-                    adapt = partial(adapter.adapt, previous=previous, previous_body=previous_body)
+                    adapt = partial(adapt, previous=previous, previous_body=previous_body)
         deferred = type(adapter) is PatitasMarkdownAdapter
         if deferred:
             adapt = partial(adapt, defer_ast=True)
@@ -1078,7 +1078,13 @@ class DocCatalog:
                 continue
             meta = dict(node.meta)
             self._apply_identity_defaults(meta)
-            node = replace(node, mount=self.mount, edition=self.active_channel, meta=meta)
+            node = replace(
+                node,
+                mount=self.mount,
+                edition=self.active_channel,
+                meta=meta,
+                ast_json=node._ast_payload,
+            )
             self._stubs[node.slug] = NodeStub.from_node(node)
             generated.append(node)
         return generated
@@ -1891,7 +1897,7 @@ class DocCatalog:
             if not ast_rel and isinstance(page.get("native_ast"), dict):
                 ast_rel = page["native_ast"].get("path")
             if ast_rel and ast_dir.is_dir():
-                ast_json = read_sidecar(ast_dir, str(ast_rel))
+                ast_json = read_sidecar(ast_dir, str(ast_rel), keep_compressed=lazy_html)
             meta = {
                 "source": page.get("source") or "markdown",
                 "doc_version": page.get("doc_version"),
@@ -1992,7 +1998,11 @@ class DocCatalog:
             )
             # Large immutable pages carry searchable text. Keep their serialized
             # AST available to individual consumers without building a second tree.
-            if ast_json and not (lazy_html and str(ast_rel).endswith(".gz")):
+            if (
+                isinstance(ast_json, str)
+                and ast_json
+                and not (lazy_html and str(ast_rel).endswith(".gz"))
+            ):
                 with suppress(KeyError, TypeError, ValueError):
                     catalog._ast_documents[slug] = document_from_json(ast_json)
             catalog._register_node(node)
