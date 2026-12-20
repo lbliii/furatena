@@ -10,7 +10,7 @@ import sys
 from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, unquote_plus
 
 from scripts.reader_baselines import Pin
 
@@ -97,6 +97,30 @@ def shard(names: tuple[str, ...], selection: str) -> tuple[str, ...]:
 def _identity(root: Path, filename: str, field: str) -> set[tuple[str, str, str]]:
     records = json.loads((root / filename).read_bytes())[field]
     return {(r["node_id"], r["url"].split("#")[0], r["title"]) for r in records}
+
+
+def _compare_discovery(before: str, after: str, titles: set[str]) -> str:
+    """Allow only the retired built-in examples to become actual catalog queries."""
+    example = re.compile(
+        r'<a class="search-discovery__pill" href="(?P<path>/[^"?]*search)\?q=(?P<q>[^"&]+)"[^>]*>(?P<label>[^<]*)</a>'
+    )
+    previous = list(example.finditer(before))
+    if [match["q"] for match in previous] != ["htmx", "installation", "streaming"]:
+        return before
+    current = list(example.finditer(after))
+    if not current:
+        raise AssertionError("The search discovery panel lost all of its example links.")
+    for match in current:
+        query = unquote_plus(unescape(match["q"]))
+        if (
+            match["path"] != previous[0]["path"]
+            or query != unescape(match["label"])
+            or query not in titles
+        ):
+            raise AssertionError(f"Search suggestion does not match a published title: {query}")
+    # Only remove the generated examples from the comparison. Authored links
+    # with these same URLs must still be present in the candidate.
+    return example.sub("", before)
 
 
 def _compare_markup(path: Path, before: str, after: str, *, version: str, moved: str = "") -> None:
@@ -238,6 +262,7 @@ def _nav_fragment_markup(root: Path, page: str) -> str:
 def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[str, int]:
     """No route, page, search member, authored download or deep link can disappear."""
     totals = {}
+    search_titles: set[str] = set()
     for filename, field in (
         ("catalog.json", "pages"),
         ("search.json", "entries"),
@@ -247,6 +272,8 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
         if not old or old != new:
             raise AssertionError(f"{filename}: changed membership {sorted(old ^ new)[:3]}")
         totals[filename] = len(old)
+        if filename == "search.json":
+            search_titles = {title for _, _, title in new}
     for filename in ("routes.json", "catalog.json"):
         old_data, new_data = (
             json.loads((root / filename).read_bytes()) for root in (released, candidate)
@@ -276,6 +303,8 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
                 continue
             before, after = ((root / path).read_text() for root in (released, candidate))
             if ext == "html":
+                if path == Path("search/index.html"):
+                    before = _compare_discovery(before, after, search_titles)
                 _compare_markup(
                     path,
                     before,

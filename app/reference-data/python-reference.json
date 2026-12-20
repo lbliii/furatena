@@ -14544,7 +14544,7 @@
             "directory": "Path",
             "return": "dict[str, Any]"
           },
-          "description": "Check published article links, including relative links and locale fallback copies.\n\nResolve against an inventory, never the filesystem or network via authored URLs.\nExcludes fragments and links outside the default article content region.",
+          "description": "Check published article links, including relative links and locale fallback copies.\n\nResolve against an inventory, never the filesystem or network via authored URLs.\nCount fragment failures separately from missing paths. Only test fragments\non pages with an article, using actual IDs and legacy named anchors.",
           "kind": "function",
           "qualified_name": "furatena.catalog.migrate.hugo_links.audit_rendered_articles",
           "signature": "def audit_rendered_articles(directory: Path) -> dict[str, Any]",

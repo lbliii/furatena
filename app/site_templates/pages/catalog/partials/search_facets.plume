@@ -40,6 +40,11 @@ input = true
       {% block host_search_mount_rail %}{% end %}
     </div>
   </section>
+  {% elif mount_items | length == 2 %}
+  <div id="search-mount-rail-panel" class="search-scope-panel__meta">
+    {% let source = mount_items[1] %}
+    <a href="{{ source.href }}" {{ source.nav_attrs | html_attrs }}>{{ source.label }}</a>
+  </div>
   {% else %}
   <div id="search-mount-rail-panel" hidden></div>
   {% endif %}

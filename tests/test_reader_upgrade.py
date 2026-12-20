@@ -543,3 +543,21 @@ def test_sidebar_ids_and_links_moved_into_nav_fragment_are_allowed(pair, upgrade
     (new / "_nav" / "en" / "sidebar.html").write_text('<nav id="docs-sidebar"></nav>')
     with pytest.raises(AssertionError, match="changed link"):
         upgrade.compare_exports(old, new, version="0.6.1")
+
+
+def test_discovery_replacements_must_match_real_titles(upgrade) -> None:
+    def pill(q: str, label: str) -> str:
+        return f'<a class="search-discovery__pill" href="/site/search?q={q}">{label}</a>'
+
+    authored = '<a href="/site/search?q=htmx">Our topic</a>'
+    old = authored + "".join(pill(q, q) for q in ("htmx", "installation", "streaming"))
+    current = pill("API+guide", "API guide")
+    assert upgrade._compare_discovery(old, current, {"API guide"}) == authored
+    for invalid in (
+        "",
+        pill("missing", "missing"),
+        pill("missing", "API guide"),
+        current.replace("/site/", "/other/"),
+    ):
+        with pytest.raises(AssertionError):
+            upgrade._compare_discovery(old, invalid, {"API guide"})
