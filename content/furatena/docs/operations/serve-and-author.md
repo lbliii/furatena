@@ -11,13 +11,14 @@ tags: [serve, author, reload, htmx]
 category: operations
 ---
 
-`fura serve` runs the Furatena hypermedia app: catalog graph + Kida views + htmx shell.
+Run `uv run fura serve` in your project, open a guide and save a change
+to its Markdown file. The open page updates as you write.
 
 ## Start the server
 
 ```bash
 uv run fura serve
-# equivalent convenience launchers
+# shortcuts in the Furatena checkout only
 make serve
 ./app/run
 ```
@@ -29,15 +30,15 @@ The checkout command is canonical: both convenience launchers delegate to
 defaults `CHIRP_SKIP_CONTRACT_CHECKS` to `1` for fast local dogfooding while preserving
 an explicit caller value, for example `CHIRP_SKIP_CONTRACT_CHECKS=0 ./app/run`.
 
-The app reads `app/docs.yaml`, loads mounts from `app/docs.yaml`, and indexes markdown
-under `content/`.
+A starter project reads `docs.yaml` at its root and indexes Markdown under
+`content/`. This repository uses `app/docs.yaml`.
 
 ## Serve modes
 
 | Mode | How | Use when |
 |------|-----|----------|
 | **Author** (default) | `uv run fura serve` | Editing content — live index + partial reload |
-| **Preview** | `uv run fura serve --preview` | Prod-like — serve what `fura build` wrote |
+| **Preview** | `uv run fura serve --preview` | Read the frozen catalog from the last build |
 
 The mode is always an explicit choice; it never depends on what is on disk.
 `FURA_MODE=preview` and `FURA_FROZEN=1` also select preview.

@@ -735,7 +735,7 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.emulate_media(reduced_motion="no-preference")
             await page.locator('label[for="unsupported"]').click()
             await expect(page.locator(".result-unsupported .after").first).to_be_visible()
-            await page.get_by_role("link", name="See the platform").click()
+            await page.locator('.tiles a[href="/platform/"]').click()
             await expect(page).to_have_url(ORIGIN + "/platform/")
             await page.get_by_role("tab", name="Markdown").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text(

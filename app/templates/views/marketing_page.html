@@ -11,8 +11,8 @@
       <h1>{{ line }} <br><em>{{ accent }}</em></h1>
       <p class="lead">{{ summary }}</p>
       <div class="actions valley-links">
-        <a class="btn" href="#example" hx-boost="false">{{ action }} {{ gilt_icon("arrow") }}</a>
-        <a class="textlink" href="{{ guide }}" hx-boost="false">{% if kind == "enterprise" %}Read the strategy{% elif kind == "start" %}View GitHub{% else %}Read the guide{% end %} {{ gilt_icon("go") }}</a>
+        <a class="btn" href="{{ guide if kind == "start" else "#example" }}" hx-boost="false">{{ action }} {{ gilt_icon("arrow") }}</a>
+        <a class="textlink" href="{{ "#example" if kind == "start" else guide }}" hx-boost="false">{% if kind == "enterprise" %}Read the strategy{% elif kind == "start" %}Run this site locally{% else %}Read the guide{% end %} {{ gilt_icon("go") }}</a>
       </div>
     </div>
     {% if group == "Product" %}<div class="figure" aria-hidden="true">
@@ -46,7 +46,7 @@
 <article class="gilded">
 <div class="valley-story {% if node.url in ["/platform/", "/agents/", "/product/editions/", "/product/studio/"] %}product{% elif node.url != "/enterprise/" %}case{% end %}{% if node.url == "/start/" %} setup{% end %}">
   {% if node.url == "/platform/" %}
-  {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Reach every reader.", node.description ?? "", "Compare outputs", "/docs/operations/build/") }}
+  {{ story_header("publishing", "Product", "Publishing", "Publish one guide.", "Compare the files.", node.description ?? "", "Compare outputs", "/docs/operations/build/") }}
   {% elif node.url == "/agents/" %}
   {{ story_header("agents", "Product", "Agent readiness", "What did the", "agent actually find?", node.description ?? "", "Inspect the report", "/docs/operations/consume-agent-outputs/") }}
   {% elif node.url == "/product/editions/" %}
@@ -64,7 +64,7 @@
   {% elif node.url == "/enterprise/" %}
   {{ story_header("enterprise", "Enterprise", "Planning pilot", "Let teams ship", "at their own pace.", node.description ?? "", "Explore the pilot", "https://github.com/lbliii/furatena/blob/main/docs/ENTERPRISE_STRATEGY.md") }}
   {% elif node.url == "/start/" %}
-  {{ story_header("start", "Get started", "Local setup", "Try Furatena", "on your machine.", node.description ?? "", "Set up locally", "https://github.com/lbliii/furatena") }}
+  {{ story_header("start", "Get started", "Local setup", "Try Furatena", "with one guide.", node.description ?? "", "Publish your first guide", "/docs/get-started/one-edit/") }}
   {% else %}
   <header class="subhero story-hero story-case"><div class="wrap">
     <p class="label">{% if node.url == "/product/" %}Product{% elif node.url == "/use-cases/" %}Use cases{% else %}Published evidence{% end %}</p>

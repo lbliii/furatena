@@ -34,9 +34,9 @@ class TestSiteConfig:
 
     def test_home_ctas(self, docs_config) -> None:
         home = docs_config.site.home
-        assert home.cta_primary.href == "#report"
-        assert home.cta_secondary.href == "#example"
-        assert home.visual.cta_href == "/agents/"
+        assert home.cta_primary.href == "/docs/get-started/one-edit/"
+        assert home.cta_secondary.href == "/docs/"
+        assert home.visual.cta_href == "#report"
         assert home.ideas is not None
         assert {item.action.href for item in home.ideas.features if item.action} == {
             "/platform/",

@@ -1,6 +1,6 @@
 ---
-title: Publish one guide. Reach every reader.
-description: Write a guide in your repository. Give developers a website, agents clean text, and your own tools a structured catalog.
+title: Publish one guide. Compare the files.
+description: See how the command in Quickstart appears on this site, in the Markdown download and in the catalog.
 layout: marketing_page
 type: page
 weight: 20
@@ -22,7 +22,7 @@ Compare the same quickstart excerpt in three formats. The catalog example shows 
 
 **Start the server**
 
-From the repository root, run the development server.
+Run this from `my-docs` or the root of your existing project.
 
 ```text
 uv run fura serve
@@ -36,7 +36,7 @@ uv run fura serve
 ````text
 ## Start the server
 
-From the repository root:
+Run this from `my-docs` or the root of your existing project.
 
 ```bash
 uv run fura serve

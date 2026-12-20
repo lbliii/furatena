@@ -90,7 +90,7 @@ catalog:
 
 site:
   name: Furatena
-  tagline: Technical documentation, governed once
+  tagline: Publish searchable guides from Markdown
   description: >
     Publish a docs site, clean Markdown and an index for AI agents from the same source files.
   mark: "𐂛"
@@ -124,12 +124,12 @@ site:
       overview:
         href: /docs/
         kicker: Build with Furatena
-        title: Documentation and live outputs
-        blurb: Learn the system, inspect its contracts, and follow an implementation path.
+        title: Documentation
+        blurb: Write a guide, publish a site or look up a command.
       links:
         - href: /docs/get-started/
           label: Get started
-          blurb: Run Furatena and prove the first workflow.
+          blurb: Edit a Markdown guide and see the published page.
           icon: book-open
         - href: /docs/reference/
           label: Reference
