@@ -376,3 +376,7 @@ template silently follows a mutable tag.
 
 For an emergency security or data-loss exception to normal compatibility
 policy, also follow [COMPATIBILITY.md](COMPATIBILITY.md).
+
+## Search discovery
+
+The Pages export includes a [search discovery check](../.github/discovery/README.md) before mirror canonicalization. Inspect the export job summary for new paths. Repair broken targets, sitemap entries, empty titles or invalid structured data before retrying the export. Package publishing permissions are unchanged.

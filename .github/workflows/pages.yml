@@ -108,6 +108,11 @@ jobs:
         run: uv run playwright install --with-deps chromium
       - name: Export lane
         run: make ci-export
+      - name: Audit search discovery
+        run: |
+          python3 -I .github/discovery/test_audit.py
+          python3 -I .github/discovery/audit.py "app/public" https://lbliii.github.io/furatena/ \
+            --baseline .github/discovery/baseline.json
       - name: Prefer live articles in search results
         run: |
           for mount in furatena shared; do
