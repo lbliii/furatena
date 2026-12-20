@@ -534,13 +534,19 @@ def test_rendered_article_audit_resolves_subpaths_without_fetching_links(tmp_pat
         <a href="https://example.org/">External</a>
         <a href="other">Missing</a>
         </div></article>
+        <aside>
+            <a href="#hello" data-toc-item="#hello">Hello</a>
+            <a href="#lost" data-toc-item="#lost">Truncated section</a>
+        </aside>
         """)
     result = audit_rendered_articles(tmp_path)
     assert result["checked"] == 3
-    assert result["fragments"]["checked"] == 4
-    assert result["fragments"]["broken_count"] == 2
+    assert result["fragments"]["checked"] == 6
+    assert result["fragments"]["toc_checked"] == 2
+    assert result["fragments"]["broken_count"] == 3
     assert {item["target"] for item in result["fragments"]["unresolved"]} == {
         "/manual/guide/#chapter",
+        "/manual/guide/#lost",
         "/manual/guide/#missing",
     }
     assert result["unresolved"] == [
@@ -614,6 +620,31 @@ api_metadata:
 ---
 [Type](#Widget) [Command](#apply)
 
+[Translated](/docs/example/#Widget\uff09\uff0c
+
+<table>
+    <tr><td>
+    <!-- Translator note -->
+    [Reference](/docs/example/#Widget)
+
+:::{note} Feature state
+Version 1 [stable]
+:::
+    </td></tr>
+    <tr><td><tt>type(<object>)<tt> and <tt>name<T><tt></td></tr>
+    <tr><td><code>[Literal](/docs/example/#Widget)</code></td></tr>
+</table>
+
+<div>
+![A figure](/sample.png)
+</div>
+
+~~~html
+<table>
+    <tr><td>[Sample](/docs/example/#Widget)</td></tr>
+</table>
+~~~
+
 Command | Usage
 ------- | -----
 `apply` | `tool apply file`
@@ -631,7 +662,18 @@ Command | Usage
     run_hugo_build(output, output / "public")
     report = build_hugo_dry_run_report(result, build_output_dir=output / "public")
     fragments = report["rendered_links"]["fragments"]
-    assert fragments["checked"] >= 2
+    assert "[Translated](/docs/example/#Widget)\uff0c" in body
+    assert '<a href="/docs/example/#Widget">Reference</a>' in body
+    assert "<strong>Feature state</strong> Version 1 [stable]" in body
+    assert "<code>[Literal](/docs/example/#Widget)</code>" in body
+    assert "<td>[Sample](/docs/example/#Widget)</td>" in body
+    assert "<div>" not in body
+    published = (output / "public/docs/example/index.html").read_text()
+    assert "<tt>type(&lt;object&gt;)</tt>" in body
+    assert "type(&lt;object&gt;)" in published
+    assert 'alt="A figure"' in published
+    assert "&lt;/td&gt;" not in published.split("</table>", 1)[0]
+    assert fragments["checked"] >= 4
     assert not any(row["target"].startswith("/docs/example/#") for row in fragments["unresolved"])
     assert (
         '<td><a name="apply"></a><code>apply</code></td>'
@@ -644,6 +686,8 @@ def test_section_repair_respects_live_targets_locale_and_code(tmp_path: Path) ->
     (src / "content/en/docs/types.md").write_text("""---
 title: Types
 ---
+## A feature {#FeatureFlag}
+## Another feature {#feature-flag}
 ## Example.io/Name
 ## Ready {#Ready}
 ## Safe {#a-b}
@@ -660,6 +704,7 @@ title: Types
 title: Example
 ---
 [Working](/docs/types/#Ready)
+[Exact](/docs/types/#featureFlag)
 [Typo](../types/?q=1#example-io-name "title")
 [Ambiguous](/docs/types/#A_B)
 [Reviewed](/docs/types/#obsolete)
@@ -667,15 +712,19 @@ title: Example
 [NodeStatus](/docs/types/#status-1)
 """)
     zh = src / "content/zh-cn/docs"
-    (zh / "types.md").write_text("---\ntitle: Types\n---\n## 端口 {#ports-zh}\n")
+    (zh / "types.md").write_text("---\ntitle: Types\n---\n## 端口 {#ports-zh}\n## 本地 {#ab}\n")
     (zh / "example.md").write_text(
         "---\ntitle: Example\n---\n[中文](/docs/types/#ports-zh)\n[English](/zh-cn/docs/types/#Ready)\n"
+        "[Default](/zh-cn/docs/types/#obsolete)\n[Local](/zh-cn/docs/types/#old/)\n"
+        "[Keep](/zh-cn/docs/types/#ab)\n[Peer](/zh-cn/docs/types/#featureFlag)\n"
     )
     rules = tmp_path / "rules.json"
     rules.write_text(
         json.dumps(
             {
                 "/docs/types/#Ready": "/docs/types/#ab",
+                "/docs/types/#old/": "/docs/types/#ab",
+                "/docs/types/#ab": "/docs/types/#Ready",
                 "/docs/types/#obsolete": "/docs/types/#Ready",
                 "/docs/types/#unknown": "/docs/types/#absent",
             }
@@ -686,8 +735,20 @@ title: Example
     assert not out.exists()
     actual = import_hugo_site(src, out, section="docs", hugo_link_map=rules)
     assert actual.link_audit == dry.link_audit
-    assert actual.link_audit["unused_link_map"] == ["/docs/types/#Ready", "/docs/types/#unknown"]
+    assert actual.link_audit["unused_link_map"] == [
+        "/docs/types/#Ready",
+        "/docs/types/#ab",
+        "/docs/types/#unknown",
+    ]
     body = (out / "content/docs/example.md").read_text()
+    summary = render_hugo_dry_run_markdown(build_hugo_dry_run_report(dry))
+    assert "Could not verify 2 section links" in summary
+    assert actual.link_audit["unresolved_fragment_count"] == 2
+    assert {r["target"] for r in actual.link_audit["unresolved_fragments"]} == {
+        "/docs/types/#A_B",
+        "/docs/types/#unknown",
+    }
+    assert "[Exact](/docs/types/#FeatureFlag)" in body
     assert "[Working](/docs/types/#Ready)" in body
     assert '[Typo](/docs/types/?q=1#exampleioname "title")' in body
     assert "[Reviewed](/docs/types/#Ready)" in body
@@ -698,6 +759,10 @@ title: Example
     assert "[Here](#exampleioname)" in types
     assert types.count("[Here](#example-io-name)") == 1
     translated = (out / "content/_locale/zh-cn/docs/example.md").read_text()
+    assert "[Default](/docs/types/#Ready)" in translated
+    assert "[Local](/zh-cn/docs/types/#ab)" in translated
+    assert "[Keep](/zh-cn/docs/types/#ab)" in translated
+    assert "[Peer](/docs/types/#FeatureFlag)" in translated
     assert "[中文](/zh-cn/docs/types/#ports-zh)" in translated
     assert "[English](/docs/types/#Ready)" in translated
 

@@ -8,6 +8,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 from functools import cache, partial
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -63,7 +64,7 @@ def load_link_map(file: Path | None) -> dict[str, str]:
         key = _canonical(path) + sep + anchor
         if (
             not isinstance(target, str)
-            or not re.fullmatch(r"/(?!/)[\w./-]+(?:#[\w.-]+)?", source)
+            or not re.fullmatch(r"/(?!/)[\w./-]+(?:#[\w.-]+/?)?", source)
             or not re.fullmatch(r"(?:https://[\w.-]+)?/(?!/)[\w./-]*(?:#[\w.-]+)?", target)
             or ".." in path.split("/")
             or (sep and not target.startswith("/"))
@@ -209,7 +210,11 @@ class ImportLinks:
         published: set[str],
         reviewed_paths: set[str],
         link_map: dict[str, str],
-    ) -> tuple[dict[Path, dict[tuple[str, str, str], str]], list[dict[str, Any]]]:
+    ) -> tuple[
+        dict[Path, dict[tuple[str, str, str], str]],
+        list[dict[str, Any]],
+        list[dict[str, Any]],
+    ]:
         """Repair only verified heading targets, leaving ambiguous references for review."""
         from furatena.catalog.render import DocsRenderer
 
@@ -232,6 +237,28 @@ class ImportLinks:
                         variants[key].add(heading.anchor)
             return anchors, variants
 
+        @cache
+        def case_variants(path: str) -> dict[str, set[str]]:
+            result: dict[str, set[str]] = defaultdict(set)
+            for value in inventory(path)[0]:
+                result[value.casefold()].add(value)
+            return result
+
+        def equivalent(path: str, anchor: str) -> str | None:
+            # Prefer a case-only change (including explicit HTML anchors) over
+            # a looser match that also discards punctuation.
+            ids, variants = inventory(path)
+            if anchor in ids:
+                return anchor
+            key = _anchor_key(anchor)
+            if len(key) < 3:
+                return None
+            exact = case_variants(path).get(anchor.casefold(), set())
+            if len(exact) == 1:
+                return next(iter(exact))
+            matches = variants.get(key, set())
+            return next(iter(matches)) if not exact and len(matches) == 1 else None
+
         by_parent: dict[str, list[str]] = defaultdict(list)
         for page in self.bodies:
             by_parent[page.rstrip("/").rpartition("/")[0]].append(page)
@@ -251,6 +278,8 @@ class ImportLinks:
 
         fixes: dict[Path, dict[tuple[str, str, str], str]] = defaultdict(dict)
         changes = []
+        missing: Counter[str] = Counter()
+        sources: dict[str, set[str]] = defaultdict(set)
         for dest, refs in self.fragments.items():
             lang = self.languages[dest]
             for ref, count in refs.items():
@@ -267,13 +296,14 @@ class ImportLinks:
                 if anchor in ids or anchor.casefold() == "top":
                     continue
                 key = target + "#" + anchor
-                replacement = link_map.get(key)
+                rule = key
+                replacement = link_map.get(rule)
                 reason = "reviewed"
                 if replacement:
                     page, _, section = replacement.partition("#")
                     page = _canonical(page)
                     if page not in self.bodies or (section and section not in inventory(page)[0]):
-                        continue
+                        replacement = None
                 else:
                     # Keep the requested page whenever possible. A symbol label
                     # can disambiguate obsolete numbered API anchors.
@@ -287,8 +317,8 @@ class ImportLinks:
                     ):
                         replacement = target + "#" + label
                         reason = "symbol"
-                    elif len(matches) == 1 and len(normalized) >= 3:
-                        replacement = target + "#" + next(iter(matches))
+                    elif heading := equivalent(actual, anchor):
+                        replacement = target + "#" + heading
                         reason = "heading"
                     elif not matches:
                         # Never jump to an unrelated third language.
@@ -297,8 +327,8 @@ class ImportLinks:
                             if lang in locales and target == default
                             else default
                         )
-                        if peer != target and anchor in inventory(peer)[0]:
-                            replacement = peer + "#" + anchor
+                        if peer != target and (heading := equivalent(peer, anchor)):
+                            replacement = peer + "#" + heading
                             reason = "translation"
                         elif (
                             target == self.urls[dest]
@@ -310,19 +340,46 @@ class ImportLinks:
                             if len(candidates) == 1:
                                 replacement = next(iter(candidates)) + "#" + anchor
                                 reason = "sibling-symbol"
+                    # A reviewed move applies across translations only after
+                    # exhausting the requested page and its direct counterpart.
+                    if not replacement and default != target:
+                        rule = default + "#" + anchor
+                        if moved := link_map.get(rule):
+                            page, sep, section = moved.partition("#")
+                            page = _canonical(page)
+                            localized = f"/{first}{page}"
+                            if page in self.bodies and (
+                                not section or section in inventory(page)[0]
+                            ):
+                                if localized in self.bodies and (
+                                    not section or section in inventory(localized)[0]
+                                ):
+                                    page = localized
+                                replacement = page + sep + section
                 if replacement:
                     fixes[dest][ref] = replacement
                     changes.append(
                         {
                             "from": key,
+                            **({"rule": rule} if reason == "reviewed" and rule != key else {}),
                             "to": replacement,
                             "source": self.urls[dest],
                             "count": count,
                             "reason": reason,
                         }
                     )
+                else:
+                    missing[key] += count
+                    sources[key].add(self.urls[dest])
         self.bodies.clear()
-        return fixes, changes
+        return (
+            fixes,
+            changes,
+            [
+                {"target": key, "count": count, "sources": sorted(sources[key])}
+                for key, count in missing.most_common()
+            ],
+        )
 
     def resolve(
         self,
@@ -422,12 +479,12 @@ class ImportLinks:
 
         reviewed_paths = {row["from"] for row in changes if row["reviewed"]}
 
-        fixes, fragment_changes = self._resolve_fragments(
+        fixes, fragment_changes, missing_fragments = self._resolve_fragments(
             locales, rewritten, published, reviewed_paths, link_map
         )
         affected.update(fixes)
         reviewed_fragments = {
-            row["from"] for row in fragment_changes if row["reason"] == "reviewed"
+            row.get("rule", row["from"]) for row in fragment_changes if row["reason"] == "reviewed"
         }
 
         def replace(match: re.Match[str], *, dest: Path) -> str:
@@ -486,6 +543,8 @@ class ImportLinks:
             ],
             "rewrites": changes,
             "reviewed_count": sum(self.counts[key] for key in reviewed_paths),
+            "unresolved_fragments": missing_fragments,
+            "unresolved_fragment_count": sum(row["count"] for row in missing_fragments),
             "fragment_rewrites": fragment_changes,
             "fragment_rewrite_count": sum(row["count"] for row in fragment_changes),
             "unused_link_map": sorted(link_map.keys() - reviewed_paths - reviewed_fragments),
@@ -525,6 +584,11 @@ class _ArticleLinks(HTMLParser):
                 self.urls.append(url)
 
 
+# The generated page outline lives outside the article. Its links are an
+# independent record of headings expected to survive HTML sanitization.
+_TOC_ITEM = re.compile(r'<a\b[^>]*\sdata-toc-item="#([^"]+)"')
+
+
 def audit_rendered_articles(directory: Path) -> dict[str, Any]:
     """Check published article links, including relative links and locale fallback copies.
 
@@ -548,6 +612,7 @@ def audit_rendered_articles(directory: Path) -> dict[str, Any]:
     missing: Counter[str] = Counter()
     sources: dict[str, set[str]] = defaultdict(set)
     checked = 0
+    toc_checked = 0
     anchors: dict[str, set[str]] = {}
     references: Counter[tuple[str, str]] = Counter()
     referring: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -564,6 +629,12 @@ def audit_rendered_articles(directory: Path) -> dict[str, Any]:
         parser.feed(html[start : end if end >= 0 else None])
         parser.close()
         anchors[source] = parser.anchors
+        if end >= 0:
+            for item in _TOC_ITEM.finditer(html, end):
+                key = (source, unquote(unescape(item[1])))
+                references[key] += 1
+                referring[key].add(source)
+                toc_checked += 1
         for url in parser.urls:
             if url.startswith("//"):
                 continue
@@ -599,6 +670,7 @@ def audit_rendered_articles(directory: Path) -> dict[str, Any]:
         "checked": checked,
         "fragments": {
             "checked": checked_fragments,
+            "toc_checked": toc_checked,
             "broken_count": unresolved.total(),
             "unique_broken_targets": len(unresolved),
             "unresolved": [
