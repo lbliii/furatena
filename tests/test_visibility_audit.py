@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import gzip
 from pathlib import Path
 
+import pytest
 from reportlab.pdfgen.canvas import Canvas
 
+from furatena.catalog.exceptions import ExportError
 from furatena.catalog.registry import CatalogRegistry, MountConfig
 from furatena.catalog.visibility_audit import (
     VisibilityCanary,
@@ -191,3 +194,25 @@ def test_private_slug_does_not_match_generated_prose_or_state_selectors(tmp_path
     assert {f.artifact.name for f in scan_visibility_leaks(output, [literal]).findings} >= set(
         ordinary
     )
+
+
+def test_visibility_scans_compressed_reader_projections(tmp_path: Path, monkeypatch) -> None:
+    directory = tmp_path / "_search"
+    directory.mkdir()
+    private = VisibilityCanary("hidden.md", "private", ("PRIVATE_EXCERPT_42",))
+    chunk = directory / "part.bin"
+    chunk.write_bytes(gzip.compress(b'["PRIVATE_EXCERPT_42"]'))
+    report = scan_visibility_leaks(tmp_path, [private])
+    assert [finding.artifact for finding in report.findings] == [Path("_search/part.bin")]
+    chunk.write_bytes(gzip.compress(b'["public"]'))
+    assert scan_visibility_leaks(tmp_path, [private]).ok
+    for bad in (b"not gzip", gzip.compress(b"x" * (1024 * 1024 + 1))):
+        chunk.write_bytes(bad)
+        with pytest.raises(ExportError, match="Cannot inspect compressed search"):
+            scan_visibility_leaks(tmp_path, [private])
+
+    def unexpected_read(*args, **kwargs):
+        pytest.fail("No protected source tokens to compare")
+
+    monkeypatch.setattr(gzip, "open", unexpected_read)
+    assert scan_visibility_leaks(tmp_path, []).scanned_artifacts == 1

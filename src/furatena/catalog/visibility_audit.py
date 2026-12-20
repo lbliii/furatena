@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import gzip
 import html
 import json
 import re
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -182,6 +184,26 @@ def _inventory_text(path: Path) -> str:
     )
 
 
+def _reader_index_text(path: Path) -> str:
+    # Each projection contains a subset of the public response plus offsets.
+    # Bound inflation by the source size, allowing overhead for small catalogs.
+    source = path.parent.parent / "search.json"
+    limit = max(1024 * 1024, 2 * source.stat().st_size if source.is_file() else 0)
+    try:
+        with gzip.open(path, "rb") as stream:
+            payload = stream.read(limit + 1)
+        if len(payload) > limit:
+            msg = "compressed index exceeds its search response budget"
+            raise ValueError(msg)
+        return payload.decode("utf-8")
+    except (OSError, EOFError, ValueError, zlib.error) as exc:
+        raise ExportError(
+            f"Cannot inspect compressed search artifact {path.name}. Rebuild the search index.",
+            path=path,
+            operation="scan_visibility_leaks",
+        ) from exc
+
+
 def _artifact_text(path: Path) -> str:
     if path.suffix.lower() == ".pdf":
         try:
@@ -309,14 +331,19 @@ def scan_visibility_leaks(
         if not path.is_file():
             continue
         scanned += 1
-        text = _artifact_text(path)
+        if not normalized_canaries:
+            continue
         relative = path.relative_to(root)
+        projection = relative.parent == Path("_search") and relative.suffix == ".bin"
+        text = _reader_index_text(path) if projection else _artifact_text(path)
+        # Apply the same JSON route rules while reporting the actual artifact.
+        match_path = Path("search.json") if projection else relative
         # Decode route escapes once per artifact. Prose and explicit canaries
         # are always checked against the original text.
         routes = unquote(text) if check_routes and "%" in text else text
         for canary in normalized_canaries:
             for token in canary.tokens:
-                if _matches(canary, token, text, routes, relative):
+                if _matches(canary, token, text, routes, match_path):
                     findings.append(
                         VisibilityLeakFinding(
                             artifact=relative,
