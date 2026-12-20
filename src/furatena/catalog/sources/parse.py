@@ -14,12 +14,13 @@ from furatena.catalog.patitas_bridge import split_frontmatter
 _NUMERIC_FIELDS = frozenset({"order", "priority", "weight"})
 
 
-# Imported catalogs commonly have flat fields and a list of alias paths.
-# Leave tags, quoting, indentation, anchors and other YAML syntax to the
+# Imported catalogs commonly have wrapped descriptions and flat lists.
+# Leave YAML tags, quoting, nested mappings, anchors and block scalars to the
 # original loader so diagnostics and less common syntax remain portable.
 _FAST_SAFE_LOADER = getattr(yaml, "CSafeLoader", None)
 _SIMPLE_FIELD = re.compile(
-    r"(?:[a-zA-Z_][a-zA-Z0-9_-]*: [\w/][\w ./()+&,'%-]*|aliases:|- /[\w./-]*)"
+    r"(?:[a-zA-Z_][a-zA-Z0-9_-]*: |  )[\w/][\w ./()+&,'%-]*"
+    r"|(?:aliases|tags):|- [\w/][\w./ -]*"
 )
 
 

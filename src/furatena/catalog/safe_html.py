@@ -15,6 +15,17 @@ _SAFE_SCHEMES = frozenset({"http", "https", "mailto", "tel"})
 _SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]*):", re.IGNORECASE)
 _CONTROL_OR_SPACE_RE = re.compile(r"[\x00-\x20]+")
 
+# HTMLParser searches for the next "<" or "&" in normal text. Let it deliver
+# byte-identical, stateless renderer tokens to handle_data in one run. Keep
+# this list literal: no arbitrary attributes, URLs, raw-text or blocked tags.
+# Anything else still starts a normal parser event, including malformed tags.
+_MARKUP_EVENTS = re.compile(
+    r"&(?!(?:amp|quot|lt|gt|#x27|nbsp);)"
+    r"|<(?!(?:/?(?:p|em|strong|ul|ol|li|pre|code|div|span|td|th|tr|table|thead|tbody"
+    r"|section|aside|h[1-6]|a|blockquote|br|hr|button|header)"
+    r'|(?:span|div|p|section) class="[a-zA-Z0-9_ -]++")>)'
+)
+
 
 class _RenderedHTMLSanitizer(HTMLParser):
     """Preserve renderer markup while removing executable author HTML."""
@@ -23,6 +34,13 @@ class _RenderedHTMLSanitizer(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.parts: list[str] = []
         self.blocked: list[str] = []
+        self.interesting = _MARKUP_EVENTS
+
+    def clear_cdata_mode(self) -> None:
+        # CPython 3.14 restores its default scanner after each end tag.
+        # Leave its special scanners for script, textarea, etc. untouched.
+        super().clear_cdata_mode()
+        self.interesting = _MARKUP_EVENTS
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag = tag.lower()
