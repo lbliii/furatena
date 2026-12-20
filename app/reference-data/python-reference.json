@@ -1121,12 +1121,13 @@
         },
         {
           "annotations": {
-            "return": "Path"
+            "return": "Path",
+            "seed_existing": "bool"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.atomic_directory.AtomicDirectoryTransaction.prepare",
-          "signature": "def prepare(self) -> Path",
+          "signature": "def prepare(self, *, seed_existing: bool = True) -> Path",
           "url": "/api/furatena/catalog/atomic_directory/#furatenacatalogatomic_directoryatomicdirectorytransactionprepare"
         },
         {
