@@ -56,7 +56,7 @@ def file_digests(paths: set[Path], *, workers: int) -> dict[Path, str]:
     return hashes
 
 
-def _tree(root: Path | None) -> str:
+def _tree(root: Path | None, *, snapshot: dict[str, str] | None = None) -> str:
     if root is None or not root.exists():
         return "missing"
     if root.is_file():
@@ -69,7 +69,10 @@ def _tree(root: Path | None) -> str:
             if name != ".DS_Store" and path.is_file():
                 paths.add(path)
     hashes = file_digests(paths, workers=resolve_workers())
-    return _digest({path.relative_to(root).as_posix(): digest for path, digest in hashes.items()})
+    records = {path.relative_to(root).as_posix(): digest for path, digest in hashes.items()}
+    if snapshot is not None:
+        snapshot.update(records)
+    return _digest(records)
 
 
 def _dependencies(root: Path, project: Path) -> str:
@@ -109,6 +112,7 @@ def static_build_inputs(
     release_feed: bool = False,
     source: Path | None = None,
     mount: str | None = None,
+    _local_files: dict[str, str] | None = None,
 ) -> dict[str, str] | None:
     """Recompute a local build identity. Remote source providers require a separate contract."""
     root = app_root.resolve()
@@ -119,7 +123,7 @@ def static_build_inputs(
     mounts = config.mounts
     if any(item.source.provider != "filesystem" for item in mounts):
         return None
-    sources = {item.id: _tree(item.content_root) for item in mounts}
+    sources = {item.id: _tree(item.content_root, snapshot=_local_files) for item in mounts}
     if source is not None and (
         not source.is_dir() or not mount or sources.get(mount) != _tree(source)
     ):
@@ -143,7 +147,7 @@ def static_build_inputs(
     caches = [root / item.cache for item in specs if item.cache]
     result = {
         "schema": "furatena.static-inputs.v1",
-        "sources": _digest([sources, api]),
+        "sources": _digest([sources if _local_files is None else {}, api]),
         "configuration": _digest([_tree(path) for path in configuration]),
         "dependencies": _dependencies(root, project),
         "options": _digest(
@@ -164,6 +168,12 @@ def static_build_inputs(
 
 def local_catalog_identity(root: Path) -> str | None:
     """Identify self-contained local inputs. External and managed sources use live sync."""
+    snapshot = _local_snapshot(root)
+    return _digest(snapshot) if snapshot is not None else None
+
+
+def _local_snapshot(root: Path) -> dict[str, str] | None:
+    """Identify self-contained local inputs. External and managed sources use live sync."""
     from furatena.catalog.identity import is_default_identity
     from furatena.catalog.presentation_pack import resolve_presentation
     from furatena.catalog.seo import docs_base_url
@@ -183,14 +193,18 @@ def local_catalog_identity(root: Path) -> str | None:
         or config.compose
     ):
         return None
+    files: dict[str, str] = {}
     inputs = static_build_inputs(
-        root, base_path=os.environ.get("FURA_BASE_PATH", ""), site_url=docs_base_url()
+        root,
+        base_path=os.environ.get("FURA_BASE_PATH", ""),
+        site_url=docs_base_url(),
+        _local_files=files,
     )
     if inputs is None:
         return None
-    return _digest(
+    files[""] = _digest(
         [
-            "local-catalog-v2",
+            "local-catalog-v3",
             resolve_presentation(config).record.content_digest,
             str(root),
             inputs,
@@ -198,6 +212,31 @@ def local_catalog_identity(root: Path) -> str | None:
             {key: value for key, value in os.environ.items() if key.startswith("FURA_")},
         ]
     )
+    return files
+
+
+def _snapshot_identity(files: dict[str, str]) -> str:
+    return _digest(files)
+
+
+def _changed_source(
+    previous: Path, current: dict[str, str], receipt: bytes, frozen: Path
+) -> tuple[str, str] | None:
+    """Only return a name independently discovered in the current input walk."""
+    if not previous.is_file() or not receipt:
+        return None
+    try:
+        old = json.loads(previous.read_bytes())
+    except ValueError, OSError:
+        return None
+    if not isinstance(old, dict) or old.keys() != current.keys() or old.get("") != current[""]:
+        return None
+    changed = [name for name in current if current[name] != old[name]]
+    if len(changed) != 1 or not changed[0].endswith(".md"):
+        return None
+    if local_catalog_receipt(_digest(old), frozen).encode() != receipt:
+        return None
+    return changed[0], old[changed[0]]
 
 
 def local_catalog_receipt(identity: str, frozen: Path) -> str:

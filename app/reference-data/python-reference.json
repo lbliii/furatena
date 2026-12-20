@@ -32014,6 +32014,7 @@
         },
         {
           "annotations": {
+            "_local_files": "dict[str, str] | None",
             "app_root": "Path",
             "base_path": "str",
             "include_index_txt": "bool",
@@ -32026,7 +32027,7 @@
           "description": "Recompute a local build identity. Remote source providers require a separate contract.",
           "kind": "function",
           "qualified_name": "furatena.catalog.static_provenance.static_build_inputs",
-          "signature": "def static_build_inputs(app_root: Path, *, base_path: str, site_url: str, include_index_txt: bool = True, release_feed: bool = False, source: Path | None = None, mount: str | None = None) -> dict[str, str] | None",
+          "signature": "def static_build_inputs(app_root: Path, *, base_path: str, site_url: str, include_index_txt: bool = True, release_feed: bool = False, source: Path | None = None, mount: str | None = None, _local_files: dict[str, str] | None = None) -> dict[str, str] | None",
           "url": "/api/furatena/catalog/static_provenance/#furatenacatalogstatic_provenancestatic_build_inputs"
         },
         {

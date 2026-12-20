@@ -398,3 +398,96 @@ def test_bulk_catalog_bytes_match_compact_responses(tmp_path: Path) -> None:
     assert output.read_bytes() == compact_json(payload).encode()
     _write_bulk_json(output, {})
     assert output.read_bytes() == b"{}\n"
+
+
+def test_single_paragraph_matches_full_build_and_respects_structural_changes(
+    tmp_path: Path,
+) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import freeze
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Body edits"])
+    source = site / "content/docs/leaf.md"
+    original = "---\ntitle: Leaf\ndescription: Example\n---\n\n## Test\n\nFirst version.\n"
+    source.write_text(original)
+    args = [
+        "--app-root",
+        str(site),
+        "build",
+        "--base-path",
+        "/docs-site",
+        "--base-url",
+        "https://example.org/docs-site",
+    ]
+    main([*args, "--full"])
+
+    def snapshot() -> dict[str, bytes]:
+        # These two files describe the *previous* generation as well.
+        return {
+            p.relative_to(site).as_posix(): p.read_bytes()
+            for root in (site / "public", site / "frozen")
+            for p in root.rglob("*")
+            if p.is_file()
+            and p.name not in {"freeze.manifest.json", "registry.json", "export.manifest.json"}
+        }
+
+    for text in (
+        original.replace("First version.", ("Changed paragraph. " * 600).rstrip()),
+        original,
+    ):
+        source.write_text(text)
+        with (
+            patch.object(freeze, "_freeze_shard", side_effect=AssertionError),
+            patch.object(freeze, "_write_frozen_page", wraps=freeze._write_frozen_page) as write,
+        ):
+            main([*args, "--incremental"])
+        assert [call.kwargs["slug_path"] for call in write.call_args_list] == ["docs/leaf"]
+        incremental = snapshot()
+        assert ("Changed paragraph" in (site / "public/docs/leaf/index.html").read_text()) == (
+            text != original
+        )
+        main([*args, "--full"])
+        full = snapshot()
+        assert not [
+            p for p in full.keys() | incremental.keys() if full.get(p) != incremental.get(p)
+        ]
+
+    for text in (original.replace("## Test", "## Renamed"), original.replace("Leaf", "New title")):
+        source.write_text(text)
+        with patch.object(freeze, "_freeze_shard", wraps=freeze._freeze_shard) as complete:
+            main([*args, "--incremental"])
+        complete.assert_called_once()
+
+
+def test_paragraph_edit_rebuilds_includes_and_rejects_damaged_cache(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import freeze
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Dependencies"])
+    source = site / "content/docs/leaf.md"
+    source.write_text("---\ntitle: Leaf\n---\n\nOriginal sentence.\n")
+    outer = source.with_name("outer.md")
+    outer.write_text("---\ntitle: Outer\n---\n\n:::{include} leaf.md\n:::\n")
+    args = ["--app-root", str(site), "build"]
+    main([*args, "--full"])
+    source.write_text(source.read_text().replace("Original", "Replacement"))
+    with patch.object(freeze, "_freeze_shard", wraps=freeze._freeze_shard) as complete:
+        main([*args, "--incremental"])
+    complete.assert_called_once()
+    assert "Replacement sentence" in (site / "public/docs/outer/index.html").read_text()
+
+    outer.write_text("---\ntitle: Outer\n---\n\nIndependent page.\n")
+    main([*args, "--full"])
+    sibling = site / "frozen/mounts/docs/pages/docs/outer.html"
+    sibling.write_text("corrupt")
+    source.write_text(source.read_text().replace("Replacement", "Edited"))
+    with patch.object(freeze, "_freeze_shard", wraps=freeze._freeze_shard) as complete:
+        main([*args, "--incremental"])
+    complete.assert_called_once()
+    assert "Independent page" in sibling.read_text()
