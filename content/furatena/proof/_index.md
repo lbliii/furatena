@@ -1,6 +1,6 @@
 ---
-title: Follow a guide from source to search.
-description: Inspect this site’s published files and reproduce a local search.
+title: Can readers find the right guide?
+description: We asked one question on each of eight library sites. The intended guide came first on one site before the search update and on all eight afterward.
 layout: marketing_page
 type: page
 weight: 50
@@ -9,6 +9,12 @@ lang: en
 keywords: [Furatena proof, documentation graph, agent artifacts, retrieval evaluation, documentation platform]
 category: product
 ---
+
+## What changed for readers?
+
+In Kida, a question about passing data to a slot moved the guide from twelfth to first. In Pounce, the guide already ranked first. The fix opened it at the advice on worker counts instead of a later section about database limits.
+
+These are the recorded results for Furatena 0.8.2 and 0.8.3. Each library contributed one question. You can [inspect every question and expected link](https://github.com/lbliii/furatena/blob/v0.8.3/tests/fixtures/reader-questions.json), [run the same checks](https://github.com/lbliii/furatena/blob/v0.8.3/tests/README.md#reader-questions-across-libraries) or [write a check for a different site](/use-cases/release-checks/).
 
 ## Inspect the published files
 
@@ -24,7 +30,7 @@ The [delivery guide](/docs/concepts/static-vs-live-agent-readiness/) explains th
 
 ## Read the sample report
 
-This table compares three cases across two runs of the Furatena known-answer suite. Both runs used local MCP search on the same public corpus in the latest edition.
+This separate test compares three cases across two runs of the Furatena known-answer suite. Both runs used local MCP search on the same public corpus in the latest edition.
 
 | Task | Baseline | Recheck |
 |---|---|---|

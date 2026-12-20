@@ -121,10 +121,12 @@ Search for “checkpoint” to find the guide. A support tool can use the catalo
 
 ## What happens after you save?
 
+- [Test your docs](/product/testing/) — Choose a question and check that the first result takes readers to the right passage.
 - [Publishing](/platform/) — Compare a page on this site with its Markdown copy and catalog entry.
 - [Agent readiness](/agents/) — Try a question your readers ask. Check which passage an agent finds.
 - [Editions](/product/editions/) — Give readers a stable link to the instructions for their release.
 - [Studio](/product/studio/) — Correct a page in the browser and share the draft for review.
+- [Eight real searches](/proof/) — See which guides readers found first before and after we updated search across eight libraries.
 
 ## Agent readiness
 
@@ -169,6 +171,7 @@ Returned     No matches
 
 ## How teams use Furatena
 
+- [Release checks](/use-cases/release-checks/)
 - [Developer onboarding](/use-cases/developer-onboarding/)
 - [API changes](/use-cases/api-changes/)
 - [Technical support](/use-cases/technical-support/)
@@ -176,6 +179,6 @@ Returned     No matches
 
 ## One guide. Two teams. Different releases.
 
-See how one team can keep an older guide while another upgrades.
+Check that each team finds the instructions for its own release.
 
 [Explore the enterprise pilot](/enterprise/)
