@@ -217,11 +217,12 @@ def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str)
     reusable = {}
     for route, fingerprint in manifest.route_fingerprints.items():
         rel = url_path_to_output_file(route)
-        if rel.suffix in {".txt", ".json", ".xml"}:
+        if rel.suffix in {".txt", ".json", ".xml", ".html", ".md"}:
             expected = previous.get(rel.as_posix())
             target = output_dir / rel
             if (
                 not expected
+                or rel.is_absolute()
                 or ".." in rel.parts
                 or not target.is_file()
                 or _file_fingerprint(target) != expected
@@ -1057,9 +1058,10 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         if options.release_feed:
             renderer_fp += ":release-feed"
         route_fps: dict[str, str] = {}
+        localized = _i18n_sidecar_routes(docs_app)
         sidecar_routes = (
             *_sidecar_routes(),
-            *_i18n_sidecar_routes(docs_app),
+            *localized,
             *_nav_fragment_routes(docs_app),
             *_edition_sidecar_routes(docs_app),
             *_sharded_discovery_routes(docs_app),
@@ -1261,8 +1263,31 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     if _is_single_mount_catalog_alias(docs_app, mount_id):
                         pointer = _single_mount_catalog_pointer(mount_id)
                 rel = url_path_to_output_file(url_path)
+                fp = None
                 if pointer is None and source is not None and source.is_file():
                     fp = _file_fingerprint(source)
+                elif url_path in localized and frozen_dir is not None:
+                    # Localized projections use the complete public graph and
+                    # their corresponding global sidecar. Never use this shortcut
+                    # for live content or a partial frozen catalog.
+                    parent = "/" + url_path.rsplit("/", 1)[-1]
+                    if all(
+                        (frozen_dir / key.lstrip("/")).is_file()
+                        for key in (parent, "/catalog.json")
+                    ):
+                        fp = hashlib.sha256(
+                            repr(
+                                (
+                                    renderer_fp,
+                                    url_path,
+                                    route_fps["/catalog.json"],
+                                    route_fps[parent],
+                                    docs_app.config.site,
+                                    docs_app.config.i18n,
+                                )
+                            ).encode()
+                        ).hexdigest()
+                if fp is not None:
                     route_fps[url_path] = fp
                     if (
                         options.incremental
@@ -1494,6 +1519,15 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             "structure.json",
             EDITION_PROJECTION_FILENAME,
         ):
+            if frozen_dir and (frozen_dir / frozen_sidecar).is_file():
+                key = "/" + frozen_sidecar
+                fp = _file_fingerprint(frozen_dir / frozen_sidecar) + "|" + renderer_fp
+                route_fps[key] = fp
+                if options.incremental and manifest_fps.get(key) == fp:
+                    written_paths.add(Path(frozen_sidecar))
+                    skipped_count += 1
+                    projection_copied |= frozen_sidecar == EDITION_PROJECTION_FILENAME
+                    continue
             if _copy_frozen_sidecar(frozen_dir, frozen_sidecar, output_dir, base_path, overlap):
                 written_paths.add(Path(frozen_sidecar))
                 sidecar_count += 1
@@ -1582,7 +1616,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         file_hashes = {
             rel.as_posix(): _file_fingerprint(output_dir / rel)
             for rel in written_paths
-            if rel in asset_paths or rel.suffix in {".json", ".txt", ".xml", ".inv"}
+            if rel in asset_paths or rel.suffix in {".json", ".txt", ".xml", ".inv", ".html", ".md"}
         }
         fingerprints: dict[str, Any] = {"renderer": renderer_fp, "routes": route_fps}
         if options.expected_build is not None:
@@ -1604,12 +1638,14 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             DeploymentManifest(
                 target="static",
                 mode="static",
-                page_count=page_count,
+                page_count=len(routes),
                 artifacts=collect_deployment_artifacts(
                     output_dir, artifact_paths, fingerprints=file_hashes
                 ),
                 fingerprints=fingerprints,
                 sync={
+                    "rendered_page_count": page_count,
+                    "reused_page_count": len(routes) - page_count,
                     "incremental": options.incremental,
                     "skipped_count": skipped_count,
                 },
@@ -1699,7 +1735,7 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
         if options.frozen_dir is not None:
             require_public_tree(options.frozen_dir)
         transaction = AtomicDirectoryTransaction(target, operation="export")
-        staging = transaction.prepare()
+        staging = transaction.prepare(seed_existing=options.incremental)
         try:
             staged_result = asyncio.run(
                 _export_async(docs_app, replace(options, output_dir=staging))

@@ -190,3 +190,56 @@ def test_parallel_export_matches_serial_and_skips_contract_checks(
         str(p.relative_to(out_parallel)) for p in out_parallel.rglob("*") if p.is_file()
     )
     assert serial_files == parallel_files
+
+
+def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
+    tmp_path: Path, capsys
+) -> None:
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Reuse"])
+    capsys.readouterr()
+    args = [
+        "--app-root",
+        str(site),
+        "build",
+        "--base-path",
+        "/guide",
+        "--base-url",
+        "https://example.com/guide",
+        "--json",
+    ]
+
+    def build(*extra: str) -> dict:
+        main([*args, *extra])
+        return json.loads(capsys.readouterr().out)["data"]
+
+    first = build()
+    public = site / "public"
+    assets = site / "frozen/assets/manifest.json"
+    identity = assets.read_bytes()
+    assert json.loads(identity)["renderer_fingerprint"]
+    page = public / "docs/get-started/index.html"
+    original = page.read_bytes()
+    assert first["page_count"] > 0
+    assert build("--incremental")["page_count"] == 0
+    assert assets.read_bytes() == identity
+    assert page.read_bytes() == original
+    manifest = json.loads((public / "export.manifest.json").read_bytes())
+    assert manifest["page_count"] == first["page_count"]
+    assert manifest["sync"]["reused_page_count"] == first["page_count"]
+    assert manifest["sync"]["rendered_page_count"] == 0
+    page.write_bytes(b"?" + original[1:])
+    md = public / "docs/get-started.md"
+    old_md = md.read_bytes()
+    md.write_bytes(b"?" + old_md[1:])
+    assert build("--incremental")["page_count"] == 1
+    assert page.read_bytes()[0] == original[0]
+    assert md.read_bytes() == old_md
+    with (site / "content/docs/get-started.md").open("a") as handle:
+        handle.write("\n\nNewly published paragraph.\n")
+    edited = build("--incremental")
+    assert 0 < edited["page_count"] < first["page_count"]
+    assert "Newly published paragraph." in page.read_text()
+    assert "Newly published paragraph." in md.read_text()

@@ -19,10 +19,10 @@ class AtomicDirectoryTransaction:
         self.backup = self.target.parent / f".{self.target.name}.{operation}.backup.{token}"
         self._committed = False
 
-    def prepare(self) -> Path:
+    def prepare(self, *, seed_existing: bool = True) -> Path:
         self.reconcile(self.target, operation=self.operation)
         self.target.parent.mkdir(parents=True, exist_ok=True)
-        if self.target.is_dir():
+        if seed_existing and self.target.is_dir():
             shutil.copytree(self.target, self.staging, copy_function=shutil.copy2)
         else:
             self.staging.mkdir(parents=True)
