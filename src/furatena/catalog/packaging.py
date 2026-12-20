@@ -202,11 +202,19 @@ def prefix_markdown_links(
     lines: list[str] = []
     fence: str | None = None
     for line in text.splitlines(keepends=True):
-        marker = line.lstrip()[:3]
-        if marker in {"```", "~~~"}:
-            fence = None if fence == marker else marker
+        stripped = line.lstrip()
+        if fence is not None:
+            # A shorter example fence, an info string or the other delimiter
+            # inside a code sample cannot close its surrounding block.
+            if stripped.startswith(fence) and not stripped.lstrip(fence[0]).strip():
+                fence = None
             lines.append(line)
-        elif fence is None:
+        elif (marker := re.match(r"(`{3,}|~{3,})", stripped)) and (
+            marker[0][0] == "~" or "`" not in stripped[marker.end() :]
+        ):
+            fence = marker[0]
+            lines.append(line)
+        else:
             if "]:" in line:
                 line = _DEFINITION.sub(replace_link, line)
             parts = re.split(r"(`+[^`]*`+)", line)
@@ -216,6 +224,4 @@ def prefix_markdown_links(
                     for index, part in enumerate(parts)
                 )
             )
-        else:
-            lines.append(line)
     return "".join(lines)

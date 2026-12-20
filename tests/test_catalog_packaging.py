@@ -111,3 +111,20 @@ def test_prefix_markdown_reference_definitions() -> None:
     expected = source.replace("</guide/>", "</manual/guide/>").replace("/pages?", "/manual/pages?")
     assert packaging.prefix_markdown_links(source, "/manual") == expected
     assert packaging.prefix_markdown_links(expected, "/manual") == expected
+
+
+def test_markdown_download_preserves_nested_example_fences() -> None:
+    for marker in ("````", "~~~~"):
+        example = (
+            f"{marker}markdown\n"
+            "1. Run this command\n\n   ```sh\n   echo hello\n\n"
+            "[guide]: /guide\n"
+            "~~~\n"
+            f"{marker}text\n"
+            "[Example](/sample)\n"
+            f"{marker}{marker[0]}  \n"
+        )
+        source = example + "[actual]: /actual\n[Read](/read)\n"
+        assert packaging.prefix_markdown_links(source, "/manual") == (
+            example + "[actual]: /manual/actual\n[Read](/manual/read)\n"
+        )

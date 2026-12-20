@@ -185,8 +185,56 @@ def _without_generated_fields(text: str) -> str:
     )
 
 
-def _compare_download(path: Path, before: str, after: str, *, version: str) -> None:
+def _repair_legacy_fence_links(text: str, released: Path) -> str:
+    """Model the 0.6.11 fence toggle independently of the candidate renderer.
+
+    After a short example fence inside a longer one, the old publisher
+    could still be in code mode when prose resumed. Only restore the
+    deployed prefix on simple links to existing pages in that interval.
+    """
+    if "````" not in text and "~~~~" not in text:
+        return text
+    base = json.loads((released / "export.manifest.json").read_bytes())["base_path"].rstrip("/")
+    if not base or not base.startswith("/"):
+        return text
+
+    def scope(match: re.Match[str]) -> str:
+        url = match[1]
+        if url.startswith(base + "/") or ".." in url.split("/"):
+            return match[0]
+        if (released / url[1:] / "index.html").is_file():
+            return f"]({base}{url})"
+        return match[0]
+
+    legacy = ""
+    fence = ""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        marker = re.match(r"[ \t]*(`{3,}|~{3,})(.*)", line)
+        if marker:
+            run, rest = marker.groups()
+            legacy = "" if legacy == run[:3] else run[:3]
+            if not fence:
+                fence = run
+            elif run.startswith(fence) and not rest.strip():
+                fence = ""
+        elif legacy and not fence and "`" not in line:
+            line = re.sub(r"\]\((/[\w.-]+(?:/[\w.-]+)*/?)\)", scope, line)
+        lines.append(line)
+    return "".join(lines)
+
+
+def _compare_download(
+    path: Path, before: str, after: str, *, version: str, released: Path | None = None
+) -> None:
     if before == after:
+        return
+    if (
+        version == "0.6.11"
+        and (path.suffix == ".md" or path.name == "index.txt")
+        and released is not None
+        and _repair_legacy_fence_links(before, released) == after
+    ):
         return
     if path.parts[0] == "api":
         before = _released_api(before, version)
@@ -313,5 +361,5 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
                     moved=_nav_fragment_markup(candidate, after),
                 )
             else:
-                _compare_download(path, before, after, version=version)
+                _compare_download(path, before, after, version=version, released=released)
     return totals
