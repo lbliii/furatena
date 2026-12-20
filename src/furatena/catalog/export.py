@@ -616,7 +616,7 @@ def llms_txt(
         for node in group_nodes:
             desc = node.description.strip() if node.description else ""
             api_line = _api_operation_line(node)
-            url = _markdown_page_alias(node.url)
+            url = markdown_page_alias(node.url)
             if api_line and desc:
                 lines.append(f"- [{node.title}]({url}): {desc} API: {api_line}")
             elif api_line:
@@ -633,9 +633,15 @@ def _llms_label(value: str) -> str:
     return value.replace("-", " ").replace("_", " ").strip().title()
 
 
-def _markdown_page_alias(url: str) -> str:
+def markdown_page_alias(url: str) -> str:
+    """Select the unambiguous Markdown download for a public page URL."""
     path = url.rstrip("/")
-    return f"{path}.md" if path else "/index.md"
+    # An index.md download belongs to the parent. Dotted names can also
+    # look like file extensions when a reader strips the Markdown suffix.
+    leaf = path.rsplit("/", 1)[-1]
+    if not leaf or leaf == "index" or "." in leaf:
+        return f"{path}/index.md"
+    return f"{path}.md"
 
 
 def surface_json(config: Any | None = None, catalog: Any | None = None) -> dict[str, Any]:

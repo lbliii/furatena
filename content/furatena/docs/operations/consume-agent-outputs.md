@@ -43,6 +43,20 @@ routes while authoring when a consumer needs the newest indexed source.
 All public outputs apply the same visibility/export policy. Draft, private,
 internal, unlisted, and archived source does not become public agent context.
 
+### Which pages belong in the index?
+
+Start with `/llms.txt` and follow its link to the relevant mount. Furatena
+builds these indexes from public documentation. When a site has a `docs/`
+tree, put guides there. To include a guide elsewhere, such as a release
+note, set `type: doc` in its front matter. That choice also affects search.
+Leave a marketing page out if it would distract readers from the answer.
+
+Give each guide a clear title and a description that tells readers when to
+use it. Write the answer in the Markdown body. Text that exists only in a
+custom HTML template won’t appear in the download. For dotted names such
+as `v1.2`, follow the index link to `v1.2/index.md` so a reader can tell the
+version from a file extension.
+
 ## 3. Inspect release metadata before ingesting
 
 These examples use the Furatena checkout. In a starter project use `public/` in place of `app/public/`.

@@ -36,6 +36,14 @@ The build checks public link previews automatically. Keep the generated `og/`
 images in `public/`. The `frozen/` directory holds the portable catalog and
 agent sidecars.
 
+## Check what an agent can read
+
+After a public GitHub Pages deployment, open **Actions → docs → agent-score**.
+The job checks up to six published pages and saves the findings in the
+`agent-readiness` artifact. It runs separately from publication. No API key
+is needed. Set the repository variable `FURA_AGENT_SCORE` to `off` to skip it.
+Private repositories skip this job.
+
 ## Updates
 
 Run `uvx --isolated --refresh --python @@UV_PYTHON@@ --from furatena fura upgrade --enable` to opt in.
