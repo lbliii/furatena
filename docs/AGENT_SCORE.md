@@ -61,6 +61,61 @@ site and runs a pinned npm package. Never pass a preview token or a URL
 supplied by a pull request. A public score cannot establish that private
 documentation is isolated. Keep the access and visibility tests.
 
+## What a new site gets
+
+An unchanged minimal starter scored **100/100** in frozen preview and
+**96/100** when served locally as static files with the same ten-minute cache
+header as GitHub Pages. Both checks used afdocs 0.18.7 and sampled six of the
+starter's seven pages. These measurements apply to the starter’s example content.
+The author server includes editing controls and is unsuitable for a public audit.
+
+| Furatena supplies | You supply |
+| --- | --- |
+| HTML, Markdown downloads and links between them | The title, a useful description and the actual guide in Markdown |
+| Sitemaps and public mount indexes behind `llms.txt` | The production URL, including any path prefix, and which pages count as documentation |
+| Markdown negotiation in live mode | Hosting that preserves the request and response headers |
+| An audit job in new GitHub Pages workflows | A public Pages deployment, or a job in your existing deployment workflow |
+
+When you have a `docs/` directory, an article outside it can join the
+documentation index with `type: doc`. This affects search, too. Check
+whether release notes belong in the results before changing their type.
+
+In temporary Zoomies exports with the same hosting and sample, afdocs
+recognized 19 of 28 sitemap pages by default. Marking the release pages as
+documentation added the links, but afdocs recognized only 20 pages.
+Advertising the existing `/index.md` files for dotted names brought the
+count to 27 and the score from 95 to 96. The homepage remained outside the
+documentation collection. The published Zoomies site was unchanged.
+
+### Existing repositories
+
+Add a separate job after your deployment. This example runs only on a
+public repository’s default branch. Replace the example URL with the public
+address that appears in the sitemap. The audit needs no repository checkout,
+API key or publishing permission.
+
+```yaml
+  agent-score:
+    needs: deploy
+    if: github.event.repository.private == false && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: lbliii/furatena/.github/actions/afdocs@e7c6982c82b410619c19015c4a4bfb0c39c4c58a
+        with:
+          url: https://example.github.io/guide
+```
+
+For another CI provider, use the same [Python runner](../.github/actions/afdocs/score.py)
+after deployment with Python 3.14 and Node 24 available. From this checkout:
+
+```sh
+python3 -I .github/actions/afdocs/score.py https://example.github.io/guide --output afdocs.json
+```
+
+The runner fetches the site and runs afdocs through `npx`. Keep the JSON with
+the deployment. Ordinary local builds do not run the auditor.
+
 ## Current baseline
 
 The score and check thresholds in `config/afdocs-baseline.json` come from GitHub

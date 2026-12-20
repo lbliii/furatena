@@ -1053,7 +1053,8 @@ def _markdown_routes(docs_app: DocsApp) -> list[str]:
         if not base:
             routes.add(docs_app.catalog.scoped_url("/index.md"))
             return
-        if not edition_landing:
+        # /guide/index.md is the download for /guide/, never its child /guide/index/.
+        if not edition_landing and not base.endswith("/index"):
             routes.add(docs_app.catalog.scoped_url(f"{base}.md"))
         routes.add(docs_app.catalog.scoped_url(f"{base}/index.md"))
 
