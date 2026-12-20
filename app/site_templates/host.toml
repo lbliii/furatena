@@ -80,6 +80,7 @@ api_request = "partials/api_request.html"
 "doc_nav" = "partials/doc_nav.html"
 "doc_toc" = "partials/doc_toc.html"
 "doc_article" = "partials/doc_article.html"
+"reader_questions" = "partials/reader_questions.html"
 "product_home" = "partials/product_home.html"
 "error_suggest_panel" = "partials/error_suggest_panel.html"
 "article_body" = "templates/partials/doc_article.html"
@@ -119,6 +120,12 @@ api_request = "partials/api_request.html"
 
 [imports."views/marketing_page"]
 "components/marketing.html" = "marketing_container, marketing_page_hero, marketing_stack"
+
+[imports."project/partials/reader_questions"]
+"partials/gilded_icons.html" = "gilt_icon"
+
+[imports."project/partials/gilded_nav"]
+"partials/gilded_icons.html" = "gilt_icon"
 
 [imports."project/partials/product_home"]
 "partials/gilded_icons.html" = "gilt_icon"

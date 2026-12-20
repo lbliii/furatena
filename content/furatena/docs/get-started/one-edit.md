@@ -83,6 +83,8 @@ Change `reports` to `receipts` in both places. Run `uv run fura build`
 again and refresh the page. The examples change. The section link still works
 because you kept the heading.
 
+[Turn this search into a release check](/use-cases/release-checks/). Rename the heading and see the check catch the broken link.
+
 ## Try Portable Markdown
 
 The regular build already includes the `.md` file. If your editor or reader
