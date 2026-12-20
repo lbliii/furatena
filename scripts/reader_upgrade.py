@@ -365,6 +365,61 @@ def _nav_fragment_markup(root: Path, page: str) -> str:
     return "\n".join(parts)
 
 
+def _markdown_discovery_links(
+    released: Path, candidate: Path
+) -> tuple[dict[Path, tuple[str, str]], dict[str, str]]:
+    """Prove an explicit download already belonged to the same published page."""
+    manifest = released / "export.manifest.json"
+    if not manifest.is_file():
+        return {}, {}
+    data = json.loads(manifest.read_bytes())
+    base = data["base_path"].rstrip("/") + "/"
+    site = data["site_url"].rstrip("/")
+    anchors, bullets = {}, {}
+    for page in json.loads((released / "catalog.json").read_bytes())["pages"]:
+        url = page["url"].rstrip("/")
+        if not url.startswith(base):
+            continue
+        relative = Path(url.removeprefix(base))
+        if relative.is_absolute() or ".." in relative.parts:
+            continue
+        if relative.name != "index" and "." not in relative.name:
+            continue
+        html = relative / "index.html"
+        explicit = relative / "index.md"
+        if not all(
+            (root / p).is_file() for root in (released, candidate) for p in (html, explicit)
+        ):
+            continue
+        content = (released / explicit).read_bytes()
+        if not content or content != (candidate / explicit).read_bytes():
+            continue
+        # The short name for an index child actually points at its parent.
+        if relative.name != "index":
+            short = Path(f"{relative}.md")
+            if not all(
+                (root / short).is_file() and (root / short).read_bytes() == content
+                for root in (released, candidate)
+            ):
+                continue
+        link = f"- [{page['title']}]({url}"
+        bullets[f"{link}.md)"] = f"{link}/index.md)"
+        prefix = f'<a href="{site}/{relative}'
+        suffix = '" hx-boost="false">clean Markdown</a>'
+        anchors[html] = (f"{prefix}.md{suffix}", f"{prefix}/index.md{suffix}")
+    return anchors, bullets
+
+
+def _explicit_download(before: str, after: str, links: tuple[str, str]) -> str:
+    old, new = links
+    start = '<aside id="fura-agent-discovery" hidden>'
+    head, marker, tail = before.partition(start)
+    aside, end, rest = tail.partition("</aside>")
+    if marker and end and new in after.partition(start)[2].partition("</aside>")[0]:
+        return head + marker + aside.replace(old, new, 1) + end + rest
+    return before
+
+
 def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[str, int]:
     """No route, page, search member, authored download or deep link can disappear."""
     totals = {}
@@ -390,6 +445,7 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
             new_data = _routes_without_added_nav(old_data, new_data)
         if old_data != new_data:
             raise AssertionError(f"{filename}: changed routes or graph edges")
+    anchors, bullets = _markdown_discovery_links(released, candidate)
     for ext in ("html", "md", "txt", "pdf"):
         old_paths, new_paths = (
             {p.relative_to(root) for p in root.rglob(f"*.{ext}")} for root in (released, candidate)
@@ -409,6 +465,8 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
                 continue
             before, after = ((root / path).read_text() for root in (released, candidate))
             if ext == "html":
+                if path in anchors:
+                    before = _explicit_download(before, after, anchors[path])
                 if path == Path("search/index.html"):
                     before = _compare_discovery(before, after, search_titles)
                 _compare_markup(
@@ -419,6 +477,13 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
                     moved=_nav_fragment_markup(candidate, after),
                 )
             else:
+                if path.parent == Path("llms") and ext == "txt" and before != after:
+                    before = re.sub(
+                        r"^- \[.*?\]\(/[^)\n]+\.md\)",
+                        lambda m: bullets.get(m[0], m[0]),
+                        before,
+                        flags=re.M,
+                    )
                 _compare_download(
                     path, before, after, version=version, released=released, candidate=candidate
                 )
