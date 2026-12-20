@@ -1,5 +1,5 @@
 {% from "partials/docs_nav_icons.html" import docs_icon, section_icon_name %}
-{% if site_nav?.documentation?.links %}
+{% if not (search_scope | default('')) and site_nav?.documentation?.links %}
 <nav class="docs-section-shortcuts" data-search-shortcuts aria-label="{{ t('Sections') }}">
   {% for link in site_nav.documentation.links %}
   <a href="{{ link.href }}">

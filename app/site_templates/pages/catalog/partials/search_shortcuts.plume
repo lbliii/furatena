@@ -6,9 +6,13 @@ title = "Search Shortcuts"
 type = "dict[str, any]?"
 input = true
 
+[search_scope]
+type = "str?"
+input = true
+
 @layout
 {% block host_preamble %}{% end %}
-{% if site_nav?.documentation?.links %}
+{% if not (search_scope | default('')) and site_nav?.documentation?.links %}
 <nav class="docs-section-shortcuts" data-search-shortcuts aria-label="{{ t('Sections') }}">
   {% for link in site_nav.documentation.links %}
   <a href="{{ link.href }}">
