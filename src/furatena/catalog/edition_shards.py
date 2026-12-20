@@ -306,10 +306,10 @@ def _build_shard(
         presentation_path = _safe_record_path(target / "pages", slug, extension="html")
         presentation_path.parent.mkdir(parents=True, exist_ok=True)
         presentation_path.write_text(presentation, encoding="utf-8")
-        if node.ast_json:
+        if raw := node.ast_json:
             ast_path = _safe_record_path(target / "ast", slug)
             ast_path.parent.mkdir(parents=True, exist_ok=True)
-            ast_path.write_text(node.ast_json.rstrip() + "\n", encoding="utf-8")
+            ast_path.write_text(raw.rstrip() + "\n", encoding="utf-8")
 
     artifacts = _artifact_digests(target)
     result_fingerprint = _digest_json(

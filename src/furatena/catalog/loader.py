@@ -957,6 +957,9 @@ class DocCatalog:
                     document = previous
                 elif previous_body is not None:
                     adapt = partial(adapter.adapt, previous=previous, previous_body=previous_body)
+        deferred = type(adapter) is PatitasMarkdownAdapter
+        if deferred:
+            adapt = partial(adapt, defer_ast=True)
         adapted = adapt(
             page_source,
             stubs=self._stubs,
@@ -1004,7 +1007,7 @@ class DocCatalog:
             translation_key=translation_key,
             section_root=self._stubs[slug].section,
             content_ir=adapted.content_ir,
-            ast_json=adapted.native_ast,
+            ast_json=cast("Document", adapted.native_document) if deferred else adapted.native_ast,
             content_format=content_format,
             body_text=adapted.body_text,
             sections=adapted.sections,
@@ -1013,7 +1016,9 @@ class DocCatalog:
     @staticmethod
     def _sanitize_node(node: DocNode) -> DocNode:
         if node.body_html:
-            return replace(node, body_html=sanitize_rendered_html(node.body_html))
+            return replace(
+                node, ast_json=node._ast_payload, body_html=sanitize_rendered_html(node.body_html)
+            )
         return node
 
     def _register_node(self, node: DocNode) -> None:
@@ -1693,9 +1698,9 @@ class DocCatalog:
         documents = self.cached_ast_documents()
         if not self.auto_reload:
             for node in self._nodes_by_slug.values():
-                if node.ast_json and node.node_id not in documents:
+                if node.node_id not in documents and (raw := node.ast_json):
                     with suppress(KeyError, TypeError, ValueError):
-                        documents[node.node_id] = document_from_json(node.ast_json)
+                        documents[node.node_id] = document_from_json(raw)
         return documents
 
     def cached_ast_documents(self) -> dict[str, Document]:

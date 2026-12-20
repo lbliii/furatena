@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from patitas.nodes import Document
+
 __all__ = ["DocNode", "TocEntry"]
 
 
@@ -68,8 +70,36 @@ class SectionChunk:
     text: str
 
 
-@dataclass(frozen=True, slots=True)
-class DocNode:
+class _AstJSON:
+    """Dataclass descriptor exposing the existing string field on demand.
+
+    A source page already owns an immutable Patitas document. A frozen page
+    instead owns the exact original string, including noncanonical JSON.
+    Never cache the conversion or scanning all nodes would retain both.
+    """
+
+    def __get__(self, node: DocNode | None, owner: type[DocNode]) -> str | None:
+        if node is None:
+            return None  # Dataclass constructor default.
+        payload = node._ast_payload
+        if isinstance(payload, Document):
+            from furatena.catalog.ast_store import document_to_json
+
+            return document_to_json(payload)
+        return payload
+
+    def __set__(self, node: DocNode, payload: Document | str | None) -> None:
+        object.__setattr__(node, "_ast_payload", payload)
+
+
+class _AstStorage:
+    __slots__ = ("_ast_payload",)
+    _ast_payload: Document | str | None
+
+
+# slots=True would replace the descriptor with a plain member slot.
+@dataclass(frozen=True)
+class DocNode(_AstStorage):
     """One indexed documentation page."""
 
     url: str
@@ -92,10 +122,15 @@ class DocNode:
     section_root: bool = False
     html_path: str | None = None
     content_ir: ContentIR | None = None
-    ast_json: str | None = None
+    ast_json: _AstJSON = _AstJSON()
     content_format: str = "patitas-markdown"
     body_text: str = ""
     sections: tuple[SectionChunk, ...] = ()
+
+    @property
+    def has_ast(self) -> bool:
+        """Whether the page can supply a native AST sidecar."""
+        return bool(self._ast_payload)
 
     @property
     def view_kind(self) -> str:

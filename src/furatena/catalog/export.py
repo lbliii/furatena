@@ -224,7 +224,7 @@ def _page_record(
         record["body_text"] = node.body_text.strip()
     if schema_version >= 3 and node.sections:
         record["sections"] = sections_record(node.sections)
-    if node.ast_json:
+    if node.has_ast if isinstance(node, DocNode) else node.ast_json:
         slug_path = node.slug or "index"
         ast_path = f"{slug_path}.json"
         record["ast_path"] = ast_path

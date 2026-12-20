@@ -73,6 +73,7 @@ class PatitasMarkdownAdapter:
         mount: str | None = None,
         previous: Document | None = None,
         previous_body: str = "",
+        defer_ast: bool = False,
     ) -> AdaptedContent:
         stack = include_stack if include_stack is not None else set()
         ctx = RenderContext(
@@ -120,7 +121,7 @@ class PatitasMarkdownAdapter:
 
         toc = content_ir_to_toc(content_ir) if content_ir else ()
         body_text, sections = derive_search_content(content_ir, document, source=source.body)
-        ast_json = document_to_json(document) if document is not None else None
+        ast_json = None if defer_ast else document_to_json(document)
         return AdaptedContent(
             body_html=str(markup),
             content_ir=content_ir,
