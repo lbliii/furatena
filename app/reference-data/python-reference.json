@@ -8089,6 +8089,20 @@
         },
         {
           "annotations": {
+            "body": "Markup",
+            "language": "str",
+            "return": "str",
+            "rosettes": "bool",
+            "show_copy": "bool"
+          },
+          "description": "Reuse the rendered Kida wrapper without retaining any page content.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.directives.kida_render.render_code_block",
+          "signature": "def render_code_block(body: Markup, *, language: str, rosettes: bool, show_copy: bool) -> str",
+          "url": "/api/furatena/catalog/directives/kida_render/#furatenacatalogdirectiveskida_renderrender_code_block"
+        },
+        {
+          "annotations": {
             "icons": "list[str] | None",
             "items": "list[tuple[str, str, str, bool]]",
             "panels": "list[str]",
@@ -32249,6 +32263,19 @@
           "qualified_name": "furatena.catalog.text.derive_sections",
           "signature": "def derive_sections(content_ir: ContentIR | None, document: object | None = None, *, source: str = '') -> tuple[SectionChunk, ...]",
           "url": "/api/furatena/catalog/text/#furatenacatalogtextderive_sections"
+        },
+        {
+          "annotations": {
+            "content_ir": "ContentIR | None",
+            "document": "Document",
+            "return": "tuple[str, tuple[SectionChunk, ...]]",
+            "source": "str"
+          },
+          "description": "Extract each block once for both page search and section excerpts.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.text.derive_search_content",
+          "signature": "def derive_search_content(content_ir: ContentIR | None, document: Document, *, source: str) -> tuple[str, tuple[SectionChunk, ...]]",
+          "url": "/api/furatena/catalog/text/#furatenacatalogtextderive_search_content"
         },
         {
           "annotations": {
