@@ -77,6 +77,36 @@ The remaining unsupported constructs are corpus-specific migration work, not sil
 ingestion failures. They stay visible as structured remediation findings with source,
 severity, construct, owner, and next action.
 
+## Datadog product documentation
+
+Use the [pinned documentation checkout](https://github.com/DataDog/documentation/tree/720930298b8022bef43133fbff542613a07ae4d8/hugo)
+with its static images and Hugo configuration. Keep all output outside the checkout.
+Run the all-language inventory first, then build a small English section or remove
+`--section logs` for the entire English catalog.
+
+```sh
+fura migrate --hugo ./documentation/hugo --dry-run --report-dir ./datadog-review
+fura migrate --hugo ./documentation/hugo --locales en --section logs \
+  --output ./logs-import --build --report-dir ./logs-review
+```
+
+For a partial migration, optionally pass `--hugo-sitemap ./en/sitemap.xml` once
+per saved, uncompressed XML urlset. Supply only trusted exports for the source
+revision. Furatena never downloads sitemaps or follows sitemap indexes. It keeps
+missing destinations on the original HTTPS site only for exact listed paths
+under its base URL, after local and reviewed links. The report records these as
+`sitemap_count` within `source_hosted_count`. This verifies inventory membership
+only. Remote availability and section anchors still need review.
+
+Compare the reported pages, missing images, unresolved links and unsupported shortcodes.
+Page counts exclude drafts, ignored source files and pages with `build.render: never`.
+Simple page path cascades are supported. Review warnings for unsupported exclusions.
+The importer reads checked-in Markdown and static files. External integration pages,
+live SDK versions and dynamically generated tables need a separate source or review.
+Region parameters become visible variables and image cards become text links.
+An empty search shell uses built-in search. Authored guides at reserved addresses
+move to a reported alternative path, with matching internal links updated.
+
 ## Reviewing links in a Hugo import
 
 Start with a report in a separate directory. A previous Hugo build supplies a local

@@ -4215,6 +4215,17 @@
         },
         {
           "annotations": {
+            "return": "str",
+            "section_id": "str"
+          },
+          "description": "Format identifier words for display without changing a section's routing key.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.catalog_nav.section_label",
+          "signature": "def section_label(section_id: str) -> str",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navsection_label"
+        },
+        {
+          "annotations": {
             "nav_config": "CatalogNavConfig | None",
             "return": "tuple[ResolvedCatalogSection, ...]",
             "sections_map": "dict[str, list[DocNode]]",
@@ -14268,13 +14279,17 @@
             "content_dir": "str",
             "default_language": "str",
             "i18n_strings": "dict[str, dict[str, str]]",
+            "ignored_prefixes": "tuple[str, ...]",
+            "ignored_suffixes": "tuple[str, ...]",
             "languages": "tuple[HugoLanguage, ...]",
             "layout_style": "str",
             "params": "dict[str, Any]",
             "redirects": "dict[str, str]",
+            "review_patterns": "tuple[str, ...]",
             "source_root": "Path",
             "themes": "tuple[str, ...]",
-            "title": "str"
+            "title": "str",
+            "unrendered_pages": "tuple[str, ...]"
           },
           "description": "Normalized metadata parsed from a Hugo repository.",
           "kind": "class",
@@ -14415,6 +14430,7 @@
             "fallback_to_default": "bool",
             "hugo_link_map": "Path | None",
             "hugo_public": "Path | None",
+            "hugo_sitemaps": "tuple[Path, ...]",
             "include_drafts": "bool",
             "locales": "tuple[str, ...] | None",
             "output_dir": "Path",
@@ -14425,7 +14441,7 @@
           "description": "Import a Hugo site (including multi-locale trees) into a Furatena project.",
           "kind": "function",
           "qualified_name": "furatena.catalog.migrate.hugo.import_hugo_site",
-          "signature": "def import_hugo_site(source_root: Path, output_dir: Path, *, locales: tuple[str, ...] | None = None, section: str | None = None, fallback_to_default: bool = True, include_drafts: bool = False, dry_run: bool = False, hugo_public: Path | None = None, hugo_link_map: Path | None = None) -> HugoImportResult",
+          "signature": "def import_hugo_site(source_root: Path, output_dir: Path, *, locales: tuple[str, ...] | None = None, section: str | None = None, fallback_to_default: bool = True, include_drafts: bool = False, dry_run: bool = False, hugo_public: Path | None = None, hugo_sitemaps: tuple[Path, ...] = (), hugo_link_map: Path | None = None) -> HugoImportResult",
           "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugoimport_hugo_site"
         },
         {
@@ -14515,6 +14531,18 @@
       "symbols": [
         {
           "annotations": {
+            "origin": "str",
+            "paths": "tuple[Path, ...]",
+            "return": "dict[str, str]"
+          },
+          "description": "Index exact source URLs from explicitly supplied local sitemaps, never fetch.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.migrate.hugo_links.load_source_sitemaps",
+          "signature": "def load_source_sitemaps(paths: tuple[Path, ...], origin: str) -> dict[str, str]",
+          "url": "/api/furatena/catalog/migrate/hugo_links/#furatenacatalogmigratehugo_linksload_source_sitemaps"
+        },
+        {
+          "annotations": {
             "file": "Path | None",
             "return": "dict[str, str]"
           },
@@ -14580,12 +14608,13 @@
             "redirects": "dict[str, str]",
             "return": "dict[str, Any]",
             "root": "Path",
+            "sitemap": "dict[str, str]",
             "write": "bool"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.migrate.hugo_links.ImportLinks.resolve",
-          "signature": "def resolve(self, *, root: Path, origin: str, published: set[str], hugo_public: Path | None, locales: tuple[str, ...], outside_section: Callable[[str], bool], aliases: list[tuple[str, str]], redirects: dict[str, str], write: bool, link_map: dict[str, str]) -> dict[str, Any]",
+          "signature": "def resolve(self, *, root: Path, origin: str, published: set[str], hugo_public: Path | None, locales: tuple[str, ...], outside_section: Callable[[str], bool], aliases: list[tuple[str, str]], redirects: dict[str, str], write: bool, link_map: dict[str, str], sitemap: dict[str, str]) -> dict[str, Any]",
           "url": "/api/furatena/catalog/migrate/hugo_links/#furatenacatalogmigratehugo_linksimportlinksresolve"
         },
         {
@@ -25358,6 +25387,16 @@
           "kind": "class",
           "qualified_name": "furatena.catalog.registry.CatalogRegistry",
           "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistry"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "A degraded preview may omit a failed mount. A release cannot.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.registry.CatalogRegistry.require_exportable_mounts",
+          "signature": "def require_exportable_mounts(self) -> None",
+          "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistryrequire_exportable_mounts"
         },
         {
           "annotations": {

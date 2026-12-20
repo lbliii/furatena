@@ -1868,6 +1868,15 @@
         {
           "choices": [],
           "default": null,
+          "help": "Local XML sitemap of source URLs for missing pages (repeatable, no network access)",
+          "label": "--hugo-sitemap",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
           "help": "Directory for dry-run-report.{md,json} (--hugo)",
           "label": "--report-dir",
           "nargs": null,

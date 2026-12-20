@@ -62,7 +62,9 @@ class ArticleImages:
             ext = Path(path).suffix.lower()
             if ext not in _TYPES or "\x00" in path:
                 return match[0]
-            candidates = [self.root / "static", *roots]
+            # Image shortcodes often omit the static image directory. Keep
+            # authored and bundle paths authoritative before trying this root.
+            candidates = [self.root / "static", *roots, self.root / "static/images"]
             if not url.startswith("/"):
                 candidates.insert(0, source.parent)
             for base in candidates:

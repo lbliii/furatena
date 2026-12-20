@@ -1629,6 +1629,15 @@ class DocCatalog:
         # Decode bytes once. TextIOWrapper also translates newlines and can
         # allocate multiple full-size Unicode buffers for multilingual graphs.
         raw = json.loads(graph_path.read_bytes().decode("utf-8"))
+        if "page_count" in raw and raw["page_count"] != len(raw.get("pages", [])):
+            from furatena.catalog.exceptions import CatalogLoadError
+
+            raise CatalogLoadError(
+                f"Frozen page count differs from the stored pages for mount {mount!r}.",
+                path=graph_path,
+                mount=mount,
+                operation="load_frozen",
+            )
         catalog = cls.__new__(cls)
         catalog.content_root = content_root or frozen_dir
         catalog.auto_reload = False

@@ -30,6 +30,15 @@ _JSON_URL_ENDINGS = ('"url', '"href', '"self', "_url", "_href")
 _JSON_URL_RE = re.compile(r'("\s*:\s*")(/[^"]*)(")')
 
 
+# Keep the title outside the URL and reject footnotes or prose beginning
+# with a bracketed number. Shared by Hugo import and Markdown downloads.
+REFERENCE_PREFIX = (
+    r"^ {0,3}\[(?!\^)[^\[\]\n]+\]:[ \t]*<?"
+    r"""(?=[^\s<>()]+>?(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?[ \t]*\r?$)"""
+)
+_DEFINITION = re.compile(REFERENCE_PREFIX + r"(/(?!/)[^\s<>]+)")
+
+
 READER_MANIFEST = "reader-manifest.json"
 
 
@@ -187,7 +196,8 @@ def prefix_markdown_links(
         target = rewrites.rewrite(url)
         if target.startswith("/") and not _already_scoped(target, normalized, routes):
             target = normalized + target
-        return f"]({target})"
+        start, end = match.span(1)
+        return match.string[match.start() : start] + target + match.string[end : match.end()]
 
     lines: list[str] = []
     fence: str | None = None
@@ -197,6 +207,8 @@ def prefix_markdown_links(
             fence = None if fence == marker else marker
             lines.append(line)
         elif fence is None:
+            if "]:" in line:
+                line = _DEFINITION.sub(replace_link, line)
             parts = re.split(r"(`+[^`]*`+)", line)
             lines.append(
                 "".join(

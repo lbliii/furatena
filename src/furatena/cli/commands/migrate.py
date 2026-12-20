@@ -362,6 +362,9 @@ def _run_hugo_migrate(args: argparse.Namespace) -> None:
             hugo_link_map=Path(args.hugo_link_map).expanduser()
             if getattr(args, "hugo_link_map", None)
             else None,
+            hugo_sitemaps=tuple(
+                Path(item).expanduser() for item in getattr(args, "hugo_sitemap", ()) or ()
+            ),
             hugo_public=Path(args.hugo_public).expanduser()
             if getattr(args, "hugo_public", None)
             else None,
@@ -473,6 +476,12 @@ def configure(sub: Any) -> None:
     )
     migrate.add_argument(
         "--hugo-public", help="Existing Hugo public directory for verifying source-hosted links"
+    )
+    migrate.add_argument(
+        "--hugo-sitemap",
+        action="append",
+        metavar="FILE",
+        help="Local XML sitemap of source URLs for missing pages (repeatable, no network access)",
     )
     migrate.add_argument("--report-dir", help="Directory for dry-run-report.{md,json} (--hugo)")
     migrate.add_argument(

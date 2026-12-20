@@ -13,13 +13,17 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urljoin, urlsplit
+from xml.etree import ElementTree
+
+from furatena.catalog.packaging import REFERENCE_PREFIX
 
 # Ignore examples and translator comments. Replace just the path so a source
 # query, fragment and optional Markdown title stay exactly as authored.
 _LINK = re.compile(
     r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?P=fence)[ \t]*$"
     r"|<!--[\s\S]*?-->|\x60+[^\x60\n]+\x60+"
-    r"""|(?:(?<!!)\[(?:[^\[\]\n]|\n(?![ \t]*\n)|\[[^\[\]\n]*\])*\]\(|(?i:<a\b[^>]*?\shref\s*=\s*["']))"""
+    rf"|(?:{REFERENCE_PREFIX}"
+    r"""|(?<!!)\[(?:[^\[\]\n]|\n(?![ \t]*\n)|\[[^\[\]\n]*\])*\]\(|(?i:<a\b[^>]*?\shref\s*=\s*["']))"""
     r"""(?P<path>(?!//)(?:[^?#)\s"'<>]+|(?=#)))(?P<query>\?[^#)\s"'<>]*)?(?P<fragment>#[^)\s"'<>]*)?""",
     re.MULTILINE,
 )
@@ -42,6 +46,42 @@ _ASSETS = (
 
 def _canonical(path: str) -> str:
     return path.rstrip("/") + "/"
+
+
+def load_source_sitemaps(paths: tuple[Path, ...], origin: str) -> dict[str, str]:
+    """Index exact source URLs from explicitly supplied local sitemaps, never fetch."""
+    if not paths:
+        return {}
+    if not re.fullmatch(r"https://[\w.-]+(?:/[\w.-]+)*/?", origin) or ".." in origin.split("/"):
+        raise ValueError("Set an HTTPS base URL before supplying source sitemaps.")
+    prefix = origin.rstrip("/") + "/"
+    inventory = {}
+    for file in paths:
+        if not file.is_file() or file.stat().st_size > 52_428_800:
+            raise ValueError(f"Provide an uncompressed sitemap file up to 50 MiB for {file}.")
+        xml = file.read_text(encoding="utf-8-sig")
+        if "<!DOCTYPE" in xml or "\x00" in xml:
+            raise ValueError(f"Use a UTF-8 sitemap without a document type in {file}.")
+        try:
+            root = ElementTree.fromstring(xml)
+        except ElementTree.ParseError as exc:
+            raise ValueError(f"Could not parse the local sitemap XML in {file}.") from exc
+        if root.tag not in {"urlset", "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"}:
+            raise ValueError(
+                f"Supply individual urlset files instead of a sitemap index for {file}."
+            )
+        for node in root.iterfind("{*}url/{*}loc"):
+            url = (node.text or "").strip()
+            if not url.startswith(prefix):
+                continue
+            path = "/" + url.removeprefix(prefix)
+            if re.fullmatch(r"/[\w./-]+", path) and not {".", "..", ""}.intersection(
+                path.strip("/").split("/")
+            ):
+                inventory[_canonical(path)] = url
+    if not inventory:
+        raise ValueError("No sitemap pages matched the configured HTTPS site. Check the base URL.")
+    return inventory
 
 
 def load_link_map(file: Path | None) -> dict[str, str]:
@@ -394,6 +434,7 @@ class ImportLinks:
         redirects: dict[str, str],
         write: bool,
         link_map: dict[str, str],
+        sitemap: dict[str, str],
     ) -> dict[str, Any]:
         rules = dict(redirects)
         rules.update({_canonical(src): dst for src, dst in aliases})
@@ -442,6 +483,7 @@ class ImportLinks:
                 return hosted + sep + anchor
             return None
 
+        sitemap_hits: set[str] = set()
         for path, count in self.counts.items():
             if path in published:
                 continue
@@ -462,6 +504,12 @@ class ImportLinks:
                     if resolved:
                         target = resolved.partition("#")[0] + sep + anchor if sep else resolved
                 reviewed = target is not None
+            # A saved sitemap is weaker evidence than the checked-out source,
+            # a rendered build or a reviewed replacement. Never infer fragments.
+            if target is None and path not in link_map:
+                target = sitemap.get(path)
+                if target:
+                    sitemap_hits.add(path)
             if target is None:
                 broken[path] = count
                 continue
@@ -551,6 +599,7 @@ class ImportLinks:
             "redirected_count": sum(
                 self.counts[p] for p, t in rewritten.items() if t.startswith("/")
             ),
+            "sitemap_count": sum(self.counts[p] for p in sitemap_hits),
             "source_hosted_count": sum(
                 self.counts[p]
                 for p, t in rewritten.items()

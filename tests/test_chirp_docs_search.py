@@ -210,6 +210,32 @@ class TestHybridSearchCore:
         )
         mock_index.search.assert_not_called()
 
+    def test_section_labels_preserve_filter_values(self, registry: CatalogRegistry) -> None:
+        from types import SimpleNamespace
+
+        from furatena.catalog.search_experience import (
+            SearchCatalogSnapshot,
+            search_scope_rail_items,
+            search_section_options,
+        )
+
+        snapshot = SearchCatalogSnapshot(
+            nodes=(SimpleNamespace(section="ai_gateway"), SimpleNamespace(section="")),
+            page_count=2,
+            mount_labels={},
+            remote_mount_counts={},
+        )
+        all_pages, gateway = search_scope_rail_items(
+            registry, snapshot=snapshot, active_section="ai_gateway"
+        )
+        assert all_pages["count"] == 2
+        assert gateway["active"] and gateway["count"] == 1
+        assert gateway["href"] == "/search?section=ai_gateway"
+        assert gateway["label"] == "AI Gateway" and gateway["mark"] == "AG"
+        assert search_section_options(registry, snapshot=snapshot) == [
+            {"value": "ai_gateway", "label": "AI Gateway"}
+        ]
+
     def test_search_scope_rail_items_include_nav_attrs(
         self,
         registry: CatalogRegistry,

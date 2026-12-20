@@ -797,3 +797,127 @@ title: Second
     assert "[Unqualified](#Unqualified)" in body
     assert "[Wrong label](#api-v2-TypeName)" in body
     assert any(r["reason"] == "sibling-symbol" for r in report.link_audit["fragment_rewrites"])
+
+
+def test_hugo_product_docs_import(tmp_path: Path) -> None:
+    root = tmp_path / "site"
+    content = root / "content/en"
+    for folder in (
+        "config/_default",
+        "config/live",
+        "content/en/api/latest/logs",
+        "static/images",
+        "layouts/shortcodes",
+    ):
+        (root / folder).mkdir(parents=True)
+    (root / "config/_default/config.yaml").write_text(r"""
+languages:
+  en: {contentDir: content/en}
+ignoreFiles: ['\.mdoc\.md$', '^examples/', 'unhandled.*\.md$']
+cascade:
+  - build: {render: never}
+    target: {kind: page, path: '/api/latest/*/*'}
+""")
+    (root / "config/live/config.yaml").write_text("baseURL: https://docs.example.org/\n")
+    (root / "static/images/logo.png").write_bytes(b"logo")
+    (root / "layouts/shortcodes/X.html").write_text("icon-check")
+    (content / "examples").mkdir()
+    for name in ("examples/demo.md", "guide.mdoc.md", "api/latest/logs/stub.md"):
+        (content / name).write_text("Not for publication")
+    (content / "api/latest/logs/_index.md").write_text("Section")
+    (content / "api/latest/logs/live.md").write_text("---\nbuild: {render: always}\n---\nLive")
+    (content / "search.md").write_text('<div id="searchbox"></div>')
+    (content / "logs.md").write_text(
+        "---\naliases: [/legacy/]\n---\n## Setup\n\nIncluded instructions"
+    )
+    (content / "guide.md").write_text("""---
+title: Guide
+further_reading:
+  - {link: logs/, text: Read more}
+  - {link: 'javascript:alert(1)', text: Rejected}
+---
+[See logs][1] and [Search](/search/).
+
+[1]: </legacy/#setup> "Guide title"
+[2]: A note, not a definition.
+[^3]: Footnote
+
+```md
+[4]: /unchanged/
+```
+
+{{< img src="logo.png" alt="Logo" >}}
+{{< X >}} {{< ui >}}Click{{< /ui >}}
+{{< nextlink href="logs/" >}}Next{{< /nextlink >}}
+{{< partial name="whats-next/whats-next.html" >}}
+{{< include-markdown "/logs" >}}
+{{< code-block lang="sh" >}}echo {{< region-param key="dd_site" >}}{{< /code-block >}}
+""")
+    out = tmp_path / "project"
+    dry = import_hugo_site(root, out, dry_run=True)
+    assert not out.exists()
+    result = import_hugo_site(root, out)
+    assert result.site.base_url == "https://docs.example.org/"
+    assert result.link_audit == dry.link_audit
+    assert result.link_audit["broken_count"] == 0
+    assert result.image_audit == dry.image_audit == {"resolved": 1, "missing": {}}
+    assert any("unhandled" in warning for warning in result.warnings)
+    pages = set(result.default_canonical_slugs)
+    assert pages == {"", "guide", "logs", "api/latest/logs", "api/latest/logs/live"}
+    body = (out / "content/guide.md").read_text()
+    assert '[1]: </logs/#setup> "Guide title"' in body
+    assert "[4]: /unchanged/" in body
+    assert "✓ **Click**" in body
+    assert "[Next](/logs/)" in body and "[Read more](/logs/)" in body
+    assert "Included instructions" in body
+    assert "javascript:" not in body
+    assert "```sh\necho ${DD_SITE}" in body
+    run_hugo_build(out, out / "public")
+    assert (out / "public/search/index.html").is_file()
+    assert 'href="/logs/#setup"' in (out / "public/guide/index.html").read_text()
+
+
+def test_hugo_keeps_authored_service_guides_and_rejects_unsafe_language(tmp_path: Path) -> None:
+    root = tmp_path / "site"
+    content = root / "content"
+    content.mkdir(parents=True)
+    (content / "search.md").write_text("Search tips")
+    (content / "search-guide.md").write_text("Another guide")
+    (content / "intro.md").write_text("[Guide](/search/)\n")
+    out = tmp_path / "out"
+    import_hugo_site(root, out)
+    assert "Search tips" in (out / "content/search-guide-2.md").read_text()
+    assert "Another guide" in (out / "content/search-guide.md").read_text()
+    assert "[Guide](/search-guide-2/)" in (out / "content/intro.md").read_text()
+    (root / "hugo.yaml").write_text("languages: {'../escape': {contentDir: content}}\n")
+    with pytest.raises(ValueError, match="Invalid Hugo language"):
+        import_hugo_site(root, tmp_path / "invalid")
+
+
+def test_hugo_sitemaps_are_offline_exact_and_secondary(tmp_path: Path) -> None:
+    source = _create_k8s_fixture(tmp_path / "site")
+    (source / "content/en/docs/example.md").write_text(
+        "[Local](/docs/concepts/pods/) [Outside](/other/) [Ignored](/bad/)\n\n"
+        "[Learn][1]\n\n[1]: /generated/?lang=en#install\n"
+    )
+    file = tmp_path / "source.xml"
+    file.write_text("""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url><loc>https://kubernetes.io/generated/</loc></url>
+    <url><loc>https://kubernetes.io/docs/concepts/pods/</loc></url>
+    <url><loc>https://kubernetes.io.evil.invalid/other/</loc></url>
+    <url><loc>https://kubernetes.io/../bad/</loc></url>
+    </urlset>""")
+    out = tmp_path / "out"
+    dry = import_hugo_site(source, out, hugo_sitemaps=(file,), dry_run=True)
+    assert not out.exists()
+    result = import_hugo_site(source, out, hugo_sitemaps=(file,))
+    assert dry.link_audit == result.link_audit
+    assert result.link_audit["sitemap_count"] == 1
+    body = (out / "content/docs/example.md").read_text()
+    assert "[1]: https://kubernetes.io/generated/?lang=en#install" in body
+    assert "[Local](/docs/concepts/pods/) [Outside](/other/) [Ignored](/bad/)" in body
+    for invalid in ("<sitemapindex/>", "<urlset", "<!DOCTYPE urlset><urlset/>", "<urlset/>"):
+        file.write_text(invalid)
+        with pytest.raises(ValueError):
+            import_hugo_site(source, tmp_path / "unused", hugo_sitemaps=(file,))
+    assert not (tmp_path / "unused").exists()

@@ -97,3 +97,17 @@ def test_static_lifecycle_error_keeps_legacy_constructor() -> None:
     assert error.target == "static export"
     assert error.errors == ["error"]
     assert error.warnings == ["warning"]
+
+
+def test_prefix_markdown_reference_definitions() -> None:
+    source = """[a]: </guide/> "Guide"
+[b]: /pages?q=1#intro
+[c]: //cdn.example.net
+[^4]: /literal/
+~~~
+[d]: /sample/
+~~~
+"""
+    expected = source.replace("</guide/>", "</manual/guide/>").replace("/pages?", "/manual/pages?")
+    assert packaging.prefix_markdown_links(source, "/manual") == expected
+    assert packaging.prefix_markdown_links(expected, "/manual") == expected

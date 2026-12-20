@@ -11,7 +11,7 @@
       <div class="search-modal__result-content">
         <span class="search-modal__result-title">{{ hit.node.title | highlight_search(search_query) }}</span>
         {% if hit.node.section %}
-        <span class="search-modal__result-badge">{{ 'API' if hit.node.section == 'api' else hit.node.section | replace('-', ' ') }}</span>
+        <span class="search-modal__result-badge">{{ 'API' if hit.node.section == 'api' else hit.node.section | replace('-', ' ') | replace('_', ' ') }}</span>
         {% end %}
       </div>
       {% if hit_heading %}

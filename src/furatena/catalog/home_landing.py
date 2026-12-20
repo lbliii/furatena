@@ -95,7 +95,14 @@ def resolve_home(
             if page.section_root and relative_slug(page).count("/") <= 1
         ]
         has_docs_children = any(relative_slug(page).startswith("docs/") for page in section_roots)
-        for page in sorted(section_roots, key=lambda item: item.weight):
+
+        # With four search shortcuts, surface distinct top-level sections
+        # before equally weighted subtopics. Curated links retain precedence.
+        def root_order(page: DocNode) -> tuple[int, int]:
+            depth = relative_slug(page).count("/") if layout == "search" else 0
+            return page.weight, depth
+
+        for page in sorted(section_roots, key=root_order):
             slug = relative_slug(page)
             if (
                 has_docs_children
@@ -125,6 +132,12 @@ def resolve_home(
         layout = "search"
     rich = layout in ("product", "platform")
     title = node.title if local or locale_root else site.name
+    if (
+        layout == "search"
+        and title.casefold() in {"docs", "documentation"}
+        and node.title.casefold().endswith(" " + title.casefold())
+    ):
+        title = node.title
     limit = 4 if layout == "search" else 6 if rich else len(links)
     return Landing(
         layout,

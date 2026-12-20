@@ -109,7 +109,7 @@ input = true
   <header class="search-product-card__header">
     <span class="search-product-card__mark" aria-hidden="true">{{ node.title[:2] | upper }}</span>
     <div class="search-product-card__meta">
-      <p class="search-product-card__path">{{ node.mount }}{% if node.edition and node.edition != 'latest' %} · {{ node.edition }}{% end %}{% if node.section and node.section != node.mount %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') }}{% end %}</p>
+      <p class="search-product-card__path">{{ node.mount }}{% if node.edition and node.edition != 'latest' %} · {{ node.edition }}{% end %}{% if node.section and node.section != node.mount %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') | replace('_', ' ') }}{% end %}</p>
       <h3 class="search-product-card__title">
         <a href="{{ page_href }}"{{ route_link_attrs(page_href) | html_attrs }}>{{ node.title | highlight_search(query) }}</a>
       </h3>
@@ -152,7 +152,7 @@ input = true
 {% set query = search_query | default('') %}
 <article class="search-result">
   <div class="search-result__main">
-    <p class="search-result__path">{{ hit.node.mount }} / {{ hit.node.section }}</p>
+    <p class="search-result__path">{{ hit.node.mount }} / {{ hit.node.section | replace('-', ' ') | replace('_', ' ') }}</p>
     <h3 class="search-result__title">
       <a href="{{ hit_href }}"{{ route_link_attrs(hit_href) | html_attrs }}>{{ hit.node.title | highlight_search(query) }}</a>
     </h3>
@@ -187,7 +187,7 @@ input = true
 {% for group in hit_groups %}
 <section class="search-results-group" id="search-group-{{ loop.index }}">
   <header class="search-results-group__header">
-    <h2 class="search-results-group__title">{{ group.label }}</h2>
+    <h2 class="search-results-group__title">{{ group.label | replace('-', ' ') | replace('_', ' ') }}</h2>
     <span class="search-results-group__count">{{ group.hits | length }}</span>
   </header>
   <div class="search-results-list">
@@ -213,7 +213,7 @@ input = true
   {% if empty_page.href %}<a href="{{ empty_page.href }}" hx-boost="false">{{ empty_page.action }}</a>{% end %}
 </div>
 {% end %}
-  <p class="search-results-empty__title">No results for “{{ search_query }}”{% if active_section %} in {{ active_section }}{% end %}</p>
+  <p class="search-results-empty__title">No results for “{{ search_query }}”{% if active_section %} in {{ active_section | replace('-', ' ') | replace('_', ' ') }}{% end %}</p>
   <div class="search-results-empty__actions">
     {% if expand_url and (active_section or search_mount or search_tag) and not (search_global | default(false)) %}
     <a class="search-results-empty__action" href="{{ expand_url }}" {{ search_global_expand_nav_attrs | html_attrs }}>Search entire catalog</a>
