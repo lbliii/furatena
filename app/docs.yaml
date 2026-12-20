@@ -79,6 +79,7 @@ catalog:
         - operations/serve-and-author
         - operations/check-and-lint
         - operations/docs-quality
+        - operations/documentation-contracts
         - operations/observability-and-recovery
     - id: integrate
       label: Integrate
