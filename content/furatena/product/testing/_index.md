@@ -43,6 +43,6 @@ Kida / Live search
 
 ## What does a passing check tell you?
 
-A browser check tells you where the first link leads. To check what an AI agent can retrieve, [inspect the sources returned by MCP](/agents/). To check the advice itself, run the example on the release your reader uses.
+A browser check tells you where the first link leads. To check what an AI agent can retrieve, [inspect the sources returned by MCP](/agents/). To check the advice itself, [run the example](/docs/operations/documentation-contracts/) on the release your reader uses.
 
 [Write a release check](/use-cases/release-checks/) · [Compare eight searches](/proof/)

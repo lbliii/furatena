@@ -8818,6 +8818,30 @@
       "url": "/api/furatena/catalog/docs_app/"
     },
     {
+      "description": "Discover local documentation contracts without importing or running examples.",
+      "name": "furatena.catalog.docs_contracts",
+      "source_path": "src/furatena/catalog/docs_contracts.py",
+      "symbols": [
+        {
+          "annotations": {
+            "packages": "tuple[str, ...]",
+            "paths": "list[Path]",
+            "python": "str",
+            "return": "dict[str, Any]",
+            "run": "bool",
+            "strict": "bool",
+            "timeout": "float"
+          },
+          "description": "Inspect Markdown files. Execution requires explicit opt-in and trusted local inputs.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.docs_contracts.check_documentation_contracts",
+          "signature": "def check_documentation_contracts(paths: list[Path], *, packages: tuple[str, ...] = (), run: bool = False, python: str = sys.executable, timeout: float = 10, strict: bool = False) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/docs_contracts/#furatenacatalogdocs_contractscheck_documentation_contracts"
+        }
+      ],
+      "url": "/api/furatena/catalog/docs_contracts/"
+    },
+    {
       "description": "Docs-core bundle registry (``theme.id`` → installable CSS pack).",
       "name": "furatena.catalog.docs_core",
       "source_path": "src/furatena/catalog/docs_core.py",
@@ -10014,6 +10038,52 @@
         }
       ],
       "url": "/api/furatena/catalog/error_experience/"
+    },
+    {
+      "description": "Disposable workers for reviewed examples. Isolation here is not a security sandbox.",
+      "name": "furatena.catalog.example_runner",
+      "source_path": "src/furatena/catalog/example_runner.py",
+      "symbols": [
+        {
+          "annotations": {
+            "reason": "str",
+            "status": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.example_runner.Outcome",
+          "url": "/api/furatena/catalog/example_runner/#furatenacatalogexample_runneroutcome"
+        },
+        {
+          "annotations": {
+            "python": "str",
+            "refs": "list[tuple[str, str]]",
+            "return": "list[Outcome]",
+            "timeout": "float"
+          },
+          "description": "Check each distinct import once, reporting failures at all use sites.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.example_runner.check_imports",
+          "signature": "def check_imports(python: str, refs: list[tuple[str, str]], timeout: float) -> list[Outcome]",
+          "url": "/api/furatena/catalog/example_runner/#furatenacatalogexample_runnercheck_imports"
+        },
+        {
+          "annotations": {
+            "code": "str",
+            "expected": "str | None",
+            "indent": "tuple[str, str, int, bool] | None",
+            "python": "str",
+            "return": "Outcome",
+            "timeout": "float"
+          },
+          "description": "Execute a single reviewed example. Never reuse state across examples.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.example_runner.run_example",
+          "signature": "def run_example(python: str, code: str, timeout: float, expected: str | None, indent: tuple[str, str, int, bool] | None) -> Outcome",
+          "url": "/api/furatena/catalog/example_runner/#furatenacatalogexample_runnerrun_example"
+        }
+      ],
+      "url": "/api/furatena/catalog/example_runner/"
     },
     {
       "description": "Typed domain errors for recoverable Furatena boundaries.",
@@ -33844,6 +33914,25 @@
         }
       ],
       "url": "/api/furatena/cli/commands/content/"
+    },
+    {
+      "description": "Discover and verify documentation contracts.",
+      "name": "furatena.cli.commands.contracts",
+      "source_path": "src/furatena/cli/commands/contracts.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "None",
+            "sub": "Any"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.cli.commands.contracts.configure",
+          "signature": "def configure(sub: Any) -> None",
+          "url": "/api/furatena/cli/commands/contracts/#furatenaclicommandscontractsconfigure"
+        }
+      ],
+      "url": "/api/furatena/cli/commands/contracts/"
     },
     {
       "description": "docs-inventory command parser and execution.",
