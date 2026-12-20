@@ -18,6 +18,13 @@ Other ambiguous source pairs fail publication. Use distinct file names that
 remain unique on case-insensitive filesystems and avoid assigning both the
 home page and `/index/` to the same frozen file.
 
+## Tab panels
+
+Place each `tab-item` directly inside a `tabs` or `tab-set` group. To nest
+panels, put a complete group inside the outer item. A misplaced inner item
+keeps its visible body in the containing panel. Text between items falls
+back to ordinary content in source order. Disabled bodies remain hidden.
+
 ## Reference sections and request examples
 
 The docs presentation selects a reader for each generated reference. Use

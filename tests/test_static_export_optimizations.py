@@ -380,3 +380,21 @@ def test_static_html_is_reproducible_without_live_request_nonces(tmp_path: Path)
         json.loads((first / "export.manifest.json").read_bytes())["artifacts"]
         == json.loads((second / "export.manifest.json").read_bytes())["artifacts"]
     )
+
+
+def test_bulk_catalog_bytes_match_compact_responses(tmp_path: Path) -> None:
+    from furatena.catalog.export import compact_json
+    from furatena.catalog.freeze import _write_bulk_json
+
+    payload = {
+        "version": 3,
+        "pages": [{"title": 'Café "한글" 🚀', "lines": ["one\ntwo", None, True]}] * 3000,
+        "empty": [],
+        "nested": {"key": {"child": []}},
+        'label"quoted': (1.25, "العربية"),
+    }
+    output = tmp_path / "catalog.json"
+    _write_bulk_json(output, payload)
+    assert output.read_bytes() == compact_json(payload).encode()
+    _write_bulk_json(output, {})
+    assert output.read_bytes() == b"{}\n"

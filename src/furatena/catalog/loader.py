@@ -499,12 +499,18 @@ class DocCatalog:
         self._frozen_edges = None
 
     def _scan_locale_pages(self, scanned: list[PageSource]) -> list[PageSource]:
-        """Load translated pages from ``_locale/{lang}/`` overlay directories."""
+        """Project translated pages from the same source snapshot as the default locale."""
+        from furatena.catalog.sources.scanner import file_to_url
+
         if not self.i18n_config.enabled:
             return []
-        locale_root = self.content_root / self.i18n_config.locale_content_dir
-        if not locale_root.is_dir():
-            return []
+        locale_dir = self.i18n_config.locale_content_dir
+        locale_root = self.content_root.resolve() / locale_dir
+        by_lang: dict[str, list[PageSource]] = {}
+        for page in scanned:
+            parts = Path(page.source_path).parts
+            if len(parts) >= 3 and parts[0] == locale_dir:
+                by_lang.setdefault(parts[1], []).append(page)
 
         overlay_pages: list[PageSource] = []
         # language_codes() is a frozenset, whose iteration order changes with
@@ -515,29 +521,22 @@ class DocCatalog:
         for lang in locale_order:
             if lang == self.i18n_config.default_language:
                 continue
-            lang_dir = locale_root / lang
-            if not lang_dir.is_dir():
-                continue
-            lang_scanned = self._scanner.scan(
-                lang_dir,
-                url_prefix=self.url_prefix,
-                include_private=self.include_private,
-            )
-            for page in lang_scanned:
+            for page in by_lang.get(lang, ()):
+                url, slug = file_to_url(
+                    locale_root / lang,
+                    page.path,
+                    url_prefix=self.url_prefix,
+                    index_files=self.source_config.index_files,
+                )
                 self._source_mtimes[page.path] = page.path.stat().st_mtime
                 meta = dict(page.meta)
                 meta.setdefault("lang", lang)
                 overlay_pages.append(
-                    PageSource(
-                        path=page.path,
-                        content_format=page.content_format,
+                    replace(
+                        page,
                         meta=meta,
-                        body=page.body,
-                        source_path=str(
-                            Path(self.i18n_config.locale_content_dir) / lang / page.source_path
-                        ),
-                        url=locale_url(page.url, lang, self.i18n_config),
-                        slug=locale_slug(page.slug, lang, self.i18n_config),
+                        url=locale_url(url, lang, self.i18n_config),
+                        slug=locale_slug(slug, lang, self.i18n_config),
                     )
                 )
         return overlay_pages
@@ -559,6 +558,7 @@ class DocCatalog:
             url_prefix=self.url_prefix,
             include_private=self.include_private,
         )
+        overlay = self._scan_locale_pages(scanned)
         if self.i18n_config.enabled:
             locale_dir = self.i18n_config.locale_content_dir
             scanned = [
@@ -567,7 +567,6 @@ class DocCatalog:
         for page in scanned:
             self._source_mtimes[page.path] = page.path.stat().st_mtime
 
-        overlay = self._scan_locale_pages(scanned)
         if overlay:
             scanned = list(scanned) + overlay
 
