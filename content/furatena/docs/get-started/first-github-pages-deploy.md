@@ -1,6 +1,6 @@
 ---
 title: First GitHub Pages deploy
-description: Build, verify, and publish a correctly based Furatena site with GitHub Actions.
+description: Publish Markdown with GitHub Actions, check your GitHub Pages URL and trace stale search results to a specific build.
 weight: 35
 lang: en
 type: doc
@@ -212,6 +212,83 @@ must use a complete `https://` URL. Rebuild and rerun the crawler before pushing
 Set `FURA_BASE_URL` before `fura build` and pass the same value to the artifact
 audit. Clear stale output and rebuild; canonical, Open Graph, sitemap, and JSON
 URLs are generated from that value.
+
+### Why does documentation search still show the old version?
+
+Suppose a teammate can read your new upgrade instructions, but search keeps
+sending them to the old command. Start with one heading you can follow from
+Markdown to the deployed index. This separates a stale export from a stale
+browser tab.
+
+```text
+Markdown commit ──► Pages build ──┬──► guide HTML
+                                 └──► search.json
+                                       │
+                        same artifact ─┴──► Pages URL ──► search box
+```
+
+In a fresh `fura init` project, append this section to
+`content/docs/guides/write-a-guide.md`. Use a heading that appears only once.
+
+```markdown
+## Archive checkpoint
+
+Export your notes before upgrading.
+```
+
+Run `uv run fura build --full` from the project root. Save the following as
+`check_search.py` next to `docs.yaml`. The check looks for the heading **on
+the intended guide**. A match on an archived copy alone would be misleading.
+
+```python
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+out = Path("public")
+route = "docs/guides/write-a-guide/"
+heading = "Archive checkpoint"
+html = (out / route / "index.html").read_text(encoding="utf-8")
+index = json.loads((out / "search.json").read_text(encoding="utf-8"))
+expected = urlsplit(index["base_url"]).path.rstrip("/") + "/" + route
+if heading not in html:
+    raise SystemExit("Heading missing from guide HTML")
+for entry in index["entries"]:
+    if urlsplit(entry["url"]).path != expected:
+        continue
+    for section in entry["sections"]:
+        if section["heading"] == heading:
+            print(entry["url"] + "#" + section["anchor"])
+            break
+    else:
+        continue
+    break
+else:
+    raise SystemExit("Heading missing from the current search entry")
+```
+
+Run `uv run python check_search.py`. The printed URL ends in
+`/docs/guides/write-a-guide/#archive-checkpoint`. Open it and confirm the
+first sentence. To repeat the check on every push, insert this step in the
+generated `.github/workflows/docs.yml` after **Build for GitHub Pages** and
+before `actions/upload-pages-artifact`. For the `app/` layout above, change
+`Path("public")` to `Path("app/public")`.
+
+```yaml
+      - name: Verify the guide and its search entry
+        run: uv run python check_search.py
+```
+
+| Last place the heading appeared | Next check |
+|---|---|
+| Markdown only | Compare the workflow commit with your edit and confirm the guide is public. |
+| HTML only | Check the active channel and the entry URL in `search.json`. Rebuild the full catalog from that commit. |
+| Both files in Actions | Open `search.json` under the deployed project prefix. Compare the URL and heading with the artifact from the same run. |
+| Both files on Pages | Reload with browser caching disabled and inspect the index requests in the Network tab. Check the selected version and search filters. |
+
+Keep a stable heading from your own guide in the long-running check. This
+test covers the site's own search export. External search engines refresh
+their indexes independently.
 
 ## Next
 
