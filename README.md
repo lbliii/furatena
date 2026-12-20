@@ -50,6 +50,8 @@ Moving from Mintlify or Docusaurus? [Try a reversible MDX conversion](https://fu
 If an agent cites the wrong page, [compare two retrieval results](https://furatena.dev/agents/#why-an-agent-cites-the-wrong-page)
 or [trace the published content back to its source](https://lbliii.github.io/lbliii/python-docs-troubleshooting/).
 
+[Check an llms.txt index](https://lbliii.github.io/lbliii/llms-txt-checker/) · [Download the Python example](https://lbliii.github.io/lbliii/assets/labs/furatena.zip)
+
 ## When to choose Furatena
 
 If you maintain separate jobs to publish a site, extract Markdown and index
