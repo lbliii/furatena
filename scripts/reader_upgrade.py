@@ -242,7 +242,7 @@ def _legacy_wiki_examples(path: Path, text: str, released: Path, candidate: Path
         if not html.is_file():
             return set()
         return {
-            unescape(line)
+            unescape(re.sub(r'</span>|<span class="syntax-[\w-]+">', "", line))
             for block in re.findall(r"<code(?:\s[^>]*)?>(.*?)</code>", html.read_text(), re.S)
             for line in block.splitlines()
         }
@@ -259,7 +259,7 @@ def _legacy_wiki_examples(path: Path, text: str, released: Path, candidate: Path
     for line in new_code:
         if "[[" not in line or line not in authored or text.count(line) != 1:
             continue
-        previous = re.sub(r"\[\[([\w/-]+)(#[\w-]+)?(?:\|([^\]\n]+))?\]\]", historical, line)
+        previous = re.sub(r"\[\[([\w/\[, .-]+)(#[\w-]+)?(?:\|([^\]\n]+))?\]\]", historical, line)
         if previous in old_code:
             result = result.replace(line, previous, 1)
     return result

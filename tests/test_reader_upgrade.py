@@ -615,3 +615,34 @@ def test_wiki_example_upgrade_requires_source_and_code_on_both_sides(tmp_path, u
         with pytest.raises(AssertionError, match="changed downloadable content"):
             check()
         artifact.write_text(previous)
+
+
+def test_historical_python_signature_must_match_source_and_highlighted_code(tmp_path, upgrade):
+    old = tmp_path / "released/output/public"
+    new = tmp_path / "candidate/output/public"
+    source = tmp_path / "released/site/content/api.md"
+    source.parent.mkdir(parents=True)
+    before = "Send = Callable[Dict[Str, Any](/docs/dict[str, Any/), Awaitable[None]]"
+    after = "Send = Callable[[dict[str, Any]], Awaitable[None]]"
+    source.write_text(f"```python\n{after}\n```")
+    for root, signature in ((old, before), (new, after)):
+        (root / "api").mkdir(parents=True)
+        marked = signature.replace("[", '<span class="syntax-punctuation">[</span>')
+        (root / "api/index.html").write_text(f"<pre><code>{marked}</code></pre>")
+    upgrade._compare_download(
+        Path("api.md"),
+        before,
+        after,
+        version="0.6.11",
+        released=old,
+        candidate=new,
+    )
+    with pytest.raises(AssertionError, match="changed downloadable content"):
+        upgrade._compare_download(
+            Path("api.md"),
+            before,
+            after.replace("Any", "int"),
+            version="0.6.11",
+            released=old,
+            candidate=new,
+        )
