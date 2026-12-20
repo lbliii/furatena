@@ -281,7 +281,7 @@ def check_documentation_contracts(
     files: set[Path] = set()
     for path in paths:
         if path.is_symlink():
-            raise ValueError(f"Select the original file or directory instead of a symlink: {path}")
+            raise ValueError(f"{path} is a symlink. Select the original file or directory.")
         if path.is_dir():
             files.update(
                 p
@@ -293,9 +293,9 @@ def check_documentation_contracts(
         elif path.is_file() and path.suffix == ".md":
             files.add(path)
         else:
-            raise ValueError(f"Expected a Markdown file or directory: {path}")
+            raise ValueError(f"Cannot read {path}. Select an existing Markdown file or directory.")
     if not files:
-        raise ValueError("No Markdown files found.")
+        raise ValueError("No Markdown files found. Select a directory containing .md files.")
     checks: list[_Check] = []
     counts: Counter[str] = Counter(
         files=len(files), fences=0, python_fences=0, skipped=0, needs_setup=0

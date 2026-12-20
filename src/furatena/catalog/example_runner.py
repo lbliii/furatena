@@ -96,7 +96,9 @@ def check_imports(python: str, refs: list[tuple[str, str]], timeout: float) -> l
             for pair in results
         )
     ):
-        raise ValueError("Invalid response from the import worker.")
+        raise ValueError(
+            "The import worker returned invalid results. Check the selected Python executable."
+        )
     return [Outcome(*pair) for pair in results]
 
 
