@@ -11,7 +11,7 @@ Neither check executes a developer task with a model.
 
 ## Current baseline
 
-The committed baseline at `config/afdocs-baseline.json` was recorded by GitHub
+The score and check thresholds in `config/afdocs-baseline.json` come from GitHub
 Actions run `29110881180` on 2026-07-10. Six equivalent curated pages were
 checked on each channel against Agent-Friendly Documentation Spec v0.5.0.
 
@@ -22,20 +22,22 @@ scorecard.
 | Channel | URL | Score | Grade | Pass | Fail | Skip |
 | --- | --- | ---: | --- | ---: | ---: | ---: |
 | Static | `https://lbliii.github.io/furatena` | 96 | A | 19 | 1 | 3 |
-| Live | `https://furatena-production.up.railway.app` | 98 | A | 19 | 1 | 3 |
+| Live | `https://furatena.dev` | 98 | A | 19 | 1 | 3 |
 
-The required channel distinction is explicit:
+The live check uses the public host named in the sitemap. The July run used
+Railway’s service alias. Both serve the same app, but afdocs only counts sitemap
+URLs on the host it checks. Changing the host preserves the July thresholds.
 
-- Static Pages fails `content-negotiation`: all six pages return HTML for
-  `Accept: text/markdown`. Static hosting cannot vary a URL by request header.
-- Live Railway passes `content-negotiation`: all six pages return Markdown with
-  `Content-Type: text/markdown`.
+On Pages, clients can request the `.md` file for each page. The mirror lists
+public pages in `/furatena/sitemap.xml`, including those whose canonical link
+points to the live site. Only Pages-exclusive routes appear in the sitemap
+advertised to search engines.
 
-The live channel currently fails `cache-header-hygiene`; the static channel
-passes it. Both known failures remain in the per-check baseline and in every raw
-artifact. A known failure does not make the workflow silently green: any lower
-overall score, worse check status, missing/new check, tool/spec drift, or loss of
-the required negotiation split fails the job.
+The workflow requires live requests with `Accept: text/markdown` to return
+Markdown. Static Pages always returns HTML at the page URL. The July baseline
+also recorded a live cache-header failure. Improvements are allowed. A lower
+score, a worse check result, a changed check list, a tool or spec change, or
+loss of the negotiation split fails the job.
 
 ## Workflow
 
