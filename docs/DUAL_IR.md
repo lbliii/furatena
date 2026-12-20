@@ -133,6 +133,20 @@ Wave 10 introduced the structural index. Later waves added AST persistence and i
 validation and retrieval. When a native syntax tree is available, the frozen
 catalog can also store it in a separate file and load it on demand.
 
+### Markdown edits
+
+The live catalog keeps the previous source alongside its Patitas tree.
+Workers share the configured Markdown instance so Patitas can verify that
+an edit uses the same registry. Furatena reports the changed range in Python
+character offsets. Patitas reparses eligible prose in context and falls back
+to a full parse when boundaries, settings or source locations are uncertain.
+A restored tree has no live parser identity.
+
+Backlink discovery and rendering share one batch of trees for built-in
+Markdown. A body that stays the same can keep its syntax while related pages
+and includes render again against current targets. The renderer still builds
+fresh HTML and content IR, including source-backed fences and heading IDs.
+
 ### HTML link union
 
 Directive handlers emit links only in HTML (glossary entries, child-cards, etc.). Until Wave 14, link edges union Content IR links with HTML extraction. Backlinks stay accurate for directive-generated references.

@@ -51,14 +51,15 @@ def test_search_builds_snippets_only_for_returned_hits(monkeypatch) -> None:
 
 def test_explicit_frontmatter_is_loaded_once(monkeypatch) -> None:
     calls = 0
-    safe_load = parse_module.yaml.safe_load
+    load = parse_module.yaml.load
 
-    def counted_safe_load(source: str):
+    def counted_safe_load(source: str, Loader):
         nonlocal calls
         calls += 1
-        return safe_load(source)
+        assert Loader in {parse_module.yaml.SafeLoader, parse_module._FAST_SAFE_LOADER}
+        return load(source, Loader)
 
-    monkeypatch.setattr(parse_module.yaml, "safe_load", counted_safe_load)
+    monkeypatch.setattr(parse_module.yaml, "load", counted_safe_load)
     meta, body = parse_module.parse_source_text(
         "---\ntitle: Fast\nweight: 2\n---\n\n# Body\n",
         content_format="patitas-markdown",
@@ -84,3 +85,22 @@ def test_title_word_precedes_substrings_in_module_paths() -> None:
     hits = search_module.search_nodes([module, guide, exact], "GET")
     assert [hit.node for hit in hits] == [exact, guide, module]
     assert search_module.search_nodes([guide, module], "project.targets")[0].node == module
+
+
+def test_header_fast_path_preserves_yaml_types_and_fallback(monkeypatch) -> None:
+    header = "title: Guía rápida\nweight: 02\nsection_root: true\ndate: 2026-12-20\naliases:\n- /start/\n"
+    expected = parse_module.yaml.safe_load(header)
+    assert parse_module._load_header(header) == expected
+    monkeypatch.setattr(parse_module, "_FAST_SAFE_LOADER", None)
+    assert parse_module._load_header(header) == expected
+
+
+def test_complex_header_uses_portable_loader(monkeypatch) -> None:
+    monkeypatch.setattr(parse_module, "_FAST_SAFE_LOADER", object())
+    for header in (
+        'title: "One: two"',
+        "nested:\n  key: value",
+        "title: |\n  Keep me",
+        "tags: [a, b]",
+    ):
+        assert parse_module._load_header(header) == parse_module.yaml.safe_load(header)
