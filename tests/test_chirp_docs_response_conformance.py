@@ -395,7 +395,7 @@ def test_content_route_head_matches_get_metadata(
     (
         (
             "/index.md",
-            "# Publish a guide from Markdown.",
+            "# Documentation you can test.",
         ),
         ("/product.md", "# From draft to delivery."),
         ("/use-cases.md", "# Where do readers get stuck?"),
@@ -460,7 +460,7 @@ def test_home_page_supports_markdown_content_negotiation(docs_client: TestClient
     assert response.status == 200
     assert response.content_type.startswith("text/markdown")
     assert response.header("Vary") == "Accept"
-    assert response.text.startswith("# Publish a guide from Markdown.")
+    assert response.text.startswith("# Documentation you can test.")
 
 
 def test_home_markdown_carries_the_rendered_guide_and_search_examples(
