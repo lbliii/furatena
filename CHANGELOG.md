@@ -17,6 +17,7 @@ reviewed files in `changelog.d/`.
 
 - The MDX migration guide shows how to preview a conversion and identify custom components that need manual review. ([#912](https://github.com/lbliii/furatena/issues/912))
 - Sites with Related blocks now parse Markdown once during indexing. Patitas 0.7.1 reuses unchanged blocks during isolated prose edits, and editing an unrelated page no longer rescans every header when a section shadows a page. ([#914](https://github.com/lbliii/furatena/issues/914))
+- Explore eight recorded searches on the Furatena homepage, compare the first results and try the same questions on the live library sites. ([#915](https://github.com/lbliii/furatena/issues/915))
 - The deployment guide now shows how to follow an llms.txt mount link to a published guide with a runnable example. ([#917](https://github.com/lbliii/furatena/issues/917))
 
 ### Fixed
