@@ -1340,3 +1340,53 @@
     }
   }
 }
+
+/* CLI tables also appear in ordinary guides without the API stylesheet. */
+@media screen {
+  .docs-content:has(.fura-options) { container-type: inline-size; }
+}
+/* Keep the flag and its purpose together when six columns cannot fit. */
+@media screen {
+  @container (max-width: 52rem) {
+    .docs-content table.fura-options {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+    }
+    .docs-content table.fura-options thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .docs-content table.fura-options tbody { display: block; }
+    .docs-content table.fura-options tbody tr {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .35rem .85rem;
+      padding: .9rem .25rem;
+      border-bottom: 1px solid var(--rule, var(--fura-border));
+    }
+    .docs-content table.fura-options tbody td {
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .docs-content table.fura-options tbody td code { white-space: normal; overflow-wrap: anywhere; }
+    .docs-content table.fura-options td:first-child { flex-basis: 100%; font-weight: 650; }
+    .docs-content table.fura-options td:last-child:not([data-field]) { order: 1; flex-basis: 100%; }
+    .docs-content table.fura-options td[data-field] { order: 2; }
+    .docs-content table.fura-options td[data-field]::before {
+      content: attr(data-field) " ";
+      color: var(--quiet, var(--fura-text-muted));
+      font-size: .8rem;
+    }
+    .docs-content table.fura-options td.fura-unset { display: none; }
+  }
+}

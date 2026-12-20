@@ -810,11 +810,17 @@ async def test_htmx_cleanup_closes_author_sse_before_the_next_page_stream(
             """
             () => {
               const marker = document.getElementById("fura-author-sse");
-              htmx.trigger(marker, "htmx:beforeCleanupElement", { elt: marker });
-              marker.remove();
+              // A real swap runs htmx 4's extension cleanup, including hx-sse.
+              return htmx.swap({
+                sourceElement: marker,
+                target: "#fura-author-sse",
+                swap: "delete",
+                text: "",
+              });
             }
             """
         )
+        await expect(page.locator("#fura-author-sse")).to_have_count(0)
         await _wait_for_request_count(ended_event_requests)
         assert len(ended_event_requests) == 1
         assert "slug=docs/page" in ended_event_requests[0]
