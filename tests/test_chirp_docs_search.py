@@ -282,6 +282,20 @@ class TestHybridSearchRoutes:
         assert "search-modal__result-link" in html
         assert "search-modal__view-all" in html
 
+    @pytest.mark.parametrize("query", ["get", "Get%20Started"])
+    def test_title_suggestion_opens_the_guide(self, docs_client: TestClient, query: str) -> None:
+        async def _fetch() -> str:
+            response = await docs_client.get(
+                f"/search/suggest?q={query}", headers={"HX-Request": "true"}
+            )
+            assert response.status == 200
+            return response.text
+
+        first = asyncio.run(_fetch()).split("</li>", 1)[0]
+        assert 'href="/docs/get-started/"' in first
+        assert "Create a site" in first
+        assert "search-modal__result-badge" not in first
+
     def test_search_hx_partial_returns_results_panel(self, docs_client: TestClient) -> None:
         async def _fetch() -> str:
             resp = await docs_client.get(
