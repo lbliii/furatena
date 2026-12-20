@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -204,12 +205,26 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
     jobs: list[tuple[Path, Path, str, str, str | None]] = []
     keep_pages: set[Path] = set()
     keep_ast: set[Path] = set()
+    owners: dict[str, str] = {}
     for node in accessible_nodes(
         snapshot,
         shard.nodes,
         permission=AccessPermission.EXPORT,
     ):
         slug_path = node.slug or "index"
+        # Root and /index/ share a filename. Case-only or normalization
+        # differences alias on common deployment filesystems as well.
+        key = unicodedata.normalize("NFC", slug_path).casefold()
+        if key in owners:
+            from furatena.catalog.exceptions import ExportError
+
+            raise ExportError(
+                f"Pages {owners[key]!r} and {node.url!r} conflict at {slug_path}.html. "
+                "Rename one source before freezing.",
+                mount=mount_id,
+                operation="freeze_shard",
+            )
+        owners[key] = node.url
         html = snapshot.body_html(node)
         keep_pages.add(pages_dir / f"{slug_path}.html")
         if node.ast_json:
@@ -554,6 +569,9 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         from furatena.catalog.exceptions import ContentParseError
 
         raise ContentParseError("\n".join(errors), operation="parse_compact_group")
+    # A failed source has no dirty shard. Never let the incremental path
+    # stamp the previous generation as a successful build of the new inputs.
+    registry.require_exportable_mounts()
     if managed_roots is not None:
         for mount in registry.mounts:
             managed_roots.require_site_path(

@@ -156,6 +156,47 @@ class FilesystemScanner:
             slug=slug,
         )
 
+    def select_route_sources(self, pages: list[PageSource]) -> list[PageSource]:
+        """Assign one source to each route before building stubs, links or ASTs."""
+        from furatena.catalog.exceptions import ContentParseError
+
+        owners: dict[str, PageSource] = {}
+        conflicts: set[str] = set()
+        for page in pages:
+            previous = owners.get(page.slug)
+            if previous is None:
+                owners[page.slug] = page
+                continue
+            section, leaf = (
+                (page, previous) if page.path.name in self._config.index_files else (previous, page)
+            )
+            # Only an explicit section landing page can supersede its sibling
+            # leaf. Locale overlays and unrelated format conflicts must fail.
+            if (
+                page.slug in conflicts
+                or section.path.name not in self._config.index_files
+                or section.meta.get("section_root") is not True
+                or leaf.path.name in self._config.index_files
+                or leaf.path.with_suffix("") != section.path.parent
+                or leaf.url != section.url
+            ):
+                raise ContentParseError(
+                    f"Conflicting sources {previous.source_path!r} and {page.source_path!r} "
+                    f"for {page.url}. Rename one source before publishing.",
+                    operation="resolve_source_route",
+                )
+            conflicts.add(page.slug)
+            owners[page.slug] = section
+            _LOG.warning(
+                "Using explicit section %s for %s. Ignoring duplicate source %s.",
+                section.source_path,
+                section.url,
+                leaf.source_path,
+            )
+        if not conflicts:
+            return pages
+        return [page for page in pages if owners[page.slug] is page]
+
     def resolve_wikilinks(
         self,
         pages: list[PageSource],

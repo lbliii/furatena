@@ -67,6 +67,7 @@ from furatena.catalog.page_assets import (
 )
 from furatena.catalog.seo_cards import SocialCard, can_share, page_card, render_images, tool_card
 from furatena.catalog.shard_discovery import robots_txt
+from furatena.catalog.static_provenance import file_digest, file_digests
 from furatena.catalog.version_artifacts import public_versioned_mounts, versions_mount_url
 
 _EXPORT_LOCK = RLock()
@@ -200,34 +201,14 @@ def url_path_to_output_file(url_path: str) -> Path:
 
 
 def _file_fingerprint(path: Path) -> str:
-    with path.open("rb") as stream:
-        # file_digest allocates a large scratch buffer even for a short page.
-        # Bound the one-shot read and continue streaming large sidecars.
-        block = stream.read(65536)
-        digest = hashlib.sha256(block)
-        if len(block) == 65536:
-            hashlib.file_digest(stream, lambda: digest)
-        return "sha256:" + digest.hexdigest()
+    return "sha256:" + file_digest(path)
 
 
 def _file_hashes(root: Path, paths: set[Path]) -> dict[str, str]:
-    """Verify every byte, scheduling groups rather than a future per file."""
-
-    def read_batch(batch: tuple[Path, ...]) -> dict[str, str]:
-        return {rel.as_posix(): _file_fingerprint(root / rel) for rel in batch}
-
-    workers = min(8, _export_worker_count())
-    if workers == 1 or len(paths) < 256:
-        return read_batch(tuple(paths))
-    from itertools import batched
-
-    hashes = {}
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for completed in pool.map(
-            read_batch, batched(paths, 64, strict=False), buffersize=workers * 2
-        ):
-            hashes.update(completed)
-    return hashes
+    hashes = file_digests({root / rel for rel in paths}, workers=_export_worker_count())
+    return {
+        path.relative_to(root).as_posix(): "sha256:" + digest for path, digest in hashes.items()
+    }
 
 
 def _load_manifest_fingerprints(
@@ -657,6 +638,7 @@ def _copy_theme_assets(
     page_manifest: PageAssetManifest | None = None,
 ) -> int:
     release = docs_app.asset_release
+    existing: list[tuple[Path, Path]] = []
     for url, source in release.files.items():
         if page_manifest is not None and not page_manifest.should_export_asset(url):
             continue
@@ -670,7 +652,17 @@ def _copy_theme_assets(
             target.write_text(prefix_manifest_urls(text, base_path), encoding="utf-8")
         elif prepared is not None:
             target.write_text(prepared, encoding="utf-8")
-        elif not target.is_file() or _file_fingerprint(source) != _file_fingerprint(target):
+        elif not target.is_file() or source.stat().st_size != target.stat().st_size:
+            shutil.copy2(source, target)
+        else:
+            existing.append((source, target))
+    # Read-only verification can overlap. Keep writes ordered and confined
+    # to the transaction, even when multiple URLs share a source.
+    hashes = file_digests(
+        {path for pair in existing for path in pair}, workers=_export_worker_count()
+    )
+    for source, target in existing:
+        if hashes[source] != hashes[target]:
             shutil.copy2(source, target)
     marker = Path(RELEASE_PATH.lstrip("/"))
     (output_dir / marker).parent.mkdir(parents=True, exist_ok=True)
@@ -1824,6 +1816,7 @@ def _matches_public_tree(root: Path, manifest: DeploymentManifest) -> bool:
     remaining = {item.path: item for item in manifest.artifacts}
     if not remaining:
         return False
+    expected: dict[Path, str] = {}
     pending = [root]
     while pending:
         with os.scandir(pending.pop()) as entries:
@@ -1842,9 +1835,11 @@ def _matches_public_tree(root: Path, manifest: DeploymentManifest) -> bool:
                 item = remaining.pop(relative, None)
                 if not item or item.bytes != entry.stat().st_size or not item.fingerprint:
                     return False
-                if _file_fingerprint(path) != item.fingerprint:
-                    return False
-    return not remaining
+                expected[path] = item.fingerprint
+    if remaining:
+        return False
+    hashes = file_digests(set(expected), workers=_export_worker_count())
+    return all("sha256:" + hashes[path] == digest for path, digest in expected.items())
 
 
 def _reuse_public_tree(

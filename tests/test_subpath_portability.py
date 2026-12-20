@@ -253,3 +253,64 @@ def test_export_hashes_cover_entire_files(tmp_path: Path, monkeypatch: pytest.Mo
         (tmp_path / name).write_bytes(data)
         expected[name] = "sha256:" + hashlib.sha256(data).hexdigest()
     assert _file_hashes(tmp_path, set(map(Path, expected))) == expected
+
+
+def test_parallel_freeze_publishes_one_section_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog.exceptions import CatalogLoadError
+    from furatena.catalog.loader import DocCatalog
+
+    monkeypatch.setenv("FURA_WORKERS", "4")
+    root = _starter(tmp_path)
+    leaf = root / "content/docs/setup.md"
+    leaf.write_text("---\ntitle: Old leaf\n---\n" + "Ignored text. " * 2000)
+    section = root / "content/docs/setup/_index.md"
+    section.parent.mkdir()
+    section.write_text("---\ntitle: Landing\nsection_root: true\n---\n" + "Selected text. " * 2000)
+    public = _export(root, "--incremental", "--base-url", "https://example.org")
+    shard = root / "frozen/mounts/docs"
+    graph = json.loads((shard / "catalog.json").read_bytes())
+    (owner,) = [p for p in graph["pages"] if p["slug"] == "docs/setup"]
+    assert owner["source_path"] == "docs/setup/_index.md"
+    assert owner["ast_path"].endswith(".json.gz")
+    catalog = DocCatalog.from_frozen(shard, mount="docs")
+    page = catalog.get("/docs/setup/")
+    assert page is not None and page.title == "Landing"
+    assert "Selected text." in catalog.body_html(page)
+    html = (public / "docs/setup/index.html").read_text()
+    assert "Selected text." in html and "Ignored text." not in html
+    search = json.loads((public / "search.json").read_bytes())
+    assert [e["title"] for e in search["entries"] if e["url"].endswith("/docs/setup/")] == [
+        "Landing"
+    ]
+
+    graph["pages"].append(owner)
+    graph["page_count"] = len(graph["pages"])
+    (shard / "catalog.json").write_text(json.dumps(graph))
+    with pytest.raises(CatalogLoadError, match="Multiple frozen pages"):
+        DocCatalog.from_frozen(shard, mount="docs")
+
+
+@pytest.mark.parametrize("collision", ["root", "ambiguous"])
+def test_conflicting_filenames_preserve_previous_publication(
+    tmp_path: Path, collision: str
+) -> None:
+    root = _starter(tmp_path)
+    public = _export(root, "--incremental")
+    files = [public / "export.manifest.json", root / "frozen/catalog.json", public / "index.html"]
+    before = [p.read_bytes() for p in files]
+    if collision == "root":
+        (root / "content/index.md").write_text("---\ntitle: Another index\n---\nConflicting.")
+        expected = "index.html"
+    else:
+        folder = root / "content/docs/get-started"
+        folder.mkdir(exist_ok=True)
+        (folder / "_index.md").write_text("---\ntitle: Another guide\n---\nConflicting.")
+        expected = "get-started.md"
+    result = run_command(["--app-root", str(root), "build", "--incremental"])
+    assert result is not None and result.exit_code
+    assert expected in result.summary
+    retry = run_command(["--app-root", str(root), "build", "--incremental"])
+    assert retry is not None and retry.exit_code and expected in retry.summary
+    assert [p.read_bytes() for p in files] == before
