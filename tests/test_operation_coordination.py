@@ -304,6 +304,7 @@ def test_staging_recovers_from_partial_clone(tmp_path: Path, monkeypatch) -> Non
 
     with monkeypatch.context() as patch:
         patch.setattr(atomic_directory.sys, "platform", "darwin")
+        patch.setattr(atomic_directory, "_clone_directory", partial_copy)
         patch.setattr(atomic_directory.subprocess, "run", partial_copy)
         staging = transaction.prepare()
     assert not (staging / "partial").exists()
@@ -311,6 +312,32 @@ def test_staging_recovers_from_partial_clone(tmp_path: Path, monkeypatch) -> Non
     (staging / "page").write_text("edit")
     transaction.cleanup()
     assert (target / "page").read_text() == "original"
+
+
+def test_directory_clone_keeps_staged_writes_independent(tmp_path: Path, monkeypatch) -> None:
+    from furatena.catalog import atomic_directory
+
+    target = tmp_path / "site"
+    (target / "docs").mkdir(parents=True)
+    page = target / "docs/index.html"
+    page.write_text("published")
+    transaction = AtomicDirectoryTransaction(target, operation="export")
+    calls = []
+
+    def clone(source: Path, destination: Path) -> None:
+        calls.append(source)
+        (destination / "docs").mkdir(parents=True)
+        (destination / "docs/index.html").write_bytes((source / "docs/index.html").read_bytes())
+
+    with monkeypatch.context() as patch:
+        patch.setattr(atomic_directory.sys, "platform", "darwin")
+        patch.setattr(atomic_directory, "_clone_directory", clone)
+        staging = transaction.prepare()
+    assert calls == [target.resolve()]
+    assert (staging / "docs/index.html").read_text() == "published"
+    (staging / "docs/index.html").write_text("pending")
+    transaction.cleanup()
+    assert page.read_text() == "published"
 
 
 def test_staging_does_not_follow_links(tmp_path: Path) -> None:

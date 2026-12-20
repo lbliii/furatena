@@ -10,6 +10,18 @@ import uuid
 from pathlib import Path
 
 
+def _clone_directory(source: Path, destination: Path) -> None:
+    """Ask Darwin to clone the whole directory in one filesystem operation."""
+    import ctypes
+
+    clone = ctypes.CDLL(None, use_errno=True).clonefile
+    clone.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+    clone.restype = ctypes.c_int
+    if clone(os.fsencode(source), os.fsencode(destination), 0) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), destination)
+
+
 class AtomicDirectoryTransaction:
     """Build in a sibling tree and atomically promote only completed output."""
 
@@ -47,6 +59,14 @@ class AtomicDirectoryTransaction:
                         self.staging.mkdir()
                         return
         if sys.platform == "darwin":
+            # cp -c still visits every entry in user space. A directory
+            # clone avoids that work and keeps every write off the live tree.
+            try:
+                _clone_directory(self.target, self.staging)
+                return
+            except ImportError, AttributeError, OSError:
+                if self.staging.exists():
+                    shutil.rmtree(self.staging)
             try:
                 subprocess.run(
                     ["/bin/cp", "-cRp", str(self.target), str(self.staging)],
