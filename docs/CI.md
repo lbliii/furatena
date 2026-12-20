@@ -601,7 +601,10 @@ htmx versions.
 ### Theme showcase destinations
 
 The official `make ci-export` run uses `scripts/audit-showcase.sh` to fetch
-the public home, docs and API pages for each featured library over HTTPS.
+the public home, docs and API pages for the four theme showcases over HTTPS.
+It also fetches the search page and both linked results for each of the
+eight homepage questions. The auditor checks section links against the
+headings on those pages.
 Each destination needs to return HTML directly with status 200. The URL
 auditor checks references against these temporary sibling roots. Other
 routes, canonical URLs and asset references still obey the normal base path
