@@ -10,7 +10,7 @@ keywords: [furatena, Markdown, documentation testing, documentation search, tech
 category: home
 ---
 
-[Try a question](#reader-questions) or [publish your first guide](/docs/get-started/one-edit/).
+[Try a question](https://furatena.dev/#reader-questions) or [publish your first guide](/docs/get-started/one-edit/).
 
 ## Reader questions
 
