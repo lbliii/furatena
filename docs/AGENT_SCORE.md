@@ -9,6 +9,58 @@ measure which sources a question retrieves, see [retrieval architecture](RETRIEV
 and [the local MCP walkthrough](AGENT_WORKFLOWS.md#verify-a-retrieval-change).
 Neither check executes a developer task with a model.
 
+## Check the stack
+
+[Stack agent readiness](https://github.com/lbliii/furatena/actions/workflows/stack-agent-score.yml)
+runs daily and on demand. Open a site's job summary for the score. Download
+its `afdocs-<site>` artifact for the sampled URLs, diagnostics and fixes.
+The first run used the homepage, docs index, installation, quickstart,
+architecture and reference pages. Plume uses its getting started, pages,
+format and CLI guides for the last four slots.
+
+| Site | Score floor | Coverage reported by afdocs |
+| --- | ---: | ---: |
+| Chirp | 95 | 92% |
+| Kida | 96 | 87% |
+| Milo | 96 | 86% |
+| Patitas | 96 | 92% |
+| Plume | 95 | 84% |
+| Pounce | 95 | 79% |
+| Rosettes | 96 | 97% |
+| Zoomies | 95 | 68% |
+
+Coverage uses the site's full public sitemap. It answers a different question
+from the page sample. On December 20, 2026, afdocs flagged 147 of 1,379 sitemap
+entries across these sites. Of those, 131 were release URLs. Direct inspection
+found 49 of the flagged pages already linked, including 46 release notes.
+After stripping `.md`, afdocs can mistake a version suffix for a file
+extension or treat a page named `index` as its parent. Check the mount
+index and follow the link before assuming a page is missing.
+
+The stack workflow checks each score floor. `scripts/check_stack_scores.py`
+also compares each check against the static contract with the starting
+warnings and failures for that site. An improvement in one check cannot
+hide a regression in another. For a new library, add its name and measured
+floor to the matrix and review its evidence. The tests compare this list
+with the active reader rollout plus Plume.
+
+## Audit a public deployment
+
+The [reusable action](../.github/actions/afdocs/action.yml) accepts a
+trusted HTTPS publication URL. Keep the project prefix, such as `/kida`.
+The action reads public sitemap entries under that URL and chooses up to
+six pages. It follows only the site's own mount sitemaps. For a custom
+sitemap or a stable comparison across releases, set `paths` to a
+comma-separated list such as `/,/docs/,/docs/install/`. The action
+adds the project prefix. Set `minimum` to fail below a chosen score,
+or leave it at zero for reporting. Invalid reports and execution errors
+fail even without a minimum. Each job retains its JSON for 30 days.
+
+Use a clean runner with no credentials. The auditor requests the public
+site and runs a pinned npm package. Never pass a preview token or a URL
+supplied by a pull request. A public score cannot establish that private
+documentation is isolated. Keep the access and visibility tests.
+
 ## Current baseline
 
 The score and check thresholds in `config/afdocs-baseline.json` come from GitHub

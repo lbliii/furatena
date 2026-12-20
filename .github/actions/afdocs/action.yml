@@ -1,0 +1,50 @@
+name: Furatena agent readiness
+description: Check a public deployment with pinned afdocs and retain the evidence.
+inputs:
+  url:
+    description: Trusted public HTTPS deployment URL including its base path
+    required: true
+  paths:
+    description: One to six comma-separated paths relative to the site. Defaults to sitemap discovery.
+    default: ''
+  minimum:
+    description: Fail below this overall score. Zero reports findings without imposing a score floor.
+    default: '0'
+  artifact:
+    description: Unique report name for this run
+    default: agent-readiness
+outputs:
+  score:
+    description: Overall afdocs score out of 100
+    value: ${{ steps.audit.outputs.score }}
+  report:
+    description: Absolute path to the raw afdocs JSON on this runner
+    value: ${{ steps.audit.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+    - name: Measure public documentation
+      id: audit
+      shell: bash
+      env:
+        SITE: ${{ inputs.url }}
+        PAGES: ${{ inputs.paths }}
+        MINIMUM: ${{ inputs.minimum }}
+      run: |
+        report="$(mktemp -d "$RUNNER_TEMP/afdocs.XXXXXXXX")/afdocs.json"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        python -I "$GITHUB_ACTION_PATH/score.py" "$SITE" --paths "$PAGES" --minimum "$MINIMUM" --output "$report"
+    - uses: actions/upload-artifact@v7
+      if: always() && steps.audit.outputs.report != ''
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ steps.audit.outputs.report }}
+        if-no-files-found: error
+        retention-days: 30

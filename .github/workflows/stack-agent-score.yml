@@ -1,0 +1,58 @@
+name: Stack agent readiness
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 10 * * *'
+  pull_request:
+    paths:
+      - .github/actions/afdocs/**
+      - .github/workflows/stack-agent-score.yml
+      - scripts/check_stack_scores.py
+      - tests/test_stack_scores.py
+      - config/afdocs-baseline.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-agent-score-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  score:
+    name: Agent score · ${{ matrix.site }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {site: chirp, minimum: 95}
+          - {site: kida, minimum: 96}
+          - {site: milo-cli, minimum: 96}
+          - {site: patitas, minimum: 96}
+          - {site: plume, minimum: 95}
+          - {site: pounce, minimum: 95}
+          - {site: rosettes, minimum: 96}
+          - {site: zoomies, minimum: 95}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/afdocs
+        id: readiness
+        with:
+          url: https://lbliii.github.io/${{ matrix.site }}
+          minimum: ${{ matrix.minimum }}
+          artifact: afdocs-${{ matrix.site }}
+          paths: >-
+            ${{ matrix.site == 'plume' &&
+            '/,/docs/,/docs/get-started/,/docs/pages/,/docs/format/,/docs/cli/' ||
+            '/,/docs/,/docs/get-started/installation/,/docs/get-started/quickstart/,/docs/about/architecture/,/docs/reference/' }}
+      - name: Detect regressions hidden by a rounded score
+        env:
+          SITE: ${{ matrix.site }}
+          REPORT: ${{ steps.readiness.outputs.report }}
+        run: python scripts/check_stack_scores.py "$SITE" "$REPORT"
