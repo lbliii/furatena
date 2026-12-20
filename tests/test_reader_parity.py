@@ -575,6 +575,21 @@ def test_mobile_section_card_keeps_home_and_wraps_long_labels(page: Page) -> Non
     assert not card.is_visible()
 
 
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+@pytest.mark.parametrize("width", [375, 1440])
+def test_theme_audit_operates_reader_tools_by_keyboard(page: Page, width: int) -> None:
+    from furatena.catalog.theme_audit import _reader
+
+    page.set_viewport_size({"width": width, "height": 865})
+    _visit(page, "docs/guides/ink/")
+    formats = page.get_by_role("button", name="Page formats", exact=True)
+    assert formats.is_visible() == (width == 1440)
+    _reader(page)
+    assert formats.is_visible() == (width == 1440)
+
+
 # One small real fence for every lexer in the pinned Rosettes distribution.
 # Plain text deliberately produces no spans.
 _FENCES = {
