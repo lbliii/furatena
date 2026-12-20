@@ -2497,7 +2497,8 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
 
         if fragments := rendered.get("fragments"):
             lines.append(
-                f"Checked {fragments['checked']} article fragments separately. "
+                f"Checked {fragments['checked']} section links, including "
+                f"{fragments.get('toc_checked', 0)} table of contents entries. "
                 f"{fragments['broken_count']} references point to missing anchors."
             )
             for item in fragments["unresolved"][:15]:

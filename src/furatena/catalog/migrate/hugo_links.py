@@ -8,6 +8,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 from functools import cache, partial
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -583,6 +584,11 @@ class _ArticleLinks(HTMLParser):
                 self.urls.append(url)
 
 
+# The generated page outline lives outside the article. Its links are an
+# independent record of headings expected to survive HTML sanitization.
+_TOC_ITEM = re.compile(r'<a\b[^>]*\sdata-toc-item="#([^"]+)"')
+
+
 def audit_rendered_articles(directory: Path) -> dict[str, Any]:
     """Check published article links, including relative links and locale fallback copies.
 
@@ -606,6 +612,7 @@ def audit_rendered_articles(directory: Path) -> dict[str, Any]:
     missing: Counter[str] = Counter()
     sources: dict[str, set[str]] = defaultdict(set)
     checked = 0
+    toc_checked = 0
     anchors: dict[str, set[str]] = {}
     references: Counter[tuple[str, str]] = Counter()
     referring: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -622,6 +629,12 @@ def audit_rendered_articles(directory: Path) -> dict[str, Any]:
         parser.feed(html[start : end if end >= 0 else None])
         parser.close()
         anchors[source] = parser.anchors
+        if end >= 0:
+            for item in _TOC_ITEM.finditer(html, end):
+                key = (source, unquote(unescape(item[1])))
+                references[key] += 1
+                referring[key].add(source)
+                toc_checked += 1
         for url in parser.urls:
             if url.startswith("//"):
                 continue
@@ -657,6 +670,7 @@ def audit_rendered_articles(directory: Path) -> dict[str, Any]:
         "checked": checked,
         "fragments": {
             "checked": checked_fragments,
+            "toc_checked": toc_checked,
             "broken_count": unresolved.total(),
             "unique_broken_targets": len(unresolved),
             "unresolved": [

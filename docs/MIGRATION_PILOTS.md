@@ -122,5 +122,8 @@ ID and the symbol title. Review ambiguous IDs in the rendered audit.
 Check `rewrites` for entries marked `reviewed` and `unused_link_map` for stale
 or unresolved rules. The rendered article audit checks local paths, including
 fallback pages. The separate `rendered_links.fragments` section checks IDs and named
-anchors inside published articles, including links on the same page. External
+anchors inside published articles, including links on the same page.
+Its `toc_checked` count identifies how many of those checks came from the
+generated table of contents. These can reveal truncated articles even when
+no other page links to a missing heading. External
 availability still needs a separate check.

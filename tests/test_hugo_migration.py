@@ -534,13 +534,19 @@ def test_rendered_article_audit_resolves_subpaths_without_fetching_links(tmp_pat
         <a href="https://example.org/">External</a>
         <a href="other">Missing</a>
         </div></article>
+        <aside>
+            <a href="#hello" data-toc-item="#hello">Hello</a>
+            <a href="#lost" data-toc-item="#lost">Truncated section</a>
+        </aside>
         """)
     result = audit_rendered_articles(tmp_path)
     assert result["checked"] == 3
-    assert result["fragments"]["checked"] == 4
-    assert result["fragments"]["broken_count"] == 2
+    assert result["fragments"]["checked"] == 6
+    assert result["fragments"]["toc_checked"] == 2
+    assert result["fragments"]["broken_count"] == 3
     assert {item["target"] for item in result["fragments"]["unresolved"]} == {
         "/manual/guide/#chapter",
+        "/manual/guide/#lost",
         "/manual/guide/#missing",
     }
     assert result["unresolved"] == [
