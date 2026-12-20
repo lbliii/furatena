@@ -189,20 +189,23 @@ def _build_site(
             include_index_txt=not args.no_index_txt,
             release_feed=args.release_feed,
         )
+    from furatena.catalog.loader import reuse_frozen_pages
+
     catalog_result = None
-    if pinned is None:
-        # The static export applies the same lifecycle gate next and owns
-        # this command's structured lifecycle diagnostics.
-        catalog_result = _build_catalog(
-            args, app_root=app_root, roots=roots, output_dir=frozen, allow_lifecycle_errors=True
+    with reuse_frozen_pages():
+        if pinned is None:
+            # The static export applies the same lifecycle gate next and owns
+            # this command's structured lifecycle diagnostics.
+            catalog_result = _build_catalog(
+                args, app_root=app_root, roots=roots, output_dir=frozen, allow_lifecycle_errors=True
+            )
+        docs = DocsApp.from_paths(
+            _docs_yaml(args),
+            repo_root=repo_root,
+            autodoc_config=autodoc_config,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
         )
-    docs = DocsApp.from_paths(
-        _docs_yaml(args),
-        repo_root=repo_root,
-        autodoc_config=autodoc_config,
-        autodoc=False,
-        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
-    )
     options = StaticExportOptions(
         output_dir=output,
         base_path=base_path,

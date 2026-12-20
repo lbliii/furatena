@@ -220,7 +220,7 @@ def _snapshot_identity(files: dict[str, str]) -> str:
 
 
 def _changed_source(
-    previous: Path, current: dict[str, str], receipt: bytes, frozen: Path
+    previous: Path, current: dict[str, str], receipt: bytes, frozen_digest: str
 ) -> tuple[str, str] | None:
     """Only return a name independently discovered in the current input walk."""
     if not previous.is_file() or not receipt:
@@ -234,11 +234,15 @@ def _changed_source(
     changed = [name for name in current if current[name] != old[name]]
     if len(changed) != 1 or not changed[0].endswith(".md"):
         return None
-    if local_catalog_receipt(_digest(old), frozen).encode() != receipt:
+    if _receipt_for_tree(_digest(old), frozen_digest).encode() != receipt:
         return None
     return changed[0], old[changed[0]]
 
 
 def local_catalog_receipt(identity: str, frozen: Path) -> str:
     """Private digest of both sides of the cache. Never trust a published path list."""
-    return _digest([identity, _tree(frozen)])
+    return _receipt_for_tree(identity, _tree(frozen))
+
+
+def _receipt_for_tree(identity: str, frozen_digest: str) -> str:
+    return _digest([identity, frozen_digest])

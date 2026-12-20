@@ -25,9 +25,20 @@ def check_lifecycle_sources(
     catalog: Any, *, profiles: dict[str, ContentProfile] | None = None, public_only: bool = True
 ) -> tuple[list[str], list[str]]:
     """Validate lifecycle front matter and draft/private reachability."""
-    records, parse_errors = _collect_lifecycle_records(catalog)
     if profiles is None:
         profiles = getattr(catalog, "profiles", None)
+    return _check_lifecycle_records(
+        *lifecycle_records(catalog), profiles=profiles, public_only=public_only
+    )
+
+
+def _check_lifecycle_records(
+    records: list[SourceLifecycleRecord],
+    parse_errors: list[str],
+    *,
+    profiles: dict[str, ContentProfile] | None,
+    public_only: bool,
+) -> tuple[list[str], list[str]]:
     errors: list[str] = list(parse_errors)
     warnings: list[str] = []
 

@@ -25,6 +25,7 @@ from chirp.app.lifecycle import single_worker_lifespan
 if TYPE_CHECKING:
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.models import DocNode
+    from furatena.catalog.visibility_audit import VisibilityCanary
 
 from furatena.catalog.access import AccessPermission, AccessSubject
 from furatena.catalog.assets import RELEASE_PATH
@@ -298,6 +299,24 @@ def _export_source_node(docs_app: DocsApp, url_path: str) -> DocNode | None:
         config=config,
     )
     return match.node if match else None
+
+
+def _navigation_fingerprint(routes: list[str], pages: dict[str, DocNode]) -> str:
+    """Include shared navigation in every HTML route, without hashing peer bodies."""
+    entries = [
+        (
+            url,
+            node.title,
+            node.weight,
+            node.section,
+            node.section_root,
+            node.lang,
+            node.translation_key,
+            node.meta.get("main_menu", True),
+        )
+        for url, node in sorted(pages.items())
+    ]
+    return hashlib.sha256(json.dumps([routes, entries]).encode()).hexdigest()
 
 
 def _route_fingerprint(
@@ -1084,7 +1103,43 @@ def _export_worker_count() -> int:
     return max(1, min(8, os.cpu_count() or 4))
 
 
-def _validate_lifecycle(docs_app: DocsApp, options: StaticExportOptions) -> None:
+def _verified_features(root: Path, verified: DeploymentManifest | None) -> dict[str, list[str]]:
+    """Use feature names only from a byte-verified, locally generated manifest."""
+    if not verified or not any(a.path == PAGE_ASSET_MANIFEST_PATH for a in verified.artifacts):
+        return {}
+    data = json.loads((root / PAGE_ASSET_MANIFEST_PATH).read_bytes())
+    if data.get("schema_version") != 1:
+        return {}
+    return {url: record["features"] for url, record in data["pages"].items()}
+
+
+def _verify_local_inputs(docs_app: DocsApp, options: StaticExportOptions) -> None:
+    """Bind the policy scan to the exact sources and frozen bytes being published."""
+    if not options.local_receipt or options.frozen_dir is None:
+        return
+    from furatena.catalog.static_provenance import local_catalog_identity, local_catalog_receipt
+
+    identity = local_catalog_identity(docs_app.config.root.resolve())
+    if not identity or local_catalog_receipt(identity, options.frozen_dir) != options.local_receipt:
+        raise ExportError("Site inputs changed during static export. Retry the build.")
+
+
+def _validate_lifecycle(
+    docs_app: DocsApp, options: StaticExportOptions
+) -> tuple[VisibilityCanary, ...] | None:
+    # Only local builds can prove these inputs still match at publication.
+    if options.local_receipt and options.frozen_dir is not None:
+        from furatena.catalog.lifecycle import _check_lifecycle_records, lifecycle_records
+        from furatena.catalog.visibility_audit import _source_canaries
+
+        records, parse_errors = lifecycle_records(docs_app.catalog)
+        if not options.allow_lifecycle_errors:
+            errors, warnings = _check_lifecycle_records(
+                records, parse_errors, profiles=docs_app.catalog.profiles, public_only=True
+            )
+            if errors:
+                raise StaticExportLifecycleError(errors, warnings)
+        return _source_canaries(docs_app.catalog, records)
     try:
         validate_packaging_lifecycle(
             docs_app.catalog,
@@ -1093,6 +1148,7 @@ def _validate_lifecycle(docs_app: DocsApp, options: StaticExportOptions) -> None
         )
     except PackagingLifecycleError as exc:
         raise StaticExportLifecycleError(exc.errors, exc.warnings) from exc
+    return None
 
 
 async def _export_async(
@@ -1105,7 +1161,7 @@ async def _export_async(
     if frozen_dir is None and docs_app.serve.frozen_dir is not None:
         frozen_dir = docs_app.serve.frozen_dir
     frozen_dir = _effective_frozen_dir(docs_app, frozen_dir)
-    _validate_lifecycle(docs_app, options)
+    canaries = _validate_lifecycle(docs_app, options)
 
     if options.incremental and output_dir.is_dir():
         pass
@@ -1215,11 +1271,14 @@ async def _export_async(
             page_jobs: list[tuple[str, Path, DocNode | None]] = []
             unique_cards: dict[str, Any] = {}
             page_asset_records: dict[str, PageAssetRecord] = {}
+            previous_features = _verified_features(output_dir, verified)
+            navigation = _navigation_fingerprint(routes, pages)
+            html_renderer = f"{renderer_fp}:{docs_app.asset_release.identity}:{navigation}"
             for url_path in routes:
                 fp = _route_fingerprint(
                     docs_app,
                     url_path,
-                    renderer_fp=f"{renderer_fp}:{docs_app.asset_release.identity}",
+                    renderer_fp=html_renderer,
                     digests=digests,
                     frozen_dir=frozen_dir,
                 )
@@ -1245,10 +1304,15 @@ async def _export_async(
                     and manifest_fps.get(url_path) == fp
                     and (output_dir / rel).is_file()
                 ):
-                    existing_html = (output_dir / rel).read_text(encoding="utf-8", errors="ignore")
-                    feats = set(detect_html_features(existing_html))
-                    if node is not None:
-                        feats.update(detect_node_features(node))
+                    if url_path in previous_features:
+                        feats = set(previous_features[url_path])
+                    else:
+                        existing_html = (output_dir / rel).read_text(
+                            encoding="utf-8", errors="ignore"
+                        )
+                        feats = set(detect_html_features(existing_html))
+                        if node is not None:
+                            feats.update(detect_node_features(node))
                     page_asset_records[url_path] = record_for_features(url_path, feats)
                     skipped_count += 1
                     written_paths.add(rel)
@@ -1758,7 +1822,7 @@ async def _export_async(
 
         visibility_report = scan_visibility_leaks(
             output_dir,
-            visibility_canaries(docs_app.catalog),
+            canaries if canaries is not None else visibility_canaries(docs_app.catalog),
         )
         if not visibility_report.ok:
             raise StaticExportVisibilityError(visibility_report)
@@ -1829,27 +1893,28 @@ def _matches_public_tree(
     if not remaining:
         return False
     expected: dict[Path, str] = {}
-    pending = [root]
+    pending = [str(root)]
+    prefix = len(str(root).rstrip(os.sep)) + 1
     while pending:
         with os.scandir(pending.pop()) as entries:
             for entry in entries:
                 if entry.is_symlink():
                     return False
                 if entry.is_dir(follow_symlinks=False):
-                    pending.append(Path(entry.path))
+                    pending.append(entry.path)
                     continue
                 if not entry.is_file(follow_symlinks=False):
                     return False
-                if writable and entry.stat(follow_symlinks=False).st_nlink != 1:
+                info = entry.stat(follow_symlinks=False)
+                if writable and info.st_nlink != 1:
                     return False
-                path = Path(entry.path)
-                relative = path.relative_to(root).as_posix()
+                relative = entry.path[prefix:].replace(os.sep, "/")
                 if relative == "export.manifest.json":
                     continue
                 item = remaining.pop(relative, None)
-                if not item or item.bytes != entry.stat().st_size or not item.fingerprint:
+                if not item or item.bytes != info.st_size or not item.fingerprint:
                     return False
-                expected[path] = item.fingerprint
+                expected[Path(entry.path)] = item.fingerprint
     if remaining:
         return False
     hashes = file_digests(set(expected), workers=_export_worker_count())
@@ -1874,8 +1939,9 @@ def _reuse_public_tree(
     manifest = read_deployment_manifest(path, target_hint="static")
     if manifest is None or not _matches_public_tree(target, manifest):
         return None
-    _validate_lifecycle(docs_app, options)
-    canaries = visibility_canaries(docs_app.catalog)
+    canaries = _validate_lifecycle(docs_app, options)
+    if canaries is None:
+        canaries = visibility_canaries(docs_app.catalog)
     skipped = len(manifest.artifacts)
     scanned = skipped + 1
     if canaries:
@@ -1884,6 +1950,7 @@ def _reuse_public_tree(
             raise StaticExportVisibilityError(report)
         scanned = report.scanned_artifacts
 
+    _verify_local_inputs(docs_app, options)
     # Only a full build can attest build provenance. The first reuse updates
     # the manifest atomically. Consecutive unchanged builds write nothing.
     sync = {
@@ -2040,6 +2107,7 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
             # Deferred mounts can fail while the exporter walks their routes.
             docs_app.catalog.require_exportable_mounts()
             if options.local_receipt:
+                _verify_local_inputs(docs_app, options)
                 receipt.write_bytes(_export_receipt(options, staging / "export.manifest.json"))
             if seed:
                 seed.ticket.write_bytes(_export_receipt(options, target / "export.manifest.json"))
