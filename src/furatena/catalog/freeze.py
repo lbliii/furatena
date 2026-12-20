@@ -130,6 +130,7 @@ class FreezeCatalogResult:
     reused_editions: tuple[str, ...] = ()
     edition_seconds: float = 0.0
     local_receipt: str = ""
+    previous_local_receipt: str = ""
 
 
 def _write_version_artifacts(
@@ -705,6 +706,7 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
         identity = None
         files = None
         edit = None
+        stored = b""
         inventory = state_root / "local-sources.json"
         receipt = state_root / "local-catalog.sha256"
         if (
@@ -728,7 +730,7 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
             files = _local_snapshot(options.app_root.resolve())
             identity = _snapshot_identity(files) if files else None
             if identity and not options.full_rebuild:
-                stored = receipt.read_bytes() if receipt.is_file() else None
+                stored = receipt.read_bytes() if receipt.is_file() else b""
                 if (
                     stored
                     and (target / "catalog.json").is_file()
@@ -753,7 +755,9 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
             try:
                 staged = replace(options, output_dir=staging)
                 staged_result = (
-                    _freeze_catalog_locked(staged, edit=edit)
+                    _freeze_catalog_locked(
+                        staged, edit=edit, previous_receipt=stored.decode("ascii")
+                    )
                     if edit
                     else _freeze_catalog_locked(staged)
                 )
@@ -777,7 +781,10 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
 
 
 def _freeze_catalog_locked(
-    options: FreezeCatalogOptions, *, edit: tuple[str, str] | None = None
+    options: FreezeCatalogOptions,
+    *,
+    edit: tuple[str, str] | None = None,
+    previous_receipt: str = "",
 ) -> FreezeCatalogResult:
     base_out_dir = options.output_dir.resolve()
     base_out_dir.mkdir(parents=True, exist_ok=True)
@@ -1194,4 +1201,5 @@ def _freeze_catalog_locked(
         frozen_editions=frozen_editions,
         reused_editions=reused_editions,
         edition_seconds=edition_seconds,
+        previous_local_receipt=previous_receipt if change else "",
     )

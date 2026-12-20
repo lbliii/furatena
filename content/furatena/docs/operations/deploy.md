@@ -40,6 +40,20 @@ export FURA_CHANNEL=latest
 uv run fura build --workers 8
 ```
 
+## Rebuild after a paragraph edit
+
+Run `fura build --incremental` with the same URL, base path and output options
+as the previous build. A local single-mount project can reuse the frozen pages
+when one Markdown body changes and the structure and dependencies stay intact.
+A heading, link, front matter or configuration change can trigger a full catalog
+rebuild. Use `fura build --full` to rebuild from source before a release.
+
+The first eligible edit makes a staging copy. Subsequent edits can use the
+previous publication kept in `.docs-cache/export-stage/`. Allow space for one
+extra copy of the site. Furatena checks the cached files before writing and
+falls back to fresh staging if they differ. A full build clears this cache.
+Publish only `public/`. The private cache can contain older page versions.
+
 ## Keep release dates and subscribers
 
 For an existing release feed, add `--release-feed` to `fura build`. This

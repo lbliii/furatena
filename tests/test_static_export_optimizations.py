@@ -491,3 +491,106 @@ def test_paragraph_edit_rebuilds_includes_and_rejects_damaged_cache(tmp_path: Pa
         main([*args, "--incremental"])
     complete.assert_called_once()
     assert "Independent page" in sibling.read_text()
+
+
+def test_publication_rotates_verified_staging_only_for_independent_edits(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Rotate"])
+    args = ["--app-root", str(site), "build", "--base-url", "https://example.org"]
+    first = site / "content/docs/one.md"
+    second = site / "content/docs/two.md"
+    first.write_text("---\ntitle: One\n---\n\nInitial entry.\n")
+    second.write_text("---\ntitle: Two\n---\n\nSecond entry.\n")
+    public = site / "public"
+    slot = site / ".docs-cache/export-stage"
+    main([*args, "--full"])
+    copied = []
+    original = AtomicDirectoryTransaction._seed
+
+    def observe(transaction: AtomicDirectoryTransaction) -> None:
+        if transaction.operation == "export":
+            copied.append(transaction.target)
+        original(transaction)
+
+    with patch.object(AtomicDirectoryTransaction, "_seed", observe):
+        first.write_text(first.read_text().replace("Initial", "Revised"))
+        main([*args, "--incremental"])
+        assert copied == [public.resolve()]
+        assert "Initial entry" in (slot / "docs/one/index.html").read_text()
+        second.write_text(second.read_text().replace("Second", "Another"))
+        main([*args, "--incremental"])
+        assert copied == [public.resolve()]
+        assert "Revised entry" in (public / "docs/one/index.html").read_text()
+        assert "Another entry" in (public / "docs/two/index.html").read_text()
+        assert "Second entry" in (slot / "docs/two/index.html").read_text()
+
+        # Matching bytes cannot make a hard link safe for in-place writes.
+        outside = tmp_path / "outside.html"
+        outside.hardlink_to(slot / "docs/one/index.html")
+        first.write_text(first.read_text().replace("Revised", "Third"))
+        main([*args, "--incremental"])
+        assert len(copied) == 2
+        assert "Revised entry" in outside.read_text()
+        assert "Third entry" in (public / "docs/one/index.html").read_text()
+
+        (slot / "docs/two/index.html").write_text("corrupt")
+        second.write_text(second.read_text().replace("Another", "Fourth"))
+        main([*args, "--incremental"])
+        assert len(copied) == 3
+        assert "Fourth entry" in (public / "docs/two/index.html").read_text()
+
+        first.write_text(first.read_text().replace("title: One", "title: Renamed"))
+        main([*args, "--incremental"])
+        assert not slot.exists()
+        assert len(copied) == 4
+
+
+def test_failed_recycled_export_leaves_previous_site_intact(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    import pytest
+
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Rollback"])
+    args = ["--app-root", str(site), "build", "--incremental"]
+    source = site / "content/docs/leaf.md"
+    source.write_text("---\ntitle: Leaf\n---\n\nFirst edit.\n")
+    main(args)
+    source.write_text(source.read_text().replace("First", "Second"))
+    main(args)
+    live = site / "public"
+
+    def snapshot() -> dict[Path, bytes]:
+        return {p.relative_to(live): p.read_bytes() for p in live.rglob("*") if p.is_file()}
+
+    before = snapshot()
+    source.write_text(source.read_text().replace("Second", "Third"))
+
+    async def fail(app, options, *, verified):
+        assert verified is not None
+        (options.output_dir / "docs/leaf/index.html").write_text("unfinished")
+        raise RuntimeError("Simulated failure during a recycled incremental site export.")
+
+    with (
+        patch("furatena.catalog.static_export._export_async", fail),
+        pytest.raises(RuntimeError, match="Simulated failure"),
+    ):
+        main(args)
+    assert snapshot() == before
+    assert not list(site.glob(".public.export.pending.*"))
+    main(args)
+    assert "Third edit." in (live / "docs/leaf/index.html").read_text()
+    result = snapshot()
+    main([*args[:-1], "--full"])
+    expected = snapshot()
+    for files in (result, expected):
+        files.pop(Path("export.manifest.json"))
+    assert result.keys() == expected.keys()
+    assert not [path for path in result if result[path] != expected[path]]

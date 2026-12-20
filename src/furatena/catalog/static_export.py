@@ -103,6 +103,7 @@ class StaticExportOptions:
     expected_build: dict[str, str] | None = None
     release_feed: bool = False
     local_receipt: str = ""
+    previous_local_receipt: str = ""
 
 
 class StaticExportLifecycleError(PackagingLifecycleError):
@@ -212,9 +213,9 @@ def _file_hashes(root: Path, paths: set[Path]) -> dict[str, str]:
 
 
 def _load_manifest_fingerprints(
-    output_dir: Path, site_url: str, base_path: str
+    output_dir: Path, site_url: str, base_path: str, *, verified: DeploymentManifest | None = None
 ) -> tuple[dict[str, str], str]:
-    manifest = read_deployment_manifest(
+    manifest = verified or read_deployment_manifest(
         output_dir / "export.manifest.json",
         target_hint="static",
     )
@@ -225,6 +226,11 @@ def _load_manifest_fingerprints(
         or manifest.extensions.get("base_path") != (base_path or "/")
     ):
         return {}, ""
+    if verified is not None:
+        # The complete artifact set was verified before the directory rename.
+        return dict(manifest.route_fingerprints), str(
+            manifest.fingerprints.get("reader_index") or ""
+        )
     # An unchanged route is insufficient if a cached sidecar has been modified.
     # Older manifests have no file hashes, so regenerate those sidecars once.
     previous = {item.path: item.fingerprint for item in manifest.artifacts}
@@ -1089,7 +1095,9 @@ def _validate_lifecycle(docs_app: DocsApp, options: StaticExportOptions) -> None
         raise StaticExportLifecycleError(exc.errors, exc.warnings) from exc
 
 
-async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
+async def _export_async(
+    docs_app: DocsApp, options: StaticExportOptions, *, verified: DeploymentManifest | None = None
+) -> StaticExportResult:
     output_dir = options.output_dir.resolve()
     site_url, base_path = _export_location(options.site_url, options.base_path)
     options = replace(options, site_url=site_url, base_path=base_path)
@@ -1116,7 +1124,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         sidecar_count = 0
         written_paths: set[Path] = set()
         manifest_fps, previous_reader_index = (
-            _load_manifest_fingerprints(output_dir, site_url, base_path)
+            _load_manifest_fingerprints(output_dir, site_url, base_path, verified=verified)
             if options.incremental
             else ({}, "")
         )
@@ -1811,7 +1819,9 @@ def _export_receipt(options: StaticExportOptions, manifest_path: Path) -> bytes:
     return hashlib.sha256(json.dumps(identity).encode()).digest()
 
 
-def _matches_public_tree(root: Path, manifest: DeploymentManifest) -> bool:
+def _matches_public_tree(
+    root: Path, manifest: DeploymentManifest, *, writable: bool = False
+) -> bool:
     """Walk real files only. Never use a manifest entry to construct a read path."""
     remaining = {item.path: item for item in manifest.artifacts}
     if not remaining:
@@ -1827,6 +1837,8 @@ def _matches_public_tree(root: Path, manifest: DeploymentManifest) -> bool:
                     pending.append(Path(entry.path))
                     continue
                 if not entry.is_file(follow_symlinks=False):
+                    return False
+                if writable and entry.stat(follow_symlinks=False).st_nlink != 1:
                     return False
                 path = Path(entry.path)
                 relative = path.relative_to(root).as_posix()
@@ -1898,6 +1910,96 @@ def _reuse_public_tree(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _ExportSeed:
+    """One private, disposable generation, never a writable alias to live output."""
+
+    tree: Path
+    ticket: Path
+
+    def discard(self) -> None:
+        # Only retire a slot previously reserved by the exporter.
+        if (
+            self.ticket.is_file()
+            and not self.ticket.is_symlink()
+            and self.ticket.stat().st_size == hashlib.sha256().digest_size
+        ):
+            if self.tree.is_dir() and not self.tree.is_symlink():
+                shutil.rmtree(self.tree, ignore_errors=True)
+            self.ticket.unlink(missing_ok=True)
+
+    def verify(self, previous: StaticExportOptions) -> DeploymentManifest | None:
+        path = self.tree / "export.manifest.json"
+        if (
+            self.tree.is_symlink()
+            or not self.tree.is_dir()
+            or self.tree.stat().st_dev != self.ticket.parent.stat().st_dev
+            or self.ticket.is_symlink()
+            or not self.ticket.is_file()
+            or path.is_symlink()
+            or not path.is_file()
+            or self.ticket.read_bytes() != _export_receipt(previous, path)
+        ):
+            return None
+        manifest = read_deployment_manifest(path, target_hint="static")
+        if manifest is None or not _matches_public_tree(self.tree, manifest, writable=True):
+            return None
+        return manifest
+
+
+def _export_seed(
+    docs_app: DocsApp, options: StaticExportOptions, target: Path, receipt: Path
+) -> tuple[_ExportSeed | None, DeploymentManifest | None]:
+    # Restrict rotation to the default, private local state directory. Custom
+    # outputs, managed sites and arbitrary directory transactions keep cloning.
+    root = docs_app.config.root.resolve()
+    state = receipt.parent
+    if (
+        docs_app.roots.managed
+        or target != root / "public"
+        or state.resolve() != root / ".docs-cache"
+        or state.is_symlink()
+        or state.stat().st_dev != root.stat().st_dev
+    ):
+        return None, None
+    seed = _ExportSeed(state / "export-stage", state / "export-stage.sha256")
+    if (
+        seed.tree.is_symlink()
+        or seed.ticket.is_symlink()
+        or (
+            seed.ticket.exists() and (not seed.ticket.is_file() or seed.ticket.stat().st_nlink != 1)
+        )
+        or (
+            seed.tree.exists()
+            and (
+                not seed.tree.is_dir()
+                or not seed.ticket.is_file()
+                or seed.ticket.stat().st_size != hashlib.sha256().digest_size
+            )
+        )
+    ):
+        return None, None
+    current = target / "export.manifest.json"
+    previous = replace(options, local_receipt=options.previous_local_receipt)
+    if (
+        not options.incremental
+        or not options.local_receipt
+        or not previous.local_receipt
+        or not receipt.is_file()
+        or current.is_symlink()
+        or not current.is_file()
+        or receipt.read_bytes() != _export_receipt(previous, current)
+    ):
+        seed.discard()
+        return None, None
+    # A ticket binds generation N-1 to its successor N. Both transitions
+    # must be verified body edits with the same location and export options.
+    manifest = seed.verify(previous)
+    if manifest is None:
+        seed.discard()
+    return seed, manifest
+
+
 def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> StaticExportResult:
     """Render the docs app to a static directory tree."""
     # CLI exports already hold the environment lock while freezing. Acquire it
@@ -1924,16 +2026,22 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
             transaction.reconcile(target, operation="export")
             if reused := _reuse_public_tree(docs_app, options, target, receipt):
                 return reused
-        staging = transaction.prepare(seed_existing=options.incremental)
+        seed, verified = _export_seed(docs_app, options, target, receipt)
+        staging = transaction.prepare(
+            seed_existing=options.incremental,
+            verified_seed=seed.tree if seed and verified else None,
+        )
         try:
             staged_result = asyncio.run(
-                _export_async(docs_app, replace(options, output_dir=staging))
+                _export_async(docs_app, replace(options, output_dir=staging), verified=verified)
             )
             # Deferred mounts can fail while the exporter walks their routes.
             docs_app.catalog.require_exportable_mounts()
             if options.local_receipt:
                 receipt.write_bytes(_export_receipt(options, staging / "export.manifest.json"))
-            transaction.commit()
+            if seed:
+                seed.ticket.write_bytes(_export_receipt(options, target / "export.manifest.json"))
+            transaction.commit(recycle=seed.tree if seed else None)
             return replace(staged_result, output_dir=target)
         finally:
             transaction.cleanup()

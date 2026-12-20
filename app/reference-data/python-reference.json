@@ -1158,22 +1158,24 @@
         {
           "annotations": {
             "return": "Path",
-            "seed_existing": "bool"
+            "seed_existing": "bool",
+            "verified_seed": "Path | None"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.atomic_directory.AtomicDirectoryTransaction.prepare",
-          "signature": "def prepare(self, *, seed_existing: bool = True) -> Path",
+          "signature": "def prepare(self, *, seed_existing: bool = True, verified_seed: Path | None = None) -> Path",
           "url": "/api/furatena/catalog/atomic_directory/#furatenacatalogatomic_directoryatomicdirectorytransactionprepare"
         },
         {
           "annotations": {
+            "recycle": "Path | None",
             "return": "None"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.atomic_directory.AtomicDirectoryTransaction.commit",
-          "signature": "def commit(self) -> None",
+          "signature": "def commit(self, *, recycle: Path | None = None) -> None",
           "url": "/api/furatena/catalog/atomic_directory/#furatenacatalogatomic_directoryatomicdirectorytransactioncommit"
         },
         {
@@ -11237,6 +11239,7 @@
             "local_receipt": "str",
             "output_dir": "Path",
             "page_count": "int",
+            "previous_local_receipt": "str",
             "reused_editions": "tuple[str, ...]",
             "worker_count": "int"
           },
@@ -31922,6 +31925,7 @@
             "incremental": "bool",
             "local_receipt": "str",
             "output_dir": "Path",
+            "previous_local_receipt": "str",
             "release_feed": "bool",
             "site_url": "str | None"
           },

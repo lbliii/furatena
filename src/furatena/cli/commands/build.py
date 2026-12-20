@@ -213,6 +213,7 @@ def _build_site(
         incremental=args.incremental,
         expected_build=expected_build,
         local_receipt=catalog_result.local_receipt if catalog_result else "",
+        previous_local_receipt=catalog_result.previous_local_receipt if catalog_result else "",
         allow_lifecycle_errors=args.allow_lifecycle_errors,
     )
     try:

@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from furatena.catalog.chunks import DocChunk, chunk_catalog_nodes
@@ -36,7 +37,14 @@ class EmbeddingIndex:
         self._chunk_map = {chunk.chunk_id: chunk for chunk in chunks}
         self._vectors: list[dict[str, float]] = []
         self._idf: dict[str, float] = {}
-        self._build()
+        self._build_lock = Lock()
+
+    def _ensure_vectors(self) -> None:
+        # Serialization, fingerprinting and chunk lookup require no scoring.
+        # Publish the complete table once, even on free-threaded Python.
+        with self._build_lock:
+            if self.chunks and not self._vectors:
+                self._build()
 
     def _build(self) -> None:
         tokenized = [
@@ -84,6 +92,7 @@ class EmbeddingIndex:
         mount: str | None = None,
         edition: str | None = None,
     ) -> list[SemanticHit]:
+        self._ensure_vectors()
         query_vec = self._tfidf(self._tokens(query))
         hits: list[SemanticHit] = []
         for chunk, vector in zip(self.chunks, self._vectors, strict=True):
@@ -105,6 +114,7 @@ class EmbeddingIndex:
             index = next(i for i, chunk in enumerate(self.chunks) if chunk.chunk_id == chunk_id)
         except StopIteration:
             return []
+        self._ensure_vectors()
         source = self.chunks[index]
         vector = self._vectors[index]
         hits: list[SemanticHit] = []
