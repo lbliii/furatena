@@ -27,6 +27,23 @@ add a sorted `teams` list to the result. For teams A and B named `a`
 and `b`, the destination is `APP_ROOT/protected-a+b`. Public exports
 reject team options. Keep every protected directory off public hosts.
 
+## Incremental public builds
+
+Use `fura build --incremental` after publishing once to the same destination.
+The CLI reports the pages and sidecars it wrote. An unchanged site can report
+zero for both. In `export.manifest.json`, `page_count` remains the total number
+of published routes. The `sync` section separates `rendered_page_count` and
+`reused_page_count`. A changed or missing cached file triggers regeneration.
+Search chunks are reusable only as a complete set matching the published
+`search.json` and the projection version.
+
+For a self-contained site with one filesystem mount, the site build can also
+reuse the frozen catalog after verifying the local inputs and frozen file
+contents. The private digest lives in the application state directory.
+Deleting it causes a rebuild. Managed sites, remote mounts, autodoc and
+external inventories use the regular indexing path. Public export still
+checks lifecycle and visibility. Use `fura build --full` for a fresh build.
+
 ## Reader host
 
 `fura reader protected` starts a long-running server. Set `GUIDE_ORIGIN` and
