@@ -1206,7 +1206,7 @@
       & [data-reader-tools] > button { flex: 1 0 auto; overflow-wrap: normal; }
       & [data-reader-tools] > button span { white-space: nowrap; }
       @media (width < 22rem) {
-        & [data-reader-tools] > button:not([aria-pressed=true]) span { display: none; }
+        & [data-reader-tools] > button svg { display: none; }
       }
       & [data-reader-toggle][aria-expanded=true] svg { transform: rotate(180deg); }
       & [data-reader-explore] { flex-basis: 100%; border-top: 1px solid var(--rule); }

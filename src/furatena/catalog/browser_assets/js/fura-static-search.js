@@ -469,14 +469,16 @@
       }
       if (kind !== "suggest") pages.set(kind, {key: key, hits: hits, query: query});
     }
-    // A title can match even when its description gives no context. For the
-    // compact index, read only the blocks containing those visible matches.
+    // Title and heading matches already have context. Fetch a body block
+    // only for visible matches that still need an excerpt.
     if (kind === "suggest" && request.readerIndex && !useLegacyIndex && hits.length &&
         typeof DecompressionStream !== "undefined") {
       const index = await readBlock(request.readerIndex);
       const needle = query.toLowerCase();
       await Promise.all(hits.slice(0, 6).map(async hit => {
-        if (operationTitle.test(hit.entry.title) || hit.entry.description?.toLowerCase().includes(needle) ||
+        if (operationTitle.test(hit.entry.title) || hit.entry.title?.toLowerCase().includes(needle) ||
+            hit.sectionMatch?.section.heading?.toLowerCase().includes(needle) ||
+            hit.entry.description?.toLowerCase().includes(needle) ||
             hit.entry.sections?.some(part => part.body)) return;
         const position = index.entries.indexOf(hit.entry);
         const i = position < 0 ? outlinedEntries?.indexOf(hit.entry) : position;
