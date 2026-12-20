@@ -15,6 +15,7 @@
   },
   "full": [
     ".github/actions/**",
+    ".github/discovery/**",
     ".github/workflows/**",
     ".github/schemas/**",
     ".github/release.yml",
