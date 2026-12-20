@@ -73,7 +73,11 @@ def ast_roundtrip_error(raw: str) -> str | None:
     try:
         document = document_from_json(raw)
         roundtrip = to_json(document)
-        document_from_json(roundtrip)
+        # A canonical sidecar has already passed the exact same decoder.
+        # Writers append one newline on disk. Recheck any other change,
+        # including normalization of documents from older Patitas releases.
+        if roundtrip != raw.removesuffix("\n"):
+            document_from_json(roundtrip)
     except (KeyError, TypeError, ValueError) as exc:
         return str(exc)
     return None
