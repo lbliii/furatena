@@ -815,7 +815,6 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         write_autodoc_fingerprint(out_dir, autodoc_fp)
     else:
         (out_dir / "autodoc.fingerprint").unlink(missing_ok=True)
-    write_renderer_fingerprint(out_dir, renderer_fp)
     if mounts_to_freeze or not (out_dir / "assets").is_dir():
         _freeze_assets(
             out_dir,
@@ -824,6 +823,9 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             skin_pack=docs_config.theme.use,
             branded=docs_config.brand is not None and not docs_config.brand.inherit_theme,
         )
+    # Creating the bundle replaces assets/manifest.json. Stamp it afterwards
+    # so the first unchanged freeze cannot change every page's asset identity.
+    write_renderer_fingerprint(out_dir, renderer_fp)
     write_freeze_manifest(
         out_dir,
         dirty_mounts=mounts_to_freeze,
