@@ -46,6 +46,10 @@ to get a direct link to the new section.
 
 [Get started](https://furatena.dev/docs/get-started/) · [Test what agents find](https://furatena.dev/agents/) · [Deploy to GitHub Pages](content/furatena/docs/get-started/first-github-pages-deploy.md) · [Documentation](https://furatena.dev/docs/) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Compatibility](docs/COMPATIBILITY.md)
 
+Moving from Mintlify or Docusaurus? [Try a reversible MDX conversion](https://furatena.dev/docs/operations/migrate-from-js-docs/#try-one-mdx-page).
+If an agent cites the wrong page, [compare two retrieval results](https://furatena.dev/agents/#why-an-agent-cites-the-wrong-page)
+or [trace the published content back to its source](https://lbliii.github.io/lbliii/python-docs-troubleshooting/).
+
 ## When to choose Furatena
 
 If you maintain separate jobs to publish a site, extract Markdown and index
