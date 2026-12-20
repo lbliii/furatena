@@ -1,6 +1,6 @@
 ---
 title: "Test whether AI agents find the right docs with Furatena"
-description: "Check a documentation question against an expected source. Inspect a missed result, revise the guide and repeat the MCP search."
+description: "Diagnose a wrong documentation search result. Read a retrieval evaluation to tell a missing source from a question that deserves no answer."
 layout: marketing_page
 type: page
 weight: 21
@@ -61,14 +61,75 @@ Returned   /docs/
 
 ## Reproduce a retrieval check
 
-From a Furatena checkout, run the packaged questions against the local documentation.
+An agent links to an API reference when you ask for release notes. Is the
+right page missing from search, or did the agent ignore a good result?
+Start by testing the search separately.
+
+## Why an agent cites the wrong page
+
+Use one question from the [packaged test cases](https://github.com/lbliii/furatena/blob/main/src/furatena/catalog/eval_datasets/v1/known_answers.json).
+The question is “Where is the Furatena release history?” The expected
+source is the [release page](/releases/). Keep the project name in the
+question. The shorter wording in the earlier miss above makes that run
+a different test.
+
+From a Furatena checkout with the development environment installed,
+save the evaluation report.
 
 ```bash
-PYTHON_GIL=0 uv run fura evals --json
+PYTHON_GIL=0 uv run fura evals --json > report.json
 ```
 
-Find `navigate-release-history` in the results. The [test case](https://github.com/lbliii/furatena/blob/main/src/furatena/catalog/eval_datasets/v1/known_answers.json) asks “Where is the Furatena release history?” and expects `/releases/`. In our run, `relevant_rank` was 1 and `recalled_at_3` was true. The release page came first.
+Save this as `read_report.py` beside the report. Run `python read_report.py`
+to compare the release question with a request for a built-in hosted
+billing console that Furatena doesn’t provide.
 
-The earlier miss above used a shorter question. Keep the wording fixed when testing an edit. If the wrong reference wins, check that the release page is indexed, add “release history” to its opening sentence and rerun the same case. Compare ranks and open the returned page to confirm the answer is there.
+```python
+import json
+from pathlib import Path
+
+report = json.loads(Path("report.json").read_text(encoding="utf-8"))
+cases = report["data"]["retrieval_metrics"]["cases"]
+by_id = {row["case_id"]: row for row in cases}
+
+release = by_id["navigate-release-history"]
+billing = by_id["reject-nonexistent-hosted-control-plane"]
+print("Release rank:", release["relevant_rank"])
+print("In the first three:", release["recalled_at_3"])
+print("No billing result:", billing["no_result"])
+```
+
+Our run produced this output.
+
+```text
+Release rank: 1
+In the first three: True
+No billing result: True
+```
+
+The release page came first. The billing question passed for the opposite
+reason. Returning an unrelated guide would give the agent a source for a
+feature that doesn’t exist.
+
+### Decide what to fix
+
+```text
+Where did the release page rank?
+├── 1 to 3   → read the passage the agent received
+├── 4 or later → inspect the pages that outranked it
+└── None     → check whether the page is searchable at all
+```
+
+If the rank is `None`, the expected source was absent from the results
+examined. Open the URL and check the indexed version and visibility
+before rewriting. If a reference page outranks the guide, try one edit
+to the opening sentence using the words a reader searched for. Repeat
+the same query against the updated index and compare the ranks.
+
+If the source ranks first, check whether the passage actually answers
+the question. Then inspect the citation in the agent’s response. This
+report measures retrieval. It can’t tell you what a model did with the
+text. The [regression gate](/docs/operations/check-and-lint/#retrieval-regression-gate)
+tracks the retrieval results across changes.
 
 [Interpret the agent readiness score](/docs/operations/agent-readiness-score/) · [Developer onboarding](/use-cases/developer-onboarding/) · [Get started](/start/)
