@@ -1,6 +1,6 @@
 ---
-title: From draft to delivery.
-description: Follow a guide from its first edit to the moment a developer or an agent needs it.
+title: Write, test and publish your docs.
+description: Publish a guide from Markdown. Ask a reader’s question and check where site search and AI tools send them.
 layout: marketing_page
 type: page
 weight: 15
@@ -8,6 +8,15 @@ draft: false
 lang: en
 category: product
 ---
+
+## Follow a change from draft to release
+
+- [Test your docs](/product/testing/) Check whether a reader’s question leads to the right section after an edit.
+- [Studio](/product/studio/) Review an edit alongside the instructions it changes. See how a revision moves from draft to review.
+- [Publishing](/platform/) Compare a guide in the browser with its Markdown and catalog entry.
+- [Editions](/product/editions/) Check the same command on a moving branch and two released versions.
+- [Agent readiness](/agents/) Inspect what a search returned and whether it included the expected source.
+- [Search results from eight libraries](/proof/) Compare what came first before and after a change to search.
 
 ## Choose who runs your docs
 
@@ -23,12 +32,5 @@ repositories. Furatena would run previews and publishing for your team.
 Managed signup and pricing are not available yet.
 
 [Compare hosting options](/docs/operations/deployment-profiles/)
-
-## Follow a change from draft to release
-
-- [Studio](/product/studio/) Review an edit alongside the instructions it changes. See how a revision moves from draft to review.
-- [Publishing](/platform/) Compare a guide in the browser with its Markdown and catalog entry.
-- [Editions](/product/editions/) Check the same command on a moving branch and two released versions.
-- [Agent readiness](/agents/) Inspect what a search returned and whether it included the expected source.
 
 [Explore use cases](/use-cases/) · [Get started](/start/)

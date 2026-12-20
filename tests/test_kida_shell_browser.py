@@ -1033,7 +1033,9 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                 ("/", ".docs-home"),
                 ("/agents/", ".story-hero"),
                 ("/platform/", ".story-hero"),
-                ("/proof/", ".story-hero"),
+                ("/proof/", ".reader-proof"),
+                ("/product/testing/", ".valley-study"),
+                ("/use-cases/release-checks/", ".valley-study"),
                 ("/migration/", ".story-hero"),
                 ("/product/editions/", ".valley-study"),
                 ("/product/studio/", ".valley-study"),
@@ -1057,6 +1059,16 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                 await expect(page.locator(selector).first).to_be_visible()
                 await expect(page.locator(".docs-modes")).to_have_count(1)
                 await expect(page.locator("#gilded-links")).to_have_count(1)
+                if path == "/proof/":
+                    assert await page.locator(".story-hero .lead").evaluate(
+                        """lead => lead.getBoundingClientRect().bottom <=
+                            document.querySelector('.reader-heading').getBoundingClientRect().top"""
+                    )
+                    await page.locator('label[for="case-pounce"]').click()
+                    await expect(page.locator("#answer-pounce")).to_be_visible()
+                if path in ("/product/testing/", "/use-cases/release-checks/", "/proof/"):
+                    for menu in ("#gilded-links", ".valley-footer"):
+                        await expect(page.locator(f'{menu} a[href="{path}"]')).to_have_count(1)
                 await expect(page.locator(".valley-footer")).to_have_count(1)
                 for width, theme in ((1440, "dark"), (768, "light"), (390, "dark"), (320, "light")):
                     await page.set_viewport_size({"width": width, "height": 844})
