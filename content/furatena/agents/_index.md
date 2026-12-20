@@ -1,6 +1,6 @@
 ---
 title: "Test whether AI agents find the right docs with Furatena"
-description: "Diagnose a wrong documentation search result. Read a retrieval evaluation to tell a missing source from a question that deserves no answer."
+description: "When an agent cites the wrong page, replay the question against its search tool. See which passages the agent had to work with."
 layout: marketing_page
 type: page
 weight: 21
@@ -64,6 +64,8 @@ Returned   /docs/
 An agent links to an API reference when you ask for release notes. Is the
 right page missing from search, or did the agent ignore a good result?
 Start by testing the search separately.
+
+The [eight library searches](/proof/) test the first link a reader sees in a browser. An agent can use a different route to your docs. The check below asks which sources the Model Context Protocol (MCP) server returned before the agent wrote its reply.
 
 ## Why an agent cites the wrong page
 

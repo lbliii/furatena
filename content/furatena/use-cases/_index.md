@@ -1,6 +1,6 @@
 ---
 title: Where do readers get stuck?
-description: Start with a real task and see how to check the instructions people depend on.
+description: Start with the question a reader asks. Check that they can find the right instructions and use them on their release.
 layout: marketing_page
 type: page
 weight: 16
@@ -9,6 +9,7 @@ lang: en
 category: product
 ---
 
+- [Release checks](/use-cases/release-checks/) Catch a search result that stops pointing to the right heading before a change ships.
 - [Developer onboarding](/use-cases/developer-onboarding/) Help a new developer install the tools, run the first command and verify the result.
 - [API changes](/use-cases/api-changes/) Follow a new required field from the OpenAPI description to an updated request example.
 - [Technical support](/use-cases/technical-support/) Match the answer to the installed release before sending a troubleshooting guide.
