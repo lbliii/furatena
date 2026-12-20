@@ -18,6 +18,8 @@ still builds, but the reader gets an error on the first line.
 Run `fura contracts` on a Markdown file or directory. You can use it outside a
 Furatena project. Start with a local copy of the guide, before you run any of its code.
 
+Check for the command with `fura contracts --help`. If your installed version lacks it, run `uv run fura contracts` from a current Furatena source checkout and pass the absolute path to your guide.
+
 ## Try it in one file
 
 Save this example as `guide.md`, including both fences.
