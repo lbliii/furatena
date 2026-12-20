@@ -147,7 +147,10 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
     assert jobs["fast"]["outputs"] == {"plan": "${{ steps.scope.outputs.plan }}"}
     scope = next(step for step in jobs["fast"]["steps"] if step.get("id") == "scope")
     assert scope["run"] == "python scripts/ci_event_plan.py"
-    assert jobs["browser"]["timeout-minutes"] == 10
+    assert (
+        jobs["browser"]["timeout-minutes"]
+        == "${{ github.event_name == 'pull_request' && 10 || 20 }}"
+    )
     assert set(jobs["ci-gate"]["needs"]) == {*LANES, "pdf", "image"}
     assert set(jobs["deploy"]["needs"]) == {"ci-gate", "export"}
     export_lane = next(
