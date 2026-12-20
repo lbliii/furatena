@@ -22,6 +22,7 @@ reviewed files in `changelog.d/`.
 - Static search now favors guides that answer a reader’s question, and readers can no longer open stale results while a new search loads. ([#904](https://github.com/lbliii/furatena/issues/904))
 - Agents can read the complete homepage in Markdown, reach guide content sooner and discover every public page on the static mirror. ([#905](https://github.com/lbliii/furatena/issues/905))
 - Search favors titles beginning with the word you typed. On phones, long API names wrap at separators and matching section labels appear only once. ([#906](https://github.com/lbliii/furatena/issues/906))
+- The live readiness check now measures sitemap coverage on furatena.dev and verifies that both sites use the same sample pages. ([#907](https://github.com/lbliii/furatena/issues/907))
 
 
 ## [0.8.2] — 2026-12-20
