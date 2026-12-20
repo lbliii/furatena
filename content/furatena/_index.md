@@ -1,16 +1,112 @@
 ---
-title: Publish a guide from Markdown.
-description: Furatena builds a searchable website from your guides. Readers can download each page as Markdown. Tools can look up any heading in the catalog.
+title: Documentation you can test.
+description: Publish your Markdown as a searchable site. Test whether readers and AI agents can find the right passage before you ship.
 layout: home
 weight: 100
 type: page
 draft: false
 lang: en
-keywords: [furatena, Markdown, documentation publishing, technical documentation, agent documentation, knowledge graph]
+keywords: [furatena, Markdown, documentation testing, documentation search, technical documentation, agent documentation, knowledge graph]
 category: home
 ---
 
-[Publish your first guide](/docs/get-started/one-edit/) or [browse the docs](/docs/).
+[Try a question](#reader-questions) or [publish your first guide](/docs/get-started/one-edit/).
+
+## Reader questions
+
+Eight libraries. Eight questions.
+
+The intended guide ranked first in 1 of 8 searches before the fix and 8 of 8 afterward.
+
+Each question has an expected destination. Our browser tests fail if the first result points anywhere else.
+
+### How do I pass data to a slot?
+
+Before, the guide ranked 12th. The first result was [TokenType.DATA](https://lbliii.github.io/kida/api/kida/tokens/#kidatokenstokentypedata).
+
+After, the guide ranked 1st. The first result was [Scoped Slots](https://lbliii.github.io/kida/docs/advanced/scoped-slots/#scoped-slots).
+
+The guide was there all along. Repeated names in the API reference pushed it down the list.
+
+[Try it on Kida](https://lbliii.github.io/kida/search/?q=How+do+I+pass+data+to+a+slot%3F)
+
+### How do I update search results without reloading the page?
+
+Before, the guide ranked 8th. The first result was [LayoutChain.domain_layers](https://lbliii.github.io/chirp/api/chirp/pages/types/#chirppagestypeslayoutchaindomain_layers).
+
+After, the guide ranked 1st. The first result was [Build live search](https://lbliii.github.io/chirp/docs/get-started/search/).
+
+The guide shows how to update just the results while the cursor stays in the search field.
+
+[Try it on Chirp](https://lbliii.github.io/chirp/search/?q=How+do+I+update+search+results+without+reloading+the+page%3F)
+
+### How do I build a table of contents from Markdown headings?
+
+Before, the guide ranked 10th. The first result was [Markdown.profile](https://lbliii.github.io/patitas/api/patitas/#patitasmarkdownprofile).
+
+After, the guide ranked 1st. The first result was [Quickstart](https://lbliii.github.io/patitas/docs/get-started/quickstart/).
+
+The guide calls it a menu. Search now connects that wording with “table of contents.”
+
+[Try it on Patitas](https://lbliii.github.io/patitas/search/?q=How+do+I+build+a+table+of+contents+from+Markdown+headings%3F)
+
+### How do I preview my first page locally?
+
+Before, the guide ranked 6th. The first result was [Look up a page rule](https://lbliii.github.io/plume/docs/pages/#look-up-a-page-rule).
+
+After, the guide ranked 1st. The first result was [Check and render the entry](https://lbliii.github.io/plume/docs/get-started/#check-and-render-the-entry).
+
+The guide uses the word “render.” A search for “preview” now finds the command.
+
+[Try it on Plume](https://lbliii.github.io/plume/search/?q=How+do+I+preview+my+first+page+locally%3F)
+
+### How do I start a QUIC handshake?
+
+Before, the guide ranked 5th. The first result was [Start Here](https://lbliii.github.io/zoomies/docs/#start-here).
+
+After, the guide ranked 1st. The first result was [Client connect](https://lbliii.github.io/zoomies/docs/concepts/connection-lifecycle/#client-connect).
+
+The first link now opens at the call that starts the handshake.
+
+[Try it on Zoomies](https://lbliii.github.io/zoomies/search/?q=How+do+I+start+a+QUIC+handshake%3F)
+
+### How do I expose my CLI commands as MCP tools?
+
+Before, the guide ranked 3rd. The first result was [CLI.asgi_app](https://lbliii.github.io/milo-cli/api/milo/commands/#milocommandscliasgi_app).
+
+After, the guide ranked 1st. The first result was [How discovery works](https://lbliii.github.io/milo-cli/docs/build-clis/mcp/#how-discovery-works).
+
+The first link explains how Milo makes commands available to an AI agent.
+
+[Try it on Milo](https://lbliii.github.io/milo-cli/search/?q=How+do+I+expose+my+CLI+commands+as+MCP+tools%3F)
+
+### How do I highlight specific lines of code?
+
+Before, the guide ranked 3rd. The first result was [HighlightTiming](https://lbliii.github.io/rosettes/api/rosettes/profiling/#rosettesprofilinghighlighttiming).
+
+After, the guide ranked 1st. The first result was [Highlight specific lines](https://lbliii.github.io/rosettes/docs/highlighting/line-highlighting/#highlight-specific-lines).
+
+The example shows how to mark a line of code. The old result measured how long highlighting took.
+
+[Try it on Rosettes](https://lbliii.github.io/rosettes/search/?q=How+do+I+highlight+specific+lines+of+code%3F)
+
+### How many workers should I run?
+
+Before, the guide ranked 1st. The first result was [How many database connections can the workers open?](https://lbliii.github.io/pounce/docs/deployment/workers/#how-many-database-connections-can-the-workers-open).
+
+After, the guide ranked 1st. The first result was [How many Uvicorn or Pounce workers do I need?](https://lbliii.github.io/pounce/docs/deployment/workers/).
+
+The right guide came first both times. The old link skipped the advice to start with one worker and jumped to database limits.
+
+[Try it on Pounce](https://lbliii.github.io/pounce/search/?q=How+many+workers+should+I+run%3F)
+
+We recorded the first result and the rank of the intended guide on each site. We repeated the searches on phone and desktop screens after upgrading from Furatena 0.8.2 to 0.8.3. Live results can change as the docs evolve.
+
+[See the test cases](https://github.com/lbliii/furatena/blob/v0.8.3/tests/fixtures/reader-questions.json) · [Run the checks](https://github.com/lbliii/furatena/blob/v0.8.3/tests/README.md#reader-questions-across-libraries)
+
+## Start with your own guide
+
+Add a checkpoint to a Markdown guide. Find it on the page, in search and in the catalog.
 
 ## Add a checkpoint
 
@@ -27,7 +123,7 @@ The published page reads like this.
 
 > Show readers how to tell a command worked. After `mkdir reports`, ask them to run `ls` and look for `reports`.
 
-Search for “checkpoint” to find the guide. A support tool can use the catalog to link straight to this heading. [See a search report →](/proof/#read-the-sample-report)
+Search for “checkpoint” to find the guide. A support tool can use the catalog to link straight to this heading. [See what an agent found →](/proof/#read-the-sample-report)
 
 ## What happens after you save?
 
