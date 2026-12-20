@@ -32,8 +32,11 @@ def mount_content_fingerprint(
         name = getattr(node, "meta", {}).get("profile")
         if profiles is not None and isinstance(name, str):
             digest.update(repr(profiles.get(name)).encode())
-        digest.update(path.name.encode())
-        digest.update(path.read_bytes())
+        # Moves between sections can preserve both the filename and bytes.
+        # Frame each relative path separately from its fixed-length digest.
+        digest.update(rel.encode())
+        digest.update(b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()[:16]
 
 

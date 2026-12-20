@@ -272,3 +272,41 @@ def test_reader_index_reuse_requires_intact_projection_and_source(tmp_path: Path
     assert not _reuse_reader_index(tmp_path, key)
     chunk.write_bytes(data)
     assert _reuse_reader_index(tmp_path, key) == files
+
+
+def test_local_catalog_reuse_verifies_frozen_bytes_and_source_paths(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+
+    site = tmp_path / "site"
+    root = site / "content"
+    (root / "first").mkdir(parents=True)
+    (site / "docs.yaml").write_text(
+        "site:\n  name: Reuse\ntheme:\n  id: furatena\nmounts:\n"
+        "  - id: docs\n    default: true\n    content_root: content\n"
+    )
+    original = root / "first/leaf.md"
+    original.write_text("---\ntitle: Leaf\n---\nOriginal body.")
+    out = site / "frozen"
+    options = FreezeCatalogOptions(
+        app_root=site,
+        repo_root=site,
+        docs_config=site / "docs.yaml",
+        output_dir=out,
+        cache_local_catalog=True,
+        allow_lifecycle_errors=True,
+    )
+    assert freeze_catalog(options).frozen_mounts == ("docs",)
+    with patch("furatena.catalog.freeze._freeze_catalog_locked", side_effect=AssertionError):
+        assert not freeze_catalog(options).frozen_mounts
+    page = out / "mounts/docs/pages/first/leaf.html"
+    body = page.read_bytes()
+    page.write_bytes(b"?" + body[1:])
+    assert freeze_catalog(options).frozen_mounts == ("docs",)
+    assert page.read_bytes() == body
+    (root / "next").mkdir()
+    original.rename(root / "next/leaf.md")
+    assert freeze_catalog(options).frozen_mounts == ("docs",)
+    assert not page.exists()
+    assert (out / "mounts/docs/pages/next/leaf.html").is_file()

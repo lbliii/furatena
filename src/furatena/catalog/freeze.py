@@ -110,6 +110,7 @@ class FreezeCatalogOptions:
     autodoc: bool = True
     autodoc_config: Path | None = None
     allow_lifecycle_errors: bool = False
+    cache_local_catalog: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -443,6 +444,42 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
         target = options.output_dir.resolve()
         require_public_tree(target, descendants=True)
         transaction = AtomicDirectoryTransaction(target, operation="freeze")
+        identity = None
+        receipt = state_root / "local-catalog.sha256"
+        if (
+            options.cache_local_catalog
+            and options.allow_lifecycle_errors
+            and options.platform_root is None
+            and options.autodoc_config is None
+            and options.docs_config.resolve() == options.app_root.resolve() / "docs.yaml"
+            and target == options.app_root.resolve() / "frozen"
+        ):
+            from furatena.catalog.static_provenance import (
+                local_catalog_identity,
+                local_catalog_receipt,
+            )
+
+            started = time.perf_counter()
+            transaction.reconcile(target, operation="freeze")
+            identity = local_catalog_identity(options.app_root.resolve())
+            if identity and not options.full_rebuild:
+                stored = receipt.read_bytes() if receipt.is_file() else None
+                if (
+                    stored
+                    and (target / "catalog.json").is_file()
+                    and stored == local_catalog_receipt(identity, target).encode()
+                ):
+                    return FreezeCatalogResult(
+                        output_dir=target,
+                        frozen_mounts=(),
+                        page_count=0,
+                        worker_count=resolve_workers(options.workers),
+                        index_seconds=time.perf_counter() - started,
+                        export_seconds=0.0,
+                    )
+                # The cache also covers inputs beyond the mount (including
+                # routing and locales) and damage to individual frozen files.
+                options = replace(options, full_rebuild=True)
         staging = transaction.prepare()
         try:
             try:
@@ -452,6 +489,11 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
                     transaction.commit()
                 raise
             relative_output = staged_result.output_dir.relative_to(staging)
+            if identity:
+                if local_catalog_identity(options.app_root.resolve()) != identity:
+                    raise ExportError("Catalog inputs changed during freeze. Retry the site build.")
+                receipt.parent.mkdir(parents=True, exist_ok=True)
+                receipt.write_text(local_catalog_receipt(identity, staging), encoding="ascii")
             transaction.commit()
             return replace(staged_result, output_dir=target / relative_output)
         finally:
