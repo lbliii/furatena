@@ -24,3 +24,21 @@ file would otherwise mix unrelated fixtures or ownership.
 The seven former wave-named modules contain 62 collected tests. Their behavior-
 named replacements must continue to collect the same 62 tests unless a future
 change explicitly documents an intentional consolidation.
+
+## Reader questions across libraries
+
+Each case in [reader-questions.json](fixtures/reader-questions.json) pairs a
+reader's question with a second wording and the first link a reader can use.
+The examples keep short passages from the published search indexes, including
+competing results. The browser tests exercise the packaged static search page
+and suggestions with and without a worker.
+
+```sh
+PYTHON_GIL=0 uv run pytest tests/test_installed_reader_browser.py -k reader_questions
+```
+
+To replay full exports, set `FURA_READER_INDEX_ROOT` to a directory containing
+`furatena/search.json` and one `<site>/search.json` for each key in the
+[active stack](../config/pilots/active-stack/sites.json). Use the published base
+paths. The test reads local files so the same snapshot can be replayed before
+and after a change. Live Furatena also has server search, which runs separately.
