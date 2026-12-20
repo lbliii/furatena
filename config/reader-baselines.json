@@ -1,10 +1,54 @@
 {
   "current": {
     "chirp": {
-      "revision": "8308e80846577d5365c2b4addf44d4e2e75e2844",
+      "revision": "5b6f6921fd22c5904866e73c77e3334676fc7f0a",
       "version": "0.7.0",
       "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
       "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
+    },
+    "kida": {
+      "revision": "ead4fa17c2a74940fb82a762ba5d6e3efce46c07",
+      "version": "0.6.11",
+      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
+      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+    },
+    "milo-cli": {
+      "revision": "23bfca7428955e7ae98a8024ffb8ac402b5b7518",
+      "version": "0.6.11",
+      "lock_sha256": "dd726122727782f73d98df3778e47c0b6ae82d7862eacb4535f56c7c58eefbcf",
+      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+    },
+    "patitas": {
+      "revision": "d3aa8dd157ba2b7e2c610e4e6d183a94b6f3f4da",
+      "version": "0.6.11",
+      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
+      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+    },
+    "pounce": {
+      "revision": "167c6d28bed2eb86db47962ae44b2eb642fd5226",
+      "version": "0.7.0",
+      "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
+      "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
+    },
+    "rosettes": {
+      "revision": "a2fca68c3eeb2f751a448fa5b4d3ee7a2c77e566",
+      "version": "0.6.11",
+      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
+      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
+    },
+    "zoomies": {
+      "revision": "dff4e4cdf9328dc47d4e7473921bdf5e33c21e7a",
+      "version": "0.7.0",
+      "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
+      "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
+    }
+  },
+  "previous": {
+    "chirp": {
+      "revision": "4bea9f6b2f6c56b6b168aef967febb0b04912086",
+      "version": "0.6.11",
+      "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
+      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
     },
     "kida": {
       "revision": "af7d27fa1b6f4f1808572f0264dad5fdcaebf375",
@@ -25,10 +69,10 @@
       "wheel_sha256": "2362c3cc97813b9d0ab7eb7312ea51b7150a872c9351bb9f3eb559f0242be32b"
     },
     "pounce": {
-      "revision": "b91713b5e983c60a16eb7af0445ec55a42dca2d2",
-      "version": "0.7.0",
-      "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
-      "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
+      "revision": "1365ef05fe2d20ad6fcea05c8f2e9d703459d319",
+      "version": "0.6.11",
+      "lock_sha256": "dd726122727782f73d98df3778e47c0b6ae82d7862eacb4535f56c7c58eefbcf",
+      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
     },
     "rosettes": {
       "revision": "f74fe7414c3ce1f6315a97634d2050d7b7b689a7",
@@ -37,54 +81,10 @@
       "wheel_sha256": "cb84b116b2caa6050b96fbf0111dce17ff5db29773c2b89a3533cd8fce50f33b"
     },
     "zoomies": {
-      "revision": "0cd5834b6427e8216db662da2b48a85085c2805d",
-      "version": "0.6.10",
-      "lock_sha256": "2c65003f47545f3fcb2bf62a24e1bba0958d7b4049678d704ec1404abef79bb2",
-      "wheel_sha256": "cb84b116b2caa6050b96fbf0111dce17ff5db29773c2b89a3533cd8fce50f33b"
-    }
-  },
-  "previous": {
-    "chirp": {
-      "revision": "4bea9f6b2f6c56b6b168aef967febb0b04912086",
+      "revision": "3f8f363be0580b36ed1e4a6d4d0bbff19beaf7e9",
       "version": "0.6.11",
       "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
       "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
-    },
-    "kida": {
-      "revision": "5e43478763aa05a27ac1afee7c0abfd5395b69f5",
-      "version": "0.6.9",
-      "lock_sha256": "fb1223a7b721dae36d6a10bb3fc8466aa8fe48472adc02ed6d3c233de2a27a38",
-      "wheel_sha256": "2362c3cc97813b9d0ab7eb7312ea51b7150a872c9351bb9f3eb559f0242be32b"
-    },
-    "milo-cli": {
-      "revision": "6c83d23e881c748a199bc3f8b11b90967d8982f9",
-      "version": "0.6.7",
-      "lock_sha256": "d796055e8ff40afb3c2d70d385bcde00a45a2524ba13727d9be2f1cbf9a93a4e",
-      "wheel_sha256": "107e72ef225f6dc7a2ec68388f63bd45b0a7a5ad493d8d4afad4a37bd512265f"
-    },
-    "patitas": {
-      "revision": "779cbf85b8a01da6b7869ec3d331bfc89168ca75",
-      "version": "0.6.8",
-      "lock_sha256": "70fec7e432a0464722c0a8a0bf41c190f32009c2c4ec1d195292fb2f9dc463bf",
-      "wheel_sha256": "a50593e940085c9713782adace8fd711e04be097fac5da43cd9bf6157edc3d87"
-    },
-    "pounce": {
-      "revision": "1365ef05fe2d20ad6fcea05c8f2e9d703459d319",
-      "version": "0.6.11",
-      "lock_sha256": "dd726122727782f73d98df3778e47c0b6ae82d7862eacb4535f56c7c58eefbcf",
-      "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
-    },
-    "rosettes": {
-      "revision": "045f464be3306b114d8097ac643f3c80ed148af0",
-      "version": "0.6.9",
-      "lock_sha256": "fb1223a7b721dae36d6a10bb3fc8466aa8fe48472adc02ed6d3c233de2a27a38",
-      "wheel_sha256": "2362c3cc97813b9d0ab7eb7312ea51b7150a872c9351bb9f3eb559f0242be32b"
-    },
-    "zoomies": {
-      "revision": "4d24589e27d5acdae736845adb36abd6b22be333",
-      "version": "0.6.9",
-      "lock_sha256": "fb1223a7b721dae36d6a10bb3fc8466aa8fe48472adc02ed6d3c233de2a27a38",
-      "wheel_sha256": "2362c3cc97813b9d0ab7eb7312ea51b7150a872c9351bb9f3eb559f0242be32b"
     }
   }
 }
