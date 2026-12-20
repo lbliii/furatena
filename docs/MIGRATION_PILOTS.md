@@ -106,8 +106,17 @@ For moved sections, use a key such as `/docs/types/#old` and a local value
 such as `/docs/types/#new`. Existing anchors always win. The importer checks
 the replacement against the target article, then records accepted changes in
 `fragment_rewrites` with their source and reason. Without a rule it uses a
-unique heading match, an explicit symbol label, or the same section ID on the
-reader's translation or default page. For local references to qualified API
+unique heading match, an explicit symbol label, or an equivalent ID on the
+reader's translation or default page. A unique case match takes precedence
+over punctuation folding. If a translation still has a missing section, it
+can inherit a reviewed move from the default page. The importer checks the
+replacement on the default page and prefers the translated destination when
+it contains the same ID. The `rule` field identifies an inherited map entry.
+
+Dry runs group missing section links in `broken_links.unresolved_fragments`
+by target with counts and referring articles. Check these before building
+large sites. The final rendered audit covers generated anchors and fallback
+copies as well. For local references to qualified API
 symbols, it also checks sibling pages for a unique match on both the complete
 ID and the symbol title. Review ambiguous IDs in the rendered audit.
 Check `rewrites` for entries marked `reviewed` and `unused_link_map` for stale

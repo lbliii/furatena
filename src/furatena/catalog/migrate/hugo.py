@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import collections
+import html
 import json
 import logging
 import re
@@ -1258,9 +1259,55 @@ _PUBLIC_MARKDOWN = re.compile(
     r"|^(?P<cell> {0,3}(?:\|[ \t]*)?)`(?P<command>[a-z][\w-]*)`(?=[ \t]*\|[ \t]*(?:<code>|`)[\w.-]+[ \t]+(?P=command)(?:[ \t`]|</code>))"
     r"|`+[^`\n]+`+|(?P<comment><!--(?!\s*(?:unsupported-hugo-shortcode|hugo-include|hugo-tab-include):)[\s\S]*?-->)"
     r"|^(?P<indent>[ \t]*)(?P<label>[-*] \[[^\]\n]+\]\()/[^\s)]*(?=(?P=label)/[^\s)]+\))"
-    r"|(?P<wide>\]\(\uff03)(?=[\w-]+\))",
+    r"|(?P<wide>\]\(\uff03)(?=[\w-]+\))"
+    r"|(?P<wide_end>\]\(/(?!/)[\w./-]+#[\w.-]+)\uff09(?=[\uff0c。\uff01\uff1f\s]|$)",
     re.MULTILINE,
 )
+
+
+# CommonMark ends a raw HTML table at the first blank line. Translation
+# comments removed between indented rows can turn the remainder into code.
+_IMPORT_BLOCK = re.compile(
+    r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?P=fence)[ \t]*$"
+    r"|^ {0,3}<(?P<literal>pre|code|textarea)\b[^>]*>[\s\S]*?</(?P=literal)>"
+    r"|^(?P<table> {0,3}<table\b[^>]*>[\s\S]*?</table>)"
+    r"|^ {0,3}<div(?:\s+style=\"text-align: center;\")?>\s*"
+    r"(?P<image>!\[[^\]\n]*\]\([^\s)]+\))\s*</div>[ \t]*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+_TABLE_CONTENT = re.compile(
+    r"<(?P<literal>code|pre|a|textarea|script|style)\b[^>]*>[\s\S]*?</(?P=literal)>"
+    r"|<[^<>\n]+>"
+    r"|(?P<gap>\n(?:[ \t]*\n)+)(?=(?: {4}|\t|:::\{note\} Feature state))"
+    r"|^:::\{note\} Feature state\n(?P<state>[^\n]+)\n:::$"
+    r"|(?<![!\\])\[(?P<label>[^\[\]<>\n]+)\]\((?P<url>/(?!/)[\w./-]+(?:#[\w.-]+)?)\)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _import_block(match: re.Match[str]) -> str:
+    if match["image"]:
+        # A standalone Markdown image inside a raw div is displayed as text.
+        return match["image"]
+    if not match["table"]:
+        return match[0]
+
+    def cell(part: re.Match[str]) -> str:
+        if part["gap"]:
+            return "\n"
+        if state := part["state"]:
+            return f"<strong>Feature state</strong> {html.escape(state)}"
+        if url := part["url"]:
+            return f'<a href="{url}">{html.escape(part["label"])}</a>'
+        return part[0]
+
+    table = _TABLE_CONTENT.sub(cell, match[0])
+    # Backticks are literal in a raw table. A stray one in generated API
+    # prose can otherwise hide the following link from the Markdown scanner.
+    if table != match[0] and "`" in table and "<a href=" in table:
+        table = table.replace("`", "&#96;")
+    return table
 
 
 def _published_markdown(body: str, meta: dict[str, Any]) -> str:
@@ -1273,8 +1320,11 @@ def _published_markdown(body: str, meta: dict[str, Any]) -> str:
         kind = None
     # Some translation merges leave a truncated list link followed by a
     # complete copy. Only discard the prefix when marker and label repeat.
+    has_blocks = bool(re.search(r"^ {0,3}<(?:table|div)\b", body, re.MULTILINE | re.IGNORECASE))
     if (
-        not kind
+        not has_blocks
+        and "\uff09" not in body
+        and not kind
         and not has_commands
         and "<!--" not in body
         and "\uff03" not in body
@@ -1302,9 +1352,13 @@ def _published_markdown(body: str, meta: dict[str, Any]) -> str:
             return match["indent"]
         if match["wide"]:
             return "](#"
+        if match["wide_end"]:
+            return match["wide_end"] + ")"
         return match[0]
 
     result = _PUBLIC_MARKDOWN.sub(clean, body)
+    if has_blocks:
+        result = _IMPORT_BLOCK.sub(_import_block, result)
     if kind and kind not in aliases:
         result = f'<a name="{kind}"></a>\n\n{result}'
     return result
@@ -2408,6 +2462,19 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
         lines.extend(["", "| Target | Count | Example source |", "|---|---:|---|"])
         for item in links["top_broken"][:15]:
             lines.append(f"| `{item['target']}` | {item['count']} | `{item.get('source', '')}` |")
+
+    if missing := links.get("unresolved_fragments"):
+        lines.extend(
+            [
+                "",
+                "### Source sections to review",
+                f"Could not verify {links['unresolved_fragment_count']} section links "
+                f"across {len(missing)} targets before rendering. Check the published "
+                "article audit for generated anchors and fallback pages.",
+            ]
+        )
+        for item in missing[:15]:
+            lines.append(f"- `{item['target']}` from `{item['sources'][0]}`")
 
     if rendered := report.get("rendered_links"):
         lines.extend(
