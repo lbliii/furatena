@@ -136,13 +136,21 @@ def test_failed_refresh_keeps_last_good_generation_and_real_404s(
 def test_preview_serves_exactly_what_build_wrote(
     built_site: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from furatena.catalog.sources.scanner import FilesystemScanner
+
+    def unexpected_scan(*args, **kwargs):
+        pytest.fail("A frozen preview must resolve links without scanning live sources")
+
     started: list[DocsApp] = []
     monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
+    monkeypatch.setattr(FilesystemScanner, "scan", unexpected_scan)
     monkeypatch.setattr(DocsApp, "run_serve", lambda self, **_: started.append(self))
     main(["--app-root", str(built_site), "serve", "--preview", "--no-autodoc"])
     (docs,) = started
     assert docs.serve.mode == ServeMode.PREVIEW
     assert docs.serve.frozen_dir == built_site / "frozen"
+    target = docs.catalog.resolve_link("docs:docs/get-started")
+    assert target is not None and target.url == PAGE
 
     line = _first_heading(built_site)
     _edit(built_site, line, line + " unbuilt-sentinel")

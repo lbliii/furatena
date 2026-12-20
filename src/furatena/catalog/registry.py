@@ -451,7 +451,6 @@ class CatalogRegistry:
         self._translation_index: dict[str, dict[str, str]] | None = None
         self._inventory_store = None
         self._watcher: SourceWatcher | None = None
-        self._federated_slug_urls = self._prescan_federated_slugs()
         self._load_shards()
         self._reconcile_link_shards(retain_all=True, load_remote=False)
         self._finalize_federated()
@@ -750,6 +749,12 @@ class CatalogRegistry:
                 except Exception as exc:
                     self._record_shard_status(mount, "failed", stage="frozen_load", error=exc)
                     continue
+                # Resolve qualified links against the published generation.
+                # Its source tree may be absent or contain unpublished edits.
+                for node in shard.nodes:
+                    self._federated_slug_urls[f"{mount.id}:{node.slug}"] = node.url
+                    if mount.default:
+                        self._federated_slug_urls.setdefault(node.slug, node.url)
                 shard._federated_slug_urls = self._federated_slug_urls
                 self._shards[mount.id] = shard
                 self._record_shard_status(mount, "ok", stage="frozen_load", loaded_from="frozen")
@@ -757,6 +762,7 @@ class CatalogRegistry:
                 live_mount_jobs.append((mount, shard_frozen))
 
         if live_mount_jobs:
+            self._prescan_federated_slugs([mount for mount, _ in live_mount_jobs])
             if self._workers > 1 and len(live_mount_jobs) > 1:
                 with ThreadPoolExecutor(max_workers=self._workers) as pool:
                     futures = {
@@ -803,13 +809,11 @@ class CatalogRegistry:
         self._namespaces = None
         self._query_graph_cache.clear()
 
-    def _prescan_federated_slugs(self) -> dict[str, str]:
+    def _prescan_federated_slugs(self, mounts: list[MountConfig]) -> None:
         from furatena.catalog.sources import FilesystemScanner
 
-        urls: dict[str, str] = {}
-        for mount in self.mounts:
-            if mount.source.provider == "remote-shard":
-                continue
+        urls = self._federated_slug_urls
+        for mount in mounts:
             if not mount.content_root.is_dir():
                 continue
             scanner = FilesystemScanner(mount.source)
@@ -821,7 +825,6 @@ class CatalogRegistry:
                 urls[f"{mount.id}:{page.slug}"] = page.url
                 if mount.default:
                     urls.setdefault(page.slug, page.url)
-        return urls
 
     def _target_mount_for_link(self, url: str) -> str:
         """Resolve a configured mount by URL without materializing its shard."""
@@ -949,7 +952,7 @@ class CatalogRegistry:
             reason = status.get("error", {}).get("message", "No catalog loaded")
             raise ExportError(
                 f"Cannot publish mount {mount.id!r} after failure during {stage}. "
-                f"{reason}. Repair the source or rebuild the catalog.",
+                f"{reason.rstrip('.')}. Repair the source or rebuild the catalog.",
                 mount=mount.id,
                 operation="export_static",
             )

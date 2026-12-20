@@ -8,6 +8,16 @@ and the remote-exposure policy are defined in
 Template and rendered-content trust boundaries are inventoried in
 [SAFE_HTML_BOUNDARIES.md](SAFE_HTML_BOUNDARIES.md).
 
+## One source per route
+
+A file such as `setup.md` and a section index such as `setup/_index.md`
+both map to `/setup/`. If the index declares `section_root: true`, it owns the
+route. Furatena warns and skips the sibling file, including its metadata and
+aliases. Move any material you want to keep into the index or a separate page.
+Other ambiguous source pairs fail publication. Use distinct file names that
+remain unique on case-insensitive filesystems and avoid assigning both the
+home page and `/index/` to the same frozen file.
+
 ## Reference sections and request examples
 
 The docs presentation selects a reader for each generated reference. Use

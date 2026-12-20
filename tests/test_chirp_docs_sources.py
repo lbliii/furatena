@@ -112,6 +112,34 @@ class TestMountSourceConfig:
 
 
 class TestFilesystemScanner:
+    def test_section_ownership_survives_author_refresh(self, tmp_path: Path) -> None:
+        leaf = tmp_path / "setup.md"
+        leaf.write_text("---\ntitle: Leaf\n---\nLeaf text")
+        section = tmp_path / "setup/_index.md"
+        section.parent.mkdir()
+        (tmp_path / "other.md").write_text("Other document")
+        original = DocCatalog(tmp_path, workers=2)
+        section.write_text("---\ntitle: Section\nsection_root: true\n---\nSection text")
+        updated = original.with_refreshed_sources({section})
+        assert updated is not None
+        assert [n.title for n in updated.nodes if n.slug == "setup"] == ["Section"]
+        leaf.write_text("---\ntitle: Replacement\n---\nNew text")
+        assert updated.with_refreshed_sources({leaf}) is None
+        section.unlink()
+        restored = updated.with_refreshed_sources({section})
+        assert restored is not None
+        assert [n.title for n in restored.nodes if n.slug == "setup"] == ["Replacement"]
+        assert [n.title for n in original.nodes if n.slug == "setup"] == ["Leaf"]
+
+    def test_ambiguous_sources_name_both_paths(self, tmp_path: Path) -> None:
+        from furatena.catalog.exceptions import ContentParseError
+
+        (tmp_path / "setup.md").write_text("Leaf")
+        (tmp_path / "setup").mkdir()
+        (tmp_path / "setup/_index.md").write_text("Landing")
+        with pytest.raises(ContentParseError, match=r"setup\.md.*setup/_index\.md"):
+            DocCatalog(tmp_path, workers=2)
+
     def test_unqualified_wikilinks_use_public_local_pages_as_last_resort(
         self, tmp_path: Path
     ) -> None:

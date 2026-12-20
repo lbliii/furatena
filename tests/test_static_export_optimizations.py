@@ -245,6 +245,14 @@ def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
     assert manifest["page_count"] == first["page_count"]
     assert manifest["sync"]["reused_page_count"] == first["page_count"]
     assert manifest["sync"]["rendered_page_count"] == 0
+    asset = public / "docs-theme/branding/favicon.svg"
+    expected = asset.read_bytes()
+    stamp = asset.stat()
+    asset.write_bytes(b"?" + expected[1:])
+    os.utime(asset, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert build("--incremental")["page_count"] == 0
+    assert asset.read_bytes() == expected
+
     image = next((public / "og").glob("*.jpg"))
     original_image = image.read_bytes()
     image.write_bytes(b"?" + original_image[1:])

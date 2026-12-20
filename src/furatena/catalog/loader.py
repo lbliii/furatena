@@ -571,6 +571,8 @@ class DocCatalog:
         if overlay:
             scanned = list(scanned) + overlay
 
+        # Track even shadowed sources above so a deletion can restore the leaf.
+        scanned = self._scanner.select_route_sources(scanned)
         slug_to_url = self._scanner.build_slug_to_url(scanned)
         scanned = self._scanner.resolve_wikilinks(
             scanned,
@@ -708,6 +710,9 @@ class DocCatalog:
             return None
         if not isinstance(self._source_provider, FilesystemSourceProvider):
             return None
+        if len(self._source_mtimes) > len(self._raw_pages):
+            # A section may have lost precedence or disappeared.
+            return None
         if len(changed_paths) > max(1, len(self._raw_pages) // 2):
             return None
 
@@ -730,6 +735,9 @@ class DocCatalog:
             scanned = self._scan_single_path(resolved)
             if scanned is None:
                 continue
+            if scanned.slug in slug_to_url:
+                # Newly introduced conflict. Apply the same rules as a cold scan.
+                return None
             source_mtimes[scanned.path] = scanned.path.stat().st_mtime
             slug_to_url[scanned.slug] = scanned.url
             resolved_sources = self._scanner.resolve_wikilinks(
@@ -1696,9 +1704,20 @@ class DocCatalog:
         catalog._watcher = None
 
         ast_dir = frozen_dir / "ast"
+        frozen_pages: set[str] = set()
         for page in raw.get("pages", []):
             slug = page.get("slug", "")
             slug_file = slug or "index"
+            if slug_file in frozen_pages:
+                from furatena.catalog.exceptions import CatalogLoadError
+
+                raise CatalogLoadError(
+                    f"Multiple frozen pages claim {slug_file}.html. Rebuild the catalog.",
+                    path=graph_path,
+                    mount=mount,
+                    operation="load_frozen",
+                )
+            frozen_pages.add(slug_file)
             html_rel = f"{slug_file}.html"
             html_path = pages_dir / html_rel
             body_html = ""

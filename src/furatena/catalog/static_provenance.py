@@ -10,12 +10,15 @@ import hashlib
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata, util
+from itertools import batched
 from pathlib import Path
 
 from furatena.catalog.autodoc import autodoc_input_paths
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.inventories import load_inventories_config
+from furatena.catalog.workers import resolve_workers
 
 _IGNORE = {".git", ".venv", ".docs-cache", "__pycache__", ".pytest_cache", ".ruff_cache"}
 
@@ -25,24 +28,48 @@ def _digest(value: object) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def _file(path: Path) -> str:
+def file_digest(path: Path) -> str:
+    """SHA-256 of one file without a large scratch allocation for small pages."""
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        block = stream.read(65536)
+        digest = hashlib.sha256(block)
+        if len(block) == 65536:
+            hashlib.file_digest(stream, lambda: digest)
+        return digest.hexdigest()
+
+
+def file_digests(paths: set[Path], *, workers: int) -> dict[Path, str]:
+    """Verify every byte in bounded batches of caller-discovered paths."""
+
+    def read_batch(batch: tuple[Path, ...]) -> dict[Path, str]:
+        return {path: file_digest(path) for path in batch}
+
+    workers = min(8, workers)
+    if workers <= 1 or len(paths) < 256:
+        return read_batch(tuple(paths))
+    hashes = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for completed in pool.map(
+            read_batch, batched(paths, 32, strict=False), buffersize=workers * 2
+        ):
+            hashes.update(completed)
+    return hashes
 
 
 def _tree(root: Path | None) -> str:
     if root is None or not root.exists():
         return "missing"
     if root.is_file():
-        return _file(root)
-    entries = {}
+        return file_digest(root)
+    paths = set()
     for folder, dirs, files in root.walk():
         dirs[:] = [name for name in dirs if name not in _IGNORE]
         for name in files:
             path = folder / name
             if name != ".DS_Store" and path.is_file():
-                entries[path.relative_to(root).as_posix()] = _file(path)
-    return _digest(entries)
+                paths.add(path)
+    hashes = file_digests(paths, workers=resolve_workers())
+    return _digest({path.relative_to(root).as_posix(): digest for path, digest in hashes.items()})
 
 
 def _dependencies(root: Path, project: Path) -> str:

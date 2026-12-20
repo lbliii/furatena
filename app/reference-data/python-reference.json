@@ -31326,6 +31326,17 @@
         },
         {
           "annotations": {
+            "pages": "list[PageSource]",
+            "return": "list[PageSource]"
+          },
+          "description": "Assign one source to each route before building stubs, links or ASTs.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.sources.scanner.FilesystemScanner.select_route_sources",
+          "signature": "def select_route_sources(self, pages: list[PageSource]) -> list[PageSource]",
+          "url": "/api/furatena/catalog/sources/scanner/#furatenacatalogsourcesscannerfilesystemscannerselect_route_sources"
+        },
+        {
+          "annotations": {
             "federated_slug_urls": "dict[str, str] | None",
             "pages": "list[PageSource]",
             "return": "list[PageSource]",
@@ -31978,6 +31989,29 @@
       "name": "furatena.catalog.static_provenance",
       "source_path": "src/furatena/catalog/static_provenance.py",
       "symbols": [
+        {
+          "annotations": {
+            "path": "Path",
+            "return": "str"
+          },
+          "description": "SHA-256 of one file without a large scratch allocation for small pages.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.static_provenance.file_digest",
+          "signature": "def file_digest(path: Path) -> str",
+          "url": "/api/furatena/catalog/static_provenance/#furatenacatalogstatic_provenancefile_digest"
+        },
+        {
+          "annotations": {
+            "paths": "set[Path]",
+            "return": "dict[Path, str]",
+            "workers": "int"
+          },
+          "description": "Verify every byte in bounded batches of caller-discovered paths.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.static_provenance.file_digests",
+          "signature": "def file_digests(paths: set[Path], *, workers: int) -> dict[Path, str]",
+          "url": "/api/furatena/catalog/static_provenance/#furatenacatalogstatic_provenancefile_digests"
+        },
         {
           "annotations": {
             "app_root": "Path",
