@@ -688,10 +688,23 @@ def test_preview_failure_keeps_the_previous_export(
     def broken(*args, **kwargs):
         return {**render(*args, **kwargs), "jpg": b"invalid"}
 
-    (out / "index.html").write_bytes(before.replace(b"twitter:card", b"missing:card"))
-    with pytest.raises(ExportError, match="twitter:card"):
-        export_static_site(docs, replace(options, incremental=True))
-    (out / "index.html").write_bytes(before)
+    damaged = before.replace(b"twitter:card", b"missing:card")
+    (out / "index.html").write_bytes(damaged)
+    finalize = static_export._finalize_static_html
+
+    def missing_card(*args, **kwargs):
+        return finalize(*args, **kwargs).replace("twitter:card", "missing:card")
+
+    # Damage invalidates cached HTML. If the freshly rendered repair is also
+    # invalid, preview validation must abort without publishing the staging tree.
+    with monkeypatch.context() as patch:
+        patch.setattr(static_export, "_finalize_static_html", missing_card)
+        with pytest.raises(ExportError, match="twitter:card"):
+            export_static_site(docs, replace(options, incremental=True))
+    assert (out / "index.html").read_bytes() == damaged
+    export_static_site(docs, replace(options, incremental=True))
+    before = (out / "index.html").read_bytes()
+    assert b"twitter:card" in before and b"missing:card" not in before
 
     monkeypatch.setattr(static_export, "render_images", broken)
     with pytest.raises(ExportError, match=r"Link preview check failed.*social-image"):

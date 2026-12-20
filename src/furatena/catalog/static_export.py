@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import shutil
 import threading
 from collections.abc import Iterator
@@ -161,11 +162,14 @@ class _ExportClient:
         decoded_headers = tuple(
             (name.decode("latin-1"), value.decode("latin-1")) for name, value in headers
         )
-        return _CapturedResponse(
-            status=status,
-            headers=decoded_headers,
-            text=b"".join(body).decode("utf-8"),
-        )
+        text = b"".join(body).decode("utf-8")
+        # A static file has no per-request CSP header. Drop only the matching
+        # response nonce, preserving authored examples and the live response.
+        if "html" in _response_header(decoded_headers, "content-type"):
+            policy = _response_header(decoded_headers, "content-security-policy")
+            for nonce in set(re.findall(r"'nonce-([a-zA-Z0-9+/_=-]+)'", policy)):
+                text = text.replace(f' nonce="{nonce}"', "").replace(f" nonce='{nonce}'", "")
+        return _CapturedResponse(status=status, headers=decoded_headers, text=text)
 
 
 def docs_base_path() -> str:

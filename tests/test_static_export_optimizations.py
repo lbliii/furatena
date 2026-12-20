@@ -310,3 +310,22 @@ def test_local_catalog_reuse_verifies_frozen_bytes_and_source_paths(tmp_path: Pa
     assert freeze_catalog(options).frozen_mounts == ("docs",)
     assert not page.exists()
     assert (out / "mounts/docs/pages/next/leaf.html").is_file()
+
+
+def test_static_html_is_reproducible_without_live_request_nonces(tmp_path: Path) -> None:
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Reproducible"])
+    with (site / "content/docs/get-started.md").open("a") as stream:
+        stream.write('\n\n`nonce="authored-example"`\n')
+    first, second = tmp_path / "one", tmp_path / "two"
+    for out in (first, second):
+        main(["--app-root", str(site), "build", "--full", str(out)])
+    for page in first.rglob("*.html"):
+        assert page.read_bytes() == (second / page.relative_to(first)).read_bytes()
+    assert "authored-example" in (first / "docs/get-started/index.html").read_text()
+    assert (
+        json.loads((first / "export.manifest.json").read_bytes())["artifacts"]
+        == json.loads((second / "export.manifest.json").read_bytes())["artifacts"]
+    )
