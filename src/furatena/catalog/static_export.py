@@ -1726,7 +1726,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
 def _export_receipt(options: StaticExportOptions, manifest_path: Path) -> bytes:
     """Bind a successful local export to its exact frozen input, location and options."""
     identity = [
-        "static-output-v1",
+        "static-output-v2",
         options.local_receipt,
         str(options.output_dir.resolve()),
         _export_location(options.site_url, options.base_path),
@@ -1843,6 +1843,8 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
         require_public_tree(target, descendants=True)
         if options.frozen_dir is not None:
             require_public_tree(options.frozen_dir)
+        # Check before both the local reuse shortcut and any expensive staging.
+        docs_app.catalog.require_exportable_mounts()
         transaction = AtomicDirectoryTransaction(target, operation="export")
         receipt = docs_app.roots.state / "local-export.sha256"
         if options.local_receipt and options.incremental:
@@ -1854,6 +1856,8 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
             staged_result = asyncio.run(
                 _export_async(docs_app, replace(options, output_dir=staging))
             )
+            # Deferred mounts can fail while the exporter walks their routes.
+            docs_app.catalog.require_exportable_mounts()
             if options.local_receipt:
                 receipt.write_bytes(_export_receipt(options, staging / "export.manifest.json"))
             transaction.commit()

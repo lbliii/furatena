@@ -25379,6 +25379,16 @@
         },
         {
           "annotations": {
+            "return": "None"
+          },
+          "description": "A degraded preview may omit a failed mount. A release cannot.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.registry.CatalogRegistry.require_exportable_mounts",
+          "signature": "def require_exportable_mounts(self) -> None",
+          "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistryrequire_exportable_mounts"
+        },
+        {
+          "annotations": {
             "return": "tuple[str, ...]"
           },
           "description": "Keep failed mounts visible to validation and freeze, even with no indexed pages.",

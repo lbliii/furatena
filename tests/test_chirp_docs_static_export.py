@@ -617,3 +617,35 @@ def test_build_identity_covers_local_inputs_without_exposing_them(tmp_path: Path
         assert [key for key in before if before[key] != current[key]] == [category], name
         path.write_text("first")
     assert capture() == before
+
+
+@pytest.mark.parametrize("broken", ["{", '{"page_count": 4055, "pages": []}'])
+def test_incomplete_snapshot_cannot_replace_public_site(tmp_path: Path, broken: str) -> None:
+    from furatena.catalog.exceptions import ExportError
+
+    content = tmp_path / "content"
+    content.mkdir()
+    (content / "_index.md").write_text("---\ntitle: Home\n---\n# Published\n")
+    write_minimal_docs_yaml(tmp_path / "docs.yaml")
+    write_inline_mounts(tmp_path / "docs.yaml", content)
+    public = tmp_path / "public"
+    public.mkdir()
+    (public / "index.html").write_text("last good release")
+    frozen = tmp_path / "frozen"
+    shard = frozen / "mounts/chirp"
+    shard.mkdir(parents=True)
+    (shard / "catalog.json").write_text(broken)
+    docs = DocsApp.from_paths(
+        tmp_path / "docs.yaml",
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+    )
+    options = StaticExportOptions(
+        output_dir=public, frozen_dir=frozen, incremental=True, allow_lifecycle_errors=True
+    )
+    with pytest.raises(ExportError, match="frozen_load") as exc:
+        export_static_site(docs, options)
+    assert exc.value.mount == "chirp"
+    assert (public / "index.html").read_text() == "last good release"
+    assert not (public / "export.manifest.json").exists()

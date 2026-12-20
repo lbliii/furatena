@@ -936,6 +936,24 @@ class CatalogRegistry:
         with self._pending_remote_link_shards_lock:
             return dict(self._pending_remote_link_shards)
 
+    def require_exportable_mounts(self) -> None:
+        """A degraded preview may omit a failed mount. A release cannot."""
+        from furatena.catalog.exceptions import ExportError
+
+        for mount in self.mounts:
+            status = self._shard_status.get(mount.id, {})
+            # Healthy deferred remote shards need not be resident yet.
+            if status.get("status") == "ok":
+                continue
+            stage = status.get("stage", "index")
+            reason = status.get("error", {}).get("message", "No catalog loaded")
+            raise ExportError(
+                f"Cannot publish mount {mount.id!r} after failure during {stage}. "
+                f"{reason}. Repair the source or rebuild the catalog.",
+                mount=mount.id,
+                operation="export_static",
+            )
+
     def compact_group_errors(self) -> tuple[str, ...]:
         """Keep failed mounts visible to validation and freeze, even with no indexed pages."""
         errors = []
