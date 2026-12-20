@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +84,20 @@ def validate_packaging_lifecycle(
     return errors, warnings
 
 
+def _artifact_files(root: Path) -> Iterator[os.DirEntry[str]]:
+    """Walk files without following directory links or statting every entry."""
+    if not root.is_dir():
+        return
+    pending = [str(root)]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(entry.path)
+                elif entry.is_file():
+                    yield entry
+
+
 def prune_stale_files(
     root: Path,
     keep_paths: set[Path],
@@ -93,17 +109,17 @@ def prune_stale_files(
 
     if not root.is_dir():
         return 0
-    normalized_keep = {path if path.is_absolute() else root / path for path in keep_paths}
+    keep = {os.fspath(root / path) for path in keep_paths}
+    keep.update(os.fspath(root / path) for path in preserve)
+    if root == Path("."):
+        keep = {os.path.join(".", path) for path in keep}
     removed = 0
-    for path in root.rglob("*"):
-        if not path.is_file():
+    for entry in _artifact_files(root):
+        if suffixes is not None and not entry.name.endswith(suffixes):
             continue
-        if suffixes is not None and not path.name.endswith(suffixes):
-            continue
-        if path.relative_to(root) in preserve or path in normalized_keep:
-            continue
-        path.unlink()
-        removed += 1
+        if entry.path not in keep:
+            os.unlink(entry.path)
+            removed += 1
     return removed
 
 

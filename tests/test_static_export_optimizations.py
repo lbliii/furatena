@@ -496,6 +496,7 @@ def test_paragraph_edit_rebuilds_includes_and_rejects_damaged_cache(tmp_path: Pa
 def test_publication_rotates_verified_staging_only_for_independent_edits(tmp_path: Path) -> None:
     from unittest.mock import patch
 
+    from furatena.catalog import static_export
     from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
     from furatena.cli.main import main
 
@@ -506,6 +507,9 @@ def test_publication_rotates_verified_staging_only_for_independent_edits(tmp_pat
     second = site / "content/docs/two.md"
     first.write_text("---\ntitle: One\n---\n\nInitial entry.\n")
     second.write_text("---\ntitle: Two\n---\n\nSecond entry.\n")
+    (site / "content/docs/chart.md").write_text(
+        "---\ntitle: Chart\n---\n\n```mermaid\ngraph TD\n  A --> B\n```\n"
+    )
     public = site / "public"
     slot = site / ".docs-cache/export-stage"
     main([*args, "--full"])
@@ -523,7 +527,12 @@ def test_publication_rotates_verified_staging_only_for_independent_edits(tmp_pat
         assert copied == [public.resolve()]
         assert "Initial entry" in (slot / "docs/one/index.html").read_text()
         second.write_text(second.read_text().replace("Second", "Another"))
-        main([*args, "--incremental"])
+        with patch.object(
+            static_export, "detect_html_features", wraps=static_export.detect_html_features
+        ) as detect:
+            main([*args, "--incremental"])
+            assert detect.call_count == 2
+        assert (public / "docs-vendor/mermaid.min.js").is_file()
         assert copied == [public.resolve()]
         assert "Revised entry" in (public / "docs/one/index.html").read_text()
         assert "Another entry" in (public / "docs/two/index.html").read_text()
@@ -548,6 +557,7 @@ def test_publication_rotates_verified_staging_only_for_independent_edits(tmp_pat
         main([*args, "--incremental"])
         assert not slot.exists()
         assert len(copied) == 4
+        assert "Renamed" in (public / "docs/two/index.html").read_text()
 
 
 def test_failed_recycled_export_leaves_previous_site_intact(tmp_path: Path) -> None:
@@ -594,3 +604,94 @@ def test_failed_recycled_export_leaves_previous_site_intact(tmp_path: Path) -> N
         files.pop(Path("export.manifest.json"))
     assert result.keys() == expected.keys()
     assert not [path for path in result if result[path] != expected[path]]
+
+
+def test_local_edit_reuses_only_the_published_shard(tmp_path: Path) -> None:
+    from collections import Counter
+    from unittest.mock import patch
+
+    from furatena.catalog import loader
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Reuse"])
+    source = site / "content/docs/leaf.md"
+    source.write_text("---\ntitle: Leaf\n---\n\nFirst version.\n")
+    args = ["--app-root", str(site), "build"]
+    main([*args, "--full"])
+    shard = site / "frozen/mounts/docs"
+    graph = shard / "catalog.json"
+    paths = [
+        row["ast_path"] for row in json.loads(graph.read_bytes())["pages"] if row.get("ast_path")
+    ]
+    assert len(paths) > 1
+    source.write_text(source.read_text().replace("First", "Second"))
+    with patch.object(loader, "read_sidecar", wraps=loader.read_sidecar) as read:
+        main([*args, "--incremental"])
+        counts = Counter(call.args[1] for call in read.call_args_list)
+        assert counts == Counter([*paths, next(path for path in paths if "leaf" in path)])
+    assert loader._FROZEN_PAGES.get() is None
+    page = site / "public/docs/leaf/index.html"
+    assert "Second version." in page.read_text()
+
+    load = DocsApp.from_paths
+
+    def swap(*args, **kwargs):
+        # Equal size and mtime are insufficient to identify the generation.
+        stamp = graph.stat()
+        other = graph.with_suffix(".new")
+        other.write_bytes(graph.read_bytes())
+        os.utime(other, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        other.replace(graph)
+        return load(*args, **kwargs)
+
+    source.write_text(source.read_text().replace("Second", "Third"))
+    with (
+        patch.object(DocsApp, "from_paths", side_effect=swap),
+        patch.object(loader, "read_sidecar", wraps=loader.read_sidecar) as read,
+    ):
+        main([*args, "--incremental"])
+        assert Counter(call.args[1] for call in read.call_args_list) == Counter(paths * 2)
+    assert "Third version." in page.read_text()
+    assert loader._FROZEN_PAGES.get() is None
+
+
+def test_local_policy_scan_rejects_inputs_changed_during_export(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    import pytest
+
+    from furatena.catalog import lifecycle, static_export
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Policy"])
+    args = ["--app-root", str(site), "build", "--incremental"]
+    source = site / "content/docs/leaf.md"
+    source.write_text("---\ntitle: Leaf\n---\n\nFirst version.\n")
+    with patch.object(
+        lifecycle, "_collect_lifecycle_records", wraps=lifecycle._collect_lifecycle_records
+    ) as survey:
+        main(args)
+        survey.assert_called_once()
+        survey.reset_mock()
+        main(args)
+        survey.assert_called_once()
+
+    live = site / "public/docs/leaf/index.html"
+    original = live.read_bytes()
+    write = static_export._write_hosting_files
+
+    def change_visibility(*args, **kwargs):
+        write(*args, **kwargs)
+        source.write_text(source.read_text().replace("title:", "draft: true\ntitle:"))
+
+    source.write_text(source.read_text().replace("First", "Second"))
+    with (
+        patch.object(static_export, "_write_hosting_files", change_visibility),
+        pytest.raises(SystemExit),
+    ):
+        main(args)
+    assert live.read_bytes() == original
+    main(args)
+    assert not live.exists()

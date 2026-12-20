@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 from copy import copy
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -255,6 +256,48 @@ def _build_md_backlinks(
     for refs in incoming.values():
         refs.sort(key=lambda ref: ref["title"].lower())
     return incoming
+
+
+@dataclass(slots=True)
+class _FrozenPages:
+    """One local edit, scoped to the caller that freezes and immediately exports it."""
+
+    source: Path | None = None
+    graph: dict[str, Any] | None = None
+    shard: DocCatalog | None = None
+    edited_slug: str | None = None
+    signature: tuple[int, ...] | None = None
+
+    @staticmethod
+    def _signature(graph: Path) -> tuple[int, ...]:
+        # The directory moves atomically from pending to frozen. Only the
+        # same shard file in that directory can consume this handoff.
+        stat = graph.stat()
+        return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+    def clear(self) -> None:
+        self.graph = None
+        self.shard = None
+        self.signature = None
+        self.source = None
+        self.edited_slug = None
+
+    def published(self, path: Path) -> bool:
+        return self.signature is not None and self._signature(path) == self.signature
+
+
+_FROZEN_PAGES: ContextVar[_FrozenPages | None] = ContextVar("frozen_pages", default=None)
+
+
+@contextmanager
+def reuse_frozen_pages() -> Iterator[None]:
+    """Share read-only pages between a local paragraph freeze and its static export."""
+    session = _FrozenPages()
+    with _FROZEN_PAGES.set(session):
+        try:
+            yield
+        finally:
+            session.clear()
 
 
 class DocCatalog:
@@ -1661,7 +1704,14 @@ class DocCatalog:
 
         # Decode bytes once. TextIOWrapper also translates newlines and can
         # allocate multiple full-size Unicode buffers for multilingual graphs.
-        raw = json.loads(graph_path.read_bytes().decode("utf-8"))
+        session = _FROZEN_PAGES.get() if lazy_html and edition is None else None
+        reuse = session if session and session.published(graph_path) else None
+        if reuse and reuse.graph is not None:
+            raw = reuse.graph
+            # Single use. Never expose this snapshot to another preview.
+            reuse.signature = None
+        else:
+            raw = json.loads(graph_path.read_bytes().decode("utf-8"))
         if "page_count" in raw and raw["page_count"] != len(raw.get("pages", [])):
             from furatena.catalog.exceptions import CatalogLoadError
 
@@ -1735,6 +1785,13 @@ class DocCatalog:
                     operation="load_frozen",
                 )
             frozen_pages.add(slug_file)
+            if reuse and reuse.shard is not None and slug != reuse.edited_slug:
+                # These are already sanitized frozen records. Always rehydrate
+                # the edited row from its public projection, never its author metadata.
+                catalog._index_sanitized_node(reuse.shard._nodes_by_slug[slug])
+                if slug in reuse.shard._ast_documents:
+                    catalog._ast_documents[slug] = reuse.shard._ast_documents[slug]
+                continue
             html_rel = f"{slug_file}.html"
             html_path = pages_dir / html_rel
             body_html = ""
@@ -1877,6 +1934,9 @@ class DocCatalog:
             for page in raw.get("pages", [])
             if isinstance(page, dict) and page.get("url")
         }
+        if session and session.source == graph_path:
+            session.graph = raw
+            session.shard = catalog
         return catalog
 
     @classmethod

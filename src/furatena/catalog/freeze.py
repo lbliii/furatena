@@ -60,6 +60,7 @@ from furatena.catalog.freeze_incremental import (
     write_mount_fingerprint,
 )
 from furatena.catalog.identity import scoped_frozen_dir
+from furatena.catalog.loader import _FROZEN_PAGES
 from furatena.catalog.models import DocNode
 from furatena.catalog.operation_lease import (
     OperationLease,
@@ -233,8 +234,14 @@ class _BodyEdit:
         mount = root / "mounts" / self.after.mount
         slug = self.after.slug or "index"
         graph_path = mount / "catalog.json"
-        graph = json.loads(graph_path.read_bytes())
-        previous = next(row for row in graph["pages"] if row["node_id"] == self.after.node_id)
+        session = _FROZEN_PAGES.get()
+        graph = session.graph if session and session.source == graph_path else None
+        if graph is None:
+            graph = json.loads(graph_path.read_bytes())
+        slot = next(
+            i for i, row in enumerate(graph["pages"]) if row["node_id"] == self.after.node_id
+        )
+        previous = graph["pages"][slot]
         self.validation_graph["pages"][0]["backlinks"] = previous["backlinks"]
         old_path = previous.get("ast_path")
         new_path = sidecar_path(slug, self.after.ast_json or "")
@@ -261,6 +268,7 @@ class _BodyEdit:
             .encode()
             + b","
         )
+        graph["pages"][slot] = current
         del graph
         for path in (graph_path, root / "catalog.json"):
             payload = path.read_bytes()
@@ -284,6 +292,8 @@ class _BodyEdit:
             else:
                 raise ExportError("The edited document is absent from the frozen catalog.")
             _write_bulk_json(path, full)
+        if session and session.source == graph_path:
+            session.edited_slug = self.after.slug
 
     def write_projections(self, root: Path, registry: CatalogRegistry, *, base_url: str) -> None:
         from furatena.catalog.chunks import chunk_node
@@ -720,7 +730,9 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
             from furatena.catalog.static_provenance import (
                 _changed_source,
                 _local_snapshot,
+                _receipt_for_tree,
                 _snapshot_identity,
+                _tree,
                 local_catalog_identity,
                 local_catalog_receipt,
             )
@@ -731,10 +743,11 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
             identity = _snapshot_identity(files) if files else None
             if identity and not options.full_rebuild:
                 stored = receipt.read_bytes() if receipt.is_file() else b""
+                frozen_digest = _tree(target) if stored else ""
                 if (
                     stored
                     and (target / "catalog.json").is_file()
-                    and stored == local_catalog_receipt(identity, target).encode()
+                    and stored == _receipt_for_tree(identity, frozen_digest).encode()
                 ):
                     return FreezeCatalogResult(
                         output_dir=target,
@@ -746,7 +759,7 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
                         export_seconds=0.0,
                     )
                 if stored and files:
-                    edit = _changed_source(inventory, files, stored, target)
+                    edit = _changed_source(inventory, files, stored, frozen_digest)
                 # The cache also covers inputs beyond the mount (including
                 # routing and locales) and damage to individual frozen files.
                 options = replace(options, full_rebuild=True)
@@ -774,6 +787,15 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
                 inventory.write_text(compact_json(files), encoding="utf-8")
                 receipt.write_text(digest, encoding="ascii")
                 staged_result = replace(staged_result, local_receipt=digest)
+            session = _FROZEN_PAGES.get()
+            if (
+                session
+                and session.source
+                and staged_result.previous_local_receipt
+                and session.edited_slug is not None
+            ):
+                # Capture after the immutable mount alias has been installed.
+                session.signature = session._signature(session.source)
             transaction.commit()
             return replace(staged_result, output_dir=target / relative_output)
         finally:
@@ -819,6 +841,9 @@ def _freeze_catalog_locked(
     index_start = time.perf_counter()
     from furatena.catalog.runtime import ServeMode
 
+    session = _FROZEN_PAGES.get()
+    if session and edit:
+        session.source = out_dir / "mounts" / docs_config.mounts[0].id / "catalog.json"
     registry = CatalogRegistry(
         docs_config.mounts,
         serve_mode=ServeMode.PREVIEW if edit else ServeMode.AUTHOR,
@@ -840,6 +865,8 @@ def _freeze_catalog_locked(
     if edit:
         change = _prepare_body_edit(registry, out_dir, *edit)
         if change is None:
+            if session:
+                session.clear()
             return _freeze_catalog_locked(options)
     if errors := registry.compact_group_errors():
         from furatena.catalog.exceptions import ContentParseError

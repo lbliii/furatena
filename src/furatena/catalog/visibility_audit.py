@@ -96,10 +96,15 @@ def _candidate_tokens(record: Any) -> list[str]:
 
 def visibility_canaries(catalog: Any) -> tuple[VisibilityCanary, ...]:
     """Derive unique canaries for every source excluded by public policy."""
-    from furatena.catalog.access import is_public_meta
     from furatena.catalog.lifecycle import lifecycle_records
 
     records, _errors = lifecycle_records(catalog)
+    return _source_canaries(catalog, records)
+
+
+def _source_canaries(catalog: Any, records: list[Any]) -> tuple[VisibilityCanary, ...]:
+    from furatena.catalog.access import is_public_meta
+
     # Only the export-authorized projection can establish that another
     # edition of this exact document is public.
     histories: dict[tuple[str, str, str], list[str]] = {}
@@ -121,6 +126,8 @@ def projection_canaries(
     histories: dict[tuple[str, str, str], list[str]],
 ) -> tuple[VisibilityCanary, ...]:
     """Find excluded tokens that do not also appear in the intended audience."""
+    if all((r.mount, r.source_path) in allowed for r in records):
+        return ()
     public_text = "\n".join(
         "\n".join(
             (
@@ -324,6 +331,10 @@ def scan_visibility_leaks(
     """Scan all generated files, including PDF and inventory payloads, for canaries."""
     root = output_dir.resolve()
     normalized_canaries = tuple(canaries)
+    if not normalized_canaries:
+        from furatena.catalog.packaging import _artifact_files
+
+        return VisibilityAuditReport(root, (), sum(1 for _ in _artifact_files(root)), ())
     findings: list[VisibilityLeakFinding] = []
     scanned = 0
     check_routes = any(canary.route_slug for canary in normalized_canaries)
@@ -331,8 +342,6 @@ def scan_visibility_leaks(
         if not path.is_file():
             continue
         scanned += 1
-        if not normalized_canaries:
-            continue
         relative = path.relative_to(root)
         projection = relative.parent == Path("_search") and relative.suffix == ".bin"
         text = _reader_index_text(path) if projection else _artifact_text(path)

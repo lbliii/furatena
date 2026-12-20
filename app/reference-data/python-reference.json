@@ -13429,6 +13429,16 @@
       "source_path": "src/furatena/catalog/loader.py",
       "symbols": [
         {
+          "annotations": {
+            "return": "Iterator[None]"
+          },
+          "description": "Share read-only pages between a local paragraph freeze and its static export.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.loader.reuse_frozen_pages",
+          "signature": "def reuse_frozen_pages() -> Iterator[None]",
+          "url": "/api/furatena/catalog/loader/#furatenacatalogloaderreuse_frozen_pages"
+        },
+        {
           "description": "In-memory documentation graph.",
           "kind": "class",
           "qualified_name": "furatena.catalog.loader.DocCatalog",
