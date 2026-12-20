@@ -586,3 +586,32 @@ def test_legacy_nested_fence_only_allows_verified_page_prefixes(tmp_path, upgrad
             upgrade._compare_download(path, before, changed, version="0.6.11", released=tmp_path)
     with pytest.raises(AssertionError, match="changed downloadable content"):
         upgrade._compare_download(path, before, after, version="0.6.12", released=tmp_path)
+
+
+def test_wiki_example_upgrade_requires_source_and_code_on_both_sides(tmp_path, upgrade):
+    old = tmp_path / "released/output/public"
+    new = tmp_path / "candidate/output/public"
+    source = tmp_path / "released/site/content/doc.md"
+    source.parent.mkdir(parents=True)
+    source.write_text("Use `[[example]]`.")
+    for root, sample in ((old, "[Example](/docs/example/)"), (new, "[[example]]")):
+        (root / "doc").mkdir(parents=True)
+        (root / "doc/index.html").write_text(f"<code>{sample}</code>")
+
+    def check() -> None:
+        upgrade._compare_download(
+            Path("doc/index.md"),
+            "Use `[Example](/docs/example/)`.",
+            "Use `[[example]]`.",
+            version="0.6.11",
+            released=old,
+            candidate=new,
+        )
+
+    check()
+    for artifact in (source, new / "doc/index.html", old / "doc/index.html"):
+        previous = artifact.read_text()
+        artifact.write_text("<p>[[example]]</p>" if artifact != source else "Different example.")
+        with pytest.raises(AssertionError, match="changed downloadable content"):
+            check()
+        artifact.write_text(previous)

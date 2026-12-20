@@ -224,8 +224,55 @@ def _repair_legacy_fence_links(text: str, released: Path) -> str:
     return "".join(lines)
 
 
+def _legacy_wiki_examples(path: Path, text: str, released: Path, candidate: Path) -> str:
+    """Reconstruct 0.6.11 substitutions only for literal code in both exports."""
+    if "[[" not in text:
+        return text
+    page = path.parent if path.name in {"index.txt", "index.md"} else path.with_suffix("")
+    if not page.name:
+        return text
+    # Only the historical reader fixture has an independently pinned source.
+    source = released.parent.parent / "site/content" / page.with_suffix(".md")
+    if not source.is_file() or source.is_symlink():
+        return text
+    authored = source.read_text()
+
+    def examples(root: Path) -> set[str]:
+        html = root / page / "index.html"
+        if not html.is_file():
+            return set()
+        return {
+            unescape(line)
+            for block in re.findall(r"<code(?:\s[^>]*)?>(.*?)</code>", html.read_text(), re.S)
+            for line in block.splitlines()
+        }
+
+    old_code, new_code = examples(released), examples(candidate)
+
+    def historical(match: re.Match[str]) -> str:
+        target, fragment, label = match.groups()
+        slug = target if target.startswith("docs/") else "docs/" + target
+        title = label or target.split("/")[-1].replace("-", " ").title()
+        return f"[{title}](/{slug}/{fragment or ''})"
+
+    result = text
+    for line in new_code:
+        if "[[" not in line or line not in authored or text.count(line) != 1:
+            continue
+        previous = re.sub(r"\[\[([\w/-]+)(#[\w-]+)?(?:\|([^\]\n]+))?\]\]", historical, line)
+        if previous in old_code:
+            result = result.replace(line, previous, 1)
+    return result
+
+
 def _compare_download(
-    path: Path, before: str, after: str, *, version: str, released: Path | None = None
+    path: Path,
+    before: str,
+    after: str,
+    *,
+    version: str,
+    released: Path | None = None,
+    candidate: Path | None = None,
 ) -> None:
     if before == after:
         return
@@ -233,9 +280,11 @@ def _compare_download(
         version == "0.6.11"
         and (path.suffix == ".md" or path.name == "index.txt")
         and released is not None
-        and _repair_legacy_fence_links(before, released) == after
     ):
-        return
+        if candidate is not None:
+            after = _legacy_wiki_examples(path, after, released, candidate)
+        if _repair_legacy_fence_links(before, released) == after:
+            return
     if path.parts[0] == "api":
         before = _released_api(before, version)
         if version in {"0.6.1", "0.6.2"}:
@@ -361,5 +410,7 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
                     moved=_nav_fragment_markup(candidate, after),
                 )
             else:
-                _compare_download(path, before, after, version=version, released=released)
+                _compare_download(
+                    path, before, after, version=version, released=released, candidate=candidate
+                )
     return totals

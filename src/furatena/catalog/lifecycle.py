@@ -10,6 +10,7 @@ from typing import Any
 
 from furatena.catalog.access import PRIVATE_VISIBILITIES, is_public_meta, visibility_state
 from furatena.catalog.content_profiles import ContentProfile, assess
+from furatena.catalog.format_compat import markdown_wikilinks
 from furatena.catalog.models import SourceLifecycleRecord
 from furatena.catalog.sources.parse import parse_source_text
 from furatena.catalog.sources.scanner import file_to_url
@@ -17,7 +18,6 @@ from furatena.catalog.sources.scanner import file_to_url
 _ALLOWED_VISIBILITY = frozenset({"public", "private", "internal", "draft", "unlisted", "archived"})
 _DATE_FIELDS = ("published_at", "updated_at", "expires_at", "archived_at")
 _MD_LINK_RE = re.compile(r"\]\((/[^)#?]+)(?:[#?][^)]*)?\)")
-_WIKILINK_RE = re.compile(r"\[\[(?:([^:\]|]+):)?([^|\]]+)(?:\|[^\]]+)?\]\]")
 _LOG = logging.getLogger(__name__)
 
 
@@ -274,11 +274,11 @@ def check_projection_links(
 
 def _source_links(body: str, slug_to_url: dict[str, str]) -> set[str]:
     links = {_normalize_url(match.group(1)) for match in _MD_LINK_RE.finditer(body)}
-    for match in _WIKILINK_RE.finditer(body):
-        mount = match.group(1)
+    for match in markdown_wikilinks(body):
+        mount = match["mount"]
         if mount:
             continue
-        raw = match.group(2).strip("/")
+        raw = match["target"].strip("/")
         candidates = [raw]
         if not raw.startswith("docs/"):
             candidates.append(f"docs/{raw}")

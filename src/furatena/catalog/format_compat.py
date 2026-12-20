@@ -196,12 +196,14 @@ def lower_myst_fences(source: str) -> str:
     return "".join(parts)
 
 
-def _inline_markup(source: str, start: int, end: int) -> Iterator[re.Match[str]]:
+def _inline_markup(
+    source: str, start: int, end: int, pattern: re.Pattern[str]
+) -> Iterator[re.Match[str]]:
     """Skip escapes and code spans. A run without an equal-width closer stays literal."""
     # Index runs once so unmatched openers never rescan the rest of the paragraph.
     closers: dict[int, list[int]] = {}
     pos = start
-    while match := _MARKUP.search(source, pos, end):
+    while match := pattern.search(source, pos, end):
         pos = match.end()
         if ticks := match["ticks"]:
             if not closers:
@@ -217,6 +219,22 @@ def _inline_markup(source: str, start: int, end: int) -> Iterator[re.Match[str]]
 
 def markdown_markup(source: str) -> Iterator[re.Match[str]]:
     """Yield roles and directive markers in prose, using Patitas for block boundaries."""
+    yield from _prose_matches(source, _MARKUP)
+
+
+_WIKILINK = re.compile(
+    r"\\[\\`\[]|(?P<ticks>`+)"
+    r"|\[\[(?:(?P<mount>[^:?#\]|\r\n]+):)?(?P<target>[^|\]\r\n]+)(?:\|(?P<label>[^\]]+))?\]\]"
+)
+
+
+def markdown_wikilinks(source: str) -> Iterator[re.Match[str]]:
+    """Only prose can create a documentation link, never code examples."""
+    if "[[" in source:
+        yield from _prose_matches(source, _WIKILINK)
+
+
+def _prose_matches(source: str, pattern: re.Pattern[str]) -> Iterator[re.Match[str]]:
     start = 0
     quoted = ""
     quote_line = 0
@@ -237,7 +255,7 @@ def markdown_markup(source: str) -> Iterator[re.Match[str]]:
                 quoted = ""
         if quoted or token.type in _BOUNDARIES:
             if loc.offset > start:
-                yield from _inline_markup(source, start, loc.offset)
+                yield from _inline_markup(source, start, loc.offset, pattern)
             start = loc.end_offset
 
 

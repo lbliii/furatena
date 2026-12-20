@@ -11167,6 +11167,17 @@
         },
         {
           "annotations": {
+            "return": "Iterator[re.Match[str]]",
+            "source": "str"
+          },
+          "description": "Only prose can create a documentation link, never code examples.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.format_compat.markdown_wikilinks",
+          "signature": "def markdown_wikilinks(source: str) -> Iterator[re.Match[str]]",
+          "url": "/api/furatena/catalog/format_compat/#furatenacatalogformat_compatmarkdown_wikilinks"
+        },
+        {
+          "annotations": {
             "return": "Iterator[FormatCompatibilityFinding]",
             "source": "str",
             "source_path": "str"
