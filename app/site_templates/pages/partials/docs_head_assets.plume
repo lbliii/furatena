@@ -2,10 +2,15 @@
 title = "Docs Head Assets"
 
 @data
-
+[canonical_url]
+type = "str?"
+input = true
 
 @layout
 {% block host_head_meta %}{% end %}
+{% if canonical_url | default("") == "https://furatena.dev/" %}
+<meta name="google-site-verification" content="ps-wihXXMbi1z_kn6MYPB2D_JQwvmst-NSLhUwQO6sQ">
+{% end %}
 {% if fura_brand() and not fura_brand().inherit_theme %}
 {% if fura_brand().favicon %}<link rel="icon" href="{{ fura_brand().favicon }}">{% end %}
 {% else %}

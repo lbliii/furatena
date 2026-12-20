@@ -25,13 +25,13 @@
       "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"
     },
     "pounce": {
-      "revision": "167c6d28bed2eb86db47962ae44b2eb642fd5226",
+      "revision": "f14b56fb4be132d0b0056c9025aba218918906e6",
       "version": "0.7.0",
       "lock_sha256": "bf02dc3683dc57930e9e9897e52ec291b7e3c88d16f35a3dd2ded160f7d7e613",
       "wheel_sha256": "2b3d01434d5e336b2321358d01b315e4b11151c11bee4699d188969866cf4a35"
     },
     "rosettes": {
-      "revision": "a2fca68c3eeb2f751a448fa5b4d3ee7a2c77e566",
+      "revision": "6aca01ac6d4c745cc53e8c2f9c38f91a5d31a5af",
       "version": "0.6.11",
       "lock_sha256": "bb5a0aa4bfcfb6581ba7076a7cb7f2a39ad0690b3fe6193019d0060bfd3bf191",
       "wheel_sha256": "845d49d095612856aa4473da4f03e30a28a23eafa12b9bef0205bbf227a84ccc"

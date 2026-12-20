@@ -1,4 +1,4 @@
-# [![Furatena — documentation publishing](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://lbliii.github.io/furatena/)
+# [![Furatena — documentation publishing](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://furatena.dev/)
 
 **Edit a guide once. Publish a website, Markdown for tools and a searchable catalog.**
 
@@ -14,7 +14,7 @@ See it in use on the [Kida](https://lbliii.github.io/kida/),
 design, content and release schedule. They share the same
 [publishing workflow](docs/STACK_PUBLISHING.md).
 
-[Get started](https://lbliii.github.io/furatena/docs/get-started/) · [Deploy to GitHub Pages](content/furatena/docs/get-started/first-github-pages-deploy.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Compatibility](docs/COMPATIBILITY.md)
+[Get started](https://furatena.dev/docs/get-started/) · [Test what agents find](https://furatena.dev/agents/) · [Deploy to GitHub Pages](content/furatena/docs/get-started/first-github-pages-deploy.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## When to choose Furatena
 
