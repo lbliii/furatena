@@ -434,6 +434,31 @@ class TestI18nExportAndOverlayFixes:
         assert "/docs/hello/" in urls
         assert "/es/docs/hello/" in urls
 
+    def test_overlay_uses_one_scan_and_retains_mount_paths(self, tmp_path: Path) -> None:
+        from unittest.mock import patch
+
+        from furatena.catalog.sources import FilesystemScanner
+
+        content = tmp_path / "content"
+        _write_docs_tree(content)
+        index = content / "_locale/es/docs/_index.md"
+        index.write_text("---\ntitle: Documentación\n---\nGuía")
+        config = load_i18n_config({"default_language": "en", "languages": ["en", "es"]})
+        scan = FilesystemScanner.scan
+        with patch.object(FilesystemScanner, "scan", autospec=True, side_effect=scan) as scanner:
+            catalog = DocCatalog(content, i18n_config=config, url_prefix="/manual/")
+        scanner.assert_called_once()
+        page = catalog.get("/es/manual/docs/")
+        assert page is not None and page.slug == "es/docs"
+        assert page.source_path == "_locale/es/docs/_index.md"
+        assert page.lang == "es"
+        assert catalog.get("/es/manual/docs/hello/") is not None
+        index.write_text("---\ntitle: Navegación\n---\nGuía")
+        revised = catalog.with_refreshed_sources({index})
+        assert revised is not None
+        updated = revised.get(page.url)
+        assert updated is not None and updated.title == "Navegación"
+
     def test_bcp47_rtl_subtag_detection(self) -> None:
         config = load_i18n_config(
             {"default_language": "en", "languages": ["en", "fa-ir", "ar-sa"], "strategy": "subdir"}

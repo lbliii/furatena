@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -29,10 +28,6 @@ TAB_SET_CONTRACT = DirectiveContract(
 TAB_ITEM_CONTRACT = DirectiveContract(requires_parent=("tab-set", "tabs"))
 
 _TAB_BOUNDARY = "<!-- fura-tab-item -->"
-_TAB_BOUNDARY_RE = re.compile(
-    rf"{re.escape(_TAB_BOUNDARY)}(.*?){re.escape(_TAB_BOUNDARY)}",
-    re.DOTALL,
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,17 +59,6 @@ def _slug(text: str) -> str:
     return slug or "tab"
 
 
-def _split_tab_contents(rendered_children: str) -> list[str]:
-    """Split rendered tab-item bodies on boundary markers."""
-    if _TAB_BOUNDARY not in rendered_children:
-        return []
-    chunks = rendered_children.split(_TAB_BOUNDARY)
-    contents = [chunks[index].strip() for index in range(1, len(chunks), 2)]
-    if contents:
-        return contents
-    return [part.strip() for part in _TAB_BOUNDARY_RE.findall(rendered_children)]
-
-
 def _tab_items_from_ast(
     node: Directive[Any],
     rendered_children: str,
@@ -85,11 +69,16 @@ def _tab_items_from_ast(
         for child in node.children
         if isinstance(child, Directive) and child.name in {"tab-item", "tab"}
     ]
-    contents = _split_tab_contents(rendered_children)
-    if not child_nodes:
+    chunks = rendered_children.split(_TAB_BOUNDARY)
+    # Only pair direct children. A stray marker or prose between panels
+    # must not shift labels or silently discard the unmatched content.
+    if (
+        not child_nodes
+        or len(chunks) != 2 * len(child_nodes) + 1
+        or any(text.strip() for text in chunks[::2])
+    ):
         return []
-    if len(contents) < len(child_nodes):
-        contents.extend([""] * (len(child_nodes) - len(contents)))
+    contents = [text.strip() for text in chunks[1::2]]
 
     items: list[_TabItemData] = []
     for child, content in zip(child_nodes, contents, strict=True):
@@ -135,8 +124,12 @@ class TabItemHandler:
         )
 
     def render(self, node: Directive[Any], rendered_children: str, sb: StringBuilder) -> None:
+        # A nested tab set consumes its own markers. Any remaining ones
+        # belong to orphan items and cannot delimit panels of the parent.
+        # Drop disabled bodies here so even fallback output excludes them.
         sb.append(_TAB_BOUNDARY)
-        sb.append(rendered_children)
+        if not node.options.disabled:
+            sb.append(rendered_children.replace(_TAB_BOUNDARY, ""))
         sb.append(_TAB_BOUNDARY)
 
 
@@ -169,7 +162,7 @@ class TabSetHandler:
     def render(self, node: Directive[Any], rendered_children: str, sb: StringBuilder) -> None:
         items = _tab_items_from_ast(node, rendered_children)
         if not items:
-            sb.append(rendered_children)
+            sb.append(rendered_children.replace(_TAB_BOUNDARY, ""))
             return
         opts = node.options
         digest = hashlib.sha256(rendered_children.encode()).hexdigest()[:8]

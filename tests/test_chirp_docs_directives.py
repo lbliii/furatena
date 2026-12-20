@@ -86,6 +86,73 @@ class TestDirectiveTranslation:
         )
         assert "chirp-theme-directive-tabs--code" in html
 
+    @pytest.mark.parametrize(
+        ("nested", "label_count", "inner_visible"),
+        [
+            (":::{tab-item} Orphan\nInner example\n:::", 2, True),
+            (":::{tab-item} Orphan\n:disabled: true\n\nInner example\n:::", 2, False),
+            (":::{tabs}\n::::{tab-item} Inner\nInner example\n::::\n:::", 3, True),
+        ],
+    )
+    def test_only_direct_tabs_delimit_panels(
+        self, nested: str, label_count: int, inner_visible: bool
+    ) -> None:
+        from furatena.catalog.render import DocsRenderer
+
+        source = f""":::::{{tabs}}
+::::{{tab-item}} First
+Before nested content
+
+{nested}
+::::
+::::{{tab-item}} Second
+Second example
+::::
+:::::
+"""
+        renderer = DocsRenderer()
+        document, _ = renderer.parse(source)
+        html = str(renderer.render_document(document, source=source))
+        assert html.count("chirp-theme-directive-tabs__label") == label_count
+        assert "fura-tab-item" not in html
+        assert ("Inner example" in html) is inner_visible
+        assert html.count("Second example") == 1
+        assert (
+            html.index("Before nested content")
+            < html.rindex("<strong>Second</strong>")
+            < html.index("Second example")
+        )
+        if inner_visible:
+            assert (
+                html.index("Before nested content")
+                < html.index("Inner example")
+                < html.rindex("<strong>Second</strong>")
+            )
+
+    def test_unmatched_tab_content_stays_readable_without_disclosing_disabled_panels(self) -> None:
+        from furatena.catalog.render import DocsRenderer
+
+        source = """::::{tabs}
+:::{tab-item} First
+:disabled: true
+
+Hidden text
+:::
+
+Unassigned paragraph
+
+:::{tab-item} Second
+Visible example
+:::
+::::
+"""
+        renderer = DocsRenderer()
+        document, _ = renderer.parse(source)
+        html = str(renderer.render_document(document, source=source))
+        assert "Hidden text" not in html
+        assert "fura-tab-item" not in html
+        assert html.index("Unassigned paragraph") < html.index("Visible example")
+
     def test_tab_set_uses_ast_boundaries_with_nested_divs(self) -> None:
         from patitas.nodes import Directive
         from patitas.stringbuilder import StringBuilder

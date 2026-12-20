@@ -112,6 +112,31 @@ class TestMountSourceConfig:
 
 
 class TestFilesystemScanner:
+    def test_parallel_markdown_error_identifies_source(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from furatena.catalog.exceptions import ContentParseError
+        from furatena.catalog.render import DocsRenderer
+
+        (tmp_path / "working.md").write_text("Working article")
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs/invalid.md").write_text("Trigger failure")
+        original = DocsRenderer.render
+
+        def fail_one(renderer, source, *args, **kwargs):
+            if "Trigger failure" in source:
+                raise ValueError("malformed panel")
+            return original(renderer, source, *args, **kwargs)
+
+        monkeypatch.setattr(DocsRenderer, "render", fail_one)
+        with pytest.raises(
+            ContentParseError, match=r"docs/invalid[.]md: malformed panel"
+        ) as failure:
+            DocCatalog(tmp_path, workers=2)
+        assert failure.value.path == "docs/invalid.md"
+        assert failure.value.operation == "render_markdown"
+        assert isinstance(failure.value.__cause__, ValueError)
+
     def test_section_ownership_survives_author_refresh(self, tmp_path: Path) -> None:
         leaf = tmp_path / "setup.md"
         leaf.write_text("---\ntitle: Leaf\n---\nLeaf text")

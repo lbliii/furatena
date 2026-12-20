@@ -11,7 +11,7 @@ from patitas.nodes import Document
 from furatena.catalog.ast_store import document_to_json
 from furatena.catalog.content_ir import content_ir_to_toc
 from furatena.catalog.context import RenderContext
-from furatena.catalog.exceptions import ContentParseError
+from furatena.catalog.exceptions import CatalogError, ContentParseError
 from furatena.catalog.incremental import htmx_swap_hints, invalidation_regions
 from furatena.catalog.models import ContentIR
 from furatena.catalog.render import DocsRenderer
@@ -96,6 +96,18 @@ class PatitasMarkdownAdapter:
                 f"{source.source_path}: {message}. Correct the Markdown and rerun the content check.",
                 path=source.source_path,
                 operation="parse_compact_group",
+            ) from exc
+        except CatalogError:
+            raise
+        except ValueError as exc:
+            # A worker can fail long after discovery. Preserve the offending
+            # relative path when the registry reports the failed mount.
+            raise ContentParseError(
+                f"{source.source_path}: {str(exc).rstrip('.')}. Check the Markdown and rebuild the catalog.",
+                path=source.source_path,
+                slug=source.slug,
+                mount=mount,
+                operation="render_markdown",
             ) from exc
 
         toc = content_ir_to_toc(content_ir) if content_ir else ()

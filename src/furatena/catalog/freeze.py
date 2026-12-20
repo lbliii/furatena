@@ -7,6 +7,7 @@ import os
 import shutil
 import time
 import unicodedata
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -192,6 +193,32 @@ def _record_sidecar_paths(graph: CatalogGraphRecord, out_dir: Path) -> None:
                     native["path"] = compressed
 
 
+def _write_bulk_json(path: Path, payload: Mapping[str, object]) -> None:
+    """Match compact_json without materializing a catalog-sized Unicode string.
+
+    Encode each top-level array one record at a time. A single non-BMP
+    character would otherwise widen the entire graph before UTF-8 encoding.
+    """
+    encoder = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"))
+    with path.open("wb", buffering=256 * 1024) as stream:
+        stream.write(b"{")
+        for index, (key, value) in enumerate(payload.items()):
+            if index:
+                stream.write(b",")
+            stream.write(encoder.encode(key).encode("utf-8"))
+            stream.write(b":")
+            if isinstance(value, (list, tuple)):
+                stream.write(b"[")
+                for offset, item in enumerate(value):
+                    if offset:
+                        stream.write(b",")
+                    stream.write(encoder.encode(item).encode("utf-8"))
+                stream.write(b"]")
+            else:
+                stream.write(encoder.encode(value).encode("utf-8"))
+        stream.write(b"}\n")
+
+
 def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, workers: int) -> int:
     shard = snapshot.shards[mount_id]
     mount_dir = out_dir / "mounts" / mount_id
@@ -258,7 +285,7 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
     prune_stale_files(pages_dir, keep_pages, suffixes=(".html",))
     prune_stale_files(mount_dir / "ast", keep_ast, suffixes=(".json", ".json.gz"))
     _record_sidecar_paths(graph, out_dir)
-    (mount_dir / "catalog.json").write_text(compact_json(graph), encoding="utf-8")
+    _write_bulk_json(mount_dir / "catalog.json", graph)
 
     return len(jobs)
 
@@ -747,11 +774,9 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 path=out_dir / "catalog.json",
                 operation="freeze_catalog",
             )
-        (out_dir / "catalog.json").write_text(compact_json(merged_graph), encoding="utf-8")
-        (out_dir / "search.json").write_text(
-            compact_json(search_json(registry, base_url=base)),
-            encoding="utf-8",
-        )
+        _write_bulk_json(out_dir / "catalog.json", merged_graph)
+        del merged_graph
+        _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
         (out_dir / "tools.json").write_text(
             compact_json(
                 tools_manifest(
@@ -768,10 +793,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             compact_json(api_operations_json(registry, base_url=base)),
             encoding="utf-8",
         )
-        (out_dir / "structure.json").write_text(
-            compact_json(build_structure_index(registry)),
-            encoding="utf-8",
-        )
+        _write_bulk_json(out_dir / "structure.json", build_structure_index(registry))
         (out_dir / "sitemap.xml").write_text(
             sitemap_hub,
             encoding="utf-8",
@@ -841,10 +863,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             ),
             documents=registry.ast_documents(),
         )
-        (out_dir / "semantic.json").write_text(
-            compact_json(semantic.to_json()),
-            encoding="utf-8",
-        )
+        _write_bulk_json(out_dir / "semantic.json", semantic.to_json())
         artifact_paths = [*required_agent_sidecars[:-1], *mount_discovery_paths]
         artifact_paths.extend(version_artifact_paths)
         artifact_paths.extend(
