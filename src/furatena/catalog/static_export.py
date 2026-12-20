@@ -199,7 +199,9 @@ def _file_fingerprint(path: Path) -> str:
         return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str) -> dict[str, str]:
+def _load_manifest_fingerprints(
+    output_dir: Path, site_url: str, base_path: str
+) -> tuple[dict[str, str], str]:
     manifest = read_deployment_manifest(
         output_dir / "export.manifest.json",
         target_hint="static",
@@ -210,7 +212,7 @@ def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str)
         or manifest.extensions.get("site_url") != site_url
         or manifest.extensions.get("base_path") != (base_path or "/")
     ):
-        return {}
+        return {}, ""
     # An unchanged route is insufficient if a cached sidecar has been modified.
     # Older manifests have no file hashes, so regenerate those sidecars once.
     previous = {item.path: item.fingerprint for item in manifest.artifacts}
@@ -229,7 +231,7 @@ def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str)
             ):
                 continue
         reusable[route] = fingerprint
-    return reusable
+    return reusable, str(manifest.fingerprints.get("reader_index") or "")
 
 
 def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
@@ -450,6 +452,33 @@ def _default_content_type(url_path: str) -> str:
 
 
 _READER_SEARCH_INDEX = Path("_search/v1.bin")
+
+
+def _reader_index_fingerprint(hashes: dict[str, str], files: set[Path]) -> str:
+    """Bind the versioned projection to the published, prefixed response and every chunk."""
+    payload = [_READER_SEARCH_INDEX.name, hashes["search.json"]]
+    for path in sorted(files):
+        payload.extend((path.as_posix(), hashes[path.as_posix()]))
+    return hashlib.sha256(json.dumps(payload).encode()).hexdigest()
+
+
+def _reuse_reader_index(output_dir: Path, expected: str) -> set[Path]:
+    # Inspect the staged output, never file names read from an old manifest.
+    directory = output_dir / _READER_SEARCH_INDEX.parent
+    if not expected or directory.is_symlink() or not directory.is_dir():
+        return set()
+    files = {
+        path.relative_to(output_dir)
+        for path in directory.glob("*.bin")
+        if not path.is_symlink() and path.is_file()
+    }
+    if _READER_SEARCH_INDEX not in files:
+        return set()
+    hashes = {
+        path.as_posix(): _file_fingerprint(output_dir / path)
+        for path in files | {Path("search.json")}
+    }
+    return files if _reader_index_fingerprint(hashes, files) == expected else set()
 
 
 def _write_reader_index(output_dir: Path) -> set[Path]:
@@ -1028,10 +1057,10 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         skipped_count = 0
         sidecar_count = 0
         written_paths: set[Path] = set()
-        manifest_fps = (
+        manifest_fps, previous_reader_index = (
             _load_manifest_fingerprints(output_dir, site_url, base_path)
             if options.incremental
-            else {}
+            else ({}, "")
         )
         from furatena.catalog.renderer_fingerprint import (
             read_renderer_fingerprint,
@@ -1342,9 +1371,15 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 written_paths.add(target.relative_to(output_dir))
                 sidecar_count += 1
 
-            reader_files = _write_reader_index(output_dir) if compact_search else set()
-            written_paths.update(reader_files)
-            sidecar_count += len(reader_files)
+            reader_files: set[Path] = set()
+            if compact_search:
+                reader_files = _reuse_reader_index(output_dir, previous_reader_index)
+                if reader_files:
+                    skipped_count += len(reader_files)
+                else:
+                    reader_files = _write_reader_index(output_dir)
+                    sidecar_count += len(reader_files)
+                written_paths.update(reader_files)
             text_jobs: list[tuple[str, Path]] = []
             if options.include_index_txt:
                 for url_path in text_routes:
@@ -1616,9 +1651,13 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
         file_hashes = {
             rel.as_posix(): _file_fingerprint(output_dir / rel)
             for rel in written_paths
-            if rel in asset_paths or rel.suffix in {".json", ".txt", ".xml", ".inv", ".html", ".md"}
+            if rel in asset_paths
+            or rel in reader_files
+            or rel.suffix in {".json", ".txt", ".xml", ".inv", ".html", ".md"}
         }
         fingerprints: dict[str, Any] = {"renderer": renderer_fp, "routes": route_fps}
+        if reader_files:
+            fingerprints["reader_index"] = _reader_index_fingerprint(file_hashes, reader_files)
         if options.expected_build is not None:
             from furatena.catalog.static_provenance import static_build_inputs
 

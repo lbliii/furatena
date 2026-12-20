@@ -243,3 +243,32 @@ def test_first_incremental_build_reuses_fresh_pages_and_repairs_damage(
     assert 0 < edited["page_count"] < first["page_count"]
     assert "Newly published paragraph." in page.read_text()
     assert "Newly published paragraph." in md.read_text()
+
+
+def test_reader_index_reuse_requires_intact_projection_and_source(tmp_path: Path) -> None:
+    from furatena.catalog.static_export import (
+        _file_fingerprint,
+        _reader_index_fingerprint,
+        _reuse_reader_index,
+        _write_reader_index,
+    )
+
+    source = tmp_path / "search.json"
+    original = json.dumps({"entries": [{"title": "One", "url": "/manual/one/"}]})
+    source.write_text(original)
+    files = _write_reader_index(tmp_path)
+    hashes = {p.as_posix(): _file_fingerprint(tmp_path / p) for p in files | {Path("search.json")}}
+    key = _reader_index_fingerprint(hashes, files)
+    assert _reuse_reader_index(tmp_path, "") == set()
+    assert _reuse_reader_index(tmp_path, key) == files
+    source.write_text(original.replace("One", "Two"))
+    assert not _reuse_reader_index(tmp_path, key)
+    source.write_text(original)
+    chunk = tmp_path / next(path for path in files if path.name != "v1.bin")
+    data = chunk.read_bytes()
+    chunk.write_bytes(b"?" + data[1:])
+    assert not _reuse_reader_index(tmp_path, key)
+    chunk.unlink()
+    assert not _reuse_reader_index(tmp_path, key)
+    chunk.write_bytes(data)
+    assert _reuse_reader_index(tmp_path, key) == files
