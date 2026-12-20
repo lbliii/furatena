@@ -314,3 +314,31 @@ def test_conflicting_filenames_preserve_previous_publication(
     retry = run_command(["--app-root", str(root), "build", "--incremental"])
     assert retry is not None and retry.exit_code and expected in retry.summary
     assert [p.read_bytes() for p in files] == before
+
+
+def test_renderer_update_reprojects_frozen_downloads(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import static_export
+
+    root = _starter(tmp_path)
+    args = ("--base-path", "/manual", "--base-url", "https://example.org/manual")
+    public = _export(root, "--full", *args)
+    source = root / "frozen/llms-full.txt"
+    frozen = source.read_bytes()
+    original = (public / "llms-full.txt").read_text()
+
+    # Same source files and origin, but a new Markdown publishing policy.
+    def revised(body: str, base_path: str, *, routes: frozenset[str]) -> str:
+        return prefix_markdown_links(body, base_path, routes=routes) + "\nUpdated rendering.\n"
+
+    with (
+        patch(
+            "furatena.catalog.renderer_fingerprint.read_renderer_fingerprint",
+            return_value="new-renderer",
+        ),
+        patch.object(static_export, "prefix_markdown_links", revised),
+    ):
+        _export(root, "--incremental", "--frozen", str(root / "frozen"), *args)
+    assert source.read_bytes() == frozen
+    assert (public / "llms-full.txt").read_text() == original + "\nUpdated rendering.\n"

@@ -207,18 +207,19 @@ class FilesystemScanner:
         """Resolve markdown wikilinks, including mount-qualified targets."""
         import re
 
-        wikilink_re = re.compile(r"\[\[(?:([^:?#\]|]+):)?([^|\]]+)(?:\|([^\]]+))?\]\]")
+        from furatena.catalog.format_compat import markdown_wikilinks
+
         federated = federated_slug_urls or {}
         public_local = {page.slug for page in pages if is_public_meta(page.meta)}
 
         def replace(body: str, url_map: dict[str, str]) -> str:
             def sub(match: re.Match[str]) -> str:
-                mount = match.group(1)
-                target = match.group(2)
+                mount = match["mount"]
+                target = match["target"]
                 raw_path = re.split(r"[?#]", target, maxsplit=1)[0]
                 suffix = target[len(raw_path) :]
                 raw_path = raw_path.strip("/")
-                label = match.group(3)
+                label = match["label"]
                 if not mount and not raw_path and suffix:
                     return f"[{label or suffix[1:]}]({suffix})"
                 slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
@@ -245,7 +246,15 @@ class FilesystemScanner:
                 text = label or raw_path.rsplit("/", 1)[-1].replace("-", " ").title()
                 return f"[{text}]({href}{suffix})"
 
-            return wikilink_re.sub(sub, body)
+            parts: list[str] = []
+            cursor = 0
+            for match in markdown_wikilinks(body):
+                parts.extend((body[cursor : match.start()], sub(match)))
+                cursor = match.end()
+            if not parts:
+                return body
+            parts.append(body[cursor:])
+            return "".join(parts)
 
         resolved: list[PageSource] = []
         for page in pages:

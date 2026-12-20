@@ -200,6 +200,28 @@ class TestFilesystemScanner:
         assert "[Hidden](/library/releases/hidden/)" not in body
         assert "[Missing](/docs/missing/)" in body
 
+    def test_wikilinks_ignore_literal_code_and_preserve_real_graph_edges(
+        self, tmp_path: Path
+    ) -> None:
+        from furatena.catalog.lifecycle import _source_links
+
+        literal = (
+            "Use `[[demo]]` or ``a ` [[demo]]`` literally.\n\n"
+            "````bash\n[[ -f example ]] && echo ok\n```\n[[:space:]]\n````\n\n"
+            "    [[demo]]\n\n> ~~~\n> [[demo]]\n> ~~~\n\n"
+            "\\[[demo]]\n\n"
+        )
+        real = "[[demo#part|Real\nlink]]"
+        (tmp_path / "demo.md").write_text("# Demo\n\n## Part\n")
+        (tmp_path / "example.md").write_text(literal + real)
+        catalog = DocCatalog(tmp_path, autodoc=False)
+        page = catalog.get_by_slug("example")
+        assert page is not None and page.content_ir is not None
+        assert page.body_md == literal + "[Real\nlink](/demo/#part)"
+        assert [link.href for link in page.content_ir.links] == ["/demo/#part"]
+        assert _source_links(literal, {"demo": "/demo/"}) == set()
+        assert _source_links("[[demo]]", {"demo": "/demo/"}) == {"/demo/"}
+
     def test_release_wikilink_survives_render_and_graph_export(self, tmp_path: Path) -> None:
         releases = tmp_path / "releases"
         releases.mkdir()

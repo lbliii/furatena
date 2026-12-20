@@ -1351,7 +1351,9 @@ async def _export_async(
                 rel = url_path_to_output_file(url_path)
                 fp = None
                 if pointer is None and source is not None and source.is_file():
-                    fp = _file_fingerprint(source)
+                    # The frozen bytes alone do not describe deployed links:
+                    # a new renderer can change scoping without a source edit.
+                    fp = _file_fingerprint(source) + "|" + renderer_fp
                 elif url_path in localized and frozen_dir is not None:
                     # Localized projections use the complete public graph and
                     # their corresponding global sidecar. Never use this shortcut
