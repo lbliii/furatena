@@ -6,6 +6,14 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.8.2] — 2026-12-20
+
+### Fixed
+
+- Command option tables now wrap on narrow screens in ordinary documentation pages as well as API references. ([#898](https://github.com/lbliii/furatena/issues/898))
+- The theme audit opens the mobile reader menu before testing Page formats, links and Agent view. It checks that Escape returns focus to the menu button. ([#899](https://github.com/lbliii/furatena/issues/899))
+
+
 ## [0.8.1] — 2026-12-20
 
 ### Added

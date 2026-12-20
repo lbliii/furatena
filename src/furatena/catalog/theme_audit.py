@@ -156,9 +156,15 @@ def _reader(page: Page) -> None:
     for state in ("true", "false"):
         focus.press("Enter")
         expect(focus).to_have_attribute("aria-pressed", state)
+    toggle = guide.locator("[data-reader-toggle]")
     for name in ("sections", "formats", "links", "agent"):
+        if name == "formats" and toggle.is_visible():
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+            toggle.press("Enter")
+            expect(toggle).to_have_attribute("aria-expanded", "true")
         trigger = guide.locator(f'button[popovertarget="reader-{name}"]:not([popovertargetaction])')
         sheet = guide.locator(f"#reader-{name}")
+        expect(trigger).to_be_visible()
         trigger.press("Enter")
         expect(sheet).to_be_visible()
         if not sheet.evaluate("""el => {
@@ -171,6 +177,10 @@ def _reader(page: Page) -> None:
         page.keyboard.press("Escape")
         expect(sheet).to_be_hidden()
         expect(trigger).to_be_focused()
+    if toggle.is_visible():
+        page.keyboard.press("Escape")
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(toggle).to_be_focused()
 
 
 def _controls(page: Page, theme: str) -> None:
