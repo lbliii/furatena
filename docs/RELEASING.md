@@ -66,16 +66,18 @@ with the tested distribution. A rollout failure does not undo publication.
 Do not publish the same version again to retry a library.
 
 The library and starter jobs install Furatena’s locked runtime before minting
-write tokens. Both run the same configuration migrations as the CLI. If a new
-release raises dependency floors, regenerate each affected publisher lock and
-review the changes before merging the site update.
+write tokens. Both run the same configuration migrations as the CLI.
 
-The workflow uses the [active reader inventory](../scripts/reader_baselines.py).
-It changes only the Furatena requirement in `site/publisher.in` and
-`site/publisher.txt` on a separate branch in each library. It stops for
-review if another dependency changed, the publisher files disagree, the
-target is older or an existing upgrade branch has diverged. Libraries run
-independently. A failure in one leaves the others running.
+For each [active library](../scripts/reader_baselines.py), the workflow updates
+`site/publisher.in` and resolves `site/publisher.txt` using the deployed pins
+as preferences. A higher dependency floor can change additional pins. Review
+these changes before merging. The automatic merge gate accepts only a single
+version replacement in each publisher file.
+
+The resolver accepts plain version pins and uses wheels only. It runs without
+GitHub credentials. The rollout stops for review if the deployed lock has
+drifted, the publisher files disagree, the target is older or an existing
+upgrade branch has diverged. Each library runs independently.
 
 ### Access and approval
 
