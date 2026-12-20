@@ -584,6 +584,7 @@ def test_theme_audit_operates_reader_tools_by_keyboard(page: Page, width: int) -
 
     page.set_viewport_size({"width": width, "height": 865})
     _visit(page, "docs/guides/ink/")
+    expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
     formats = page.get_by_role("button", name="Page formats", exact=True)
     assert formats.is_visible() == (width == 1440)
     _reader(page)
