@@ -225,7 +225,7 @@ def _repair_legacy_fence_links(text: str, released: Path) -> str:
 
 
 def _legacy_wiki_examples(path: Path, text: str, released: Path, candidate: Path) -> str:
-    """Reconstruct 0.6.11 substitutions only for literal code in both exports."""
+    """Reconstruct historical substitutions only for literal code in both exports."""
     if "[[" not in text:
         return text
     page = path.parent if path.name in {"index.txt", "index.md"} else path.with_suffix("")
@@ -277,13 +277,15 @@ def _compare_download(
     if before == after:
         return
     if (
-        version == "0.6.11"
+        version in {"0.6.11", "0.7.0"}
         and (path.suffix == ".md" or path.name == "index.txt")
         and released is not None
     ):
         if candidate is not None:
             after = _legacy_wiki_examples(path, after, released, candidate)
-        if _repair_legacy_fence_links(before, released) == after:
+        if version == "0.6.11":
+            before = _repair_legacy_fence_links(before, released)
+        if before == after:
             return
     if path.parts[0] == "api":
         before = _released_api(before, version)

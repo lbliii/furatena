@@ -103,18 +103,31 @@ def _custom_home(page: Page, name: str, base: str, capture: Path) -> None:
         action = page.locator(".actions a").first
         destination = "docs/get-started/search/"
     else:
-        title = "h1 + h2" if name in ("rosettes", "milo-cli") else "h1"
+        quickstart = name == "rosettes" and page.locator("h1 + p").count() > 0
+        title = "h1 + h2" if name in ("rosettes", "milo-cli") and not quickstart else "h1"
         action = page.locator("h1 ~ div a.cta").first
         destination = "product/components/" if name == "kida" else "docs/get-started/"
+        if quickstart:
+            destination = "docs/get-started/quickstart/"
         for target in (page.locator(title).first, page.locator(title + " + p").first):
             check_in_view(target)
             check_contrast(target)
         check_contrast(action)
     check_in_view(action)
-    expect(action).to_have_attribute("href", f"/{name}/{destination}")
+    # Kida moved the primary example onto the home page. Keep the older
+    # component tutorial contract for deployed archives that still link to it.
+    inline = name == "kida" and action.get_attribute("href") == "#run"
+    if inline:
+        destination = "#run"
+    expect(action).to_have_attribute("href", destination if inline else f"/{name}/{destination}")
     page.screenshot(path=capture)
     click_stable(action)
     expect(page).to_have_url(base + destination)
+    if inline:
+        heading = page.locator("#run h2").first
+        expect(heading).to_have_text("Run it locally")
+        expect(heading).to_be_in_viewport()
+        expect(page.locator("#run pre").first).to_be_visible()
     expect(page.locator("h1:visible").first).to_be_visible()
     page.evaluate("document.fonts.ready")
     check_viewport(page)
