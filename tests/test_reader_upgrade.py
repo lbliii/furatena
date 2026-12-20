@@ -459,7 +459,7 @@ def test_live_verification_requires_both_browsers(upgrade, monkeypatch, tmp_path
     )
     monkeypatch.setattr(reader_live, "sync_playwright", lambda: nullcontext(engines))
     files = {"": "abc", "404.html": "def"}
-    monkeypatch.setattr(reader_live, "expected_files", lambda *_: files)
+    monkeypatch.setattr(reader_live, "expected_files", lambda *_: (files, "docs/"))
     monkeypatch.setattr(reader_live, "wait_for_pages", lambda *_: None)
     monkeypatch.setattr(reader_live, "exercise", lambda *_: None)
     seen = []

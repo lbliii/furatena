@@ -16,7 +16,7 @@ from playwright.sync_api import Browser, expect, sync_playwright
 
 from furatena.catalog.theme_audit import _code_blocks, _reader, _scenes
 from furatena.settings import GitHubActions, Settings
-from scripts.migrated_readers import _measure
+from scripts.migrated_readers import BACKLINK_SLUGS, _backlink_route, _measure
 from scripts.reader_baselines import LIBRARIES, fetch
 from scripts.reader_journey import verify_journey
 from scripts.reader_rollout import summary
@@ -31,7 +31,7 @@ SCENES = {
 }
 
 
-def expected_files(name: str, archive: Path) -> dict[str, str]:
+def expected_files(name: str, archive: Path) -> tuple[dict[str, str], str]:
     """Read only regular files in the deployment. Never extract downstream archives."""
     routes = ["", "docs/", "docs/get-started/"]
     if name != "zoomies":
@@ -46,6 +46,8 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
     if name == "zoomies":
         paths["docs-theme/local/styles.css"] = "docs-theme/local/styles.css"
     manifest = "docs-assets/manifest.json"
+    # The catalog can appear after its pages in the streaming archive.
+    candidates = {slug + "/index.html" for slug in BACKLINK_SLUGS}
     files: dict[str, bytes] = {}
     with (
         zipfile.ZipFile(archive) as outer,
@@ -58,7 +60,8 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
                 paths[key] = key
             if (
                 key not in paths
-                and key != manifest
+                and key not in candidates
+                and key not in {manifest, "catalog.json"}
                 and not re.fullmatch(r"docs-assets/theme\.[a-f0-9]+\.css", key)
             ):
                 continue
@@ -68,6 +71,10 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
             if content is None:
                 raise ValueError(f"{name}: missing {key}")
             files[key] = content.read()
+    backlink_route = _backlink_route(json.loads(files["catalog.json"])["pages"])
+    if backlink_route not in routes:
+        routes.append(backlink_route)
+        paths[backlink_route + "index.html"] = backlink_route
     theme = "docs-assets/" + json.loads(files[manifest])["theme_css"]
     if not re.fullmatch(r"docs-assets/theme\.[a-f0-9]+\.css", theme):
         raise ValueError(f"{name}: invalid theme path")
@@ -78,7 +85,8 @@ def expected_files(name: str, archive: Path) -> dict[str, str]:
     ):
         raise ValueError(f"{name}: unexpected reader stylesheet")
     paths[theme] = theme
-    return {route: hashlib.sha256(files[key]).hexdigest() for key, route in paths.items()}
+    digests = {route: hashlib.sha256(files[key]).hexdigest() for key, route in paths.items()}
+    return digests, backlink_route
 
 
 def wait_for_pages(base: str, expected: dict[str, str]) -> None:
@@ -156,7 +164,7 @@ def exercise(browser: Browser, name: str, base: str, out: Path, report: dict[str
                     _measure(
                         page,
                         width,
-                        require_backlinks=path == "docs/",
+                        require_backlinks=path == report["backlink_route"],
                         python_index=False,
                         baseline=False,
                         view=report["views"].setdefault(f"{path} {width} {mode}", {}),
@@ -180,7 +188,7 @@ def verify(name: str, out: Path) -> None:
     base = f"https://lbliii.github.io/{name}/"
     report.update(passed=False, url=base, views={})
     try:
-        report["files"] = expected_files(name, out / "pages.zip")
+        report["files"], report["backlink_route"] = expected_files(name, out / "pages.zip")
         wait_for_pages(base, report["files"])
         with sync_playwright() as pw:
             for engine in (pw.chromium, pw.webkit):
