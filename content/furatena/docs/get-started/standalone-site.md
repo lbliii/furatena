@@ -10,8 +10,8 @@ category: onboarding
 
 # Standalone site
 
-Use `fura init` when you want Furatena as the docs platform for another project.
-Choose the maintained repository profile that matches the team adopting it:
+The [first guide](/docs/get-started/one-edit/) uses the default `minimal` starter.
+Choose a different starter if you need one of the features below.
 
 | Starter | Audience | First path |
 |---------|----------|------------|
@@ -41,9 +41,8 @@ The scaffold writes:
 | Path | Purpose |
 |------|---------|
 | `docs.yaml` | Site, theme, view, and mount configuration |
-| `docs.yaml (inline mounts)` | Content mount definitions |
 | `content/` | Markdown corpus |
-| `theme/` | Minimal shell, views, search page, and branding |
+| `theme/` | Branding assets for the built-in layout |
 | `pyproject.toml` | Free-threaded Python 3.14 and exact Furatena release dependency |
 | `.python-version` | Pins uv to free-threaded Python 3.14 |
 | `.github/workflows/docs.yml` | Builds every push and deploys the default branch to GitHub Pages |

@@ -14,7 +14,9 @@ cascade:
   type: doc
 ---
 
-Run Furatena locally, build static HTML, publish it, and validate docs in CI.
+For a starter site, run `uv run fura build` in the directory with `docs.yaml`.
+Upload the contents of `public/` to a static host. For GitHub Pages, use the
+[included workflow](/docs/get-started/first-github-pages-deploy/).
 
 ## Guides
 
@@ -36,10 +38,10 @@ Run Furatena locally, build static HTML, publish it, and validate docs in CI.
 
 ```bash
 uv run fura serve              # author mode — live index from source
-uv run fura serve --preview    # serve what fura build wrote — prod-like
-uv run fura build              # deployable static site → app/public/
+uv run fura serve --preview    # read the frozen catalog
+uv run fura build              # write public/ in a starter site
 uv run fura check              # hypermedia + content + theme lint
-fura check --content-only      # skip Chirp app.check — corpus lint only
+uv run fura check --content-only  # check the source only
 ```
 
 Set **`FURA_BASE_URL`** before `fura build` so canonical and Open Graph URLs point at

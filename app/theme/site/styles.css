@@ -80,3 +80,40 @@
     display: none;
   }
 }
+
+@media screen {
+  #page-root .gilded .guide-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  }
+  #page-root .guide-pair > div {
+    min-width: 0;
+    padding: clamp(20px, 3vw, 40px);
+  }
+  #page-root .guide-pair > div:first-child {
+    background: var(--wash);
+  }
+  #page-root .guide-pair pre {
+    margin: 1rem 0 0;
+    font: 0.9rem/1.6 ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #page-root .gilded .guide-pair h2 {
+    margin: 1rem 0 0.6rem;
+    font-size: 1.65rem;
+    letter-spacing: -0.035em;
+  }
+  #page-root .guide-pair pre code {
+    font: inherit;
+  }
+  #page-root .guide-pair p code {
+    display: inline;
+    white-space: nowrap;
+    color: var(--accent);
+  }
+  #page-root .docs-home #report {
+    margin-block: 0 5rem;
+    scroll-margin-top: 5rem;
+  }
+}

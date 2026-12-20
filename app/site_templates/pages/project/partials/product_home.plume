@@ -1,0 +1,78 @@
+@plume 1
+title = "Furatena homepage"
+
+@data
+[home]
+type = "dict[str, any]"
+input = true
+
+[types.Node]
+description = "str?"
+
+[node]
+type = "Node"
+input = true
+
+@layout
+<article class="gilded" aria-label="{{ home.aria_label }}">
+<div class="docs-home">
+  <header class="gilded-hero valley-intro">
+    <div class="art valley" aria-hidden="true"><div class="veil"></div></div>
+    <div class="wrap">
+      <div class="label">{{ gilt_icon("spark") }} Documentation publishing</div>
+      <h1>Publish a guide <br><em>from Markdown.</em></h1>
+      <p class="lead">{{ node.description }}</p>
+      <div class="actions valley-links">
+        <a class="btn" href="{{ home.cta_primary.href }}"{{ route_link_attrs(home.cta_primary.href) | html_attrs }}>{{ home.cta_primary.label }} {{ gilt_icon("arrow") }}</a>
+        <a class="textlink" href="{{ home.cta_secondary.href }}"{{ route_link_attrs(home.cta_secondary.href) | html_attrs }}>{{ home.cta_secondary.label }} {{ gilt_icon("arrow") }}</a>
+      </div>
+    </div>
+  </header>
+  <section class="proof wrap" aria-label="An edit to Write a guide">
+    <div class="frame guide-pair">
+      <div>
+        <div class="label">write-a-guide.md</div>
+        <pre><code>## {{ home.visual.title }}
+
+Show readers how to tell a command worked.
+After `mkdir reports`, ask them to run `ls` and look for `reports`.</code></pre>
+      </div>
+      <div>
+        <div class="label">Published page</div>
+        <h2>{{ home.visual.title }}</h2>
+        <p>Show readers how to tell a command worked. After <code>mkdir reports</code>, ask them to run <code>ls</code> and look for <code>reports</code>.</p>
+      </div>
+    </div>
+    <p class="caption">{{ home.visual.description }} <a href="{{ home.visual.cta_href }}" hx-boost="false">{{ home.visual.cta_label }} →</a></p>
+  </section>
+  <section class="wrap index valley-uses">
+    <h2>{{ home.ideas.title }}</h2>
+    <div class="tiles">
+      {% for feature in home.ideas.features %}
+      <a href="{{ feature.action.href }}"{{ route_link_attrs(feature.action.href) | html_attrs }}>
+        {{ gilt_icon(feature.title | lower if feature.title != "Agent readiness" else "agents") }}
+        <h3>{{ feature.title }} {{ gilt_icon("arrow") }}</h3>
+        <p>{{ feature.body }}</p>
+      </a>
+      {% end %}
+    </div>
+  </section>
+  {% block host_retrieval_example %}{% end %}
+  <section class="band"><div class="wrap usegrid">
+    <h2>How teams use <em>Furatena</em></h2>
+    <div class="list routes">
+      <a href="/use-cases/developer-onboarding/">{{ gilt_icon("onboarding") }}<span>Developer onboarding</span>{{ gilt_icon("arrow") }}</a>
+      <a href="/use-cases/api-changes/">{{ gilt_icon("api") }}<span>API changes</span>{{ gilt_icon("arrow") }}</a>
+      <a href="/use-cases/technical-support/">{{ gilt_icon("support") }}<span>Technical support</span>{{ gilt_icon("arrow") }}</a>
+      <a href="/migration/">{{ gilt_icon("migration") }}<span>Migration</span>{{ gilt_icon("arrow") }}</a>
+    </div>
+  </div></section>
+  <section class="wrap last">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="label">{{ gilt_icon("spark") }} Enterprise</div>
+    <h2>One guide. Two teams.<br><em>Different releases.</em></h2>
+    <p>See how one team can keep an older guide while another upgrades.</p>
+    <a class="btn" href="/enterprise/">Explore the enterprise pilot {{ gilt_icon("arrow") }}</a>
+  </section>
+</div>
+</article>

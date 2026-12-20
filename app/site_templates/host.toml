@@ -120,6 +120,9 @@ api_request = "partials/api_request.html"
 [imports."views/marketing_page"]
 "components/marketing.html" = "marketing_container, marketing_page_hero, marketing_stack"
 
+[imports."project/partials/product_home"]
+"partials/gilded_icons.html" = "gilt_icon"
+
 [imports."project/views/home"]
 "components/marketing.html" = "marketing_container"
 

@@ -9,10 +9,14 @@ tags: [markdown, front-matter, patitas]
 category: authoring
 ---
 
-Furatena corpora are **Patitas markdown** files with YAML front matter. The loader turns
-each file into a catalog node with slug, URL, Content IR, and rendered HTML.
+A guide has two parts. YAML between the first pair of `---` lines sets the title
+and other page details. Write the rest in Markdown. Furatena uses Patitas to
+read headings, links and directives.
 
 ## File layout
+
+In a starter site, `content/docs/guides/write-a-guide.md` becomes
+`/docs/guides/write-a-guide/`. Furatena’s own site uses this directory tree.
 
 ```
 content/furatena/

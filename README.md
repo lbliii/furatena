@@ -1,62 +1,68 @@
 # [![Furatena — documentation publishing](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://furatena.dev/)
 
-**Edit a guide once. Publish a website, Markdown for tools and a searchable catalog.**
+Furatena publishes Markdown guides as a searchable website. Try a small edit
+to the starter guide. Give readers a way to check that a command worked.
 
-Furatena is a Python documentation publisher. Keep writing Markdown in Git.
-One build turns each guide into a page readers can browse, a clean Markdown
-file a tool can read and entries in search and the catalog. Run it live with
-[Chirp](https://github.com/lbliii/chirp) or export static files to a host
-such as GitHub Pages.
+## Quickstart
 
-See it in use on the [Kida](https://lbliii.github.io/kida/),
-[Rosettes](https://lbliii.github.io/rosettes/) and
-[Milo](https://lbliii.github.io/milo-cli/) sites. Each project owns its
-design, content and release schedule. They share the same
-[publishing workflow](docs/STACK_PUBLISHING.md).
+Install [uv](https://docs.astral.sh/uv/). The first command gets free-threaded
+Python 3.14 and Furatena from PyPI.
 
-[Get started](https://furatena.dev/docs/get-started/) · [Test what agents find](https://furatena.dev/agents/) · [Deploy to GitHub Pages](content/furatena/docs/get-started/first-github-pages-deploy.md) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Compatibility](docs/COMPATIBILITY.md)
+<!-- fura:commands install -->
+```sh
+uvx --python 3.14t --from furatena fura init my-docs
+```
+<!-- /fura:commands -->
+
+```sh
+cd my-docs
+```
+
+Append this section to `content/docs/guides/write-a-guide.md`.
+
+```markdown
+## Add a checkpoint
+
+Show readers how to tell a command worked.
+After `mkdir reports`, ask them to run `ls` and look for `reports`.
+```
+
+```sh
+uv run fura serve
+```
+
+Open [Write a guide](http://127.0.0.1:8001/docs/guides/write-a-guide/).
+Look for **Add a checkpoint**. Search for `checkpoint` to find the page
+again. Stop the server with Ctrl+C and build the static site.
+
+```sh
+uv run fura build
+```
+
+The page is in `public/docs/guides/write-a-guide/index.html`. Next to the
+guide directory, `write-a-guide.md` contains the text without the site menus.
+[Follow the edit into the catalog](https://furatena.dev/docs/get-started/one-edit/#find-the-same-edit)
+to get a direct link to the new section.
+
+[Get started](https://furatena.dev/docs/get-started/) · [Test what agents find](https://furatena.dev/agents/) · [Deploy to GitHub Pages](content/furatena/docs/get-started/first-github-pages-deploy.md) · [Documentation](https://furatena.dev/docs/) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Compatibility](docs/COMPATIBILITY.md)
 
 ## When to choose Furatena
 
-If you use MkDocs or Sphinx, look at what happens after the site builds.
-Do you run a separate job to extract Markdown, index it for search or feed
-a support tool? Furatena builds those outputs from the same catalog, so
-you can check them together before publishing.
+If you maintain separate jobs to publish a site, extract Markdown and index
+guides for search, Furatena builds all three together. Host the static files
+or run a live site with [Chirp](https://github.com/lbliii/chirp).
+
+See how [Kida](https://lbliii.github.io/kida/),
+[Rosettes](https://lbliii.github.io/rosettes/) and
+[Milo](https://lbliii.github.io/milo-cli/) use the same
+[publishing workflow](docs/STACK_PUBLISHING.md) with their own designs
+and release schedules.
 
 | You need to | Start with |
 | --- | --- |
 | Give developers a browsable guide and tools a clean copy of each page | [Static publishing](content/furatena/docs/get-started/one-edit.md) |
 | Let a support tool find and retrieve relevant sections | [Catalog retrieval](docs/RETRIEVAL_ARCHITECTURE.md) and [MCP workflows](docs/AGENT_WORKFLOWS.md) |
 | Publish different guides to different teams | [Editions](docs/EDITIONS.md) and [protected snapshots](docs/RBAC.md) |
-
-## Quickstart
-
-Install [uv](https://docs.astral.sh/uv/) if you don't have it. The first command
-downloads free-threaded Python 3.14 and Furatena, so nothing else is needed first.
-
-<!-- fura:commands quickstart -->
-```sh
-uvx --python 3.14t --from furatena fura init my-docs
-cd my-docs
-uv run fura serve
-```
-
-Open the printed URL and edit a page under `content/`.
-
-Build the static site into `public/`:
-
-```sh
-uv run fura build
-```
-<!-- /fura:commands -->
-
-To publish, push the project to GitHub. The included workflow builds every push
-and publishes the default branch to GitHub Pages once **Settings → Pages** uses
-**GitHub Actions** as the source.
-
-One build writes the page readers browse, the Markdown copy a tool can read,
-`search.json` and `catalog.json` from the same guide. Replace the example
-content with your own.
 
 ## Publish private guides
 
@@ -75,7 +81,7 @@ Browsers display WOFF2 fonts with the standard install. If your site uses custom
 WOFF2 files and you want the same typefaces in social preview images or embedded
 in PDFs, install `uv pip install 'furatena[woff2]'` in your publishing environment.
 For a pinned project, keep the version and add the extra, for example
-`furatena[woff2]==0.6.2`. See [Brand Kit](docs/BRAND_AND_STANDARDS.md) for details.
+`furatena[woff2]==0.8.0`. See [Brand Kit](docs/BRAND_AND_STANDARDS.md) for details.
 
 ## Keep an existing site up to date
 
@@ -97,6 +103,8 @@ uv run fura serve
 Use the checkout's lockfile for development. The PyPI release has its own dependency bounds.
 
 ## Commands
+
+These examples run from the Furatena checkout. New sites use `public/` in the project root.
 
 ```bash
 uv run fura init ./docs-site   # scaffold a standalone docs app

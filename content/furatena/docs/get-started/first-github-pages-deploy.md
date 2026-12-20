@@ -10,10 +10,27 @@ category: onboarding
 
 # First GitHub Pages deploy
 
-This tutorial takes a Furatena app in `app/` to a verified GitHub Pages project
-site at `https://OWNER.github.io/REPOSITORY/`. If your app lives at the repository
-root, as in a site made with `fura init`, use `frozen/` and `public/` below and drop
-`--app-root app` from the commands.
+For a site made with `fura init`, the workflow is already in
+`.github/workflows/docs.yml`. Put the contents of `my-docs` at the root
+of your GitHub repository, including `.github/`. Choose **Settings → Pages →
+GitHub Actions** and push to the default branch. When the deploy job finishes,
+open its URL and search for `checkpoint` if you followed the
+[first guide](/docs/get-started/one-edit/).
+
+To check the project URL locally before pushing, run these commands from
+the project root. Replace `OWNER` and `REPOSITORY` with your GitHub names.
+
+```sh
+export FURA_BASE_URL="https://OWNER.github.io/REPOSITORY"
+export FURA_BASE_PATH="/REPOSITORY"
+uv run fura check --content-only --warnings-as-errors
+uv run fura build --full
+uv run python -m furatena.catalog.artifact_audit public \
+  --site-url "$FURA_BASE_URL" --base-path "$FURA_BASE_PATH"
+```
+
+The detailed walkthrough below uses a repository with the site in `app/`.
+For a root project, keep using `public/` and `frozen/` and omit `--app-root app`.
 
 ## 1. Verify the source locally
 

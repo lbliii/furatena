@@ -9,8 +9,13 @@ tags: [catalog, graph, dcp]
 category: concepts
 ---
 
-Every indexed page is a **`DocNode`** in an in-memory graph. Furatena builds this graph at
-serve or freeze time from markdown under `content/`.
+To link to **Add a checkpoint** in [your first guide](/docs/get-started/one-edit/),
+look up the guide’s source path in `catalog.json`. Its `url` gives the page
+address. Its `toc` gives the anchor for each heading.
+
+When you serve or build a site, Furatena reads the files under `content/`.
+Each indexed page becomes a **node** (`DocNode`). Each relationship between
+pages becomes an **edge**. Together they form the catalog graph.
 
 ## Nodes
 

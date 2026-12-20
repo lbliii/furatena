@@ -10,7 +10,23 @@ keywords: [app, content, docs.yaml, docs.yaml (inline mounts)]
 category: onboarding
 ---
 
-A Furatena deployment separates **app config**, **content corpora**, and the **library**.
+In a site created with `fura init`, open the directory that contains `docs.yaml`.
+
+| To change | Edit |
+|---|---|
+| Site name and homepage links | `docs.yaml` under `site:` |
+| Homepage text | `content/_index.md` |
+| The docs overview | `content/docs/_index.md` |
+| The starter guide | `content/docs/guides/write-a-guide.md` |
+| Favicon and web manifest | `theme/assets/branding/` |
+| GitHub Pages deployment | `.github/workflows/docs.yml` |
+
+Run `uv run fura build` here. It creates `public/` for your host and `frozen/`
+for preview. Edit the source files, since the next build replaces generated files.
+
+## Furatena’s own checkout
+
+This site puts configuration in `app/` and keeps its guides in `content/furatena/`.
 
 ```
 app/           Default deployment (docs.yaml, theme, mounts)

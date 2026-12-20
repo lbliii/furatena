@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ import pytest
 
 from furatena.catalog.config import load_docs_config
 from furatena.catalog.registry import CatalogRegistry
+from furatena.cli.main import main
 
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
@@ -68,6 +70,7 @@ def test_adopt_path_reaches_first_edit_and_first_deploy(catalog) -> None:
     adopt = catalog.nav_tree()[0]
     adopt_urls = _urls(list(adopt["children"]))
     assert {
+        "/docs/get-started/one-edit/",
         "/docs/get-started/installation/",
         "/docs/get-started/quickstart/",
         "/docs/get-started/first-github-pages-deploy/",
@@ -87,3 +90,34 @@ def test_platform_and_agent_entry_paths_are_discoverable(catalog) -> None:
         "/docs/concepts/platform-proof/",
         "/docs/reference/integrator-operations/",
     } <= _urls(list(integrate["children"]))
+
+
+def test_first_edit_reaches_the_page_download_search_and_section_link(tmp_path: Path) -> None:
+    start = REPO / "content/furatena/docs/get-started"
+    tutorial = (start / "one-edit.md").read_text()
+    sample = tutorial.split("```markdown\n", 1)[1].split("```", 1)[0]
+    for path in (REPO / "README.md", start / "quickstart.md"):
+        assert sample in path.read_text()
+
+    site = tmp_path / "my-docs"
+    main(["init", str(site)])
+    source = "docs/guides/write-a-guide.md"
+    guide = site / "content" / source
+    guide.write_text(guide.read_text() + "\n" + sample)
+    main(["--app-root", str(site), "build", "--workers", "2"])
+
+    public = site / "public"
+    pages = json.loads((public / "catalog.json").read_text())["pages"]
+    page = next(p for p in pages if p["source_path"] == source)
+    heading = next(h for h in page["toc"] if h["text"] == "Add a checkpoint")
+    assert page["url"] + "#" + heading["anchor"] in tutorial
+    html = (public / page["url"].strip("/") / "index.html").read_text()
+    assert f'id="{heading["anchor"]}"' in html
+    assert "mkdir reports" in html
+    assert sample.strip() in (public / source).read_text()
+
+    entries = json.loads((public / "search.json").read_text())["entries"]
+    entry = next(e for e in entries if e["node_id"] == page["node_id"])
+    section = next(s for s in entry["sections"] if s["anchor"] == heading["anchor"])
+    assert section["heading"] == heading["text"]
+    assert "mkdir reports" in section["body"]

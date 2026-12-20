@@ -11,9 +11,10 @@ tags: [build, static, github-pages]
 category: operations
 ---
 
-`fura build` turns your content into a browsable static site in `app/public/`
-for GitHub Pages, S3, or any static host. It reuses pages that have not changed
-since the last build.
+Run `uv run fura build` in the directory containing `docs.yaml`. In a site
+created with `fura init`, the static files go to `public/` and the frozen catalog
+goes to `frozen/`. In Furatena’s own checkout, both live under `app/`.
+The build reuses unchanged pages.
 
 ```bash
 uv run fura build
@@ -33,9 +34,12 @@ Canonical URLs, Open Graph tags, and sitemap entries use this base.
 
 ## What it writes
 
-`app/public/` holds the site. Along the way the build also writes the catalog
-to `app/frozen/`. You do not edit it, but `fura serve --preview` and hosted
-images read it:
+Upload only the contents of `public/`. For example,
+`docs/guides/write-a-guide/index.html` and `docs/guides/write-a-guide.md`
+are two ways to read the same guide.
+
+The separate `frozen/` directory holds the catalog for `fura serve --preview`
+and hosted images.
 
 | Artifact | Purpose |
 |----------|---------|
@@ -53,7 +57,7 @@ The build validates **`catalog.json`** against the shipped JSON Schema and fails
 Serve the built site the way production does, without re-indexing:
 
 ```bash
-fura serve --preview
+uv run fura serve --preview
 ```
 
 A hosted image that only runs `fura serve --preview` can skip the static HTML
@@ -61,10 +65,11 @@ with `fura build --catalog-only`.
 
 ## GitHub Pages workflow
 
-Furatena is the sole Pages builder. Typical CI:
+New sites include a [Pages workflow](/docs/get-started/first-github-pages-deploy/).
+For this repository, the steps are
 
 1. `uv sync --group dev`
-2. `FURA_BASE_URL=https://<user>.github.io/<repo> fura build`
+2. `FURA_BASE_URL=https://example.github.io/manual uv run fura build`
 3. Upload `app/public/` as the Pages artifact
 
 See `.github/workflows/pages.yml` in the repository.

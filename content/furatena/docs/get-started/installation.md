@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install Furatena and development dependencies
+description: Install Furatena with uv and verify the installation in your project
 draft: false
 weight: 10
 lang: en
@@ -10,8 +10,8 @@ keywords: [install, uv, pip, fura]
 category: onboarding
 ---
 
-For a new site, start with the one-line install. It downloads free-threaded Python
-3.14 itself, so it works even when your system Python is older:
+With [uv](https://docs.astral.sh/uv/) installed, create a site in a new directory.
+This works even if your system Python is older than 3.14.
 
 <!-- fura:commands install -->
 ```sh
@@ -19,34 +19,38 @@ uvx --python 3.14t --from furatena fura init my-docs
 ```
 <!-- /fura:commands -->
 
-Then follow the [quickstart](/docs/get-started/quickstart/) or
-[publish one guide](/docs/get-started/one-edit/). Use the checkout steps below for
-development.
+Run `cd my-docs`. You can now [publish one guide](/docs/get-started/one-edit/#edit-the-markdown)
+or [start live preview](/docs/get-started/quickstart/#start-the-server).
+Keep this project separate from the libraries you document so their dependencies can change independently.
 
 ## Prerequisites
 
-- **[uv](https://docs.astral.sh/uv/)** (it provides free-threaded Python 3.14)
+The starter pins Furatena in `pyproject.toml` and requests free-threaded Python 3.14
+in `.python-version`. Use `uv run` inside the project to pick up both.
 
 ## Clone and sync
+
+Only clone the repository to work on Furatena itself. You’ll need Git and uv.
 
 ```bash
 git clone https://github.com/lbliii/furatena.git
 cd furatena
-uv sync --group dev
+uv sync --locked --group dev
 ```
 
-The CLI is **`fura`** (short for Furatena). `uv sync` installs it into the project
-environment; it does not make bare `fura` globally available. From a checkout, use
-`uv run fura …` as the canonical zero-install form.
+This installs the `fura` command in the checkout’s own environment.
 
 ## Verify the install
+
+Run these commands in your new site or in the development checkout.
 
 ```bash
 uv run fura --help
 uv run fura theme list
 ```
 
-You should see **docs-core** id `furatena` and skin pack `vanilla`.
+The first command lists the available commands. The second shows the
+**docs-core** id `furatena` and skin pack `vanilla`.
 
 ## Optional bare command
 
@@ -65,8 +69,8 @@ the executable directory for manual `PATH` inspection.
 ## Optional: local Chirp co-development
 
 Furatena depends on released **`bengal-chirp`** from PyPI. To develop against a sibling
-Chirp checkout, uncomment `[tool.uv.sources]` in `pyproject.toml`.
+Chirp checkout, uncomment the `bengal-chirp` entry under `[tool.uv.sources]` in `pyproject.toml`.
 
 ## Next
 
-→ [[docs/get-started/quickstart|Quickstart]] — run the default app and open the site.
+[Preview your first edit](/docs/get-started/quickstart/).

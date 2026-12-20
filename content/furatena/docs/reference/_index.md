@@ -14,6 +14,10 @@ cascade:
   type: doc
 ---
 
+For a command, start with the [CLI reference](/docs/reference/cli/).
+For a default value, use the [generated options](/docs/reference/generated-cli-config/).
+For integrations, browse the [HTTP API](https://furatena.dev/http/) or [Python modules](https://furatena.dev/api/).
+
 ## Pages
 
 | Page | Covers |
@@ -29,12 +33,15 @@ cascade:
 
 ## Machine-readable exports
 
+[Follow one heading into the catalog](/docs/get-started/one-edit/#find-the-same-edit)
+or inspect the files this site publishes.
+
 | URL | Description |
 |-----|-------------|
-| [OpenAPI specification](/reference-data/openapi.json) | Inputs and response schemas for the [hosted HTTP API](https://lbliii.github.io/furatena/http/) |
+| [OpenAPI specification](/reference-data/openapi.json) | Inputs and response schemas for the [hosted HTTP API](https://furatena.dev/http/) |
 | [Operation index](/catalog/api-operations.json) | Operation IDs, source information, and page links |
 | [CLI reference](/reference-data/cli-reference.json) | Commands, flags, and defaults from the parser |
-| [Python reference](/reference-data/python-reference.json) | Modules and signatures from the [hosted Python reference](https://lbliii.github.io/furatena/api/) |
+| [Python reference](/reference-data/python-reference.json) | Modules and signatures from the [hosted Python reference](https://furatena.dev/api/) |
 | [`/catalog.json`](/catalog.json) | DCP v3 document graph |
 | [`/search.json`](/search.json) | Keyword search index |
 | [`/tools.json`](/tools.json) | Agent tool manifest |

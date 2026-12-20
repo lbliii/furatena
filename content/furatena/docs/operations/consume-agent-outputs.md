@@ -12,8 +12,9 @@ category: operations
 
 # Consume agent outputs and MCP
 
-Furatena projects one catalog into static files, live HTTP routes, and MCP. Choose
-the smallest surface that answers the consumer's question.
+For a single guide, use its Markdown URL. To link to a specific heading,
+[look it up in the catalog](/docs/get-started/one-edit/#find-the-same-edit).
+For interactive queries, use the Model Context Protocol (MCP) server.
 
 ## 1. Build a stable snapshot
 
@@ -31,6 +32,7 @@ routes while authoring when a consumer needs the newest indexed source.
 |---|---|---|
 | Site-level discovery | `/llms.txt` | Compact titles, descriptions, and page URLs |
 | Offline full-text context | `/llms-full.txt` | Public corpus ingestion without HTML parsing |
+| One guide as Markdown | `/docs/PATH.md` | Read the page without navigation |
 | One page as authored text | `/docs/PATH/index.txt` | Focused retrieval, review, or diffing |
 | Structured pages and graph | `/catalog.json` | Nodes, chunks, links, provenance, ownership, editions |
 | Search records | `/search.json` | Keyword/local search integration |
@@ -42,6 +44,8 @@ All public outputs apply the same visibility/export policy. Draft, private,
 internal, unlisted, and archived source does not become public agent context.
 
 ## 3. Inspect release metadata before ingesting
+
+These examples use the Furatena checkout. In a starter project use `public/` in place of `app/public/`.
 
 ```bash
 jq '.site, .channel, .source_fingerprint, .channels' app/public/channels.json
