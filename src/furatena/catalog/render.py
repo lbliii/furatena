@@ -71,12 +71,33 @@ class DocsRenderer:
         *,
         previous_source: str = "",
     ) -> tuple[Document, ContentIR]:
-        """Reparse the edited page with the catalog's complete Markdown configuration.
+        document = self.parse_edit(source, previous, previous_source=previous_source)
+        return document, extract_content_ir(document)
 
-        The regional parser cannot carry all plugins and role handlers, and a
-        changed delimiter can extend beyond the previous block boundary.
-        """
-        return self.parse(source)
+    def parse_edit(
+        self, source: str, previous: Document | None, *, previous_source: str
+    ) -> Document:
+        """Describe a single replacement in Python character offsets to Patitas."""
+        if (
+            previous is None
+            or not previous_source
+            or previous.location.end_offset != len(previous_source)
+            or (source.startswith("#") and "{#" in source and "\n\n" not in source)
+        ):
+            return self._parse_document(source)
+
+        # Coalesce disjoint changes. Patitas checks boundaries and parser
+        # provenance, including trees restored from a frozen sidecar.
+        limit = min(len(previous_source), len(source))
+        start = 0
+        while start < limit and previous_source[start] == source[start]:
+            start += 1
+        suffix = 0
+        while suffix < limit - start and previous_source[-1 - suffix] == source[-1 - suffix]:
+            suffix += 1
+        return self._md.parse_incremental(
+            source, previous, start, len(previous_source) - suffix, len(source) - start - suffix
+        )
 
     def render_document(self, document: Document, *, source: str = "") -> Markup:
         """Render a parsed Patitas document to HTML."""

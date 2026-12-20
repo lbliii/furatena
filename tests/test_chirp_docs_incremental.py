@@ -202,10 +202,12 @@ def test_refresh_tracks_fence_undo_and_nested_includes(tmp_path: Path) -> None:
     original = "---\ntitle: Target\n---\n# Target\n\n```python\nfirst()\n```\n"
     target.write_text(original)
     catalog = DocCatalog(tmp_path, autodoc=False, autodoc_config=None, auto_reload=True)
+    parent_tree = catalog._ast_documents["parent"]
     for label in ("other", "first", "other"):
         target.write_text(original.replace("first", label))
         assert catalog.refresh_if_stale()
         fresh = DocCatalog(tmp_path, autodoc=False, autodoc_config=None)
+        assert catalog._ast_documents["parent"] is parent_tree
         for slug in ("target", "parent", "outer"):
             updated = catalog.get_by_slug(slug)
             expected = fresh.get_by_slug(slug)
@@ -291,3 +293,77 @@ def test_sidecar_loader_rejects_invalid_and_oversized_data(tmp_path: Path, monke
     with pytest.raises(CatalogLoadError, match="size limit"):
         ast_store.read_sidecar(root, path.name)
     assert ast_store.sidecar_path("large", "x" * 9000) == "large.json"
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+@pytest.mark.parametrize("related", [False, True])
+@pytest.mark.parametrize("word", ["Inner", "After"])
+def test_refresh_reuses_configured_blocks_and_matches_clean_catalog(
+    tmp_path: Path, workers: int, related: bool, word: str
+) -> None:
+    page = tmp_path / "guide.md"
+    original = "# Café\n\n:::{note}\nInner paragraph.\n:::\n\nAfter paragraph.\n\n## Next\n"
+    page.write_text(original)
+    (tmp_path / "other.md").write_text(":::{related}\n:::" if related else "Other.")
+    catalog = DocCatalog(tmp_path, workers=workers, autodoc=False)
+    before = catalog._ast_documents["guide"]
+    page.write_text(original.replace(word, "Other"))
+    updated = catalog.with_refreshed_sources({page})
+    assert updated is not None
+    fresh = DocCatalog(tmp_path, workers=1, autodoc=False)
+    document = updated._ast_documents["guide"]
+    assert document == fresh._ast_documents["guide"]
+    assert document.children[0] is before.children[0]
+    assert document.children[-1] is before.children[-1]
+    assert (
+        document.children[2 if word == "Inner" else 1]
+        is before.children[2 if word == "Inner" else 1]
+    )
+    node = updated.get_by_slug("guide")
+    clean = fresh.get_by_slug("guide")
+    assert node and clean
+    assert node.body_html == clean.body_html
+    assert node.content_ir == clean.content_ir
+    assert node.ast_json == clean.ast_json
+    assert "Other paragraph" in node.body_html
+    assert "Other paragraph" not in catalog.get_by_slug("guide").body_html
+
+
+def test_shadowed_leaf_does_not_force_rescan_for_unrelated_prose(tmp_path: Path) -> None:
+    from furatena.catalog.exceptions import ContentParseError
+
+    content = tmp_path / "content"
+    section = content / "setup" / "_index.md"
+    section.parent.mkdir(parents=True)
+    section.write_text("---\nsection_root: true\n---\nSection.")
+    (content / "setup.md").write_text("Hidden leaf.")
+    other = content / "guide.md"
+    other.write_text("Before.")
+    alias = tmp_path / "alias"
+    alias.symlink_to(content, target_is_directory=True)
+    catalog = DocCatalog(alias, autodoc=False, auto_reload=True)
+    assert not catalog.pending_source_paths()
+    other.write_text("After.")
+    with patch.object(catalog, "_scan_sources", side_effect=AssertionError("full scan")):
+        assert catalog.refresh_if_stale()
+    assert "After." in catalog.get_by_slug("guide").body_html
+    assert not catalog.pending_source_paths()
+    section.write_text("---\nsection_root: false\n---\nUnowned.")
+    with pytest.raises(ContentParseError, match="Conflicting sources"):
+        catalog.with_refreshed_sources({section})
+    section.unlink()
+    assert catalog.refresh_if_stale()
+    assert "Hidden leaf." in catalog.get_by_slug("setup").body_html
+
+
+def test_foreign_previous_tree_reparses_and_invalidates_all_regions() -> None:
+    from furatena.catalog.sources.adapters.markdown import PatitasMarkdownAdapter
+
+    adapter = PatitasMarkdownAdapter()
+    document, ir = adapter.parse_incremental("Changed.", object(), previous_body="Before.")
+    assert (document, ir) == adapter.parse("Changed.")
+    assert adapter.invalidation_regions(object(), document) == adapter.invalidation_regions(
+        document, None
+    )
+    assert "graph" in adapter.invalidation_regions(document, None)
+    assert "page-root" in adapter.invalidation_hints(object(), document)

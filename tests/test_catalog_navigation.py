@@ -204,16 +204,16 @@ def test_snapshot_exporter_uses_the_same_authored_backlinks() -> None:
 def test_related_reuses_markdown_without_stale_backlinks(
     tmp_path: Path, workers: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from furatena.catalog.render import DocsRenderer
+    from patitas import Markdown
 
     calls = []
-    parse = DocsRenderer._parse_document
+    parse = Markdown.parse
 
-    def record(renderer, source):
+    def record(renderer, source, **kwargs):
         calls.append(source)
-        return parse(renderer, source)
+        return parse(renderer, source, **kwargs)
 
-    monkeypatch.setattr(DocsRenderer, "_parse_document", record)
+    monkeypatch.setattr(Markdown, "parse", record)
     linked = "[Install](/guide/install/)"
     related = ":::{related}\n:::"
     _write(tmp_path, "guide/_index.md", linked)

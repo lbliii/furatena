@@ -9,6 +9,7 @@ from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from copy import copy
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from threading import Event, Lock
 from typing import TYPE_CHECKING, Any, cast
@@ -507,9 +508,11 @@ class DocCatalog:
         return tuple(dict.fromkeys(slugs))
 
     def _iter_source_files(self) -> list[Path]:
+        # Scanner keys are absolute, including when the project root is a symlink.
+        root = self.content_root.resolve()
         files: list[Path] = []
         for ext in self.source_config.tracked_extensions():
-            files.extend(self.content_root.rglob(f"*{ext}"))
+            files.extend(root.rglob(f"*{ext}"))
         return sorted(files)
 
     def pending_source_paths(self) -> set[Path]:
@@ -781,15 +784,13 @@ class DocCatalog:
             return None
         if not isinstance(self._source_provider, FilesystemSourceProvider):
             return None
-        if len(self._source_mtimes) > len(self._raw_pages):
-            # A section may have lost precedence or disappeared.
-            return None
+        has_shadowed_sources = len(self._source_mtimes) > len(self._raw_pages)
         if len(changed_paths) > max(1, len(self._raw_pages) // 2):
             return None
 
-        raw_by_path: dict[Path, dict[str, Any]] = {
-            page["path"].resolve(): page for page in self._raw_pages
-        }
+        # FilesystemScanner already canonicalized every page. Resolve only
+        # incoming notifications, never the entire tree for a one-file edit.
+        raw_by_path: dict[Path, dict[str, Any]] = {page["path"]: page for page in self._raw_pages}
         stubs = dict(self._stubs)
         slug_to_url = dict(self._slug_to_url)
         source_mtimes = dict(self._source_mtimes)
@@ -804,6 +805,17 @@ class DocCatalog:
                 slug_to_url.pop(old_slug, None)
 
             scanned = self._scan_single_path(resolved)
+            if has_shadowed_sources and (
+                old_page is None
+                or scanned is None
+                or scanned.slug != old_page["slug"]
+                or scanned.url != old_page["url"]
+                or (scanned.meta.get("section_root") is True)
+                != (old_page["meta"].get("section_root") is True)
+            ):
+                # Only a change in route ownership can expose a hidden leaf.
+                # Unrelated edits keep the other sources and their mtimes.
+                return None
             if scanned is None:
                 continue
             if scanned.slug in slug_to_url:
@@ -863,7 +875,12 @@ class DocCatalog:
             ):
                 documents[slug] = previous
                 return node.content_ir
-            document, ir = self._renderer.parse(body)
+            if previous is not None and node is not None and node.content_format == formats[slug]:
+                document, ir = self._renderer.parse_incremental(
+                    body, previous, previous_source=self._body_by_slug.get(slug, "")
+                )
+            else:
+                document, ir = self._renderer.parse(body)
             documents[slug] = document
             return ir
 
@@ -879,15 +896,13 @@ class DocCatalog:
         self,
         page: dict[str, Any],
         *,
-        renderer: DocsRenderer | None = None,
         batch: _RenderBatch,
     ) -> DocNode:
         meta = dict(page["meta"])
         slug = page["slug"]
         body = page["body"]
         content_format = str(page.get("content_format") or "patitas-markdown")
-        active_renderer = renderer or self._renderer
-        adapter = get_content_adapter(content_format, renderer=active_renderer)
+        adapter = get_content_adapter(content_format, renderer=self._renderer)
         page_source = PageSource(
             path=page["path"],
             content_format=content_format,
@@ -930,18 +945,29 @@ class DocCatalog:
             )
             return adapted.body_html
 
-        adapted = adapter.adapt(
+        document = batch.documents.get(slug)
+        adapt = adapter.adapt
+        if type(adapter) is PatitasMarkdownAdapter and document is None:
+            old_node = self._nodes_by_slug.get(slug)
+            previous = self._ast_documents.get(slug)
+            if previous is not None and old_node and old_node.content_format == content_format:
+                previous_body = self._body_by_slug.get(slug)
+                if previous_body == body:
+                    # Includes and metadata can change without a syntax edit.
+                    document = previous
+                elif previous_body is not None:
+                    adapt = partial(adapter.adapt, previous=previous, previous_body=previous_body)
+        adapted = adapt(
             page_source,
             stubs=self._stubs,
             render_markdown=render_markdown,
             get_backlinks=lambda url: md_backlinks.get(_normalize_url(url), []),
             content_root=self.content_root,
             mount=self.mount,
-            document=batch.documents.get(slug),
+            document=document,
         )
-        document = adapted.native_document
-        if document is not None:
-            self._ast_documents[slug] = cast("Document", document)
+        if adapted.native_document is not None:
+            self._ast_documents[slug] = cast("Document", adapted.native_document)
         self._body_by_slug[slug] = body
         doc_version = meta.get("doc_version") or meta.get("version")
         if doc_version is not None:
@@ -1162,11 +1188,11 @@ class DocCatalog:
 
         def adapt_page(page: dict[str, Any]) -> DocNode:
             with inert_code_blocks.set(inert):
-                renderer = DocsRenderer(self.rewrite_table)
-                node = self._page_to_node(page, renderer=renderer, batch=batch)
+                node = self._page_to_node(page, batch=batch)
                 return self._sanitize_node(node)
 
-        # Each parser owns its own state. Register strictly in source order.
+        # Patitas keeps parse state per call. Share its immutable configuration
+        # so edits retain registry provenance, and register in source order.
         with ThreadPoolExecutor(max_workers=self._workers) as pool:
             for node in pool.map(adapt_page, raw_pages, buffersize=self._workers * 4):
                 self._index_sanitized_node(node)
