@@ -34,6 +34,8 @@ overrides:
   proof: views/marketing_page.html
   product: views/marketing_page.html
   use-cases: views/marketing_page.html
+  product/testing: views/marketing_page.html
+  use-cases/release-checks: views/marketing_page.html
   product/editions: views/marketing_page.html
   product/studio: views/marketing_page.html
   use-cases/developer-onboarding: views/marketing_page.html
@@ -106,6 +108,14 @@ site:
         title: Publishing
         blurb: Follow one edit into the reader, Markdown and catalog.
       links:
+        - href: /product/testing/
+          label: Test your docs
+          blurb: Check where a reader’s question leads.
+          icon: search
+        - href: /proof/
+          label: Search results
+          blurb: Compare eight library searches.
+          icon: search
         - href: /agents/
           label: Agent readiness
           blurb: Check which sources an agent finds.

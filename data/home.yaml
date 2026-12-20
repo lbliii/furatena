@@ -20,6 +20,12 @@ ideas:
   eyebrow: Publishing
   title: What happens after you save?
   features:
+    - eyebrow: Site search
+      title: Test your docs
+      body: Choose a question and check that the first result takes readers to the right passage.
+      action:
+        label: Test your docs
+        href: /product/testing/
     - eyebrow: One source, many formats
       title: Publishing
       body: Compare a page on this site with its Markdown copy and catalog entry.
@@ -45,6 +51,13 @@ ideas:
         label: Review a change
         href: /product/studio/
 
+    - eyebrow: Published evidence
+      title: Eight real searches
+      body: See which guides readers found first before and after we updated search across eight libraries.
+      action:
+        label: Compare searches
+        href: /proof/
+
 quick_start:
   eyebrow: First guide
   title: Preview a guide
@@ -62,6 +75,8 @@ explore:
       href: /product/
     - label: Theme showcase
       href: /themes/
+    - label: Test your docs
+      href: /product/testing/
     - label: Publishing
       href: /platform/
     - label: Agent readiness
@@ -72,6 +87,8 @@ explore:
       href: /product/studio/
     - label: Use cases
       href: /use-cases/
+    - label: Release checks
+      href: /use-cases/release-checks/
     - label: Developer onboarding
       href: /use-cases/developer-onboarding/
     - label: API changes
@@ -88,5 +105,5 @@ explore:
       href: /start/
     - label: Published outputs
       href: /develop/
-    - label: Inspect the evidence
+    - label: Eight real searches
       href: /proof/
