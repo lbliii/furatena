@@ -196,6 +196,53 @@ class _RemotePresentationCache:
             }
 
 
+_GRAPH_BATCH_BYTES = 1024 * 1024
+
+
+def _decode_frozen_graph(data: bytes) -> dict[str, Any]:
+    """Avoid widening a whole multilingual graph to four bytes per character."""
+    import json
+
+    if len(data) > 4 * _GRAPH_BATCH_BYTES:
+        graph = _compact_graph(data)
+        if graph is not None:
+            return graph
+    return json.loads(data.decode("utf-8"))
+
+
+def _compact_graph(data: bytes) -> dict[str, Any] | None:
+    """Decode the layout emitted by _write_bulk_json in complete JSON batches."""
+    import json
+
+    marker = b',"pages":['
+    boundary = data.find(marker, 0, 4096)
+    if boundary < 1:
+        return None
+    start = boundary + len(marker)
+    end = data.find(b'],"edges":', start)
+    if end <= start:
+        return None
+    try:
+        # The two commas bounding the pages field must separate complete
+        # top-level members. Validate both halves with the standard decoder.
+        head = json.loads((data[:boundary] + b"}").decode("utf-8"))
+        tail = json.loads((b"{" + data[end + 2 :]).decode("utf-8"))
+        if not isinstance(head, dict) or not isinstance(tail, dict) or "pages" in tail:
+            return None
+        pages = []
+        while start < end:
+            split = data.find(b'},{"node_id":', start + _GRAPH_BATCH_BYTES, end)
+            stop = end if split < 0 else split + 1
+            batch = b"[" + data[start:stop] + b"]"
+            pages.extend(json.loads(batch.decode("utf-8")))
+            start = stop + 1
+        return {**head, "pages": pages, **tail}
+    except ValueError, RecursionError:
+        # A nested field can resemble a boundary. Fall back to the original
+        # bytes for other layouts and authoritative syntax diagnostics.
+        return None
+
+
 def _catalog_page_slug(slug_prefix: str, page_slug: str) -> str:
     """Resolve a configured journey page to its catalog slug."""
     slug = page_slug.strip("/")
@@ -1774,10 +1821,6 @@ class DocCatalog:
                 operation="load_frozen",
             )
 
-        import json
-
-        # Decode bytes once. TextIOWrapper also translates newlines and can
-        # allocate multiple full-size Unicode buffers for multilingual graphs.
         session = _FROZEN_PAGES.get() if lazy_html and edition is None else None
         reuse = session if session and session.published(graph_path) else None
         if reuse and reuse.graph is not None:
@@ -1785,7 +1828,7 @@ class DocCatalog:
             # Single use. Never expose this snapshot to another preview.
             reuse.signature = None
         else:
-            raw = json.loads(graph_path.read_bytes().decode("utf-8"))
+            raw = _decode_frozen_graph(graph_path.read_bytes())
         if "page_count" in raw and raw["page_count"] != len(raw.get("pages", [])):
             from furatena.catalog.exceptions import CatalogLoadError
 

@@ -398,3 +398,27 @@ def test_incremental_validation_does_not_reserialize_unchanged_trees(tmp_path: P
     first = _node_fingerprint(node)
     with patch.object(ast_store, "document_to_json", side_effect=AssertionError):
         assert _node_fingerprint(node) == first
+
+
+def test_large_graph_decodes_complete_batches_and_checks_syntax(monkeypatch) -> None:
+    from furatena.catalog import loader
+
+    monkeypatch.setattr(loader, "_GRAPH_BATCH_BYTES", 32)
+    pages = [{"node_id": str(i), "body": '👀 },{"node_id":' * 10} for i in range(10)]
+    graph = {"page_count": len(pages), "pages": pages, "edges": [{"label": "café"}]}
+
+    def compact() -> bytes:
+        return json.dumps(graph, ensure_ascii=False, separators=(",", ":")).encode()
+
+    data = compact()
+    assert loader._compact_graph(data) == graph
+    assert loader._decode_frozen_graph(data) == graph
+    assert loader._decode_frozen_graph(json.dumps(graph, indent=2).encode()) == graph
+    for malformed in (data[:-1], data.replace(b'},{"node_id"', b'},,{"node_id"', 1)):
+        with pytest.raises(json.JSONDecodeError):
+            loader._decode_frozen_graph(malformed)
+
+    # The same-looking comma within a nested array is never a page boundary.
+    pages[0]["children"] = [{"node_id": "a"}, {"node_id": "b"}]
+    assert loader._compact_graph(compact()) is None
+    assert loader._decode_frozen_graph(compact()) == graph
