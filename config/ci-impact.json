@@ -818,6 +818,8 @@
         "src/furatena/catalog/deployment_*.py",
         "src/furatena/catalog/develop_*.py",
         "src/furatena/catalog/docs_inventory.py",
+        "src/furatena/catalog/docs_contracts.py",
+        "src/furatena/catalog/example_runner.py",
         "src/furatena/catalog/docs_quality.py",
         "src/furatena/catalog/docs_reference.py",
         "src/furatena/catalog/embed*.py",

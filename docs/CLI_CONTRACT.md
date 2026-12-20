@@ -192,6 +192,7 @@ exit codes in both terminal and JSON modes.
 - `fura stop --json`
 - `fura check --json`
 - `fura check --agent --json`
+- `fura contracts PATH... [--probe PACKAGE] [--run] [--python PATH] [--timeout SECONDS] [--strict] --json`
 - `fura docs-inventory --json`
 - `fura docs-reference --output PATH --json [--check]`
 - `fura api-diff OLD.yaml NEW.yaml --json`
@@ -255,6 +256,22 @@ mismatched runners are successful no-ops. Project and upgrade failures
 return a configuration diagnostic. No command changes remote repository
 settings. See [site updates](../content/furatena/docs/get-started/upgrades.md)
 for the provider contract and rollback.
+
+### Executable documentation contracts
+
+[`fura contracts`](../content/furatena/docs/operations/documentation-contracts.md)
+reads local Markdown. This is an author command. Reports can name private paths and
+symbols. Keep them with the source. No build, preview or public endpoint executes
+a fence. Import probes and execution are separate opt-ins for trusted inputs.
+
+The version 1 report in `data` provides a summary and ordered `contracts`.
+Each check includes `path`, one-based `line`, `kind`, `subject`, `status`,
+`reason`, `inferred` and optional `example_line`. Selection errors apply to the
+command as a whole. Status is `passed`, `failed`, `blocked` or `pending`.
+Exit 2 means validation failed. Exit 3 means an invalid input or runner configuration.
+Use `--strict` to require all discovered checks. The default timeout is ten seconds
+per import batch or example. Isolated Python workers inherit no publishing credentials
+from the parent environment. They are not a sandbox.
 
 ### Documentation inventory
 

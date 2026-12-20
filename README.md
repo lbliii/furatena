@@ -118,6 +118,7 @@ uv run fura serve              # live site from source; edits reload in place
 uv run fura build              # deployable site → app/public/
 uv run fura serve --preview    # serve what fura build wrote, prod-like
 uv run fura pmd ./guide-pmd --page /docs/get-started/  # experimental
+uv run fura contracts content  # inspect examples without running them
 uv run fura check              # Chirp contracts + corpus lint
 uv run fura query --directive tabs
 uv run fura migrate --dry-run  # preview MDX → Patitas markdown lowering
