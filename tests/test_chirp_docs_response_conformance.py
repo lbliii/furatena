@@ -477,7 +477,7 @@ def test_home_markdown_carries_the_rendered_guide_and_search_examples(
     # Compare the actual cards and recorded answers, including the inactive tabs.
     text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", markdown).replace("`", "")
     text = " ".join(text.split())
-    for tag in ("h2", "h3", "p", "code"):
+    for tag in ("h2", "h3", "p", "code", "summary"):
         blocks = re.findall(rf"<{tag}\b[^>]*>(.*?)</{tag}>", article, re.S)
         assert blocks, tag
         for block in blocks:
@@ -485,6 +485,18 @@ def test_home_markdown_carries_the_rendered_guide_and_search_examples(
                 "`", ""
             )
             assert " ".join(value.split()) in text
+    cases = re.findall(r'<section id="answer-[^"]+".*?</section>', article, re.S)
+    assert cases
+    for case in cases:
+        question = html.unescape(case.split("<h3 ", 1)[1].split(">", 1)[1].split("</h3>", 1)[0])
+        heading = f"### {question}\n"
+        assert heading in markdown
+        answer = markdown.split(heading, 1)[1].split("\n#", 1)[0].replace("**", "")
+        ranks = re.findall(r'<div class="micro">(.*?)</div>', case, re.S)
+        assert len(ranks) == 2, question
+        for rank in ranks:
+            label = " ".join(re.sub(r"<[^>]+>", "", rank).split())
+            assert label in answer, (question, label)
     for href in re.findall(r'<a [^>]*href="(/[^"]*)"', article):
         assert f"]({href})" in markdown
 
