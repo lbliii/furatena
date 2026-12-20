@@ -1074,6 +1074,42 @@
       "symbols": [
         {
           "annotations": {
+            "raw": "str",
+            "return": "str",
+            "slug_path": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.ast_store.sidecar_path",
+          "signature": "def sidecar_path(slug_path: str, raw: str) -> str",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storesidecar_path"
+        },
+        {
+          "annotations": {
+            "path": "Path",
+            "raw": "str",
+            "return": "None"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.ast_store.write_sidecar",
+          "signature": "def write_sidecar(path: Path, raw: str) -> None",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storewrite_sidecar"
+        },
+        {
+          "annotations": {
+            "relative": "str",
+            "return": "str | None",
+            "root": "Path"
+          },
+          "description": "Resolve only local sidecars, bounding inflation even for malformed shards.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.ast_store.read_sidecar",
+          "signature": "def read_sidecar(root: Path, relative: str) -> str | None",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storeread_sidecar"
+        },
+        {
+          "annotations": {
             "document": "Document",
             "return": "str"
           },
@@ -13628,11 +13664,21 @@
           "annotations": {
             "return": "dict[str, Document]"
           },
-          "description": "Live Patitas AST documents keyed by catalog ``node_id``.",
+          "description": "Return the complete document collection on explicit request.",
           "kind": "method",
           "qualified_name": "furatena.catalog.loader.DocCatalog.ast_documents",
           "signature": "def ast_documents(self) -> dict[str, Document]",
           "url": "/api/furatena/catalog/loader/#furatenacatalogloaderdoccatalogast_documents"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Document]"
+          },
+          "description": "Return resident documents without expanding immutable sidecars.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.loader.DocCatalog.cached_ast_documents",
+          "signature": "def cached_ast_documents(self) -> dict[str, Document]",
+          "url": "/api/furatena/catalog/loader/#furatenacatalogloaderdoccatalogcached_ast_documents"
         },
         {
           "annotations": {

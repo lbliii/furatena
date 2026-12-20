@@ -91,7 +91,7 @@ Wave 10 introduced the structural index. Later waves added AST persistence and i
 
 **Goal:** O(change) re-index on author edits.
 
-- AST JSON on `DocNode.ast_json` + freeze sidecars at `frozen/mounts/*/ast/*.json`
+- AST JSON on `DocNode.ast_json` + freeze sidecars at `frozen/mounts/*/ast/` (plain JSON or gzip per the recorded path)
 - `diff_documents()` + `context_paths_for()` → invalidation regions (`catalog/incremental.py`)
 - Selective graph rebuild — body-only edits skip backlink recompute in author mode
 - `DocCatalog.invalidation_hints(slug)` → htmx swap targets (`page-root`, `toc-panel`, `head-meta`)

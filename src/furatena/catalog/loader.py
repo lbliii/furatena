@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from patitas.nodes import Document
 
 from furatena.catalog.access import is_public_meta
-from furatena.catalog.ast_store import document_from_json
+from furatena.catalog.ast_store import document_from_json, read_sidecar
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.catalog_nav import CatalogNavConfig, resolve_doc_sections, section_index_slug
 from furatena.catalog.code_blocks import inert_code_blocks
@@ -1550,7 +1550,17 @@ class DocCatalog:
         return items
 
     def ast_documents(self) -> dict[str, Document]:
-        """Live Patitas AST documents keyed by catalog ``node_id``."""
+        """Return the complete document collection on explicit request."""
+        documents = self.cached_ast_documents()
+        if not self.auto_reload:
+            for node in self._nodes_by_slug.values():
+                if node.ast_json and node.node_id not in documents:
+                    with suppress(KeyError, TypeError, ValueError):
+                        documents[node.node_id] = document_from_json(node.ast_json)
+        return documents
+
+    def cached_ast_documents(self) -> dict[str, Document]:
+        """Return resident documents without expanding immutable sidecars."""
         documents: dict[str, Document] = {}
         for slug, document in self._ast_documents.items():
             node = self._nodes_by_slug.get(slug)
@@ -1562,7 +1572,9 @@ class DocCatalog:
         return [hit.node for hit in self.search_hits(query, limit=limit)]
 
     def search_hits(self, query: str, *, limit: int = 12) -> list[SearchHit]:
-        return search_nodes(self.doc_nodes(), query, limit=limit, documents=self.ast_documents())
+        return search_nodes(
+            self.doc_nodes(), query, limit=limit, documents=self.cached_ast_documents()
+        )
 
     def graph_edges(self) -> list[EdgeRecord]:
         if not self.auto_reload and self._frozen_edges is not None:
@@ -1698,9 +1710,7 @@ class DocCatalog:
             if not ast_rel and isinstance(page.get("native_ast"), dict):
                 ast_rel = page["native_ast"].get("path")
             if ast_rel and ast_dir.is_dir():
-                ast_file = ast_dir / str(ast_rel)
-                if ast_file.is_file():
-                    ast_json = ast_file.read_text(encoding="utf-8")
+                ast_json = read_sidecar(ast_dir, str(ast_rel))
             meta = {
                 "source": page.get("source") or "markdown",
                 "doc_version": page.get("doc_version"),
@@ -1799,8 +1809,10 @@ class DocCatalog:
                 body_text=str(page.get("body_text") or ""),
                 sections=sections,
             )
-            if ast_json:
-                with suppress(Exception):
+            # Large immutable pages carry searchable text. Keep their serialized
+            # AST available to individual consumers without building a second tree.
+            if ast_json and not (lazy_html and str(ast_rel).endswith(".gz")):
+                with suppress(KeyError, TypeError, ValueError):
                     catalog._ast_documents[slug] = document_from_json(ast_json)
             catalog._register_node(node)
 

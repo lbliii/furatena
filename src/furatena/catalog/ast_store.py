@@ -2,10 +2,60 @@
 
 from __future__ import annotations
 
+import gzip
+import zlib
+from pathlib import Path
+
 from patitas.nodes import Document
 from patitas.serialization import from_json, to_json
 
 from furatena.catalog.directives.registry import create_directive_registry
+
+# Maximum decoded bytes per compressed sidecar. Larger documents use plain
+# JSON so the writer cannot create a shard that the reader refuses to load.
+_MAX_AST_BYTES = 32 * 1024 * 1024
+_COMPRESS_AT = 8192
+
+
+def sidecar_path(slug_path: str, raw: str) -> str:
+    if len(raw) >= _COMPRESS_AT and len(raw.encode("utf-8")) < _MAX_AST_BYTES:
+        return f"{slug_path}.json.gz"
+    return f"{slug_path}.json"
+
+
+def write_sidecar(path: Path, raw: str) -> None:
+    payload = (raw.rstrip() + "\n").encode("utf-8")
+    if path.suffix == ".gz":
+        payload = gzip.compress(payload, compresslevel=3, mtime=0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+
+
+def read_sidecar(root: Path, relative: str) -> str | None:
+    """Resolve only local sidecars, bounding inflation even for malformed shards."""
+    from furatena.catalog.exceptions import CatalogLoadError
+
+    path = root / relative
+    try:
+        if Path(relative).is_absolute() or not path.resolve().is_relative_to(root.resolve()):
+            msg = "sidecar path escapes the AST directory"
+            raise ValueError(msg)
+        if not path.is_file():
+            return None
+        if path.suffix != ".gz":
+            return path.read_text(encoding="utf-8")
+        with gzip.open(path, "rb") as stream:
+            data = stream.read(_MAX_AST_BYTES + 1)
+        if len(data) > _MAX_AST_BYTES:
+            msg = "decoded AST exceeds the sidecar size limit"
+            raise ValueError(msg)
+        return data.decode("utf-8")
+    except (OSError, EOFError, ValueError, zlib.error) as exc:
+        raise CatalogLoadError(
+            f"Invalid frozen AST sidecar {relative}. Check the path and JSON encoding. Details: {exc}.",
+            path=path,
+            operation="load_frozen",
+        ) from exc
 
 
 def document_to_json(document: Document) -> str:
