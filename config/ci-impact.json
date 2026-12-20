@@ -191,7 +191,8 @@
     {
       "paths": [
         "config/afdocs-baseline.json",
-        "scripts/check_afdocs_scores.py"
+        "scripts/check_afdocs_scores.py",
+        "scripts/check_stack_scores.py"
       ],
       "lanes": [
         "fast",
