@@ -84,7 +84,7 @@ semantic changes and regenerate line-number-derived references before review.
 
 ## Search metadata in the Pages artifact
 
-After the export checks, the Pages workflow fetches the public Furatena and shared sitemaps from furatena.dev. For paths present in both exports, `scripts/pages_canonical.py` points the canonical and Open Graph URLs to the live host and omits those duplicates from the Pages sitemap. Pages-only routes keep their own URLs. When every route has a live equivalent, the artifact omits the empty sitemap and its robots.txt entry. Navigation stays on Pages. Failed downloads stop publication and leave the previous deployment in place.
+After the export checks, the Pages workflow fetches the public Furatena and shared sitemaps from furatena.dev. For paths present in both exports, `scripts/pages_canonical.py` points the canonical and Open Graph URLs to the live host and keeps the full public inventory at `sitemap.xml` for clients that read the mirror. The sitemap advertised in `robots.txt` (`sitemap-canonical.xml`) lists only Pages-exclusive URLs. When every route has a live equivalent, the build omits that second sitemap and its robots entry. Navigation stays on Pages. Failed downloads stop publication and leave the previous deployment in place.
 
 ## Cross-repository export
 

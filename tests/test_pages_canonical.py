@@ -33,18 +33,20 @@ def test_prefer_only_shared_public_pages(
         (folder / "index.html").write_text(
             f'<link id="fura-doc-canonical" rel="canonical" href="{PAGES}{path}"><meta id="fura-doc-og-url" property="og:url" content="{PAGES}{path}"><a href="{PAGES}{path}">Local</a>'
         )
+    inventory = index.read_bytes(), shard.read_bytes()
     prefer_live(tmp_path, [snapshot])
+    assert (index.read_bytes(), shard.read_bytes()) == inventory
+    canonical = tmp_path / "sitemap-canonical.xml"
     page = (tmp_path / "index.html").read_text()
     assert page.count(SITE) == 2
     assert f'<a href="{PAGES}">' in page
     beta = (tmp_path / "beta/index.html").read_text()
     if mirror_all:
         assert SITE + "beta/" in beta
-        assert not index.exists() and not shard.exists()
+        assert not canonical.exists()
         assert robots.read_text() == "User-agent: *\nAllow: /\n"
     else:
         assert SITE not in beta
-        assert index.exists()
-        assert PAGES + "beta/" in shard.read_text()
-        assert PAGES + "</loc>" not in shard.read_text()
-        assert "Sitemap:" in robots.read_text()
+        assert PAGES + "beta/" in canonical.read_text()
+        assert PAGES + "</loc>" not in canonical.read_text()
+        assert robots.read_text().splitlines()[-1] == f"Sitemap: {PAGES}sitemap-canonical.xml"

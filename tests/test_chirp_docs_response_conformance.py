@@ -463,6 +463,32 @@ def test_home_page_supports_markdown_content_negotiation(docs_client: TestClient
     assert response.text.startswith("# Publish a guide from Markdown.")
 
 
+def test_home_markdown_carries_the_rendered_guide_and_search_examples(
+    docs_client: TestClient,
+) -> None:
+    async def _fetch() -> tuple[str, str]:
+        page = await docs_client.get("/")
+        markdown = await docs_client.get("/index.md")
+        assert page.status == markdown.status == 200
+        return page.text, markdown.text
+
+    page, markdown = asyncio.run(_fetch())
+    article = page.split('<article class="gilded"', 1)[1].split("</article>", 1)[0]
+    # Compare the actual cards and recorded answers, including the inactive tabs.
+    text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", markdown).replace("`", "")
+    text = " ".join(text.split())
+    for tag in ("h2", "h3", "p", "code"):
+        blocks = re.findall(rf"<{tag}\b[^>]*>(.*?)</{tag}>", article, re.S)
+        assert blocks, tag
+        for block in blocks:
+            value = html.unescape(re.sub(r"<[^>]+>", "", block.replace("<br>", " "))).replace(
+                "`", ""
+            )
+            assert " ".join(value.split()) in text
+    for href in re.findall(r'<a [^>]*href="(/[^"]*)"', article):
+        assert f"]({href})" in markdown
+
+
 def test_content_pages_advertise_agent_discovery_resources(docs_client: TestClient) -> None:
     async def _fetch():
         return await docs_client.get("/docs/get-started/installation/")
@@ -472,9 +498,17 @@ def test_content_pages_advertise_agent_discovery_resources(docs_client: TestClie
     assert 'id="fura-llms-index"' in response.text
     assert 'href="/llms.txt"' in response.text
     assert 'id="fura-page-markdown"' in response.text
-    assert "/docs/get-started/installation.md" in response.text
-    assert '<aside id="fura-agent-discovery" hidden' in response.text
-    assert "For AI agents: a complete documentation index" in response.text
+    assert response.text.index("data-reader-article") < response.text.index('id="search-modal"')
+    before_nav = response.text.split('id="gilded-links"', 1)[0]
+    summary = before_nav.partition('<aside id="fura-agent-discovery" hidden>')[2].partition(
+        "</aside>"
+    )[0]
+    description = re.search(
+        r'id="fura-doc-description" name="description" content="([^"]+)"', response.text
+    )
+    assert description and description[1] in summary
+    assert "/docs/get-started/installation.md" in summary
+    assert "For AI agents: a complete documentation index" in summary
 
 
 def test_markdown_pages_include_agent_discovery_directive(docs_client: TestClient) -> None:
