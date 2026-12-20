@@ -85,6 +85,7 @@ def selected(paths: list[str]) -> set[str]:
         ("src/furatena/catalog/access.py", ALL_LANES),
         ("src/furatena/catalog/team_store.py", ALL_LANES),
         (".github/workflows/any-new-job.yml", ALL_LANES),
+        (".github/discovery/audit.py", ALL_LANES),
         ("uv.lock", ALL_LANES),
         ("tests/support.py", ALL_LANES),
         ("tests/fixtures/agent-contracts/v1/public.json", ALL_LANES),
