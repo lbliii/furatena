@@ -27,7 +27,7 @@ The published page reads like this.
 
 > Show readers how to tell a command worked. After `mkdir reports`, ask them to run `ls` and look for `reports`.
 
-Search for “checkpoint” to find the guide. A support tool can use the catalog to link straight to this heading. [See a search report →](#agent-readiness)
+Search for “checkpoint” to find the guide. A support tool can use the catalog to link straight to this heading. [See a search report →](/proof/#read-the-sample-report)
 
 ## What happens after you save?
 
