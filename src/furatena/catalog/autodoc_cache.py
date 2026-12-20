@@ -54,7 +54,7 @@ def autodoc_nodes_from_frozen(frozen_dir: Path, *, mount: str) -> list[DocNode]:
     pages_dir = mount_dir / "pages"
     if not graph_path.is_file():
         return []
-    raw = json.loads(graph_path.read_text(encoding="utf-8"))
+    raw = json.loads(graph_path.read_bytes().decode("utf-8"))
     nodes: list[DocNode] = []
     for page in raw.get("pages") or []:
         if not isinstance(page, dict):

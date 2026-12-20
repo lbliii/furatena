@@ -1626,7 +1626,9 @@ class DocCatalog:
 
         import json
 
-        raw = json.loads(graph_path.read_text(encoding="utf-8"))
+        # Decode bytes once. TextIOWrapper also translates newlines and can
+        # allocate multiple full-size Unicode buffers for multilingual graphs.
+        raw = json.loads(graph_path.read_bytes().decode("utf-8"))
         catalog = cls.__new__(cls)
         catalog.content_root = content_root or frozen_dir
         catalog.auto_reload = False

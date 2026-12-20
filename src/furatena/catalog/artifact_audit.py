@@ -751,7 +751,7 @@ def audit_static_artifacts(
 
 def _search_coverage(root: Path) -> None:
     """Report section counts only, without consulting source or non-public records."""
-    pages = json.loads((root / "catalog.json").read_text(encoding="utf-8"))["pages"]
+    pages = json.loads((root / "catalog.json").read_bytes().decode("utf-8"))["pages"]
     entries = json.loads((root / "search.json").read_text(encoding="utf-8"))["entries"]
     indexed = {entry["node_id"] for entry in entries}
     missing = Counter(

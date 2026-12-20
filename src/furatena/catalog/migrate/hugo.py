@@ -1819,7 +1819,7 @@ def _validate_agent_outputs(
         cat_pages = 0
         if catalog_path.is_file():
             try:
-                data = json.loads(catalog_path.read_text(encoding="utf-8"))
+                data = json.loads(catalog_path.read_bytes().decode("utf-8"))
                 cat_pages = int(data.get("page_count", len(data.get("pages", []))))
                 cat_ok = isinstance(data.get("pages"), list)
             except Exception:
