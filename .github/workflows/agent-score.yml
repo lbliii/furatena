@@ -33,7 +33,7 @@ concurrency:
 env:
   AFDOCS_VERSION: "0.18.7"
   STATIC_ORIGIN: https://lbliii.github.io/furatena
-  LIVE_ORIGIN: https://furatena-production.up.railway.app
+  LIVE_ORIGIN: https://furatena.dev
   STATIC_URLS: >-
     https://lbliii.github.io/furatena/,
     https://lbliii.github.io/furatena/docs/get-started/installation/,
@@ -42,12 +42,12 @@ env:
     https://lbliii.github.io/furatena/docs/operations/consume-agent-outputs/,
     https://lbliii.github.io/furatena/docs/reference/cli/
   LIVE_URLS: >-
-    https://furatena-production.up.railway.app/,
-    https://furatena-production.up.railway.app/docs/get-started/installation/,
-    https://furatena-production.up.railway.app/docs/get-started/quickstart/,
-    https://furatena-production.up.railway.app/docs/concepts/catalog-graph/,
-    https://furatena-production.up.railway.app/docs/operations/consume-agent-outputs/,
-    https://furatena-production.up.railway.app/docs/reference/cli/
+    https://furatena.dev/,
+    https://furatena.dev/docs/get-started/installation/,
+    https://furatena.dev/docs/get-started/quickstart/,
+    https://furatena.dev/docs/concepts/catalog-graph/,
+    https://furatena.dev/docs/operations/consume-agent-outputs/,
+    https://furatena.dev/docs/reference/cli/
 
 jobs:
   score:
