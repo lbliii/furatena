@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from contextlib import suppress
 from typing import Any
 
@@ -11,6 +12,24 @@ from furatena.catalog.exceptions import ContentParseError
 from furatena.catalog.patitas_bridge import split_frontmatter
 
 _NUMERIC_FIELDS = frozenset({"order", "priority", "weight"})
+
+
+# Imported catalogs commonly have flat fields and a list of alias paths.
+# Leave tags, quoting, indentation, anchors and other YAML syntax to the
+# original loader so diagnostics and less common syntax remain portable.
+_FAST_SAFE_LOADER = getattr(yaml, "CSafeLoader", None)
+_SIMPLE_FIELD = re.compile(
+    r"(?:[a-zA-Z_][a-zA-Z0-9_-]*: [\w/][\w ./()+&,'%-]*|aliases:|- /[\w./-]*)"
+)
+
+
+def _load_header(text: str) -> Any:
+    if _FAST_SAFE_LOADER is not None and all(
+        _SIMPLE_FIELD.fullmatch(line) for line in text.split("\n") if line
+    ):
+        with suppress(yaml.YAMLError):
+            return yaml.load(text, Loader=_FAST_SAFE_LOADER)
+    return yaml.safe_load(text)
 
 
 def parse_source_text(
@@ -57,7 +76,7 @@ def frontmatter_parse_error(source: str) -> str | None:
     if not frontmatter.strip():
         return None
     try:
-        loaded = yaml.safe_load(frontmatter)
+        loaded = _load_header(frontmatter)
     except yaml.YAMLError as exc:
         return str(exc).splitlines()[0]
     if loaded is not None and not isinstance(loaded, dict):
@@ -95,7 +114,7 @@ def _parse_explicit_frontmatter(source: str) -> tuple[dict[str, Any], str] | str
     if not frontmatter:
         return {}, body
     try:
-        loaded = yaml.safe_load(frontmatter)
+        loaded = _load_header(frontmatter)
     except yaml.YAMLError as exc:
         return str(exc).splitlines()[0]
     if loaded is None:

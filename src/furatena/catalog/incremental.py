@@ -31,10 +31,10 @@ _GRAPH_FIELDS = ("slug", "url", "tags", "lang", "translation_key")
 
 def invalidation_regions(
     old: Document | None,
-    new: Document,
+    new: Document | None,
 ) -> frozenset[str]:
     """Map an AST diff to catalog invalidation regions."""
-    if old is None:
+    if old is None or new is None:
         return frozenset({"body", "toc", "content_ir", "meta", "graph", "nav"})
 
     changes = diff_documents(old, new, recursive=True)

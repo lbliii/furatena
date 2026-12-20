@@ -42,7 +42,7 @@ class PatitasMarkdownAdapter:
         *,
         previous_body: str = "",
     ) -> tuple[object | None, ContentIR | None]:
-        if previous is None:
+        if not isinstance(previous, Document):
             return self.parse(body)
         document, content_ir = self._renderer.parse_incremental(
             body,
@@ -52,10 +52,12 @@ class PatitasMarkdownAdapter:
         return document, content_ir
 
     def invalidation_regions(self, old: object | None, new: object | None) -> set[str]:
-        return invalidation_regions(old, new)  # type: ignore[arg-type]
+        before = old if isinstance(old, Document) else None
+        after = new if isinstance(new, Document) else None
+        return set(invalidation_regions(before, after))
 
     def invalidation_hints(self, old: object | None, new: object | None) -> tuple[str, ...]:
-        return htmx_swap_hints(self.invalidation_regions(old, new))
+        return htmx_swap_hints(frozenset(self.invalidation_regions(old, new)))
 
     def adapt(
         self,
@@ -69,6 +71,8 @@ class PatitasMarkdownAdapter:
         include_depth: int = 0,
         document: object | None = None,
         mount: str | None = None,
+        previous: Document | None = None,
+        previous_body: str = "",
     ) -> AdaptedContent:
         stack = include_stack if include_stack is not None else set()
         ctx = RenderContext(
@@ -82,6 +86,10 @@ class PatitasMarkdownAdapter:
             include_depth=include_depth,
         )
         try:
+            if document is None and previous is not None:
+                document = self._renderer.parse_edit(
+                    source.body, previous, previous_source=previous_body
+                )
             markup, content_ir, document = self._renderer.render(
                 source.body,
                 ctx,
