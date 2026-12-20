@@ -433,6 +433,9 @@ def test_non_default_locale_docs_root_does_not_create_bogus_locale_section(
 
     rail = catalog.catalog_rail_items(active_url="/zh-cn/docs/", lang="zh-cn")
     rail_titles = [item["title"] for item in rail]
+    from furatena.catalog.export import search_json
+
+    assert "zh-cn" not in search_json(catalog)["facets"]["section"]
     assert "Zh Cn" not in rail_titles
     assert "概念" in rail_titles
 

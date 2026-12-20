@@ -119,7 +119,7 @@ def test_init_scaffolds_standalone_app(tmp_path: Path) -> None:
     assert "/docs/get-started/" in docs_yaml
     assert "navigation:" not in docs_yaml
     get_started = (app_root / "content" / "docs" / "get-started.md").read_text(encoding="utf-8")
-    assert "You already ran `fura serve`" in get_started
+    assert "Change this sentence and save." in get_started
     assert "```bash\nfura serve\n```" not in get_started
     readme = (app_root / "README.md").read_text(encoding="utf-8")
     assert "## Preview, edit, and build" in readme
@@ -1875,6 +1875,9 @@ def test_author_page_chrome_routes_and_status_model(tmp_path: Path) -> None:
     assert 'data-fura-author-tray-open="false"' in author_payload["page"].text
     assert "data-fura-author-open-workflow" in author_payload["page"].text
     assert "publication workflow is connected" in author_payload["page"].text
+    # An unconnected deployment does not block editing a valid local page.
+    assert 'data-author-state="blockers"' not in page_html
+    assert "Current blockers and recovery" in page_html
     assert author_payload["page"].text.count('id="fura-author-sse"') == 1
     assert 'data-action="copy-source-path"' in author_payload["page"].text
     assert 'hx-target="#fura-author-chrome"' in author_payload["page"].text
@@ -1991,7 +1994,7 @@ def test_author_page_chrome_routes_and_status_model(tmp_path: Path) -> None:
     target = app_root / "content" / "docs" / "get-started.md"
     target.write_text(
         target.read_text(encoding="utf-8").replace(
-            "You already ran `fura serve`",
+            "Change this sentence and save.",
             "Run the local author preview:",
         ),
         encoding="utf-8",
@@ -2078,7 +2081,7 @@ def test_author_dashboard_lists_mount_status_and_lint_drilldown(tmp_path: Path) 
     target = app_root / "content" / "docs" / "get-started.md"
     target.write_text(
         target.read_text(encoding="utf-8").replace(
-            "You already ran `fura serve`",
+            "Change this sentence and save.",
             "Run the local author dashboard:",
         ),
         encoding="utf-8",
@@ -2162,7 +2165,7 @@ def test_author_studio_save_create_and_route_gating(tmp_path: Path) -> None:
 
     target = app_root / "content" / "docs" / "get-started.md"
     original = target.read_text(encoding="utf-8")
-    edited = original.replace("You already ran `fura serve`", "Updated in studio.")
+    edited = original.replace("Change this sentence and save.", "Updated in studio.")
 
     async def _exercise_author() -> dict[str, object]:
         studio = await author_client.get("/docs/_author/studio?slug=docs/get-started")
@@ -2245,7 +2248,7 @@ def test_author_studio_save_create_and_route_gating(tmp_path: Path) -> None:
     assert 'id="author-studio-workspace"' in payload["studio"].text
     assert 'name="source"' in payload["studio"].text
     assert 'name="_csrf_token"' in payload["studio"].text
-    assert "You already ran `fura serve`" in payload["studio"].text
+    assert "Change this sentence and save." in payload["studio"].text
     assert payload["missing_csrf"].status == 403
     assert json.loads(payload["missing_csrf"].text)["diagnostics"][0]["rule_id"] == (
         "fura.author.csrf"
@@ -2566,6 +2569,7 @@ def test_author_validate_reports_lifecycle_failure(tmp_path: Path, capsys) -> No
     assert payload["diagnostics"][0]["source_path"] == str(target)
 
     home = app_root / "content" / "_index.md"
+    home.write_text(home.read_text() + "\n[Invalid page](/docs/get-started/)\n")
     with pytest.raises(SystemExit) as exc:
         main(["--app-root", str(app_root), "author", "validate", str(home), "--json"])
     assert exc.value.code == 2
@@ -2680,7 +2684,7 @@ def test_author_edit_json_contract_and_confirmation_gate(tmp_path: Path, capsys)
     target = app_root / "content" / "docs" / "get-started.md"
     original = target.read_text(encoding="utf-8") + "\nRepeat marker.\nRepeat marker.\n"
     target.write_text(original, encoding="utf-8")
-    old_text = "You already ran `fura serve`"
+    old_text = "Change this sentence and save."
     new_text = "Run the local author preview:"
 
     main(
@@ -4007,12 +4011,30 @@ def test_mcp_author_validate_scopes_lifecycle_errors_to_target(tmp_path: Path) -
     assert impact_payload["validation"]["errors"][0]["source_path"] == str(target)
 
 
-def test_init_app_freezes_and_exports_static_site(tmp_path: Path) -> None:
+def test_init_app_freezes_and_exports_static_site(tmp_path: Path, capsys, monkeypatch) -> None:
+    monkeypatch.delenv("FURA_BASE_URL", raising=False)
     app_root = tmp_path / "docs-site"
 
     main(["init", str(app_root), "--name", "Acme Docs"])
     main(["--app-root", str(app_root), "build", "--catalog-only"])
     main(["--app-root", str(app_root), "build", "--full", "--base-path", ""])
+
+    assert "Before publishing, rebuild with --base-url" in capsys.readouterr().out
+    frozen_assets = app_root / "frozen/assets"
+    (frozen_assets / "theme.000000000000.css").write_text("/* retired build */")
+    main(["--app-root", str(app_root), "build", "--base-url", "https://manual.test/help"])
+    assert "Before publishing" not in capsys.readouterr().out
+    public = app_root / "public"
+    (shared,) = (public / "docs-assets").glob("theme.*.css")
+    assert shared.stat().st_size < 530_000
+    assert ".search-workspace__command-row" not in shared.read_text()
+    assert "/docs-assets/surfaces/" not in (public / "index.html").read_text()
+    for route, sheet in [("docs/get-started", "reader"), ("search", "search")]:
+        html = (public / route / "index.html").read_text()
+        assert f"/help/docs-assets/surfaces/{sheet}.css?v=" in html
+        assert (public / f"docs-assets/surfaces/{sheet}.css").is_file()
+    guide = (public / "docs/get-started/index.html").read_text()
+    assert 'rel="canonical" href="https://manual.test/help/docs/get-started/"' in guide
 
     assert (app_root / "frozen" / "catalog.json").is_file()
     assert (app_root / "frozen" / "search.json").is_file()

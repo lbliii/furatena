@@ -149,6 +149,7 @@
     });
     var status = els.modal.querySelector(".search-modal__status");
     var full = els.modal.querySelector("[data-search-all]");
+    var fullLabel = full?.textContent;
     function sizeForKeyboard() {
       var viewport = window.visualViewport;
       if (viewport && els.modal.open) {
@@ -213,9 +214,9 @@
       if (empty) empty.hidden = Boolean(query);
       if (full) {
         full.href = searchPath + (query ? "?q=" + encodeURIComponent(query) : "");
-        full.textContent = query ? "View all results" : "Full search";
+        full.textContent = query ? full.dataset.resultsLabel || "View all results" : fullLabel;
       }
-      if (status) status.textContent = query ? "Searching…" : "";
+      if (status) status.textContent = query ? status.dataset.loading || "Searching…" : "";
       if (scopes) {
         shortcutsList?.querySelectorAll("[data-story]").forEach(function (link) { link.remove(); });
         shortcutsList?.querySelectorAll("a").forEach(function (link) {
@@ -260,11 +261,11 @@
           // A listbox contains options only. Announce an empty response once.
           var hasMatches = searchModalResultLinks(els.results).length > 0;
           if (!hasMatches) els.results.replaceChildren();
-          if (status) status.textContent = hasMatches ? "" : "No matches. Try a different keyword.";
+          if (status) status.textContent = hasMatches ? "" : status.dataset.empty || "No matches. Try a different keyword.";
           setSearchModalActiveIndex(0);
         } catch (error) {
           if (request === searchRequest && status) {
-            status.textContent = "Couldn’t load results. Check your connection and try again.";
+            status.textContent = status.dataset.error || "Couldn’t load results. Check your connection and try again.";
           }
         }
       }, 180);

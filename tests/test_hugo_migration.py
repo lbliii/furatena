@@ -10,6 +10,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
@@ -218,3 +220,420 @@ class TestHugoImportAndDryRunReport:
         assert "custom-widget" in md_text
         parsed = json.loads(json_path.read_text(encoding="utf-8"))
         assert parsed["kind"] == "hugo_migration_dry_run"
+
+
+def test_dry_run_resolves_only_source_backed_links_and_retains_examples(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "k8s")
+    static = src / "static"
+    (static / "generated/api").mkdir(parents=True)
+    (static / "generated/api/index.html").write_text("API")
+    (static / "_redirects.base").write_text(
+        "/old/ /moved/ 301\n/moved/ /docs/concepts/pods/ 301\n"
+        "/loop/ /cycle/ 301\n/cycle/ /loop/ 301\n/other/* /docs/:splat 301\n"
+        "/docs/reference/kubernetes-api/legacy/pod-v1/ /docs/reference/kubernetes-api/core/pod-v1/ 301\n"
+    )
+    api = src / "content/en/docs/reference/kubernetes-api/core/pod-v1.md"
+    api.parent.mkdir(parents=True)
+    api.write_text("---\ntitle: Pod API\napi_metadata:\n  kind: Pod\n---\n## Spec\n")
+    page = src / "content/en/docs/example.md"
+    page.write_text("""---
+title: Example
+---
+[Moved](/old?q=1#spec) [Hosted](/generated/api/#pods) [Loop](/loop/)
+[Missing](/other/missing/) [Alias](/docs/user-guide/pods/)
+`[Example](/old/)`
+```md
+[Unchanged](/old/) [Not a link](/oops/)
+```
+<!-- [Ignored](/comment/) -->
+{{< api-reference page="legacy/pod-v1" >}}
+{{< api-reference page="core/pod-v1" anchor="spec" text="Pod spec" >}}
+{{< tutorials/modules >}}
+{{< tutorials/module title="Learn" path="/docs/concepts/pods/" >}}
+{{< /tutorials/modules >}}
+{{< not-implemented >}}
+""")
+    out = tmp_path / "export"
+    dry = import_hugo_site(src, out, section="docs", dry_run=True)
+    assert not out.exists()
+    assert dry.unsupported_samples["not-implemented"] == ("content/en/docs/example.md:16",)
+    result = import_hugo_site(src, out, section="docs")
+    assert (
+        build_hugo_dry_run_report(dry)["broken_links"]
+        == build_hugo_dry_run_report(result)["broken_links"]
+    )
+    assert result.link_audit["source_hosted_count"] == 1
+    assert result.link_audit["redirected_count"] == 2
+    broken = {item["target"] for item in result.link_audit["top_broken"]}
+    assert {"/loop/", "/other/missing/"} <= broken
+    assert not broken.intersection({"/oops/", "/comment/", "/generated/api/", "/old/"})
+    body = (out / "content/docs/example.md").read_text()
+    assert "[Moved](/docs/concepts/pods/?q=1#spec)" in body
+    assert "[Hosted](https://kubernetes.io/generated/api/#pods)" in body
+    assert "[Unchanged](/old/)" in body and "[Example](/old/)" in body
+    assert "[Pod](/docs/reference/kubernetes-api/core/pod-v1/)" in body
+    assert "[Pod spec](/docs/reference/kubernetes-api/core/pod-v1/#spec)" in body
+    assert "- [Learn](/docs/concepts/pods/)" in body
+
+
+def test_link_audit_respects_fallback_configuration_and_prior_output(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "k8s")
+    (src / "content/en/docs/check.md").write_text("[Translated](/fa/docs/concepts/only-en/)")
+    stale = tmp_path / "out/content/_locale/fa/docs/concepts/only-en.md"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("Stale")
+    for enabled in (True, False):
+        result = import_hugo_site(
+            src, tmp_path / "out", section="docs", dry_run=True, fallback_to_default=enabled
+        )
+        missing = {row["target"] for row in result.link_audit["top_broken"]}
+        assert ("/fa/docs/concepts/only-en/" in missing) is not enabled
+    assert stale.read_text() == "Stale"
+
+
+def test_hugo_resources_follow_configured_roots_and_report_missing_inputs(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "k8s")
+    config = src / "hugo.toml"
+    config.write_text(
+        'contentDir = "content/en"\n'
+        + config.read_text().replace(
+            "[params]",
+            '[params]\ngithubWebsiteRaw = "raw.githubusercontent.com/kubernetes/website"',
+        )
+    )
+    includes = src / "content/en/includes"
+    includes.mkdir()
+    (includes / "prereqs.md").write_text(
+        "---\ntitle: Requirements\n---\n{{< note >}}Check versions.{{< /note >}}"
+    )
+    (includes / "cycle.md").write_text('{{< include "cycle.md" >}}')
+    translated = src / "content/zh-cn"
+    (translated / "examples").mkdir()
+    (translated / "examples/pod.yaml").write_text("name: local-copy\n")
+    article = translated / "docs/check.md"
+    article.write_text("""---
+title: Check
+---
+{{< include "prereqs.md" >}}
+{{< code_sample file="pod.yaml" >}}
+{{< example file="pod.yaml" >}}Example{{< /example >}}
+{{< include "cycle.md" >}}
+{{< code_sample file="missing.yaml" >}}
+{{< tabs >}}{{< tab name="Prerequisites" include="prereqs" />}}{{< /tabs >}}
+""")
+    out = tmp_path / "project"
+    result = import_hugo_site(src, out, section="docs")
+    body = (out / "content/_locale/zh-cn/docs/check.md").read_text()
+    assert "name: local-copy" in body
+    assert (
+        "https://raw.githubusercontent.com/kubernetes/website/main/content/zh-cn/examples/pod.yaml"
+        in body
+    )
+    assert body.count("Check versions.") == 2 and "{{< note" not in body
+    assert "name: demo" in (out / "content/docs/concepts/pods.md").read_text()
+    assert result.unsupported_samples["include"] == ("content/en/includes/cycle.md:1",)
+    assert result.unsupported_samples["code_sample"] == ("content/zh-cn/docs/check.md:8",)
+
+
+def test_nested_hugo_locales_keep_authored_heading_depth(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "k8s")
+    translations = src / "i18n/zh-cn"
+    translations.mkdir()
+    (translations / "tasks.toml").write_text('[objectives_heading]\nother = "教程目标"\n')
+    page = src / "content/zh-cn/docs/lesson.md"
+    page.write_text('#### {{% heading "objectives" %}}\n\n## {{% heading "prerequisites" %}}\n')
+    out = tmp_path / "project"
+    import_hugo_site(src, out, section="docs")
+    body = (out / "content/_locale/zh-cn/docs/lesson.md").read_text()
+    assert "#### 教程目标" in body
+    assert "## 准备开始" in body
+    assert "## \n" not in body
+
+
+def test_non_rendering_resources_populate_hugo_bundle_without_extra_pages(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "k8s")
+    ref = Path("docs/reference/command-line-tools-reference")
+    gates = src / "content/en" / ref / "feature-gates"
+    gates.mkdir(parents=True)
+    (gates / "index.md").write_text(
+        "<!-- {{< missing >}} -->\n"
+        '{{< feature-gate-table include="alpha,beta" >}}\n'
+        '{{< feature-gate-table include="ga,deprecated" >}}\n'
+        '{{< feature-gate-list include="alpha,beta,ga,deprecated" >}}'
+    )
+    (gates.parent / "removed.md").write_text(
+        '{{< feature-gate-table show-removed="true" >}}\n'
+        '{{< feature-gate-list show-removed="true" >}}'
+    )
+    for title, extra in (
+        ("Preview", ""),
+        ("Graduated", "  - stage: stable\n    defaultValue: true\n"),
+        ("Retired", "removed: true\n"),
+        ("Draft", "draft: true\n"),
+    ):
+        (gates / f"{title}.md").write_text(
+            f"---\ntitle: {title}\ncontent_type: feature_gate\n_build:\n  render: false\n"
+            f"stages:\n  - stage: alpha\n    defaultValue: false\n    fromVersion: '1.20'\n{extra}"
+            "---\nDescription {{< param version >}}."
+        )
+    (gates.parent / "hidden.md").write_text("---\nbuild:\n  render: false\n---\nInvisible")
+    out = tmp_path / "out"
+    dry = import_hugo_site(src, out, section="docs", dry_run=True)
+    actual = import_hugo_site(src, out, section="docs")
+    assert dry.locale_metrics == actual.locale_metrics
+    assert dry.locale_metrics == import_hugo_site(src, out, section="docs").locale_metrics
+    directory = out / "content" / ref
+    assert not (directory / "hidden.md").exists()
+    assert [p.name for p in (directory / "feature-gates").iterdir()] == ["_index.md"]
+    body = (directory / "feature-gates/_index.md").read_text()
+    assert body.count("](#Graduated)") == 2
+    assert body.count("](#Preview)") == 1
+    assert 'id="Graduated"' in body and "Description v1.32." in body
+    assert "false | Alpha | 1.20" in body and "true | Stable" in body
+    assert "Draft" not in body and "Retired" not in body
+    assert "missing" not in actual.unsupported_samples
+    removed = (directory / "removed.md").read_text()
+    assert "From | To" in removed and "Retired" in removed and "Preview" not in removed
+
+
+def test_partial_import_preserves_redirect_fragments_and_excluded_pages(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "k8s")
+    static = src / "static"
+    static.mkdir()
+    (static / "_redirects").write_text(
+        "/legacy/ /docs/concepts/pods/#status 301\n/previous/ /news/ 302\n"
+    )
+    (src / "content/en/news.md").write_text("---\ntitle: News\n---\nUpdates")
+    (src / "content/en/draft.md").write_text("---\ndraft: true\n---\nDraft")
+    (src / "content/en/docs/check.md").write_text(
+        "[Status](/legacy/?v=3) [Own](/legacy/#mine) [News](/previous/#post) [Draft](/draft/)"
+    )
+    out = tmp_path / "out"
+    result = import_hugo_site(src, out, section="docs")
+    body = (out / "content/docs/check.md").read_text()
+    assert "[Status](/docs/concepts/pods/?v=3#status)" in body
+    assert "[Own](/docs/concepts/pods/#mine)" in body
+    assert "[News](https://kubernetes.io/news/#post)" in body
+    assert "[Draft](/draft/)" in body
+    assert any(
+        row["target"] == "/draft/" and row["sources"] == ["content/en/docs/check.md"]
+        for row in result.link_audit["unresolved"]
+    )
+
+
+def test_imported_glossary_tutorial_and_image_assets(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "source")
+    docs = src / "content/en/docs"
+    terms = docs / "reference/glossary"
+    terms.mkdir(parents=True)
+    (terms / "pod.md").write_text(
+        "---\ntitle: Pod\nshort_description: A workload.\n---\nA single workload.\n"
+    )
+    diagram = docs / "pods.svg"
+    diagram.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 40"><rect width="80" height="40"/></svg>'
+    )
+    (docs / "guide.md").write_text("""---
+title: Guide
+---
+`{{< glossary_tooltip term_id="pod" >}}`
+{{< glossary_definition term_id="pod" length="short" >}}
+{{< tutorials/carousel >}}
+{{< tutorials/carousel-item image="/docs/pods.svg" >}}
+{{< /tutorials/carousel >}}
+![Example with [nested link](/docs/) in its caption](/docs/pods.svg)
+![Missing](not-found.png)
+```text
+{{</* tabs >}}
+{{< tab name="Example" >}}sample{{< /tab >}}
+{{< /tabs */>}}
+![Literal](example.png)
+```
+""")
+    output = tmp_path / "out"
+    dry = import_hugo_site(src, output, dry_run=True, section="docs")
+    assert not output.exists()
+    actual = import_hugo_site(src, output, section="docs")
+    assert (
+        dry.image_audit
+        == actual.image_audit
+        == {"resolved": 1, "missing": {"not-found.png": "content/en/docs/guide.md"}}
+    )
+    body = (output / "content/docs/guide.md").read_text()
+    assert actual.shortcode_substitutions["tutorials/carousel-item"] == 1
+    assert "[`pod`](/docs/reference/glossary/pod/)" in body and "A single workload." in body
+    assert "::::{tab-item}" not in body and "{{< tab" in body
+    (asset,) = (output / "theme/assets/imported-images").iterdir()
+    assert body.count(f"/docs-theme/imported-images/{asset.name}") == 2
+    assert "data:image/svg+xml;base64," in asset.read_text()
+    run_hugo_build(output, output / "public")
+    report = build_hugo_dry_run_report(actual, build_output_dir=output / "public")
+    rendered = report["rendered_links"]
+    assert any(row["target"] == "/docs/guide/not-found.png" for row in rendered["unresolved"])
+    assert "Published article links" in render_hugo_dry_run_markdown(report)
+    assert "查找页面" in (output / "public/zh-cn/index.html").read_text()
+    chinese = (output / "public/zh-cn/docs/concepts/pods/index.html").read_text()
+    assert "专注模式" in chinese and 'href="/zh-cn/"' in chinese
+    assert 'aria-label="搜索文档"' in chinese
+    assert (
+        output / "public/docs-theme/imported-images" / asset.name
+    ).read_bytes() == asset.read_bytes()
+
+
+def test_localized_hugo_redirects_and_prior_public_site(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "source")
+    (src / "static").mkdir()
+    (src / "static/_redirects").write_text("/previous/ /docs/concepts/pods/ 301")
+    previous = tmp_path / "prior"
+    (previous / "blog/2025/launch").mkdir(parents=True)
+    (previous / "blog/2025/launch/index.html").write_text("public")
+    (previous / "pod.yaml").write_text("kind: Pod")
+    (src / "content/zh-cn/docs/local-only.md").write_text(
+        "---\nmain_menu: false\n---\nTranslation only"
+    )
+    (src / "content/zh-cn/docs/guide.md").write_text(
+        "[`spec.containers[*]`](/previous/) [example\nfile](/pod.yaml) "
+        "[Pods](/zh-cn/previous/#pods) [Caps](/zh-cn//docs/concepts/Pods.md) "
+        "[Release](/blog/2025/launch/?view=short#features) [Missing](/unknown/)"
+        '<a class="doc" href="/docs/local-only/?x=1#detail">Local</a>'
+        '<!-- <a href="/ignored/"> --> `<a href="/example/">`'
+    )
+    output = tmp_path / "out"
+    report = import_hugo_site(src, output, hugo_public=previous, section="docs")
+    body = (output / "content/_locale/zh-cn/docs/guide.md").read_text()
+    assert "main_menu: false" in (output / "content/_locale/zh-cn/docs/local-only.md").read_text()
+    assert body.count("](/zh-cn/docs/concepts/pods/") == 2
+    assert "[`spec.containers[*]`](/docs/concepts/pods/)" in body
+    assert "[example\nfile](https://kubernetes.io/pod.yaml)" in body
+    assert "[Release](https://kubernetes.io/blog/2025/launch/?view=short#features)" in body
+    assert 'href="/zh-cn/docs/local-only/?x=1#detail"' in body
+    assert not any(
+        item["target"] in {"/example/", "/ignored/"} for item in report.link_audit["unresolved"]
+    )
+    assert any(item["target"] == "/unknown/" for item in report.link_audit["unresolved"])
+
+
+def test_rendered_article_audit_resolves_subpaths_without_fetching_links(tmp_path: Path) -> None:
+    from furatena.catalog.migrate.hugo_links import audit_rendered_articles
+
+    (tmp_path / "export.manifest.json").write_text('{"base_path":"/manual"}')
+    (tmp_path / "diagram.svg").touch()
+    guide = tmp_path / "guide"
+    guide.mkdir()
+    (guide / "index.html").write_text("""
+        <nav><a href="/outside">Menu</a></nav>
+        <article><div class="docs-content prose">
+        <a href="/manual/guide?lang=en#chapter">Article</a>
+        <img src="../diagram.svg">
+        <a name="旧"></a>
+        <h2 id="hello">Hello</h2>
+        <a href="#%E6%97%A7">Legacy target</a>
+        <a href="#hello">Same article</a>
+        <a href="#missing">Missing heading</a>
+        <!-- <a href="comment">Example</a> -->
+        <a href="https://example.org/">External</a>
+        <a href="other">Missing</a>
+        </div></article>
+        """)
+    result = audit_rendered_articles(tmp_path)
+    assert result["checked"] == 3
+    assert result["fragments"]["checked"] == 4
+    assert result["fragments"]["broken_count"] == 2
+    assert {item["target"] for item in result["fragments"]["unresolved"]} == {
+        "/manual/guide/#chapter",
+        "/manual/guide/#missing",
+    }
+    assert result["unresolved"] == [
+        {"target": "/manual/guide/other", "count": 1, "sources": ["/manual/guide/"]}
+    ]
+
+
+def test_reviewed_links_are_last_resort_and_code_is_literal(tmp_path: Path) -> None:
+    source = _create_k8s_fixture(tmp_path / "src")
+    output = tmp_path / "out"
+    example = """    ```md
+    * [Old](/truncated* [Old](/retired/)
+    <!-- [Literal](/comment/) -->
+    [Heading](\uff03translated)
+    ```"""
+    (source / "content/en/docs/page.md").write_text(
+        "---\ntitle: Sample\n---\n"
+        "[Relative](../retired/?key=value#old) [External](/upstream/)\n"
+        "[Current](/docs/concepts/pods/) [Invalid](/unknown/)\n"
+        "<!-- Hidden\n\n[Comment](/comment/) -->\n"
+        "* [Old](/truncated* [Old](/retired/)\n"
+        "[Heading](\uff03translated)\n" + example + "\n"
+    )
+    mapping = tmp_path / "links.json"
+    mapping.write_text(
+        json.dumps(
+            {
+                "/docs/retired": "/docs/concepts/pods/#new",
+                "/retired/": "/docs/concepts/pods/",
+                "/upstream/": "https://docs.example.org/v1/",
+                "/docs/concepts/pods/": "/unknown/",
+                "/unknown/": "/still-missing/",
+            }
+        )
+    )
+    dry = import_hugo_site(source, output, section="docs", hugo_link_map=mapping, dry_run=True)
+    assert not output.exists()
+    result = import_hugo_site(source, output, section="docs", hugo_link_map=mapping)
+    audit = result.link_audit
+    assert audit == dry.link_audit
+    assert audit["reviewed_count"] == 3 and audit["external_count"] == 1
+    assert audit["unused_link_map"] == ["/docs/concepts/pods/", "/unknown/"]
+    assert "/unknown/" in {row["target"] for row in audit["unresolved"]}
+    body = (output / "content/docs/page.md").read_text()
+    assert "[Relative](/docs/concepts/pods/?key=value#new)" in body
+    assert "[Current](/docs/concepts/pods/)" in body
+    assert "[External](https://docs.example.org/v1/)" in body
+    assert "[Heading](#translated)" in body
+    assert "* [Old](/docs/concepts/pods/)" in body
+    assert "Hidden" not in body and example in body
+
+
+@pytest.mark.parametrize(
+    "url", ["//evil.example", "/../escape", "javascript:bad", "https://user@host/path"]
+)
+def test_hugo_rejects_invalid_link_map_before_scaffolding(tmp_path: Path, url: str) -> None:
+    source = _create_k8s_fixture(tmp_path / "src")
+    mapping = tmp_path / "links.json"
+    mapping.write_text(json.dumps({"/old/": url}))
+    with pytest.raises(ValueError, match="link map"):
+        import_hugo_site(source, tmp_path / "out", hugo_link_map=mapping)
+    assert not (tmp_path / "out").exists()
+
+
+def test_hugo_api_types_and_command_tables_keep_deep_links(tmp_path: Path) -> None:
+    source = _create_k8s_fixture(tmp_path / "src")
+    (source / "content/en/docs/example.md").write_text("""---
+title: Example
+api_metadata:
+  kind: Widget
+---
+[Type](#Widget) [Command](#apply)
+
+Command | Usage
+------- | -----
+`apply` | `tool apply file`
+`other` | `tool unrelated`
+
+```
+`ignore` | `tool ignore`
+```
+""")
+    output = tmp_path / "export"
+    result = import_hugo_site(source, output, section="docs")
+    body = (output / "content/docs/example.md").read_text()
+    assert '<a name="Widget"></a>' in body and '<a name="apply"></a>' in body
+    assert 'name="ignore"' not in body and 'name="other"' not in body
+    run_hugo_build(output, output / "public")
+    report = build_hugo_dry_run_report(result, build_output_dir=output / "public")
+    fragments = report["rendered_links"]["fragments"]
+    assert fragments["checked"] >= 2
+    assert not any(row["target"].startswith("/docs/example/#") for row in fragments["unresolved"])
+    assert (
+        '<td><a name="apply"></a><code>apply</code></td>'
+        in (output / "public/docs/example/index.html").read_text()
+    )

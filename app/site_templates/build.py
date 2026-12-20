@@ -48,6 +48,7 @@ GLOBALS = (
     "fura_settings",
     "fura_brand",
     "docs_stylesheets",
+    "fura_surface_styles",
     "fura_author_mode",
     "fura_author_sse_markup",
     "fura_form_proof",

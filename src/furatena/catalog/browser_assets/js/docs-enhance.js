@@ -1195,14 +1195,6 @@
     }
   }
 
-  function toAbsoluteUrl(relativeUrl) {
-    if (!relativeUrl) return window.location.href;
-    if (relativeUrl.indexOf('http://') === 0 || relativeUrl.indexOf('https://') === 0) {
-      return relativeUrl;
-    }
-    return window.location.origin + relativeUrl;
-  }
-
   function buildAIUrl(aiName, prompt) {
     var encodedPrompt = encodeURIComponent(prompt);
     var baseUrls = {
@@ -1213,55 +1205,24 @@
     return (baseUrls[aiName] || baseUrls.claude) + encodedPrompt;
   }
 
-  function flashActionItem(button, html, className, delay) {
-    var originalHTML = button.innerHTML;
-    if (className) button.classList.add(className);
-    button.innerHTML = html;
-    window.setTimeout(function () {
-      if (className) button.classList.remove(className);
-      button.innerHTML = originalHTML;
-    }, delay || 2000);
-  }
-
   register('page-actions', {
-    enhance: function () {
+    enhance: function (root) {
+      // Keep the ordinary link usable on a hosted export, including when
+      // clipboard permissions are denied or the user opens a new tab.
+      root.querySelectorAll('[data-chirp-page-actions]').forEach(function (menu) {
+        var text = menu.querySelector('[data-action="copy-llm-txt"]');
+        if (!text || !text.dataset.url?.startsWith('./')) return;
+        var prompt = 'Please help me understand this documentation: ' +
+          new URL(text.dataset.url, document.baseURI).href;
+        menu.querySelectorAll('[data-ai]').forEach(function (link) {
+          link.href = buildAIUrl(link.dataset.ai, prompt);
+        });
+      });
       if (pageActionsBound) return;
       pageActionsBound = true;
 
       document.addEventListener('click', async function (event) {
-        var copyButton = event.target.closest('[data-action^="copy"]');
-        if (copyButton) {
-          event.preventDefault();
-          var action = copyButton.getAttribute('data-action');
-          var url = copyButton.getAttribute('data-url');
-          if (!url) return;
-          try {
-            if (action === 'copy-url') {
-              await copyToClipboard(toAbsoluteUrl(url));
-              flashActionItem(
-                copyButton,
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>URL copied!</span>',
-                'success'
-              );
-            } else if (action === 'copy-llm-txt') {
-              var response = await fetch(url);
-              if (!response.ok) throw new Error('HTTP ' + response.status);
-              await copyToClipboard(await response.text());
-              flashActionItem(
-                copyButton,
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>LLM text copied!</span>',
-                'success'
-              );
-            }
-          } catch (_err) {
-            flashActionItem(
-              copyButton,
-              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 18L18 6M6 6l12 12"></path></svg><span>Copy failed</span>'
-            );
-          }
-          return;
-        }
-
+        // The shell owns clipboard buttons, including source paths.
         var aiLink = event.target.closest('[data-ai]');
         if (!aiLink) return;
         event.preventDefault();
@@ -1280,7 +1241,7 @@
           await copyToClipboard(await llmResponse.text());
           var aiPrompt =
             'I have documentation content from ' +
-            toAbsoluteUrl(llmTxtUrl) +
+            new URL(llmTxtUrl, document.baseURI).href +
             ' copied to my clipboard. Please help me understand it.';
           var aiUrl = buildAIUrl(aiLink.getAttribute('data-ai'), aiPrompt);
           aiLink.innerHTML = '<span>Copied! Opening...</span>';
@@ -1302,13 +1263,15 @@
   function sectionFinder(guide) {
     var sheet = guide.querySelector('#reader-sections');
     if (!sheet) return;
+    sheet.querySelectorAll('[data-section-filter]').forEach(function (el) { el.remove(); });
     var sections = Array.from(sheet.querySelectorAll('a'));
-    var pages = Array.from(document.querySelectorAll('[data-reader-nav] a[href], #docs-sidebar .chirp-theme-docs-nav a'));
     var field = document.createElement('input');
+    field.dataset.sectionFilter = "";
     field.type = 'search';
     field.placeholder = 'Filter sections and pages here';
     field.setAttribute('aria-label', 'Filter sections and current tree');
     var results = document.createElement('div');
+    results.dataset.sectionFilter = '';
     sheet.querySelector('h2').after(field);
     sheet.append(results);
     function filter() {
@@ -1321,6 +1284,8 @@
       });
       if (!query) return;
       var visited = new Set(sections.map(function (link) { return link.href; }));
+      // The sidebar can arrive after the reader or after a successful retry.
+      var pages = document.querySelectorAll('[data-reader-nav] a[href], #docs-sidebar .chirp-theme-docs-nav a');
       pages.forEach(function (page) {
         var label = page.textContent.trim();
         if (visited.has(page.href) || !label.toLowerCase().includes(query)) return;
@@ -1363,6 +1328,110 @@
       }
     });
   }
+
+  function filterControls(list, label) {
+    var previous = list.previousElementSibling;
+    var filter = document.createElement('input');
+    filter.type = 'search';
+    filter.placeholder = label;
+    filter.setAttribute('aria-label', filter.placeholder);
+    if (previous?.matches('[data-directory-controls]')) {
+      filter.value = previous.querySelector('input').value;
+      previous.remove();
+    }
+    var controls = document.createElement('div');
+    controls.setAttribute('data-directory-controls', '');
+    var count = document.createElement('span');
+    count.setAttribute('role', 'status');
+    controls.append(filter, count);
+    list.before(controls);
+    return {filter, count};
+  }
+
+  // Keep short field values next to their labels on narrow screens. Leave
+  // complex tables (spans, nested headers or controls) in their original form.
+  var boundTables = new WeakSet();
+  function enhanceTable(table) {
+    if (boundTables.has(table) || table.tBodies.length !== 1 || table.tHead?.rows.length !== 1 ||
+        table.tFoot || table.querySelector('[rowspan],[colspan],input,button,table')) return;
+    var body = table.tBodies[0];
+    if (body.rows.length < 25) return;
+    var headers = Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim());
+    var rows = Array.from(body.rows);
+    if (headers.some(label => !label) || rows.some(row => row.cells.length !== headers.length)) return;
+    boundTables.add(table);
+    if (headers.length >= 4 && headers.length <= 5 &&
+        rows.every(row => row.cells[0].querySelector('code'))) {
+      table.classList.add('fura-records');
+      for (var row of rows) {
+        for (var i = 1; i < headers.length; i++) row.cells[i].dataset.field = headers[i];
+      }
+    }
+    var {filter, count} = filterControls(table, 'Filter table');
+    var terms = rows.map(row => Array.from(row.cells, cell => cell.textContent).join(' ').toLowerCase());
+    function update() {
+      var query = filter.value.trim().toLowerCase();
+      var shown = 0;
+      rows.forEach(function (row, index) {
+        var match = terms[index].includes(query);
+        if (row.hidden === match) row.hidden = !match;
+        if (match) shown++;
+      });
+      count.textContent = shown ? shown + ' of ' + rows.length : 'No matching rows';
+    }
+    filter.addEventListener('input', update);
+    update();
+  }
+
+  // Keep every destination in the HTML for search engines and no-script readers.
+  // History restores markup without listeners, so rebuild only the controls.
+  var boundDirectories = new WeakSet();
+  function enhanceDirectory(list) {
+    if (boundDirectories.has(list)) return;
+    boundDirectories.add(list);
+    var batch = 12;
+    var rows = Array.from(list.children, function (el) {
+      return {el: el, title: el.textContent.trim().toLowerCase()};
+    });
+    var {filter, count} = filterControls(list, list.dataset.pageDirectory);
+    var oldMore = list.nextElementSibling;
+    if (oldMore?.matches('[data-directory-more]')) oldMore.remove();
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.setAttribute('data-directory-more', '');
+    more.textContent = 'Show more pages';
+    list.after(more);
+    var matches;
+    var shown;
+
+    function reveal() {
+      var start = shown;
+      shown = Math.min(shown + batch, matches.length);
+      for (var row of matches.slice(start, shown)) row.el.hidden = false;
+      count.textContent = shown ? shown + ' of ' + matches.length : 'No matching pages';
+      more.hidden = shown >= matches.length;
+      if (start) matches[start].el.querySelector('a').focus();
+    }
+
+    function reset() {
+      var needle = filter.value.trim().toLowerCase();
+      matches = rows.filter(function (row) { return row.title.includes(needle); });
+      for (var row of rows) row.el.hidden = true;
+      shown = 0;
+      reveal();
+    }
+
+    more.addEventListener('click', reveal);
+    filter.addEventListener('input', reset);
+    reset();
+  }
+
+  register('directories', {
+    enhance: function (root) {
+      root.querySelectorAll('[data-page-directory]').forEach(enhanceDirectory);
+      root.querySelectorAll('.docs-content > table:not(.fura-options)').forEach(enhanceTable);
+    },
+  });
 
   function pageConnections(guide, article) {
     var outgoing = guide.querySelector('[data-reader-outgoing]');
@@ -1451,10 +1520,11 @@
   window.addEventListener('resize', hideReaderHint);
 
   function readerHints(guide) {
-    guide.querySelectorAll('[data-reader-tools] [title]').forEach(function (tool) {
+    guide.querySelectorAll('[data-reader-tools] [aria-label]').forEach(function (tool) {
       if (!tool.hasAttribute('aria-label')) return;
       tool.removeAttribute('title');
       function show(event) {
+        if (tool.querySelector('span')?.getClientRects().length) return;
         if (event.pointerType === 'touch' || (event.type === 'focus' && !tool.matches(':focus-visible'))) return;
         hideReaderHint();
         var hint = document.createElement('span');
@@ -1494,7 +1564,7 @@
     var outline = document.createElement('details');
     outline.setAttribute('data-reader-outline', '');
     var summary = document.createElement('summary');
-    summary.textContent = 'On this page';
+    summary.textContent = document.querySelector('[data-reader-guide]')?.dataset.outlineLabel || 'On this page';
     var nav = document.createElement('nav');
     nav.setAttribute('aria-label', summary.textContent);
     items.forEach(function (item) {
@@ -1519,11 +1589,33 @@
     if (open && !open.contains(event.target)) open.open = false;
   });
 
+  var readyGuides = new WeakSet();
+
+  function readerTools(guide) {
+    var toggle = guide.querySelector('[data-reader-toggle]');
+    if (!toggle) return;
+    toggle.hidden = false;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('click', function () {
+      var open = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', String(!open));
+    });
+    guide.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || document.querySelector(':popover-open')) return;
+      if (toggle.getAttribute('aria-expanded') !== 'true') return;
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.focus();
+      event.preventDefault();
+    });
+  }
+
   function enhanceReader() {
     restoreReaderLink();
     var guide = document.querySelector('[data-reader-guide]');
     var article = document.querySelector('[data-reader-article], #page-content .chirp-theme-docs-layout__article-slot');
-    if (!guide || !article || guide.dataset.ready) return;
+    if (!guide || !article || readyGuides.has(guide)) return;
+    readyGuides.add(guide);
+    readerTools(guide);
     guide.dataset.ready = 'true';
     syncOutline();
     // Retain the original fragment target when Markdown repeats the masthead.
@@ -1538,10 +1630,15 @@
     var focus = guide.querySelector('[data-reader-focus]');
     readerHints(guide);
     if (focus) focus.hidden = false;
+    var focusLabel = focus?.querySelector('span')?.textContent;
+    var focusMode = focus?.getAttribute('aria-label');
+    var restore = focus?.dataset.restoreLabel || 'Show navigation';
     focus?.addEventListener('click', function () {
       var active = focus.getAttribute('aria-pressed') !== 'true';
       focus.setAttribute('aria-pressed', String(active));
-      focus.setAttribute('aria-label', active ? 'Show navigation' : 'Focus mode');
+      focus.setAttribute('aria-label', active ? restore : focusMode);
+      var label = focus.querySelector('span');
+      if (label) label.textContent = active ? restore : focusLabel;
     });
     sectionFinder(guide);
     previewMarkdown(guide);

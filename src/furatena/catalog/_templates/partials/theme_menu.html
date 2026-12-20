@@ -8,31 +8,31 @@
     class="theme-dropdown__button"
     popovertarget="{{ _menu_id }}"
     popovertargetaction="toggle"
-    title="Appearance"
-    aria-label="Open appearance menu"
+    title="{{ t('Appearance') }}"
+    aria-label="{{ t('Open appearance menu') }}"
   >
     <span class="theme-dropdown__icon" aria-hidden="true">{{ docs_icon('monitor', 20) }}</span>
-    <span class="theme-dropdown__label">Appearance</span>
+    <span class="theme-dropdown__label">{{ t('Appearance') }}</span>
     <span class="theme-dropdown__chevron" aria-hidden="true">{{ docs_icon('caret-down', 14) }}</span>
   </button>
 
   <div id="{{ _menu_id }}" popover class="theme-dropdown__menu--popover">
     <fieldset class="theme-menu-section">
-      <legend class="separator">Mode</legend>
+      <legend class="separator">{{ t('Mode') }}</legend>
 
       <button type="button" data-appearance="system" class="theme-option">
         {{ docs_icon('monitor', 18) }}
-        <span>System</span>
+        <span>{{ t('System') }}</span>
       </button>
 
       <button type="button" data-appearance="light" class="theme-option">
         {{ docs_icon('sun', 18) }}
-        <span>Light</span>
+        <span>{{ t('Light') }}</span>
       </button>
 
       <button type="button" data-appearance="dark" class="theme-option">
         {{ docs_icon('moon', 18) }}
-        <span>Dark</span>
+        <span>{{ t('Dark') }}</span>
       </button>
 
       <button type="button" data-appearance="oled" class="theme-option">

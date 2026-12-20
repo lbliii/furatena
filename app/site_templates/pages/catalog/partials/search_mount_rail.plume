@@ -18,7 +18,7 @@ input = true
 @layout
 {# L1 mount rail — product areas with live counts (Fern area-rail analogue). #}
 {% set mount_items = search_mount_rail | default([]) %}
-{% if mount_items | length > 1 %}
+{% if mount_items | length > 2 %}
 <nav class="search-shell-mount-rail" aria-label="Documentation mounts">
   {% for item in mount_items %}
   <a class="search-shell-mount-rail__item{% if item.active %} is-active{% end %}"

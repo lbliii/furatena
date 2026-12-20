@@ -204,12 +204,23 @@
 
   {% if backlinks %}
   <footer data-fura-part="backlinks" class="docs-footer chirp-theme-docs-layout__footer">
-    <span class="docs-footer-label">Linked from</span>
+    {% if backlinks | length > 8 %}
+    <details class="docs-referrers">
+      <summary>{% if i18n_enabled ?? false %}{{ t('Linked from {count} pages', count=backlinks | length) }}{% else %}Linked from {{ backlinks | length }} pages{% end %}</summary>
+      <ul data-page-directory="{{ t('Filter linking pages') }}">
+      {% for ref in backlinks %}
+      <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
+      {% end %}
+      </ul>
+    </details>
+    {% else %}
+    <span class="docs-footer-label">{{ t('Linked from') }}</span>
     <ul class="fura-list">
       {% for ref in backlinks %}
       <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
       {% end %}
     </ul>
+    {% end %}
   </footer>
   {% end %}
 </article>

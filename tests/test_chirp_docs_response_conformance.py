@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import html
 import json
+import os
 import re
 from pathlib import Path
 
@@ -627,7 +628,7 @@ def test_frozen_bulk_sidecars_serve_exact_bytes_in_preview_and_hybrid(
             "/catalog.json",
             headers={"If-None-Match": catalog.header("ETag") or ""},
         )
-        filtered = await client.get("/search.json?q=no-such-term")
+        filtered = await client.get("/search.json?q=absentfixtureword")
         return responses, cached, filtered
 
     docs = DocsApp.from_paths(
@@ -654,6 +655,11 @@ def test_frozen_bulk_sidecars_serve_exact_bytes_in_preview_and_hybrid(
     assert json.loads(filtered.text)["count"] == 0
 
     monkeypatch.undo()
+    # Author and preview now use the same serialization. Change the actual
+    # source to distinguish a live response from the previous snapshot.
+    (app_root / "content/docs/after-freeze.md").write_text(
+        "---\ntitle: Published after freeze\n---\n\nLive changes.\n"
+    )
     author = DocsApp.from_paths(
         app_root / "docs.yaml",
         repo_root=app_root,
@@ -662,7 +668,10 @@ def test_frozen_bulk_sidecars_serve_exact_bytes_in_preview_and_hybrid(
     )
     author_catalog = asyncio.run(TestClient(author.create_app()).get("/catalog.json"))
     assert author_catalog.status == 200
-    assert author_catalog.body != catalog_bytes
+    assert b"Published after freeze" not in catalog_bytes
+    assert "Published after freeze" in {
+        row["title"] for row in json.loads(author_catalog.body)["pages"]
+    }
     assert author_catalog.header("Cache-Control") is None
 
 
@@ -776,3 +785,58 @@ def test_railway_git_build_receipt_is_independent_of_runtime_variables(
     assert asyncio.run(fetch())["content"]["status"] == "unknown"
     receipt.write_text("broken")
     assert "railway" not in asyncio.run(fetch())
+
+
+def test_frozen_sidecar_cache_observes_atomic_swaps_and_bounds_memory(tmp_path: Path) -> None:
+    from furatena.catalog.frozen_artifacts import FrozenArtifactStore
+
+    root = tmp_path / "frozen"
+    root.mkdir()
+    store = FrozenArtifactStore(root, max_cache_bytes=6)
+
+    def read(name: str) -> bytes:
+        response = store.response(name, content_type="text/plain")
+        assert response is not None and isinstance(response.body, bytes)
+        return response.body
+
+    path = root / "a"
+    path.write_bytes(b"old")
+    original = path.stat()
+    assert read("a") == b"old"
+    replacement = root / "replacement"
+    replacement.write_bytes(b"new")
+    os.utime(replacement, ns=(original.st_atime_ns, original.st_mtime_ns))
+    replacement.replace(path)
+    assert read("a") == b"new"
+    for key in ("b", "c", "large"):
+        (root / key).write_bytes(key.encode() * 3)
+    assert read("b") == b"bbb"
+    assert read("a") == b"new"
+    assert read("c") == b"ccc"
+    assert read("large") == b"largelargelarge"
+    assert list(store._cache) == ["a", "c"]
+    outside = tmp_path / "outside"
+    outside.write_bytes(b"private")
+    (root / "escape").symlink_to(outside)
+    assert store.response("escape", content_type="text/plain") is None
+
+
+def test_frozen_mount_alias_and_copy_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog.freeze import _write_catalog_shard_route_alias
+
+    source = tmp_path / "mounts/docs/catalog.json"
+    target = tmp_path / "catalog/mounts/docs.json"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b'{"pages":[]}')
+    _write_catalog_shard_route_alias(tmp_path, "docs")
+    assert target.samefile(source)
+
+    def unavailable(*args: object) -> None:
+        raise OSError("No hard links on this filesystem")
+
+    monkeypatch.setattr(os, "link", unavailable)
+    _write_catalog_shard_route_alias(tmp_path, "docs")
+    assert not target.samefile(source)
+    assert target.read_bytes() == source.read_bytes()

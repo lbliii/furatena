@@ -60,14 +60,14 @@ input = true
         <div class="chirp-theme-doc-catalog-rail__group chirp-theme-doc-catalog-rail__group--actions" aria-label="Global actions">
           <button type="button"
                   class="fura-filter-rail__item chirp-theme-doc-catalog-rail__item chirp-theme-doc-catalog-rail__button nav-search-trigger"
-                  title="Search (⌘K)"
-                  aria-label="Search">
+                  title="{{ t('Search') }} (⌘K)"
+                  aria-label="{{ t('Search') }}">
             <span class="fura-filter-rail__mark chirp-theme-doc-catalog-rail__mark" aria-hidden="true">{{ docs_icon('magnifying-glass', 18) }}</span>
             <span class="fura-filter-rail__body">
-              <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">Search</strong>
+              <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">{{ t('Search') }}</strong>
             </span>
           </button>
-          <div class="chirp-theme-doc-catalog-rail__theme" title="Appearance">
+          <div class="chirp-theme-doc-catalog-rail__theme" title="{{ t('Appearance') }}">
             {% let theme_menu_id = "theme-menu-rail" %}
             {% block host_theme_menu %}{% end %}
           </div>

@@ -31,6 +31,10 @@ input = true
 type = "Node"
 input = true
 
+[i18n_enabled]
+type = "bool?"
+input = true
+
 @layout
 {% block catalog_hero_eyebrow %}
 {{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}
@@ -38,14 +42,22 @@ input = true
 
 {% block catalog_hero_metadata %}
 {% if child_page_count > 0 %}
-<span>{{ child_page_count }} item{{ '' if child_page_count == 1 else 's' }}</span>
+<span>{% if i18n_enabled ?? false %}{{ t('{count} item' if child_page_count == 1 else '{count} items', count=child_page_count) }}{% else %}{{ child_page_count }} item{{ '' if child_page_count == 1 else 's' }}{% end %}</span>
 {% end %}
 {% end %}
 
 {% block catalog_article %}
 {% block host_doc_article %}{% end %}
 {% if (section_children ?? ()) | length > 0 %}
-<section class="docs-section-children" aria-label="In this section">
+<section class="docs-section-children" aria-label="{{ t('In this section') }}">
+  {% if section_children | length > 24 %}
+  <h2>{{ t('In this section') }}</h2>
+  <ul data-page-directory="{{ t('Filter this section') }}">
+    {% for card in section_children %}
+    <li><a href="{{ card.href }}">{{ card.title }}</a></li>
+    {% end %}
+  </ul>
+  {% else %}
   <div class="fura-card-grid chirp-theme-directive-cards chirp-theme-directive-cards--children" data-cols="2">
     {% for card in section_children %}
     <a href="{{ card.href }}" class="fura-card fura-card--link fura-resource-card chirp-theme-directive-card chirp-theme-directive-card--child chirp-theme-directive-card--{{ card.type ?? 'page' }}">
@@ -62,6 +74,7 @@ input = true
     </a>
     {% end %}
   </div>
+  {% end %}
 </section>
 {% end %}
 {% end %}

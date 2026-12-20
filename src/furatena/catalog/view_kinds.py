@@ -58,6 +58,7 @@ _CATALOG_CONTEXT = frozenset(
         "page_title",
         "json_ld",
         "llm_txt_url",
+        "relative_page_actions",
     }
 )
 
@@ -168,6 +169,7 @@ _APP_OPTIONAL = (
             "node.title",
             "shell_mega_item",
             "site_home",
+            "site_nav.documentation.links",
             "site_mark",
             "site_tagline",
             "step_index",

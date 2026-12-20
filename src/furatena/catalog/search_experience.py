@@ -234,7 +234,10 @@ def search_nav_attrs(href: str) -> dict[str, str]:
         "hx-target": "#search-results-panel",
         "hx-push-url": "true",
         "hx-disinherit": "hx-select hx-target hx-swap",
-        "hx-select": "#search-results-panel",
+        # A nonempty selector requests a full document in HTMX 4. The
+        # partial already includes the panel wrapper and out-of-band facets.
+        "hx-select": "",
+        "hx-swap": "outerHTML",
     }
 
 
@@ -790,7 +793,7 @@ def search_facet_links(
 def search_popular_links(
     *,
     scope: str = "",
-    queries: tuple[str, ...] = ("htmx", "installation", "streaming"),
+    queries: tuple[str, ...] = (),
     section: str = "",
     mount: str = "",
     tag: str = "",
@@ -822,7 +825,7 @@ def search_popular_links(
 def search_aside_links(
     *,
     scope: str = "",
-    queries: tuple[str, ...] = ("htmx", "hypermedia", "streaming"),
+    queries: tuple[str, ...] = (),
     section: str = "",
     mount: str = "",
     tag: str = "",
@@ -1003,6 +1006,21 @@ def build_search_workspace_context(
         else ""
     )
 
+    # Suggest only titles visible in the current scope. Empty searches already
+    # have browse cards. Never invent popularity or draw from another catalog.
+    examples: list[str] = []
+    for card in page_cards:
+        title = getattr(card.node, "title", "").strip()
+        if (
+            title
+            and len(title) <= 48
+            and title.casefold() != query.casefold()
+            and title not in examples
+        ):
+            examples.append(title)
+        if len(examples) == 3:
+            break
+
     ctx: dict[str, object] = {
         "search_scope": scope,
         "search_incomplete": scoped is not None and not scoped.complete,
@@ -1051,6 +1069,7 @@ def build_search_workspace_context(
         "search_global_expand_nav_attrs": (search_nav_attrs(expand_url) if expand_url else {}),
         "search_reset_nav_attrs": search_nav_attrs("/search"),
         "search_popular_links": search_popular_links(
+            queries=tuple(examples),
             scope=scope,
             section=section,
             mount=mount,
@@ -1060,6 +1079,7 @@ def build_search_workspace_context(
         ),
         "search_aside_links": (
             search_aside_links(
+                queries=tuple(examples),
                 scope=scope,
                 section=section,
                 mount=mount,

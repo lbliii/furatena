@@ -43,6 +43,23 @@ from furatena.catalog.watch import SourceWatcher
 
 
 class TestCssBundle:
+    def test_packaged_css_keeps_literals_and_selector_boundaries(self) -> None:
+        from furatena.catalog.assets import _compact_css
+
+        css = """
+            /*! license */ .parent  .child, .note {
+              /* layout */
+              width: calc(100% - 2rem);
+              content: "/* keep */   ; , {}";
+            }
+        """
+        result = _compact_css(css)
+        assert "/*! license */" in result
+        assert "/* layout */" not in result
+        assert ".parent .child,.note{" in result
+        assert "calc(100% - 2rem)" in result
+        assert '"/* keep */   ; , {}"' in result
+
     def test_bundle_produces_single_file(self) -> None:
         from furatena.catalog.theme import _packaged_theme_assets
 
@@ -364,6 +381,14 @@ class TestAuthorPerf:
 
         html = asyncio.run(_fetch())
         assert "/docs-assets/theme." in html
+
+    def test_author_reload_without_inline_devtools(self, docs_client_author, monkeypatch) -> None:
+        monkeypatch.delenv("CHIRP_DEBUG", raising=False)
+        html = asyncio.run(docs_client_author.get("/")).text
+        assert "/__chirp__/dev-reload" in html
+        assert "/__chirp/debug/htmx.js" not in html
+        monkeypatch.setenv("CHIRP_DEBUG", "1")
+        assert "/__chirp/debug/htmx.js" in asyncio.run(docs_client_author.get("/")).text
 
     def test_branding_assets_in_author_mode(self, docs_client_author) -> None:
         async def _fetch(path: str) -> tuple[int, int]:

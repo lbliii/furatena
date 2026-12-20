@@ -49,7 +49,9 @@ def resolve_home(
         layout = home.layout
     else:
         return None
-    local = members is not None or node.url != "/"
+    language = node.lang
+    locale_root = node.url == f"/{language}/" and node.translation_key == "index"
+    local = members is not None or (node.url != "/" and not locale_root)
     hero = HomeHero() if local else home.hero
     example = () if local else home.example
 
@@ -59,6 +61,7 @@ def resolve_home(
         p.slug: p
         for p in pages
         if p.mount == node.mount
+        and (members is not None or p.meta.get("main_menu") is not False)
         and p.url != node.url
         and p.url.startswith("/")
         and not p.url.startswith("//")
@@ -82,12 +85,25 @@ def resolve_home(
         for item in site.navigation.documentation.links if site.navigation else ():
             if item.href in links:
                 selected.setdefault(item.href, links[item.href])
+
+        def relative_slug(page: DocNode) -> str:
+            return page.slug.removeprefix(f"{language}/") if locale_root else page.slug
+
         section_roots = [
-            page for page in candidates.values() if page.section_root and page.slug.count("/") <= 1
+            page
+            for page in candidates.values()
+            if page.section_root and relative_slug(page).count("/") <= 1
         ]
-        has_docs_children = any(page.slug.startswith("docs/") for page in section_roots)
-        for page in section_roots:
-            if has_docs_children and page.slug == "docs" and not (page.body_md or "").strip():
+        has_docs_children = any(relative_slug(page).startswith("docs/") for page in section_roots)
+        for page in sorted(section_roots, key=lambda item: item.weight):
+            slug = relative_slug(page)
+            if (
+                has_docs_children
+                and not (page.body_md or "").strip()
+                and (
+                    slug == "docs" or (slug == "docs/home" and page.description == node.description)
+                )
+            ):
                 links.pop(page.url, None)
                 continue
             selected.setdefault(page.url, links[page.url])
@@ -108,7 +124,7 @@ def resolve_home(
     if layout == "library" and not links:
         layout = "search"
     rich = layout in ("product", "platform")
-    title = node.title if local else site.name
+    title = node.title if local or locale_root else site.name
     limit = 4 if layout == "search" else 6 if rich else len(links)
     return Landing(
         layout,

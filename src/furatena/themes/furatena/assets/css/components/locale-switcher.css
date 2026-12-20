@@ -1,37 +1,44 @@
 /** Language switcher in the docs catalog sidebar. */
 
 .chirp-theme-locale-switcher {
-  padding: 0.75rem 1rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   border-bottom: 1px solid var(--color-border-subtle, rgba(148, 163, 184, 0.25));
 }
 
-.chirp-theme-locale-switcher__list {
+.reader-languages summary, .chirp-theme-locale-switcher__link {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.chirp-theme-locale-switcher__link {
-  display: inline-flex;
+  gap: .5rem;
   align-items: center;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
+  padding: .5rem;
+  min-height: 44px;
+  border-radius: .5rem;
+  color: inherit;
   text-decoration: none;
-  color: var(--color-text-muted, #64748b);
-  border: 1px solid transparent;
+  font: 500 .85rem/1.35 var(--interface, system-ui);
+  overflow-wrap: anywhere;
 }
-
-.chirp-theme-locale-switcher__link--active {
-  color: var(--color-text, #0f172a);
-  border-color: var(--color-border, rgba(148, 163, 184, 0.45));
-  background: var(--color-surface-raised, rgba(248, 250, 252, 0.8));
+.reader-languages summary { cursor: pointer; }
+.reader-languages summary::-webkit-details-marker { display: none; }
+.reader-languages summary span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-
-.chirp-theme-locale-switcher__link--missing {
-  opacity: 0.45;
-  cursor: not-allowed;
+.reader-languages summary::after {
+  content: "";
+  width: .4rem;
+  height: .4rem;
+  margin-inline-start: auto;
+  margin-inline-end: .35rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
+.reader-languages[open] summary::after { transform: rotate(225deg); }
+.chirp-theme-locale-switcher__list { display: grid; list-style: none; margin: 0; padding: 0; }
+.reader-languages :is(summary,a):is(:hover,:focus-visible),
+.chirp-theme-locale-switcher__link--active { background: color-mix(in srgb,currentColor 9%,transparent); }
+.reader-languages a[aria-current]::after { content: "✓"; margin-inline-start: auto; }
+.chirp-theme-locale-switcher__link--missing { color: color-mix(in srgb,currentColor 65%,transparent); }

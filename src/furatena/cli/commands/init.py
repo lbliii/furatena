@@ -379,26 +379,24 @@ def _branding_files(name: str) -> dict[str, str]:
 
 
 def _friendly_content(name: str) -> dict[str, str]:
+    title = "Publish your first guide" if name == "Documentation" else f"Welcome to {name}"
     return {
         "content/_index.md": dedent(
             f"""\
             ---
-            title: Welcome to {name}
-            description: A friendly starter site you can reshape into your product docs.
+            title: {json.dumps(title)}
+            description: Edit a Markdown page, add a guide, and build a site you can share.
             layout: home
             ---
 
-            # Welcome to {name}
-
-            Your docs site is live. Start with the [Get started](/docs/get-started/)
-            guide, then replace these pages with your real product content.
+            # {title}
             """
         ),
         "content/docs/_index.md": dedent(
             """\
             ---
             title: Documentation
-            description: Guides for adopting and shipping with your product.
+            description: From your first edit to a published site.
             weight: 10
             ---
 
@@ -413,58 +411,90 @@ def _friendly_content(name: str) -> dict[str, str]:
             f"""\
             ---
             title: Get started
-            description: From empty folder to a live docs page.
+            description: Preview an edit and build your site locally.
             weight: 20
             ---
 
             # Get started
 
-            You already ran `fura serve` — this page is proof it worked.
-
             ## Edit this page
 
-            Open `content/docs/get-started.md`, change a sentence, and save. In author
-            mode the open page reloads without a full rebuild.
+            Run `{DEFAULT_SPEC.run("serve")}` in your project folder and open the
+            printed address. Leave the server running while you work.
 
-            ## Next steps
+            1. Open `content/docs/get-started.md` in your editor.
+            2. Change this sentence and save. The preview updates automatically.
+            3. Edit `content/_index.md` to introduce your own project on the home page.
 
-            1. Replace the home page copy in `content/_index.md`
-            2. Add a guide under `content/docs/guides/`
-            3. Run `{DEFAULT_SPEC.run("check")}`, then `{DEFAULT_SPEC.run("build")}` when you are ready to publish
+            ## Build your site
+
+            In a second terminal, check the links and build the static files.
+
+            ```sh
+            {DEFAULT_SPEC.run("check")}
+            {DEFAULT_SPEC.run("build")}
+            ```
+
+            The finished site is in `public/`. To add a page,
+            [write a guide](/docs/guides/write-a-guide/).
             """
         ),
         "content/docs/guides/_index.md": dedent(
             """\
             ---
             title: Guides
-            description: How-to topics for common reader jobs.
+            description: Add a page to the navigation and link it to other guides.
             weight: 30
             ---
 
             # Guides
 
-            Start with [Write a guide](/docs/guides/write-a-guide/).
+            [Write a guide](/docs/guides/write-a-guide/) walks you through creating
+            a Markdown file, previewing its URL, and linking it from another page.
             """
         ),
         "content/docs/guides/write-a-guide.md": dedent(
             """\
             ---
             title: Write a guide
-            description: Keep each page one job, one outcome.
-            weight: 10
+            description: Create a Markdown page that readers can find.
+            weight: 50
             ---
 
             # Write a guide
 
-            Give each guide a single reader job. Link to related reference pages instead
-            of duplicating them.
+            ## Create a page
+
+            Save this example as `content/docs/guides/preview.md`.
+
+            ```markdown
+            ---
+            title: Preview a change
+            description: Review a draft.
+            weight: 60
+            ---
+
+            # Preview a change
+
+            Start the server and edit a line.
+            Save and check the preview.
+            ```
+
+            ## Link to the guide
+
+            Add `[Preview a change](/docs/guides/preview/)` to
+            `content/docs/guides/_index.md`. Open **Guides** in the preview and
+            follow the link to check the new page.
+
+            To change where the guide appears in the sidebar, adjust its
+            [front matter](/docs/reference/frontmatter/).
             """
         ),
         "content/docs/reference/_index.md": dedent(
             """\
             ---
             title: Reference
-            description: Stable fields and contracts.
+            description: Look up the fields that control page titles and order.
             weight: 40
             ---
 
@@ -477,14 +507,31 @@ def _friendly_content(name: str) -> dict[str, str]:
             """\
             ---
             title: Front matter
-            description: Title, description, weight, and layout fields.
-            weight: 10
+            description: Set the title, summary, order, and layout of a page.
+            weight: 50
             ---
 
             # Front matter
 
-            Use YAML front matter for `title`, `description`, `weight`, and optional
-            `layout` (for example `home` on the site root).
+            Put a YAML block at the very beginning of the Markdown file.
+            The two lines of dashes separate the fields from the page body.
+
+            ```yaml
+            ---
+            title: Preview a change
+            description: Review a draft.
+            weight: 60
+            ---
+            ```
+
+            ## Page fields
+
+            - **`title`** names the page in navigation and search results.
+            - **`description`** gives readers a short summary before the article.
+            - **`weight`** orders sibling pages. Lower numbers appear first.
+            - **`layout`** selects a view. For example, `content/_index.md` uses `home`.
+
+            See [Write a guide](/docs/guides/write-a-guide/) for a complete page.
             """
         ),
     }

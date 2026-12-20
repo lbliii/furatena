@@ -3,6 +3,9 @@
 
 {% block page_root %}
 <div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+{% for href in fura_surface_styles("api-reference" if reference_layout is defined and reference_layout else (catalog_surface ?? "doc")) %}
+<link rel="stylesheet" href="{{ href }}">
+{% end %}
 {% include "partials/agent_discovery.html" %}
 {% if fura_author_mode() and node is defined and node %}
 {{ fura_author_sse_markup(node) }}
@@ -45,11 +48,14 @@
 
   {% include "partials/docs_catalog_sidebar.html" %}
 {% if node is defined and node and fura_reader() %}
-<div class="{{ fura_reader() }}-guide" data-reader-guide>
+<div class="{{ fura_reader() }}-guide" data-reader-guide data-outline-label="{{ t('On this page') }}">
   {% let reader_prefix = fura_reader() %}
   {% include "partials/reader_sections.html" %}
+  <button type="button" data-reader-toggle hidden aria-expanded="false" aria-controls="reader-more">
+    {{ t('Tools') }} <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+  </button>
 {% end %}
-{% if not (reference_layout is defined and reference_layout) %}
+{% if not (reference_layout is defined and reference_layout) and not ((catalog_title_anchor ?? false) and node and node.toc | length == 1) %}
 {% block catalog_toc_aside %}{% end %}
 {% end %}
 {% if node is defined and node and fura_reader() %}

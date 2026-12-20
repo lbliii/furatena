@@ -16,7 +16,7 @@ from furatena.catalog.sources.scanner import file_to_url
 
 _ALLOWED_VISIBILITY = frozenset({"public", "private", "internal", "draft", "unlisted", "archived"})
 _DATE_FIELDS = ("published_at", "updated_at", "expires_at", "archived_at")
-_MD_LINK_RE = re.compile(r"\]\((/[^)#?]+)(?:[)#?][^)]*)?\)")
+_MD_LINK_RE = re.compile(r"\]\((/[^)#?]+)(?:[#?][^)]*)?\)")
 _WIKILINK_RE = re.compile(r"\[\[(?:([^:\]|]+):)?([^|\]]+)(?:\|[^\]]+)?\]\]")
 _LOG = logging.getLogger(__name__)
 

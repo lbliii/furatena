@@ -3,6 +3,9 @@
 
 {% block page_root %}
 <div id="page-root" class="fura-page-fill" data-fura-surface="{{ chirp_docs_surface | default('catalog') }}">
+{% for href in fura_surface_styles("search") %}
+<link rel="stylesheet" href="{{ href }}">
+{% end %}
 {% block page_root_inner %}
 {% block page_content %}
 <a href="#page-content" class="skip-link">Skip to main content</a>

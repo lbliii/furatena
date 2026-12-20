@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
@@ -38,6 +40,7 @@ from furatena.catalog.exceptions import ExportError
 from furatena.catalog.export import (
     api_operations_json,
     catalog_graph,
+    compact_json,
     llms_full_txt,
     llms_txt,
     meta_json,
@@ -122,10 +125,6 @@ class FreezeCatalogResult:
     edition_seconds: float = 0.0
 
 
-def _compact_json(payload: object) -> str:
-    return json.dumps(payload, separators=(",", ":")) + "\n"
-
-
 def _write_version_artifacts(
     out_dir: Path,
     registry: CatalogRegistry,
@@ -133,16 +132,14 @@ def _write_version_artifacts(
     base_url: str,
 ) -> tuple[list[str], bool]:
     """Refresh version artifacts and report whether their public bytes changed."""
-    payloads = {"versions.json": _compact_json(versions_manifest(registry, base_url=base_url))}
+    payloads = {"versions.json": compact_json(versions_manifest(registry, base_url=base_url))}
     mount_paths: list[str] = []
     for mount in public_versioned_mounts(registry):
         relative_path = versions_mount_path(str(mount.id))
         if relative_path is None:
             continue
         relative = relative_path.as_posix()
-        payloads[relative] = _compact_json(
-            versions_for_mount(registry, mount.id, base_url=base_url)
-        )
+        payloads[relative] = compact_json(versions_for_mount(registry, mount.id, base_url=base_url))
         mount_paths.append(relative)
 
     versions_root = out_dir / "versions" / "mounts"
@@ -192,7 +189,7 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
     graph = catalog_graph(shard)
     graph["mount"] = mount_id
     write_document_scope(mount_dir, shard, {page["node_id"] for page in graph["pages"]})
-    (mount_dir / "catalog.json").write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
+    (mount_dir / "catalog.json").write_text(compact_json(graph), encoding="utf-8")
 
     jobs: list[tuple[Path, Path, str, str, str | None]] = []
     keep_pages: set[Path] = set()
@@ -392,7 +389,14 @@ def _write_catalog_shard_route_alias(out_dir: Path, mount_id: str) -> None:
         return
     target = out_dir / route_path
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(source.read_bytes())
+    # Both paths are immutable aliases within the same staging tree. A new
+    # transaction copies existing files independently before rebuilding them.
+    target.unlink(missing_ok=True)
+    try:
+        os.link(source, target)
+    except OSError:
+        # Some deployment filesystems do not support hard links.
+        shutil.copyfile(source, target)
 
 
 def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
@@ -668,13 +672,13 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
                 path=out_dir / "catalog.json",
                 operation="freeze_catalog",
             )
-        (out_dir / "catalog.json").write_text(_compact_json(merged_graph), encoding="utf-8")
+        (out_dir / "catalog.json").write_text(compact_json(merged_graph), encoding="utf-8")
         (out_dir / "search.json").write_text(
-            _compact_json(search_json(registry, base_url=base)),
+            compact_json(search_json(registry, base_url=base)),
             encoding="utf-8",
         )
         (out_dir / "tools.json").write_text(
-            _compact_json(
+            compact_json(
                 tools_manifest(
                     registry,
                     base_url=base,
@@ -686,11 +690,11 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         api_operations_path = out_dir / "catalog" / "api-operations.json"
         api_operations_path.parent.mkdir(parents=True, exist_ok=True)
         api_operations_path.write_text(
-            _compact_json(api_operations_json(registry, base_url=base)),
+            compact_json(api_operations_json(registry, base_url=base)),
             encoding="utf-8",
         )
         (out_dir / "structure.json").write_text(
-            _compact_json(build_structure_index(registry)),
+            compact_json(build_structure_index(registry)),
             encoding="utf-8",
         )
         (out_dir / "sitemap.xml").write_text(
@@ -763,7 +767,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
             documents=registry.ast_documents(),
         )
         (out_dir / "semantic.json").write_text(
-            _compact_json(semantic.to_json()),
+            compact_json(semantic.to_json()),
             encoding="utf-8",
         )
         artifact_paths = [*required_agent_sidecars[:-1], *mount_discovery_paths]

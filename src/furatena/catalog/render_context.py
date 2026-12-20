@@ -5,10 +5,12 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field, replace
+from functools import partial
 from html import unescape
 from typing import Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlsplit
 
+from chirp.i18n import MessageCatalog
 from kida.template import Markup
 
 from furatena.catalog.access import AccessPermission, accessible_nodes
@@ -106,10 +108,13 @@ class RenderContextService:
     playground_url: str = field(default_factory=_playground_url)
 
     card_theme: SocialTheme = field(init=False)
+    messages: MessageCatalog = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         from furatena.catalog.theme import DocsTheme
 
+        directory = self.config.locales_dir or self.config.root / "locales"
+        object.__setattr__(self, "messages", MessageCatalog(directory))
         theme = self.theme or DocsTheme.from_docs_config(self.config)
         object.__setattr__(self, "card_theme", social_theme(self.config, theme))
 
@@ -146,7 +151,7 @@ class RenderContextService:
             if locale_match is not None
             else self.request_language(request, node=node)
         )
-        return self.locale_service.template_context(
+        context = self.locale_service.template_context(
             self.catalog,
             path=request.path if request is not None else "",
             node=node,
@@ -155,16 +160,31 @@ class RenderContextService:
             base_url=self.site_base(request),
         )
 
+        # Rendering can be deferred until after the request's locale scope exits.
+        # Bind to the requested language, including on fallback pages.
+        if self.config.i18n.enabled and active_lang in self.config.i18n.language_codes():
+            context["t"] = partial(self.messages.translate, active_lang)
+        return context
+
     def site_base(self, request: Any | None = None) -> str:
         host = request.headers.get("host") if request is not None else None
         return docs_base_url(host)
 
-    def site_context(self) -> dict[str, Any]:
+    def site_context(self, lang: str | None = None) -> dict[str, Any]:
         site = self.config.site
+        i18n = self.config.i18n
+        if not i18n.enabled or lang not in i18n.language_codes():
+            lang = None
+        home_url = f"/{lang}/" if lang and lang != i18n.default_language else "/"
         site_nav = (
             site.navigation
             if site.navigation_explicit
-            else derive_site_navigation(self.catalog, self.config)
+            else derive_site_navigation(
+                self.catalog,
+                self.config,
+                lang=lang,
+                labels=self.messages.load(lang) if lang else None,
+            )
         )
         default_nav = (
             site_nav == default_site_navigation(site.name)
@@ -179,6 +199,7 @@ class RenderContextService:
             "site_description": site.description,
             "site_mark": site.mark,
             "site_home": site.home,
+            "site_home_url": home_url,
             "minimal_home": False,
             "search_enabled": search_available.get(),
             "landing": None,
@@ -466,6 +487,10 @@ class RenderContextService:
             "child_page_count": child_count,
             "section_children": self._section_children(node, view_name, child_count),
             "llm_txt_url": llm_txt_url,
+            # An unconfigured export uses a loopback origin for metadata. Page
+            # actions must resolve against the host serving the downloaded site.
+            "relative_page_actions": static_nav_externalized.get()
+            and urlsplit(base).hostname in {"127.0.0.1", "localhost", "::1"},
             "breadcrumb_items": self.catalog.trail(node),
             "prev_page": prev_node,
             "next_page": next_node,
@@ -481,7 +506,7 @@ class RenderContextService:
                 card=card,
                 structured=structured,
             ),
-            **self.site_context(),
+            **self.site_context(page_lang),
             "signin_enabled": self.signin_enabled and request is not None,
             **channel_context(
                 self.catalog.channels_for(node.mount),
@@ -614,7 +639,7 @@ class RenderContextService:
             **self._tool_metadata(request),
             "node": None,
             **channel_context(self.catalog.channels, self.catalog.active_channel),
-            **self.site_context(),
+            **self.site_context(page_lang),
             "signin_enabled": self.signin_enabled and request is not None,
             **self.locale_context(request=request),
             **self.theme_effects_context(),

@@ -80,10 +80,14 @@ input = true
   <div class="search-workspace-panel__stats">
     <span class="search-workspace-panel__stat">
       <strong>{{ spotlight.result_count if search_query else spotlight.visible_pages }}</strong>
-      {{ "matches" if search_query else "pages" }}
+      {% if search_query %}
+      {{ "match" if spotlight.result_count == 1 else "matches" }}
+      {% else %}
+      {{ "page" if spotlight.visible_pages == 1 else "pages" }}
+      {% end %}
     </span>
     <span class="search-workspace-panel__stat">
-      <strong>{{ spotlight.section_count }}</strong> sections
+      <strong>{{ spotlight.section_count }}</strong> {{ "section" if spotlight.section_count == 1 else "sections" }}
     </span>
     {% if spotlight.top_tags | length > 0 %}
     <span class="search-workspace-panel__stat search-workspace-panel__stat--tags">

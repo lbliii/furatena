@@ -85,6 +85,7 @@ from furatena.catalog.export import (
     _query_entries,
     api_operations_json,
     catalog_graph,
+    compact_json,
     llms_full_txt,
     meta_json,
     search_json,
@@ -645,6 +646,7 @@ def register_author_routes(docs: Any, app: App) -> None:
             if not self.serve.auto_reload:
                 return
             last_generation = ""
+            first_check = True
             last_validation_rev = self.validation.revision
             async for _ in self.catalog._author_checks():
                 # A wakeup carries no data. Recheck this reader's access and revision.
@@ -658,6 +660,11 @@ def register_author_routes(docs: Any, app: App) -> None:
                             event=_AUTHOR_SSE_EVENT,
                             id=generation,
                         )
+                elif first_check:
+                    # Flush headers on idle pages before a quick navigation
+                    # cancels the pending fetch. Never delay an edit replay.
+                    yield SSEEvent(data="{}", event="author-ready")
+                first_check = False
                 val_rev = self.validation.revision
                 if val_rev != last_validation_rev:
                     last_validation_rev = val_rev
@@ -1385,7 +1392,7 @@ def register_search_routes(docs: Any, app: App) -> None:
                 include_preview=include_preview,
                 include_eol=include_eol,
             )
-        return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+        return Response(compact_json(body), content_type="application/json; charset=utf-8")
 
 
 def register_catalog_routes(docs: Any, app: App) -> None:
@@ -1407,7 +1414,7 @@ def register_catalog_routes(docs: Any, app: App) -> None:
             site_name=self.config.site.name,
             subject=self._output_access_subject(request),
         )
-        return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+        return Response(compact_json(body), content_type="application/json; charset=utf-8")
 
     @app.route("/catalog/api-operations.json", referenced=True)
     def catalog_api_operations_json(request: Request):
@@ -1423,7 +1430,7 @@ def register_catalog_routes(docs: Any, app: App) -> None:
             base_url=self._site_base(request),
             subject=self._output_access_subject(request),
         )
-        return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+        return Response(compact_json(body), content_type="application/json; charset=utf-8")
 
     @app.route("/semantic.json", referenced=True)
     def semantic_json_route(request: Request):
@@ -1439,7 +1446,7 @@ def register_catalog_routes(docs: Any, app: App) -> None:
             self.embedding_index,
             subject=self._output_access_subject(request),
         )
-        return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+        return Response(compact_json(body), content_type="application/json; charset=utf-8")
 
     @app.route("/structure.json", referenced=True)
     def structure_json_route(request: Request):
@@ -1454,7 +1461,7 @@ def register_catalog_routes(docs: Any, app: App) -> None:
             self.catalog,
             subject=self._output_access_subject(request),
         )
-        return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
+        return Response(compact_json(body), content_type="application/json; charset=utf-8")
 
     @app.route("/robots.txt", referenced=True)
     def robots(request: Request):
@@ -1609,12 +1616,11 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         )
         if frozen is not None:
             return frozen
-        body = json.dumps(
+        body = compact_json(
             catalog_graph(
                 self.catalog,
                 subject=self._output_access_subject(request),
             ),
-            indent=2,
         )
         return Response(body, content_type="application/json; charset=utf-8")
 
@@ -1654,7 +1660,7 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         graph = catalog_graph(shard, subject=subject)
         graph["mount"] = mount_id
         return Response(
-            json.dumps(graph, indent=2),
+            compact_json(graph),
             content_type="application/json; charset=utf-8",
         )
 

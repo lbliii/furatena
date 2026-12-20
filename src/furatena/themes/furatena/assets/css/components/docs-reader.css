@@ -479,7 +479,8 @@
       display:block; overflow-x:auto; max-width:100%; min-width:0;
       th {white-space:nowrap}
       td {min-width:7ch;overflow-wrap:break-word}
-      td:last-child {min-width:18ch}
+      td:first-child:has(code) {min-width:clamp(13rem, 44vw, 19rem)}
+      &:not(.fura-records) td:last-child {min-width:18ch}
     }
     [data-reader-byline] {display:flex;align-items:center;gap:10px;color:var(--muted);font:13px/1.5 var(--interface)}
     [data-reader-byline] span:first-child:not([data-reader-time]) {
@@ -1088,25 +1089,252 @@
   &:has([data-fura-steps][hidden]) figcaption { display: block; }
 }
 
-/* Static exports ship a small section sidebar inline for visitors without
-   JavaScript (QA-15). While scripting is enabled it stays hidden; the shared
-   fragment supplies the sidebar instead. */
-.fura-sidebar-nojs {
-  display: none;
+/* Small exports have the complete tree immediately, even before enhancement. */
+.fura-sidebar-nojs { display: contents; }
+#docs-sidebar:has(> .fura-sidebar-nojs) > noscript > .fura-sidebar--fallback { display: none; }
+
+.fura-marketing-container[data-width="wide"] { --fura-marketing-container-max: 80rem; }
+
+@media screen {
+  #page-root .docs-home-directory {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    width: min(100%, 62rem);
+    margin-inline: auto;
+    & > a {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1.35rem;
+      border: 1px solid var(--fura-border);
+      border-radius: .8rem;
+      color: var(--fura-text);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: start;
+      text-decoration: none;
+    }
+    & > a:is(:hover,:focus-visible) {
+      background: var(--fura-surface);
+      border-color: var(--fura-text-muted);
+    }
+    .chirp-theme-shell__mega-item-mark {
+      flex: none;
+      background: var(--fura-text);
+      color: var(--fura-bg);
+    }
+    .chirp-theme-shell__mega-item-title { font: 600 1.05rem/1.4 var(--font-family-sans); }
+    .chirp-theme-shell__mega-item-desc {
+      display: block;
+      margin-block-start: .3rem;
+      font: .9rem/1.5 var(--font-family-sans);
+      color: var(--fura-text-muted);
+    }
+  }
+  #docs-sidebar .docs-sibling-sections:has(a) {
+    display: grid;
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--rule);
+    & a {
+      padding: .5rem .625rem;
+      color: var(--ink);
+      border-radius: .35rem;
+      font: 500 .875rem/1.4 var(--interface);
+      overflow-wrap: anywhere;
+      white-space: normal;
+      text-decoration: none;
+    }
+    & a:is(:hover,:focus-visible) { background: var(--selection); color: var(--accent); }
+  }
 }
 
-@media (scripting: none) {
-  .fura-sidebar-nojs {
-    display: contents;
-  }
-
-  #docs-sidebar[data-fura-nav-src]:has(> .fura-sidebar-nojs) > [data-fura-nav-page] {
-    display: none;
+/* Reader actions stay inline without JS. On phones use labels instead of
+   hover hints. Spaces is also available in Sections, Studio in Actions. */
+@media screen {
+  #page-root [data-reader-toggle] { display: none; }
+  @media (width < 40rem) {
+    #page-root .docs-guide:has([data-reader-toggle]:not([hidden])) {
+      flex-wrap: wrap;
+      padding: 0;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: .4rem;
+      & [data-reader-tools] { gap: 0; }
+      & :is([data-reader-tools] :is(button, a), [data-reader-toggle]) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .35rem;
+        min-height: 42px;
+        min-width: 0;
+        padding: .25rem;
+        border: 0;
+        border-radius: .45rem;
+        background: transparent;
+        font: 500 .825rem/1.35 var(--interface);
+        color: var(--ink);
+        cursor: pointer;
+        flex: 1;
+      }
+      & :is([data-reader-tools] :is(button, a), [data-reader-toggle]):is(:hover,:focus-visible,[aria-expanded=true]) {
+        background: var(--selection);
+      }
+      & [data-reader-tools] span { display: inline; }
+      & .docs-tools { flex: 2; }
+      & .docs-tools :is(.docs-spaces,[data-reader-studio]), & [hidden] { display: none; }
+      & [data-reader-toggle][aria-expanded=true] svg { transform: rotate(180deg); }
+      & [data-reader-explore] { flex-basis: 100%; border-top: 1px solid var(--rule); }
+      & [data-reader-toggle][aria-expanded=false] ~ [data-reader-explore] { display: none; }
+      & [data-reader-explore] button { flex-direction: column; gap: 4px; font-size: .75rem; }
+    }
+    #page-root:has([data-reader-focus][aria-pressed=true]) .docs-guide:has([data-reader-toggle]) {
+      border: none;
+      padding: 0;
+      & :is([data-reader-toggle],[data-reader-explore],.docs-tools > :not([data-reader-focus])) { display: none; }
+      & [data-reader-focus] { background: var(--ink); color: var(--bg); padding-inline: 1rem; }
+    }
   }
 }
 
-@media (scripting: none) {
-  #docs-sidebar[data-fura-nav-src]:has(> .fura-sidebar-nojs) > noscript > .fura-sidebar--fallback {
-    display: none;
+#docs-sidebar [data-nav-retry] {
+  padding: .75rem;
+  border: 1px solid var(--fura-border);
+  border-radius: .5rem;
+  font: .875rem/1.5 var(--interface, sans-serif);
+  & button {
+    display: block;
+    min-height: 40px;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+.fura-container.fura-error { --fura-container-max: 52rem; }
+
+/* Dense indexes retain ordinary links with or without enhancement. */
+#page-root .docs-referrers summary {
+  cursor: pointer;
+  padding-block: .7rem;
+  font-weight: 550;
+}
+#page-root [data-page-directory] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#page-root [data-page-directory] li { margin: 0; padding: 0; }
+#page-root [data-page-directory] li[hidden],
+#page-root [data-directory-more][hidden] { display: none; }
+#page-root [data-page-directory] a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .5rem .25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  color: inherit;
+  font: 500 .94rem/1.4 var(--interface, system-ui);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+#page-root [data-page-directory] a:is(:hover,:focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+#page-root [data-directory-controls] {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin-block: .75rem;
+}
+#page-root [data-directory-controls] span {
+  font: 500 .82rem/1.4 var(--interface, system-ui);
+  max-width: 44%;
+}
+#page-root [data-directory-controls] input, #page-root [data-directory-more] {
+  min-height: 44px;
+  min-width: 0;
+  padding: .55rem .8rem;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  background: transparent;
+  color: inherit;
+  border-radius: .5rem;
+  font: 400 1rem/1.45 var(--interface, system-ui);
+}
+#page-root [data-directory-controls] input { flex: 1; }
+#page-root [data-directory-controls] input::placeholder {
+  color: color-mix(in srgb, currentColor 74%, transparent);
+  opacity: 1;
+}
+#page-root [data-directory-more] { margin-top: 1rem; width: 100%; cursor: pointer; }
+#page-root [data-directory-more]:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+
+
+/* Keep reference identifiers readable without scrolling the whole article. */
+#page-root:has([data-reader-bar]) .docs-content {
+  a[id]:empty { scroll-margin-top: calc(var(--bar-height) + 4rem); }
+  a:is([id],[name]):target + code { outline: 2px solid currentColor; outline-offset: 3px; }
+  /* Keep operation names intact beside their usage and description. */
+  table:has(th:nth-child(3):last-child):has(td:first-child > a[name] + code) {
+    :is(th,td) { padding-inline: .75rem; }
+    td:first-child { min-width: 9rem; }
+    td code { font-size: .8125rem; background: none; padding: 0; }
+    td:first-child code { font-weight: 600; }
+    @media screen and (width <= 40rem) {
+      thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      tbody, tbody tr:not([hidden]) { display: block; }
+      tbody tr { padding-block: 1rem; border-bottom: 1px solid var(--rule); }
+      tbody tr td { display: block; padding: 0; border: 0; font-size: .9rem; }
+      tbody tr td:nth-child(2) { margin-block: .5rem; color: var(--muted); }
+    }
+  }
+  table tr[hidden] { display: none; }
+  @media screen and (width <= 40rem) {
+    /* Typed API fields need the full width for both names and prose. */
+    table:has(th:nth-child(2):last-child):has(td:first-child > code + br + em):not(.fura-options) {
+      thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      tbody, tbody tr:not([hidden]) { display: block; }
+      tbody tr { padding-block: 1rem; border-bottom: 1px solid var(--rule); }
+      tbody tr td { display: block; padding: 0; border: 0; font-size: .9rem; }
+      tbody tr td:first-child {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .35rem .75rem;
+        margin-bottom: .4rem;
+        font-weight: 600;
+      }
+      td:first-child br { display: none; }
+      td:first-child em { font-size: .85rem; font-weight: 400; }
+    }
+    table.fura-records {
+      thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      tbody { display: block; }
+      tbody tr:not([hidden]) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        padding-block: .85rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      tbody tr td {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        font-size: .875rem;
+        overflow-wrap: anywhere;
+      }
+      tbody tr td:first-child:has(code) { flex-basis: 100%; min-width: 0; }
+      td[data-field]::before {
+        display: block;
+        content: attr(data-field);
+        font-size: .75rem;
+        color: var(--muted);
+      }
+    }
   }
 }

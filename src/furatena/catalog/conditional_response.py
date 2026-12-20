@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -12,6 +13,7 @@ from chirp.http.request import Request
 from chirp.http.response import FileResponse, Response
 from chirp.middleware.protocol import AnyResponse, Next
 from chirp.server.conditional import evaluate_conditional_response
+from chirp.server.devtools import DEVTOOLS_BOOT_SNIPPET
 
 from furatena.catalog.assets import RELEASE_PATH, AssetRelease
 from furatena.catalog.page_assets import PAGE_ASSET_MANIFEST_URL
@@ -116,6 +118,16 @@ class AssetResponseMiddleware:
         source = response.body
         text = source.decode("utf-8") if isinstance(source, bytes) else source
         rendered = release.html(text)
+        # Chirp debug mode also powers live reload. Its separate developer
+        # overlay needs inline styles blocked by the reader CSP. Keep the
+        # reload client intact and reserve the overlay for explicit debugging.
+        if DEVTOOLS_BOOT_SNIPPET in rendered and os.getenv("CHIRP_DEBUG", "").lower() not in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }:
+            rendered = rendered.replace(DEVTOOLS_BOOT_SNIPPET, "")
         if rendered != text:
             response = replace(
                 response,
