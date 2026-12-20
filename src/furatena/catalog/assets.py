@@ -287,6 +287,7 @@ class AssetRelease:
         self.files = _web_files(theme)
         self.transformed: dict[str, str] = {}
         self.versions: dict[str, str] = {}
+        self.source_digests: dict[str, str] = {}
         sources: dict[str, str] = {}
         inputs = [theme.presentation.content_digest, runtime]
         tracked = set(self.files.values()) if watch else set()
@@ -314,6 +315,7 @@ class AssetRelease:
                 with file.open("rb") as stream:
                     digest = hashlib.file_digest(stream, "sha256").hexdigest()
             inputs.extend((url, digest))
+            self.source_digests[url] = digest
             self.versions[url] = digest[:12]
         graph_key = hashlib.sha256("\0".join(inputs).encode()).hexdigest()[:24]
         # Resolve dependencies before their parents so a changed font or module

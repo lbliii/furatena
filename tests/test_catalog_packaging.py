@@ -128,3 +128,40 @@ def test_markdown_download_preserves_nested_example_fences() -> None:
         assert packaging.prefix_markdown_links(source, "/manual") == (
             example + "[actual]: /manual/actual\n[Read](/manual/read)\n"
         )
+
+
+@pytest.mark.parametrize("prefix", ["", "/manual/", "/日本語"])
+def test_compact_projection_matches_scoped_response(prefix: str) -> None:
+    import json
+
+    source = json.dumps(
+        {
+            "url": "/manual/",
+            "page_url": "/manual/page",
+            "otherurl": "/outside",
+            "self": "//remote.example.com",
+            "href": "/manual?q=test",
+            "page_href": "/guide/#first",
+            "body": """🦉 <a href='/guide/'>Start</a> <img SRC='/manual/pic'> <b other='/skip'>""",
+            "more": ["nested", {"url": "/日本語/"}],
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    routes = frozenset({"/manual/"})
+    expected = packaging.prefix_root_paths(source, prefix, routes=routes)
+    assert packaging._prefix_compact_json(source.encode(), prefix, routes) == expected.encode()
+
+
+def test_compact_projection_keeps_responsive_html_and_literal_code() -> None:
+    import json
+
+    raw = json.dumps(
+        {"url": "/page/", "body": """<img srcset='/a.png 1x, /b.png 2x'> {"url":"/literal"}"""},
+        separators=(",", ":"),
+    )
+    result = packaging._prefix_compact_json(raw.encode(), "/manual", frozenset())
+    assert json.loads(result) == {
+        "url": "/manual/page/",
+        "body": """<img srcset='/manual/a.png 1x, /manual/b.png 2x'> {"url":"/literal"}""",
+    }

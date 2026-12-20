@@ -87,6 +87,13 @@ def _source(name: str, root: Path) -> bytes:
     )
 
 
+def _build_args(released_version: str | None) -> list[str]:
+    """Furatena 0.7 replaced export --fresh with build --full."""
+    if released_version and tuple(map(int, released_version.split("."))) < (0, 7, 0):
+        return ["export", "--fresh"]
+    return ["build", "--full"]
+
+
 def _export(name: str, root: Path, archive: bytes, python: Path, *, released: bool = False) -> Path:
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(root, filter="data")
@@ -105,8 +112,7 @@ def _export(name: str, root: Path, archive: bytes, python: Path, *, released: bo
         "raise SystemExit(main())",
         "--app-root",
         str(site),
-        # Released Furatena versions predate `fura build`; only they still use the old command.
-        *(["export", "--fresh"] if released else ["build", "--full"]),
+        *_build_args(SITES[name].version if released else None),
         "--base-path",
         f"/{name}",
         "--base-url",
@@ -222,7 +228,7 @@ def _measure(
     assert values["paper"] != "rgba(0, 0, 0, 0)"
     assert values["label"] == values["ink"] != values["paper"], values
     if require_backlinks:
-        assert values["links"], "The Docs index must exercise Linked from"
+        assert values["links"], "The selected documentation page must exercise Linked from"
     assert all(color == values["accent"] for color in values["links"]), values
     page.keyboard.press("Escape")
     expect(menu).to_be_hidden()
@@ -347,15 +353,27 @@ def _check_homepage(page: Page, name: str) -> None:
     )
 
 
+def _backlink_route(pages: list[dict[str, Any]]) -> str:
+    """Choose a real backlink fixture from the released graph, shared by both runs."""
+    linked = {page["slug"] for page in pages if page.get("backlinks")}
+    for slug in ("docs", "docs/get-started", "docs/get-started/installation"):
+        if slug in linked:
+            return slug + "/"
+    raise AssertionError("Expected a documentation entry point with incoming links.")
+
+
 def _check_site(
     library: Library, public: Path, browser: Browser, report: dict[str, Any], *, baseline: bool
 ) -> None:
     name = library.name
     routes = ["docs/", "docs/get-started/"]
+    catalog = json.loads(((library.released or public) / "catalog.json").read_bytes())
+    backlink_route = _backlink_route(catalog["pages"])
+    if backlink_route not in routes:
+        routes.append(backlink_route)
     generated_index = False
     if name != "zoomies":
         routes.append("api/")
-        catalog = json.loads(((library.released or public) / "catalog.json").read_bytes())
         generated_index = any(
             entry["slug"] == "api" and entry["source_path"] == "autodoc:python:index"
             for entry in catalog["pages"]
@@ -387,7 +405,10 @@ def _check_site(
                         page.locator('[data-reference-layout="python"] .fura-jump input')
                     ).to_be_visible()
             assert page.locator("#main h1:visible").count() == 1, slug
-            for width in [1440, 1024, 390, 320] if slug == "docs/" else [1440, 390]:
+            # Check the live backlink component at every breakpoint, even
+            # when a library moved all incoming links off the Docs index.
+            widths = [1440, 1024, 390, 320] if slug in {"docs/", backlink_route} else [1440, 390]
+            for width in widths:
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 740})
                 for scheme in ("light", "dark"):
                     page.emulate_media(color_scheme=scheme)
@@ -407,7 +428,7 @@ def _check_site(
                         _measure(
                             page,
                             width,
-                            require_backlinks=slug == "docs/",
+                            require_backlinks=slug == backlink_route,
                             python_index=python_index,
                             baseline=baseline,
                             view=view,

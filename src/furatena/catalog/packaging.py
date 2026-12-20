@@ -29,6 +29,9 @@ _ROOT_PATH_RE = re.compile(
 # Look for a root-relative value first. Searching every quoted string for
 # a possible key suffix also scans all the article bodies in large catalogs.
 _JSON_URL_ENDINGS = ('"url', '"href', '"self', "_url", "_href")
+_JSON_FIELD_BYTES = tuple(key.encode() for key in _JSON_URL_ENDINGS)
+_INLINE_ATTR = re.compile(rb"\s(?:" + "|".join(_ROOT_PATH_ATTRS).encode() + rb")$", re.I)
+_ATTR_WIDTH = max(map(len, _ROOT_PATH_ATTRS)) + 1
 _JSON_URL_RE = re.compile(r'("\s*:\s*")(/[^"]*)(")')
 
 
@@ -190,6 +193,47 @@ def prefix_root_paths(text: str, base_path: str, *, routes: frozenset[str] = fro
     if '="/' in text or "='/" in text:
         text = _ROOT_PATH_RE.sub(html_repl, text)
     return _JSON_URL_RE.sub(json_repl, text)
+
+
+def _prefix_compact_json(raw: bytes, base_path: str, routes: frozenset[str]) -> bytes | bytearray:
+    """Scope a local bulk JSON projection without widening all its Unicode text.
+
+    Only the compact freeze encoder guarantees these literal separators.
+    Embedded single-quoted HTML attributes are also part of the public contract.
+    """
+    prefix = normalize_base_path(base_path)
+    if not prefix:
+        return raw
+    if b"srcset" in raw or b'="/' in raw:
+        return prefix_root_paths(raw.decode(), prefix, routes=routes).encode()
+    offsets = [
+        match.end() - 1
+        for match in re.finditer(b'":"/', raw)
+        if raw.endswith(_JSON_FIELD_BYTES, 0, match.start())
+    ]
+    for match in re.finditer(b"='/", raw):
+        end = match.start()
+        if _INLINE_ATTR.search(raw, max(0, end - _ATTR_WIDTH), end):
+            offsets.append(match.end() - 1)
+
+    insert = prefix.encode()
+    view = memoryview(raw)
+    result = bytearray()
+    start = 0
+    for offset in sorted(offsets):
+        if raw.startswith(b"//", offset):
+            continue
+        if raw.startswith(insert, offset):
+            end = raw.find(raw[offset - 1 : offset], offset)
+            if end < 0 or _already_scoped(raw[offset:end].decode(), prefix, routes):
+                continue
+        result.extend(view[start:offset])
+        result.extend(insert)
+        start = offset
+    if not start:
+        return raw
+    result.extend(view[start:])
+    return result
 
 
 def prefix_markdown_links(

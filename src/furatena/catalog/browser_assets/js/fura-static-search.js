@@ -145,6 +145,7 @@
     });
     var best = null;
     var roleMatch = false;
+    var bodyMatches;
     var multi = /\s/.test(needle);
     (entry.sections || []).forEach(function (section) {
       var heading = (section.heading || "").toLowerCase();
@@ -160,9 +161,15 @@
       }
       terms.forEach(function (term) {
         var inBody = body.includes(term);
-        var points = (heading.includes(term) ? 8 : 0) + (inBody ? 3 : 0);
-        total += points;
-        if (!role) score += points;
+        // Repeated boilerplate across sections is one piece of evidence
+        // for the page. Still score each section to choose its own anchor.
+        var headingPoints = heading.includes(term) ? 8 : 0;
+        total += headingPoints;
+        if (inBody && !bodyMatches?.has(term)) {
+          (bodyMatches ??= new Set()).add(term);
+          total += 3;
+        }
+        if (!role) score += headingPoints + (inBody ? 3 : 0);
         else if (inBody && !title.includes(term)) score += 3;
       });
       var phrase = role || (multi && (exact || body.includes(needle)));
