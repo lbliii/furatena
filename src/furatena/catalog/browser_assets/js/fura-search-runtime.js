@@ -345,6 +345,15 @@
     }
   }
 
+  // The previous query's links are still visible during the input delay.
+  // The live search response replaces the entire panel, including inert.
+  document.addEventListener("input", function (event) {
+    if (window.FURA_STATIC || event.target.id !== "search-page-input") return;
+    var panel = document.getElementById("search-results-panel");
+    var current = new URLSearchParams(location.search).get("q") || "";
+    if (panel) panel.inert = event.target.value.trim() !== current.trim();
+  });
+
   function syncSearchAfterSwap(event) {
     var panel = document.getElementById("search-results-panel");
     if (panel && (event.target === panel || event.detail?.target === panel)) {
