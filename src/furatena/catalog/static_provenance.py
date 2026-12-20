@@ -133,3 +133,44 @@ def static_build_inputs(
     if all(path.is_file() for path in caches):
         result["inventories"] = _digest([_tree(path) for path in caches])
     return result
+
+
+def local_catalog_identity(root: Path) -> str | None:
+    """Identify self-contained local inputs. External and managed sources use live sync."""
+    from furatena.catalog.identity import is_default_identity
+    from furatena.catalog.seo import docs_base_url
+
+    config = load_docs_config(root / "docs.yaml")
+    if (
+        len(config.mounts) != 1
+        or config.mounts[0].source.provider != "filesystem"
+        or config.mounts[0].editions is not None
+        or not config.mounts[0].content_root.resolve().is_relative_to(root)
+        or not is_default_identity(config.identity.to_meta())
+        or config.inventories_path
+        or config.brand
+        or config.presentation.skin
+        or config.presentation.layout
+        or config.presentation.overrides
+        or config.compose
+    ):
+        return None
+    inputs = static_build_inputs(
+        root, base_path=os.environ.get("FURA_BASE_PATH", ""), site_url=docs_base_url()
+    )
+    if inputs is None:
+        return None
+    return _digest(
+        [
+            "local-catalog-v1",
+            str(root),
+            inputs,
+            _tree(config.standards_path),
+            {key: value for key, value in os.environ.items() if key.startswith("FURA_")},
+        ]
+    )
+
+
+def local_catalog_receipt(identity: str, frozen: Path) -> str:
+    """Private digest of both sides of the cache. Never trust a published path list."""
+    return _digest([identity, _tree(frozen)])

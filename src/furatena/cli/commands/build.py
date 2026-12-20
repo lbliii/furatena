@@ -92,6 +92,8 @@ def _build_catalog(
             autodoc=True,
             autodoc_config=_autodoc_config(args, repo_root),
             allow_lifecycle_errors=allow_lifecycle_errors,
+            # Only site builds repeat lifecycle validation during export.
+            cache_local_catalog=allow_lifecycle_errors,
         )
     )
 
