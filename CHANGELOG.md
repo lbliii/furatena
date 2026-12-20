@@ -12,6 +12,7 @@ reviewed files in `changelog.d/`.
 
 - Follow one Markdown edit from a starter guide to the published page, search results, downloadable Markdown and a direct section link. ([#894](https://github.com/lbliii/furatena/issues/894))
 - Release checks now compare each library guide built with Furatena 0.8.2 against its last successful deployment on the previous publisher. ([#900](https://github.com/lbliii/furatena/issues/900))
+- The agent guide shows how to distinguish a missed source from a correct empty result in a retrieval report. ([#909](https://github.com/lbliii/furatena/issues/909))
 
 ### Fixed
 
