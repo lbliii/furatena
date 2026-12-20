@@ -113,8 +113,12 @@ input = true
     {{ t('Tools') }} <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
   </button>
 {% end %}
-{% if not (reference_layout is defined and reference_layout) and not ((catalog_title_anchor ?? false) and node and node.toc | length == 1) %}
+{% if not (reference_layout is defined and reference_layout) %}
+{% if (catalog_title_anchor ?? false) and node and node.toc | length == 1 %}
+<aside id="toc-panel" hidden><a href="#{{ catalog_title_anchor }}">{{ node.title }}</a></aside>
+{% else %}
 {% block catalog_toc_aside %}{% end %}
+{% end %}
 {% end %}
 {% if node is defined and node and fura_reader() %}
   {% let reader_prefix = fura_reader() %}

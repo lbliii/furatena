@@ -785,6 +785,7 @@
         "src/furatena/catalog/fixtures/**",
         "src/furatena/catalog/inventories/**",
         "src/furatena/catalog/migrate/**",
+        "examples/kubernetes-hugo-links.json",
         "src/furatena/catalog/runtime_bounds.py",
         "src/furatena/catalog/schemas/**",
         "src/furatena/catalog/activ*.py",

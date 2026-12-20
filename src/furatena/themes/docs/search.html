@@ -69,6 +69,8 @@
         <input id="search-page-global" type="checkbox" role="switch" name="global" value="1"{% if global_search %} checked{% end %}{% if not search_query %} disabled{% end %}>
         <span>All sources</span>
       </label>
+      {% elif not (search_scope | default('')) %}
+      <input id="search-page-global" type="checkbox" hidden disabled{% if global_search %} checked{% end %}>
       {% end %}
     </div>
     <noscript><button type="submit">Search</button></noscript>
