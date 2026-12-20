@@ -102,6 +102,12 @@ fura migrate --hugo ./website --section docs --locales en,zh-cn,ja,ko,fa \
 The importer tries published paths, redirects, aliases and the source inventory
 before consulting the map. A missing local replacement stays unresolved. A map
 fragment replaces the original fragment, and the original query is preserved.
+For moved sections, use a key such as `/docs/types/#old` and a local value
+such as `/docs/types/#new`. Existing anchors always win. The importer checks
+the replacement against the target article, then records accepted changes in
+`fragment_rewrites` with their source and reason. Without a rule it uses a
+unique heading match, an explicit symbol label, or the same section ID on the
+reader's translation or default page. Review ambiguous IDs in the rendered audit.
 Check `rewrites` for entries marked `reviewed` and `unused_link_map` for stale
 or unresolved rules. The rendered article audit checks local paths, including
 fallback pages. The separate `rendered_links.fragments` section checks IDs and named

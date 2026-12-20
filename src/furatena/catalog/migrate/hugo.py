@@ -2398,6 +2398,7 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
             f"- **Redirected to imported pages:** {links.get('redirected_count', 0)}",
             f"- **Pages on the source site:** {links.get('source_hosted_count', 0)} links still require the original host.",
             f"- **Other external destinations:** {links.get('external_count', 0)} references use reviewed HTTPS links.",
+            f"- **Section links repaired:** {links.get('fragment_rewrite_count', 0)} references now target verified sections or replacement pages.",
             f"- **Unused replacements:** {len(links.get('unused_link_map', []))} link map entries.",
             f"- **Reviewed replacements:** {links.get('reviewed_count', 0)} references use the supplied link map.",
             f"- **Broken references:** {links['broken_count']} ({links['unique_broken_targets']} unique targets)",
