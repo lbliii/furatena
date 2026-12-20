@@ -101,6 +101,7 @@ where = ["src"]
   "_templates/**/*.html",
   "vendor/*.js",
   "_scene_probe.js",
+  "_wide_probe.js",
   "browser_assets/js/*.js",
   "browser_assets/css/*.css",
 ]
