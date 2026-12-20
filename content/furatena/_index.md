@@ -92,6 +92,8 @@ The right guide came first both times. The old link skipped the advice to start 
 
 [Try it on Pounce](https://lbliii.github.io/pounce/search/?q=How+many+workers+should+I+run%3F)
 
+### How we tested site search
+
 We recorded the first result and the rank of the intended guide on each site. We repeated the searches on phone and desktop screens after upgrading from Furatena 0.8.2 to 0.8.3. Live results can change as the docs evolve.
 
 [See the test cases](https://github.com/lbliii/furatena/blob/v0.8.3/tests/fixtures/reader-questions.json) · [Run the checks](https://github.com/lbliii/furatena/blob/v0.8.3/tests/README.md#reader-questions-across-libraries)

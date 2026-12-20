@@ -477,7 +477,7 @@ def test_home_markdown_carries_the_rendered_guide_and_search_examples(
     # Compare the actual cards and recorded answers, including the inactive tabs.
     text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", markdown).replace("`", "")
     text = " ".join(text.split())
-    for tag in ("h2", "h3", "p", "code"):
+    for tag in ("h2", "h3", "p", "code", "summary"):
         blocks = re.findall(rf"<{tag}\b[^>]*>(.*?)</{tag}>", article, re.S)
         assert blocks, tag
         for block in blocks:
