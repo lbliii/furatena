@@ -10297,6 +10297,17 @@
         },
         {
           "annotations": {
+            "return": "str",
+            "url": "str"
+          },
+          "description": "Select the unambiguous Markdown download for a public page URL.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.export.markdown_page_alias",
+          "signature": "def markdown_page_alias(url: str) -> str",
+          "url": "/api/furatena/catalog/export/#furatenacatalogexportmarkdown_page_alias"
+        },
+        {
+          "annotations": {
             "catalog": "Any | None",
             "config": "Any | None",
             "return": "dict[str, Any]"
