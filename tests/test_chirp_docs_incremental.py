@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO / "app"
@@ -228,3 +231,63 @@ def test_retargeting_a_link_refreshes_both_backlink_readers(tmp_path: Path) -> N
         assert node
         assert bool(catalog.backlinks_for(node)) == (slug == "after")
         assert "page-root" in catalog.invalidation_hints(slug)
+
+
+def test_large_frozen_sidecars_are_portable_and_lazy(tmp_path: Path) -> None:
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    main(["init", str(site), "--name", "Scale"])
+    large = site / "content/docs/large.md"
+    large.write_text("---\ntitle: Large\n---\n## Needle\n\n" + "Portable catalog.\n\n" * 500)
+    args = ["--app-root", str(site), "build", "--catalog-only"]
+    main(args)
+    frozen = site / "frozen"
+    slug = "docs/large"
+
+    def record(root: Path) -> dict:
+        pages = json.loads((root / "catalog.json").read_bytes())["pages"]
+        return next(p for p in pages if p["slug"] == slug)
+
+    page = record(frozen)
+    mount = frozen / "mounts" / page["mount"]
+    assert page["native_ast"]["path"] == record(mount)["ast_path"] == "docs/large.json.gz"
+    path = mount / "ast" / page["ast_path"]
+    packed = path.read_bytes()
+    raw = gzip.decompress(packed).decode()
+    assert len(packed) < len(raw)
+    catalog = DocCatalog.from_frozen(mount, mount=page["mount"])
+    node = catalog.get_by_slug(slug)
+    assert node is not None and node.ast_json == raw
+    assert node in catalog.search("Needle")
+    assert slug not in catalog._ast_documents
+    assert node.node_id in catalog.ast_documents()
+    main([*args, "--full"])
+    assert path.read_bytes() == packed
+    large.write_text("---\ntitle: Short\n---\nA short page.")
+    main(args)
+    assert record(mount)["ast_path"] == "docs/large.json"
+    assert path.with_suffix("").is_file() and not path.exists()
+
+
+def test_sidecar_loader_rejects_invalid_and_oversized_data(tmp_path: Path, monkeypatch) -> None:
+    from furatena.catalog import ast_store
+    from furatena.catalog.exceptions import CatalogLoadError
+
+    root = tmp_path / "ast"
+    root.mkdir()
+    outside = tmp_path / "elsewhere.json"
+    outside.write_text("{}")
+    (root / "link.json").symlink_to(outside)
+    for relative in ("../elsewhere.json", "link.json", str(outside)):
+        with pytest.raises(CatalogLoadError, match="escapes"):
+            ast_store.read_sidecar(root, relative)
+    path = root / "page.json.gz"
+    path.write_bytes(b"invalid")
+    with pytest.raises(CatalogLoadError, match="Invalid frozen AST"):
+        ast_store.read_sidecar(root, path.name)
+    monkeypatch.setattr(ast_store, "_MAX_AST_BYTES", 1024)
+    path.write_bytes(gzip.compress(b"x" * 1025))
+    with pytest.raises(CatalogLoadError, match="size limit"):
+        ast_store.read_sidecar(root, path.name)
+    assert ast_store.sidecar_path("large", "x" * 9000) == "large.json"

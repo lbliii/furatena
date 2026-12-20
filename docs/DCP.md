@@ -229,6 +229,13 @@ Index-time derived fields (v3):
 }
 ```
 
+In frozen mounts, both paths name the same file relative to the mount's
+`ast/` directory. Follow the recorded path instead of deriving it from the slug.
+A `.json.gz` suffix denotes gzip-compressed UTF-8 JSON. Writers use deterministic
+compression for large documents and plain JSON for small documents and those
+over the 32 MiB decoded limit. A catalog can contain both encodings. Readers
+that only need search text and section metadata can ignore this optional tier.
+
 ## Registered content formats (initial)
 
 | `content_format` | Adapter | Status |

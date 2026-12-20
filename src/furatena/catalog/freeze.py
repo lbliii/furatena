@@ -18,6 +18,7 @@ from furatena.catalog.assets import (
     copy_tree_files,
     write_assets_manifest,
 )
+from furatena.catalog.ast_store import sidecar_path, write_sidecar
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
 from furatena.catalog.autodoc_cache import (
     autodoc_fingerprint,
@@ -68,6 +69,7 @@ from furatena.catalog.packaging import (
     validate_packaging_lifecycle,
 )
 from furatena.catalog.presentation_pack import resolve_presentation
+from furatena.catalog.record_types import CatalogGraphRecord
 from furatena.catalog.registry import CatalogRegistry
 from furatena.catalog.renderer_fingerprint import (
     read_renderer_fingerprint,
@@ -173,11 +175,18 @@ def _write_frozen_page(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(html + "\n", encoding="utf-8")
     if ast_json:
-        ast_dir = mount_dir / "ast"
-        ast_dir.mkdir(parents=True, exist_ok=True)
-        ast_target = ast_dir / f"{slug_path}.json"
-        ast_target.parent.mkdir(parents=True, exist_ok=True)
-        ast_target.write_text(ast_json + "\n", encoding="utf-8")
+        write_sidecar(mount_dir / "ast" / sidecar_path(slug_path, ast_json), ast_json)
+
+
+def _record_sidecar_paths(graph: CatalogGraphRecord, out_dir: Path) -> None:
+    """Advertise actual files, including older plain JSON in reused mounts."""
+    for page in graph["pages"]:
+        if relative := page.get("ast_path"):
+            compressed = relative + ".gz"
+            if (out_dir / "mounts" / page["mount"] / "ast" / compressed).is_file():
+                page["ast_path"] = compressed
+                if native := page.get("native_ast"):
+                    native["path"] = compressed
 
 
 def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, workers: int) -> int:
@@ -189,7 +198,6 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
     graph = catalog_graph(shard)
     graph["mount"] = mount_id
     write_document_scope(mount_dir, shard, {page["node_id"] for page in graph["pages"]})
-    (mount_dir / "catalog.json").write_text(compact_json(graph), encoding="utf-8")
 
     jobs: list[tuple[Path, Path, str, str, str | None]] = []
     keep_pages: set[Path] = set()
@@ -203,7 +211,7 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
         html = snapshot.body_html(node)
         keep_pages.add(pages_dir / f"{slug_path}.html")
         if node.ast_json:
-            keep_ast.add(mount_dir / "ast" / f"{slug_path}.json")
+            keep_ast.add(mount_dir / "ast" / sidecar_path(slug_path, node.ast_json))
         jobs.append((pages_dir, mount_dir, slug_path, html, node.ast_json))
 
     if workers > 1 and len(jobs) > 1:
@@ -231,7 +239,9 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
             )
 
     prune_stale_files(pages_dir, keep_pages, suffixes=(".html",))
-    prune_stale_files(mount_dir / "ast", keep_ast, suffixes=(".json",))
+    prune_stale_files(mount_dir / "ast", keep_ast, suffixes=(".json", ".json.gz"))
+    _record_sidecar_paths(graph, out_dir)
+    (mount_dir / "catalog.json").write_text(compact_json(graph), encoding="utf-8")
 
     return len(jobs)
 
@@ -661,6 +671,7 @@ def _freeze_catalog_locked(options: FreezeCatalogOptions) -> FreezeCatalogResult
         )
     ):
         merged_graph = catalog_graph(registry)
+        _record_sidecar_paths(merged_graph, out_dir)
         from furatena.catalog.dcp_validate import validate_catalog_payload
 
         dcp_errors = validate_catalog_payload(merged_graph)

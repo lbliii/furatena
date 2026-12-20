@@ -2596,7 +2596,7 @@ class CatalogRegistry:
         """Project local Patitas documents without touching remote catalogs."""
         documents: dict[str, Document] = {}
         for shard in self._local_active_shards().values():
-            documents.update(shard.ast_documents())
+            documents.update(shard.cached_ast_documents())
         return documents
 
     @classmethod
