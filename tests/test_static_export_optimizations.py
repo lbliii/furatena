@@ -502,6 +502,8 @@ def test_publication_rotates_verified_staging_only_for_independent_edits(tmp_pat
 
     site = tmp_path / "site"
     main(["init", str(site), "--name", "Rotate"])
+    config = site / "docs.yaml"
+    config.write_text(config.read_text().replace("og_images: false", "og_images: true"))
     args = ["--app-root", str(site), "build", "--base-url", "https://example.org"]
     first = site / "content/docs/one.md"
     second = site / "content/docs/two.md"
@@ -523,13 +525,21 @@ def test_publication_rotates_verified_staging_only_for_independent_edits(tmp_pat
 
     with patch.object(AtomicDirectoryTransaction, "_seed", observe):
         first.write_text(first.read_text().replace("Initial", "Revised"))
-        main([*args, "--incremental"])
-        assert copied == [public.resolve()]
-        assert "Initial entry" in (slot / "docs/one/index.html").read_text()
-        second.write_text(second.read_text().replace("Second", "Another"))
         with patch.object(
             static_export, "detect_html_features", wraps=static_export.detect_html_features
         ) as detect:
+            main([*args, "--incremental"])
+            assert detect.call_count == 1
+        assert copied == [public.resolve()]
+        assert (public / "og").is_dir()
+        assert "Initial entry" in (slot / "docs/one/index.html").read_text()
+        second.write_text(second.read_text().replace("Second", "Another"))
+        with (
+            patch.object(static_export, "_write_card", side_effect=AssertionError),
+            patch.object(
+                static_export, "detect_html_features", wraps=static_export.detect_html_features
+            ) as detect,
+        ):
             main([*args, "--incremental"])
             assert detect.call_count == 2
         assert (public / "docs-vendor/mermaid.min.js").is_file()

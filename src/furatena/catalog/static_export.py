@@ -49,6 +49,7 @@ from furatena.catalog.operation_lease import (
 )
 from furatena.catalog.packaging import (
     PackagingLifecycleError,
+    _prefix_compact_json,
     normalize_base_path,
     prefix_manifest_urls,
     prefix_markdown_links,
@@ -228,7 +229,7 @@ def _load_manifest_fingerprints(
     ):
         return {}, ""
     if verified is not None:
-        # The complete artifact set was verified before the directory rename.
+        # The complete artifact set was verified before rendering.
         return dict(manifest.route_fingerprints), str(
             manifest.fingerprints.get("reader_index") or ""
         )
@@ -661,6 +662,7 @@ def _copy_theme_assets(
     base_path: str,
     *,
     page_manifest: PageAssetManifest | None = None,
+    verified_files: dict[str, str],
 ) -> int:
     release = docs_app.asset_release
     existing: list[tuple[Path, Path]] = []
@@ -669,10 +671,19 @@ def _copy_theme_assets(
             continue
         relative = Path(url.lstrip("/"))
         target = output_dir / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
         written_paths.add(relative)
         prepared = _published_asset(url, source, release.transformed.get(url), base_path)
-        if source.suffix.lower() == ".webmanifest":
+        manifest = source.suffix.lower() == ".webmanifest"
+        # Compare full source digests, never truncated browser cache keys.
+        if (
+            verified_files
+            and prepared is None
+            and not manifest
+            and verified_files.get(relative.as_posix()) == "sha256:" + release.source_digests[url]
+        ):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if manifest:
             text = prepared if prepared is not None else source.read_text(encoding="utf-8")
             target.write_text(prefix_manifest_urls(text, base_path), encoding="utf-8")
         elif prepared is not None:
@@ -697,13 +708,24 @@ def _copy_theme_assets(
 
 
 def _copy_frozen_sidecar(
-    frozen_dir: Path | None, name: str, output_dir: Path, base_path: str, routes: frozenset[str]
+    frozen_dir: Path | None,
+    name: str,
+    output_dir: Path,
+    base_path: str,
+    routes: frozenset[str],
+    *,
+    compact: bool = False,
 ) -> bool:
     if frozen_dir is None:
         return False
     source = frozen_dir / name
     if not source.is_file():
         return False
+    if compact:
+        (output_dir / name).write_bytes(
+            _prefix_compact_json(source.read_bytes(), base_path, routes)
+        )
+        return True
     body = source.read_text(encoding="utf-8")
     if name.endswith(".json"):
         body = prefix_root_paths(body, base_path, routes=routes)
@@ -1184,6 +1206,19 @@ async def _export_async(
             if options.incremental
             else ({}, "")
         )
+        verified_files = (
+            {item.path: item.fingerprint for item in verified.artifacts if item.fingerprint}
+            if verified
+            else {}
+        )
+
+        def can_reuse(route: str, relative: Path, fingerprint: str) -> bool:
+            if not options.incremental or manifest_fps.get(route) != fingerprint:
+                return False
+            if verified is not None:
+                return relative.as_posix() in verified_files
+            return (output_dir / relative).is_file()
+
         from furatena.catalog.renderer_fingerprint import (
             read_renderer_fingerprint,
             renderer_fingerprint,
@@ -1299,11 +1334,7 @@ async def _export_async(
                     ).hexdigest()
                 route_fps[url_path] = fp
                 rel = url_path_to_output_file(url_path)
-                if (
-                    options.incremental
-                    and manifest_fps.get(url_path) == fp
-                    and (output_dir / rel).is_file()
-                ):
+                if can_reuse(url_path, rel, fp):
                     if url_path in previous_features:
                         feats = set(previous_features[url_path])
                     else:
@@ -1319,6 +1350,19 @@ async def _export_async(
                     continue
                 page_jobs.append((url_path, rel, node))
 
+            # Verified image pairs need neither another disk read nor a worker.
+            if verified_files:
+                for stem in list(unique_cards):
+                    pair = (f"og/{stem}.png", f"og/{stem}.jpg")
+                    if all(
+                        path in verified_files
+                        and verified_files[path] == "sha256:" + manifest_fps.get("/" + path, "")
+                        for path in pair
+                    ):
+                        for path in pair:
+                            written_paths.add(Path(path))
+                            route_fps["/" + path] = manifest_fps["/" + path]
+                        del unique_cards[stem]
             card_lock = threading.Lock()
 
             def _render_card_job(card_obj: Any) -> None:
@@ -1441,14 +1485,19 @@ async def _export_async(
                         ).hexdigest()
                 if fp is not None:
                     route_fps[url_path] = fp
-                    if (
-                        options.incremental
-                        and manifest_fps.get(url_path) == fp
-                        and (output_dir / rel).is_file()
-                    ):
+                    if can_reuse(url_path, rel, fp):
                         skipped_count += 1
                         written_paths.add(rel)
                         continue
+                if options.local_receipt and url_path == "/catalog.json" and fp and source:
+                    # The local freeze produced the exact public catalog returned
+                    # by this route. Avoid materializing it as a Unicode ASGI response.
+                    (output_dir / rel).write_bytes(
+                        _prefix_compact_json(source.read_bytes(), base_path, overlap)
+                    )
+                    written_paths.add(rel)
+                    sidecar_count += 1
+                    continue
                 # Only the local CLI handoff verifies the catalog, deployment
                 # settings and every frozen file. Pinned or live exports must
                 # still ask the routes to project the current audience/origin.
@@ -1529,11 +1578,7 @@ async def _export_async(
                     )
                     route_fps[url_path] = fp
                     rel = url_path_to_output_file(url_path)
-                    if (
-                        options.incremental
-                        and manifest_fps.get(url_path) == fp
-                        and (output_dir / rel).is_file()
-                    ):
+                    if can_reuse(url_path, rel, fp):
                         skipped_count += 1
                         written_paths.add(rel)
                         continue
@@ -1559,11 +1604,7 @@ async def _export_async(
                 )
                 route_fps[url_path] = fp
                 rel = url_path_to_output_file(url_path)
-                if (
-                    options.incremental
-                    and manifest_fps.get(url_path) == fp
-                    and (output_dir / rel).is_file()
-                ):
+                if can_reuse(url_path, rel, fp):
                     skipped_count += 1
                     written_paths.add(rel)
                     continue
@@ -1671,12 +1712,20 @@ async def _export_async(
                 key = "/" + frozen_sidecar
                 fp = _file_fingerprint(frozen_dir / frozen_sidecar) + "|" + renderer_fp
                 route_fps[key] = fp
-                if options.incremental and manifest_fps.get(key) == fp:
+                if can_reuse(key, Path(frozen_sidecar), fp):
                     written_paths.add(Path(frozen_sidecar))
                     skipped_count += 1
                     projection_copied |= frozen_sidecar == EDITION_PROJECTION_FILENAME
                     continue
-            if _copy_frozen_sidecar(frozen_dir, frozen_sidecar, output_dir, base_path, overlap):
+            if _copy_frozen_sidecar(
+                frozen_dir,
+                frozen_sidecar,
+                output_dir,
+                base_path,
+                overlap,
+                compact=bool(options.local_receipt)
+                and frozen_sidecar in {"semantic.json", "structure.json"},
+            ):
                 written_paths.add(Path(frozen_sidecar))
                 sidecar_count += 1
                 projection_copied = projection_copied or (
@@ -1717,7 +1766,12 @@ async def _export_async(
         )
         asset_paths: set[Path] = set()
         asset_mounts = _copy_theme_assets(
-            docs_app, output_dir, asset_paths, base_path, page_manifest=page_manifest
+            docs_app,
+            output_dir,
+            asset_paths,
+            base_path,
+            page_manifest=page_manifest,
+            verified_files=verified_files,
         )
         page_manifest_rel = Path(PAGE_ASSET_MANIFEST_PATH)
         page_manifest_path = output_dir / page_manifest_rel
@@ -2101,6 +2155,12 @@ def export_static_site(docs_app: DocsApp, options: StaticExportOptions) -> Stati
             verified_seed=seed.tree if seed and verified else None,
         )
         try:
+            if seed and verified is None:
+                # The first edit has no spare tree. Verify the actual clone
+                # against the current publication before reusing any records.
+                verified = _ExportSeed(staging, receipt).verify(
+                    replace(options, local_receipt=options.previous_local_receipt)
+                )
             staged_result = asyncio.run(
                 _export_async(docs_app, replace(options, output_dir=staging), verified=verified)
             )

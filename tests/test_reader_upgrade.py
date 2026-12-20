@@ -584,8 +584,35 @@ def test_legacy_nested_fence_only_allows_verified_page_prefixes(tmp_path, upgrad
     ):
         with pytest.raises(AssertionError, match="changed downloadable content"):
             upgrade._compare_download(path, before, changed, version="0.6.11", released=tmp_path)
+    for version in ("0.6.12", "0.7.0"):
+        with pytest.raises(AssertionError, match="changed downloadable content"):
+            upgrade._compare_download(path, before, after, version=version, released=tmp_path)
+
+
+def test_legacy_prefix_repair_preserves_verified_section(tmp_path, upgrade):
+    old, new = tmp_path / "old", tmp_path / "new"
+    for root in (old, new):
+        (root / "docs").mkdir(parents=True)
+        (root / "docs/index.html").write_text('<h2 id="set_highlighter">API</h2>')
+    (old / "export.manifest.json").write_text('{"base_path":"/project"}')
+    before = "````md\n```sh\n````\nSee [API](/docs/#set_highlighter)"
+    after = before.replace("/docs/", "/project/docs/")
+
+    def check(text):
+        upgrade._compare_download(
+            Path("guide/index.md"), before, text, version="0.6.11", released=old, candidate=new
+        )
+
+    check(after)
     with pytest.raises(AssertionError, match="changed downloadable content"):
-        upgrade._compare_download(path, before, after, version="0.6.12", released=tmp_path)
+        check(after.replace("#set_highlighter", "#other"))
+    for root in (new, old):
+        page = root / "docs/index.html"
+        html = page.read_text()
+        page.write_text("<h2>API</h2>")
+        with pytest.raises(AssertionError, match="changed downloadable content"):
+            check(after)
+        page.write_text(html)
 
 
 def test_wiki_example_upgrade_requires_source_and_code_on_both_sides(tmp_path, upgrade):
@@ -617,7 +644,10 @@ def test_wiki_example_upgrade_requires_source_and_code_on_both_sides(tmp_path, u
         artifact.write_text(previous)
 
 
-def test_historical_python_signature_must_match_source_and_highlighted_code(tmp_path, upgrade):
+@pytest.mark.parametrize("version", ["0.6.11", "0.7.0"])
+def test_historical_python_signature_must_match_source_and_highlighted_code(
+    tmp_path, upgrade, version
+):
     old = tmp_path / "released/output/public"
     new = tmp_path / "candidate/output/public"
     source = tmp_path / "released/site/content/api.md"
@@ -633,7 +663,7 @@ def test_historical_python_signature_must_match_source_and_highlighted_code(tmp_
         Path("api.md"),
         before,
         after,
-        version="0.6.11",
+        version=version,
         released=old,
         candidate=new,
     )
@@ -642,7 +672,34 @@ def test_historical_python_signature_must_match_source_and_highlighted_code(tmp_
             Path("api.md"),
             before,
             after.replace("Any", "int"),
-            version="0.6.11",
+            version=version,
             released=old,
             candidate=new,
         )
+
+
+@pytest.mark.parametrize(
+    ("version", "args"),
+    [
+        ("0.6.11", ["export", "--fresh"]),
+        ("0.7.0", ["build", "--full"]),
+        ("0.10.0", ["build", "--full"]),
+        (None, ["build", "--full"]),
+    ],
+)
+def test_reader_build_uses_the_deployed_cli(version, args):
+    from scripts.migrated_readers import _build_args
+
+    assert _build_args(version) == args
+
+
+def test_reader_exercises_backlinks_even_if_docs_index_has_none():
+    from scripts.migrated_readers import _backlink_route
+
+    pages = [{"slug": "docs", "backlinks": []}, {"slug": "api", "backlinks": ["/"]}]
+    with pytest.raises(AssertionError, match="incoming links"):
+        _backlink_route(pages)
+    pages.append({"slug": "docs/get-started", "backlinks": ["/docs/"]})
+    assert _backlink_route(pages) == "docs/get-started/"
+    pages[0]["backlinks"] = ["/"]
+    assert _backlink_route(pages) == "docs/"

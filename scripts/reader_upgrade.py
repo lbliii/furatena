@@ -185,7 +185,7 @@ def _without_generated_fields(text: str) -> str:
     )
 
 
-def _repair_legacy_fence_links(text: str, released: Path) -> str:
+def _repair_legacy_fence_links(text: str, released: Path, candidate: Path | None) -> str:
     """Model the 0.6.11 fence toggle independently of the candidate renderer.
 
     After a short example fence inside a longer one, the old publisher
@@ -199,12 +199,19 @@ def _repair_legacy_fence_links(text: str, released: Path) -> str:
         return text
 
     def scope(match: re.Match[str]) -> str:
-        url = match[1]
+        url, fragment = match.groups()
         if url.startswith(base + "/") or ".." in url.split("/"):
             return match[0]
-        if (released / url[1:] / "index.html").is_file():
-            return f"]({base}{url})"
-        return match[0]
+        page = Path(url[1:]) / "index.html"
+        if not (released / page).is_file():
+            return match[0]
+        if fragment:
+            if candidate is None or not (candidate / page).is_file():
+                return match[0]
+            anchor = f' id="{fragment[1:]}"'
+            if any(anchor not in (root / page).read_text() for root in (released, candidate)):
+                return match[0]
+        return f"]({base}{url}{fragment or ''})"
 
     legacy = ""
     fence = ""
@@ -219,13 +226,13 @@ def _repair_legacy_fence_links(text: str, released: Path) -> str:
             elif run.startswith(fence) and not rest.strip():
                 fence = ""
         elif legacy and not fence and "`" not in line:
-            line = re.sub(r"\]\((/[\w.-]+(?:/[\w.-]+)*/?)\)", scope, line)
+            line = re.sub(r"\]\((/[\w.-]+(?:/[\w.-]+)*/?)(#[\w-]+)?\)", scope, line)
         lines.append(line)
     return "".join(lines)
 
 
 def _legacy_wiki_examples(path: Path, text: str, released: Path, candidate: Path) -> str:
-    """Reconstruct 0.6.11 substitutions only for literal code in both exports."""
+    """Reconstruct historical substitutions only for literal code in both exports."""
     if "[[" not in text:
         return text
     page = path.parent if path.name in {"index.txt", "index.md"} else path.with_suffix("")
@@ -277,13 +284,15 @@ def _compare_download(
     if before == after:
         return
     if (
-        version == "0.6.11"
+        version in {"0.6.11", "0.7.0"}
         and (path.suffix == ".md" or path.name == "index.txt")
         and released is not None
     ):
         if candidate is not None:
             after = _legacy_wiki_examples(path, after, released, candidate)
-        if _repair_legacy_fence_links(before, released) == after:
+        if version == "0.6.11":
+            before = _repair_legacy_fence_links(before, released, candidate)
+        if before == after:
             return
     if path.parts[0] == "api":
         before = _released_api(before, version)

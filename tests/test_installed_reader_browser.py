@@ -484,6 +484,36 @@ def test_static_search_suggestions_use_the_current_catalog(page: Page) -> None:
 
 
 @pytest.mark.parametrize("workers", [True, False])
+def test_heading_beats_repeated_body_mentions(page: Page, workers: bool) -> None:
+    entries = [
+        {
+            "title": "Formatter API",
+            "url": "/api/",
+            "lang": "en",
+            "sections": [
+                {"heading": f"Method {i}", "anchor": f"m{i}", "body": "Verify the input."}
+                for i in range(15)
+            ],
+        },
+        {
+            "title": "Installation",
+            "url": "/install/",
+            "lang": "en",
+            "sections": [{"heading": "Verify Installation", "anchor": "verify", "body": ""}],
+        },
+    ]
+    page.route("**/search.json*", lambda route: route.fulfill(json={"entries": entries}))
+    if not workers:
+        page.add_init_script("window.Worker = undefined")
+    page.goto("https://manual.test/search/?q=verify")
+    results = page.locator("#search-results-panel .search-page__result-link")
+    results.nth(1).wait_for()
+    assert results.first.get_attribute("href") == "/install/#verify"
+    assert results.nth(1).get_attribute("href") == "/api/#m0"
+    assert len(page.workers) == int(workers)
+
+
+@pytest.mark.parametrize("workers", [True, False])
 def test_search_worker_reuses_index_and_recovers_from_failure(page: Page, workers: bool) -> None:
     attempts = []
     entries = [
