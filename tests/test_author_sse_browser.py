@@ -1175,6 +1175,13 @@ async def test_search_result_navigates_to_document(
         await results.wait_for()
         result = results.locator('a[href="/docs/page/"]').first
         await result.wait_for()
+        await page.locator("#search-page-input").fill("target")
+        assert await results.evaluate("panel => panel.inert")
+        await page.wait_for_url("**/search?q=target*")
+        await results.get_by_text("Target").first.wait_for()
+        assert not await results.evaluate("panel => panel.inert")
+        await page.locator("#search-page-input").fill("browser")
+        await page.wait_for_url("**/search?q=browser*")
         await result.click()
         # Boosted navigation updates history with pushState instead of a full load event.
         await page.wait_for_url(f"{base_url}/docs/page/")

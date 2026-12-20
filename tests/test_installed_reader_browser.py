@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urlencode, urlsplit
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
@@ -440,9 +441,12 @@ def test_large_static_search_keeps_all_matches_reachable_by_keyboard(page: Page)
     assert not more.count()
     assert rows.all_text_contents() == [entry["title"] for entry in entries]
     page.locator("#search-page-input").fill("example 64")
+    panel = page.locator("#search-results-panel")
+    assert panel.evaluate("el => el.inert")
     page.wait_for_function(
         """document.querySelector('.search-page__result-link').textContent === 'Example 64'"""
     )
+    assert not panel.evaluate("el => el.inert")
     assert rows.count() == 30
 
 
@@ -481,6 +485,40 @@ def test_static_search_suggestions_use_the_current_catalog(page: Page) -> None:
     examples.filter(has_text="Get started").first.click()
     page.locator(".search-page__result-link").first.wait_for(timeout=5000)
     assert page.locator("#search-page-input").input_value() == "Get started"
+
+
+@pytest.mark.parametrize("workers", [True, False])
+def test_reader_questions_reach_the_answer(page: Page, workers: bool) -> None:
+    """Replay the public questions against competing passages or full exported indexes."""
+    fixtures = Path(__file__).parent / "fixtures"
+    cases = json.loads((fixtures / "reader-questions.json").read_text())
+    inventory = fixtures.parents[1] / "config/pilots/active-stack/sites.json"
+    assert set(cases) == set(json.loads(inventory.read_text())["sites"]) | {"furatena"}
+    if not workers:
+        page.add_init_script("window.Worker = undefined")
+
+    # Each navigation gets its own worker/index, just like a new library site.
+    def serve(route: Route) -> None:
+        route.fulfill(body=payload, content_type="application/json")
+
+    page.route("**/search.json*", serve)
+    root = os.environ.get("FURA_READER_INDEX_ROOT")
+    for site, case in cases.items():
+        if root:
+            payload = (Path(root) / site / "search.json").read_bytes()
+        else:
+            payload = json.dumps({"entries": case["entries"]}).encode()
+
+        question = case["question"]
+        page.goto("https://manual.test/search/?" + urlencode({"q": question}))
+        first = page.locator("#search-results-panel .search-page__result-link").first
+        assert first.get_attribute("href") == case["destination"], site
+        for query in (question, case["rephrased"]):
+            suggested = page.evaluate(
+                """async q => (await FuraStaticSearch.suggest(q)).querySelector('a')?.getAttribute('href')""",
+                query,
+            )
+            assert suggested == case["destination"], (site, query)
 
 
 @pytest.mark.parametrize("workers", [True, False])
@@ -558,8 +596,6 @@ def test_search_worker_reuses_index_and_recovers_from_failure(page: Page, worker
 def test_compact_search_loads_body_matches_only_on_demand(
     page: Page, tmp_path: Path, missing: bool
 ) -> None:
-    import json
-
     from furatena.catalog.static_export import _write_reader_index
 
     records = [
