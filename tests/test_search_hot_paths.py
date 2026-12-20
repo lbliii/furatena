@@ -102,5 +102,25 @@ def test_complex_header_uses_portable_loader(monkeypatch) -> None:
         "nested:\n  key: value",
         "title: |\n  Keep me",
         "tags: [a, b]",
+        "description:\n  nested: value",
+        'tags:\n- "custom tag"',
+        "tags:\n- &name Hello\n- *name",
+        "title: First\n    deeper",
     ):
         assert parse_module._load_header(header) == parse_module.yaml.safe_load(header)
+
+
+def test_wrapped_description_and_simple_tags_use_safe_accelerator(monkeypatch) -> None:
+    header = (
+        "description: View Datadog metrics,\n  logs and traces in one place.\n"
+        "tags:\n- log collection\n- core-object\n- false\naliases:\n- /old-path/\n"
+    )
+    expected = parse_module.yaml.safe_load(header)
+    loader = parse_module._FAST_SAFE_LOADER or parse_module.yaml.SafeLoader
+
+    def unexpected_fallback(text: str) -> None:
+        raise AssertionError(text)
+
+    monkeypatch.setattr(parse_module, "_FAST_SAFE_LOADER", loader)
+    monkeypatch.setattr(parse_module.yaml, "safe_load", unexpected_fallback)
+    assert parse_module._load_header(header) == expected
