@@ -212,6 +212,7 @@ def _build_site(
         release_feed=args.release_feed,
         incremental=args.incremental,
         expected_build=expected_build,
+        local_receipt=catalog_result.local_receipt if catalog_result else "",
         allow_lifecycle_errors=args.allow_lifecycle_errors,
     )
     try:

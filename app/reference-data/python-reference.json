@@ -11223,6 +11223,7 @@
             "frozen_editions": "tuple[str, ...]",
             "frozen_mounts": "tuple[str, ...]",
             "index_seconds": "float",
+            "local_receipt": "str",
             "output_dir": "Path",
             "page_count": "int",
             "reused_editions": "tuple[str, ...]",
@@ -16668,7 +16669,48 @@
       "source_path": "src/furatena/catalog/preview_audit.py",
       "symbols": [
         {
+          "description": "Memoize verified page/image associations in private build state.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.preview_audit.PreviewCache",
+          "url": "/api/furatena/catalog/preview_audit/#furatenacatalogpreview_auditpreviewcache"
+        },
+        {
           "annotations": {
+            "kind": "str",
+            "relative": "str",
+            "return": "str",
+            "url": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.preview_audit.PreviewCache.key",
+          "signature": "def key(self, relative: str, url: str, kind: str) -> str",
+          "url": "/api/furatena/catalog/preview_audit/#furatenacatalogpreview_auditpreviewcachekey"
+        },
+        {
+          "annotations": {
+            "key": "str",
+            "return": "tuple[str, str] | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.preview_audit.PreviewCache.verified_images",
+          "signature": "def verified_images(self, key: str) -> tuple[str, str] | None",
+          "url": "/api/furatena/catalog/preview_audit/#furatenacatalogpreview_auditpreviewcacheverified_images"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.preview_audit.PreviewCache.save",
+          "signature": "def save(self) -> None",
+          "url": "/api/furatena/catalog/preview_audit/#furatenacatalogpreview_auditpreviewcachesave"
+        },
+        {
+          "annotations": {
+            "cache": "PreviewCache | None",
             "indexes": "tuple[str, ...]",
             "pages": "Mapping[str, str]",
             "return": "None",
@@ -16679,7 +16721,7 @@
           "description": "Check independently expected routes, even if their entire head is missing.",
           "kind": "function",
           "qualified_name": "furatena.catalog.preview_audit.verify_previews",
-          "signature": "def verify_previews(root: Path, site_url: str, pages: Mapping[str, str], *, scope: str = '', indexes: tuple[str, ...] = ('/sitemap.xml',)) -> None",
+          "signature": "def verify_previews(root: Path, site_url: str, pages: Mapping[str, str], *, scope: str = '', indexes: tuple[str, ...] = ('/sitemap.xml',), cache: PreviewCache | None = None) -> None",
           "url": "/api/furatena/catalog/preview_audit/#furatenacatalogpreview_auditverify_previews"
         },
         {
@@ -31828,6 +31870,7 @@
             "include_portal": "bool",
             "include_search": "bool",
             "incremental": "bool",
+            "local_receipt": "str",
             "output_dir": "Path",
             "release_feed": "bool",
             "site_url": "str | None"

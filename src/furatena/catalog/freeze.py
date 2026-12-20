@@ -126,6 +126,7 @@ class FreezeCatalogResult:
     frozen_editions: tuple[str, ...] = ()
     reused_editions: tuple[str, ...] = ()
     edition_seconds: float = 0.0
+    local_receipt: str = ""
 
 
 def _write_version_artifacts(
@@ -471,6 +472,7 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
                 ):
                     return FreezeCatalogResult(
                         output_dir=target,
+                        local_receipt=stored.decode("ascii"),
                         frozen_mounts=(),
                         page_count=0,
                         worker_count=resolve_workers(options.workers),
@@ -493,7 +495,9 @@ def freeze_catalog(options: FreezeCatalogOptions) -> FreezeCatalogResult:
                 if local_catalog_identity(options.app_root.resolve()) != identity:
                     raise ExportError("Catalog inputs changed during freeze. Retry the site build.")
                 receipt.parent.mkdir(parents=True, exist_ok=True)
-                receipt.write_text(local_catalog_receipt(identity, staging), encoding="ascii")
+                digest = local_catalog_receipt(identity, staging)
+                receipt.write_text(digest, encoding="ascii")
+                staged_result = replace(staged_result, local_receipt=digest)
             transaction.commit()
             return replace(staged_result, output_dir=target / relative_output)
         finally:

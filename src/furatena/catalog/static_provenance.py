@@ -138,6 +138,7 @@ def static_build_inputs(
 def local_catalog_identity(root: Path) -> str | None:
     """Identify self-contained local inputs. External and managed sources use live sync."""
     from furatena.catalog.identity import is_default_identity
+    from furatena.catalog.presentation_pack import resolve_presentation
     from furatena.catalog.seo import docs_base_url
 
     config = load_docs_config(root / "docs.yaml")
@@ -149,8 +150,8 @@ def local_catalog_identity(root: Path) -> str | None:
         or not is_default_identity(config.identity.to_meta())
         or config.inventories_path
         or config.brand
-        or config.presentation.skin
-        or config.presentation.layout
+        or config.presentation.skin not in (None, "vanilla")
+        or config.presentation.layout not in (None, "docs")
         or config.presentation.overrides
         or config.compose
     ):
@@ -162,7 +163,8 @@ def local_catalog_identity(root: Path) -> str | None:
         return None
     return _digest(
         [
-            "local-catalog-v1",
+            "local-catalog-v2",
+            resolve_presentation(config).record.content_digest,
             str(root),
             inputs,
             _tree(config.standards_path),

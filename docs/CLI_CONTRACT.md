@@ -44,6 +44,14 @@ Deleting it causes a rebuild. Managed sites, remote mounts, autodoc and
 external inventories use the regular indexing path. Public export still
 checks lifecycle and visibility. Use `fura build --full` for a fresh build.
 
+When both the local catalog and the published files are unchanged, the CLI
+verifies the output in place. The first incremental run updates the deployment
+manifest atomically. Later identical runs leave even that file untouched.
+A cache miss uses a separate staging directory. Incremental preview checks
+reuse a verified page only when the URL, page type, HTML and both social images
+match. The sitemap and image uniqueness checks still cover the entire site.
+A full build and the standalone preview audit always validate from scratch.
+
 ## Reader host
 
 `fura reader protected` starts a long-running server. Set `GUIDE_ORIGIN` and
