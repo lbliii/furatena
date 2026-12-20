@@ -637,3 +637,66 @@ Command | Usage
         '<td><a name="apply"></a><code>apply</code></td>'
         in (output / "public/docs/example/index.html").read_text()
     )
+
+
+def test_section_repair_respects_live_targets_locale_and_code(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "source")
+    (src / "content/en/docs/types.md").write_text("""---
+title: Types
+---
+## Example.io/Name
+## Ready {#Ready}
+## Safe {#a-b}
+## Other {#ab}
+## Node {#NodeStatus}
+
+[Here](#example-io-name)
+```md
+<a name="obsolete"></a>
+[Here](#example-io-name)
+```
+""")
+    (src / "content/en/docs/example.md").write_text("""---
+title: Example
+---
+[Working](/docs/types/#Ready)
+[Typo](../types/?q=1#example-io-name "title")
+[Ambiguous](/docs/types/#A_B)
+[Reviewed](/docs/types/#obsolete)
+[No target](/docs/types/#unknown)
+[NodeStatus](/docs/types/#status-1)
+""")
+    zh = src / "content/zh-cn/docs"
+    (zh / "types.md").write_text("---\ntitle: Types\n---\n## 端口 {#ports-zh}\n")
+    (zh / "example.md").write_text(
+        "---\ntitle: Example\n---\n[中文](/docs/types/#ports-zh)\n[English](/zh-cn/docs/types/#Ready)\n"
+    )
+    rules = tmp_path / "rules.json"
+    rules.write_text(
+        json.dumps(
+            {
+                "/docs/types/#Ready": "/docs/types/#ab",
+                "/docs/types/#obsolete": "/docs/types/#Ready",
+                "/docs/types/#unknown": "/docs/types/#absent",
+            }
+        )
+    )
+    out = tmp_path / "site"
+    dry = import_hugo_site(src, out, section="docs", hugo_link_map=rules, dry_run=True)
+    assert not out.exists()
+    actual = import_hugo_site(src, out, section="docs", hugo_link_map=rules)
+    assert actual.link_audit == dry.link_audit
+    assert actual.link_audit["unused_link_map"] == ["/docs/types/#Ready", "/docs/types/#unknown"]
+    body = (out / "content/docs/example.md").read_text()
+    assert "[Working](/docs/types/#Ready)" in body
+    assert '[Typo](/docs/types/?q=1#exampleioname "title")' in body
+    assert "[Reviewed](/docs/types/#Ready)" in body
+    assert "[No target](/docs/types/#unknown)" in body
+    assert "[Ambiguous](/docs/types/#A_B)" in body
+    assert "[NodeStatus](/docs/types/#NodeStatus)" in body
+    types = (out / "content/docs/types.md").read_text()
+    assert "[Here](#exampleioname)" in types
+    assert types.count("[Here](#example-io-name)") == 1
+    translated = (out / "content/_locale/zh-cn/docs/example.md").read_text()
+    assert "[中文](/zh-cn/docs/types/#ports-zh)" in translated
+    assert "[English](/docs/types/#Ready)" in translated

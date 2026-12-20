@@ -52,9 +52,16 @@ class DocsRenderer:
     def directive_registry(self) -> DirectiveRegistry:
         return self._directive_registry
 
+    def _parse_document(self, source: str) -> Document:
+        # Patitas' single-line fast path treats a trailing {#id} as title text.
+        # Use block parsing for these headings, preserving all source offsets.
+        if source.startswith("#") and "{#" in source and "\n" not in source.rstrip("\n"):
+            source += "\n\n"
+        return self._md.parse(source)
+
     def parse(self, source: str) -> tuple[Document, ContentIR]:
         """Parse markdown into a Patitas document and structured content IR."""
-        document = self._md.parse(source)
+        document = self._parse_document(source)
         return document, extract_content_ir(document)
 
     def parse_incremental(
@@ -113,7 +120,7 @@ class DocsRenderer:
         )
         try:
             if document is None:
-                document = self._md.parse(source)
+                document = self._parse_document(source)
             markup, content_ir = self._render_with_ir(document, source=source)
             return markup, content_ir, document
         finally:

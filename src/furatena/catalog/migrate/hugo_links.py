@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
-from functools import partial
+from functools import cache, partial
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 # Ignore examples and translator comments. Replace just the path so a source
 # query, fragment and optional Markdown title stay exactly as authored.
@@ -18,8 +19,14 @@ _LINK = re.compile(
     r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?P=fence)[ \t]*$"
     r"|<!--[\s\S]*?-->|\x60+[^\x60\n]+\x60+"
     r"""|(?:(?<!!)\[(?:[^\[\]\n]|\n(?![ \t]*\n)|\[[^\[\]\n]*\])*\]\(|(?i:<a\b[^>]*?\shref\s*=\s*["']))"""
-    r"""(?P<path>(?!//)[^?#)\s"'<>]+)(?P<query>\?[^#)\s"'<>]*)?(?P<fragment>#[^)\s"'<>]*)?""",
+    r"""(?P<path>(?!//)(?:[^?#)\s"'<>]+|(?=#)))(?P<query>\?[^#)\s"'<>]*)?(?P<fragment>#[^)\s"'<>]*)?""",
     re.MULTILINE,
+)
+_EXPLICIT_ANCHOR = re.compile(
+    r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?P=fence)[ \t]*$"
+    r"|<!--[\s\S]*?-->|\x60+[^\x60\n]+\x60+"
+    r"""|<(?:a\b[^>]*?\sname|[a-z][^>]*?\sid)=["'](?P<id>[^"']+)["']""",
+    re.MULTILINE | re.IGNORECASE,
 )
 _ASSETS = (
     ".png",
@@ -52,18 +59,21 @@ def load_link_map(file: Path | None) -> dict[str, str]:
         raise ValueError("Provide a JSON object mapping missing paths to replacement URLs.")
     rules: dict[str, str] = {}
     for source, target in data.items():
+        path, sep, anchor = source.partition("#")
+        key = _canonical(path) + sep + anchor
         if (
             not isinstance(target, str)
-            or not re.fullmatch(r"/(?!/)[\w./-]+", source)
+            or not re.fullmatch(r"/(?!/)[\w./-]+(?:#[\w.-]+)?", source)
             or not re.fullmatch(r"(?:https://[\w.-]+)?/(?!/)[\w./-]*(?:#[\w.-]+)?", target)
-            or ".." in source.split("/")
+            or ".." in path.split("/")
+            or (sep and not target.startswith("/"))
             or ".." in target.partition("#")[0].split("/")
-            or _canonical(source) in rules
+            or key in rules
         ):
             raise ValueError(
                 f"Check link map entry {source!r}. Use a unique root path and a local or HTTPS destination."
             )
-        rules[_canonical(source)] = target
+        rules[key] = target
     return rules
 
 
@@ -147,6 +157,19 @@ def _hosted_page(
     return None
 
 
+def _anchor_key(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFC", text).casefold() if c.isalnum())
+
+
+def _fragment_reference(url: str, match: re.Match[str]) -> tuple[str, str, str] | None:
+    path = match["path"]
+    fragment = match["fragment"]
+    if not fragment or path is None or ":" in path or fragment == "#" or ":~:" in fragment:
+        return None
+    label = match[0].partition("](")[0].strip("[`") if match[0].startswith("[") else ""
+    return _canonical(urljoin(url, path)), unquote(fragment[1:]), label
+
+
 class ImportLinks:
     """Collect compact source references while the Markdown is already in memory."""
 
@@ -156,11 +179,21 @@ class ImportLinks:
         self.languages: dict[Path, str] = {}
         self.urls: dict[Path, str] = {}
         self.relative: dict[str, set[str]] = defaultdict(set)
+        self.bodies: dict[str, bytes] = {}
+        self.fragments: dict[Path, Counter[tuple[str, str, str]]] = defaultdict(Counter)
 
     def collect(self, body: str, source: str, destination: Path, lang: str, url: str) -> None:
         self.urls[destination] = url
+        # Defer parsing until all forward references and aliases are known.
+        # UTF-8 also keeps non-Latin sources compact during write-free imports.
+        if "#" in body or "<" in body or "---" in body or "===" in body:
+            self.bodies[_canonical(url)] = body.encode()
+        else:
+            self.bodies[_canonical(url)] = b""
         self.languages[destination] = lang
         for match in _LINK.finditer(body):
+            if reference := _fragment_reference(url, match):
+                self.fragments[destination][reference] += 1
             target = match["path"]
             if target and ":" not in target and not target.lower().endswith(_ASSETS):
                 path = _canonical(urljoin(url, target))
@@ -168,6 +201,101 @@ class ImportLinks:
                     self.relative[path].add(_canonical("/" + target))
                 self.counts[path] += 1
                 self.sources[path][destination] = source
+
+    def _resolve_fragments(
+        self,
+        locales: tuple[str, ...],
+        rewritten: dict[str, str],
+        published: set[str],
+        reviewed_paths: set[str],
+        link_map: dict[str, str],
+    ) -> tuple[dict[Path, dict[tuple[str, str, str], str]], list[dict[str, Any]]]:
+        """Repair only verified heading targets, leaving ambiguous references for review."""
+        from furatena.catalog.render import DocsRenderer
+
+        renderer = DocsRenderer()
+
+        @cache
+        def inventory(path: str) -> tuple[set[str], dict[str, set[str]]]:
+            anchors: set[str] = set()
+            variants: dict[str, set[str]] = defaultdict(set)
+            raw = self.bodies.get(path)
+            if not raw:
+                return anchors, variants
+            body = raw.decode()
+            anchors.update(match["id"] for match in _EXPLICIT_ANCHOR.finditer(body) if match["id"])
+            _, ir = renderer.parse(body)
+            for heading in ir.headings:
+                anchors.add(heading.anchor)
+                for text in (heading.anchor, heading.text):
+                    if key := _anchor_key(text):
+                        variants[key].add(heading.anchor)
+            return anchors, variants
+
+        fixes: dict[Path, dict[tuple[str, str, str], str]] = defaultdict(dict)
+        changes = []
+        for dest, refs in self.fragments.items():
+            lang = self.languages[dest]
+            for ref, count in refs.items():
+                path, anchor, label = ref
+                target, sep, _ = rewritten.get(path, path).partition("#")
+                if target not in published or (path in reviewed_paths and sep):
+                    continue
+                first, _, rest = target.lstrip("/").partition("/")
+                default = "/" + rest if first in locales else target
+                actual = target if target in self.bodies else default
+                if actual not in self.bodies:
+                    continue
+                ids, variants = inventory(actual)
+                if anchor in ids or anchor.casefold() == "top":
+                    continue
+                key = target + "#" + anchor
+                replacement = link_map.get(key)
+                reason = "reviewed"
+                if replacement:
+                    page, _, section = replacement.partition("#")
+                    page = _canonical(page)
+                    if page not in self.bodies or (section and section not in inventory(page)[0]):
+                        continue
+                else:
+                    # Keep the requested page whenever possible. A symbol label
+                    # can disambiguate obsolete numbered API anchors.
+                    normalized = _anchor_key(anchor)
+                    symbol = re.sub(r"-[0-9]+$", "", anchor)
+                    matches = variants.get(normalized, set())
+                    if (
+                        label in ids
+                        and len(_anchor_key(symbol)) >= 4
+                        and _anchor_key(label).endswith(_anchor_key(symbol))
+                    ):
+                        replacement = target + "#" + label
+                        reason = "symbol"
+                    elif len(matches) == 1 and len(normalized) >= 3:
+                        replacement = target + "#" + next(iter(matches))
+                        reason = "heading"
+                    elif not matches:
+                        # Never jump to an unrelated third language.
+                        peer = (
+                            f"/{lang}{default}"
+                            if lang in locales and target == default
+                            else default
+                        )
+                        if peer != target and anchor in inventory(peer)[0]:
+                            replacement = peer + "#" + anchor
+                            reason = "translation"
+                if replacement:
+                    fixes[dest][ref] = replacement
+                    changes.append(
+                        {
+                            "from": key,
+                            "to": replacement,
+                            "source": self.urls[dest],
+                            "count": count,
+                            "reason": reason,
+                        }
+                    )
+        self.bodies.clear()
+        return fixes, changes
 
     def resolve(
         self,
@@ -267,8 +395,27 @@ class ImportLinks:
 
         reviewed_paths = {row["from"] for row in changes if row["reviewed"]}
 
-        def replace(match: re.Match[str], *, url: str) -> str:
+        fixes, fragment_changes = self._resolve_fragments(
+            locales, rewritten, published, reviewed_paths, link_map
+        )
+        affected.update(fixes)
+        reviewed_fragments = {
+            row["from"] for row in fragment_changes if row["reason"] == "reviewed"
+        }
+
+        def replace(match: re.Match[str], *, dest: Path) -> str:
+            url = self.urls[dest]
             path = match["path"]
+            ref = _fragment_reference(url, match)
+            if ref and (resolved := fixes.get(dest, {}).get(ref)):
+                new_path, sep, new_anchor = resolved.partition("#")
+                return (
+                    match[0][: match.start("path") - match.start()]
+                    + ("" if not path and new_path == url else new_path)
+                    + (match["query"] or "")
+                    + sep
+                    + quote(new_anchor, safe="-._~")
+                )
             if not path or ":" in path:
                 return match[0]
             key = _canonical(urljoin(url, path))
@@ -289,7 +436,7 @@ class ImportLinks:
             for dest in sorted(affected):
                 header, boundary, body = dest.read_text(encoding="utf-8").partition("\n---\n")
                 dest.write_text(
-                    header + boundary + _LINK.sub(partial(replace, url=self.urls[dest]), body),
+                    header + boundary + _LINK.sub(partial(replace, dest=dest), body),
                     encoding="utf-8",
                 )
 
@@ -312,7 +459,9 @@ class ImportLinks:
             ],
             "rewrites": changes,
             "reviewed_count": sum(self.counts[key] for key in reviewed_paths),
-            "unused_link_map": sorted(link_map.keys() - reviewed_paths),
+            "fragment_rewrites": fragment_changes,
+            "fragment_rewrite_count": sum(row["count"] for row in fragment_changes),
+            "unused_link_map": sorted(link_map.keys() - reviewed_paths - reviewed_fragments),
             "redirected_count": sum(
                 self.counts[p] for p, t in rewritten.items() if t.startswith("/")
             ),
