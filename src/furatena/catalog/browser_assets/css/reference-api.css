@@ -54,6 +54,23 @@
     margin: 0 0 1rem; padding-bottom: .85rem; border-bottom: 1px solid var(--api-rule);
     button { color: var(--api-accent); margin-inline-start: auto; }
   }
+  /* Request labels and response variants come from the schema. The global
+     button style keeps text on one line, even in a narrow editor column. */
+  #page-content :is(.fura-request, .fura-api-reference__operation) button,
+  .chirp-theme-docs-layout:has(.fura-api-reference__operation) .fura-hero__title > button {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    justify-content: center;
+  }
+  .chirp-theme-docs-layout:has(.fura-api-reference__operation) .fura-hero__title > button {
+    font: 600 .82rem/1.4 var(--interface, system-ui);
+    padding: .5rem .75rem;
+    vertical-align: middle;
+  }
   #page-content .fura-api-reference__operation {
     font: 1rem/1.6 var(--interface, system-ui);
     h2 { margin: 1.45rem 0 .8rem; font-size: 1.3rem; }
