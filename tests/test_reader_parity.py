@@ -1001,6 +1001,28 @@ async def _check_reference_reader(reference_manual: Path) -> None:
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_responsive
+def test_theme_audit_finds_shrinking_cover_before_the_title_wraps(page: Page) -> None:
+    from furatena.catalog.theme_audit import check_wide_layout
+
+    page.set_content("""
+        <style>
+            main { display:grid; grid-template-columns:1fr 1fr }
+            aside { min-width:0; padding-inline:max(40px, (100vw - 1280px)/2) }
+        </style>
+        <main><div><h1>Render HTML<br>with Python.</h1></div><aside>Example</aside></main>
+    """)
+    original = page.viewport_size
+    with pytest.raises(ValueError, match=r"1920px.*aside narrowed.*1440px"):
+        check_wide_layout(page)
+    assert page.viewport_size == original
+    page.add_style_tag(content="aside { padding-left: 40px }")
+    check_wide_layout(page)
+    assert page.viewport_size == original
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
 @pytest.mark.parametrize("mode", ["light", "dark"])
 def test_cover_code_uses_reader_without_navigation(page: Page, mode: str) -> None:
     from furatena.catalog.theme_audit import _code_blocks

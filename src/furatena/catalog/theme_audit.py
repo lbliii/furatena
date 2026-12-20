@@ -15,6 +15,31 @@ if TYPE_CHECKING:
     from playwright.sync_api import FloatRect, Page, Route
 
 
+# Ship Plume's browser probe with the audit, outside the public site assets.
+WIDE_PROBE = Path(__file__).with_name("_wide_probe.js").read_text(encoding="utf-8")
+WIDE_WIDTHS = (1440, 1920, 2048, 2560, 3440, 3840, 4096, 5120)
+
+
+def check_wide_layout(page: Page) -> None:
+    """Check the loaded homepage once, independently of reader and theme interactions."""
+    original = page.viewport_size
+    if original is None:
+        raise ValueError("Wide layout checks require a fixed browser viewport.")
+    peaks = {}
+    try:
+        for width in WIDE_WIDTHS:
+            page.set_viewport_size({"width": width, "height": original["height"]})
+            result = page.evaluate(WIDE_PROBE, peaks)
+            peaks = result["peaks"]
+            if result["issues"]:
+                details = "; ".join(result["issues"])
+                raise ValueError(
+                    f"The wide layout check failed for {page.url} at {width}px. {details}."
+                )
+    finally:
+        page.set_viewport_size(original)
+
+
 def _asset(root: Path, prefix: str, url: str) -> Path | None:
     path = unquote(urlsplit(url).path)
     if not path.startswith(prefix):
@@ -308,6 +333,10 @@ def audit(
                 page.on("pageerror", lambda error, bucket=errors: bucket.append(error))
                 page.add_init_script(f"localStorage.setItem('fura-theme','{theme}')")
                 print(f"Checking {prefix}{start} at {width}px in {theme} with {engine}", flush=True)
+                if width == 1440 and theme == "light" and cover.is_file():
+                    # --start can point at a reader article even for a custom homepage.
+                    page.goto(base)
+                    check_wide_layout(page)
                 page.goto(base + start)
                 page.evaluate("document.fonts.ready")
                 if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):

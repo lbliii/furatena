@@ -32413,6 +32413,17 @@
       "symbols": [
         {
           "annotations": {
+            "page": "Page",
+            "return": "None"
+          },
+          "description": "Check the loaded homepage once, independently of reader and theme interactions.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.theme_audit.check_wide_layout",
+          "signature": "def check_wide_layout(page: Page) -> None",
+          "url": "/api/furatena/catalog/theme_audit/#furatenacatalogtheme_auditcheck_wide_layout"
+        },
+        {
+          "annotations": {
             "engine": "str",
             "expect_scene": "str | None",
             "prefix": "str",
