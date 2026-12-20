@@ -1133,7 +1133,7 @@ async def test_section_card_and_mobile_journey_labels() -> None:
                 await page.evaluate("document.fonts.ready")
                 labels = (
                     page.get_by_role("table")
-                    .filter(has_text="Journey")
+                    .filter(has=page.get_by_role("columnheader", name="Task", exact=True))
                     .locator("tr > :first-child")
                 )
                 await expect(labels).to_have_count(6)
