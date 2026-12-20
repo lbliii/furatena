@@ -53,9 +53,9 @@ class DocsRenderer:
         return self._directive_registry
 
     def _parse_document(self, source: str) -> Document:
-        # Patitas' single-line fast path treats a trailing {#id} as title text.
+        # Patitas' heading-only fast path treats a trailing {#id} as title text.
         # Use block parsing for these headings, preserving all source offsets.
-        if source.startswith("#") and "{#" in source and "\n" not in source.rstrip("\n"):
+        if source.startswith("#") and "{#" in source and "\n\n" not in source:
             source += "\n\n"
         return self._md.parse(source)
 

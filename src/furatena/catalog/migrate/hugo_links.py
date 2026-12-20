@@ -232,6 +232,23 @@ class ImportLinks:
                         variants[key].add(heading.anchor)
             return anchors, variants
 
+        by_parent: dict[str, list[str]] = defaultdict(list)
+        for page in self.bodies:
+            by_parent[page.rstrip("/").rpartition("/")[0]].append(page)
+
+        @cache
+        def sibling_symbols(parent: str) -> dict[str, set[str]]:
+            # A generated reference can span several pages in the same section.
+            # Only accept qualified identifiers with a matching heading title.
+            symbols: dict[str, set[str]] = defaultdict(set)
+            for page in by_parent[parent]:
+                ids, variants = inventory(page)
+                for value in ids:
+                    name = re.split(r"[-.:]", value)[-1]
+                    if value != name and value in variants.get(_anchor_key(name), ()):
+                        symbols[value].add(page)
+            return symbols
+
         fixes: dict[Path, dict[tuple[str, str, str], str]] = defaultdict(dict)
         changes = []
         for dest, refs in self.fragments.items():
@@ -283,6 +300,16 @@ class ImportLinks:
                         if peer != target and anchor in inventory(peer)[0]:
                             replacement = peer + "#" + anchor
                             reason = "translation"
+                        elif (
+                            target == self.urls[dest]
+                            and re.fullmatch(r"[A-Z][A-Za-z0-9_]{4,}", label)
+                            and anchor.endswith(("-" + label, "." + label, ":" + label))
+                        ):
+                            parent = actual.rstrip("/").rpartition("/")[0]
+                            candidates = sibling_symbols(parent).get(anchor, set())
+                            if len(candidates) == 1:
+                                replacement = next(iter(candidates)) + "#" + anchor
+                                reason = "sibling-symbol"
                 if replacement:
                     fixes[dest][ref] = replacement
                     changes.append(
