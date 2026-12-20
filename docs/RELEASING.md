@@ -65,6 +65,11 @@ waits for PyPI to list the version as latest and compares the wheel SHA-256
 with the tested distribution. A rollout failure does not undo publication.
 Do not publish the same version again to retry a library.
 
+The library and starter jobs install Furatena’s locked runtime before minting
+write tokens. Both run the same configuration migrations as the CLI. If a new
+release raises dependency floors, regenerate each affected publisher lock and
+review the changes before merging the site update.
+
 The workflow uses the [active reader inventory](../scripts/reader_baselines.py).
 It changes only the Furatena requirement in `site/publisher.in` and
 `site/publisher.txt` on a separate branch in each library. It stops for

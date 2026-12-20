@@ -82,6 +82,8 @@ jobs:
         with:
           python-version: "3.14t"
           enable-cache: false
+      - name: Install locked migration dependencies before minting credentials
+        run: uv sync --locked --no-dev
       - name: Mint a token for one library
         id: app
         if: needs.prepare.outputs.mode == 'merge' || needs.prepare.outputs.mode == 'draft'
@@ -104,7 +106,7 @@ jobs:
           LIBRARY: ${{ matrix.library }}
           MODE: ${{ needs.prepare.outputs.mode }}
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: uv run --no-project --python 3.14t python -m scripts.reader_rollout "$MODE" --library "$LIBRARY" --version "$VERSION"
+        run: .venv/bin/python -m scripts.reader_rollout "$MODE" --library "$LIBRARY" --version "$VERSION"
       - name: Pass only deployment evidence to the browser runner
         if: hashFiles('reader-proof/deployment.json') != ''
         uses: actions/upload-artifact@v4
@@ -130,6 +132,8 @@ jobs:
         with:
           python-version: "3.14t"
           enable-cache: false
+      - name: Install locked migration dependencies before minting credentials
+        run: uv sync --locked --no-dev
       - name: Mint a token for the content starter
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
@@ -146,7 +150,7 @@ jobs:
           PYTHONPATH: src
           READER_WRITE_TOKEN: ${{ steps.app.outputs.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: uv run --no-project --python 3.14t --with pyyaml python -m scripts.starter_candidate --version "$VERSION" --push
+        run: .venv/bin/python -m scripts.starter_candidate --version "$VERSION" --push
 
   verify:
     needs: [prepare, library]
