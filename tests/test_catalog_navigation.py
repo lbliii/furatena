@@ -198,3 +198,36 @@ def test_snapshot_exporter_uses_the_same_authored_backlinks() -> None:
     assert _build_md_backlinks(pages, {"/guide/", "/guide/install/"}) == {
         "/guide/install/": [{"href": "/guide/", "title": "Guide"}]
     }
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_related_reuses_markdown_without_stale_backlinks(
+    tmp_path: Path, workers: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog.render import DocsRenderer
+
+    calls = []
+    parse = DocsRenderer._parse_document
+
+    def record(renderer, source):
+        calls.append(source)
+        return parse(renderer, source)
+
+    monkeypatch.setattr(DocsRenderer, "_parse_document", record)
+    linked = "[Install](/guide/install/)"
+    related = ":::{related}\n:::"
+    _write(tmp_path, "guide/_index.md", linked)
+    _write(tmp_path, "guide/install.md", related)
+    _write(tmp_path, "other.md", "Other.")
+    catalog = DocCatalog(tmp_path, auto_reload=True, autodoc=False, workers=workers)
+    assert len(calls) == 3
+    target = catalog.get("/guide/install/")
+    assert target and 'href="/guide/"' in target.body_html
+    calls.clear()
+    _write(tmp_path, "guide/_index.md", "Removed.")
+    assert catalog.refresh_if_stale()
+    assert len(calls) == 1
+    updated = catalog.get("/guide/install/")
+    assert updated and "directive-related" not in updated.body_html
+    fresh = DocCatalog(tmp_path, autodoc=False)
+    assert updated.body_html == fresh.get("/guide/install/").body_html
