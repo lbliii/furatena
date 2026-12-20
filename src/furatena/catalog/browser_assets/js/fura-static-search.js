@@ -137,7 +137,9 @@
     var title = (entry.title || "").toLowerCase();
     var desc = (entry.description || "").toLowerCase();
     var snippet = (entry.snippet || "").toLowerCase();
+    var leadingTitle = title === needle || title.startsWith(needle + " ");
     var total = title.includes(needle) ? 20 : 0;
+    if (leadingTitle) total += 32;
     terms.forEach(function (term) {
       if (title.includes(term)) total += 8;
       if (desc.includes(term)) total += 5;
@@ -145,6 +147,8 @@
     });
     var best = null;
     var roleMatch = false;
+    var headingMatches;
+    var phraseCounted = false;
     var bodyMatches;
     var multi = /\s/.test(needle);
     (entry.sections || []).forEach(function (section) {
@@ -154,7 +158,12 @@
       var role = namesRole(section, needle);
       var exact = heading.includes(needle);
       var score = exact ? 12 : 0;
-      total += score * terms.length;
+      // A long API reference can repeat the same word in dozens of symbols.
+      // Count each heading signal once, but still compare every destination.
+      if (exact && !phraseCounted) {
+        total += score * terms.length;
+        phraseCounted = true;
+      }
       if (role) {
         roleMatch = true;
         score = 14 + ((" " + needle + " ").includes(" " + heading + " ") ? 12 : 0);
@@ -164,7 +173,10 @@
         // Repeated boilerplate across sections is one piece of evidence
         // for the page. Still score each section to choose its own anchor.
         var headingPoints = heading.includes(term) ? 8 : 0;
-        total += headingPoints;
+        if (headingPoints && !headingMatches?.has(term)) {
+          (headingMatches ??= new Set()).add(term);
+          total += headingPoints;
+        }
         if (inBody && !bodyMatches?.has(term)) {
           (bodyMatches ??= new Set()).add(term);
           total += 3;
@@ -179,6 +191,7 @@
         best = { section: section, score: score, phrase: phrase, role: role };
       }
     });
+    if (leadingTitle && !roleMatch) best = null;
     if (best && !best.phrase && multi && snippet.includes(needle)) best = null;
     return {
       entry: entry,
@@ -521,7 +534,15 @@
         link.setAttribute("role", "option");
       }
       var content = element("div", "search-modal__result-content");
-      content.append(element("span", "search-modal__result-title", hit.entry.title));
+      var title = element("span", "search-modal__result-title", "");
+      // Prefer symbol boundaries on narrow screens without inserting spaces
+      // or changing the text that gets copied.
+      var label = hit.entry.title || "";
+      label.split(/(?<=[._/])/).forEach(function (part, i) {
+        if (i) title.append(document.createElement("wbr"));
+        title.append(part);
+      });
+      content.append(title);
       var section = hit.entry.section || "";
       var badge = section === "api" ? "API" : section.replace(/[-_]/g, " ");
       // Translations often have identical technical titles. Make the destination
@@ -532,7 +553,9 @@
           badge = [badge, hit.entry.lang.toUpperCase()].filter(Boolean).join(" · ");
         }
       }
-      if (badge) content.append(element("span", "search-modal__result-badge", badge));
+      if (badge && badge.toLowerCase() !== label.toLowerCase()) {
+        content.append(element("span", "search-modal__result-badge", badge));
+      }
       link.append(content);
       var heading = hit.sectionMatch && hit.sectionMatch.section.heading;
       var distinct = heading && heading.toLowerCase() !== hit.entry.title.toLowerCase();
