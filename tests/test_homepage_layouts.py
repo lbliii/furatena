@@ -51,6 +51,23 @@ def test_default_search_is_native_and_keeps_the_article(tmp_path, pack):
         assert ("<html" in html) != fragment
 
 
+def test_search_home_uses_specific_title_and_distinct_sections(tmp_path):
+    root = site(tmp_path)
+    config = root / "docs.yaml"
+    config.write_text(config.read_text().replace("name: Garden", "name: Docs"))
+    (root / "content/_index.md").write_text("---\ntitle: Garden Docs\nlayout: home\n---\n")
+    for slug in ("a", "a/b", "a/c", "a/d", "z"):
+        folder = root / "content" / slug
+        folder.mkdir(parents=True)
+        (folder / "_index.md").write_text(
+            f"---\ntitle: Topic {slug}\nsection_root: true\nweight: 5\n---\n"
+        )
+    html = read(root)
+    assert '<h1 class="landing-title">Garden Docs</h1>' in html
+    links = html.split('aria-label="Quick links"', 1)[1].split("</nav>", 1)[0]
+    assert 'href="/z/"' in links and links.index("/z/") < links.index("/a/b/")
+
+
 def test_collection_is_ordered_and_missing_members_do_not_expand(tmp_path):
     root = site(tmp_path)
     path = root / "content/guide.md"

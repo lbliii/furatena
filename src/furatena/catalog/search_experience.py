@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from kida.template import Markup
 
 from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
+from furatena.catalog.catalog_nav import section_label
 from furatena.catalog.safe_html import trusted_escaped_markup
 from furatena.catalog.semantic import HybridHit, HybridSearchResult, hybrid_search
 
@@ -89,7 +90,7 @@ class SearchCatalogSnapshot:
         for node in self.nodes:
             if mount and getattr(node, "mount", "") != mount:
                 continue
-            label = (getattr(node, "section", "") or "").strip() or "Documentation"
+            label = (getattr(node, "section", "") or "").strip()
             counts[label] = counts.get(label, 0) + 1
         return counts
 
@@ -212,7 +213,7 @@ def build_search_url(
 
 def scope_mark(label: str) -> str:
     """Short rail glyph for a catalog section (Fern family-rail analogue)."""
-    words = [part for part in label.replace("-", " ").split() if part]
+    words = [part for part in label.replace("-", " ").replace("_", " ").split() if part]
     if len(words) >= 2:
         return "".join(word[0] for word in words[:3]).upper()[:3]
     compact = label.replace(" ", "")
@@ -332,11 +333,14 @@ def search_scope_rail_items(
             "active": not active_section,
         }
     ]
+    # Unsectioned pages count toward All, but have no section filter key.
     for label in sorted(counts):
+        if not label:
+            continue
         href = build_search_url(section=label, **filters)
         items.append(
             {
-                "label": label,
+                "label": section_label(label),
                 "value": label,
                 "mark": rail_mark(label, label),
                 "count": counts[label],
@@ -476,7 +480,7 @@ def search_result_section_links(
         )
         links.append(
             {
-                "label": group.label,
+                "label": section_label(group.label),
                 "count": len(group.hits),
                 "href": href,
                 "nav_attrs": search_nav_attrs(href),
@@ -519,7 +523,7 @@ def search_spotlight_stats(
     if query and global_search:
         scope_label = "All catalog sections"
     elif section:
-        scope_label = section
+        scope_label = section_label(section)
     elif mount:
         mount_label = snapshot.mount_labels.get(mount, mount)
         scope_label = mount_label
@@ -529,13 +533,13 @@ def search_spotlight_stats(
     if query:
         kicker = "Search results"
         title = f"“{query}”"
-        workspace_kicker = (section or scope_label).upper()
+        workspace_kicker = scope_label.upper()
         workspace_title = f"Results for “{query}”"
     elif section:
         kicker = "Catalog scope"
-        title = section
-        workspace_kicker = section.upper()
-        workspace_title = f"{section} docs"
+        title = scope_label
+        workspace_kicker = scope_label.upper()
+        workspace_title = f"{scope_label} docs"
     elif mount:
         mount_label = snapshot.mount_labels.get(mount, mount)
         kicker = "Catalog scope"
@@ -550,7 +554,7 @@ def search_spotlight_stats(
 
     subtitle_parts = []
     if top_sections:
-        subtitle_parts.extend(top_sections[:3])
+        subtitle_parts.extend(section_label(label) for label in top_sections[:3])
     elif tag:
         subtitle_parts.append(tag)
     workspace_subtitle = ", ".join(subtitle_parts)
@@ -735,7 +739,7 @@ def search_section_options(
     snapshot: SearchCatalogSnapshot | None = None,
 ) -> list[dict[str, str]]:
     snap = snapshot or build_search_catalog_snapshot(catalog)
-    return [{"value": section, "label": section} for section in snap.section_names()]
+    return [{"value": section, "label": section_label(section)} for section in snap.section_names()]
 
 
 def search_facet_links(
@@ -1026,7 +1030,7 @@ def build_search_workspace_context(
         "search_incomplete": scoped is not None and not scoped.complete,
         "search_named_links": [
             {
-                "label": name.replace("-", " ").replace("_", " ").title(),
+                "label": section_label(name),
                 "value": name,
                 "href": build_search_url(query=query, scope=name),
             }

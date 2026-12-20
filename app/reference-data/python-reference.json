@@ -4215,6 +4215,17 @@
         },
         {
           "annotations": {
+            "return": "str",
+            "section_id": "str"
+          },
+          "description": "Format identifier words for display without changing a section's routing key.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.catalog_nav.section_label",
+          "signature": "def section_label(section_id: str) -> str",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navsection_label"
+        },
+        {
+          "annotations": {
             "nav_config": "CatalogNavConfig | None",
             "return": "tuple[ResolvedCatalogSection, ...]",
             "sections_map": "dict[str, list[DocNode]]",

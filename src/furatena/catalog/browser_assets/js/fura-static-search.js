@@ -433,7 +433,7 @@
       var content = element("div", "search-modal__result-content");
       content.append(element("span", "search-modal__result-title", hit.entry.title));
       var section = hit.entry.section || "";
-      var badge = section === "api" ? "API" : section.replace(/-/g, " ");
+      var badge = section === "api" ? "API" : section.replace(/[-_]/g, " ");
       // Translations often have identical technical titles. Make the destination
       // language visible before the reader follows a cross-language result.
       if (hit.entry.lang) {
