@@ -11,7 +11,7 @@ from typing import Any
 from furatena.catalog.access import PRIVATE_VISIBILITIES, is_public_meta, visibility_state
 from furatena.catalog.content_profiles import ContentProfile, assess
 from furatena.catalog.models import SourceLifecycleRecord
-from furatena.catalog.sources.parse import frontmatter_parse_error, parse_source_text
+from furatena.catalog.sources.parse import parse_source_text
 from furatena.catalog.sources.scanner import file_to_url
 
 _ALLOWED_VISIBILITY = frozenset({"public", "private", "internal", "draft", "unlisted", "archived"})
@@ -200,12 +200,6 @@ def _scan_root(
         source = path.read_text(encoding="utf-8")
         content_format = source_config.content_format_for(path)
         source_path = str(path.relative_to(content_root))
-        frontmatter_error = frontmatter_parse_error(source)
-        if frontmatter_error is not None:
-            errors.append(
-                f"{source_path}: source frontmatter could not be parsed: {frontmatter_error}"
-            )
-            continue
         try:
             meta, body = parse_source_text(source, content_format=content_format)
         except Exception as exc:

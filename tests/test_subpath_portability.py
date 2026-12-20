@@ -194,3 +194,62 @@ def test_project_and_section_with_the_same_name(tmp_path: Path) -> None:
     assert 'href="/docs/docs/get-started/"' in (public / "index.html").read_text()
     audit = audit_static_artifacts(public, base_path="/docs", site_url=base)
     assert audit.ok, [f.format() for f in audit.findings]
+
+
+def test_local_search_matches_pinned_routes_after_translation_edit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog import static_export
+
+    root = _starter(tmp_path)
+    config = root / "docs.yaml"
+    config.write_text(
+        config.read_text()
+        + """
+i18n:
+  default_language: en
+  languages:
+    - {code: en, name: English}
+    - {code: es, name: Español}
+    - {code: fr, name: Français}
+"""
+    )
+    page = root / "content/_locale/es/docs/get-started.md"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text("---\ntitle: Hola\nlang: es\ntags: [inicio]\n---\n\nPrimera versión.\n")
+    calls = []
+    original = static_export._ExportClient.get
+
+    async def capture(self, path, **kwargs):
+        if path.endswith("/search.json"):
+            calls.append(path)
+        return await original(self, path, **kwargs)
+
+    monkeypatch.setattr(static_export._ExportClient, "get", capture)
+    base = ("--base-url", "https://example.org/manual")
+    public = _export(root, "--incremental", *base)
+    es = public / "es/search.json"
+    assert "inicio" in json.loads(es.read_bytes())["facets"]["tags"]
+    page.write_text(page.read_text().replace("inicio", "nuevo"))
+    _export(root, "--incremental", *base)
+    assert not calls
+    indexes = {p: p.read_bytes() for p in [public / "search.json", es, public / "fr/search.json"]}
+    assert "nuevo" in json.loads(indexes[es])["facets"]["tags"]
+    assert b"inicio" not in indexes[es]
+    _export(root, "--full", "--frozen", str(root / "frozen"), *base)
+    assert "/es/search.json" in calls
+    for path, data in indexes.items():
+        assert path.read_bytes() == data
+
+
+def test_export_hashes_cover_entire_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from furatena.catalog.static_export import _file_hashes
+
+    monkeypatch.setenv("FURA_EXPORT_WORKERS", "2")
+    expected = {}
+    for number, size in enumerate([*range(256), 65535, 65536, 65537, 1048577]):
+        data = b"x" * size
+        name = f"{number}.txt"
+        (tmp_path / name).write_bytes(data)
+        expected[name] = "sha256:" + hashlib.sha256(data).hexdigest()
+    assert _file_hashes(tmp_path, set(map(Path, expected))) == expected
