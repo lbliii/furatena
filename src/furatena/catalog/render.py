@@ -71,6 +71,7 @@ class DocsRenderer:
         *,
         previous_source: str = "",
     ) -> tuple[Document, ContentIR]:
+        """Reparse a Markdown edit and extract current links, headings and directives."""
         document = self.parse_edit(source, previous, previous_source=previous_source)
         return document, extract_content_ir(document)
 
