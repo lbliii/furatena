@@ -109,15 +109,15 @@ input = true
   <header class="search-product-card__header">
     <span class="search-product-card__mark" aria-hidden="true">{{ node.title[:2] | upper }}</span>
     <div class="search-product-card__meta">
-      <p class="search-product-card__path">{{ node.mount }}{% if node.edition and node.edition != 'latest' %} · {{ node.edition }}{% end %}{% if node.section %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') }}{% end %}</p>
+      <p class="search-product-card__path">{{ node.mount }}{% if node.edition and node.edition != 'latest' %} · {{ node.edition }}{% end %}{% if node.section and node.section != node.mount %} / {{ 'API' if node.section == 'api' else node.section | replace('-', ' ') }}{% end %}</p>
       <h3 class="search-product-card__title">
         <a href="{{ page_href }}"{{ route_link_attrs(page_href) | html_attrs }}>{{ node.title | highlight_search(query) }}</a>
       </h3>
     </div>
   </header>
 
-  {% if card.snippet %}
-  <p class="search-product-card__snippet">{{ card.snippet | highlight_search(query) }}</p>
+  {% if node.description or card.snippet %}
+  <p class="search-product-card__snippet">{{ (node.description or card.snippet) | highlight_search(query) }}</p>
   {% end %}
 
   <div class="search-product-card__stats">
@@ -229,7 +229,7 @@ input = true
     {% for item in discovery_sections %}
     <a class="search-results-browse__tile" href="{{ item.href }}" {{ item.nav_attrs | html_attrs }}>
       <strong>{{ item.label }}</strong>
-      <span>{{ item.count }} pages</span>
+      <span>{{ item.count }} {{ "page" if item.count == 1 else "pages" }}</span>
     </a>
     {% end %}
   </div>

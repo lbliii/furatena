@@ -859,7 +859,9 @@ class DocCatalog:
             description=self._stubs[slug].description,
             layout=view_kind,
             weight=self._stubs[slug].weight,
-            section=str(meta.get("section") or _infer_section(slug)),
+            section=str(
+                meta.get("section") or _infer_section(strip_locale_prefix(slug, self.i18n_config))
+            ),
             tags=frozenset(meta.get("tags") or ()),
             body_md=body,
             body_html=adapted.body_html,
@@ -1754,6 +1756,10 @@ class DocCatalog:
                 if isinstance(value, dict):
                     meta[key] = value
             layout = layouts.get(str(page.get("node_id")), {})
+            if layout.get("menu") == "hidden":
+                meta["main_menu"] = False
+            if "home_layout" in layout:
+                meta["home_layout"] = layout["home_layout"]
             if "page" in layout:
                 meta["reference_layout"] = layout["page"]
             if "section" in layout:
@@ -1772,7 +1778,7 @@ class DocCatalog:
                 slug=slug,
                 title=page.get("title", ""),
                 description=page.get("description", ""),
-                layout="doc",
+                layout=layout.get("kind", "doc"),
                 weight=int(page.get("weight") or 100),
                 section=str(page.get("section") or ""),
                 tags=frozenset(page.get("tags") or ()),

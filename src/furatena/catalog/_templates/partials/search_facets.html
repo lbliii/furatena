@@ -1,7 +1,7 @@
 {# L2 scope panel — mount rail + section families (Fern layered catalog shell). #}
 {% set mount_items = search_mount_rail | default([]) %}
 {% set scope_items = search_scope_rail | default([]) %}
-{% set show_mounts = mount_items | length > 1 %}
+{% set show_mounts = mount_items | length > 2 %}
 {% set show_sections = scope_items | length > 1 %}
 
 <div class="search-scope-panel">
@@ -18,6 +18,13 @@
       {% include "partials/search_mount_rail.html" %}
     </div>
   </section>
+  {% elif mount_items | length == 2 %}
+  <div id="search-mount-rail-panel" class="search-scope-panel__meta">
+    {% let source = mount_items[1] %}
+    <a href="{{ source.href }}" {{ source.nav_attrs | html_attrs }}>{{ source.label }}</a>
+  </div>
+  {% else %}
+  <div id="search-mount-rail-panel" hidden></div>
   {% endif %}
 
   {% if show_sections %}
@@ -26,12 +33,14 @@
       <span class="search-scope-panel__step" aria-hidden="true">{{ "02" if show_mounts else "01" }}</span>
       <div>
         <h2 class="search-scope-panel__title">Sections</h2>
-        <p class="search-scope-panel__meta">Families within the active scope</p>
+        <p class="search-scope-panel__meta">Filter by section</p>
       </div>
     </header>
     <div id="search-scope-rail-panel" class="search-scope-panel__rail">
       {% include "partials/search_scope_rail.html" %}
     </div>
   </section>
+  {% else %}
+  <div id="search-scope-rail-panel" hidden></div>
   {% endif %}
 </div>

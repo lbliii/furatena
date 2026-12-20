@@ -93,6 +93,14 @@
       </article>
       {% end %}
 
+      {% if not (visual.title or home.metrics or ideas or sources or pipeline or deployments or explore or quick_start or cta or home.exports) and site_nav.documentation.links %}
+      <nav class="docs-home-directory" aria-label="Documentation sections">
+        {% for link in site_nav.documentation.links %}
+        {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}
+        {% end %}
+      </nav>
+      {% end %}
+
       {% if home.metrics %}
       <section class="chirp-theme-home__section chirp-theme-home__metrics" aria-labelledby="home-metrics-title">
         {% if metrics_head %}

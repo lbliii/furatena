@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -311,12 +311,20 @@ def _local_get(catalog: Any, url: str) -> Any:
     return catalog.get(url)
 
 
-def derive_site_navigation(catalog: Any, config: Any) -> SiteNavigationConfig:
+def derive_site_navigation(
+    catalog: Any, config: Any, *, lang: str | None = None, labels: dict[str, str] | None = None
+) -> SiteNavigationConfig:
     """Derive header navigation from the same catalog nav_tree used by the sidebar."""
 
     site = config.site
     local_nav = getattr(catalog, "_local_nav_tree", None)
-    tree = local_nav() if callable(local_nav) else catalog.nav_tree()
+    nav_tree = local_nav if callable(local_nav) else catalog.nav_tree
+    tree = nav_tree(lang=lang) if lang else nav_tree()
+    labels = labels or {}
+
+    def label(key: str) -> str:
+        return labels.get(key, key)
+
     links: list[SiteNavLinkConfig] = []
 
     for item in tree:
@@ -333,8 +341,10 @@ def derive_site_navigation(catalog: Any, config: Any) -> SiteNavigationConfig:
                     href = child_href
                     node = child_node
                     break
+        if node is not None and node.meta.get("main_menu") is False:
+            continue
         blurb = str(getattr(node, "description", "") or "").strip()
-        if not blurb:
+        if not blurb and not lang:
             blurb = f"Explore {title}."
         section_id = ""
         if node is not None:
@@ -349,26 +359,43 @@ def derive_site_navigation(catalog: Any, config: Any) -> SiteNavigationConfig:
         )
         links.append(SiteNavLinkConfig(href=href, label=title, blurb=blurb, icon=icon))
 
-    docs_index = _local_get(catalog, "/docs/")
-    docs_href = "/docs/" if docs_index is not None else (links[0].href if links else "/portal/")
+    prefix = f"/{lang}" if lang and lang != config.i18n.default_language else ""
+    docs_href = f"{prefix}/docs/"
+    docs_index = _local_get(catalog, docs_href)
+    if docs_index is None:
+        docs_href = links[0].href if links else "/portal/"
+    home = _local_get(catalog, f"{prefix}/") if lang else None
     overview_blurb = (
         (docs_index.description if docs_index is not None and docs_index.description else "")
+        or (home.description if home else "")
         or (site.description if site.description != site.name else "")
-        or f"Guides and reference for {site.name}."
+        or (site.name if lang else f"Guides and reference for {site.name}.")
     )
 
     documentation = SiteNavSectionConfig(
-        menu_label="Documentation",
+        menu_label=label("Documentation"),
         dropdown_href=docs_href,
         overview_href=docs_href,
-        overview_kicker="Explore",
-        overview_title="Documentation",
+        overview_kicker=label("Explore"),
+        overview_title=label("Documentation"),
         overview_blurb=overview_blurb,
-        links=tuple(links),
+        links=tuple(
+            replace(link, blurb="") if link.blurb == overview_blurb else link
+            for link in links
+            if link.href != docs_href or docs_index is None
+        ),
     )
     return SiteNavigationConfig(
         documentation=documentation,
-        develop=site.navigation.develop,
+        develop=replace(
+            site.navigation.develop,
+            menu_label=label(site.navigation.develop.menu_label),
+            overview_kicker=label(site.navigation.develop.overview_kicker),
+            overview_title=label(site.navigation.develop.overview_title),
+            overview_blurb=label(site.navigation.develop.overview_blurb),
+        )
+        if labels
+        else site.navigation.develop,
     )
 
 

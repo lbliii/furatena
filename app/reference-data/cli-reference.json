@@ -1850,6 +1850,24 @@
         {
           "choices": [],
           "default": null,
+          "help": "JSON map of unresolved source paths to reviewed local or HTTPS destinations",
+          "label": "--hugo-link-map",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Existing Hugo public directory for verifying source-hosted links",
+          "label": "--hugo-public",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
           "help": "Directory for dry-run-report.{md,json} (--hugo)",
           "label": "--report-dir",
           "nargs": null,

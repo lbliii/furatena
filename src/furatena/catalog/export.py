@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,6 +30,11 @@ from furatena.catalog.record_types import (
 from furatena.catalog.search import search_nodes
 from furatena.catalog.snapshot import CatalogReadable
 from furatena.catalog.text import intro_titles, search_excerpt, section_texts, sections_record
+
+
+def compact_json(payload: object) -> str:
+    """Encode bulk catalog responses as compact UTF-8 JSON in every delivery mode."""
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
 class CatalogExport(Protocol):
@@ -125,14 +131,23 @@ def catalog_graph(
     inventories = inventories_method() if callable(inventories_method) else []
     if inventories:
         payload["inventories"] = inventories
-    from furatena.catalog.structure_index import build_structure_index
-
-    structure = build_structure_index(catalog, include_private=include_private, subject=subject)
+    # Summarize exactly the public, language-scoped projection above. Building
+    # the global structure index here would walk the full corpus a second time
+    # and expose counts and directive names from unrelated languages.
+    names = []
+    heading_count = 0
+    for page in pages:
+        content = page.get("content")
+        if content:
+            heading_count += len(content.get("headings") or [])
+            names.extend(
+                str(row["name"]) for row in content.get("directives") or [] if row.get("name")
+            )
     payload["structure_index"] = {
-        "schema_version": structure["schema_version"],
-        "directive_count": structure["directive_count"],
-        "heading_count": structure["heading_count"],
-        "directive_names": structure["directive_names"],
+        "schema_version": 1,
+        "directive_count": len(names),
+        "heading_count": heading_count,
+        "directive_names": sorted(set(names)),
     }
     return payload
 

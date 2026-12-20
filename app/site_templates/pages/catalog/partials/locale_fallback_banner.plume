@@ -25,14 +25,22 @@ input = true
 type = "Node?"
 input = true
 
+[i18n_requested_language_name]
+type = "str?"
+input = true
+
+[i18n_content_language_name]
+type = "str?"
+input = true
+
 @layout
 {# Shown when a locale URL renders default-language content (fallback). #}
 {% if i18n_fallback_active | default(false) %}
-<div class="version-banner version-banner--info" role="status" dir="ltr">
+<div class="version-banner version-banner--info" role="status" dir="auto">
   <div class="version-banner__content">
     <span class="version-banner__icon" aria-hidden="true">🌐</span>
     <p class="version-banner__message">
-      {{ i18n_fallback_message }}
+      {% if i18n_enabled ?? false %}{{ t('This page is not yet available in {language}. Showing the {fallback} version.', language=i18n_requested_language_name, fallback=i18n_content_language_name) }}{% else %}{{ i18n_fallback_message }}{% end %}
       {% if node is defined and node %}
       <a class="version-banner__link" href="{{ node.url }}" hreflang="{{ i18n_content_language }}">
         {% if i18n_enabled | default(false) %}{{ t('View original') }}{% else %}View original{% end %}

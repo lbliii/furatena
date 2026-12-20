@@ -14,6 +14,15 @@ from typing import Any
 
 import yaml
 
+from furatena.catalog.migrate.hugo_images import ArticleImages
+from furatena.catalog.migrate.hugo_links import (
+    ImportLinks,
+    audit_rendered_articles,
+    load_link_map,
+    local_redirects,
+    redirect_chain,
+)
+
 _LOG = logging.getLogger(__name__)
 
 _RTL_CODES: frozenset[str] = frozenset({"ar", "he", "fa", "ur", "yi", "dv", "ku", "ps", "sd"})
@@ -79,12 +88,11 @@ _CODE_EXT_LANG: dict[str, str] = {
 }
 
 _SHORTCODE_TOKEN_RE = re.compile(
-    r"\{\{([<%])\s*(/?)\s*([A-Za-z0-9_-]+)(.*?)\s*(/?)\s*([%>])\}\}",
+    r"\{\{([<%])\s*(/?)\s*([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)(.*?)\s*(/?)\s*([%>])\}\}",
     re.DOTALL,
 )
 _ATTR_RE = re.compile("([A-Za-z0-9_-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'=<>]+))")
 _POS_ARG_RE = re.compile("(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'=<>]+))")
-_MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\((/[^)#\s]+)(?:#[^)]*)?\)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +126,7 @@ class HugoSiteConfig:
     params: dict[str, Any]
     i18n_strings: dict[str, dict[str, str]]
     layout_style: str
+    redirects: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -127,6 +136,12 @@ class ShortcodeStats:
     converted: collections.Counter[str] = field(default_factory=collections.Counter)
     unsupported: collections.Counter[str] = field(default_factory=collections.Counter)
     unsupported_samples: dict[str, list[str]] = field(default_factory=dict)
+
+    substitutions: collections.Counter[str] = field(default_factory=collections.Counter)
+
+    def record_substitution(self, name: str) -> None:
+        self.substitutions[name] += 1
+        self.record_converted(name)
 
     def record_converted(self, name: str) -> None:
         self.converted[name] += 1
@@ -170,6 +185,9 @@ class HugoImportResult:
     unsupported_samples: dict[str, tuple[str, ...]]
     warnings: tuple[str, ...]
     default_canonical_slugs: tuple[str, ...]
+    link_audit: dict[str, Any] = field(default_factory=dict)
+    image_audit: dict[str, Any] = field(default_factory=dict)
+    shortcode_substitutions: dict[str, int] = field(default_factory=dict)
 
 
 def _load_structured_file(path: Path) -> dict[str, Any]:
@@ -191,10 +209,12 @@ def _load_i18n_strings(source_root: Path) -> dict[str, dict[str, str]]:
     if not i18n_dir.is_dir():
         return {}
     result: dict[str, dict[str, str]] = {}
-    for path in sorted(i18n_dir.iterdir()):
+    # Hugo permits both i18n/<locale>.toml and a directory of bundles
+    # under i18n/<locale>/. Merge bundles in deterministic filename order.
+    for path in sorted((*i18n_dir.iterdir(), *i18n_dir.glob("*/*"))):
         if not path.is_file() or path.suffix.lower() not in {".toml", ".yaml", ".yml", ".json"}:
             continue
-        lang = path.stem.lower()
+        lang = (path.stem if path.parent == i18n_dir else path.parent.name).lower()
         try:
             raw = _load_structured_file(path)
         except Exception:
@@ -207,7 +227,7 @@ def _load_i18n_strings(source_root: Path) -> dict[str, dict[str, str]]:
             elif isinstance(value, str):
                 strings[str(key)] = value
         if strings:
-            result[lang] = strings
+            result.setdefault(lang, {}).update(strings)
     return result
 
 
@@ -388,6 +408,7 @@ def parse_hugo_site_config(source_root: Path) -> HugoSiteConfig:
         params=params,
         i18n_strings=i18n_strings,
         layout_style=layout_style,
+        redirects=local_redirects(root),
     )
 
 
@@ -481,57 +502,56 @@ def _resolve_hugo_ref(
     return f"{norm}#{anchor}" if sep and anchor else norm
 
 
+def _content_dirs(site: HugoSiteConfig, lang: str) -> tuple[Path, ...]:
+    """Hugo contentDir can already contain the locale, or be entirely custom."""
+    roots = {item.code: site.source_root / item.content_dir for item in site.languages}
+    return tuple(
+        dict.fromkeys(roots[code] for code in (lang, site.default_language) if code in roots)
+    )
+
+
+def _source_file(
+    site: HugoSiteConfig, roots: tuple[Path, ...], name: str, *, infer: bool = False
+) -> Path | None:
+    relative = Path(name.lstrip("/"))
+    if not relative.name or ".." in relative.parts:
+        return None
+    for root in roots:
+        candidate = root / relative
+        if not candidate.is_file() and infer and not candidate.suffix:
+            for ext in (".md", ".json", ".yaml", ".yml", ".txt"):
+                if candidate.with_suffix(ext).is_file():
+                    candidate = candidate.with_suffix(ext)
+                    break
+        if candidate.is_file() and candidate.resolve().is_relative_to(site.source_root):
+            return candidate
+    return None
+
+
+def _code_block(code: str, language: str) -> str:
+    # Samples may themselves document Markdown fences.
+    width = max((len(run) for run in re.findall(r"`{3,}", code)), default=2) + 1
+    fence = "`" * width
+    return f"{fence}{language}\n{code.rstrip()}\n{fence}"
+
+
 def _resolve_code_sample(
     file_arg: str,
     *,
     site: HugoSiteConfig,
     lang: str,
 ) -> str | None:
-    rel = file_arg.lstrip("/")
-    candidates = [
-        site.source_root / site.content_dir / lang / "examples" / rel,
-        site.source_root / site.content_dir / site.default_language / "examples" / rel,
-        site.source_root / site.content_dir / lang / rel,
-        site.source_root / site.content_dir / site.default_language / rel,
-        site.source_root / "static" / rel,
-    ]
-    for path in candidates:
-        if path.is_file():
-            try:
-                code = path.read_text(encoding="utf-8", errors="replace").rstrip()
-            except Exception:
-                return None
-            ext = path.suffix.lower()
-            lang_hint = _CODE_EXT_LANG.get(ext, ext.lstrip(".") or "text")
-            fence = "```"
-            return f"\n{fence}{lang_hint}\n{code}\n{fence}\n"
-    return None
-
-
-def _resolve_include_file(
-    file_arg: str,
-    *,
-    site: HugoSiteConfig,
-    lang: str,
-    source_path: Path,
-) -> str | None:
-    rel = file_arg.lstrip("/")
-    candidates = [
-        source_path.parent / rel,
-        source_path.parent / "includes" / rel,
-        site.source_root / site.content_dir / lang / "includes" / rel,
-        site.source_root / site.content_dir / site.default_language / "includes" / rel,
-    ]
-    for path in candidates:
-        if path.is_file():
-            try:
-                _, body, _ = parse_hugo_frontmatter(
-                    path.read_text(encoding="utf-8", errors="replace")
-                )
-                return body.strip()
-            except Exception:
-                return None
-    return None
+    roots = _content_dirs(site, lang)
+    locations = tuple(root / "examples" for root in roots) + roots + (site.source_root / "static",)
+    path = _source_file(site, locations, file_arg)
+    if path is None:
+        return None
+    try:
+        code = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    ext = path.suffix.lower()
+    return "\n" + _code_block(code, _CODE_EXT_LANG.get(ext, ext.lstrip(".") or "text")) + "\n"
 
 
 def _lookup_param(params: dict[str, Any], key: str, page_meta: dict[str, Any]) -> str | None:
@@ -546,6 +566,156 @@ def _lookup_param(params: dict[str, Any], key: str, page_meta: dict[str, Any]) -
     return str(cur) if cur is not None else None
 
 
+def _non_rendering(meta: dict[str, Any]) -> bool:
+    build = meta.get("build") or meta.get("_build")
+    return bool(meta.get("headless")) or (
+        isinstance(build, dict) and str(build.get("render", "")).lower() in {"never", "false"}
+    )
+
+
+def _api_reference(site: HugoSiteConfig, lang: str, args: dict[str, str]) -> str | None:
+    """Resolve Docsy API links from real pages, including renamed API groups."""
+    page = args.get("page", "")
+    if not re.fullmatch(r"[\w-]+/[\w.-]+", page):
+        return None
+    languages = {item.code: item for item in site.languages}
+    for destination in redirect_chain(f"/docs/reference/kubernetes-api/{page}/", site.redirects):
+        url, _, default_anchor = destination.partition("#")
+        for code in dict.fromkeys((lang, site.default_language)):
+            if code not in languages:
+                continue
+            path = site.source_root / languages[code].content_dir / (url.strip("/") + ".md")
+            if not path.is_file() or not path.resolve().is_relative_to(site.source_root):
+                continue
+            meta, _, error = parse_hugo_frontmatter(
+                path.read_text(encoding="utf-8", errors="replace")
+            )
+            if error or meta.get("draft") or _non_rendering(meta):
+                continue
+            metadata = meta.get("api_metadata") or {}
+            kind = metadata.get("kind") if isinstance(metadata, dict) else ""
+            anchor = args.get("anchor") or default_anchor
+            label = args.get("text") or anchor or kind or meta.get("title") or page
+            prefix = "" if code == site.default_language else f"/{code}"
+            fragment = f"#{anchor}" if anchor else ""
+            return f"[{label}]({prefix}{url}{fragment})"
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class _FeatureGate:
+    title: str
+    removed: bool
+    stages: list[dict[str, Any]]
+    path: Path
+    body: str
+    first_line: int
+
+
+def _feature_gates(site: HugoSiteConfig, lang: str) -> list[_FeatureGate]:
+    """Read the Kubernetes feature-gate bundle as data, never as separate articles."""
+    for root in _content_dirs(site, lang):
+        directory = root / "docs/reference/command-line-tools-reference/feature-gates"
+        gates = []
+        for path in sorted(directory.glob("*.md")):
+            if path.stem in {"index", "_index"} or not path.resolve().is_relative_to(
+                site.source_root
+            ):
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            meta, body, error = parse_hugo_frontmatter(text)
+            if error or meta.get("draft") or meta.get("content_type") != "feature_gate":
+                continue
+            title = str(meta.get("title", ""))
+            stages = meta.get("stages")
+            if not re.fullmatch(r"[\w.-]+", title) or not isinstance(stages, list) or not stages:
+                continue
+            if not all(
+                isinstance(item, dict) and isinstance(item.get("stage"), str) for item in stages
+            ):
+                continue
+            gates.append(
+                _FeatureGate(
+                    title,
+                    bool(meta.get("removed")),
+                    stages,
+                    path,
+                    body,
+                    1 + text.count("\n", 0, len(text) - len(body)),
+                )
+            )
+        if gates:
+            return sorted(gates, key=lambda gate: gate.title)
+    return []
+
+
+def _gate_table(gates: list[_FeatureGate], removed: bool, labels: dict[str, str]) -> str:
+    def row(*cells: str) -> str:
+        return (
+            "| " + " | ".join(cell.replace("|", r"\|").replace("\n", " ") for cell in cells) + " |"
+        )
+
+    versions = ("from", "to") if removed else ("since", "until")
+    headers = ("feature", "default", "stage", *versions)
+    lines = [
+        row(*(labels.get(f"feature_gate_table_header_{key}", key.title()) for key in headers)),
+        row(*(["---"] * len(headers))),
+    ]
+    for gate in gates:
+        for item in gate.stages:
+            stage = item["stage"]
+            default = str(item.get("defaultValue", "—")).lower()
+            lines.append(
+                row(
+                    f"[`{gate.title}`](#{gate.title})",
+                    default,
+                    labels.get(f"feature_gate_stage_{stage}", stage.title()),
+                    str(item.get("fromVersion", "—")),
+                    str(item.get("toVersion", "—")),
+                )
+            )
+    return "\n\n" + "\n".join(lines) + "\n\n"
+
+
+def _page_api_reference(
+    site: HugoSiteConfig, lang: str, meta: dict[str, Any], kind: str
+) -> str | None:
+    records = meta.get("api_metadata")
+    if not isinstance(records, list):
+        return None
+    for record in records:
+        if not isinstance(record, dict) or record.get("kind") != kind:
+            continue
+        group, _, version = str(record.get("apiVersion", "")).partition("/")
+        name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", kind).lower()
+        page = f"{group.split('.')[0]}/{name}-{version}" if version else f"core/{name}-{group}"
+        return _api_reference(
+            site, lang, {"page": page, "text": str(record.get("override_link_text") or kind)}
+        )
+    return None
+
+
+def _docsy_version_list(site: HugoSiteConfig, lang: str, source: Path, title: str) -> str | None:
+    versions = site.params.get("versions")
+    if not isinstance(versions, list):
+        return None
+    prefix = "" if lang == site.default_language else f"/{lang}"
+    root = _content_dirs(site, lang)[0]
+    slug = _canonical_slug_for(source.relative_to(root))
+    links = []
+    for item in versions:
+        if not isinstance(item, dict) or item.get("version") == site.params.get("version"):
+            continue
+        host = str(item.get("url", "")).rstrip("/")
+        version = str(item.get("version", ""))
+        if re.fullmatch(r"https://[\w.-]+", host) and version:
+            links.append(f"- [{title} ({version})]({host}{prefix}/{slug}/)")
+    return "\n\n" + "\n".join(links) + "\n\n" if links else None
+
+
 def transform_hugo_shortcodes(
     body: str,
     *,
@@ -555,14 +725,190 @@ def transform_hugo_shortcodes(
     rel_dir: Path,
     page_meta: dict[str, Any],
     stats: ShortcodeStats,
+    first_line: int = 1,
+    _parents: tuple[Path, ...] = (),
 ) -> str:
     """Convert Hugo shortcodes to native Patitas/Markdown or graceful fallbacks."""
     rel_label = str(source_path.relative_to(site.source_root))
     fence = "```"
 
-    def _render_single(name: str, raw_args: str, line_no: int) -> str:
+    def include(name: str, language: str = "") -> str | None:
+        local = (source_path.parent, source_path.parent / "includes")
+        roots = local + tuple(root / "includes" for root in _content_dirs(site, lang))
+        path = _source_file(site, roots, name, infer=True)
+        if path is None or path == source_path or path in _parents or len(_parents) >= 12:
+            return None
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        if language or path.suffix.lower() not in {".md", ".markdown"}:
+            return _code_block(text, language or path.suffix.lstrip("."))
+        meta, inner, error = parse_hugo_frontmatter(text)
+        if error or meta.get("draft"):
+            return None
+        return transform_hugo_shortcodes(
+            inner,
+            site=site,
+            lang=lang,
+            source_path=path,
+            rel_dir=rel_dir,
+            page_meta=meta,
+            stats=stats,
+            first_line=1 + text.count("\n", 0, len(text) - len(inner)),
+            _parents=(*_parents, source_path),
+        ).strip()
+
+    # Reuse the same parsed bundle for all the tables and descriptions on a page.
+    gate_data: list[_FeatureGate] | None = None
+
+    def render_gates(name: str, args: dict[str, str]) -> str | None:
+        nonlocal gate_data
+        if _parents:
+            return None
+        if gate_data is None:
+            gate_data = _feature_gates(site, lang)
+        if not gate_data:
+            return None
+        removed = args.get("show-removed", "").lower() == "true"
+        include_stages = set(args.get("include", "").replace("ga", "stable").split(","))
+        selected = []
+        for gate in gate_data:
+            if name == "feature-gate-description":
+                if gate.title == args.get("name"):
+                    selected.append(gate)
+                continue
+            if removed != gate.removed:
+                continue
+            stages = {item["stage"] for item in gate.stages}
+            # Graduated gates carry their complete history in the stable table only.
+            if name == "feature-gate-table" and stages & {"stable", "deprecated"}:
+                stages &= {"stable", "deprecated"}
+            if removed or stages & include_stages:
+                selected.append(gate)
+        if not selected:
+            return None
+        if name == "feature-gate-table":
+            labels = site.i18n_strings.get(site.default_language, {}) | site.i18n_strings.get(
+                lang, {}
+            )
+            return _gate_table(selected, removed, labels)
+        parts = []
+        for gate in selected:
+            if name == "feature-gate-list":
+                parts.append(f'<a id="{gate.title}"></a>`{gate.title}`')
+            parts.append(
+                transform_hugo_shortcodes(
+                    gate.body,
+                    site=site,
+                    lang=lang,
+                    source_path=gate.path,
+                    rel_dir=rel_dir,
+                    page_meta={"title": gate.title},
+                    stats=stats,
+                    first_line=gate.first_line,
+                    _parents=(source_path,),
+                ).strip()
+            )
+        return "\n\n" + "\n\n".join(parts) + "\n\n"
+
+    def _render_single(
+        name: str, raw_args: str, line_no: int, *, inline_heading: bool = False
+    ) -> str:
         low = name.lower()
         named, pos = _parse_shortcode_args(raw_args)
+
+        if low in {"feature-gate-list", "feature-gate-table", "feature-gate-description"}:
+            rendered = render_gates(low, named)
+            if rendered is not None:
+                stats.record_converted(low)
+                return rendered
+
+        if low in {"legacy-repos-deprecation", "dockershim-removal"}:
+            key = (
+                "legacy_repos_message"
+                if low == "legacy-repos-deprecation"
+                else "dockershim_message"
+            )
+            message = site.i18n_strings.get(lang, {}).get(key) or site.i18n_strings.get(
+                site.default_language, {}
+            ).get(key)
+            if message:
+                message = re.sub(r'<a href="(/[^"]+)">([^<]+)</a>', r"[\2](\1)", message)
+                stats.record_converted(low)
+                return f"\n:::{{note}}\n{message.strip()}\n:::\n"
+
+        if low in {"latest-semver", "latest-release-notes"}:
+            version = str(site.params.get("latest", "")).removeprefix("v")
+            if re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version):
+                stats.record_converted(low)
+                if low == "latest-semver":
+                    return version
+                return f"https://git.k8s.io/kubernetes/CHANGELOG/CHANGELOG-{version}.md"
+
+        if low == "page-api-reference":
+            link = _page_api_reference(site, lang, page_meta, named.get("kind", ""))
+            if link:
+                stats.record_converted(low)
+                return link
+
+        if low == "doc-versions-list":
+            versions = _docsy_version_list(
+                site,
+                lang,
+                source_path,
+                str(page_meta.get("title") or (pos[0] if pos else site.title)),
+            )
+            if versions:
+                stats.record_converted(low)
+                return versions
+
+        if low == "tutorials/carousel-item" and named.get("image"):
+            stats.record_substitution(low)
+            image = named["image"]
+            label = named.get("alt") or Path(image).stem.replace("_", " ")
+            return f"\n\n![{label}]({image})\n\n"
+
+        if low == "cncf-landscape" and re.fullmatch(r"[\w-]+", named.get("category", "")):
+            stats.record_substitution(low)
+            category = named["category"]
+            return (
+                f"\n[CNCF Landscape](https://landscape.cncf.io/embed/embed.html?key={category})\n"
+            )
+
+        if low == "cve-feed":
+            feed = site.params.get("cveFeedBucket", "")
+            if isinstance(feed, str) and re.fullmatch(r"https://[\w./-]+", feed):
+                stats.record_substitution(low)
+                return f"\n[Official CVE feed (JSON)]({feed})\n"
+
+        if low == "toc":
+            # The page outline is generated by the reader from the final headings.
+            stats.record_converted(low)
+            return ""
+
+        if (
+            low == "kat-button"
+            and (site.source_root / "layouts/shortcodes/kat-button.html").is_file()
+        ):
+            # Kubernetes retired its interactive terminal. Disclose the missing
+            # runtime rather than importing a button with no action.
+            stats.record_substitution(low)
+            return "\n:::{note}\nUse a local terminal for the commands in this tutorial.\n:::\n"
+
+        if low == "api-reference":
+            link = _api_reference(site, lang, named)
+            if link:
+                stats.record_converted(low)
+                return link
+
+        if low in {"link", "tutorials/module"}:
+            target = named.get("url") or named.get("path") or ""
+            label = named.get("text") or named.get("title") or named.get("alt") or ""
+            if label and target.startswith(("/", "https://", "http://", "#")):
+                stats.record_converted(low)
+                link = f"[{label}]({target})"
+                return f"\n- {link}\n" if low == "tutorials/module" else link
 
         if low in {"ref", "relref"}:
             target = named.get("path") or (pos[0] if pos else "")
@@ -573,17 +919,18 @@ def transform_hugo_shortcodes(
 
         if low == "heading":
             key = (pos[0] if pos else named.get("id", "")).strip()
-            i18n_lang = (
-                site.i18n_strings.get(lang) or site.i18n_strings.get(site.default_language) or {}
-            )
-            title = (
-                i18n_lang.get(f"main_{key}")
-                or i18n_lang.get(key)
-                or _DEFAULT_HEADINGS.get(key.lower())
-                or key.replace("-", " ").replace("_", " ").title()
+            title = next(
+                (
+                    value
+                    for code in (lang, site.default_language)
+                    for token in (f"{key}_heading", f"main_{key}", key)
+                    if (value := site.i18n_strings.get(code, {}).get(token))
+                ),
+                _DEFAULT_HEADINGS.get(key.lower())
+                or key.replace("-", " ").replace("_", " ").title(),
             )
             stats.record_converted(low)
-            return f"\n## {title}\n"
+            return title if inline_heading else f"\n## {title}\n"
 
         if low == "param":
             key = pos[0] if pos else named.get("name", "")
@@ -639,37 +986,64 @@ def transform_hugo_shortcodes(
             stats.record_converted(low)
             return f"\n:::{{note}} Feature state\n{summary}\n:::\n"
 
-        if low == "glossary_tooltip":
-            term_id = named.get("term_id") or (pos[0] if pos else "")
-            label = named.get("text") or term_id.replace("-", " ")
-            prefix = f"/{lang}" if lang != site.default_language else ""
-            stats.record_converted(low)
-            return f"[{label}]({prefix}/docs/reference/glossary/#term-{term_id})"
-
-        if low == "glossary_definition":
-            term_id = named.get("term_id") or (pos[0] if pos else "")
-            prefix = f"/{lang}" if lang != site.default_language else ""
-            stats.record_converted(low)
-            return f"[Glossary: {term_id}]({prefix}/docs/reference/glossary/#term-{term_id})"
+        if low in {"glossary_tooltip", "glossary_definition"}:
+            term = named.get("term_id") or (pos[0] if pos else "")
+            if re.fullmatch(r"[\w.-]+", term):
+                label = named.get("text") or term.replace("-", " ")
+                prefix = "" if lang == site.default_language else f"/{lang}"
+                relative = f"docs/reference/glossary/{term}"
+                resource = _source_file(site, _content_dirs(site, lang), relative + ".md")
+                if resource is not None:
+                    info, definition, error = parse_hugo_frontmatter(
+                        resource.read_text(encoding="utf-8", errors="replace")
+                    )
+                    if not error and not info.get("draft") and not _non_rendering(info):
+                        stats.record_converted(low)
+                        if (
+                            low == "glossary_definition"
+                            and resource not in _parents
+                            and len(_parents) < 12
+                        ):
+                            if named.get("length") == "short":
+                                definition = str(
+                                    definition.strip().split("\n\n")[0]
+                                    or info.get("short_description", "")
+                                )
+                            rendered = transform_hugo_shortcodes(
+                                definition,
+                                site=site,
+                                lang=lang,
+                                source_path=resource,
+                                rel_dir=rel_dir,
+                                page_meta=info,
+                                stats=stats,
+                                _parents=(*_parents, source_path),
+                            ).strip()
+                            prepend = named.get("prepend")
+                            if prepend:
+                                return prepend + " " + rendered[:1].lower() + rendered[1:]
+                            return rendered
+                        return f"[{label}]({prefix}/{relative}/)"
+                # Keep the readable term even when the source bundle is absent.
+                stats.record_substitution(low)
+                return label
 
         if low in {"code_sample", "codenew", "code"}:
             file_arg = named.get("file") or (pos[0] if pos else "")
             rendered = _resolve_code_sample(file_arg, site=site, lang=lang) if file_arg else None
-            stats.record_converted(low)
             if rendered is not None:
+                stats.record_converted(low)
                 return rendered
+            stats.record_unsupported(low, f"{rel_label}:{line_no}")
             return f"\n:::{{note}} Code sample\nSource file: `{file_arg}`\n:::\n"
 
         if low == "include":
             file_arg = named.get("file") or (pos[0] if pos else "")
-            included = (
-                _resolve_include_file(file_arg, site=site, lang=lang, source_path=source_path)
-                if file_arg
-                else None
-            )
-            stats.record_converted(low)
+            included = include(file_arg) if file_arg else None
             if included is not None:
+                stats.record_converted(low)
                 return f"\n{included}\n"
+            stats.record_unsupported(low, f"{rel_label}:{line_no}")
             return f"<!-- hugo-include: {file_arg} -->"
 
         if low in {"figure", "img"}:
@@ -693,15 +1067,11 @@ def transform_hugo_shortcodes(
             tab_name = named.get("name") or (pos[0] if pos else "Tab")
             inc = named.get("include") or ""
             codelang = named.get("codelang") or ""
-            included = (
-                _resolve_include_file(inc, site=site, lang=lang, source_path=source_path)
-                if inc
-                else None
-            )
-            stats.record_converted(low)
+            included = include(inc, codelang) if inc else None
             if included is not None:
-                body_txt = f"{fence}{codelang}\n{included}\n{fence}" if codelang else included
-                return f"\n::::{{tab-item}} {tab_name}\n{body_txt}\n::::\n"
+                stats.record_converted(low)
+                return f"\n::::{{tab-item}} {tab_name}\n{included}\n::::\n"
+            stats.record_unsupported(low, f"{rel_label}:{line_no}")
             return f"\n::::{{tab-item}} {tab_name}\n<!-- hugo-tab-include: {inc} -->\n::::\n"
 
         if low == "comment":
@@ -734,6 +1104,27 @@ def transform_hugo_shortcodes(
             header = f":::{{{kind}}} {title}".rstrip()
             stats.record_converted(low)
             return f"\n{header}\n{inner_clean}\n:::\n"
+
+        if low == "example" and named.get("file"):
+            # A paired download can occur mid-sentence. Retain its label and
+            # use the source repository configured for the original site.
+            params = {key.lower(): value for key, value in site.params.items()}
+            raw = str(params.get("githubwebsiteraw") or "")
+            branch = str(params.get("github_branch") or params.get("githubbranch") or "main")
+            filename = named["file"]
+            if re.fullmatch(r"raw\.githubusercontent\.com/[\w.-]+/[\w.-]+", raw) and re.fullmatch(
+                r"[\w./-]+", branch + "/" + filename
+            ):
+                roots = tuple(root / "examples" for root in _content_dirs(site, lang))
+                file = _source_file(site, roots, filename)
+                if file is not None:
+                    rel = file.relative_to(site.source_root)
+                    stats.record_converted(low)
+                    return f"[{inner_clean or filename}](https://{raw}/{branch}/{rel.as_posix()})"
+
+        if low in {"tutorials/modules", "tutorials/carousel"}:
+            stats.record_converted(low)
+            return f"\n{inner_clean}\n"
 
         if low == "tabs":
             stats.record_converted(low)
@@ -780,16 +1171,29 @@ def transform_hugo_shortcodes(
             return f"\n<!-- unsupported-hugo-shortcode: {low} -->\n{inner_clean}\n"
         return f"<!-- unsupported-hugo-shortcode: {low} -->"
 
-    tokens = list(_SHORTCODE_TOKEN_RE.finditer(body))
-    if not tokens:
+    if "{{" not in body:
         return body
 
     output_stack: list[list[str]] = [[]]
     open_tags: list[tuple[str, str, int]] = []
     last_pos = 0
 
-    for tok in tokens:
+    line_no = first_line
+    # An escaped Hugo example can span many real-looking child tags. Do
+    # not execute the inner tags, even if the surrounding fence contains tabs.
+    comments = iter(
+        re.finditer(r"<!--(?:(?!<!--).)*?-->|\{\{[<%]/\*.*?\*/[>%]\}\}", body, re.DOTALL)
+    )
+    comment = next(comments, None)
+    for tok in _SHORTCODE_TOKEN_RE.finditer(body):
         start, end = tok.span()
+        while comment and comment.end() <= start:
+            comment = next(comments, None)
+        if comment and comment.start() <= start:
+            continue
+        line_no += body.count("\n", last_pos, start)
+        tag_line = line_no
+        line_no += body.count("\n", start, end)
         output_stack[-1].append(body[last_pos:start])
         last_pos = end
 
@@ -797,7 +1201,6 @@ def transform_hugo_shortcodes(
         name = tok.group(3)
         raw_args = tok.group(4) or ""
         is_self_close = tok.group(5) == "/"
-        line_no = body.count("\n", 0, start) + 1
 
         if is_close:
             match_idx = -1
@@ -814,10 +1217,20 @@ def transform_hugo_shortcodes(
                 o_name, o_args, o_line = open_tags.pop()
                 inner_text = "".join(output_stack.pop())
                 output_stack[-1].append(_render_paired(o_name, o_args, inner_text, o_line))
+        elif name.lower() == "heading":
+            prefix = body[body.rfind("\n", 0, start) + 1 : start]
+            output_stack[-1].append(
+                _render_single(
+                    name,
+                    raw_args,
+                    tag_line,
+                    inline_heading=bool(re.fullmatch(r" {0,3}#{1,6}[ \t]+", prefix)),
+                )
+            )
         elif is_self_close:
-            output_stack[-1].append(_render_single(name, raw_args, line_no))
+            output_stack[-1].append(_render_single(name, raw_args, tag_line))
         else:
-            open_tags.append((name, raw_args, line_no))
+            open_tags.append((name, raw_args, tag_line))
             output_stack.append([])
 
     output_stack[-1].append(body[last_pos:])
@@ -828,7 +1241,73 @@ def transform_hugo_shortcodes(
         output_stack[-1].append(_render_single(u_name, u_args, u_line))
         output_stack[-1].append(u_inner)
 
-    return "".join(output_stack[0])
+    rendered = "".join(output_stack[0])
+    # Preserve code styling on the label rather than printing a Markdown URL.
+    if "glossary_tooltip" in body:
+        rendered = re.sub(
+            r"`\[([^\]\n`]+)\]\((/[^)\s]*/glossary/[^)\s]+)\)`", r"[`\1`](\2)", rendered
+        )
+    return rendered
+
+
+# Remove translation notes after shortcode conversion so reported line numbers
+# still refer to the original source. A blank line inside a note can otherwise
+# end the Markdown HTML block and expose the remaining prose in the reader.
+_PUBLIC_MARKDOWN = re.compile(
+    r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?P=fence)[ \t]*$"
+    r"|^(?P<cell> {0,3}(?:\|[ \t]*)?)`(?P<command>[a-z][\w-]*)`(?=[ \t]*\|[ \t]*(?:<code>|`)[\w.-]+[ \t]+(?P=command)(?:[ \t`]|</code>))"
+    r"|`+[^`\n]+`+|(?P<comment><!--(?!\s*(?:unsupported-hugo-shortcode|hugo-include|hugo-tab-include):)[\s\S]*?-->)"
+    r"|^(?P<indent>[ \t]*)(?P<label>[-*] \[[^\]\n]+\]\()/[^\s)]*(?=(?P=label)/[^\s)]+\))"
+    r"|(?P<wide>\]\(\uff03)(?=[\w-]+\))",
+    re.MULTILINE,
+)
+
+
+def _published_markdown(body: str, meta: dict[str, Any]) -> str:
+    # Docsy templates can supply named targets that aren't Markdown headings.
+    # Keep explicit page anchors authoritative and never use untrusted HTML.
+    api = meta.get("api_metadata")
+    kind = api.get("kind") if isinstance(api, dict) else None
+    has_commands = "`" in body and "|" in body
+    if not isinstance(kind, str) or not re.fullmatch(r"[A-Za-z][\w.-]*", kind):
+        kind = None
+    # Some translation merges leave a truncated list link followed by a
+    # complete copy. Only discard the prefix when marker and label repeat.
+    if (
+        not kind
+        and not has_commands
+        and "<!--" not in body
+        and "\uff03" not in body
+        and "* [" not in body
+        and "- [" not in body
+    ):
+        return body
+
+    aliases = (
+        set(re.findall(r"""(?:\{#|\b(?:name|id)=["'])([\w.-]+)""", body))
+        if kind or has_commands
+        else set()
+    )
+
+    def clean(match: re.Match[str]) -> str:
+        # Only a command cell repeated in the adjacent usage example is a
+        # reliable operation name. Anchor the first such row, inside its cell.
+        command = match["command"]
+        if command and command not in aliases:
+            aliases.add(command)
+            return f'{match["cell"]}<a name="{command}"></a>`{command}`'
+        if match["comment"]:
+            return ""
+        if match["label"]:
+            return match["indent"]
+        if match["wide"]:
+            return "](#"
+        return match[0]
+
+    result = _PUBLIC_MARKDOWN.sub(clean, body)
+    if kind and kind not in aliases:
+        result = f'<a name="{kind}"></a>\n\n{result}'
+    return result
 
 
 def _extract_weight(meta: dict[str, Any]) -> int:
@@ -867,6 +1346,8 @@ def _normalize_frontmatter(
         ),
     }
     link_title = str(meta.get("linkTitle") or "").strip()
+    if meta.get("main_menu") is False:
+        out["main_menu"] = False
     if link_title and link_title != title:
         out["nav_title"] = link_title
     desc = str(meta.get("description") or meta.get("summary") or "").strip()
@@ -905,6 +1386,39 @@ def _canonical_slug_for(rel_path: Path) -> str:
     elif parts:
         parts[-1] = Path(parts[-1]).stem
     return "/".join(parts)
+
+
+def _outside_section(site: HugoSiteConfig, section: str | None, url: str) -> bool:
+    """Verify a conventional Hugo content path omitted by a section-only import."""
+    if not section or site.layout_style == "filename_suffix":
+        return False
+    languages = {item.code: item for item in site.languages}
+    relative = url.strip("/")
+    first, _, rest = relative.partition("/")
+    code = site.default_language
+    if first in languages:
+        code, relative = first, rest
+    if not relative or code not in languages or Path(relative).is_relative_to(section):
+        return False
+    root = site.source_root / languages[code].content_dir
+    for suffix in (".md", "/index.md", "/_index.md"):
+        file = root / (relative + suffix)
+        if not file.is_file() or not file.resolve().is_relative_to(site.source_root):
+            continue
+        try:
+            meta, _, error = parse_hugo_frontmatter(
+                file.read_text(encoding="utf-8", errors="replace")
+            )
+        except OSError:
+            return False
+        return not (
+            error
+            or meta.get("draft")
+            or meta.get("url")
+            or meta.get("slug")
+            or _non_rendering(meta)
+        )
+    return False
 
 
 def _iter_locale_markdown_files(
@@ -951,11 +1465,23 @@ def _write_furatena_scaffold(
     (output_dir / "content").mkdir(parents=True, exist_ok=True)
     (output_dir / "data").mkdir(parents=True, exist_ok=True)
 
+    catalogs = json.loads(Path(__file__).with_name("hugo_locales.json").read_bytes())
+    for language in selected_languages:
+        if language.code not in catalogs:
+            continue
+        translation = output_dir / "locales" / f"{language.code}.json"
+        if translation.exists() or translation.is_symlink():
+            continue
+        translation.parent.mkdir(exist_ok=True)
+        labels = catalogs[language.code]
+        translation.write_text(
+            json.dumps(labels, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
     docs_yaml_data: dict[str, Any] = {
         "shell": "shell.html",
         "site": {
             "name": site.title,
-            "description": f"Imported from Hugo ({site.title})",
+            "description": site.title,
         },
         "views": {
             "doc": "views/doc.html",
@@ -1024,6 +1550,8 @@ def import_hugo_site(
     fallback_to_default: bool = True,
     include_drafts: bool = False,
     dry_run: bool = False,
+    hugo_public: Path | None = None,
+    hugo_link_map: Path | None = None,
 ) -> HugoImportResult:
     """Import a Hugo site (including multi-locale trees) into a Furatena project."""
     t0 = time.perf_counter()
@@ -1040,6 +1568,15 @@ def import_hugo_site(
         selected = (site.languages[0],)
 
     stats = ShortcodeStats()
+    links = ImportLinks()
+    link_map = load_link_map(hugo_link_map)
+    images = ArticleImages(site.source_root, None if dry_run else out_root)
+    if hugo_public is not None:
+        hugo_public = hugo_public.resolve()
+        if not hugo_public.is_dir() or hugo_public == out_root:
+            raise ValueError(
+                "Choose a separate existing directory containing Hugo's public output."
+            )
     aliases: list[tuple[str, str]] = []
     warnings: list[str] = []
     slugs_by_locale: dict[str, set[str]] = {}
@@ -1062,6 +1599,7 @@ def import_hugo_site(
     default_rel_by_lower: dict[str, Path] = {}
     for lang in ordered:
         files = _iter_locale_markdown_files(site, lang, section=section)
+        landing: dict[str, Any] = {}
         imported = 0
         skipped_drafts = 0
         skipped_headless = 0
@@ -1089,12 +1627,7 @@ def import_hugo_site(
                 skipped_drafts += 1
                 continue
 
-            build_meta = meta.get("build") or meta.get("_build")
-            is_headless = bool(meta.get("headless")) or (
-                isinstance(build_meta, dict)
-                and str(build_meta.get("render", "")).lower() == "never"
-            )
-            if is_headless:
+            if _non_rendering(meta):
                 skipped_headless += 1
                 continue
 
@@ -1126,13 +1659,33 @@ def import_hugo_site(
                 rel_dir=dest_rel.parent,
                 page_meta=meta,
                 stats=stats,
+                first_line=1 + raw_text.count("\n", 0, len(raw_text) - len(body)),
             )
 
+            transformed = _published_markdown(transformed, meta)
+            if canonical_slug == "docs/home" and not meta.get("draft"):
+                landing = norm_meta
+            if meta.get("short_description") and "glossary" in rel_path.parts:
+                norm_meta.setdefault("description", str(meta["short_description"]).strip())
+                full = str(meta.get("full_link", ""))
+                if re.fullmatch(r"/(?!/)[\w./#-]+", full):
+                    transformed += f"\n\n[{norm_meta['title']} →]({full})\n"
+            if not meta.get("draft"):
+                transformed = images.rewrite(
+                    transformed, src_path, _content_dirs(site, lang.code), lang.code
+                )
+            dest_root = out_root / "content"
+            if lang.code != site.default_language:
+                dest_root = dest_root / "_locale" / lang.code
+            dest_path = dest_root / dest_rel
+            links.collect(
+                transformed,
+                src_path.relative_to(site.source_root).as_posix(),
+                dest_path,
+                lang.code,
+                dest_url,
+            )
             if not dry_run:
-                if lang.code == site.default_language:
-                    dest_path = out_root / "content" / dest_rel
-                else:
-                    dest_path = out_root / "content" / "_locale" / lang.code / dest_rel
                 dest_path.parent.mkdir(parents=True, exist_ok=True)
                 fm_yaml = yaml.safe_dump(norm_meta, sort_keys=False, allow_unicode=True).strip()
                 dest_path.write_text(
@@ -1141,17 +1694,29 @@ def import_hugo_site(
 
             imported += 1
 
-        if not dry_run and lang.code == site.default_language:
-            root_index = out_root / "content" / "_index.md"
-            if not root_index.is_file():
+        if (lang.code == site.default_language or locale_slugs) and "" not in locale_slugs:
+            directory = out_root / "content"
+            if lang.code != site.default_language:
+                directory = directory / "_locale" / lang.code
+            root_index = directory / "_index.md"
+            if not dry_run and not root_index.is_file():
+                directory.mkdir(exist_ok=True, parents=True)
+                home = {
+                    "title": landing.get("title") or site.title,
+                    "description": landing.get("description")
+                    or (f"Documentation for {site.title}." if lang.code == "en" else ""),
+                    "lang": lang.code,
+                    "section_root": True,
+                    "translation_key": "index",
+                    "layout": "home",
+                    "home_layout": "library",
+                }
                 root_index.write_text(
-                    f"---\ntitle: {site.title}\n"
-                    f"description: Documentation for {site.title}.\n"
-                    f"lang: {lang.code}\nsection_root: true\n---\n",
+                    "---\n" + yaml.safe_dump(home, sort_keys=False, allow_unicode=True) + "---\n",
                     encoding="utf-8",
                 )
-                locale_slugs.add("")
-                imported += 1
+            locale_slugs.add("")
+            imported += 1
 
         slugs_by_locale[lang.code] = locale_slugs
         raw_counts[lang.code] = {
@@ -1199,6 +1764,23 @@ def import_hugo_site(
             )
         )
 
+    published = {"/"}
+    for code, slugs in slugs_by_locale.items():
+        prefix = "" if code == site.default_language else f"/{code}"
+        paths = slugs | default_slugs if fallback_to_default else slugs
+        published.update(f"{prefix}/{slug}".rstrip("/") + "/" for slug in paths)
+    link_audit = links.resolve(
+        root=site.source_root,
+        origin=site.base_url,
+        published=published,
+        hugo_public=hugo_public,
+        locales=tuple(code for code in slugs_by_locale if code != site.default_language),
+        outside_section=lambda url: _outside_section(site, section, url),
+        aliases=aliases,
+        redirects=site.redirects,
+        write=not dry_run,
+        link_map=link_map,
+    )
     elapsed = round(time.perf_counter() - t0, 2)
     return HugoImportResult(
         site=site,
@@ -1209,79 +1791,14 @@ def import_hugo_site(
         locale_metrics=tuple(locale_metrics),
         aliases=tuple(aliases),
         converted_shortcodes=dict(stats.converted.most_common()),
+        shortcode_substitutions=dict(stats.substitutions.most_common()),
         unsupported_shortcodes=dict(stats.unsupported.most_common()),
         unsupported_samples={k: tuple(v) for k, v in stats.unsupported_samples.items()},
         warnings=tuple(warnings),
         default_canonical_slugs=tuple(sorted(default_slugs)),
+        link_audit=link_audit,
+        image_audit={"resolved": len(images.files), "missing": images.missing},
     )
-
-
-def _audit_internal_links(
-    project_dir: Path, default_lang: str, locales: tuple[str, ...]
-) -> dict[str, Any]:
-    content_root = project_dir / "content"
-    known_urls: set[str] = {"/"}
-    for path in content_root.rglob("*.md"):
-        rel = path.relative_to(content_root)
-        parts = list(rel.parts)
-        if parts and parts[0] == "_locale" and len(parts) >= 3:
-            lang = parts[1]
-            sub = Path(*parts[2:])
-            slug = _canonical_slug_for(sub)
-            url = f"/{lang}/{slug}/" if slug else f"/{lang}/"
-        else:
-            slug = _canonical_slug_for(rel)
-            url = f"/{slug}/" if slug else "/"
-        known_urls.add(url)
-        known_urls.add(url.rstrip("/") or "/")
-
-    en_urls = [
-        u
-        for u in list(known_urls)
-        if u.startswith("/")
-        and not any(u.startswith(f"/{lc}/") for lc in locales if lc != default_lang)
-    ]
-    for lc in locales:
-        if lc == default_lang:
-            continue
-        for u in en_urls:
-            known_urls.add(f"/{lc}{u}")
-
-    asset_exts = (
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".svg",
-        ".gif",
-        ".webp",
-        ".pdf",
-        ".yaml",
-        ".yml",
-        ".json",
-        ".txt",
-        ".zip",
-    )
-    broken_counter: collections.Counter[str] = collections.Counter()
-    total_links = 0
-    for path in content_root.rglob("*.md"):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        for match in _MD_LINK_RE.finditer(text):
-            href = match.group(1)
-            if any(href.lower().endswith(ext) for ext in asset_exts):
-                continue
-            total_links += 1
-            norm = href if href.endswith("/") else f"{href}/"
-            if norm not in known_urls and href not in known_urls:
-                broken_counter[norm] += 1
-
-    return {
-        "total_internal_links": total_links,
-        "broken_count": sum(broken_counter.values()),
-        "unique_broken_targets": len(broken_counter),
-        "top_broken": [
-            {"target": target, "count": count} for target, count in broken_counter.most_common(25)
-        ],
-    }
 
 
 def _validate_agent_outputs(
@@ -1658,20 +2175,12 @@ def build_hugo_dry_run_report(
     build_output_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Assemble the reusable JSON migration dry-run report for any Hugo site."""
-    link_audit = (
-        _audit_internal_links(
-            import_result.output_dir,
-            import_result.site.default_language,
-            import_result.selected_locales,
-        )
-        if (import_result.output_dir / "content").is_dir()
-        else {
-            "total_internal_links": 0,
-            "broken_count": 0,
-            "unique_broken_targets": 0,
-            "top_broken": [],
-        }
-    )
+    link_audit = import_result.link_audit or {
+        "total_internal_links": 0,
+        "broken_count": 0,
+        "unique_broken_targets": 0,
+        "top_broken": [],
+    }
 
     agent_validation = (
         _validate_agent_outputs(
@@ -1730,6 +2239,7 @@ def build_hugo_dry_run_report(
             "converted_total": sum(import_result.converted_shortcodes.values()),
             "converted_distinct": len(import_result.converted_shortcodes),
             "converted_by_name": import_result.converted_shortcodes,
+            "substitutions_by_name": import_result.shortcode_substitutions,
             "unsupported_total": sum(import_result.unsupported_shortcodes.values()),
             "unsupported_distinct": len(import_result.unsupported_shortcodes),
             "unsupported_by_name": import_result.unsupported_shortcodes,
@@ -1739,6 +2249,10 @@ def build_hugo_dry_run_report(
         },
         "aliases_count": len(import_result.aliases),
         "broken_links": link_audit,
+        "rendered_links": audit_rendered_articles(build_output_dir)
+        if build_output_dir is not None and build_output_dir.is_dir()
+        else None,
+        "images": import_result.image_audit,
         "missing_translations": {
             "default_language_pages": len(import_result.default_canonical_slugs),
             "total_missing_slots": sum(
@@ -1849,12 +2363,20 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
+            "## Article images",
+            f"- Local files resolved: {report.get('images', {}).get('resolved', 0)}",
+            f"- Missing paths: {len(report.get('images', {}).get('missing', {}))}",
+            "",
             "## 4. Shortcodes (Converted vs. Unsupported)",
-            f"- **Converted natively:** {sc['converted_total']} occurrences across {sc['converted_distinct']} shortcodes",
+            f"- **Converted (including static substitutes):** {sc['converted_total']} occurrences across {sc['converted_distinct']} shortcodes",
             f"- **Unsupported (graceful fallback):** {sc['unsupported_total']} occurrences across {sc['unsupported_distinct']} shortcodes",
             "",
         ]
     )
+    if substitutions := sc.get("substitutions_by_name"):
+        lines.append("Review these static substitutes for interactive or missing content.")
+        lines.extend(f"- `{name}` ({count})" for name, count in substitutions.items())
+        lines.append("")
     if sc["unsupported_by_name"]:
         lines.extend(
             [
@@ -1873,13 +2395,39 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
             "",
             "## 5. Broken Internal Links",
             f"- **Internal links scanned:** {links['total_internal_links']}",
+            f"- **Redirected to imported pages:** {links.get('redirected_count', 0)}",
+            f"- **Pages on the source site:** {links.get('source_hosted_count', 0)} links still require the original host.",
+            f"- **Other external destinations:** {links.get('external_count', 0)} references use reviewed HTTPS links.",
+            f"- **Unused replacements:** {len(links.get('unused_link_map', []))} link map entries.",
+            f"- **Reviewed replacements:** {links.get('reviewed_count', 0)} references use the supplied link map.",
             f"- **Broken references:** {links['broken_count']} ({links['unique_broken_targets']} unique targets)",
         ]
     )
     if links["top_broken"]:
-        lines.extend(["", "| Target | Count |", "|---|---:|"])
+        lines.extend(["", "| Target | Count | Example source |", "|---|---:|---|"])
         for item in links["top_broken"][:15]:
-            lines.append(f"| `{item['target']}` | {item['count']} |")
+            lines.append(f"| `{item['target']}` | {item['count']} | `{item.get('source', '')}` |")
+
+    if rendered := report.get("rendered_links"):
+        lines.extend(
+            [
+                "",
+                "### Published article links",
+                f"Checked {rendered['checked']} local links and images including fallback copies. "
+                f"{rendered['broken_count']} references point to {rendered['unique_broken_targets']} "
+                "missing paths. External hosts are excluded.",
+            ]
+        )
+        for item in rendered["unresolved"][:15]:
+            lines.append(f"- `{item['target']}` from `{item['sources'][0]}`")
+
+        if fragments := rendered.get("fragments"):
+            lines.append(
+                f"Checked {fragments['checked']} article fragments separately. "
+                f"{fragments['broken_count']} references point to missing anchors."
+            )
+            for item in fragments["unresolved"][:15]:
+                lines.append(f"- `{item['target']}` from `{item['sources'][0]}`")
 
     mt = report["missing_translations"]
     lines.extend(

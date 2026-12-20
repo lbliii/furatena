@@ -24,7 +24,8 @@
           sidebar.setAttribute("data-open", "");
           toggle.setAttribute("aria-expanded", "true");
           document.body.style.overflow = "hidden";
-          sidebar.querySelector("a[href], button")?.focus({preventScroll: true});
+          Array.from(sidebar.querySelectorAll("a[href], button:not([disabled])"))
+            .find(item => item.getClientRects().length)?.focus({preventScroll: true});
         }
       } else if (!sidebar.contains(event.target) || event.target.closest("a[href]")) {
         closeSidebar(toggle, sidebar, false);
@@ -251,6 +252,7 @@
 
   function copyTextToClipboard(text) {
     if (!text) return Promise.reject(new Error("Nothing to copy."));
+    if (window.FuraDocsUtils?.copyToClipboard) return window.FuraDocsUtils.copyToClipboard(text);
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
       return navigator.clipboard.writeText(text);
     }
@@ -262,7 +264,7 @@
     document.body.appendChild(textarea);
     textarea.select();
     try {
-      document.execCommand("copy");
+      if (!document.execCommand("copy")) throw new Error("Clipboard unavailable.");
       return Promise.resolve();
     } catch (error) {
       return Promise.reject(error);
@@ -276,7 +278,7 @@
       return Promise.resolve(button.getAttribute("data-source-path") || "");
     }
     if (action === "copy-url") {
-      return Promise.resolve(button.getAttribute("data-url") || window.location.href);
+      return Promise.resolve(new URL(button.getAttribute("data-url") || window.location.href, document.baseURI).href);
     }
     if (action === "copy-llm-txt") {
       var url = button.getAttribute("data-url");
@@ -300,14 +302,23 @@
       var action = button.getAttribute("data-action");
       if (action !== "copy-url" && action !== "copy-llm-txt" && action !== "copy-source-path") return;
       event.preventDefault();
-      button.setAttribute("data-copy-state", "pending");
+      if (button.dataset.copyState) return;
+      const label = button.querySelector("span");
+      const original = label?.textContent;
+      function report(state, message) {
+        button.dataset.copyState = state;
+        if (label) label.textContent = message;
+      }
+      report("pending", "Copying…");
       copyPayloadForAction(button, action)
         .then(copyTextToClipboard)
-        .then(function () {
-          button.setAttribute("data-copy-state", "copied");
-        })
-        .catch(function () {
-          button.setAttribute("data-copy-state", "failed");
+        .then(() => report("copied", "Copied"))
+        .catch(() => report("failed", "Copy failed"))
+        .finally(() => {
+          window.setTimeout(() => {
+            if (label) label.textContent = original;
+            delete button.dataset.copyState;
+          }, 1800);
         });
     });
   }

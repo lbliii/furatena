@@ -1,21 +1,25 @@
 (function () {
   "use strict";
 
-  if (!window.FURA_STATIC) {
-    return;
-  }
+  // The same versioned asset runs as a dedicated worker and as the UI.
+  // This also works for minimal exports which ship only this one script.
+  var inWorker = typeof document === "undefined";
+  if (!inWorker && !window.FURA_STATIC) return;
 
-  var config = window.FURA_STATIC;
-  var basePath = config.basePath || "";
-  var searchUrl = config.searchUrl || (basePath + "/search.json");
   var indexPromise = null;
+  var pages = new Map();
+  var latest = new Map();
 
-  function loadIndex() {
+  function loadIndex(searchUrl) {
     if (!indexPromise) {
       indexPromise = fetch(searchUrl, {referrerPolicy: "no-referrer"})
         .then(function (response) {
           if (!response.ok) throw new Error("search index unavailable");
           return response.json();
+        })
+        .then(function (payload) {
+          if (!Array.isArray(payload.entries)) throw new Error("invalid search index");
+          return payload.entries;
         })
         .catch(function (error) {
           indexPromise = null;
@@ -25,10 +29,90 @@
     return indexPromise;
   }
 
+  // Large sites ship a title directory, a heading directory, and independently
+  // cached excerpt blocks. Keep the public search.json contract as a fallback.
+  var blocks = new Map();
+  var useLegacyIndex = false;
+  var outlinedEntries;
+  var fullEntries = [];
+
+  function readBlock(url) {
+    if (!blocks.has(url)) {
+      blocks.set(url, (async function () {
+        var response = await fetch(url, {referrerPolicy: "no-referrer"});
+        if (!response.ok || !response.body) throw new Error("Missing search data");
+        var stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+        return new Response(stream).json();
+      })());
+    }
+    return blocks.get(url);
+  }
+
+  function accepts(entry, filters) {
+    return !filters || ((!filters.section || (entry.section || "Documentation") === filters.section) &&
+      (!filters.mount || entry.mount === filters.mount) &&
+      (!filters.tag || (entry.tags || []).includes(filters.tag)));
+  }
+
+  function stale(request) {
+    return latest.get(request.kind) !== request.id;
+  }
+
+  async function readCompact(request) {
+    var {readerIndex, kind, query, filters} = request;
+    var {entries, headings, parts} = await readBlock(readerIndex);
+    // Suggestions prioritize navigational matches. Full results always search
+    // every relevant body, even when the title list alone fills the first page.
+    var needle = query.trim().toLowerCase();
+    if (stale(request) || (kind === "page" && !needle) ||
+        (kind === "suggest" && entries.filter(e => e.title.toLowerCase().includes(needle)).length >= 6)) {
+      return entries;
+    }
+    var outlines = await readBlock(new URL(headings, readerIndex).href);
+    var outlined = outlinedEntries ??= entries.map((entry, i) => ({...entry, sections: outlines[i]}));
+    if (stale(request) || (kind === "suggest" && outlined.some(entry =>
+        entry.title.toLowerCase().includes(needle) || entry.sections.some(section =>
+          section.heading?.toLowerCase().includes(needle))))) return outlined;
+
+    var queue = parts.filter(([start, count]) => !fullEntries[start] &&
+      (!filters || entries.slice(start, start + count).some(entry => accepts(entry, filters))));
+    async function fill() {
+      while (queue.length && !stale(request)) {
+        var [start, count, file] = queue.shift();
+        var rows = await readBlock(new URL(file, readerIndex).href);
+        if (rows.length !== count) throw new Error("Incomplete search data");
+        for (var i = 0; i < count; i++) {
+          var entry = {...outlined[start + i]};
+          var [snippet, bodies] = rows[i];
+          entry.snippet = snippet;
+          entry.sections = entry.sections.map((section, n) => ({...section, body: bodies[n]}));
+          fullEntries[start + i] = entry;
+        }
+      }
+    }
+    await Promise.all(Array.from({length: Math.min(queue.length, 4)}, fill));
+    return outlined.map((entry, i) => fullEntries[i] || entry);
+  }
+
+  async function entriesFor(request) {
+    if (!useLegacyIndex && request.readerIndex && typeof DecompressionStream !== "undefined") {
+      try {
+        return await readCompact(request);
+      } catch {
+        // A partially deployed site can still serve the stable public index.
+        useLegacyIndex = true;
+        blocks.clear();
+        outlinedEntries = null;
+        fullEntries = [];
+      }
+    }
+    return loadIndex(request.searchUrl);
+  }
+
   function tokenize(query) {
     return query
       .toLowerCase()
-      .split(/\W+/)
+      .split(/[^\p{L}\p{N}_]+/u)
       .filter(function (term) {
         return term.length > 1;
       });
@@ -42,64 +126,61 @@
     });
   }
 
-  function scoreSection(section, needle, terms) {
-    var heading = (section.heading || "").toLowerCase();
-    var body = (section.body || "").toLowerCase();
-    var score = 0;
-    if (needle && heading.indexOf(needle) >= 0) score += 12;
-    terms.forEach(function (term) {
-      if (heading.indexOf(term) >= 0) score += 8;
-      if (body.indexOf(term) >= 0) score += 3;
-    });
-    return score;
-  }
-
   // A full phrase in one section should beat isolated words in many sections.
   function hasPhrase(text, needle) {
     return /\s/.test(needle) && (text || "").toLowerCase().includes(needle);
   }
 
-  function bestSectionMatch(entry, needle, terms) {
+  // Rank the page and choose its destination in one pass. A heading match
+  // contributes once per query term to the page, once to the section.
+  function rankEntry(entry, needle, terms) {
+    var title = (entry.title || "").toLowerCase();
+    var desc = (entry.description || "").toLowerCase();
+    var snippet = (entry.snippet || "").toLowerCase();
+    var total = title.includes(needle) ? 20 : 0;
+    terms.forEach(function (term) {
+      if (title.includes(term)) total += 8;
+      if (desc.includes(term)) total += 5;
+      if (snippet.includes(term)) total += 2;
+    });
     var best = null;
+    var roleMatch = false;
+    var multi = /\s/.test(needle);
     (entry.sections || []).forEach(function (section) {
-      var score = scoreSection(section, needle, terms);
+      var heading = (section.heading || "").toLowerCase();
+      // Fold the longest field once for subsequent keystrokes.
+      var body = section.body ? (section.foldedBody ??= section.body.toLowerCase()) : "";
       var role = namesRole(section, needle);
+      var exact = heading.includes(needle);
+      var score = exact ? 12 : 0;
+      total += score * terms.length;
       if (role) {
-        var title = (entry.title || "").toLowerCase();
-        var heading = (section.heading || "").toLowerCase();
-        var body = (section.body || "").toLowerCase();
+        roleMatch = true;
         score = 14 + ((" " + needle + " ").includes(" " + heading + " ") ? 12 : 0);
-        terms.forEach(function (term) {
-          if (!title.includes(term) && body.includes(term)) score += 3;
-        });
       }
-      var phrase = role || hasPhrase(section.heading, needle) || hasPhrase(section.body, needle);
+      terms.forEach(function (term) {
+        var inBody = body.includes(term);
+        var points = (heading.includes(term) ? 8 : 0) + (inBody ? 3 : 0);
+        total += points;
+        if (!role) score += points;
+        else if (inBody && !title.includes(term)) score += 3;
+      });
+      var phrase = role || (multi && (exact || body.includes(needle)));
       if (score > 0 && (!best || (role && !best.role) ||
           (role === best.role && ((phrase && !best.phrase) ||
           (phrase === best.phrase && score > best.score))))) {
         best = { section: section, score: score, phrase: phrase, role: role };
       }
     });
-    if (best && !best.phrase && hasPhrase(entry.snippet, needle)) return null;
-    return best;
-  }
-
-  function scoreEntry(entry, needle, terms) {
-    var title = (entry.title || "").toLowerCase();
-    var desc = (entry.description || "").toLowerCase();
-    var snippet = (entry.snippet || "").toLowerCase();
-    var score = 0;
-    if (needle && title.indexOf(needle) >= 0) score += 20;
-    if ((entry.sections || []).some(function (section) { return namesRole(section, needle); })) score += 14;
-    terms.forEach(function (term) {
-      if (title.indexOf(term) >= 0) score += 8;
-      if (desc.indexOf(term) >= 0) score += 5;
-      if (snippet.indexOf(term) >= 0) score += 2;
-      (entry.sections || []).forEach(function (section) {
-        score += scoreSection(section, needle, [term]);
-      });
-    });
-    return score;
+    if (best && !best.phrase && multi && snippet.includes(needle)) best = null;
+    return {
+      entry: entry,
+      exact: title === needle,
+      score: total + (roleMatch ? 14 : 0),
+      phrase: Boolean(best && best.phrase) ||
+        (multi && (title.includes(needle) || desc.includes(needle) || snippet.includes(needle))),
+      sectionMatch: best,
+    };
   }
 
   function resultSnippet(entry, needle, terms, sectionMatch) {
@@ -110,6 +191,7 @@
         var offset = Math.max(0, body.toLowerCase().indexOf(needle) - 55);
         if (offset) body = "…" + body.slice(offset);
       }
+      if (heading.toLowerCase() === entry.title.toLowerCase()) heading = "";
       if (heading && body) return heading + " — " + body.slice(0, 160);
       if (body) return body.slice(0, 180);
       if (heading) return heading;
@@ -128,36 +210,201 @@
     return "";
   }
 
-  function searchEntries(entries, query, limit) {
+  function searchEntries(entries, query, limit, language) {
     var needle = query.trim().toLowerCase();
     if (!needle) return [];
     var terms = tokenize(needle);
     if (!terms.length) terms = [needle];
     return entries
       .map(function (entry) {
-        var sectionMatch = bestSectionMatch(entry, needle, terms);
-        return {
-          entry: entry,
-          phrase: hasPhrase(entry.title, needle) || hasPhrase(entry.snippet, needle) ||
-            hasPhrase(entry.description, needle) || Boolean(sectionMatch && sectionMatch.phrase),
-          score: scoreEntry(entry, needle, terms),
-          snippet: resultSnippet(entry, needle, terms, sectionMatch),
-          sectionMatch: sectionMatch,
-        };
+        return rankEntry(entry, needle, terms);
       })
       .filter(function (hit) {
         return hit.score > 0;
       })
       .sort(function (a, b) {
-        return Number(b.phrase) - Number(a.phrase) || b.score - a.score || (a.entry.title || "").localeCompare(b.entry.title || "");
+        return Number(b.exact) - Number(a.exact) ||
+          Number(b.phrase) - Number(a.phrase) ||
+          Number(b.entry.lang === language) - Number(a.entry.lang === language) ||
+          b.score - a.score || (a.entry.title || "").localeCompare(b.entry.title || "");
       })
       .slice(0, limit || 12);
   }
 
+  // Only read section bodies for visible rows that need an excerpt.
+  function excerpt(hit, query) {
+    if (hit.entry.description || hit.snippet) return hit.entry.description || hit.snippet;
+    if (!query.trim()) return hit.entry.snippet || "";
+    var needle = query.trim().toLowerCase();
+    var terms = tokenize(needle);
+    return resultSnippet(hit.entry, needle, terms.length ? terms : [needle], hit.sectionMatch);
+  }
+
   function pageUrl(entry, sectionMatch) {
-    var url = new URL(entry.url || "/", window.location.origin);
+    var url = new URL(entry.url || "/", self.location.origin);
     if (sectionMatch && sectionMatch.section.anchor) url.hash = sectionMatch.section.anchor;
     return url.pathname + url.search + url.hash;
+  }
+
+  function words(value) {
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      return "";
+    }
+    if (!/^[\p{L}\p{N}._ -]{1,80}$/u.test(value) || /[a-z0-9]{24,}/i.test(value)) return "";
+    return value.replace(/[._ -]+/g, " ").trim().toLowerCase();
+  }
+
+  function graphLinks(entries, root, graph) {
+    if (!graph) return [];
+    var [ids, edges] = JSON.parse(graph);
+    var index = ids.indexOf(root.node_id);
+    if (index < 0) return [];
+    var pages = new Map(entries.map(function (entry) { return [entry.node_id, entry]; }));
+    var seen = new Map();
+    for (var [source, target, parent] of edges) {
+      if (source !== index && target !== index) continue;
+      var outgoing = source === index;
+      var page = pages.get(ids[outgoing ? target : source]);
+      if (!page || page.lang !== root.lang || page.edition !== root.edition) continue;
+      var relation = parent ? (outgoing ? "Parent page" : "Child page") :
+        (outgoing ? "Links to" : "Linked from");
+      if (!seen.has(page) || !parent) seen.set(page, relation);
+    }
+    return Array.from(seen).slice(0, 6).map(function (pair) {
+      return [{title: pair[0].title, url: pageUrl(pair[0])}, pair[1]];
+    });
+  }
+
+  function recover(entries, query, heading, slug, language) {
+    var needle = query.toLowerCase();
+    var hits = searchEntries(entries, query, entries.length, language);
+    // An exact page title or slug beats incidental mentions in a long reference page.
+    var ranked = new Map(hits.map(function (hit) { return [hit.entry, hit]; }));
+    var exact = [];
+    var anchors = [];
+    for (var entry of entries) {
+      var title = entry.title.toLowerCase() === needle;
+      var tail = pageUrl(entry).split("/").filter(Boolean).pop();
+      var section = heading && (entry.sections || []).find(function (part) {
+        return words(part.anchor || "") === heading;
+      });
+      if (section) {
+        var anchored = {entry: entry, sectionMatch: {section: section}, snippet: section.body};
+        if (words(tail || "") === slug || entry.title.toLowerCase() === slug) anchors.unshift(anchored);
+        else anchors.push(anchored);
+        ranked.delete(entry);
+      } else if (title || words(tail || "") === needle) {
+        var match = {entry: entry, sectionMatch: null, snippet: entry.snippet};
+        if (title) exact.unshift(match);
+        else exact.push(match);
+        ranked.delete(entry);
+      }
+    }
+    return anchors.concat(exact, Array.from(ranked.values()));
+  }
+
+  // Keep the full index and at most one ranked list per paginated surface
+  // here. Never clone the corpus, full section bodies or provenance to the UI.
+  async function runSearch(request) {
+    latest.set(request.kind, request.id);
+    var entries = await entriesFor(request);
+    // Several debounced requests can queue during the first download.
+    if (stale(request)) throw new Error("Superseded search");
+    var {kind, query, language, filters, fragment, slug, offset = 0} = request;
+    var key = JSON.stringify([query, language, filters, fragment, slug]);
+    var previous = pages.get(kind);
+    var hits;
+    if (previous && previous.key === key) {
+      hits = previous.hits;
+      query = previous.query;
+    } else {
+      if (kind === "recovery") {
+        var heading = fragment && entries.some(function (entry) {
+          return (entry.sections || []).some(function (part) {
+            return words(part.anchor || "") === fragment;
+          });
+        });
+        if (heading) query = fragment;
+        hits = recover(entries, query, heading ? fragment : "", slug, language);
+      } else {
+        if (filters) {
+          entries = entries.filter(entry => accepts(entry, filters));
+        }
+        hits = query ? searchEntries(entries, query, kind === "suggest" ? 6 : entries.length, language)
+          : entries.map(function (entry) { return {entry: entry}; });
+      }
+      if (kind !== "suggest") pages.set(kind, {key: key, hits: hits, query: query});
+    }
+    var count = kind === "page" ? 30 : 6;
+    var rows = hits.slice(offset, offset + count).map(function (hit) {
+      var entry = hit.entry;
+      var matched = hit.sectionMatch && hit.sectionMatch.section;
+      return {
+        entry: {title: entry.title, url: pageUrl(entry, hit.sectionMatch), section: entry.section, lang: entry.lang,
+          description: (entry.description || "").slice(0, 200)},
+        sectionMatch: matched ? {section: {heading: matched.heading}} : null,
+        snippet: entry.description ? "" : excerpt(hit, query).slice(0, 200),
+      };
+    });
+    return {hits: rows, total: hits.length, query: query,
+      links: kind === "recovery" && !offset && hits.length
+        ? graphLinks(entries, hits[0].entry, request.graph) : []};
+  }
+
+  if (inWorker) {
+    self.onmessage = async function (event) {
+      var request = event.data;
+      try {
+        self.postMessage({id: request.id, result: await runSearch(request)});
+      } catch {
+        self.postMessage({id: request.id, error: true});
+      }
+    };
+    return;
+  }
+
+  var basePath = window.FURA_STATIC.basePath || "";
+  var searchUrl = new URL(window.FURA_STATIC.searchUrl || basePath + "/search.json", location.href).href;
+  var readerIndex = window.FURA_STATIC.readerIndex &&
+    new URL(window.FURA_STATIC.readerIndex, location.href).href;
+  var script = document.currentScript?.src;
+  var worker;
+  var serial = 0;
+  var pending = new Map();
+
+  function fallback() {
+    if (worker) worker.terminate();
+    worker = null;
+    for (var job of pending.values()) runSearch(job.request).then(job.resolve, job.reject);
+    pending.clear();
+  }
+
+  function lookup(options) {
+    var request = Object.assign({id: ++serial, searchUrl: searchUrl, readerIndex: readerIndex,
+      language: document.documentElement.lang}, options);
+    if (worker === undefined && script && window.Worker) {
+      try {
+        worker = new Worker(script, {name: "Furatena search"});
+        worker.onerror = worker.onmessageerror = fallback;
+        worker.onmessage = function (event) {
+          var job = pending.get(event.data.id);
+          if (!job) return;
+          pending.delete(event.data.id);
+          if (event.data.error) job.reject(new Error("Search unavailable"));
+          else job.resolve(event.data.result);
+        };
+      } catch {
+        // Some hosts disable workers. Preserve local search without a server.
+        worker = null;
+      }
+    }
+    if (!worker) return runSearch(request);
+    return new Promise(function (resolve, reject) {
+      pending.set(request.id, {resolve: resolve, reject: reject, request: request});
+      worker.postMessage(request);
+    });
   }
 
   // Index fields and search terms are text, including strings that look like HTML.
@@ -185,22 +432,69 @@
       }
       var content = element("div", "search-modal__result-content");
       content.append(element("span", "search-modal__result-title", hit.entry.title));
-      if (hit.entry.section) {
-        content.append(element("span", "search-modal__result-badge", hit.entry.section === "api" ? "API" : hit.entry.section.replace(/-/g, " ")));
+      var section = hit.entry.section || "";
+      var badge = section === "api" ? "API" : section.replace(/-/g, " ");
+      // Translations often have identical technical titles. Make the destination
+      // language visible before the reader follows a cross-language result.
+      if (hit.entry.lang) {
+        link.hreflang = hit.entry.lang;
+        if (hit.entry.lang.toLowerCase() !== document.documentElement.lang.toLowerCase()) {
+          badge = [badge, hit.entry.lang.toUpperCase()].filter(Boolean).join(" · ");
+        }
       }
+      if (badge) content.append(element("span", "search-modal__result-badge", badge));
       link.append(content);
-      var snippet = compact && hit.sectionMatch ? hit.sectionMatch.section.heading : hit.snippet;
-      if (snippet) link.append(element("span", "search-modal__result-snippet", snippet));
+      var heading = hit.sectionMatch && hit.sectionMatch.section.heading;
+      var distinct = heading && heading.toLowerCase() !== hit.entry.title.toLowerCase();
+      var snippet = compact && distinct ? heading : hit.entry.description || hit.snippet;
+      if (!compact && distinct && hit.entry.description) snippet = heading + " — " + snippet;
+      if (snippet) {
+        var limit = compact ? 110 : 155;
+        if (snippet.length > limit) snippet = snippet.slice(0, limit).replace(/\s+\S*$/, "") + "…";
+        link.append(element("span", "search-modal__result-snippet", snippet));
+      }
       row.append(link);
       list.append(row);
     });
     return list;
   }
 
+  function addPagination(panel, list, request, total, appendRows) {
+    if (list.children.length >= total) return;
+    var more = element("button", request.kind === "page" ? "search-page__more" : "recovery-more", "Show more results");
+    more.type = "button";
+    more.addEventListener("click", async function () {
+      var start = list.children.length;
+      more.disabled = true;
+      more.textContent = "Loading…";
+      try {
+        var data = await lookup({...request, offset: start, graph: undefined});
+        if (!more.isConnected) return;
+        appendRows(data.hits);
+        list.children[start]?.querySelector("a").focus();
+        if (list.children.length >= data.total) more.remove();
+        more.textContent = "Show more results";
+      } catch {
+        more.textContent = "Try again";
+      } finally {
+        more.disabled = false;
+      }
+    });
+    panel.append(more);
+  }
+
+  function renderSearchPage(panel, data, request) {
+    var list = renderHits(data.hits, data.query, false);
+    panel.replaceChildren(list);
+    addPagination(panel, list, request, data.total, function (hits) {
+      list.append(...renderHits(hits, data.query, false).children);
+    });
+  }
+
   window.FuraStaticSearch = {
     suggest: async function (query) {
-      var payload = await loadIndex();
-      return renderHits(searchEntries(payload.entries, query, 6), query, true);
+      var data = await lookup({kind: "suggest", query: query});
+      return renderHits(data.hits, query, true);
     },
   };
 
@@ -214,16 +508,6 @@
     var revision = 0;
     var timer;
 
-    function words(value) {
-      try {
-        value = decodeURIComponent(value);
-      } catch {
-        return "";
-      }
-      if (!/^[\p{L}\p{N}._ -]{1,80}$/u.test(value) || /[a-z0-9]{24,}/i.test(value)) return "";
-      return value.replace(/[._ -]+/g, " ").trim().toLowerCase();
-    }
-
     var path = location.pathname;
     if (basePath && path.startsWith(basePath + "/")) path = path.slice(basePath.length);
     var parts = path.replace(/\.(?:html?|md)$/i, "").split("/")
@@ -232,27 +516,7 @@
     var fragment = words(location.hash.slice(1));
     input.value = slug;
 
-    function graphLinks(entries, root) {
-      if (!form.dataset.graph) return [];
-      var [ids, edges] = JSON.parse(form.dataset.graph);
-      var index = ids.indexOf(root.node_id);
-      if (index < 0) return [];
-      var pages = new Map(entries.map(function (entry) { return [entry.node_id, entry]; }));
-      var seen = new Map();
-      for (var [source, target, parent] of edges) {
-        if (source !== index && target !== index) continue;
-        var outgoing = source === index;
-        var page = pages.get(ids[outgoing ? target : source]);
-        if (!page || page.lang !== root.lang || page.edition !== root.edition) continue;
-        var relation = parent ? (outgoing ? "Parent page" : "Child page") :
-          (outgoing ? "Links to" : "Linked from");
-        if (!seen.has(page) || !parent) seen.set(page, relation);
-      }
-      return Array.from(seen).slice(0, 6);
-    }
-
-    function graph(entries, root) {
-      var links = graphLinks(entries, root);
+    function graph(links, root) {
       if (!links.length) return;
       var aside = element("aside", "recovery-graph");
       var list = element("ul");
@@ -287,7 +551,7 @@
       if (section && section.heading && section.heading.toLowerCase() !== entry.title.toLowerCase()) {
         row.append(element("span", "recovery-section", section.heading));
       }
-      var text = (entry.description || hit.snippet || entry.snippet || "").replace(/\s+/g, " ").trim();
+      var text = (entry.description || hit.snippet).replace(/\s+/g, " ").trim();
       if (text) {
         var snippet = element("p");
         if (text.length > 190) text = text.slice(0, 187).replace(/\s+\S*$/, "") + "…";
@@ -300,32 +564,10 @@
       return row;
     }
 
-    function render(entries, query, heading) {
+    function render(data, request) {
+      var query = data.query;
       var needle = query.toLowerCase();
-      var hits = searchEntries(entries, query, entries.length);
-      // An exact page title or slug beats incidental mentions in a long reference page.
-      var ranked = new Map(hits.map(function (hit) { return [hit.entry, hit]; }));
-      var exact = [];
-      var anchors = [];
-      for (var entry of entries) {
-        var title = entry.title.toLowerCase() === needle;
-        var tail = pageUrl(entry).split("/").filter(Boolean).pop();
-        var section = heading && (entry.sections || []).find(function (part) {
-          return words(part.anchor || "") === heading;
-        });
-        if (section) {
-          var anchored = {entry: entry, sectionMatch: {section: section}, snippet: section.body};
-          if (words(tail || "") === slug || entry.title.toLowerCase() === slug) anchors.unshift(anchored);
-          else anchors.push(anchored);
-          ranked.delete(entry);
-        } else if (title || words(tail || "") === needle) {
-          var match = {entry: entry, sectionMatch: null, snippet: entry.snippet};
-          if (title) exact.unshift(match);
-          else exact.push(match);
-          ranked.delete(entry);
-        }
-      }
-      hits = anchors.concat(exact, Array.from(ranked.values()));
+      var hits = data.hits;
       panel.replaceChildren();
       var matches = element("div", "recovery-matches");
       panel.append(matches);
@@ -335,23 +577,13 @@
         return;
       }
       var list = element("ol", "recovery-list");
-      matches.append(element("h2", "", hits.length + (hits.length === 1 ? " result" : " results")), list);
-      var shown = 0;
-      var more = element("button", "recovery-more", "Show more results");
-      more.type = "button";
-      function next() {
-        var start = shown;
-        for (var hit of hits.slice(start, start + 6)) {
-          list.append(result(hit, needle));
-          shown++;
-        }
-        if (start) list.children[start].querySelector("a").focus();
-        if (shown === hits.length) more.remove();
+      matches.append(element("h2", "", data.total + (data.total === 1 ? " result" : " results")), list);
+      function appendRows(rows) {
+        for (var hit of rows) list.append(result(hit, needle));
       }
-      matches.append(more);
-      more.addEventListener("click", next);
-      next();
-      graph(entries, hits[0].entry);
+      appendRows(hits);
+      addPagination(matches, list, request, data.total, appendRows);
+      graph(data.links, hits[0].entry);
     }
 
     async function search(initial) {
@@ -361,15 +593,14 @@
       if (!query && !(initial && fragment)) return;
       panel.textContent = "Searching…";
       try {
-        var entries = (await loadIndex()).entries;
+        var request = {kind: "recovery", query: query, slug: slug,
+          fragment: initial ? fragment : "", graph: form.dataset.graph};
+        var data = await lookup(request);
         if (id !== revision) return;
-        var heading = initial && fragment && entries.some(function (entry) {
-          return (entry.sections || []).some(function (section) {
-            return words(section.anchor || "") === fragment;
-          });
-        });
-        if (heading) query = input.value = fragment;
-        if (query) render(entries, query, heading ? fragment : "");
+        if (data.query) {
+          input.value = data.query;
+          render(data, request);
+        }
         else panel.replaceChildren();
       } catch {
         if (id === revision) panel.textContent = "Search is unavailable. Try the links below.";
@@ -391,12 +622,14 @@
   bindRecovery();
 
 
+  var boundSearchForms = new WeakSet();
+
   function bindSearchPage() {
     var panel = document.getElementById("search-results-panel");
     var input = document.getElementById("search-page-input");
     var form = input && input.closest("form");
-    if (!panel || !form || form.dataset.chirpStaticSearchBound) return;
-    form.dataset.chirpStaticSearchBound = "1";
+    if (!panel || !form || boundSearchForms.has(form)) return;
+    boundSearchForms.add(form);
     var filters = document.getElementById("search-workspace-panel");
     var section = document.getElementById("search-page-section");
     var params = new URLSearchParams(window.location.search);
@@ -416,7 +649,7 @@
     disablePartialRequests(form);
     var topics = filters && filters.querySelector(".search-workspace-panel__topics");
     var request = 0;
-    var links = document.querySelectorAll('a[hx-target="#search-results-panel"]');
+    var links = document.querySelectorAll('a[hx-target="#search-results-panel"], a[data-filter-href]');
     function syncLinks() {
       links.forEach(function (link) {
         if (!link.dataset.filterHref) link.dataset.filterHref = link.href;
@@ -445,6 +678,7 @@
     }
 
     async function render() {
+      if (!form.isConnected) return;
       var id = ++request;
       var query = input.value.trim();
       if (globalToggle) globalToggle.disabled = !query;
@@ -459,20 +693,16 @@
       history.replaceState(history.state, "", url);
       syncLinks();
       try {
-        var payload = await loadIndex();
-        if (id !== request) return;
-        var entries = payload.entries.filter(function (entry) {
-          return global || ((!scope || (entry.section || "Documentation") === scope) &&
-            (!params.has("mount") || entry.mount === params.get("mount")) &&
-            (!params.has("tag") || (entry.tags || []).includes(params.get("tag"))));
-        });
-        var hits = query ? searchEntries(entries, query, entries.length)
-          : entries.map(function (entry) { return {entry: entry, snippet: entry.description}; });
-        panel.replaceChildren(renderHits(hits, query, false));
+        var options = {kind: "page", query: query, filters: global ? null :
+          {section: scope, mount: params.get("mount"), tag: params.get("tag")}};
+        panel.setAttribute("aria-busy", "true");
+        var data = await lookup(options);
+        if (id !== request || !form.isConnected) return;
+        renderSearchPage(panel, data, options);
         var empty = document.getElementById("static-empty-page");
-        if (query && !hits.length && empty) panel.prepend(empty.content.cloneNode(true));
+        if (query && !data.total && empty) panel.prepend(empty.content.cloneNode(true));
         if (filters) {
-          var count = element("strong", "", hits.length + (hits.length === 1 ? " result" : " results"));
+          var count = element("strong", "", data.total + (data.total === 1 ? " result" : " results"));
           var reset = element("a", "search-workspace-panel__reset", "Reset");
           reset.href = basePath + "/search/";
           var summary = element("div", "search-workspace-panel__summary");
@@ -484,6 +714,8 @@
         }
       } catch (error) {
         if (id === request) panel.textContent = "Couldn’t load the search index. Check your connection and try again.";
+      } finally {
+        if (id === request) panel.removeAttribute("aria-busy");
       }
     }
 
@@ -494,6 +726,7 @@
       render();
     });
     form.addEventListener("input", function () {
+      request++;
       window.clearTimeout(timer);
       timer = window.setTimeout(render, 180);
     });

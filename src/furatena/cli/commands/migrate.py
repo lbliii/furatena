@@ -354,15 +354,24 @@ def _run_hugo_migrate(args: argparse.Namespace) -> None:
         if locales_arg
         else None
     )
-    result = import_hugo_site(
-        source_dir,
-        output_dir,
-        locales=locales,
-        section=getattr(args, "section", None),
-        fallback_to_default=not bool(getattr(args, "no_fallback", False)),
-        include_drafts=bool(getattr(args, "include_drafts", False)),
-        dry_run=bool(args.dry_run),
-    )
+    try:
+        result = import_hugo_site(
+            source_dir,
+            output_dir,
+            locales=locales,
+            hugo_link_map=Path(args.hugo_link_map).expanduser()
+            if getattr(args, "hugo_link_map", None)
+            else None,
+            hugo_public=Path(args.hugo_public).expanduser()
+            if getattr(args, "hugo_public", None)
+            else None,
+            section=getattr(args, "section", None),
+            fallback_to_default=not bool(getattr(args, "no_fallback", False)),
+            include_drafts=bool(getattr(args, "include_drafts", False)),
+            dry_run=bool(args.dry_run),
+        )
+    except (ValueError, OSError) as exc:
+        raise SystemExit(f"Hugo migration failed: {exc}") from exc
     build_metrics = None
     build_output_dir = None
     if bool(getattr(args, "build", False)) and not args.dry_run:
@@ -457,6 +466,13 @@ def configure(sub: Any) -> None:
     )
     migrate.add_argument(
         "--build-output", help="Output directory for static export (--hugo --build)"
+    )
+    migrate.add_argument(
+        "--hugo-link-map",
+        help="JSON map of unresolved source paths to reviewed local or HTTPS destinations",
+    )
+    migrate.add_argument(
+        "--hugo-public", help="Existing Hugo public directory for verifying source-hosted links"
     )
     migrate.add_argument("--report-dir", help="Directory for dry-run-report.{md,json} (--hugo)")
     migrate.add_argument(

@@ -2665,3 +2665,16 @@
     padding-inline: 1rem;
   }
 }
+
+.search-page__more {
+  display: block;
+  margin: 1rem auto;
+  padding: .75rem 1.25rem;
+  border: 1px solid var(--fura-border);
+  border-radius: .5rem;
+  background: var(--fura-surface);
+  color: var(--fura-text);
+  font: inherit;
+  cursor: pointer;
+  &:is(:hover, :focus-visible) { text-decoration: underline; }
+}

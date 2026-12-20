@@ -6,7 +6,7 @@
 #}
 
 {% def marketing_container(max_width: str = "72rem", extra_class: str = "") %}
-<div class="fura-marketing-container{{ " " ~ extra_class if extra_class else "" }}" style="--fura-marketing-container-max: {{ max_width }}">
+<div class="fura-marketing-container{{ " " ~ extra_class if extra_class else "" }}"{% if max_width == "80rem" %} data-width="wide"{% elif max_width != "72rem" %} style="--fura-marketing-container-max: {{ max_width }}"{% end %}>
   {% slot %}
 </div>
 {% end %}

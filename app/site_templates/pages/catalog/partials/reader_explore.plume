@@ -20,15 +20,15 @@ type = "list[Link]?"
 input = true
 
 @layout
-  <nav class="{{ reader_prefix }}-explore" data-reader-explore data-reader-tools aria-label="Explore">
+  <nav class="{{ reader_prefix }}-explore" id="reader-more" data-reader-explore data-reader-tools aria-label="Explore">
     <strong>Explore</strong>
     <button type="button" popovertarget="reader-formats" aria-label="Page formats" title="Page formats">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2Q4 2 4 6t-3 4q3 0 3 4t3 4M13 2q3 0 3 4t3 4q-3 0-3 4t-3 4"/></svg>
       <span>Page formats</span>
     </button>
-    <button type="button" popovertarget="reader-links" aria-label="Backlinks" title="Backlinks">
+    <button type="button" popovertarget="reader-links" aria-label="{{ t('Backlinks') }}" title="{{ t('Backlinks') }}">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 7l3-3a3.6 3.6 0 0 1 5 5l-3 3m-1 1-3 3a3.6 3.6 0 0 1-5-5l3-3m0 5 6-6"/></svg>
-      <span>Backlinks</span>
+      <span>{{ t('Backlinks') }}</span>
     </button>
     {% if llms_url | default(false) %}
     <button type="button" popovertarget="reader-agent" aria-label="Agent view" title="Agent view">
@@ -50,8 +50,16 @@ input = true
     <a href="/catalog.json" hx-boost="false" data-catalog-explorer="connections">Catalog explorer</a>
     <h3>Links to this page</h3>
     {% if backlinks | default(false) %}
+    {% if backlinks | length > 8 %}
+    <ul data-page-directory="{{ t('Filter linking pages') }}">
+      {% for ref in backlinks %}
+      <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
+      {% end %}
+    </ul>
+    {% else %}
     {% for ref in backlinks %}
     <a href="{{ ref.href }}"{{ route_link_attrs(ref.href) | html_attrs }}>{{ ref.title }}</a>
+    {% end %}
     {% end %}
     {% else %}
     <p>No backlinks in this catalog.</p>

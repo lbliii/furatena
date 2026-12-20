@@ -433,6 +433,9 @@ def test_non_default_locale_docs_root_does_not_create_bogus_locale_section(
 
     rail = catalog.catalog_rail_items(active_url="/zh-cn/docs/", lang="zh-cn")
     rail_titles = [item["title"] for item in rail]
+    from furatena.catalog.export import search_json
+
+    assert "zh-cn" not in search_json(catalog)["facets"]["section"]
     assert "Zh Cn" not in rail_titles
     assert "概念" in rail_titles
 
@@ -467,7 +470,7 @@ mounts:
         "docs/adopt/quickstart.md": "---\ntitle: Quickstart\nweight: 10\n---\nQuickstart.\n",
         "docs/author/_index.md": "---\ntitle: Author\nweight: 20\n---\nAuthor.\n",
         "docs/author/directives.md": "---\ntitle: Directives\nweight: 10\n---\nDirectives.\n",
-        "releases/_index.md": "---\ntitle: Releases\ntype: doc\n---\nRelease notes.\n",
+        "releases/_index.md": "---\ntitle: Releases\ntype: doc\n---\n# Releases\n\nRelease notes.\n",
     }.items():
         path = content / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -485,6 +488,9 @@ mounts:
 
     releases_html = (out / "releases" / "index.html").read_text(encoding="utf-8")
     assert 'data-fura-nav-src="/_nav/en/releases/sidebar.html"' in releases_html
+    assert releases_html.count('id="toc-panel"') == 1
+    assert 'href="#releases"' in releases_html
+    assert releases_html.count('id="releases"') == 1
     releases_frag = (out / "_nav" / "en" / "releases" / "sidebar.html").read_text(encoding="utf-8")
     assert "/releases/" in releases_frag
     assert "/docs/author/directives/" not in releases_frag

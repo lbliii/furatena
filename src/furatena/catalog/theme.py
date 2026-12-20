@@ -99,6 +99,12 @@ class DocsTheme:
                 )
             )
             stylesheet_hrefs.append(f"/docs-assets/theme.{digest}.css")
+            if (cache_dir / "surfaces").is_dir():
+                static_mounts.append(
+                    ThemeAssets(
+                        url_prefix="/docs-assets/surfaces", directory=cache_dir / "surfaces"
+                    )
+                )
             if fonts_dir is not None and skin.fonts_dir is None:
                 static_mounts.append(
                     ThemeAssets(url_prefix="/docs-theme/fonts", directory=fonts_dir)
@@ -161,6 +167,22 @@ class DocsTheme:
             if skin.directives is not None:
                 stylesheet_hrefs.append(f"/docs-theme/local/{skin.directives.name}")
             browser_reload_dirs.append(skin.styles.parent)
+
+        images = docs.root / "theme/assets/imported-images"
+        if images.is_dir() and not images.is_symlink():
+            if any(
+                path.is_symlink()
+                or not path.is_file()
+                or path.suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg"}
+                for path in images.iterdir()
+            ):
+                raise ValueError(
+                    "Keep only public article images in the imported-images directory."
+                )
+            static_mounts.append(
+                ThemeAssets(url_prefix="/docs-theme/imported-images", directory=images)
+            )
+            browser_reload_dirs.append(images)
 
         # This optional asset directory contains only public, generated references.
         reference = docs.root / "reference-data"

@@ -42,8 +42,10 @@ title = "Author Chrome"
         {% if author_chrome.freshness != 'clean' %}
         <span class="fura-author-chrome__state" data-author-state="{{ author_chrome.freshness }}">{{ author_chrome.freshness }}</span>
         {% end %}
-        {% if author_chrome.truth.blockers %}
+        {% if author_chrome.publication_connected and author_chrome.truth.blockers %}
         <span class="fura-author-chrome__state" data-author-state="blockers">{{ author_chrome.truth.blockers | length }} blocker{% if author_chrome.truth.blockers | length != 1 %}s{% end %}</span>
+        {% elif author_chrome.truth.validation.warning_count %}
+        <span class="fura-author-chrome__state" data-author-state="blockers">{{ author_chrome.truth.validation.warning_count }} warning{% if author_chrome.truth.validation.warning_count != 1 %}s{% end %}</span>
         {% end %}
       </div>
     </div>
@@ -57,7 +59,7 @@ title = "Author Chrome"
         title="{{ author_chrome.truth.connection.label }}"
       >
         <span aria-hidden="true"></span>
-        <span class="fura-author-chrome__connection-label">{{ author_chrome.truth.connection.label }}</span>
+        <span class="fura-author-chrome__connection-label">Connecting</span>
       </div>
       <button
         type="button"
@@ -138,7 +140,7 @@ title = "Author Chrome"
 
       {% if not author_chrome.publication_connected %}
       <p class="fura-author-truth__planes-note">
-        Repository, artifact, and deployment planes appear when a publication workflow is connected.
+        You can edit, preview, and build locally. Repository and deployment actions appear when a publication workflow is connected.
       </p>
       {% end %}
 

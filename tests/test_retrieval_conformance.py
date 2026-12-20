@@ -272,6 +272,9 @@ def test_frozen_scope_preserves_explicit_documents_and_excludes_site_pages(tmp_p
     (content / "docs").mkdir(parents=True)
     (content / "docs/start.md").write_text("---\ntitle: Getting started\n---\nStart here.")
     (content / "news.md").write_text("---\ntitle: Announcements\ntype: doc\n---\nRelease notes.")
+    (content / "library.md").write_text(
+        "---\ntitle: Library\nlayout: home\nhome_layout: library\nmain_menu: false\n---\n"
+    )
     (content / "promo.md").write_text("---\ntitle: Marketing\ntype: page\n---\nHome.")
     (content / "staff.md").write_text(
         "---\ntitle: Staff\ntype: doc\nvisibility: private\n---\nStaff."
@@ -287,14 +290,30 @@ def test_frozen_scope_preserves_explicit_documents_and_excludes_site_pages(tmp_p
     shard = frozen / "mounts/guide"
     scope = shard / "document-scope.json"
     original = scope.read_bytes()
-    assert json.loads(original) == {"docs_tree": True, "documents": ["guide:latest:news"]}
+    assert json.loads(original) == {
+        "docs_tree": True,
+        "documents": ["guide:latest:news"],
+        "views": {
+            "guide:latest:library": {"kind": "home", "home_layout": "library", "menu": "hidden"},
+            "guide:latest:promo": {"kind": "page"},
+        },
+    }
     assert not freeze_catalog(options).frozen_mounts
     assert scope.read_bytes() == original
     for root in (None, content):
         restored = DocCatalog.from_frozen(shard, mount="guide", content_root=root)
         assert {node.slug for node in restored.doc_nodes()} == {"docs/start", "news"}
+        library = restored.get_by_slug("library")
+        assert library is not None and library.layout == "home"
+        assert library.meta["home_layout"] == "library"
+        assert library.meta["main_menu"] is False
         assert restored.get_by_slug("promo") is not None
         assert restored.get_by_slug("staff") is None
+    invalid = json.loads(original)
+    invalid["views"]["guide:latest:library"]["kind"] = "custom.html"
+    scope.write_text(json.dumps(invalid))
+    with pytest.raises(ValueError, match="Rebuild"):
+        DocCatalog.from_frozen(shard, mount="guide")
     scope.write_text('{"docs_tree": "false", "documents": []}')
     with pytest.raises(ValueError, match="Rebuild"):
         DocCatalog.from_frozen(shard, mount="guide")

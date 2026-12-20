@@ -257,7 +257,7 @@ class TestI18nFallback:
         content = tmp_path / "content"
         _write_docs_tree(content)
         (content / "docs" / "only-en.md").write_text(
-            "---\ntitle: Only EN\n---\n\nEnglish only.\n",
+            "---\ntitle: Only EN\n---\n\n## Untranslated heading\n\nEnglish only.\n",
             encoding="utf-8",
         )
         config = load_i18n_config(
@@ -299,7 +299,7 @@ class TestI18nFallback:
         routes = collect_i18n_export_routes(catalog, config)
         assert "/es/docs/hello/" not in routes
         (content / "docs" / "only-en.md").write_text(
-            "---\ntitle: Only EN\n---\n\nEnglish only.\n",
+            "---\ntitle: Only EN\n---\n\n## Untranslated heading\n\nEnglish only.\n",
             encoding="utf-8",
         )
         catalog = DocCatalog(content, i18n_config=config)
@@ -343,7 +343,7 @@ class TestI18nFallback:
                     banner = document.find(".//*[@role='status']//p/a[@hreflang='en']/..")
                     assert banner is not None
                     assert (
-                        "This page is not yet available in Español. Showing the English version."
+                        "Esta página aún no está disponible en Español. Mostrando la versión en English."
                         in " ".join("".join(banner.itertext()).split())
                     )
                 else:
@@ -457,7 +457,7 @@ class TestI18nExportAndOverlayFixes:
         _write_docs_tree(content)
         (content / "_index.md").write_text("---\ntitle: Home\n---\n\nHome.\n", encoding="utf-8")
         (content / "docs" / "only-en.md").write_text(
-            "---\ntitle: Only EN\n---\n\nEnglish only.\n",
+            "---\ntitle: Only EN\n---\n\n## Untranslated heading\n\nEnglish only.\n",
             encoding="utf-8",
         )
         _bootstrap_app_root(app_root, content)
@@ -475,3 +475,21 @@ class TestI18nExportAndOverlayFixes:
         es_search = json.loads((out_dir / "es" / "search.json").read_text(encoding="utf-8"))
         assert es_search["facets"]["lang"] == ["es"]
         assert (out_dir / "es" / "llms.txt").is_file()
+
+        assert es_catalog["structure_index"]["heading_count"] == 0
+        (content / "_locale/es/docs/hello.md").write_text(
+            "---\ntitle: Más información\nlang: es\n---\n\n## Sección\n\nTexto nuevo.\n"
+        )
+        (content / "docs/only-en.md").write_text(
+            "---\ntitle: Only EN\n---\n\nRevised default text.\n"
+        )
+        export_static_site(
+            DocsApp.from_paths(app_root / "docs.yaml", repo_root=app_root, autodoc=False),
+            StaticExportOptions(output_dir=out_dir, include_portal=False, incremental=True),
+        )
+        for route in ("es/catalog.json", "es/search.json", "search.json", "es/llms.txt"):
+            assert "Más información" in (out_dir / route).read_text(), route
+        updated = json.loads((out_dir / "es/catalog.json").read_text())
+        assert updated["structure_index"]["heading_count"] == 1
+        for route in ("es/docs/only-en/index.html", "es/docs/only-en.md"):
+            assert "Revised default text." in (out_dir / route).read_text(), route

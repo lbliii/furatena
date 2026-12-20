@@ -234,8 +234,8 @@ def test_packaged_docs_layout_renders_kida_home_and_marketing_page(
                 response = await client.get(href)
                 assert response.status == 200, href
                 css.append(response.text)
-            assert any(".fura-marketing-button {" in sheet for sheet in css)
-            assert any(".fura-marketing-page-hero__title {" in sheet for sheet in css)
+            assert any(re.search(r"\.fura-marketing-button\s*\{", sheet) for sheet in css)
+            assert any(re.search(r"\.fura-marketing-page-hero__title\s*\{", sheet) for sheet in css)
 
     asyncio.run(render())
 

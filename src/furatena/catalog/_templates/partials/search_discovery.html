@@ -24,7 +24,7 @@
   {% elif not search_query and discovery_sections | length > 0 %}
   <section class="search-discovery__block">
     <h2 class="search-discovery__title">Start browsing</h2>
-    <p class="search-discovery__hint">Pick a section to scope the workspace, then search within it.</p>
+    <p class="search-discovery__hint">Choose a section to narrow your search.</p>
     <nav class="search-discovery__nav" aria-label="Catalog sections">
       {% for item in discovery_sections %}
       <a class="search-discovery__link{% if item.active %} is-active{% end %}"
@@ -62,7 +62,7 @@
 
   {% if aside_links | length > 0 %}
   <section class="search-discovery__block">
-    <h2 class="search-discovery__title">Related queries</h2>
+    <h2 class="search-discovery__title">Matching titles</h2>
     <div class="search-discovery__pills">
       {% for item in aside_links %}
       <a class="search-discovery__pill" href="{{ item.href }}" {{ item.nav_attrs | html_attrs }}>{{ item.label }}</a>
@@ -71,7 +71,7 @@
   </section>
   {% elif popular_links | length > 0 and not search_query %}
   <section class="search-discovery__block">
-    <h2 class="search-discovery__title">Popular queries</h2>
+    <h2 class="search-discovery__title">Try a title</h2>
     <div class="search-discovery__pills">
       {% for item in popular_links %}
       <a class="search-discovery__pill" href="{{ item.href }}" {{ item.nav_attrs | html_attrs }}>{{ item.label }}</a>
@@ -80,12 +80,4 @@
   </section>
   {% end %}
 
-  <section class="search-discovery__block search-discovery__block--compact">
-    <h2 class="search-discovery__title">How it works</h2>
-    <ul class="search-discovery__tips">
-      <li><strong>Scope rail</strong> sets the catalog slice before you search.</li>
-      <li><strong>Chunk links</strong> jump to the matching heading when retrieval finds an anchor.</li>
-      <li><strong>Live index</strong> runs on the in-memory graph — no Lunr rebuild.</li>
-    </ul>
-  </section>
 </div>

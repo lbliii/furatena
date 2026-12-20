@@ -39,14 +39,14 @@
       <div class="chirp-theme-doc-catalog-rail__group chirp-theme-doc-catalog-rail__group--actions" aria-label="Global actions">
         <button type="button"
                 class="fura-filter-rail__item chirp-theme-doc-catalog-rail__item chirp-theme-doc-catalog-rail__button nav-search-trigger"
-                title="Search (⌘K)"
-                aria-label="Search">
+                title="{{ t('Search') }} (⌘K)"
+                aria-label="{{ t('Search') }}">
           <span class="fura-filter-rail__mark chirp-theme-doc-catalog-rail__mark" aria-hidden="true">{{ docs_icon('magnifying-glass', 18) }}</span>
           <span class="fura-filter-rail__body">
-            <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">Search</strong>
+            <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">{{ t('Search') }}</strong>
           </span>
         </button>
-        <div class="chirp-theme-doc-catalog-rail__theme" title="Appearance">
+        <div class="chirp-theme-doc-catalog-rail__theme" title="{{ t('Appearance') }}">
           {% let theme_menu_id = "theme-menu-rail" %}
           {% include "partials/theme_menu.html" %}
         </div>
@@ -58,7 +58,7 @@
     {% if fura_reader() %}
     <div class="docs-field-guide">
       {% if search_enabled ?? true %}
-      <button type="button" class="nav-search-trigger">{{ docs_icon("magnifying-glass", 16) }} Search <kbd>⌘ K</kbd></button>
+      <button type="button" class="nav-search-trigger">{{ docs_icon("magnifying-glass", 16) }} {{ t('Search') }} <kbd>⌘ K</kbd></button>
       {% end %}
       {% let sections = catalog_rail_items ?? () %}
       {# The catalog rail also contains Home and Search. #}
@@ -73,7 +73,7 @@
           {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
           <strong>{{ site_name }}</strong>
           {% else %}
-          {% let _card_lang = active_language ?? (i18n_active_lang ?? 'en') %}<span>{{ site_name }}{% if current and _card_lang == 'en' %} · Documentation{% end %}</span>
+          {% if site_name != (current?.title ?? 'Documentation') %}<span>{{ site_name }}</span>{% end %}
           <strong>{{ current?.title ?? 'Documentation' }}</strong>
           {% end %}
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4-4 4 4m-8 4 4 4 4-4"/></svg>

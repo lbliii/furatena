@@ -324,10 +324,7 @@ def resolve_localized_node(
         return None
 
     canonical = canonical_doc_slug(path.strip("/"), config)
-    if not canonical:
-        return None
-
-    default_path = _normalize_catalog_path(f"/{canonical}/")
+    default_path = _normalize_catalog_path(f"/{canonical}/") if canonical else "/"
     fallback_node = catalog.get(default_path)
     if fallback_node is None:
         default_mount = getattr(catalog, "default_mount", None)

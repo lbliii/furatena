@@ -2006,3 +2006,129 @@ async def test_http_reference_swap_respects_document_csp(monkeypatch: pytest.Mon
             assert await page.evaluate("window.violations") == []
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_large_section_filters_links_and_preserves_no_script_navigation(
+    tmp_path: Path,
+) -> None:
+    config = _packaged_site(tmp_path)
+    section = tmp_path / "content/docs/topics"
+    section.mkdir()
+    (section / "_index.md").write_text(
+        "---\ntitle: Topics\nsection_root: true\n---\nBrowse topics.\n"
+    )
+    for i in range(35):
+        (section / f"item-{i:02d}.md").write_text(
+            f"---\ntitle: Topic {i:02d}\n---\n[Topics](/docs/topics/)\n"
+        )
+    docs = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            for enabled in (True, False):
+                page = await browser.new_page(
+                    viewport={"width": 360, "height": 780}, java_script_enabled=enabled
+                )
+                await page.route("**/*", _serve_docs(docs))
+                await page.goto(ORIGIN + "/docs/topics/")
+                links = page.locator(".docs-section-children li:visible a")
+                referrers = page.locator("details.docs-referrers")
+                await expect(referrers.locator("summary")).to_have_text("Linked from 35 pages")
+                if not enabled:
+                    await expect(links).to_have_count(35)
+                    await referrers.locator("summary").click()
+                    await expect(referrers.locator("li:visible")).to_have_count(35)
+                    continue
+                await expect(links).to_have_count(12)
+                await expect(links.first).to_be_in_viewport()
+                await page.locator(".docs-section-children [data-directory-more]").press("Enter")
+                await expect(links.nth(12)).to_be_focused()
+                field = page.get_by_role("searchbox", name="Filter this section")
+                await field.fill("Topic 34")
+                await expect(links).to_have_count(1)
+                await expect(links).to_have_text("Topic 34")
+                await referrers.locator("summary").click()
+                await referrers.get_by_role("searchbox").fill("not present")
+                await expect(referrers.get_by_role("status")).to_have_text("No matching pages")
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                await links.first.click()
+                await expect(page).to_have_url(ORIGIN + "/docs/topics/item-34/")
+                await page.go_back()
+                await expect(
+                    page.locator(".docs-section-children [data-directory-controls]")
+                ).to_have_count(1)
+                await field.fill("Topic 00")
+                await expect(links).to_have_text("Topic 00")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_large_reference_table_on_phone(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    (tmp_path / "content/docs/versions.md").write_text(
+        "---\ntitle: Versions\n---\n\n"
+        "| Feature | Default | Stage | Since | Until |\n| --- | --- | --- | --- | --- |\n"
+        + "".join(
+            f"| [`ExampleFeature{i}`](#details) | false | Alpha | 1.0 | 1.3 |\n" for i in range(40)
+        )
+        + "\n## Details\n\nMore information.\n"
+    )
+    (tmp_path / "content/docs/commands.md").write_text(
+        "---\ntitle: Commands\n---\n\n"
+        "Command | Usage | Description\n--- | --- | ---\n"
+        + "".join(
+            f'<a name="delete{i}"></a>`delete{i}` | `tool delete{i} -f FILENAME` | Remove a document by its filename or by its title.\n'
+            for i in range(40)
+        )
+    )
+    docs = DocsApp.from_paths(
+        config,
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 360, "height": 780})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/versions/")
+            field = page.get_by_role("searchbox", name="Filter table")
+            await field.fill("Feature39")
+            rows = page.locator(".docs-content tbody tr:visible")
+            await expect(rows).to_have_count(1)
+            assert await rows.locator("code").evaluate("el => el.getClientRects().length === 1")
+            assert await page.locator(".docs-content table").evaluate(
+                "el => el.scrollWidth <= el.clientWidth"
+            )
+            await field.fill("missing")
+            await expect(page.locator("[data-directory-controls] [role=status]")).to_have_text(
+                "No matching rows"
+            )
+            await field.fill("")
+            await expect(rows).to_have_count(40)
+            await rows.first.locator("a").click()
+            await expect(page).to_have_url(ORIGIN + "/docs/versions/#details")
+            await page.goto(ORIGIN + "/docs/commands/#delete39")
+            label = page.locator('a[name="delete39"] + code')
+            await expect(label).to_be_in_viewport()
+            assert await label.evaluate("el => el.getClientRects().length === 1")
+            assert await label.evaluate(
+                "el => getComputedStyle(el.parentElement).display === 'block'"
+            )
+            await page.set_viewport_size({"width": 1280, "height": 840})
+            assert await label.evaluate("el => el.getClientRects().length === 1")
+            assert await page.locator(".docs-content table").evaluate(
+                "el => el.scrollWidth <= el.clientWidth"
+            )
+        finally:
+            await browser.close()

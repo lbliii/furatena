@@ -32,7 +32,7 @@ from chirp import (
     Template,
 )
 from chirp.errors import NotFound
-from chirp.i18n import get_locale, set_locale
+from chirp.i18n import get_locale, set_locale, t
 from chirp.middleware.csrf import CSRFMiddleware, get_csrf_token
 from chirp.middleware.security_headers import SecurityHeadersConfig
 from chirp.middleware.sessions import SessionMiddleware, get_session
@@ -611,9 +611,23 @@ class DocsApp:
         app.template_global("fura_form_proof")(_active_form_proof)
         if i18n.enabled:
             app.template_global("get_locale")(get_locale)
+        else:
+            # Keep the same template contract on single-language sites.
+            # Chirp's translator returns the source string without a catalog.
+            app.template_global("t")(t)
         app.template_global("fura_author")(lambda: self.serve.auto_reload)
         app.template_global("fura_author_mode")(lambda: self._is_author_mode())
         app.template_global("fura_static_nav_externalized")(lambda: static_nav_externalized.get())
+
+        def surface_styles(surface: str) -> tuple[str, ...]:
+            names = ("search",) if surface == "search" else ("reader", surface)
+            return tuple(
+                href
+                for name in names
+                if (href := f"/docs-assets/surfaces/{name}.css") in self.asset_release.files
+            )
+
+        app.template_global("fura_surface_styles")(surface_styles)
         app.template_global("docs_stylesheets")(lambda: self.theme.stylesheet_hrefs)
         branding_files = frozenset(
             asset.name
@@ -661,12 +675,7 @@ class DocsApp:
         app.template_global("search_hit_heading")(
             lambda hit: search_hit_heading(hit, self.embedding_index)
         )
-        app.template_global("search_partial_attrs")(
-            lambda: {
-                "hx-disinherit": "hx-select hx-target hx-swap",
-                "hx-select": "#search-results-panel",
-            }
-        )
+        app.template_global("search_partial_attrs")(lambda: search_nav_attrs("/search"))
         app.template_filter("search_shell_nav")(search_nav_attrs)
         app.template_filter("highlight_search")(highlight_search_terms)
         app.template_global("route_link_attrs")(self._shell_route_link_attrs)
@@ -2243,6 +2252,7 @@ class DocsApp:
 
         from furatena.catalog.export import (
             catalog_graph,
+            compact_json,
             search_json,
         )
         from furatena.catalog.export import (
@@ -2257,13 +2267,12 @@ class DocsApp:
             @app.route(f"{prefix}/catalog.json", referenced=True)
             def localized_catalog_json(request: Request, lang=lang_code):
                 self._ensure_catalog()
-                body = json.dumps(
+                body = compact_json(
                     catalog_graph(
                         self.catalog,
                         subject=self._output_access_subject(request),
                         lang=lang,
                     ),
-                    indent=2,
                 )
                 return Response(body, content_type="application/json; charset=utf-8")
 
@@ -2277,7 +2286,7 @@ class DocsApp:
                     lang=lang,
                 )
                 return Response(
-                    json.dumps(body, indent=2),
+                    compact_json(body),
                     content_type="application/json; charset=utf-8",
                 )
 

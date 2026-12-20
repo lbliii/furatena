@@ -25,10 +25,7 @@
 
   <form action="/search" method="get"
         class="search-workspace__command"
-        hx-get="/search"
-        hx-select="" hx-target="#search-results-panel"
         hx-trigger="submit, input changed delay:250ms from:#search-page-input, change from:#search-page-section, change from:#search-page-global"
-        hx-push-url="true"
         hx-indicator="#search-page-loading"
         {{ search_partial_attrs() | html_attrs }}>
     {% if search_scope | default('') %}
@@ -67,11 +64,13 @@
         </select>
       </div>
       {% end %}
-      {% if not (search_scope | default('')) %}
+      {% if not (search_scope | default('')) and (search_mount_rail ?? ()) | length > 2 %}
       <label class="search-workspace__global">
         <input id="search-page-global" type="checkbox" role="switch" name="global" value="1"{% if global_search %} checked{% end %}{% if not search_query %} disabled{% end %}>
         <span>All sources</span>
       </label>
+      {% elif not (search_scope | default('')) %}
+      <input id="search-page-global" type="checkbox" hidden disabled{% if global_search %} checked{% end %}>
       {% end %}
     </div>
     <noscript><button type="submit">Search</button></noscript>
@@ -82,7 +81,6 @@
   {% include "partials/search_workspace_panel.html" %}
 </div>
 
-{% block search_results %}
 {% if empty_page | default(false) %}
 <template id="static-empty-page">
 <div class="fura-system-note">
@@ -93,6 +91,7 @@
 </div>
 </template>
 {% end %}
+{% block search_results %}
 <div id="search-results-panel" aria-live="polite" class="search-workspace__results" hx-disinherit="*">
   {% if search_incomplete | default(false) %}
     <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>

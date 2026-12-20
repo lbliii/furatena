@@ -8,10 +8,12 @@ import posixpath
 import re
 import shutil
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote, unquote
 
+from furatena.catalog.paths import PACKAGED_THEMES
 from furatena.catalog.presentation_pack import PresentationRecord
 
 
@@ -32,6 +34,9 @@ class PublishedTheme(Protocol):
     def template_roots(self) -> tuple[Path, ...]: ...
 
     @property
+    def stylesheet_hrefs(self) -> tuple[str, ...]: ...
+
+    @property
     def static_mounts(self) -> tuple[ThemeAssets, ...]: ...
 
     @property
@@ -44,12 +49,46 @@ _IMPORT_RE = re.compile(
 )
 
 
+# Keep decoration and interactive states together. These imports are all in
+# @layer components. The layout loads its sheet inside the swappable page root.
+_CORE_ENTRY = PACKAGED_THEMES / "furatena/assets/css/style.css"
+_SURFACE_IMPORTS = {
+    "components/search.css": "search",
+    "components/tracks.css": "collection",
+    "components/reference.css": "api-reference",
+    "components/toc.css": "reader",
+    "components/versioning.css": "reader",
+}
+
+# Only compact our own CSS. Protect quoted content, escaped characters and
+# token boundaries (notably descendant selectors and +/- in math functions).
+_CSS_TRIVIA = re.compile(
+    r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.)|(/\*.*?\*/)|\s*([{};,])\s*|\s+""",
+    re.DOTALL,
+)
+
+
+@lru_cache(maxsize=8)
+def _compact_css(source: str) -> str:
+    def compact(match: re.Match[str]) -> str:
+        literal, comment, delimiter = match.groups()
+        if literal or delimiter:
+            return literal or delimiter
+        if comment:
+            return comment if comment.startswith("/*!") else ""
+        return " "
+
+    return _CSS_TRIVIA.sub(compact, source).strip() + "\n"
+
+
 def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]:
-    """Resolve ``@import url(...)`` recursively into one stylesheet."""
+    """Resolve local imports, keeping packaged view styles separately cacheable."""
     entry = entry.resolve()
     cache_dir.mkdir(parents=True, exist_ok=True)
     seen: set[Path] = set()
     chunks: list[str] = []
+    surfaces: dict[str, list[str]] = {}
+    packaged = entry == _CORE_ENTRY
 
     def _collect(path: Path) -> None:
         path = path.resolve()
@@ -61,7 +100,10 @@ def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]:
         for match in _IMPORT_RE.finditer(text):
             chunks.append(text[pos : match.start()])
             rel = match.group(1).strip()
-            if rel.startswith(("http://", "https://", "data:")):
+            if packaged and path == entry and rel in _SURFACE_IMPORTS:
+                component = (path.parent / rel).read_text(encoding="utf-8")
+                surfaces.setdefault(_SURFACE_IMPORTS[rel], []).append(component)
+            elif rel.startswith(("http://", "https://", "data:")):
                 chunks.append(match.group(0))
             else:
                 _collect((path.parent / rel).resolve())
@@ -70,6 +112,15 @@ def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]:
 
     _collect(entry)
     content = "\n".join(chunks)
+    if packaged:
+        content = _compact_css(content)
+        directory = cache_dir / "surfaces"
+        directory.mkdir(exist_ok=True)
+        for name, parts in surfaces.items():
+            target = directory / f"{name}.css"
+            css = _compact_css("@layer components {\n" + "\n".join(parts) + "\n}")
+            if not target.is_file() or target.read_text(encoding="utf-8") != css:
+                target.write_text(css, encoding="utf-8")
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
     out = cache_dir / f"theme.{digest}.css"
     if not out.is_file() or out.read_text(encoding="utf-8") != content:
@@ -215,6 +266,13 @@ def _web_files(theme: PublishedTheme) -> dict[str, Path]:
             ):
                 continue
             url = f"{mount.url_prefix}/{relative.as_posix()}"
+            # Frozen directories may retain older builds. Hash and export only
+            # the content-addressed stylesheet named by this release.
+            if (
+                re.fullmatch(r"/docs-assets/theme\.[0-9a-f]{12}\.css", url)
+                and url not in theme.stylesheet_hrefs
+            ):
+                continue
             if url != RELEASE_PATH:
                 files[url] = path
     return files

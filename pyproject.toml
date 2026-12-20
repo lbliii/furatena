@@ -97,6 +97,7 @@ where = ["src"]
   "eval_datasets/**/*.json",
   "eval_datasets/**/*.md",
   "mcp_app_assets/*.html",
+  "migrate/hugo_locales.json",
   "settings_assets/*",
   "_templates/**/*.html",
   "vendor/*.js",

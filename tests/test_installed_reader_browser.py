@@ -288,8 +288,9 @@ def test_docs_reader_survives_skin_changes(page: Page) -> None:
 def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
     hint = page.locator("[data-reader-tooltip]")
     guide = page.locator("[data-reader-guide]")
+    guide.locator("[data-reader-focus]").wait_for(state="visible", timeout=5000)
     tools = guide.locator("[data-reader-tools] :is(a,button):visible")
-    for width, height in ((1440, 900), (1280, 430), (1024, 780), (390, 844)):
+    for width, height in ((1440, 900), (1280, 430), (1024, 780), (640, 844)):
         page.set_viewport_size({"width": width, "height": height})
         assert tools.count() == 6
         for tool in tools.all():
@@ -349,3 +350,245 @@ def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) ->
     page.wait_for_function("() => !document.querySelector('.code-copy-button.copied')")
     assert button.inner_text() == "Copy"
     assert block.evaluate(geometry) == initial
+
+
+@pytest.mark.parametrize("width", [360, 1280])
+def test_starter_journey_uses_local_navigation_and_downloads(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 780})
+    requests: list[str] = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto("https://manual.test/")
+    if width < 768:
+        page.get_by_role("button", name="Open site menu").click()
+        close = page.get_by_role("dialog", name="Site menu").get_by_role(
+            "button", name="Close site menu"
+        )
+        assert close.locator("svg").is_visible()
+        close.click()
+    page.locator('.docs-home-directory a[href="/docs/guides/"]').click()
+    page.locator('h1:text-is("Guides")').wait_for()
+    page.locator(".docs-content").get_by_role("link", name="Write a guide").click()
+    page.locator('h1:text-is("Write a guide")').wait_for()
+    assert page.locator(".page-navigation a[rel=prev]").get_attribute("href") == "/docs/guides/"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if width < 1024:
+        page.get_by_role("button", name="Toggle navigation sidebar").click()
+        page.wait_for_function(
+            "document.querySelector('#docs-sidebar').contains(document.activeElement)"
+        )
+    page.locator('#docs-sidebar .docs-sibling-sections a[href="/docs/reference/"]').click()
+    page.locator('h1:text-is("Reference")').wait_for()
+    assert not any("/_nav/" in url for url in requests)
+    assert page.locator("#docs-sidebar .docs-section-card").count() == 1
+    page.evaluate("""() => {
+        window.writes = [];
+        Object.defineProperty(navigator, "clipboard", {
+            configurable: true, value: {writeText: async text => window.writes.push(text)}
+        });
+    }""")
+    page.get_by_role("button", name="Open page actions").click()
+    menu = page.get_by_role("dialog", name="Page actions")
+    url = "https://manual.test/docs/reference/"
+    assert (
+        menu.get_by_role("link", name="Open LLM text").evaluate("el => el.href")
+        == url + "index.txt"
+    )
+    share = menu.get_by_role("link", name="ChatGPT").evaluate("el => el.href")
+    assert url + "index.txt" in unquote(share)
+    menu.get_by_role("button", name="Copy URL").click()
+    menu.get_by_role("button", name="Copy LLM text").click()
+    page.wait_for_function("window.writes.length >= 2")
+    copied_url, copied_text = page.evaluate("window.writes")
+    assert copied_url == url
+    assert "# Reference" in copied_text
+    assert requests.count(url + "index.txt") == 1
+
+
+def test_starter_search_uses_a_description_for_title_matches(page: Page) -> None:
+    page.goto("https://manual.test/")
+    page.get_by_role("button", name="Search documentation").click()
+    page.locator("#search-modal input[type=search]").fill("Guides")
+    result = page.locator('#search-modal .search-modal__result-link[href^="/docs/guides/"]').first
+    result.wait_for()
+    title = result.locator(".search-modal__result-title").inner_text()
+    assert title == "Guides"
+    assert result.locator(".search-modal__result-snippet").inner_text() != title
+    result.click()
+    page.locator('h1:text-is("Guides")').wait_for()
+    assert not page.locator("#search-modal").is_visible()
+
+
+def test_large_static_search_keeps_all_matches_reachable_by_keyboard(page: Page) -> None:
+    entries = [{"title": f"Example {n:02d}", "url": f"/docs/example-{n}/"} for n in range(65)]
+    page.route("**/search.json*", lambda route: route.fulfill(json={"entries": entries}))
+    page.goto("https://manual.test/search/?q=example")
+    rows = page.locator("#search-results-panel .search-page__result-link")
+    more = page.get_by_role("button", name="Show more results")
+    more.wait_for(timeout=5000)
+    assert rows.count() == 30
+    assert len(page.workers) == 1
+    assert "/docs-theme/local/js/fura-static-search.js?v=" in page.workers[0].url
+    assert page.evaluate(
+        "performance.getEntriesByType('resource').every(r => !r.name.includes('/search.json'))"
+    )
+    for start in (30, 60):
+        more.press("Enter")
+        page.wait_for_function(
+            "i => document.querySelectorAll('.search-page__result-link')[i] === document.activeElement",
+            arg=start,
+        )
+    assert not more.count()
+    assert rows.all_text_contents() == [entry["title"] for entry in entries]
+    page.locator("#search-page-input").fill("example 64")
+    page.wait_for_function(
+        """document.querySelector('.search-page__result-link').textContent === 'Example 64'"""
+    )
+    assert rows.count() == 30
+
+
+def test_phone_tools_keep_labeled_actions_with_keyboard_recovery(page: Page) -> None:
+    page.set_viewport_size({"width": 320, "height": 780})
+    more = page.get_by_role("button", name="Tools", exact=True)
+    more.wait_for(timeout=4000)
+    assert page.get_by_text("Sections", exact=True).first.is_visible()
+    formats = page.get_by_role("button", name="Page formats")
+    assert not formats.is_visible()
+    more.press("Enter")
+    assert formats.is_visible()
+    assert not page.locator("[data-reader-tooltip]").count()
+    for name in ("Page formats", "Backlinks", "Agent view"):
+        button = page.get_by_role("button", name=name, exact=True)
+        assert button.locator("span").is_visible()
+        button.click()
+        assert page.locator("[data-reader-sheet]:popover-open").count() == 1
+        page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+    assert not formats.is_visible()
+    assert more.evaluate("el => el === document.activeElement")
+    page.get_by_role("button", name="Focus mode").click()
+    assert not more.is_visible()
+    page.get_by_role("button", name="Show navigation").click()
+    assert more.is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_static_search_suggestions_use_the_current_catalog(page: Page) -> None:
+    page.set_viewport_size({"width": 1400, "height": 820})
+    page.goto("https://manual.test/search/")
+    examples = page.locator(".search-discovery__pill")
+    assert "Get started" in examples.all_text_contents()
+    assert "streaming" not in examples.all_text_contents()
+    examples.filter(has_text="Get started").first.click()
+    page.locator(".search-page__result-link").first.wait_for(timeout=5000)
+    assert page.locator("#search-page-input").input_value() == "Get started"
+
+
+@pytest.mark.parametrize("workers", [True, False])
+def test_search_worker_reuses_index_and_recovers_from_failure(page: Page, workers: bool) -> None:
+    attempts = []
+    entries = [
+        {
+            "title": "Reference",
+            "url": "/reference/",
+            "lang": "en",
+            "sections": [{"heading": "サービス", "body": "サービス"}] * 10,
+        },
+        {"title": "サービス", "url": "/ja/service/", "lang": "ja"},
+    ]
+
+    def serve_index(route: Route) -> None:
+        attempts.append(route.request.url)
+        if len(attempts) == 1:
+            route.fulfill(status=503)
+        else:
+            route.fulfill(json={"entries": entries})
+
+    page.route("**/search.json*", serve_index)
+    if not workers:
+        page.add_init_script("window.Worker = undefined")
+    page.goto("https://manual.test/search/?q=test")
+    page.locator("#search-results-panel").get_by_text(
+        "load the search index", exact=False
+    ).wait_for()
+    page.locator("#search-page-input").fill("サービス")
+    first = page.locator("#search-results-panel .search-page__result-link").first
+    first.wait_for()
+    assert first.get_attribute("href") == "/ja/service/"
+    assert (
+        page.evaluate(
+            """async () => (await FuraStaticSearch.suggest('Reference')).querySelector('a').pathname"""
+        )
+        == "/reference/"
+    )
+    assert len(attempts) == 2
+    assert len(page.workers) == int(workers)
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_compact_search_loads_body_matches_only_on_demand(
+    page: Page, tmp_path: Path, missing: bool
+) -> None:
+    import json
+
+    from furatena.catalog.static_export import _write_reader_index
+
+    records = [
+        {
+            "title": f"Pod {i}",
+            "url": f"/manual/pod-{i}/",
+            "lang": "en",
+            "section": "api",
+            "tags": ["api"],
+            "provenance": {"path": "not-for-suggestions.md"},
+            "sections": [{"heading": "Status", "anchor": "status", "body": "ready"}],
+        }
+        for i in range(260)
+    ]
+    records[-1]["sections"] = [
+        {"heading": "Mounted secrets", "anchor": "details", "body": "稀有例子"}
+    ]
+    payload = json.dumps({"entries": records})
+    (tmp_path / "search.json").write_text(payload)
+    _write_reader_index(tmp_path)
+    requests = []
+
+    def serve(route: Route) -> None:
+        name = urlsplit(route.request.url).path.removeprefix("/manual/")
+        requests.append(name)
+        if missing and name != "_search/v1.bin":
+            route.fulfill(status=404)
+        else:
+            route.fulfill(path=tmp_path / name)
+
+    page.route("**/manual/_search/*", serve)
+    page.route(
+        "**/search.json*",
+        lambda route: (
+            requests.append("search.json"),
+            route.fulfill(body=payload, content_type="application/json"),
+        ),
+    )
+    page.add_init_script("""Object.defineProperty(window, 'FURA_STATIC', {
+        set(config) { this.config = {...config, readerIndex:'/manual/_search/v1.bin'} },
+        get() { return this.config }
+    })""")
+    page.goto("https://manual.test/")
+
+    def first(query: str) -> str:
+        return page.evaluate(
+            """async query =>
+            (await FuraStaticSearch.suggest(query)).querySelector('a').getAttribute('href')""",
+            query,
+        )
+
+    assert first("Pod") == "/manual/pod-0/"
+    assert first("Pod 12") == "/manual/pod-12/"
+    assert requests == ["_search/v1.bin"]
+    assert first("Mounted secrets") == "/manual/pod-259/#details"
+    assert len(requests) == (3 if missing else 2)
+    assert first("稀有例子") == "/manual/pod-259/#details"
+    assert ("search.json" in requests) is missing
+    assert len(requests) == (3 if missing else 4)
+    before = requests.copy()
+    assert first("稀有例子") == "/manual/pod-259/#details"
+    assert requests == before

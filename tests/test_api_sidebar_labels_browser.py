@@ -113,6 +113,20 @@ async def test_static_python_api_sidebar_uses_short_module_labels(tmp_path: Path
                 await page.add_init_script(
                     "window.EventSource = class { addEventListener() {} close() {} };"
                 )
+                # A temporary fragment failure leaves working links and an
+                # accessible retry. A successful retry restores the full tree.
+                await page.route("**/_nav/**", lambda route: route.fulfill(status=503), times=1)
+                await page.goto(f"{origin}/api/")
+                retry = page.locator("[data-nav-retry] button")
+                await retry.wait_for(timeout=5000)
+                assert await page.locator(
+                    "#docs-sidebar .fura-sidebar--fallback a"
+                ).first.is_visible()
+                await retry.click()
+                await page.locator("#docs-sidebar[data-fura-nav-loaded]").wait_for(timeout=8000)
+                assert not await retry.count()
+                await page.evaluate("sessionStorage.clear()")
+
                 for target in [out / "api", module_pages[0], module_pages[-1]]:
                     rel = target.relative_to(out).as_posix()
                     _assert_short_labels(await _labels_after_nav(page, f"{origin}/{rel}/"))

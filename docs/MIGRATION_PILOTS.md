@@ -76,3 +76,34 @@ The pilots exposed three reproducible product defects, all covered by tests:
 The remaining unsupported constructs are corpus-specific migration work, not silent
 ingestion failures. They stay visible as structured remediation findings with source,
 severity, construct, owner, and next action.
+
+## Reviewing links in a Hugo import
+
+Start with a report in a separate directory. A previous Hugo build supplies a local
+inventory of source-hosted destinations. The importer never copies that HTML.
+
+```sh
+fura migrate --hugo ./website --section docs --locales en,zh-cn,ja,ko,fa \
+  --hugo-public ./website/public --dry-run --report-dir ./review
+```
+
+Check `broken_links.unresolved` before supplying replacements. Each key in
+[the Kubernetes example](../examples/kubernetes-hugo-links.json) is an unresolved
+root path. Values are root paths or explicitly approved HTTPS links. Some retired
+Kubernetes APIs now point to migration guidance or historical material. Review
+those choices against your source revision before using the example.
+
+```sh
+fura migrate --hugo ./website --section docs --locales en,zh-cn,ja,ko,fa \
+  --hugo-public ./website/public --hugo-link-map examples/kubernetes-hugo-links.json \
+  --output ./imported --build --report-dir ./review
+```
+
+The importer tries published paths, redirects, aliases and the source inventory
+before consulting the map. A missing local replacement stays unresolved. A map
+fragment replaces the original fragment, and the original query is preserved.
+Check `rewrites` for entries marked `reviewed` and `unused_link_map` for stale
+or unresolved rules. The rendered article audit checks local paths, including
+fallback pages. The separate `rendered_links.fragments` section checks IDs and named
+anchors inside published articles, including links on the same page. External
+availability still needs a separate check.

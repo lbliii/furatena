@@ -163,7 +163,7 @@ class TestCheckIntegration:
         docs.mkdir(parents=True)
         public = docs / "public.md"
         public.write_text(
-            "---\ntitle: Public\n---\n# Public\n\nSee [Secret](/docs/secret/).\n",
+            "---\ntitle: Public\n---\n# Public\n\n[Public](/docs/public/)\n\nSee [Secret](/docs/secret/?ref=home#intro).\n",
             encoding="utf-8",
         )
         draft = docs / "secret.md"

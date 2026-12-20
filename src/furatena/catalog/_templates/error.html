@@ -2,7 +2,7 @@
 
 {% block app_content %}
 {% block error_content %}
-<div class="fura-container fura-error" style="--fura-container-max: 52rem">
+<div class="fura-container fura-error">
 <section class="fura-error__hero" aria-labelledby="error-headline">
   {% if error_image | default(false) %}
   <img class="fura-error__art" src="{{ error_image }}" alt="{{ error_alt }}" width="320" height="200">

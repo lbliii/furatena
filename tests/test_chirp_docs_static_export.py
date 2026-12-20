@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -377,6 +379,15 @@ class TestFullStaticExportSmoke:
         assert (skin / "explorer.css").is_file()
         assert (skin.parent / "js/catalog-explorer.js").is_file()
         reader = (out / "docs/get-started/quickstart/index.html").read_text()
+        for page in (home, reader, (out / "404.html").read_text()):
+            assert 'readerIndex:"/furatena/_search/v1.bin"' in page
+        directory = json.loads(gzip.decompress((out / "_search/v1.bin").read_bytes()))
+        records = json.loads((out / "search.json").read_bytes())["entries"]
+        assert [row["url"] for row in directory["entries"]] == [r["url"] for r in records]
+        assert all(
+            urlsplit(row["url"]).path.startswith("/furatena/") for row in directory["entries"]
+        )
+        assert sum(count for _, count, _ in directory["parts"]) == len(records)
         release = json.loads((out / "docs-assets/release.json").read_text())["release"]
         assert release == docs.asset_release.identity
         assert f'<meta name="furatena:release" content="{release}">' in home

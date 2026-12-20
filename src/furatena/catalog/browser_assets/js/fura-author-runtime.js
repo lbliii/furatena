@@ -68,13 +68,19 @@ function studioHasDraft(editor) {
     };
     window.__furaDocsAuthorReloadState = state;
 
-    function updateAuthorConnection(connectionState, label) {
+    function updateAuthorConnection(connectionState, label, compact) {
       var chrome = document.getElementById("fura-author-chrome");
       if (!chrome) return;
       chrome.setAttribute("data-author-connection", connectionState);
       chrome.querySelectorAll("[data-author-connection-status]").forEach(function (status) {
         var text = status.querySelector(":scope > span:last-child");
-        if (text) text.textContent = label;
+        if (!text) return;
+        if (status.classList.contains("fura-author-chrome__connection-compact")) {
+          status.title = label;
+          text.textContent = compact || {connected: "Live updates", connecting: "Connecting", reconnecting: "Reconnecting"}[connectionState] || label;
+        } else {
+          text.textContent = label;
+        }
       });
     }
 
@@ -508,7 +514,7 @@ function studioHasDraft(editor) {
     function startPollingFallback() {
       if (state.pollTimer) return;
       window.__furaAuthorReloadMode = "poll";
-      updateAuthorConnection("reconnecting", "Live stream unavailable; polling for changes");
+      updateAuthorConnection("reconnecting", "Live stream unavailable; polling for changes", "Polling");
       state.pollTimer = window.setInterval(pollAuthorStale, 2000);
     }
 

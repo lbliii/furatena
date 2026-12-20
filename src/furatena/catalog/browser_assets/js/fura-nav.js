@@ -52,14 +52,16 @@
     panel.hidden = !expanded;
   }
 
+  var boundToggles = new WeakSet();
+
   function initToggles(root) {
     var toggles = root.querySelectorAll(TOGGLE_SELECTOR);
     toggles.forEach(function (toggle) {
       var expanded = toggle.getAttribute('aria-expanded') === 'true';
       setExpanded(toggle, expanded);
 
-      if (toggle.dataset.docsNavBound === '1') return;
-      toggle.dataset.docsNavBound = '1';
+      if (boundToggles.has(toggle)) return;
+      boundToggles.add(toggle);
       toggle.addEventListener('click', function () {
         var isOpen = toggle.getAttribute('aria-expanded') === 'true';
         setExpanded(toggle, !isOpen);
@@ -129,32 +131,7 @@
         saved.push([selector, pageParts.querySelector(selector)]);
       });
     }
-    var nojsCopy = aside.querySelector(':scope > [data-fura-nav-nojs]');
     aside.innerHTML = html;
-    if (nojsCopy && isOutsideFragmentSection(aside)) {
-      // The page is outside the fragment's section (e.g. the /docs/ landing).
-      // The fragment was rendered for the section landing, so it can omit the
-      // section title the server renders for this page. Use the page's own
-      // inline copy of the sidebar instead, which matches the server output.
-      var inlineRoot = nojsCopy.firstElementChild;
-      aside.innerHTML = '';
-      if (inlineRoot) {
-        inlineRoot = inlineRoot.cloneNode(true);
-        if (inlineRoot.getAttribute('data-chirp-theme-doc-nav') === 'catalog-nojs') {
-          inlineRoot.setAttribute('data-chirp-theme-doc-nav', 'catalog');
-        }
-        // The hidden no-JS copy may already have been enhanced; cloned nodes carry
-        // the bound marker but not the listeners, so clear it before enhancing.
-        inlineRoot.querySelectorAll('[data-docs-nav-bound]').forEach(function (el) {
-          delete el.dataset.docsNavBound;
-        });
-        if (inlineRoot.dataset) delete inlineRoot.dataset.docsNavBound;
-        aside.appendChild(inlineRoot);
-      }
-      aside.dataset.furaNavLoaded = src;
-      aside.querySelectorAll(ROOT_SELECTOR).forEach(enhanceCatalogRoot);
-      return;
-    }
     saved.forEach(function (entry) {
       var node = entry[1];
       if (!node) return;
@@ -256,7 +233,15 @@
     });
   }
 
-  function hydrateExternalSidebar(scope) {
+  // HTMX may restore an in-flight or failed sidebar from serialized markup.
+  // Only live requests count. Keep Retry stable across repeated enhancements.
+  var pendingSidebars = new WeakSet();
+  document.addEventListener('click', function (event) {
+    var retry = event.target.closest?.('[data-nav-retry] button');
+    if (retry) hydrateExternalSidebar(retry.closest('#docs-sidebar'), true);
+  });
+
+  function hydrateExternalSidebar(scope, retrying) {
     var aside =
       (scope.matches && scope.matches('#docs-sidebar[data-fura-nav-src]') && scope) ||
       scope.querySelector('#docs-sidebar[data-fura-nav-src]') ||
@@ -264,6 +249,16 @@
     if (!aside) return;
     var src = aside.getAttribute('data-fura-nav-src');
     if (!src) return;
+    // Compact exports already contain the exact server-rendered branch,
+    // including locale fallback and current-page state. Reuse it on history
+    // restores too, before checking storage or making any network request.
+    var inline = aside.querySelector(':scope > [data-fura-nav-nojs] > [data-chirp-theme-doc-nav]');
+    if (inline) {
+      inline.setAttribute('data-chirp-theme-doc-nav', 'catalog');
+      aside.replaceChildren(inline);
+      aside.dataset.furaNavLoaded = src;
+      return;
+    }
     if (aside.dataset.furaNavLoaded === src) {
       markActiveLinks(aside);
       aside.querySelectorAll(ROOT_SELECTOR).forEach(enhanceCatalogRoot);
@@ -281,23 +276,50 @@
     } catch (_err) {
       // sessionStorage may be blocked in private contexts
     }
-    if (aside.dataset.furaNavLoading === src) return;
-    aside.dataset.furaNavLoading = src;
-    fetch(src, { credentials: 'same-origin' })
+    var alert = aside.querySelector('[data-nav-retry]');
+    if (pendingSidebars.has(aside) || (alert && !retrying && !alert.querySelector('button').disabled)) return;
+    pendingSidebars.add(aside);
+    if (alert) {
+      alert.querySelector('span').textContent = 'Loading navigation…';
+      alert.querySelector('button').disabled = true;
+    }
+    fetch(src, { credentials: 'same-origin', signal: AbortSignal.timeout(10000) })
       .then(function (resp) {
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         return resp.text();
       })
       .then(function (html) {
+        if (!html.includes('data-chirp-theme-doc-nav="catalog"')) {
+          throw new Error('Missing navigation');
+        }
         try {
           if (window.sessionStorage) window.sessionStorage.setItem(cacheKey, html);
         } catch (_err) {
           // ignore quota errors
         }
+        pendingSidebars.delete(aside);
+        var focused = aside.contains(document.activeElement);
         applyExternalNavHtml(aside, src, html);
+        if (focused) {
+          var current = aside.querySelector('.chirp-theme-docs-nav a[aria-current="page"]');
+          (current || aside.querySelector('button, a[href]'))?.focus({preventScroll: true});
+        }
       })
       .catch(function () {
-        delete aside.dataset.furaNavLoading;
+        pendingSidebars.delete(aside);
+        if (!alert) {
+          alert = document.createElement('div');
+          alert.dataset.navRetry = '';
+          var message = document.createElement('span');
+          message.setAttribute('role', 'status');
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'Retry';
+          alert.append(message, retry);
+          aside.prepend(alert);
+        }
+        alert.querySelector('span').textContent = 'Couldn’t load the full menu.';
+        alert.querySelector('button').disabled = false;
       });
   }
 

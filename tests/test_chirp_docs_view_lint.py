@@ -424,6 +424,7 @@ class TestAuthorStaleRoute:
             result = await stream
             assert result.status == 200
             assert result.events
+            assert result.events[0].event == "author-ready"
             # Background validation may finish first and emit author-validation;
             # the edit itself must still arrive as author-invalidate.
             invalidations = [item for item in result.events if item.event == "author-invalidate"]
@@ -431,6 +432,7 @@ class TestAuthorStaleRoute:
             assert {item.event for item in result.events} <= {
                 "author-invalidate",
                 "author-validation",
+                "author-ready",
             }
             event = invalidations[0]
             payload = json.loads(event.data)
@@ -540,7 +542,7 @@ class TestAuthorStaleRoute:
         assert "function setupPageActionCopies" in page_sources
         assert 'target.closest("[data-action]")' in page_sources
         assert "copyPayloadForAction(button, action)" in page_sources
-        assert "data-copy-state" in page_sources
+        assert "button.dataset.copyState = state" in page_sources
         assert page_sources.index("function startSseReload") < page_sources.rindex(
             "if (!startSseReload(false))"
         )

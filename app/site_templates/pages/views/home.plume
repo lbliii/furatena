@@ -36,6 +36,22 @@ input = true
 type = "Node"
 input = true
 
+[types.Navigation]
+documentation = "Menu"
+
+[types.Menu]
+links = "list[NavLink]"
+
+[types.NavLink]
+label = "str"
+href = "str"
+icon = "str"
+blurb = "str"
+
+[site_nav]
+type = "Navigation"
+input = true
+
 [site_home]
 type = "dict[str, any]"
 input = true
@@ -142,6 +158,14 @@ input = true
           {{ node | doc_body | boost_doc_links }}
         </div>
       </article>
+      {% end %}
+
+      {% if not (visual.title or home.metrics or ideas or sources or pipeline or deployments or explore or quick_start or cta or home.exports) and site_nav.documentation.links %}
+      <nav class="docs-home-directory" aria-label="Documentation sections">
+        {% for link in site_nav.documentation.links %}
+        {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}
+        {% end %}
+      </nav>
       {% end %}
 
       {% if home.metrics %}

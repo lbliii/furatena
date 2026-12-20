@@ -1380,6 +1380,13 @@ async def test_htmx4_stable_hover_click_and_history(
         assert "<html" not in (await result_response.text()).lower()
         assert "hx-request-type" in result_response.headers["vary"].lower()
         await page.locator("#search-results-panel").get_by_text("Target").first.wait_for()
+        # Repeated searches replace the panel, including its wrapper. They
+        # must not accumulate nested panels or reveal redundant source filters.
+        async with page.expect_response(lambda r: "/search?" in r.url and "q=page" in r.url):
+            await page.locator("#search-page-input").fill("page")
+        await page.locator("#search-results-panel").get_by_text("Page").first.wait_for()
+        await expect(page.locator("#search-results-panel")).to_have_count(1)
+        await expect(page.locator(".search-shell-mount-rail")).to_have_count(0)
     finally:
         await context.close()
 

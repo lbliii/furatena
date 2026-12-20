@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import gzip
 import hashlib
 import json
 import os
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
 from furatena.catalog.access import AccessPermission, AccessSubject
 from furatena.catalog.assets import RELEASE_PATH
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
-from furatena.catalog.catalog_shards import catalog_shard_path, catalog_shard_url
+from furatena.catalog.catalog_shards import catalog_shard_url
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.deployment_manifest import (
     DeploymentManifest,
@@ -231,7 +232,7 @@ def _load_manifest_fingerprints(output_dir: Path, site_url: str, base_path: str)
 
 
 def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None) -> str:
-    parts = [renderer_fp, node.slug, node.title, node.description, node.body_md]
+    parts = [renderer_fp, node.slug, node.title, node.description, node.body_md, node.layout]
     parts.append(publication_date(node.meta.get("date")) or "")
     html_digest = None
     html_ref = getattr(node, "html_path", None)
@@ -246,6 +247,23 @@ def _node_source_fingerprint(node, *, renderer_fp: str, frozen_dir: Path | None)
     return digest[:16]
 
 
+def _export_source_node(docs_app: DocsApp, url_path: str) -> DocNode | None:
+    """Fingerprint a fallback route against the document actually served there."""
+    node = docs_app.catalog.get_path(url_path)
+    config = docs_app.config.i18n
+    if node is not None or not config.enabled:
+        return node
+    from furatena.catalog.i18n import detect_lang_from_path, resolve_localized_node
+
+    match = resolve_localized_node(
+        docs_app.catalog,
+        url_path,
+        requested_lang=detect_lang_from_path(url_path, config),
+        config=config,
+    )
+    return match.node if match else None
+
+
 def _route_fingerprint(
     docs_app: DocsApp, url_path: str, *, renderer_fp: str, frozen_dir: Path | None
 ) -> str:
@@ -257,7 +275,7 @@ def _route_fingerprint(
         return hashlib.sha256(
             f"portal|{renderer_fp}|{len(docs_app.catalog.mounts)}".encode()
         ).hexdigest()[:16]
-    node = docs_app.catalog.get(url_path) or docs_app.catalog.get(url_path.rstrip("/") + "/")
+    node = _export_source_node(docs_app, url_path)
     if node is None:
         return hashlib.sha256(f"route|{renderer_fp}|{url_path}".encode()).hexdigest()[:16]
     layout = docs_app.views.reference_layout(node, docs_app.catalog)
@@ -304,14 +322,6 @@ def _route_fingerprint(
             repr((renderer_fp, docs_app.config.site, landing)).encode()
         ).hexdigest()
     return _node_source_fingerprint(node, renderer_fp=renderer_fp, frozen_dir=frozen_dir)
-
-
-def _sidecar_fingerprint(name: str, *, renderer_fp: str, frozen_dir: Path | None) -> str:
-    if frozen_dir is not None:
-        path = frozen_dir / name
-        if path.is_file():
-            return _file_fingerprint(path)
-    return hashlib.sha256(f"sidecar|{renderer_fp}|{name}".encode()).hexdigest()[:16]
 
 
 def _is_single_mount_catalog_alias(docs_app: DocsApp, mount_id: str) -> bool:
@@ -366,36 +376,6 @@ def _versions_mount_routes(docs_app: DocsApp) -> tuple[str, ...]:
             for mount in public_versioned_mounts(docs_app.catalog)
             if (route := versions_mount_url(str(mount.id))) is not None
         )
-    )
-
-
-def _catalog_shard_fingerprint(
-    docs_app: DocsApp,
-    mount_id: str,
-    *,
-    renderer_fp: str,
-    frozen_dir: Path | None,
-) -> str:
-    """Fingerprint a shard route from its frozen bytes or live graph."""
-    candidates: list[Path] = []
-    route_path = catalog_shard_path(mount_id)
-    if frozen_dir is not None and route_path is not None:
-        candidates.append(frozen_dir / route_path)
-        candidates.append(frozen_dir / "mounts" / mount_id / "catalog.json")
-    for path in candidates:
-        if path.is_file():
-            return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-
-    shard = getattr(docs_app.catalog, "_shards", {}).get(mount_id)
-    if shard is not None:
-        from furatena.catalog.export import catalog_graph
-
-        body = json.dumps(catalog_graph(shard), sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
-    return _sidecar_fingerprint(
-        f"catalog/mounts/{mount_id}.json",
-        renderer_fp=renderer_fp,
-        frozen_dir=frozen_dir,
     )
 
 
@@ -468,11 +448,52 @@ def _default_content_type(url_path: str) -> str:
     }.get(suffix, "application/octet-stream")
 
 
+_READER_SEARCH_INDEX = Path("_search/v1.bin")
+
+
+def _write_reader_index(output_dir: Path) -> set[Path]:
+    """Project the exact public, URL-prefixed search response into lazy browser assets."""
+    records = json.loads((output_dir / "search.json").read_bytes())["entries"]
+    files: set[Path] = set()
+    (output_dir / _READER_SEARCH_INDEX.parent).mkdir(parents=True, exist_ok=True)
+
+    def write(data: Any, *, directory: bool = False) -> str:
+        raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+        compressed = gzip.compress(raw, compresslevel=5, mtime=0)
+        digest = hashlib.sha256(compressed).hexdigest()[:24]
+        rel = _READER_SEARCH_INDEX if directory else _READER_SEARCH_INDEX.with_name(f"{digest}.bin")
+        (output_dir / rel).write_bytes(compressed)
+        files.add(rel)
+        return rel.name
+
+    keys = ("title", "url", "description", "tags", "lang", "mount", "edition", "node_id", "section")
+    entries = [{key: record[key] for key in keys if key in record} for record in records]
+    headings = []
+    # Keep each excerpt block independently cacheable. Array offsets preserve
+    # ordering and identity even for translations with identical page titles.
+    parts = []
+    for start in range(0, len(records), 256):
+        rows = []
+        for record in records[start : start + 256]:
+            sections = record.get("sections", [])
+            headings.append(
+                [
+                    {key: item[key] for key in ("heading", "anchor", "role_terms") if key in item}
+                    for item in sections
+                ]
+            )
+            rows.append([record.get("snippet", ""), [item.get("body", "") for item in sections]])
+        parts.append([start, len(rows), write(rows)])
+    write({"entries": entries, "headings": write(headings), "parts": parts}, directory=True)
+    return files
+
+
 def _finalize_static_html(
     body: str,
     base_path: str,
     routes: frozenset[str] = frozenset(),
     search_script: str = "/docs-theme/local/js/fura-static-search.js",
+    compact_search: bool = False,
 ) -> str:
     body = prefix_root_paths(body, base_path, routes=routes)
     prefix = normalize_base_path(base_path)
@@ -482,9 +503,10 @@ def _finalize_static_html(
         body = body.replace("<body", '<body data-fura-static="true"', 1)
     search_url = f"{prefix}/search.json" if prefix else "/search.json"
     script_src = prefix + search_script
+    index = json.dumps(f"{prefix}/{_READER_SEARCH_INDEX.as_posix()}") if compact_search else "null"
     inject = (
         f"<script>window.FURA_STATIC={{basePath:{json.dumps(prefix)},"
-        f"searchUrl:{json.dumps(search_url)}}};</script>\n"
+        f"searchUrl:{json.dumps(search_url)},readerIndex:{index}}};</script>\n"
         f'<script src="{script_src}" defer></script>\n'
     )
     if inject not in body:
@@ -500,9 +522,10 @@ def _prepare_body(
     rel: Path,
     routes: frozenset[str],
     search_script: str,
+    compact_search: bool,
 ) -> str:
     if "html" in content_type:
-        return _finalize_static_html(body, base_path, routes, search_script)
+        return _finalize_static_html(body, base_path, routes, search_script, compact_search)
     if "json" in content_type:
         return prefix_root_paths(body, base_path, routes=routes)
     if ("text/plain" in content_type and rel.suffix == ".txt") or "text/markdown" in content_type:
@@ -519,6 +542,7 @@ def _write_response(
     base_path: str,
     routes: frozenset[str] = frozenset(),
     search_script: str = "/docs-theme/local/js/fura-static-search.js",
+    compact_search: bool = False,
 ) -> Path:
     rel = url_path_to_output_file(url_path)
     target = output_dir / rel
@@ -530,6 +554,7 @@ def _write_response(
         rel=rel,
         routes=routes,
         search_script=search_script,
+        compact_search=compact_search,
     )
     target.write_text(prepared, encoding="utf-8")
     return target
@@ -544,6 +569,7 @@ def _maybe_skip_existing(
     base_path: str,
     routes: frozenset[str] = frozenset(),
     search_script: str = "/docs-theme/local/js/fura-static-search.js",
+    compact_search: bool = False,
     incremental: bool,
 ) -> bool:
     if not incremental:
@@ -559,6 +585,7 @@ def _maybe_skip_existing(
         rel=rel,
         routes=routes,
         search_script=search_script,
+        compact_search=compact_search,
     )
     return target.read_bytes() == prepared.encode("utf-8")
 
@@ -937,6 +964,7 @@ async def _write_host_page(
     output_dir: Path,
     base_path: str,
     search_script: str,
+    compact_search: bool,
     name: str,
 ) -> Path:
     """Render the normal error template without inventing a public catalog route."""
@@ -953,7 +981,8 @@ async def _write_host_page(
         raise ExportError("The site must return an HTML error page for /404.html.")
     html = response.text.replace("</head>", '<meta name="robots" content="noindex">\n</head>', 1)
     (output_dir / target).write_text(
-        _finalize_static_html(html, base_path, routes, search_script), encoding="utf-8"
+        _finalize_static_html(html, base_path, routes, search_script, compact_search),
+        encoding="utf-8",
     )
     return target
 
@@ -1063,6 +1092,9 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
             # Page copy can change without altering any artwork or stylesheet.
             if kit and kit.system_pages:
                 renderer_fp += hashlib.sha256(repr(kit.system_pages).encode()).hexdigest()
+            compact_search = len(pages) >= 128
+            if compact_search:
+                renderer_fp += ":reader-index-v1"
             host_pages = {"404"}
             if kit:
                 host_pages.update(key for key, _ in kit.system_pages if key != "empty")
@@ -1074,6 +1106,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         output_dir,
                         base_path,
                         docs_app.asset_release.url("/docs-theme/local/js/fura-static-search.js"),
+                        compact_search,
                         name,
                     )
                 )
@@ -1164,6 +1197,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     url_path,
                     body=page_body,
                     search_script=search_script_url,
+                    compact_search=compact_search,
                     content_type=content_type,
                     base_path=base_path,
                     routes=overlap,
@@ -1175,6 +1209,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     url_path,
                     body=page_body,
                     search_script=search_script_url,
+                    compact_search=compact_search,
                     content_type=content_type,
                     base_path=base_path,
                     routes=overlap,
@@ -1216,38 +1251,32 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
 
             for url_path in sidecar_routes:
                 name = url_path.lstrip("/")
+                # A generated sidecar has no independent source file. Hash
+                # its actual response below, never just its route and renderer.
+                # This includes locale catalogs, live search and navigation.
+                source = frozen_dir / name if frozen_dir is not None else None
+                pointer = None
                 if url_path.startswith("/catalog/mounts/") and url_path.endswith(".json"):
                     mount_id = url_path[len("/catalog/mounts/") : -len(".json")]
-                    fp = _catalog_shard_fingerprint(
-                        docs_app,
-                        mount_id,
-                        renderer_fp=renderer_fp,
-                        frozen_dir=frozen_dir,
-                    )
-                else:
-                    fp = _sidecar_fingerprint(name, renderer_fp=renderer_fp, frozen_dir=frozen_dir)
-                route_fps[url_path] = fp
+                    if _is_single_mount_catalog_alias(docs_app, mount_id):
+                        pointer = _single_mount_catalog_pointer(mount_id)
                 rel = url_path_to_output_file(url_path)
-                if (
-                    options.incremental
-                    and manifest_fps.get(url_path) == fp
-                    and (output_dir / rel).is_file()
-                ):
-                    skipped_count += 1
-                    written_paths.add(rel)
-                    continue
-                if (
-                    url_path.startswith("/catalog/mounts/")
-                    and url_path.endswith(".json")
-                    and _is_single_mount_catalog_alias(
-                        docs_app, url_path[len("/catalog/mounts/") : -len(".json")]
-                    )
-                ):
-                    mount_id = url_path[len("/catalog/mounts/") : -len(".json")]
+                if pointer is None and source is not None and source.is_file():
+                    fp = _file_fingerprint(source)
+                    route_fps[url_path] = fp
+                    if (
+                        options.incremental
+                        and manifest_fps.get(url_path) == fp
+                        and (output_dir / rel).is_file()
+                    ):
+                        skipped_count += 1
+                        written_paths.add(rel)
+                        continue
+                if pointer is not None:
                     response = _CapturedResponse(
                         status=200,
                         headers=(("content-type", "application/json; charset=utf-8"),),
-                        text=_single_mount_catalog_pointer(mount_id),
+                        text=pointer,
                     )
                 else:
                     response = await client.get(url_path)
@@ -1258,6 +1287,8 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                         slug=url_path,
                         operation="export_sidecar",
                     )
+                if url_path not in route_fps:
+                    route_fps[url_path] = hashlib.sha256(response.text.encode()).hexdigest()
                 content_type = _response_header(
                     response.headers,
                     "content-type",
@@ -1286,13 +1317,16 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                 written_paths.add(target.relative_to(output_dir))
                 sidecar_count += 1
 
+            reader_files = _write_reader_index(output_dir) if compact_search else set()
+            written_paths.update(reader_files)
+            sidecar_count += len(reader_files)
             text_jobs: list[tuple[str, Path]] = []
             if options.include_index_txt:
                 for url_path in text_routes:
                     doc_path = url_path.rsplit("/index.txt", 1)[0]
                     if not doc_path.endswith("/"):
                         doc_path = f"{doc_path}/"
-                    node = docs_app.catalog.get_path(doc_path)
+                    node = _export_source_node(docs_app, doc_path)
                     fp = (
                         _node_source_fingerprint(
                             node, renderer_fp=renderer_fp, frozen_dir=frozen_dir
@@ -1319,7 +1353,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     doc_path = f"{url_path[: -len('index.md')].rstrip('/')}/"
                 else:
                     doc_path = f"{url_path[: -len('.md')].rstrip('/')}/"
-                node = docs_app.catalog.get_path(doc_path)
+                node = _export_source_node(docs_app, doc_path)
                 fp = (
                     _node_source_fingerprint(
                         node,
@@ -1588,6 +1622,7 @@ async def _export_async(docs_app: DocsApp, options: StaticExportOptions) -> Stat
                     "incremental": options.incremental,
                     "sidecars": [
                         *list(sidecar_routes),
+                        *("/" + path.as_posix() for path in sorted(reader_files)),
                         *(["/rss.xml"] if options.release_feed else []),
                         "semantic.json",
                         "structure.json",

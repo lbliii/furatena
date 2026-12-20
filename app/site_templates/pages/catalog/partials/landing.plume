@@ -36,6 +36,10 @@ input = true
 type = "bool?"
 input = true
 
+[i18n_enabled]
+type = "bool?"
+input = true
+
 @layout
 <style nonce="{{ csp_nonce() }}">
 #page-root.vanilla-page:has(.fura-landing) {display:block;padding-block:0}
@@ -49,8 +53,10 @@ input = true
   margin-inline: auto;
   padding-block: clamp(3rem, 8vw, 7rem);
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: start;
 }
+.fura-landing[data-home-layout="library"]:has(.reader-languages) {padding-block-start:clamp(1.5rem,4vw,3.5rem)}
+.fura-landing .landing-language {width:fit-content;min-width:10rem;max-width:100%;margin-block:0 1.5rem}
 .fura-landing .landing-lead {position:relative;isolation:isolate}
 .fura-landing .landing-title {margin:0;line-height:1.04;letter-spacing:-.05em;font-size:clamp(2.6rem,6.5vw,5.65rem);text-wrap:balance}
 .fura-landing .landing-title em {font:italic 1.04em/1.05 Georgia,serif;color:var(--accent);display:block;letter-spacing:-.04em}
@@ -77,6 +83,26 @@ input = true
 .fura-landing .landing-directory a {border-top:1px solid var(--line);padding:1.4rem 0;display:block;text-decoration:none}
 .fura-landing .landing-directory strong {font-size:1.16rem;color:var(--accent)}
 .fura-landing .landing-directory span {display:block;margin-top:.6rem;line-height:1.55}
+.fura-landing[data-home-layout="library"] .landing-directory a {
+  display:flex;
+  flex-direction:column;
+  align-items:start;
+  gap:.35rem;
+  position:relative;
+  padding-inline-end:1.6rem;
+}
+.fura-landing[data-home-layout="library"] .landing-directory a::after {
+  content:"";
+  position:absolute;
+  inset-inline-end:.5rem;
+  top:1.9rem;
+  width:.46rem;
+  height:.46rem;
+  border-block-start:1.5px solid currentColor;
+  border-inline-end:1.5px solid currentColor;
+  transform:rotate(45deg);
+}
+.fura-landing[data-home-layout="library"]:dir(rtl) .landing-directory a::after {transform:rotate(-45deg)}
 .fura-landing .landing-directory a:hover strong {text-decoration:underline;text-underline-offset:.22em}
 .fura-landing .landing-copy {max-width:48rem;margin:2.5rem auto 0;line-height:1.7}
 .fura-landing .landing-copy pre {overflow:auto}
@@ -102,6 +128,9 @@ input = true
 @media print {.fura-landing .landing-find,.fura-landing .landing-example input {display:none}}
 </style>
 <article class="fura-landing" data-home-layout="{{ landing.layout }}">
+  {% if i18n_enabled ?? false %}
+  <div class="landing-language">{% block host_locale_switcher %}{% end %}</div>
+  {% end %}
   <div class="landing-lead">
     {% if landing.layout == "product" or landing.layout == "platform" %}
     <svg class="landing-art" aria-hidden="true" viewBox="0 0 450 360" fill="none" stroke="currentColor">
@@ -124,8 +153,8 @@ input = true
     {% end %}
     {% if landing.search %}
     <form class="landing-find" role="search" method="get" action="/search" hx-boost="false">
-      <input type="search" name="q" aria-label="Search documentation" placeholder="Find a page" required>
-      <button type="submit">Search</button>
+      <input type="search" name="q" aria-label="{{ t('Search documentation') }}" placeholder="{{ t('Find a page') }}" required>
+      <button type="submit">{{ t('Search') }}</button>
     </form>
     {% end %}
     {% if landing.layout == "search" and landing.links %}
@@ -146,7 +175,7 @@ input = true
   </fieldset>
   {% end %}
   {% if landing.layout != "search" and landing.links %}
-  <nav class="landing-links landing-directory" aria-label="Browse documentation">
+  <nav class="landing-links landing-directory" aria-label="{{ t('Browse documentation') }}">
     {% for link in landing.links %}
     <a href="{{ link.href }}"><strong>{{ link.label }}</strong>{% if link.description %}<span>{{ link.description }}</span>{% end %}</a>
     {% end %}

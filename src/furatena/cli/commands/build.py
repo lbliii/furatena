@@ -12,6 +12,7 @@ import argparse
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from furatena.cli.commands._shared import (
     CommandCategory,
@@ -252,15 +253,28 @@ def _build_site(
             },
         )
     base = options.base_path or "/"
+    diagnostics = ()
+    if urlsplit(site_url).hostname in {"localhost", "127.0.0.1", "::1"}:
+        diagnostics = (
+            Diagnostic(
+                severity="warning",
+                rule_id="build.local_origin",
+                message="This build uses a local address for canonical links and the sitemap.",
+                next_action="Before publishing, rebuild with --base-url https://docs.example.com using your public URL.",
+            ),
+        )
+    summary = (
+        f"Built {result.page_count} pages + {result.sidecar_count} sidecars "
+        f"to {result.output_dir} (base_path={base}, skipped={result.skipped_count}, "
+        f"visibility={result.visibility_canary_count} canaries/"
+        f"{result.visibility_scanned_artifacts} artifacts)"
+    )
     return CommandResult(
         command=command_name(args),
         ok=True,
-        summary=(
-            f"Built {result.page_count} pages + {result.sidecar_count} sidecars "
-            f"to {result.output_dir} (base_path={base}, skipped={result.skipped_count}, "
-            f"visibility={result.visibility_canary_count} canaries/"
-            f"{result.visibility_scanned_artifacts} artifacts)"
-        ),
+        diagnostics=diagnostics,
+        summary=summary,
+        terminal_lines=(summary, *(f"{d.message} {d.next_action}" for d in diagnostics)),
         data={
             "output_dir": result.output_dir,
             "page_count": result.page_count,
