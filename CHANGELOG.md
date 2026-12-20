@@ -6,6 +6,47 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.8.1] — 2026-12-20
+
+### Added
+
+- Large frozen catalogs compress native AST sidecars and defer building their document trees until needed while retaining support for plain JSON. ([#882](https://github.com/lbliii/furatena/issues/882))
+
+### Changed
+
+- Furatena now requires Kida 0.16.1, Chirp 0.15.3, Pounce 0.11.2 and Patitas 0.7.0 or later within the supported ranges. Development installs use Plume 0.4 from PyPI.
+
+- Hugo imports now repair verified section links across translations and report each change in dry runs. Single-heading pages retain explicit IDs. ([#882](https://github.com/lbliii/furatena/issues/882))
+- Unchanged local exports verify published bytes in place and reuse verified social previews, while changed pages and images still undergo validation before publication. ([#883](https://github.com/lbliii/furatena/issues/883))
+- Incremental builds share document fingerprints across formats, reuse intact social images and prepare changed responses once. On macOS, staging uses isolated filesystem clones where supported. ([#885](https://github.com/lbliii/furatena/issues/885))
+- Hugo imports now honor common file exclusions and page cascades, preserve product documentation shortcodes and images, and resolve Markdown reference links. Imported search pages no longer collide with built-in search. Markdown downloads retain working reference links under a base path. Optionally pass saved source sitemaps with `--hugo-sitemap` to keep links to separately generated pages on the original host. Generated section and search labels display spaces in place of underscores. Static export refuses incomplete or failed catalog loads and preserves the last successful publication. The search homepage prioritizes top-level topics over equally weighted subsections and retains a specific documentation title. ([#886](https://github.com/lbliii/furatena/issues/886))
+- Incremental publication reuses the verified local search index across languages. Large sites verify output files in parallel and sanitize page content during loading, while pinned builds still project search for the selected destination. ([#888](https://github.com/lbliii/furatena/issues/888))
+- Frozen previews resolve links from the published catalog without rescanning live sources. Incremental builds verify large collections of assets and cached files in bounded parallel batches. ([#889](https://github.com/lbliii/furatena/issues/889))
+- Multilingual builds reuse the initial translation scan and write large catalog arrays one record at a time to reduce peak memory. ([#890](https://github.com/lbliii/furatena/issues/890))
+- Local incremental builds now reuse verified page and search records when only one Markdown body changes, with full rebuilds for structural edits.
+  Successive local paragraph edits can reuse one verified staging directory in .docs-cache, and static builds skip unused semantic scoring vectors. ([#891](https://github.com/lbliii/furatena/issues/891))
+- Local documentation builds reuse unchanged catalog pages and verified asset requirements after paragraph edits. Publication rechecks the source and frozen content before replacing a working site. ([#893](https://github.com/lbliii/furatena/issues/893))
+- Local paragraph edits now reuse verified images and page assets and publish large catalogs without decoding the entire document. On supported Mac filesystems, builds clone the staging directory in one operation. ([#895](https://github.com/lbliii/furatena/issues/895))
+
+### Fixed
+
+- New sites include working guides, labeled mobile controls, portable sharing and search suggestions from the current catalog. Pages load a smaller shared stylesheet and fetch specialized styles as needed. Large navigation menus keep usable links and offer Retry if the full menu fails to load. Static builds flag local-only publishing URLs.
+
+  Static search ranks results in a dedicated worker when available. Large directories, backlinks and reference tables have filters and readable phone layouts. Hugo imports resolve localized examples, translations, redirects and Kubernetes feature gates. Dry runs identify unresolved links from the current source and distinguish links that still depend on the original host.
+
+  Large static catalogs now load compressed titles first and retrieve headings and excerpts on demand. Full search and the public search.json API remain available. Hugo imports carry over referenced diagrams, glossary links, localized homepages and reader controls. The migration report identifies static widget replacements and accepts a prior Hugo build to verify source-hosted routes.
+
+  Hugo migration now resolves relative links, protects code examples, removes hidden translator notes and accepts a reviewed replacement map for missing destinations. Localized catalogs report their own structure. Incremental exports refresh translated search data and fallback pages when the source changes. Bulk JSON uses compact UTF-8, frozen mount aliases share storage where supported, and preview limits retained response bytes while detecting same-size replacements. ([#785](https://github.com/lbliii/furatena/issues/785))
+- The first incremental build after a full export now reuses unchanged pages, repairs damaged HTML and Markdown, and reports the total published page count separately from the number rendered. ([#882](https://github.com/lbliii/furatena/issues/882))
+- Hugo imports report unresolved sections before building, verify moved sections across translations, and preserve links and figures in translated HTML. The Kubernetes example includes reviewed destinations for renamed and retired sections. ([#884](https://github.com/lbliii/furatena/issues/884))
+- Parallel builds prevent multiple pages from writing the same frozen file. An explicit section index takes precedence over its sibling article with a warning. Ambiguous sources and unavailable mounts fail before incremental builds can mark an old catalog as fresh. ([#889](https://github.com/lbliii/furatena/issues/889))
+- Malformed or nested tabs no longer interrupt an entire catalog build or move content under the wrong label. Disabled panels stay hidden when a group falls back to plain content. Markdown rendering errors identify the source file even when processing pages in parallel. ([#890](https://github.com/lbliii/furatena/issues/890))
+- Markdown downloads preserve literal links and reference definitions in examples containing shorter code fences. ([#891](https://github.com/lbliii/furatena/issues/891))
+- Code examples retain literal double brackets, including shell tests. Incremental exports also refresh downloads when the renderer changes. ([#892](https://github.com/lbliii/furatena/issues/892))
+- Incremental builds refresh shared navigation when a page changes title or leaves the public site, preventing stale links to newly hidden pages. ([#893](https://github.com/lbliii/furatena/issues/893))
+- Static search and missing-page suggestions now count repeated body mentions once per term, so boilerplate across API methods no longer buries a matching heading. ([#895](https://github.com/lbliii/furatena/issues/895))
+
+
 ## [0.8.0] — 2026-12-19
 
 ### Added
