@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from furatena.catalog import search as search_module
 from furatena.catalog.models import DocNode
 from furatena.catalog.sources import parse as parse_module
@@ -65,3 +67,20 @@ def test_explicit_frontmatter_is_loaded_once(monkeypatch) -> None:
     assert calls == 1
     assert meta == {"title": "Fast", "weight": 2.0}
     assert body == "# Body"
+
+
+def test_title_word_precedes_substrings_in_module_paths() -> None:
+    module = replace(
+        _node(0),
+        title="project.targets",
+        slug="api/project/targets",
+        url="/api/project/targets/",
+        source_path="project/targets.py",
+        description="Deploy targets",
+        body_text="Publish to a target",
+    )
+    guide = replace(_node(1), title="Get Started")
+    exact = replace(_node(2), title="Get")
+    hits = search_module.search_nodes([module, guide, exact], "GET")
+    assert [hit.node for hit in hits] == [exact, guide, module]
+    assert search_module.search_nodes([guide, module], "project.targets")[0].node == module

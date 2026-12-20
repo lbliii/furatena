@@ -132,6 +132,12 @@ def search_nodes(
             and title_l.startswith(title_prefixes)
         ):
             score += 20
+        # A leading title word ("Get Started") is stronger evidence than
+        # a substring repeated in the path, title and metadata ("targets").
+        if title_l == needle:
+            score += 48
+        elif title_l.startswith(needle + " "):
+            score += 32
         if needle in path_l:
             score += 16
         if needle in meta_l:

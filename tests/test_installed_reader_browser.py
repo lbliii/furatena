@@ -514,6 +514,53 @@ def test_heading_beats_repeated_body_mentions(page: Page, workers: bool) -> None
 
 
 @pytest.mark.parametrize("workers", [True, False])
+def test_mobile_search_prefers_a_title_word_to_repeated_api_substrings(
+    page: Page, workers: bool
+) -> None:
+    entries = [
+        {
+            "title": "project.really_long_package_name_for_deployment.targets",
+            "url": "/api/",
+            "lang": "en",
+            "section": "api",
+            "sections": [
+                {"heading": f"project.target_{i}", "anchor": f"t{i}", "body": "target"}
+                for i in range(30)
+            ],
+        },
+        {
+            "title": "Get Started",
+            "url": "/docs/get-started/",
+            "lang": "en",
+            "section": "get-started",
+            "sections": [{"heading": "Prerequisites", "anchor": "req", "body": "Get ready"}],
+        },
+    ]
+    page.route("**/search.json*", lambda route: route.fulfill(json={"entries": entries}))
+    if not workers:
+        page.add_init_script("window.Worker = undefined")
+    page.set_viewport_size({"width": 320, "height": 720})
+    page.goto("https://manual.test/docs/reader/")
+    page.keyboard.press("Control+k")
+    page.locator("#search-modal").get_by_role("combobox").fill("get")
+    results = page.locator("#search-modal [role=option]")
+    results.nth(1).wait_for()
+    assert results.first.get_attribute("href") == "/docs/get-started/"
+    assert results.nth(1).get_attribute("href") == "/api/#t0"
+    assert not results.first.locator(".search-modal__result-badge").count()
+    title = results.nth(1).locator(".search-modal__result-title")
+    assert title.text_content() == entries[0]["title"]
+    assert title.locator("wbr").count()
+    badge = results.nth(1).locator(".search-modal__result-badge")
+    assert badge.evaluate("""el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1;
+    }""")
+    assert len(page.workers) == int(workers)
+
+
+@pytest.mark.parametrize("workers", [True, False])
 def test_search_worker_reuses_index_and_recovers_from_failure(page: Page, workers: bool) -> None:
     attempts = []
     entries = [
