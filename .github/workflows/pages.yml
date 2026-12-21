@@ -113,19 +113,15 @@ jobs:
           python3 -I .github/discovery/test_audit.py
           python3 -I .github/discovery/audit.py "app/public" https://lbliii.github.io/furatena/ \
             --baseline .github/discovery/baseline.json
-      - name: Prefer live articles in search results
+      - name: Stage redirects separately from the tested export
         run: |
-          for mount in furatena shared; do
-            curl --fail --silent --show-error --max-time 25 --retry 2 \
-              "https://furatena.dev/sitemaps/$mount.xml" -o "$RUNNER_TEMP/$mount.xml"
-          done
-          uv run python scripts/pages_canonical.py app/public "$RUNNER_TEMP/furatena.xml" "$RUNNER_TEMP/shared.xml"
-          printf '%s\n' 'google-site-verification: google5f2426d7aeb66519.html' > app/public/google5f2426d7aeb66519.html
+          uv run python scripts/pages_canonical.py app/public "$RUNNER_TEMP/pages-redirects"
+          printf '%s\n' 'google-site-verification: google5f2426d7aeb66519.html' > "$RUNNER_TEMP/pages-redirects/google5f2426d7aeb66519.html"
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v3
         with:
-          path: app/public
+          path: ${{ runner.temp }}/pages-redirects
 
   browser:
     name: Author browser flows
@@ -460,7 +456,7 @@ jobs:
       - name: Verify representative deployed page
         run: >-
           uv run python scripts/pdf_proof.py
-          --browser-url "${{ needs.deploy.outputs.page_url }}proof/pdf-stress/"
+          --browser-url "https://furatena.dev/proof/pdf-stress/"
           --hosted-only
           --strict
           --output pdf-proof/hosted

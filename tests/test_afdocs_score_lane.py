@@ -201,7 +201,12 @@ def test_workflow_runs_after_deploy_and_on_schedule_with_retained_json() -> None
     assert "workflow_run:" in source
     assert 'workflows: ["Validate and deploy Furatena"]' in source
     assert workflow["env"]["AFDOCS_VERSION"] == "0.18.7"
-    assert workflow["env"]["STATIC_ORIGIN"] == "https://lbliii.github.io/furatena"
+    assert workflow["env"]["STATIC_ORIGIN"] == "http://127.0.0.1:8765/furatena"
+    assert (
+        "scripts/pages-build.sh"
+        in steps["Build the static sample before redirect packaging"]["run"]
+    )
+    assert "--bind 127.0.0.1" in steps["Run pinned afdocs checks"]["run"]
     assert workflow["env"]["LIVE_ORIGIN"] == "https://furatena.dev"
     assert score["timeout-minutes"] == 20
     assert "afdocs@${AFDOCS_VERSION}" in steps["Run pinned afdocs checks"]["run"]
