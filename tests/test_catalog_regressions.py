@@ -257,6 +257,36 @@ def test_hugo_skew_shortcode_strips_leading_v() -> None:
     assert "v1.38.2" in out
 
 
+def test_short_labels_in_search_shortcuts_and_sidebar_preserve_article_titles(
+    tmp_path: Path,
+) -> None:
+    from furatena.catalog.config import SiteConfig
+    from furatena.catalog.home_landing import resolve_home
+
+    content = tmp_path / "content"
+    for rel, header in {
+        "_index.md": "title: Demo\nlayout: home",
+        "docs/setup/_index.md": "title: Set up a Python project\nnav_title: Setup\nsection_root: true",
+        "docs/setup/install.md": "title: Install with pip or uv\nnav_title: Install\nweight: 1",
+        "docs/setup/run.md": "title: Run locally\nnav_title: '  '\nweight: 2",
+    }.items():
+        path = content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"---\n{header}\n---\nHello.\n", encoding="utf-8")
+
+    catalog = DocCatalog(content)
+    home = catalog.get("/")
+    assert home is not None
+    landing = resolve_home(SiteConfig(name="Demo"), home, catalog.doc_nodes(), None)
+    assert landing is not None
+    assert ("/docs/setup/", "Setup") in [(link.href, link.label) for link in landing.links]
+    section = next(item for item in catalog.nav_tree() if item["href"] == "/docs/setup/")
+    assert section["title"] == "Setup"
+    assert [child["title"] for child in section["children"]] == ["Install", "Run locally"]
+    article = catalog.get("/docs/setup/install/")
+    assert article is not None and article.title == "Install with pip or uv"
+
+
 def test_home_landing_skips_empty_docs_stub_when_docs_sections_exist(tmp_path: Path) -> None:
     """Home quick links do not duplicate /docs/ alongside /docs/home/ when /docs/ is an empty stub."""
     from furatena.catalog.config import SiteConfig

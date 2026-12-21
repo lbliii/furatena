@@ -1,12 +1,13 @@
 ---
-title: Catalog graph
-description: DocNode, edges, mounts, and the in-memory documentation graph
+title: "How Furatena connects documents in a catalog graph"
+description: "See how a DocNode represents a page and how links and mounts connect it to other documentation."
 draft: false
 weight: 10
 lang: en
 type: doc
 tags: [catalog, graph, dcp]
 category: concepts
+nav_title: "Catalog graph"
 ---
 
 To link to **Add a checkpoint** in [your first guide](/docs/get-started/one-edit/),

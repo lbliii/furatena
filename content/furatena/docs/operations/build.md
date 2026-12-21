@@ -1,14 +1,15 @@
 ---
-title: Build
+title: "Build a static documentation site with Furatena"
 owner: platform-docs
 reviewed_at: "2026-12-17"
-description: fura build turns source into a deployable static site
+description: "Find the exported HTML and frozen catalog, reuse unchanged pages or request a clean build before a release."
 draft: false
 weight: 20
 lang: en
 type: doc
 tags: [build, static, github-pages]
 category: operations
+nav_title: "Build"
 ---
 
 Run `uv run fura build` in the directory containing `docs.yaml`. In a site

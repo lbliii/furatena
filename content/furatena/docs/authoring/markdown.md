@@ -1,12 +1,13 @@
 ---
-title: Markdown and front matter
-description: Patitas markdown, YAML front matter, and page metadata
+title: "Set page metadata in Furatena Markdown files"
+description: "Write YAML front matter for a guide, add links to other pages and label fenced code examples."
 draft: false
 weight: 10
 lang: en
 type: doc
 tags: [markdown, front-matter, patitas]
 category: authoring
+nav_title: "Markdown and front matter"
 ---
 
 A guide has two parts. YAML between the first pair of `---` lines sets the title

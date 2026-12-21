@@ -1,11 +1,12 @@
 ---
-title: Hypermedia model
-description: htmx boost, fragments, and author reload
+title: "How Furatena updates a page with htmx"
+description: "Follow a boosted link through fragment rendering and see how a saved Markdown edit reaches a live preview."
 draft: false
 weight: 40
 lang: en
 type: doc
 category: concepts
+nav_title: "Hypermedia model"
 ---
 
 Furatena serves documentation as hypermedia:

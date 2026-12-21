@@ -15420,6 +15420,16 @@
         },
         {
           "annotations": {
+            "return": "str"
+          },
+          "description": "Use a short author-supplied label only in navigation.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.models.DocNode.nav_title",
+          "signature": "def nav_title(self) -> str",
+          "url": "/api/furatena/catalog/models/#furatenacatalogmodelsdocnodenav_title"
+        },
+        {
+          "annotations": {
             "return": "bool"
           },
           "description": "Whether the page can supply a native AST sidecar.",

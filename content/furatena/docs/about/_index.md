@@ -1,6 +1,6 @@
 ---
-title: About
-description: Philosophy, ecosystem, and roadmap
+title: "How Furatena publishes documentation"
+description: "Explore the design choices behind Furatena, the tools it uses and the work planned for versioned documentation."
 draft: false
 weight: 60
 lang: en
@@ -10,6 +10,7 @@ icon: info
 
 cascade:
   type: doc
+nav_title: "About"
 ---
 
 ## Pages

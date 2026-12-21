@@ -1,14 +1,15 @@
 ---
-title: Serve and author
+title: "Run fura serve in author or preview mode"
 owner: docs-product
 reviewed_at: "2026-08-03"
-description: fura serve modes, live reload, and author invalidation
+description: "Choose live reload for editing or preview a frozen catalog when you need to inspect the version readers will see."
 draft: false
 weight: 10
 lang: en
 type: doc
 tags: [serve, author, reload, htmx]
 category: operations
+nav_title: "Serve and author"
 ---
 
 Run `uv run fura serve` in your project, open a guide and save a change

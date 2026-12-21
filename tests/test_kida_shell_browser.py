@@ -184,7 +184,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
         first, next_url, title = (
             "/docs/get-started/installation/",
             "/docs/get-started/quickstart/",
-            "Quickstart",
+            "Furatena Quickstart for live Markdown preview",
         )
     docs = DocsApp.from_paths(
         docs_yaml,
@@ -1530,7 +1530,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await page.locator("#reader-links [data-catalog-explorer]").click()
             explorer = page.get_by_role("dialog", name="Catalog explorer")
             title = explorer.locator("h2")
-            await expect(title).to_have_text("Quickstart")
+            await expect(title).to_have_text("Furatena Quickstart for live Markdown preview")
             await expect(explorer.locator(".ce-graph path").first).to_be_visible()
             await explorer.locator(".ce-row").filter(has_text="Project layout").first.click()
             await expect(title).to_have_text("Project layout")
@@ -1558,7 +1558,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(title).to_have_text("Get Started")
             await explorer.locator("input").fill("quickstart")
             await explorer.locator(".ce-row").first.click()
-            await expect(title).to_have_text("Quickstart")
+            await expect(title).to_have_text("Furatena Quickstart for live Markdown preview")
             for width in (320, 680, 681, 865, 1440, 5120):
                 await page.set_viewport_size({"width": width, "height": 780})
                 assert await explorer.evaluate("""dialog => [dialog,
@@ -1576,13 +1576,15 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await page.unroute("**/catalog.json")
             await page.route("**/semantic.json", lambda route: route.fulfill(json={"chunks": []}))
             await explorer.get_by_text("Try again").click()
-            await expect(title).to_have_text("Quickstart")
+            await expect(title).to_have_text("Furatena Quickstart for live Markdown preview")
             await expect(explorer).to_contain_text("No indexed passages")
             await page.keyboard.press("Escape")
             await page.unroute("**/semantic.json")
             await page.get_by_role("button", name="Agent view", exact=True).click()
             await page.locator("#reader-agent [data-catalog-explorer]").click()
-            await expect(explorer.locator("pre")).to_contain_text("Run fura serve")
+            await expect(explorer.locator("pre")).to_contain_text(
+                "save a heading in a Markdown guide"
+            )
         finally:
             await browser.close()
 

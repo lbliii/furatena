@@ -46,13 +46,13 @@ uv run fura serve
 :::{tab} Catalog
 catalog.json
 
-**Quickstart**
+**Furatena Quickstart for live Markdown preview**
 
-Run fura serve and edit your first documentation page
+Start the local server, save a heading in a Markdown guide and watch the open page update.
 
 ```text
 {
-  "title": "Quickstart",
+  "title": "Furatena Quickstart for live Markdown preview",
   "edition": "latest",
   "url": "/docs/get-started/quickstart/"
 }

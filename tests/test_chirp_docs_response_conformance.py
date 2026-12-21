@@ -796,8 +796,9 @@ def test_publishing_example_agrees_with_published_quickstart(docs_client: TestCl
     assert snippet.startswith("## Start the server")
     assert "uv run fura serve" in snippet and "uv run fura serve" in web
     assert snippet in markdown
-    entry = next(line for line in index.splitlines() if line.startswith("- [Quickstart]("))
-    target, summary = entry.removeprefix("- [Quickstart](").split("): ", 1)
+    prefix = "- [Furatena Quickstart for live Markdown preview]("
+    entry = next(line for line in index.splitlines() if line.startswith(prefix))
+    target, summary = entry.removeprefix(prefix).split("): ", 1)
     assert f'href="{target}" hx-boost="false"' in source
     assert f"<p>{summary}</p>" in catalog
 
