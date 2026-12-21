@@ -335,6 +335,7 @@
       "paths": [
         "scripts/pages-build.sh",
         "scripts/pages_canonical.py",
+        "config/pages-redirects.txt",
         "scripts/audit-showcase.sh"
       ],
       "lanes": [

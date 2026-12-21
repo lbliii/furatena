@@ -1,6 +1,6 @@
 # Agent-readiness score operations
 
-Furatena measures the deployed GitHub Pages and Railway channels with
+Furatena measures a local static export and the public Railway site with
 `afdocs@0.18.7`. The workflow is pinned because afdocs is pre-1.0 and its check
 IDs, scoring, and output contract may change between minor releases.
 
@@ -128,20 +128,20 @@ scorecard.
 
 | Channel | URL | Score | Grade | Pass | Fail | Skip |
 | --- | --- | ---: | --- | ---: | ---: | ---: |
-| Static | `https://lbliii.github.io/furatena` | 96 | A | 19 | 1 | 3 |
+| Static | `http://127.0.0.1:8765/furatena` | 96 | A | 19 | 1 | 3 |
 | Live | `https://furatena.dev` | 98 | A | 19 | 1 | 3 |
 
 The live check uses the public host named in the sitemap. The July run used
 Railway’s service alias. Both serve the same app, but afdocs only counts sitemap
 URLs on the host it checks. Changing the host preserves the July thresholds.
 
-On Pages, clients can request the `.md` file for each page. The mirror lists
-public pages in `/furatena/sitemap.xml`, including those whose canonical link
-points to the live site. Only Pages-exclusive routes appear in the sitemap
-advertised to search engines.
+The workflow builds a fresh static site under `/furatena` and serves it
+on the runner’s loopback interface with HTTP/1.1. The comparison uses
+the same six paths, score floor and individual checks as the original
+Pages deployment. The Pages redirect files are separate from this build.
 
 The workflow requires live requests with `Accept: text/markdown` to return
-Markdown. Static Pages always returns HTML at the page URL. The July baseline
+Markdown. The static server returns HTML at the page URL. The July baseline
 also recorded a live cache-header failure. Improvements are allowed. A lower
 score, a worse check result, a changed check list, a tool or spec change, or
 loss of the negotiation split fails the job.
@@ -185,7 +185,7 @@ review decision tied to a deliberate site, afdocs, or specification change.
 
 3. Download the run artifact and inspect both raw reports, the combined report,
    and `afdocs-baseline.candidate.json`.
-4. Confirm the live channel still passes content negotiation and static Pages
+4. Confirm the live channel still passes content negotiation and the static export
    remains a documented non-pass.
 5. Replace `config/afdocs-baseline.json` with the reviewed candidate and rerun
    the workflow in `check` mode.

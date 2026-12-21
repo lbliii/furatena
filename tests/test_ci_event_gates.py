@@ -311,6 +311,11 @@ def test_stable_workflow_keeps_publication_on_trusted_main_events() -> None:
         if step.get("uses") == "actions/upload-pages-artifact@v3"
     )
     assert upload["if"] == publish
+    assert upload["with"]["path"] == "${{ runner.temp }}/pages-redirects"
+    assert any(
+        "scripts/pages_canonical.py app/public" in step.get("run", "")
+        for step in jobs["export"]["steps"]
+    )
     deploy = jobs["deploy"]
     assert set(deploy["needs"]) == {"ci-gate", "export"}
     assert (
@@ -322,6 +327,9 @@ def test_stable_workflow_keeps_publication_on_trusted_main_events() -> None:
     assert "permissions" not in jobs["export"]
     hosted = jobs["hosted-pdf-proof"]
     assert hosted["needs"] == ["deploy"]
+    assert any(
+        "https://furatena.dev/proof/pdf-stress/" in step.get("run", "") for step in hosted["steps"]
+    )
     # Explicit status handling keeps skipped optional ancestors from suppressing the probe.
     assert hosted["if"] == "always() && !cancelled() && needs.deploy.result == 'success'"
     assert "permissions" not in hosted and workflow["permissions"] == {"contents": "read"}

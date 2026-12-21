@@ -84,14 +84,33 @@ semantic changes and regenerate line-number-derived references before review.
 
 ## Public documentation audits
 
-The [agent score workflows](AGENT_SCORE.md) measure the deployed sites. The
+The [agent score workflows](AGENT_SCORE.md) measure live sites and a local static build. The
 daily stack check uses a fixed sample per library, stores each report separately
 and enforces both overall and individual check baselines. It runs independently
 of the publication jobs.
 
-## Search metadata in the Pages artifact
+## Keeping old GitHub Pages links working
 
-After the export checks, the Pages workflow fetches the public Furatena and shared sitemaps from furatena.dev. For paths present in both exports, `scripts/pages_canonical.py` points the canonical and Open Graph URLs to the live host and keeps the full public inventory at `sitemap.xml` for clients that read the mirror. The sitemap advertised in `robots.txt` (`sitemap-canonical.xml`) lists only Pages-exclusive URLs. When every route has a live equivalent, the build omits that second sitemap and its robots entry. Navigation stays on Pages. Failed downloads stop publication and leave the previous deployment in place.
+The public documentation lives at [furatena.dev](https://furatena.dev/).
+Run `make ci-export` to exercise the full static reader at the project prefix.
+The discovery audit checks that export before packaging starts.
+
+After validation, `scripts/pages_canonical.py` builds a separate directory
+for GitHub Pages. Only the old addresses in `config/pages-redirects.txt`
+receive HTML redirects. This list includes the search, portal and developer
+views omitted from the old sitemaps. Keep these addresses when reorganizing
+the manual and maintain the corresponding paths on the live site.
+
+Each page names a fixed destination on furatena.dev. A zero-second refresh
+works without JavaScript. A browser with scripting also carries over the
+query and fragment. Unknown paths get a local 404 with a search link.
+GitHub Pages serves a static HTML response, so clients that expect an HTTP
+Location header need to use the live site directly.
+
+The workflow retains the verification file, downloadable Markdown, public
+data and existing sitemap files for clients that use those URLs. It does
+not advertise a sitemap from the redirect site. The hosted PDF check
+runs against the public reader at furatena.dev.
 
 ## Cross-repository export
 
@@ -154,8 +173,7 @@ permissions. A same-repository, ready PR or a merge-group candidate runs the
 selected read-only image proof. The existing same-repository image restriction applies.
 Nightly and manual validation run the complete read-only backstop. A push to
 main leaves registry publication, attestation, scan and digest boot in the
-protected image workflow. Hosted PDF still tests the successfully deployed
-Pages origin.
+protected image workflow. Hosted PDF tests the primary reader on furatena.dev after Pages deployment.
 
 The preview reporter evaluates impact in a separate read-only job using the
 trusted default-branch classifier. A shallow checkout fetches only the pinned
@@ -205,7 +223,7 @@ separate branch-protection migration in #590.
 The protected image, preview, and Python package publication workflows retain
 their own provenance checks and permissions. The PDF workflow also accepts a
 manual request for its standalone proof.
-A Pages deployment requires the selected export artifact and a successful
+A Pages deployment requires the redirect artifact from the export job and a successful
 stable gate. The read-only hosted PDF probe runs after a successful deployment,
 including when an optional validation lane was skipped. To request the
 full suite manually, select **Run workflow** in Validate and deploy Furatena.
@@ -791,4 +809,4 @@ A failed site leaves evidence and does not prevent the other checks.
 
 ## Search discovery
 
-After `make ci-export` the Pages workflow runs the [offline discovery audit](../.github/discovery/README.md) on `app/public` before the mirror rewrites its canonicals. It measures the full exported link graph. The separate hosted checks cover production responses.
+After `make ci-export` the Pages workflow runs the [offline discovery audit](../.github/discovery/README.md) on `app/public` before assembling the separate redirect artifact. It measures the full exported link graph. The separate hosted checks cover production responses.

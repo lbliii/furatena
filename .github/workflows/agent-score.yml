@@ -32,15 +32,15 @@ concurrency:
 
 env:
   AFDOCS_VERSION: "0.18.7"
-  STATIC_ORIGIN: https://lbliii.github.io/furatena
+  STATIC_ORIGIN: http://127.0.0.1:8765/furatena
   LIVE_ORIGIN: https://furatena.dev
   STATIC_URLS: >-
-    https://lbliii.github.io/furatena/,
-    https://lbliii.github.io/furatena/docs/get-started/installation/,
-    https://lbliii.github.io/furatena/docs/get-started/quickstart/,
-    https://lbliii.github.io/furatena/docs/concepts/catalog-graph/,
-    https://lbliii.github.io/furatena/docs/operations/consume-agent-outputs/,
-    https://lbliii.github.io/furatena/docs/reference/cli/
+    http://127.0.0.1:8765/furatena/,
+    http://127.0.0.1:8765/furatena/docs/get-started/installation/,
+    http://127.0.0.1:8765/furatena/docs/get-started/quickstart/,
+    http://127.0.0.1:8765/furatena/docs/concepts/catalog-graph/,
+    http://127.0.0.1:8765/furatena/docs/operations/consume-agent-outputs/,
+    http://127.0.0.1:8765/furatena/docs/reference/cli/
   LIVE_URLS: >-
     https://furatena.dev/,
     https://furatena.dev/docs/get-started/installation/,
@@ -68,6 +68,18 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
+
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          cache-suffix: agent-score
+      - name: Build the static sample before redirect packaging
+        env:
+          PYTHON_GIL: "0"
+          FURA_BASE_URL: ${{ env.STATIC_ORIGIN }}
+          FURA_BASE_PATH: /furatena
+        run: |
+          mkdir -p "$RUNNER_TEMP/sample"
+          bash scripts/pages-build.sh "$RUNNER_TEMP/sample/furatena"
 
       - name: Run pinned afdocs checks
         shell: bash
@@ -100,6 +112,12 @@ jobs:
               "${output}"
           }
 
+          python -m http.server 8765 --bind 127.0.0.1 --protocol HTTP/1.1 \
+            --directory "$RUNNER_TEMP/sample" > "$RUNNER_TEMP/static.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 5 --retry-connrefused "$STATIC_ORIGIN/" -o /dev/null
+          kill -0 "$server"
           run_channel static "${STATIC_ORIGIN}" "${STATIC_URLS}"
           run_channel live "${LIVE_ORIGIN}" "${LIVE_URLS}"
 
