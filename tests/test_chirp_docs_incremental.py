@@ -422,3 +422,52 @@ def test_large_graph_decodes_complete_batches_and_checks_syntax(monkeypatch) -> 
     pages[0]["children"] = [{"node_id": "a"}, {"node_id": "b"}]
     assert loader._compact_graph(compact()) is None
     assert loader._decode_frozen_graph(compact()) == graph
+
+
+@pytest.mark.parametrize("workers", [1, 4])
+def test_freeze_prepares_sidecars_once_with_bounded_fallback(tmp_path: Path, workers: int) -> None:
+    from furatena.catalog import ast_store, freeze
+    from furatena.catalog.mounts import MountConfig
+    from furatena.catalog.registry import CatalogRegistry
+
+    content = tmp_path / "content"
+    content.mkdir()
+    (content / "large.md").write_text("# Large\n\n" + "A line. 👀\n\n" * 200)
+    (content / "small.md").write_text("# Small\n")
+    (content / "hidden.md").write_text("---\ndraft: true\n---\n# Secret\n")
+    mount = MountConfig("docs", "Docs", content, default=True)
+
+    def run(budget: int) -> dict[str, bytes]:
+        handoff = ast_store.FreezeSidecars(budget)
+        with ast_store.freeze_sidecars.set(handoff):
+            registry = CatalogRegistry((mount,), repo_root=tmp_path, workers=workers, autodoc=False)
+        target = tmp_path / str(budget)
+        with patch.object(ast_store, "document_to_json", wraps=document_to_json) as encode:
+            freeze._freeze_shard(
+                registry.snapshot(), "docs", target, workers=workers, sidecars=handoff
+            )
+            assert encode.call_count == (0 if budget else 2)
+        return {
+            p.relative_to(target).as_posix(): p.read_bytes()
+            for p in target.rglob("*")
+            if p.is_file()
+        }
+
+    files = run(1024 * 1024)
+    assert "mounts/docs/ast/large.json.gz" in files
+    assert "mounts/docs/ast/small.json" in files
+    assert all("hidden" not in name for name in files)
+    assert files == run(0)
+
+
+def test_prepared_sidecar_matches_only_its_original_document() -> None:
+    from furatena.catalog.ast_store import FreezeSidecars
+
+    renderer = DocsRenderer()
+    page, _ = renderer.parse("# Hello")
+    duplicate, _ = renderer.parse("# Hello")
+    handoff = FreezeSidecars()
+    handoff.prepare(page)
+    assert handoff.take(duplicate) is None
+    assert handoff.take(page) == (".json", (document_to_json(page) + "\n").encode())
+    assert handoff.take(page) is None
