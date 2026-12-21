@@ -492,6 +492,17 @@ ci-migrated-readers:
 	fi; \
 	$(UV_RUN) python -m pytest -v -rs --tb=short scripts/migrated_readers.py
 
+.PHONY: ci-library-visuals
+ci-library-visuals:
+	@set -eu; \
+	mkdir -p browser-results/libraries; \
+	reports="$$(mktemp -d browser-results/libraries/run.XXXXXXXX)"; \
+	echo "Library captures: $$reports"; \
+	FURA_READER_MANIFEST=config/reader-baselines.json FURA_READER_SNAPSHOT=current \
+	FURA_READER_BROWSERS=chromium FURA_READER_SHARD=1/1 FURA_READER_REPORT_DIR="$$reports" \
+		$(MAKE) ci-migrated-readers; \
+	$(UV_RUN) python -m tests.reader_visuals "$$reports"
+
 ci-release:
 	$(UV_RUN) python scripts/release.py check
 	# Keep the qualification bundle restricted to the testable distributions.

@@ -1915,6 +1915,20 @@ def test_large_catalog_navigation(browser: Browser, tmp_path: Path) -> None:
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_smoke
+def test_vanilla_code_contrast(page: Page) -> None:
+    from furatena.catalog.theme_audit import _code_blocks
+
+    _visit(page, "docs/guides/play/")
+    expect(page.locator(".code-block-wrapper pre code").first).to_be_visible()
+    for mode in ("light", "dark"):
+        page.locator("html").evaluate("(el, theme) => el.dataset.theme = theme", mode)
+        page.wait_for_function(_COLORS_SETTLED)
+        _code_blocks(page)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
 def test_run_isolated_examples(page: Page) -> None:
     _visit(page, "docs/guides/play/")
     block = page.locator(".code-block-wrapper").first

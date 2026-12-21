@@ -598,6 +598,29 @@ only the approved PNGs from that run into the matching platform directory,
 and explain the change in the PR. Re-run the check with a fresh export.
 Neither local tests nor CI write to the tracked references.
 
+### Library visual regression
+
+Run `make ci-library-visuals` on Linux with the locked Chromium installed.
+The Reader upgrades workflow runs this comparison independently of deployment
+discovery. It builds the candidate wheel and replays the checked-in **current**
+revisions from [the library manifest](../config/reader-baselines.json).
+New upstream content therefore cannot move the visual references on a PR.
+The Firefox jobs still follow actual current and previous deployments.
+
+Each library covers the landing page, the open Docs actions menu and a
+recovery search with results. The desktop is 1440 px wide. Phones use
+390 px for the landing page and dark menu, and 320 px for dark search.
+The [screen map](../tests/reader_visuals.py) pairs the captured files with
+[reviewed references](../tests/fixtures/reader/libraries/linux/). Pixel
+tolerance matches the Atlas checks above. Incomplete reports, mismatched
+revisions and missing images fail the comparison.
+
+Use the `library-visuals` artifact or `browser-results/libraries/` to inspect
+each site’s captures and magenta overlays in `diff/`. When advancing pins,
+review the dependency and content changes, inspect both viewport sizes and
+copy only intentional changes to the corresponding reference filenames.
+Run again from a fresh export. The comparison never updates references.
+
 ### Automatic layout checks
 
 `make ci-export` runs `make ci-layout` against the finished Pages build before

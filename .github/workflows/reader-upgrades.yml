@@ -8,6 +8,8 @@ on:
       - "src/furatena/**"
       - "scripts/*reader*.py"
       - "tests/test_*reader*.py"
+      - "tests/reader_visuals.py"
+      - "tests/fixtures/reader/libraries/**"
       - "pyproject.toml"
       - "uv.lock"
       - "Makefile"
@@ -91,5 +93,31 @@ jobs:
         with:
           name: firefox-readers-${{ matrix.snapshot }}-${{ strategy.job-index }}
           path: reader-reports/
+          if-no-files-found: error
+          retention-days: 14
+
+  visuals:
+    name: Pinned library visuals
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHON_GIL: "0"
+      FURA_WORKERS: "3"
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          sync-args: --locked --group dev
+          playwright-browsers: chromium
+          cache-suffix: library-visuals
+      - run: make ci-library-visuals
+      - name: Retain library captures and visual differences
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: library-visuals
+          path: browser-results/libraries/
           if-no-files-found: error
           retention-days: 14
