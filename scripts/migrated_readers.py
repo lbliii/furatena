@@ -217,7 +217,7 @@ def _measure(
         assert len(values["links"]) == len(old["links"])
     # Generated directories use the wider symbol browser, without a byline.
     if python_index:
-        expected_width = {1440: 1138, 390: 374}[width]
+        expected_width = {1440: 1066, 390: 374}[width]
     else:
         expected_width = {1440: 690, 1024: 725, 390: 351, 320: 288}[width]
         assert values["metadataAligned"], values
