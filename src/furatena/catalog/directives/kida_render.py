@@ -22,6 +22,7 @@ def _environment() -> Environment:
 def clear_directive_cache() -> None:
     """Drop cached Kida env (after template or catalog reload in dev)."""
     _environment.cache_clear()
+    _code_frame.cache_clear()
 
 
 def render_directive(template: str, /, **context: object) -> str:
@@ -34,6 +35,39 @@ def render_directive(template: str, /, **context: object) -> str:
 def trusted_renderer_html(html: str) -> Markup:
     """Mark Patitas/highlighter child output for nested directive templates."""
     return trusted_renderer_fragment(html)
+
+
+@lru_cache(maxsize=128)
+def _code_frame(language: str, rosettes: bool, show_copy: bool) -> tuple[str, str] | None:
+    # Only the language and flags affect this bundled partial. The marker is
+    # trusted markup and cannot collide with an autoescaped language label.
+    marker = "<pre data-fura-body></pre>"
+    frame = render_directive(
+        "code_block",
+        body=trusted_renderer_html(marker),
+        language=language,
+        rosettes=rosettes,
+        show_copy=show_copy,
+    )
+    if frame.count(marker) != 1:
+        return None
+    before, _, after = frame.partition(marker)
+    return before, after
+
+
+def render_code_block(body: Markup, *, language: str, rosettes: bool, show_copy: bool) -> str:
+    """Reuse the rendered Kida wrapper without retaining any page content."""
+    if len(language) <= 64 and isinstance(body, Markup):
+        frame = _code_frame(language, rosettes, show_copy)
+        if frame is not None:
+            return "".join((frame[0], body, frame[1]))
+    return render_directive(
+        "code_block",
+        body=body,
+        language=language,
+        rosettes=rosettes,
+        show_copy=show_copy,
+    )
 
 
 def render_doc_tabs(

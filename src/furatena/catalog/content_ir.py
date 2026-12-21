@@ -9,7 +9,18 @@ from dataclasses import asdict, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from patitas import extract_text
-from patitas.nodes import Directive, Document, FencedCode, Heading, Link, Node, Text
+from patitas.nodes import (
+    Directive,
+    Document,
+    FencedCode,
+    Heading,
+    Link,
+    List,
+    Node,
+    Table,
+    TableRow,
+    Text,
+)
 from patitas.utils.text import slugify
 from patitas.visitor import BaseVisitor
 
@@ -104,13 +115,41 @@ class MarkdownHeadings(BaseVisitor[None]):
 
 
 class _ContentIRVisitor(MarkdownHeadings):
-    """Collect headings, links, and directives via Patitas visitor dispatch."""
+    """Collect render-order metadata without dispatching every leaf to a no-op."""
 
     def __init__(self) -> None:
         super().__init__()
         self.links: list[ContentLink] = []
         self.directives: list[ContentDirective] = []
         self.features: set[str] = set()
+
+    def visit(self, node: Node) -> None:
+        # Only these four node types contribute records. Keep preorder even
+        # inside links, table headers, body cells and nested directives.
+        if isinstance(node, Text):
+            return
+        if isinstance(node, Heading):
+            self.visit_heading(node)
+        elif isinstance(node, Link):
+            self.visit_link(node)
+        elif isinstance(node, Directive):
+            self.visit_directive(node)
+        elif isinstance(node, FencedCode):
+            self.visit_fenced_code(node)
+            return
+
+        if isinstance(node, List):
+            children = node.items
+        elif isinstance(node, Table):
+            for row in node.head:
+                self.visit(row)
+            children = node.body
+        elif isinstance(node, TableRow):
+            children = node.cells
+        else:
+            children = getattr(node, "children", ())
+        for child in children:
+            self.visit(child)
 
     def visit_link(self, node: Link) -> None:
         self.links.append(
@@ -151,6 +190,11 @@ def extract_content_ir(document: Document) -> ContentIR:
 
 def with_rendered_headings(content: ContentIR, rendered: list[HeadingInfo]) -> ContentIR:
     """Keep source locations while taking final IDs from Patitas' render pass."""
+    if len(content.headings) == len(rendered) and all(
+        item.anchor == heading.slug and item.level == heading.level and item.text == heading.text
+        for item, heading in zip(content.headings, rendered, strict=True)
+    ):
+        return content
     # Containers can consume or reorder headings. Match by occurrence so a
     # missing heading cannot shift every subsequent source location.
     lines: dict[tuple[int, str], deque[int | None]] = defaultdict(deque)

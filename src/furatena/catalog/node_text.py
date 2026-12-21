@@ -6,17 +6,13 @@ otherwise, so callers never need to know which form a node carries.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from patitas import extract_excerpt, extract_meta_description, render_llm
 from patitas.nodes import Document
 
 from furatena.catalog.ast_store import document_from_json
+from furatena.catalog.models import DocNode
 from furatena.catalog.render import DocsRenderer
 from furatena.catalog.text import search_text
-
-if TYPE_CHECKING:
-    from furatena.catalog.models import DocNode
 
 
 def document_for_node(
@@ -29,9 +25,11 @@ def document_for_node(
         cached = documents.get(node.node_id) or documents.get(node.slug)
         if isinstance(cached, Document):
             return cached
-    if node.ast_json:
+    if isinstance(node, DocNode) and isinstance(node._ast_payload, Document):
+        return node._ast_payload
+    if raw := node.ast_json:
         try:
-            return document_from_json(node.ast_json)
+            return document_from_json(raw)
         except KeyError, TypeError, ValueError:
             return None
     return None

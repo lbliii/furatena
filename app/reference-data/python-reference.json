@@ -1098,14 +1098,34 @@
         },
         {
           "annotations": {
+            "data": "bytes"
+          },
+          "description": "Validated bytes belonging to a single immutable catalog generation.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.ast_store.PackedSidecar",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storepackedsidecar"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.ast_store.PackedSidecar.text",
+          "signature": "def text(self) -> str",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storepackedsidecartext"
+        },
+        {
+          "annotations": {
+            "keep_compressed": "bool",
             "relative": "str",
-            "return": "str | None",
+            "return": "str | PackedSidecar | None",
             "root": "Path"
           },
-          "description": "Resolve only local sidecars, bounding inflation even for malformed shards.",
+          "description": "Validate local sidecars before publication, even when retaining gzip bytes.",
           "kind": "function",
           "qualified_name": "furatena.catalog.ast_store.read_sidecar",
-          "signature": "def read_sidecar(root: Path, relative: str) -> str | None",
+          "signature": "def read_sidecar(root: Path, relative: str, *, keep_compressed: bool = False) -> str | PackedSidecar | None",
           "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storeread_sidecar"
         },
         {
@@ -8089,6 +8109,20 @@
         },
         {
           "annotations": {
+            "body": "Markup",
+            "language": "str",
+            "return": "str",
+            "rosettes": "bool",
+            "show_copy": "bool"
+          },
+          "description": "Reuse the rendered Kida wrapper without retaining any page content.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.directives.kida_render.render_code_block",
+          "signature": "def render_code_block(body: Markup, *, language: str, rosettes: bool, show_copy: bool) -> str",
+          "url": "/api/furatena/catalog/directives/kida_render/#furatenacatalogdirectiveskida_renderrender_code_block"
+        },
+        {
+          "annotations": {
             "icons": "list[str] | None",
             "items": "list[tuple[str, str, str, bool]]",
             "panels": "list[str]",
@@ -15033,7 +15067,7 @@
         },
         {
           "annotations": {
-            "ast_json": "str | None",
+            "ast_json": "_AstJSON",
             "body_html": "str",
             "body_md": "str",
             "body_text": "str",
@@ -15062,6 +15096,16 @@
           "kind": "class",
           "qualified_name": "furatena.catalog.models.DocNode",
           "url": "/api/furatena/catalog/models/#furatenacatalogmodelsdocnode"
+        },
+        {
+          "annotations": {
+            "return": "bool"
+          },
+          "description": "Whether the page can supply a native AST sidecar.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.models.DocNode.has_ast",
+          "signature": "def has_ast(self) -> bool",
+          "url": "/api/furatena/catalog/models/#furatenacatalogmodelsdocnodehas_ast"
         },
         {
           "annotations": {
@@ -30726,6 +30770,7 @@
         {
           "annotations": {
             "content_root": "Path",
+            "defer_ast": "bool",
             "document": "object | None",
             "get_backlinks": "Callable[[str], list[dict[str, str]]]",
             "include_depth": "int",
@@ -30740,7 +30785,7 @@
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.sources.adapters.markdown.PatitasMarkdownAdapter.adapt",
-          "signature": "def adapt(self, source: PageSource, *, stubs, render_markdown: Callable[..., str], get_backlinks: Callable[[str], list[dict[str, str]]], content_root: Path, include_stack: set[str] | None = None, include_depth: int = 0, document: object | None = None, mount: str | None = None, previous: Document | None = None, previous_body: str = '') -> AdaptedContent",
+          "signature": "def adapt(self, source: PageSource, *, stubs, render_markdown: Callable[..., str], get_backlinks: Callable[[str], list[dict[str, str]]], content_root: Path, include_stack: set[str] | None = None, include_depth: int = 0, document: object | None = None, mount: str | None = None, previous: Document | None = None, previous_body: str = '', defer_ast: bool = False) -> AdaptedContent",
           "url": "/api/furatena/catalog/sources/adapters/markdown/#furatenacatalogsourcesadaptersmarkdownpatitasmarkdownadapteradapt"
         }
       ],
@@ -32319,6 +32364,19 @@
           "qualified_name": "furatena.catalog.text.derive_sections",
           "signature": "def derive_sections(content_ir: ContentIR | None, document: object | None = None, *, source: str = '') -> tuple[SectionChunk, ...]",
           "url": "/api/furatena/catalog/text/#furatenacatalogtextderive_sections"
+        },
+        {
+          "annotations": {
+            "content_ir": "ContentIR | None",
+            "document": "Document",
+            "return": "tuple[str, tuple[SectionChunk, ...]]",
+            "source": "str"
+          },
+          "description": "Extract each block once for both page search and section excerpts.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.text.derive_search_content",
+          "signature": "def derive_search_content(content_ir: ContentIR | None, document: Document, *, source: str) -> tuple[str, tuple[SectionChunk, ...]]",
+          "url": "/api/furatena/catalog/text/#furatenacatalogtextderive_search_content"
         },
         {
           "annotations": {

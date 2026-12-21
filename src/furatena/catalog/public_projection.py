@@ -25,6 +25,7 @@ from furatena.catalog.access import (
 from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.author_store import source_revision
 from furatena.catalog.author_truth import AuthorFreshness, AuthorPublicationTruth
+from furatena.catalog.models import DocNode
 from furatena.catalog.pdf_export import PDFExportOptions, export_pdfs
 from furatena.catalog.publication_contracts import PublicationPlan, canonical_json_bytes
 from furatena.catalog.render import DocsRenderer
@@ -937,7 +938,16 @@ def _clone_public_catalog(catalog: Any, source_root: Path) -> Any:
         subject=AccessSubject.anonymous(),
         permission=AccessPermission.EXPORT,
     )
-    allowed_by_id = {node.node_id: replace(node, meta=copy.deepcopy(node.meta)) for node in allowed}
+    allowed_by_id = {}
+    for node in allowed:
+        # Reuse the immutable tree or validated bytes without eagerly
+        # serializing every page while copying visibility metadata.
+        meta = copy.deepcopy(node.meta)
+        allowed_by_id[node.node_id] = (
+            replace(node, meta=meta, ast_json=node._ast_payload)
+            if isinstance(node, DocNode)
+            else replace(node, meta=meta)
+        )
     registry = getattr(catalog, "_catalog", catalog)
     if hasattr(registry, "_shards"):
         clone = copy.copy(registry)

@@ -12,7 +12,7 @@ Kida templates ──compile──► Presentation IR (composition) ──render
                               └── blocks, regions, context contracts
 ```
 
-The catalog graph connects source structure to rendered views through `DocNode`, edges, backlinks and search chunks. The Markdown adapter serializes the Patitas document when available and the catalog stores it alongside Content IR. Frozen catalogs can restore it from the AST sidecar. View validation reads the compiled Kida template’s block metadata. [Markdown adapter](../src/furatena/catalog/sources/adapters/markdown.py) · [Catalog loader](../src/furatena/catalog/loader.py) · [View validation](../src/furatena/catalog/view_lint.py)
+The catalog graph connects source structure to rendered views through `DocNode`, edges, backlinks and search chunks. Live Markdown pages share the immutable Patitas document with the incremental parser. `DocNode.has_ast` reports availability without serialization. Reading `DocNode.ast_json` produces JSON on demand, so callers that need it repeatedly can save the string locally. Freeze workers write one sidecar at a time. Lazy frozen catalogs validate compressed sidecars at load time and retain their bytes when smaller. Reading the JSON preserves the original formatting even if a later build replaces the file. View validation reads the compiled Kida template’s block metadata. [Markdown adapter](../src/furatena/catalog/sources/adapters/markdown.py) · [Catalog loader](../src/furatena/catalog/loader.py) · [View validation](../src/furatena/catalog/view_lint.py)
 
 See also [delivery history](ROADMAP_HISTORY.md) for the original waves, [VIEWS.md](VIEWS.md) for the presentation layer, and [DCP.md](DCP.md) for the format-agnostic catalog protocol.
 

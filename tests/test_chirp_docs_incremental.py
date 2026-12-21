@@ -261,6 +261,9 @@ def test_large_frozen_sidecars_are_portable_and_lazy(tmp_path: Path) -> None:
     catalog = DocCatalog.from_frozen(mount, mount=page["mount"])
     node = catalog.get_by_slug(slug)
     assert node is not None and node.ast_json == raw
+    from furatena.catalog.ast_store import PackedSidecar
+
+    assert isinstance(node._ast_payload, PackedSidecar)
     assert node in catalog.search("Needle")
     assert slug not in catalog._ast_documents
     assert node.node_id in catalog.ast_documents()
@@ -367,3 +370,55 @@ def test_foreign_previous_tree_reparses_and_invalidates_all_regions() -> None:
     )
     assert "graph" in adapter.invalidation_regions(document, None)
     assert "page-root" in adapter.invalidation_hints(object(), document)
+
+
+def test_lazy_sidecar_owns_validated_bytes_and_preserves_old_generation(tmp_path: Path) -> None:
+    from furatena.catalog import ast_store
+    from furatena.catalog.exceptions import CatalogLoadError
+
+    raw = '{"example":"' + "text" * 3000 + '"}\n'
+    path = tmp_path / "page.json.gz"
+    ast_store.write_sidecar(path, raw)
+    payload = ast_store.read_sidecar(tmp_path, path.name, keep_compressed=True)
+    assert isinstance(payload, ast_store.PackedSidecar)
+    assert payload.data == path.read_bytes()
+    path.write_bytes(gzip.compress(b"bad\xff"))
+    with pytest.raises(CatalogLoadError, match="Invalid frozen AST"):
+        ast_store.read_sidecar(tmp_path, path.name, keep_compressed=True)
+    assert payload.text() == raw
+
+
+def test_incremental_validation_does_not_reserialize_unchanged_trees(tmp_path: Path) -> None:
+    from furatena.catalog import ast_store
+    from furatena.catalog.incremental_check import _node_fingerprint
+
+    (tmp_path / "page.md").write_text("# Title\n\nA paragraph.\n")
+    catalog = DocCatalog(tmp_path, autodoc=False)
+    node = catalog.nodes[0]
+    first = _node_fingerprint(node)
+    with patch.object(ast_store, "document_to_json", side_effect=AssertionError):
+        assert _node_fingerprint(node) == first
+
+
+def test_large_graph_decodes_complete_batches_and_checks_syntax(monkeypatch) -> None:
+    from furatena.catalog import loader
+
+    monkeypatch.setattr(loader, "_GRAPH_BATCH_BYTES", 32)
+    pages = [{"node_id": str(i), "body": '👀 },{"node_id":' * 10} for i in range(10)]
+    graph = {"page_count": len(pages), "pages": pages, "edges": [{"label": "café"}]}
+
+    def compact() -> bytes:
+        return json.dumps(graph, ensure_ascii=False, separators=(",", ":")).encode()
+
+    data = compact()
+    assert loader._compact_graph(data) == graph
+    assert loader._decode_frozen_graph(data) == graph
+    assert loader._decode_frozen_graph(json.dumps(graph, indent=2).encode()) == graph
+    for malformed in (data[:-1], data.replace(b'},{"node_id"', b'},,{"node_id"', 1)):
+        with pytest.raises(json.JSONDecodeError):
+            loader._decode_frozen_graph(malformed)
+
+    # The same-looking comma within a nested array is never a page boundary.
+    pages[0]["children"] = [{"node_id": "a"}, {"node_id": "b"}]
+    assert loader._compact_graph(compact()) is None
+    assert loader._decode_frozen_graph(compact()) == graph

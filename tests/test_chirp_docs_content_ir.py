@@ -203,3 +203,55 @@ def test_heading_ids_match_across_html_ir_search_and_chunks(tmp_path: Path) -> N
     page = catalog_graph(catalog)["pages"][0]
     assert [entry["anchor"] for entry in page["content"]["headings"]] == ids
     assert [entry["anchor"] for entry in page["toc"]] == ids
+
+
+def test_content_walk_matches_patitas_preorder(monkeypatch: pytest.MonkeyPatch) -> None:
+    from patitas.visitor import BaseVisitor
+
+    from furatena.catalog.content_ir import _ContentIRVisitor
+
+    source = """# Same
+
+> ## Same
+>
+> - **[first](/one/)**
+
+| [second](/two/) |
+| --- |
+| [third](/three/) |
+
+:::{note} Nested
+[inside](/four/)
+:::
+
+```mermaid
+graph LR
+```
+"""
+    doc, ir = DocsRenderer().parse(source)
+    assert [link.href for link in ir.links] == ["/one/", "/two/", "/three/", "/four/"]
+    monkeypatch.setattr(_ContentIRVisitor, "visit", BaseVisitor.visit)
+    assert ir == extract_content_ir(doc)
+
+
+def test_search_extracts_each_paragraph_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    from patitas.nodes import Paragraph
+
+    from furatena.catalog import text
+
+    source = "Intro\n\n## One\n\nFirst\n\n## One\n\nSecond\n\n##### Deep\n\nLast\n"
+    doc, ir = DocsRenderer().parse(source)
+    expected = text.derive_body_text(ir, doc, source=source)
+    visited = []
+    original = text.search_text
+
+    def record(node, source, titles=None):
+        if isinstance(node, Paragraph):
+            visited.append(node)
+        return original(node, source, titles)
+
+    monkeypatch.setattr(text, "search_text", record)
+    body, chunks = text.derive_search_content(ir, doc, source=source)
+    assert body == expected
+    assert [(chunk.id, chunk.text) for chunk in chunks] == [("one", "First"), ("one-1", "Second")]
+    assert visited == [block for block in doc.children if isinstance(block, Paragraph)]

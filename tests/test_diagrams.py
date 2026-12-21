@@ -53,3 +53,38 @@ flowchart TD
         renderer = DocsRenderer()
         _doc, ir = renderer.parse("```python\nprint('hi')\n```")
         assert "mermaid" not in ir.features
+
+
+def test_code_frames_isolate_bodies_labels_and_copy_mode() -> None:
+    from furatena.catalog.code_blocks import inert_code_blocks, wrap_code_block
+    from furatena.catalog.directives.kida_render import (
+        clear_directive_cache,
+        render_directive,
+        trusted_renderer_html,
+    )
+
+    for inert in (False, True, False):
+        token = inert_code_blocks.set(inert)
+        try:
+            for language in ("<JS>", "PYTHON", "X" * 100):
+                for body in ("<pre>one</pre>", "<pre>two\nthree</pre>"):
+                    expected = render_directive(
+                        "code_block",
+                        body=trusted_renderer_html(body),
+                        language=language,
+                        rosettes=True,
+                        show_copy=not inert,
+                    )
+                    assert wrap_code_block(body, language=language, rosettes=True) == expected
+        finally:
+            inert_code_blocks.reset(token)
+    clear_directive_cache()
+
+
+def test_code_frame_keeps_first_pre_and_preserves_existing_wrappers() -> None:
+    start = '<div class="rosettes">'
+    html = wrap_doc_html(start + "<pre>one</pre><pre>two</pre></div>")
+    assert "<pre>one</pre>" in html and "two" not in html
+    assert wrap_doc_html(html) == html
+    upper = start + "<PRE>first</PRE></div>"
+    assert wrap_doc_html(upper) == upper
