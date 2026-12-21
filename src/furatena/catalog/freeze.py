@@ -177,12 +177,15 @@ def _write_frozen_page(
     slug_path: str,
     html: str,
     ast_json: str | None,
-) -> None:
+) -> Path | None:
     target = pages_dir / f"{slug_path}.html"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(html + "\n", encoding="utf-8")
     if ast_json:
-        write_sidecar(mount_dir / "ast" / sidecar_path(slug_path, ast_json), ast_json)
+        path = mount_dir / "ast" / sidecar_path(slug_path, ast_json)
+        write_sidecar(path, ast_json)
+        return path
+    return None
 
 
 def _record_sidecar_paths(graph: CatalogGraphRecord, out_dir: Path) -> None:
@@ -244,7 +247,8 @@ class _BodyEdit:
         previous = graph["pages"][slot]
         self.validation_graph["pages"][0]["backlinks"] = previous["backlinks"]
         old_path = previous.get("ast_path")
-        new_path = sidecar_path(slug, self.after.ast_json or "")
+        raw = self.after.ast_json
+        new_path = sidecar_path(slug, raw or "")
         if old_path != new_path and old_path in {f"{slug}.json", f"{slug}.json.gz"}:
             (mount / "ast" / old_path).unlink(missing_ok=True)
         _write_frozen_page(
@@ -252,7 +256,7 @@ class _BodyEdit:
             mount_dir=mount,
             slug_path=slug,
             html=self.after.body_html,
-            ast_json=self.after.ast_json,
+            ast_json=raw,
         )
         _record_sidecar_paths(self.validation_graph, root)
         # Only substitute a complete, uniquely identified record from the
@@ -356,7 +360,7 @@ def _prepare_body_edit(
         old is None
         or not is_public_meta(old.meta)
         or not old.body_md
-        or not old.ast_json
+        or not old.has_ast
         or old.content_format != "patitas-markdown"
     ):
         return None
@@ -403,7 +407,7 @@ def _prepare_body_edit(
     if (
         updated.content_ir != old.content_ir
         or updated.toc != old.toc
-        or not updated.ast_json
+        or not updated.has_ast
         or updated.title != old.title
         or updated.description != old.description
         or updated.section != old.section
@@ -455,7 +459,7 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
     graph["mount"] = mount_id
     write_document_scope(mount_dir, shard, {page["node_id"] for page in graph["pages"]})
 
-    jobs: list[tuple[Path, Path, str, str, str | None]] = []
+    jobs: list[tuple[str, DocNode]] = []
     keep_pages: set[Path] = set()
     keep_ast: set[Path] = set()
     owners: dict[str, str] = {}
@@ -478,35 +482,26 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
                 operation="freeze_shard",
             )
         owners[key] = node.url
-        html = snapshot.body_html(node)
         keep_pages.add(pages_dir / f"{slug_path}.html")
-        if node.ast_json:
-            keep_ast.add(mount_dir / "ast" / sidecar_path(slug_path, node.ast_json))
-        jobs.append((pages_dir, mount_dir, slug_path, html, node.ast_json))
+        jobs.append((slug_path, node))
+
+    def write_page(job: tuple[str, DocNode]) -> Path | None:
+        # Serialize inside the worker so live sidecars are bounded by worker
+        # count, even when the input contains thousands of pages.
+        slug_path, node = job
+        return _write_frozen_page(
+            pages_dir=pages_dir,
+            mount_dir=mount_dir,
+            slug_path=slug_path,
+            html=snapshot.body_html(node),
+            ast_json=node.ast_json,
+        )
 
     if workers > 1 and len(jobs) > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            list(
-                pool.map(
-                    lambda args: _write_frozen_page(
-                        pages_dir=args[0],
-                        mount_dir=args[1],
-                        slug_path=args[2],
-                        html=args[3],
-                        ast_json=args[4],
-                    ),
-                    jobs,
-                )
-            )
+            keep_ast.update(path for path in pool.map(write_page, jobs) if path is not None)
     else:
-        for pages_path, mount_path, slug_path, html, ast_json in jobs:
-            _write_frozen_page(
-                pages_dir=pages_path,
-                mount_dir=mount_path,
-                slug_path=slug_path,
-                html=html,
-                ast_json=ast_json,
-            )
+        keep_ast.update(path for path in map(write_page, jobs) if path is not None)
 
     prune_stale_files(pages_dir, keep_pages, suffixes=(".html",))
     prune_stale_files(mount_dir / "ast", keep_ast, suffixes=(".json", ".json.gz"))

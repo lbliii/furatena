@@ -81,3 +81,36 @@ class TestAstRoundtrip:
 
         warnings = check_ast_roundtrip(_StubCatalog())
         assert any("frozen AST incompatible" in warning for warning in warnings)
+
+
+def test_live_ast_is_serialized_only_at_the_json_boundary(tmp_path: Path) -> None:
+    from copy import deepcopy
+    from dataclasses import asdict
+
+    from furatena.catalog.export import catalog_graph
+    from furatena.catalog.loader import DocCatalog
+    from furatena.catalog.node_text import document_for_node
+
+    (tmp_path / "guide.md").write_text("# Guide\n\n:::{note} Tip\nUse the guide.\n:::\n")
+    with (
+        patch.object(ast_store, "document_to_json", wraps=document_to_json) as encode,
+        patch("furatena.catalog.sources.adapters.markdown.document_to_json") as eager,
+    ):
+        catalog = DocCatalog(tmp_path, autodoc=False, auto_reload=True)
+        node = catalog.nodes[0]
+        document = catalog.ast_documents()[node.node_id]
+        assert node.has_ast and document_for_node(node) is document
+        assert catalog_graph(catalog)["pages"][0]["ast_path"] == "guide.json"
+        assert catalog.search("guide")
+        eager.assert_not_called()
+        encode.assert_not_called()
+        raw = node.ast_json
+        encode.assert_called_once_with(document)
+        assert raw == document_to_json(document)
+        assert document_for_node(node) is document
+
+    assert deepcopy(node) == node
+    assert asdict(node)["ast_json"] == raw
+    assert replace(node, title="New").ast_json == raw
+    assert replace(node, ast_json=raw + "\n").ast_json == raw + "\n"
+    assert not replace(node, ast_json=None).has_ast
