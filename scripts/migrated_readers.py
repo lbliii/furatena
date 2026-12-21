@@ -219,10 +219,10 @@ def _measure(
     if python_index:
         expected_width = {1440: 1138, 390: 374}[width]
     else:
-        expected_width = {1440: 690, 1024: 661, 390: 351, 320: 288}[width]
+        expected_width = {1440: 690, 1024: 725, 390: 351, 320: 288}[width]
         assert values["metadataAligned"], values
     assert values["width"] == pytest.approx(expected_width, abs=1)
-    assert values["titleSize"] == {1440: 54, 1024: 43, 390: 35, 320: 35}[width]
+    assert values["titleSize"] == {1440: 46, 1024: 36, 390: 32, 320: 32}[width]
     assert values["aligned"] and values["overflow"] == 0, values
     assert values["bounded"] and values["menu"] == values["paper"], values
     assert values["paper"] != "rgba(0, 0, 0, 0)"

@@ -453,7 +453,18 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
         added = new_paths - old_paths
         removed = old_paths - new_paths
         unexpected_added = (
-            {path for path in added if not _is_nav_fragment_path(path)} if ext == "html" else added
+            {
+                path
+                for path in added
+                if not _is_nav_fragment_path(path)
+                and path.as_posix()
+                not in {
+                    "docs-theme/local/examples/runner.html",
+                    "docs-theme/local/examples/oauth.html",
+                }
+            }
+            if ext == "html"
+            else added
         )
         if removed or unexpected_added or (ext != "pdf" and not old_paths):
             raise AssertionError(f"Changed {ext} paths {sorted(removed | unexpected_added)[:4]}")

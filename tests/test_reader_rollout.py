@@ -145,7 +145,9 @@ def test_tested_wheel_must_be_the_published_wheel(rollout, tmp_path, monkeypatch
 
 def test_bump_is_surgical_idempotent_and_forward_only(rollout, pin, monkeypatch):
     monkeypatch.setattr(
-        rollout, "resolve_publisher_lock", lambda version, lock: lock.replace("0.6.7", version)
+        rollout,
+        "resolve_publisher_lock",
+        lambda version, lock, *, search_path: lock.replace("0.6.7", version),
     )
     assert rollout.bump(pin, SOURCE, LOCK, "0.6.7") == {}
     changed = rollout.bump(pin, SOURCE, LOCK, "0.6.10")
@@ -170,14 +172,14 @@ def test_upgrade_resolves_incompatible_pins_without_runner_credentials(rollout, 
 
     def compile_lock(args, *, cwd, env, input, **kwargs):
         assert input == "furatena[woff2]==0.8.4\n"
-        assert "GH_TOKEN" not in env and "READER_WRITE_TOKEN" not in env
+        assert env == {"PATH": "/tools/bin", "HOME": str(cwd)}
         assert "--no-config" in args and args[args.index("--only-binary") + 1] == ":all:"
         path = Path(cwd) / args[args.index("--output-file") + 1]
         assert path.read_text() == "furatena==0.8.3\npatitas==0.7.0\n"
         path.write_text("furatena==0.8.4\npatitas==0.7.1\n")
 
     monkeypatch.setattr(rollout.subprocess, "run", compile_lock)
-    result = rollout.bump(pin, b"furatena[woff2]==0.8.3\n", lock, "0.8.4")
+    result = rollout.bump(pin, b"furatena[woff2]==0.8.3\n", lock, "0.8.4", search_path="/tools/bin")
     assert result[rollout.LOCK] == "# generated\nfuratena==0.8.4\npatitas==0.7.1\n"
 
 
@@ -247,7 +249,9 @@ def test_draft_repeat_and_changed_branch(rollout, monkeypatch, pin, settings):
 
     monkeypatch.setattr(rollout, "api", api)
     monkeypatch.setattr(
-        rollout, "resolve_publisher_lock", lambda version, lock: lock.replace("0.6.7", version)
+        rollout,
+        "resolve_publisher_lock",
+        lambda version, lock, *, search_path: lock.replace("0.6.7", version),
     )
     monkeypatch.setattr(rollout, "fetch", lambda url: SOURCE if url.endswith(".in") else LOCK)
     # This library is already migrated: inline mounts and no mounts.yaml.
