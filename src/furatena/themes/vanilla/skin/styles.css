@@ -1641,8 +1641,12 @@
       & > button[data-client] { margin: 0; background-color: var(--accent); color: var(--bg); border-color: transparent; }
       & > button:not([data-client]) { background: transparent; border-color: transparent; }
       @media (max-width: 42rem) {
-        & .fura-operation-path { flex: 1; }
+        & .fura-operation-path { flex: 1 1 9ch; }
+        & > button { padding-inline: .4rem; }
         & > button:not([data-client]) { margin-left: auto; }
+        @media (width < 24rem) {
+          & .fura-operation-path { flex-basis: calc(100% - 4rem); }
+        }
       }
     }
   }

@@ -99,6 +99,14 @@ async def _prepare(page: Page, name: str) -> None:
         await page.locator("#collection-section-2").wait_for()
         assert await page.locator("main h1").count() == 1
         assert await page.locator("h2#get-started").count() == 1
+    elif name == "operation":
+        path = page.locator(".fura-operation-path")
+        await path.wait_for()
+        await page.locator("[data-response-example]").first.wait_for()
+        await page.evaluate("document.fonts.ready")
+        assert await path.evaluate(
+            "el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1"
+        ), "Short paths must fit on a single line"
     elif name == "client":
         await page.get_by_role("button", name="Open client").click()
         dialog = page.get_by_role("dialog", name="API client")
@@ -119,7 +127,6 @@ async def _prepare(page: Page, name: str) -> None:
             "cli": ".fura-cli-title",
             "python": ".fura-py-member.is-current",
             "api_reference": ".fura-inspector",
-            "operation": "[data-response-example]",
             "search": ".search-page__result-link",
             "empty": ".search-results-empty__title",
         }.get(name, "main")

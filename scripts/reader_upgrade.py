@@ -426,7 +426,14 @@ def _markdown_discovery_links(
         ):
             continue
         content = (released / explicit).read_bytes()
-        if not content or content != (candidate / explicit).read_bytes():
+        updated = (candidate / explicit).read_bytes()
+        if not content or not updated:
+            continue
+        if content != updated and not (
+            relative.parts[0] == "api"
+            and relative.name == "index"
+            and _reference_additions(content.decode(), updated.decode())
+        ):
             continue
         # The short name for an index child actually points at its parent.
         if relative.name != "index":
