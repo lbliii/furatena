@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "dataset_id": "furatena-known-answers",
-  "version": "1.1.32",
+  "version": "1.1.33",
   "description": "Representative prose, API, release, operations, negative, and access-boundary retrieval questions.",
   "corpora": [
     {
@@ -10,7 +10,7 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:0f1b616ce02232de9a515286f4d46ab6be348c81687a8a20c0002daf24c5bb11",
+      "revision": "sha256:9fb650868239e45a198d9949c228d65d39b05663ebf37b816c7cf748a9f9757a",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
@@ -22,7 +22,7 @@
         },
         {
           "path": "content/furatena/docs/get-started/first-github-pages-deploy.md",
-          "sha256": "e669ad323eeb97cfe94e1abca62192d5796fc27a73f6084e97b2b7a2b1b1b814"
+          "sha256": "9f99878bd94c4816872ce369b50875581431a442a102d42def68326e6821d659"
         },
         {
           "path": "content/furatena/docs/operations/consume-agent-outputs.md",
