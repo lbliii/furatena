@@ -1904,7 +1904,7 @@
 
 @media screen {
   #page-root #page-content .docs-content {
-    & .code-block-wrapper pre code, & .code-block-wrapper textarea,
+    & .code-block-wrapper textarea,
     & .fura-py-usage .code-header-inline [data-try-code] { color: #9bf4ce; }
     & .fura-py-usage pre, & .fura-py-usage pre code,
     & .fura-py-signature pre, & .fura-py-signature pre code,

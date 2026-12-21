@@ -83,6 +83,7 @@ def _vanilla(page: Page) -> None:
     expect(example).to_contain_text("pip install bengal-zoomies")
     check_viewport(page)
     check_in_view(example)
+    check_contrast(example.locator("code"))
     check_contrast(home.locator(".landing-title"))
     check_contrast(home.locator(".landing-find button"))
 
