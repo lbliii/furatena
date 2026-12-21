@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import gzip
 import zlib
+from contextvars import ContextVar
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from threading import Lock
 from typing import BinaryIO
 
 from patitas.nodes import Document
@@ -24,12 +26,53 @@ def sidecar_path(slug_path: str, raw: str) -> str:
     return f"{slug_path}.json"
 
 
-def write_sidecar(path: Path, raw: str) -> None:
+def _encode(raw: str, *, compressed: bool) -> bytes:
     payload = (raw.rstrip() + "\n").encode("utf-8")
-    if path.suffix == ".gz":
-        payload = gzip.compress(payload, compresslevel=3, mtime=0)
+    if compressed:
+        return gzip.compress(payload, compresslevel=3, mtime=0)
+    return payload
+
+
+def write_sidecar(path: Path, raw: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(payload)
+    path.write_bytes(_encode(raw, compressed=path.suffix == ".gz"))
+
+
+class FreezeSidecars:
+    """Single-use handoff from a full build's parse workers to its exporter.
+
+    Carry final bytes, never a second copy of every tree as uncompressed JSON.
+    Only the exporter can choose a filename or decide which pages are public.
+    """
+
+    def __init__(self, budget: int = 32 * 1024 * 1024) -> None:
+        self._remaining = budget
+        self._lock = Lock()
+        self._ready: dict[int, tuple[Document, str, bytes]] = {}
+
+    def prepare(self, document: Document) -> None:
+        with self._lock:
+            if self._remaining <= 0:
+                return
+        raw = document_to_json(document)
+        suffix = sidecar_path("", raw)
+        data = _encode(raw, compressed=suffix == ".json.gz")
+        with self._lock:
+            # Include an allowance for each dictionary entry. Once full,
+            # leave subsequent pages on the ordinary per-worker path.
+            self._remaining -= len(data) + 256
+            if self._remaining >= 0:
+                self._ready[id(document)] = (document, suffix, data)
+
+    def take(self, document: object) -> tuple[str, bytes] | None:
+        with self._lock:
+            item = self._ready.pop(id(document), None)
+        if item is None:
+            return None
+        return item[1], item[2]
+
+
+freeze_sidecars: ContextVar[FreezeSidecars | None] = ContextVar("freeze_sidecars", default=None)
 
 
 def _inflate(stream: BinaryIO) -> str:
