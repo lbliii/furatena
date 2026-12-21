@@ -106,6 +106,21 @@ input = true
 .fura-landing .landing-directory a:hover strong {text-decoration:underline;text-underline-offset:.22em}
 .fura-landing .landing-copy {max-width:48rem;margin:2.5rem auto 0;line-height:1.7}
 .fura-landing .landing-copy pre {overflow:auto}
+@media screen and (max-width: 30rem) {
+  .fura-landing[data-home-layout="search"]:has(> .landing-copy) {
+    padding-block-start:1.25rem;
+    & .landing-title {font-size:2.1rem}
+    & .landing-summary {margin-block:.75rem;line-height:1.45}
+    & .landing-find {margin-block:1rem}
+    & .landing-links {margin-top:0;gap:.25rem 1rem;text-align:start}
+    & .landing-links a {
+      display:flex;align-items:center;min-height:2.5rem;width:100%;
+      font-size:.875rem;line-height:1.35;color:var(--accent);
+      text-decoration:underline;text-underline-offset:.2em;
+    }
+    & .landing-copy {margin-top:1.25rem}
+  }
+}
 .fura-landing .landing-example {min-inline-size:0;margin:2.5rem 0 0;padding:1.3rem;border:1px solid var(--line);border-radius:1rem}
 .fura-landing .landing-example legend {padding:0 .45rem;font-weight:600}
 .fura-landing .landing-example label {display:inline-flex;align-items:center;gap:.4rem;margin:0 1.1rem .7rem 0;cursor:pointer}

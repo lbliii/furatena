@@ -110,6 +110,9 @@
       legend { font-weight: 600; padding: 0 0 .5rem; }
       > label { cursor: pointer; }
     }
+    .fura-cli-option[hidden], .fura-cli-note:empty { display: none; }
+    .fura-cli-children a { display: grid; padding-block: .5rem; }
+    .fura-cli-heading small { margin-inline-start: .5rem; }
     .fura-cli-option {
       padding: 1rem 0; border-top: 1px solid var(--cli-rule);
       display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -213,6 +216,21 @@
       .fura-cli-line { max-height: 14dvh; padding-block: .75rem; }
       .fura-cli-option { scroll-margin-bottom: 14rem; }
       .fura-cli-note { padding-block: .4rem; }
+    }
+  }
+}
+
+@media screen {
+  #page-root #page-content .docs-content .fura-cli .fura-cli-tools .fura-cli-presets {
+    display: grid; gap: .2rem; margin: .8rem 0;
+    & button {
+      text-align: start; padding: .42rem .65rem; font-size: .875rem; font-weight: 600;
+      border-inline-start: 2px solid transparent; min-width: 0;
+      &[aria-pressed=true] { border-inline-start-color: var(--cli-accent); }
+      & code {
+        display: block; color: var(--ink,var(--fura-text)); font: 500 .825rem/1.48 var(--mono,monospace);
+        padding: 0; margin-top: .1rem; background: none; white-space: pre-wrap; overflow-wrap: anywhere;
+      }
     }
   }
 }

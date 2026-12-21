@@ -20,7 +20,7 @@ def test_official_reader_matches_installed_docs(tmp_path: Path) -> None:
     assert len(result.report["captures"]) == 9
     for pair in result.report["captures"]:
         assert pair["candidate"]["width"] == pytest.approx(
-            {390: 351, 1024: 661, 1440: 690}[pair["width"]], abs=1
+            {390: 351, 1024: 725, 1440: 690}[pair["width"]], abs=1
         )
         assert pair["candidate"]["titleSize"] == pair["reference"]["titleSize"]
 

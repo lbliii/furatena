@@ -27,7 +27,7 @@ def _docs(tmp_path: Path) -> DocsApp:
     private = app_root / "content" / "docs" / "private-canary.md"
     private.write_text(
         "---\ntitle: Private Search Canary\nvisibility: private\n---\n"
-        "# Private Search Canary\n\nsecret-search-token-332\n",
+        "# Private Search Canary\n\nsecret-search-token-332\n\nprivatesearchcanary332\n",
         encoding="utf-8",
     )
     return DocsApp.from_paths(
@@ -181,13 +181,20 @@ def test_catalog_search_app_is_absent_from_private_sessions_and_public_results(
 
     public = MCPClient(build_milo_cli(FuraMCPServer(docs)))
     public.initialize(_apps_params())
-    search = public.call("semantic_search", query="secret-search-token-332", limit=25)
-    rendered_results = json.dumps(search.structured["results"], sort_keys=True)
-
-    assert search.structured["count"] == 0
-    assert search.structured["filters"]["include_private"] is False
-    assert "Private Search Canary" not in rendered_results
-    assert "secret-search-token-332" not in rendered_results
+    # A hyphenated query also matches the public guide's word "search".
+    # Confirm that the sentinel is indexed, then check both query shapes.
+    marker = "privatesearchcanary332"
+    internal = private.call("semantic_search", query=marker, limit=25)
+    assert "Private Search Canary" in json.dumps(internal.structured["results"])
+    for query in (marker, "secret-search-token-332"):
+        search = public.call("semantic_search", query=query, limit=25)
+        rendered_results = json.dumps(search.structured["results"], sort_keys=True)
+        if query == marker:
+            assert search.structured["count"] == 0
+        assert search.structured["filters"]["include_private"] is False
+        assert "Private Search Canary" not in rendered_results
+        assert "secret-search-token-332" not in rendered_results
+        assert marker not in rendered_results
 
 
 def test_catalog_search_app_survives_real_stdio_transport(tmp_path: Path) -> None:

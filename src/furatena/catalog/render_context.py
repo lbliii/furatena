@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass, field, replace
@@ -62,6 +63,14 @@ from furatena.catalog.view_kinds import DEFAULT_CATALOG_VIEW_TEMPLATES
 _PLAYGROUND = re.compile(r'<pre><code class="language-api-playground">([^<>]+)</code></pre>')
 
 
+def _promoted_title(body: str, title: str) -> tuple[str, str] | None:
+    """Move only a matching leading title into the surrounding heading."""
+    heading = re.match(r'\s*<h1 id="([^"]+)">([^<]*|<code>[^<]*</code>)</h1>', body)
+    if heading and unescape(heading[2].removeprefix("<code>").removesuffix("</code>")) == title:
+        return unescape(heading[1]), body[heading.end() :]
+    return None
+
+
 def _example_query(query: str, operation: dict[str, Any]) -> dict[str, str] | None:
     """Examples can only fill documented query inputs. They never configure a request."""
     if len(query) > 2048 or re.search(r"%(?![0-9A-Fa-f]{2})", query):
@@ -92,6 +101,44 @@ def _playground_url() -> str:
 
 # Approved nav design: a (locale, section) sidebar with <= 40 links may be inline.
 NAV_NOJS_INLINE_MAX_LINKS = 40
+
+
+def _operation_preview(operation: dict[str, Any]) -> str:
+    """Only include public summary data. Never serialize the whole operation into the index."""
+    preview = {
+        key: operation[key]
+        for key in ("tags", "auth", "query_names", "responses")
+        if operation.get(key)
+    }
+    if operation.get("request_bodies"):
+        preview["body"] = (
+            "JSON" if operation.get("request_skeleton") else ", ".join(operation["request_bodies"])
+        )
+    if fields := operation.get("response_fields"):
+        first = fields[0]
+        kind = "Array of objects" if first.get("array_item") else "Object"
+        if first.get("variant"):
+            kind = "Response variants"
+        preview["shape"] = f"{first['status']} · {kind}"
+        preview["fields"] = [(field["name"], field["type"]) for field in fields[:5]]
+        preview["total"] = len(fields)
+    return json.dumps(preview, ensure_ascii=False, separators=(",", ":"))
+
+
+def _api_neighbors(node: Any, operations: list[Any]) -> list[Any]:
+    """Include the resource group, bounding very large or untagged specifications."""
+
+    def group(page: Any) -> tuple[str, str]:
+        operation = page.meta["api_operation"]
+        tags = operation.get("tags") or []
+        return operation.get("source_spec", ""), tags[0] if tags else ""
+
+    current = group(node)
+    peers = [page for page in operations if group(page) == current]
+    position = next((i for i, page in enumerate(peers) if page.node_id == node.node_id), 0)
+    limit = 220 if current[1] else 32
+    start = max(0, min(position - limit // 2, len(peers) - limit))
+    return peers[start : start + limit]
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,12 +277,16 @@ class RenderContextService:
             self.views.home_members(node),
         )
 
-    def api_operations(self, node: Any, pages: list[Any]) -> list[Any]:
-        """Restrict an OpenAPI index to readable operations in its own namespace."""
-        prefix = node.url.rstrip("/") + "/"
+    @staticmethod
+    def api_index_path(node: Any) -> str:
         if node.meta.get("api_operation"):
             # Generated operations sit below <index>/<spec>/<operation>/.
-            prefix = node.url.rstrip("/").rsplit("/", 2)[0] + "/"
+            return node.url.rstrip("/").rsplit("/", 2)[0] + "/"
+        return node.url.rstrip("/") + "/"
+
+    def api_operations(self, node: Any, pages: list[Any]) -> list[Any]:
+        """Restrict an OpenAPI index to readable operations in its own namespace."""
+        prefix = self.api_index_path(node)
         return sorted(
             accessible_nodes(
                 self.catalog,
@@ -530,6 +581,17 @@ class RenderContextService:
         if author_chrome is not None:
             context["author_chrome"] = author_chrome
         context.update(self.views.compose(node, self.catalog))
+        if view_name == "views/collection.html" and self.config.presentation.layout in (
+            None,
+            "docs",
+        ):
+            for index, section in enumerate(context.get("collection_sections", ())):
+                if title_is_first_heading(section.node) and (
+                    title := _promoted_title(section.body_html, section.node.title)
+                ):
+                    context["collection_sections"][index] = replace(
+                        section, title_anchor=title[0], body_html=title[1]
+                    )
         context.update(self.view_chrome_context(view_name, node, context))
         if view_name in ("views/doc.html", "views/api_reference.html"):
             layout = self.views.reference_layout(node, self.catalog)
@@ -539,7 +601,18 @@ class RenderContextService:
         if view_name == "views/api_reference.html":
             context["playground_url"] = self.playground_url
             if node.meta.get("source_provider") == "openapi":
-                context["api_operations"] = self.api_operations(node, pages)
+                operations = self.api_operations(node, pages)
+                context["api_operations"] = operations
+                if not node.meta.get("api_operation"):
+                    context["api_previews"] = {
+                        op.node_id: _operation_preview(op.meta["api_operation"])
+                        for op in operations
+                    }
+                elif len(operations) > 32:
+                    index = self.catalog.get_path(self.api_index_path(node))
+                    if index and index in pages and self.catalog.can_access_node(index):
+                        context["api_index_href"] = index.url
+                        context["api_neighbors"] = _api_neighbors(node, operations)
         # Section indexes often have a concise navigation label and a more
         # descriptive authored heading. The rendered heading owns its fragment.
         leading_title = node.title if title_is_first_heading(node) else None
@@ -560,15 +633,9 @@ class RenderContextService:
                 # the first visible element, preserving the renderer's fragment
                 # and every subsequent heading ID, even on frozen pages.
                 body = self.catalog.body_html(node)
-                heading = re.match(r'\s*<h1 id="([^"]+)">([^<]*|<code>[^<]*</code>)</h1>', body)
-                if (
-                    heading
-                    and unescape(heading[2].removeprefix("<code>").removesuffix("</code>"))
-                    == leading_title
-                ):
+                if title := _promoted_title(body, leading_title):
                     context["catalog_title"] = leading_title
-                    context["catalog_title_anchor"] = unescape(heading[1])
-                    context["catalog_body"] = body[heading.end() :]
+                    context["catalog_title_anchor"], context["catalog_body"] = title
             if "catalog_title_anchor" not in context and has_leading_title(node):
                 # Other layouts keep the authored heading in the article.
                 context["catalog_title"] = ""
@@ -822,7 +889,7 @@ class RenderContextService:
                 "catalog_with_toc": len(sections) > 0,
                 "catalog_layout_extra": "chirp-theme-track-layout",
                 "catalog_title": getattr(node, "title", ""),
-                "catalog_subtitle": subtitle,
+                "catalog_subtitle": subtitle if subtitle != node.title else "",
             }
         if view_name == "views/home.html":
             return {

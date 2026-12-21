@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from furatena.catalog.playground_live import validate_base_url
+from furatena.catalog.playground_live import PUBLIC_HEADERS, auth_header, validate_base_url
+from furatena.catalog.playground_oauth import Provider
 
 ROUTE = "/_api/try-it"
 _SEGMENT = re.compile(r"[\w.~\-]{1,200}", re.ASCII)
@@ -48,8 +49,11 @@ def valid_segment(value: object) -> bool:
 class Live:
     base_url: str
     header: str
+    scheme: str
+    cookie_name: str
     token: str = field(repr=False)
     credential: str | None = field(repr=False)
+    provider: Provider | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,24 +69,42 @@ class Operation:
     demo_base_url: str | None
     query_defaults: dict[str, str]
     required_query: tuple[str, ...]
+    headers: tuple[str, ...]
 
 
 def _live(config: dict[str, Any], env: Mapping[str, str]) -> Live | None:
     if config.get("enabled") is not True:
         return None
-    header = config.get("header", "Authorization")
+    scheme = config.get("scheme", "api_key" if config.get("header") == "X-API-Key" else "bearer")
+    header = config.get(
+        "header", {"api_key": "X-API-Key", "cookie": "Cookie"}.get(scheme, "Authorization")
+    )
+    cookie = config.get("cookie_name", "")
+    if not isinstance(cookie, str) or (cookie and scheme != "cookie"):
+        raise ValueError("Set cookie_name only for cookie authentication.")
     token = env.get(config.get("access_token_env", ""), "")
     credential = env.get(config["credential_env"], "") if "credential_env" in config else None
     if (
-        header not in {"Authorization", "X-API-Key"}
-        or not re.fullmatch(r"[!-~]{32,512}", token)
+        not re.fullmatch(r"[!-~]{32,512}", token)
         or credential == token
         or (credential is not None and not re.fullmatch(r"[!-~]+", credential))
     ):
         raise ValueError(
             "Configure a distinct 32+ character access token and valid upstream authentication."
         )
-    return Live(validate_base_url(config["base_url"]), header, token, credential)
+    provider = None
+    if "oauth2" in config:
+        if scheme != "oauth2" or credential is not None or not isinstance(config["oauth2"], dict):
+            raise ValueError("Use scheme oauth2 and omit credential_env for managed OAuth.")
+        provider = Provider.load(config["oauth2"], env, token)
+    if not provider and not credential and ("scheme" in config or header != "Authorization"):
+        raise ValueError("Set credential_env for the configured authentication scheme.")
+    _, secrets = auth_header(header, scheme, cookie, credential or "unused")
+    if token in secrets:
+        raise ValueError("Keep the playground token separate from upstream authentication.")
+    return Live(
+        validate_base_url(config["base_url"]), header, scheme, cookie, token, credential, provider
+    )
 
 
 def _operation(
@@ -136,6 +158,14 @@ def _operation(
         or not all(key in query for key in required)
     ):
         raise ValueError("Use allowed query names and short, nonempty string defaults.")
+    headers = rule.get("headers", [])
+    if (
+        not isinstance(headers, list)
+        or not all(isinstance(h, str) and h in PUBLIC_HEADERS for h in headers)
+        or len(set(headers)) != len(headers)
+        or (headers and rule.get("live") is not True)
+    ):
+        raise ValueError("Allow only distinct public request headers on live operations.")
     enabled = live is not None and rule.get("live") is True
     if enabled and live is not None:
         modes = row.get("try_it", {}).get("modes", [])
@@ -146,7 +176,7 @@ def _operation(
             raise ValueError(
                 f"Enable the OpenAPI live proxy at {ROUTE} before allowing live access."
             )
-        if row.get("auth") and not live.credential:
+        if row.get("auth") and not (live.credential or live.provider):
             raise ValueError("Set credential_env for authenticated upstream operations.")
     return Operation(
         row["node_id"],
@@ -160,6 +190,7 @@ def _operation(
         demo,
         defaults,
         tuple(required),
+        tuple(headers),
     )
 
 

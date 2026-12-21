@@ -112,6 +112,9 @@ async def audit(root: Path) -> int:
         for file in root.rglob("*.html")
         # Shared sidebar fragments are partials fetched by pages, not pages.
         if not file.relative_to(root).as_posix().startswith("_nav/")
+        # The isolated worker and OAuth callback never render the site shell.
+        and file.relative_to(root).as_posix()
+        not in {"docs-theme/local/examples/runner.html", "docs-theme/local/examples/oauth.html"}
     )
 
     async def serve(route: Route) -> None:

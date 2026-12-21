@@ -9,6 +9,8 @@ from chirp.http.request import Request
 from chirp.http.response import FileResponse, Response, StreamingResponse
 from chirp.middleware.protocol import AnyResponse, Next
 
+from furatena.catalog.paths import BROWSER_ASSETS
+
 _GOOGLE_FONTS_STYLE = "https://fonts.googleapis.com"
 _GOOGLE_FONTS_FONT = "https://fonts.gstatic.com"
 
@@ -65,6 +67,24 @@ def allow_shell_styles(csp: str) -> str:
                 if re.fullmatch(r"'nonce-[a-zA-Z0-9+/_=-]+'", token):
                     return f"{csp}; style-src 'self' {token}"
     return csp
+
+
+class ExampleFrameMiddleware:
+    """Allow same-origin embedding of only the packaged, empty worker host."""
+
+    async def __call__(self, request: Request, next: Next) -> AnyResponse:
+        response = await next(request)
+        if (
+            not isinstance(response, FileResponse)
+            or response.path != BROWSER_ASSETS / "examples/runner.html"
+        ):
+            return response
+        headers = tuple(
+            (key, value) for key, value in response.headers if key.lower() != "x-frame-options"
+        )
+        return dataclasses.replace(
+            response, headers=(*headers, ("X-Frame-Options", "SAMEORIGIN"))
+        ).with_header("Content-Security-Policy", "frame-ancestors 'self'; sandbox allow-scripts")
 
 
 class ShellStylesCSPMiddleware:

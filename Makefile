@@ -25,6 +25,9 @@ CORE_COVERAGE_TESTS = \
 	tests/test_chirp_docs_link_and_inventory_contracts.py \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
+	tests/test_reader_visuals_browser.py \
+	tests/test_cli_reference_browser.py \
+	tests/test_python_reference_browser.py \
 	tests/test_reader_review.py \
 	tests/test_api_execution_browser.py \
 	tests/test_api_sidebar_labels_browser.py \
@@ -349,7 +352,7 @@ ci-contract:
 	$(PYTHON) scripts/generate_furatena_openapi.py --check
 	$(PYTHON) scripts/generate_furatena_references.py --check
 	$(PYTEST) tests/test_furatena_openapi.py tests/test_furatena_references.py
-	$(PYTEST) tests/test_playground*.py
+	$(PYTEST) tests/test_playground*.py tests/test_example_runtime.py
 	$(PYTEST) -m "not browser" tests/test_reader_parity.py
 	$(UV_RUN) fura check
 	$(UV_RUN) fura docs-reference \

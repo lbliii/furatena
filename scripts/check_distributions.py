@@ -15,7 +15,7 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-RUNTIME_SUFFIXES = {".css", ".html", ".js", ".json", ".py", ".svg", ".woff2"}
+RUNTIME_SUFFIXES = {".css", ".html", ".js", ".json", ".mjs", ".py", ".svg", ".wasm", ".woff2"}
 CACHE_DIRECTORIES = {"__pycache__", ".docs-cache", ".docs-cache-test"}
 
 

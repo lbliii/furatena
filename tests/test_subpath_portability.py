@@ -12,6 +12,7 @@ import pytest
 
 from furatena.catalog.artifact_audit import audit_static_artifacts
 from furatena.catalog.packaging import prefix_markdown_links
+from furatena.catalog.paths import BROWSER_ASSETS
 from furatena.catalog.sources.scanner import FilesystemScanner
 from furatena.catalog.sources.types import MountSourceConfig
 from furatena.cli.main import run_command
@@ -100,6 +101,7 @@ def test_section_links_preserve_suffix_in_html_and_markdown(tmp_path: Path) -> N
 
 def test_incremental_preserves_only_deployable_assets(tmp_path: Path) -> None:
     root = _starter(tmp_path)
+    (root / "theme/assets/branding/private.html").write_text("private template")
     manifest_path = Path("branding/site.webmanifest")
     (root / "theme/assets" / manifest_path).write_text(
         '{"icons":[{"src":"/docs-theme/branding/favicon.svg"},{"src":"favicon.svg"}]}'
@@ -130,9 +132,14 @@ def test_incremental_preserves_only_deployable_assets(tmp_path: Path) -> None:
             p.suffix in {".py", ".pyc"} or p.name == "AGENTS.md" or "__pycache__" in p.parts
             for p in files
         )
-        assert not any(
-            p.suffix == ".html" and p.parts[0] in {"static", "docs-theme"} for p in files
-        )
+        documents = {
+            p for p in files if p.suffix == ".html" and p.parts[0] in {"static", "docs-theme"}
+        }
+        frames = Path("docs-theme/local/examples")
+        assert documents == {frames / "runner.html", frames / "oauth.html"}
+        for document in documents:
+            source = BROWSER_ASSETS / "examples" / document.name
+            assert (public / document).read_bytes() == source.read_bytes()
         assert set(map(Path, manifest["paths"])) == files - {Path("export.manifest.json")}
         for artifact in manifest["artifacts"]:
             assert artifact["bytes"] == (public / artifact["path"]).stat().st_size

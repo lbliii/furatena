@@ -38,6 +38,10 @@ input = true
 type = "str?"
 input = true
 
+[api_operations]
+type = "list[any]?"
+input = true
+
 @layout
 {# Shared sidebar body — wrapped by docs_catalog_sidebar / docs_sidebar_oob. #}
 <div class="chirp-theme-doc-catalog" data-chirp-theme-doc-nav="{{ nav_nojs_catalog_marker ?? 'catalog' }}" data-fura-docs="docs-nav">
@@ -109,7 +113,7 @@ input = true
         <button type="button" popovertarget="reader-sections"
                 aria-label="Switch section, {{ current?.title ?? 'Documentation' }}">
           {% let branch = (nav_items ?? ()) | first %}
-          {% if current and not branch?.children %}
+          {% if current and not branch?.children and not (api_operations ?? none) %}
           {# A standalone page has no section tree. Keep the site identity. #}
           {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
           <strong>{{ site_name }}</strong>

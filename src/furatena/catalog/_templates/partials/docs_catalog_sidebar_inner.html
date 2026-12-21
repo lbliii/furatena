@@ -68,7 +68,7 @@
         <button type="button" popovertarget="reader-sections"
                 aria-label="Switch section, {{ current?.title ?? 'Documentation' }}">
           {% let branch = (nav_items ?? ()) | first %}
-          {% if current and not branch?.children %}
+          {% if current and not branch?.children and not (api_operations ?? none) %}
           {# A standalone page has no section tree. Keep the site identity. #}
           {% if site_tagline ?? "" %}<span>{{ site_tagline }}</span>{% end %}
           <strong>{{ site_name }}</strong>

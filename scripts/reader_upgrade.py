@@ -172,6 +172,40 @@ def _released_api(text: str, version: str) -> str:
     )
 
 
+def _reference_additions(before: str, after: str) -> bool:
+    """Match new constructor blocks and field lists that preserve the old descriptions."""
+    from furatena.catalog.autodoc import _doc_fields
+
+    lines = before.split("\n")
+    upgraded: list[str] = []
+    pos = 0
+    while pos < len(lines):
+        fields: list[str] = []
+        end = _doc_fields(lines, pos, fields)
+        if fields and "\n".join(fields) in after:
+            upgraded.extend(fields)
+            pos = end
+        else:
+            upgraded.append(lines[pos])
+            pos += 1
+
+    # Each addition must call the enclosing class. Preserve existing examples,
+    # method signatures and all the surrounding prose verbatim.
+    parts = re.split(r"(?=^## `[\w.]+`$)", after, flags=re.M)
+    for i, part in enumerate(parts):
+        title = re.match(r"## `([\w.]+)`\n", part)
+        if title:
+            name = re.escape(title[1].split(".")[-1])
+            parts[i] = re.sub(
+                rf"^(?P<fence>`{{3,}})python\n{name}\([^\n]*\)\n(?P=fence)(?:\n\n?|\Z)",
+                "",
+                part,
+                count=1,
+                flags=re.M,
+            )
+    return "\n".join(upgraded).strip() == "".join(parts).strip()
+
+
 def _without_generated_fields(text: str) -> str:
     # Generated Python references now append field/parameter tables and a
     # return annotation. Keep prose, signatures and arbitrary tables intact.
@@ -302,7 +336,7 @@ def _compare_download(
             # 0.6.2 already includes positional-only arguments and keyword-only separators.
             after = re.sub(r"^((?:async )?def \w+\().+?, /(?:, |(?=\)))", r"\1", after, flags=re.M)
             after = re.sub(r"^((?:async )?def \w+\(.*?)\*, ", r"\1", after, flags=re.M)
-        if before.strip() == after.strip():
+        if before.strip() == after.strip() or _reference_additions(before, after):
             return
     raise AssertionError(f"{path}: changed downloadable content")
 
@@ -392,7 +426,14 @@ def _markdown_discovery_links(
         ):
             continue
         content = (released / explicit).read_bytes()
-        if not content or content != (candidate / explicit).read_bytes():
+        updated = (candidate / explicit).read_bytes()
+        if not content or not updated:
+            continue
+        if content != updated and not (
+            relative.parts[0] == "api"
+            and relative.name == "index"
+            and _reference_additions(content.decode(), updated.decode())
+        ):
             continue
         # The short name for an index child actually points at its parent.
         if relative.name != "index":
@@ -453,7 +494,18 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
         added = new_paths - old_paths
         removed = old_paths - new_paths
         unexpected_added = (
-            {path for path in added if not _is_nav_fragment_path(path)} if ext == "html" else added
+            {
+                path
+                for path in added
+                if not _is_nav_fragment_path(path)
+                and path.as_posix()
+                not in {
+                    "docs-theme/local/examples/runner.html",
+                    "docs-theme/local/examples/oauth.html",
+                }
+            }
+            if ext == "html"
+            else added
         )
         if removed or unexpected_added or (ext != "pdf" and not old_paths):
             raise AssertionError(f"Changed {ext} paths {sorted(removed | unexpected_added)[:4]}")

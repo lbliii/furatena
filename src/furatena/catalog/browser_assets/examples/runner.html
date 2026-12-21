@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob:; base-uri 'none'; form-action 'none'">
+<title>Example worker</title>
+<script>
+'use strict';
+// The outer window owns the editor. This opaque frame receives one job over a
+// private channel and only relays bounded text. Never run the job on this thread.
+function harness() {
+  const send = self.postMessage.bind(self);
+  const lines = [];
+  let remaining = 16384;
+  function write(...args) {
+    if (remaining <= 0) return;
+    const line = args.map(value => {
+      if (typeof value !== 'object') return String(value);
+      try {
+        const compact = JSON.stringify(value);
+        return compact.length < 96 ? compact : JSON.stringify(value, null, 2);
+      } catch { return String(value); }
+    }).join(' ');
+    lines.push(line.slice(0, remaining));
+    remaining -= line.length + 1;
+    if (remaining <= 0) lines.push('… Output truncated');
+  }
+  for (const key of ['log','info','debug','warn','error','table','dir']) console[key] = write;
+  return async function execute(job) {
+    try {
+      const result = await job(write);
+      if (result !== undefined) write(result);
+      send({text: lines.join('\n')});
+    } catch (error) {
+      write(String(error));
+      send({text: lines.join('\n'), failed: true});
+    }
+  };
+}
+if (self !== parent && self.origin === 'null') addEventListener('message', event => {
+  if (event.source !== parent || !event.ports[0]) return;
+  const channel = event.ports[0];
+  const {code, language, module, binary, files} = event.data;
+  const url = (content, type) => URL.createObjectURL(new Blob([content], {type}));
+  const js = 'text/javascript';
+  let task;
+  if (language === 'cpython') {
+    const paths = files.map((file,i) => url(file, ['text/javascript','text/javascript','application/wasm','application/zip','application/json','application/zip'][i]));
+    task = `async write => {
+      const [loader, factory, wasm, stdlib, lock, project] = ${JSON.stringify(paths)};
+      const {loadPyodide} = await import(loader);
+      const createPyodideModule = (await import(factory)).default;
+      const local = 'https://runtime.invalid/';
+      const read = self.fetch.bind(self);
+      self.fetch = (input, options) => read(String(input) === local+'pyodide.asm.wasm' ? wasm : input, options);
+      const py = await loadPyodide({indexURL:local, createPyodideModule,
+        lockFileContents:await (await read(lock)).json(), stdLibURL:stdlib,
+        stdout:write, stderr:write});
+      const packages = new Uint8Array(await (await read(project)).arrayBuffer());
+      py.unpackArchive(packages,'zip',{extractDir:'/project'});
+      py.runPython('import sys; sys.path.insert(0, "/project")');
+      postMessage({ready:true});
+      const source = ${JSON.stringify(code)};
+      if (source.trimStart().startsWith('>>> ')) {
+        py.globals.set('_transcript', source);
+        py.runPython('from doctest import DocTestParser\\n' +
+          'from pathlib import Path\\n' +
+          'setup = Path("/project/_furatena_setup.py")\\n' +
+          'session = {"__name__": "__main__"}\\n' +
+          'if setup.exists(): exec(compile(setup.read_bytes(), setup.name, "exec"), session)\\n' +
+          'for example in DocTestParser().get_examples(_transcript):\\n' +
+          '    exec(compile(example.source, "<example>", "single"), session)');
+      } else await py.runPythonAsync(source);
+    }`;
+  } else if (language === 'python') {
+    const lib = url(module, js);
+    const wasm = url(binary, 'application/wasm');
+    task = `async write => {
+      const {loadMicroPython} = await import(${JSON.stringify(lib)});
+      const mp = await loadMicroPython({url:${JSON.stringify(wasm)}, stdout:write, stderr:write});
+      mp.runPython(${JSON.stringify(code)});
+    }`;
+  } else if (language === 'json') {
+    task = 'async write => write(JSON.stringify(JSON.parse(' + JSON.stringify(code) + '),null,2))';
+  } else if (language === 'javascript') {
+    task = 'async () => {\n' + code + '\n}';
+  } else return;
+  const source = '"use strict";(' + harness.toString() + ')()(' + task + ');';
+  let worker;
+  function finish(text, failed) {
+    worker?.terminate();
+    channel.postMessage({text: typeof text === 'string' ? text.slice(0, 16500) : '', failed: !!failed});
+    channel.close();
+  }
+  try {
+    worker = new Worker(url(source, js));
+    let starting = language === 'cpython';
+    const expire = () => finish(starting ? 'Runtime startup timed out.' : 'Execution exceeded 4 seconds.', true);
+    let timer = setTimeout(expire, starting ? 20000 : 4000);
+    worker.onmessage = ({data}) => {
+      if (starting && data?.ready) {
+        starting = false;
+        clearTimeout(timer);
+        timer = setTimeout(expire, 4000);
+      } else finish(data?.text, data?.failed);
+    };
+    worker.onerror = e => finish(e.message || 'Unable to start example.', true);
+  } catch (error) { finish(String(error), true); }
+}, {once:true});
+</script>

@@ -18,6 +18,83 @@ Other ambiguous source pairs fail publication. Use distinct file names that
 remain unique on case-insensitive filesystems and avoid assigning both the
 home page and `/index/` to the same frozen file.
 
+## Executable examples
+
+The Docs reader adds a Run control to JavaScript and Python fences with a code
+toolbar. Use standalone examples that print a result. A JavaScript example
+can use `await` and `console.log`. The default Python runtime is MicroPython
+with its built-in modules. To import project packages, bundle CPython and
+the dependencies as described below. Examples run without a DOM or remote services.
+JSON fences have a Validate action. Shell commands remain copyable text.
+
+```python
+print([n * n for n in range(5)])
+```
+
+Run an example inline or expand it to edit a copy. Use **Run** or **Ctrl/⌘ + Enter** to execute
+the current draft. Switching examples preserves drafts until the dialog closes.
+Stop discards the worker. A run has a four-second execution budget and capped
+console output. Code is never run during publication or on page load.
+
+The reader loads the packaged runtime from `docs-theme/local/examples/`.
+Keep these assets together when publishing. The runner uses an opaque sandboxed
+frame and a disposable worker with network access restricted by its own content
+security policy. Hosting policies that disallow frames or workers can disable
+execution. Review examples before running them and keep credentials out of
+example code. The Python runtime comes from the base module and WebAssembly
+binary of `@micropython/micropython-webassembly-pyscript` version 1.29.0-6.
+The packaged module includes the upstream license.
+
+### Run Python with project packages
+
+For a site that needs imports, unpack the `pyodide@314.0.8` npm distribution
+and collect the public pure Python wheels for your project and all its
+runtime dependencies. Use the versions from your lockfile. From the site
+root, prepare a bundle before running `fura build`.
+
+```sh
+python -m furatena.catalog.example_runtime --runtime ./package \
+  --output example-python ./wheels/*.whl
+```
+
+A bundle with `kida-templates==0.16.1` and `rosettes==0.2.1` runs this example.
+
+```python
+from kida import Environment
+from rosettes import tokenize
+
+text = Environment().from_string("{{ value }}").render(value=42)
+print([(token.type.name, token.value) for token in tokenize(text, "json")])
+```
+
+Interactive Python sessions beginning with `>>> ` run in order. The reader
+uses Python's doctest parser to extract the inputs, including multiline
+continuations. It displays actual output and ignores recorded output.
+For examples that assume an existing object, add `--setup examples/setup.py`
+when preparing the bundle. The public setup runs once per transcript, in the
+same fresh interpreter, only when a reader clicks Run. A script with no
+prompts runs independently. For example, this setup supplies `env` for Kida
+method examples.
+
+```python
+from kida import Environment
+env = Environment()
+```
+
+Every file in the wheels is published. Only include code and data you intend
+to redistribute, including required license notices. The command takes
+explicit `-none-any.whl` files. It does not install packages, resolve
+dependencies or execute the supplied code. Native extensions, installation
+hooks, files requiring wheel relocation and overlapping files are unsupported.
+Use packages compatible with CPython 3.14 on WebAssembly.
+
+The reader loads CPython and the project archive only when a reader runs
+Python (about 14 MB before HTTP compression for the example above). Each run
+gets a new interpreter. Startup has a separate 20-second deadline after the
+assets load. Keep the generated directory intact. To upgrade, prepare a new
+directory and replace the old bundle before rebuilding. Remove the bundle
+from the site root to return to MicroPython.
+
 ## Tab panels
 
 Place each `tab-item` directly inside a `tabs` or `tab-set` group. To nest

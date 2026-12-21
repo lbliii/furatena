@@ -75,7 +75,7 @@ from furatena.catalog.conditional_response import (
 )
 from furatena.catalog.config import DocsConfig, load_docs_config
 from furatena.catalog.content_profiles import ContentProfile, studio_guidance
-from furatena.catalog.csp import ShellStylesCSPMiddleware
+from furatena.catalog.csp import ExampleFrameMiddleware, ShellStylesCSPMiddleware
 from furatena.catalog.deployment_profiles import deployment_profiles_manifest
 from furatena.catalog.dev_banner import configure_pounce_display_defaults
 from furatena.catalog.dev_reload import (
@@ -108,6 +108,7 @@ from furatena.catalog.gateway_identity import (
     GatewayIdentityError,
     identity_from_trusted_session,
 )
+from furatena.catalog.highlight import response_examples
 from furatena.catalog.i18n import (
     LocaleResolutionService,
     LocalizedNodeMatch,
@@ -460,13 +461,17 @@ class DocsApp:
             self.theme,
             self.validation,
         )
-        semantic_root = scoped_frozen_dir(
-            frozen or config.root / "frozen", config.identity.to_meta()
-        )
-        semantic_path = semantic_root / "semantic.json"
-        remote_mounts = self.catalog._remote_mount_ids()
+        # A previous export can sit beside edited Markdown. Only pair its
+        # passages with a reader explicitly serving the same frozen catalog.
+        semantic_root = self.catalog.frozen_root
         local_nodes = self.catalog._local_nodes()
-        persisted_index = None if remote_mounts else EmbeddingIndex.load(semantic_path)
+        persisted_index = None
+        if (
+            semantic_root is not None
+            and self.serve.mode == ServeMode.PREVIEW
+            and not self.catalog._remote_mount_ids()
+        ):
+            persisted_index = EmbeddingIndex.load(semantic_root / "semantic.json")
         self.embedding_index = persisted_index or build_embedding_index(
             local_nodes,
             documents=self.catalog._local_ast_documents(),
@@ -606,6 +611,7 @@ class DocsApp:
                 for middleware in security_middleware
                 if not isinstance(middleware, (SessionMiddleware, CSRFMiddleware))
             ]
+        app.add_middleware(ExampleFrameMiddleware())
         for middleware in security_middleware:
             app.add_middleware(middleware)
         app.template_global("fura_form_proof")(_active_form_proof)
@@ -653,6 +659,9 @@ class DocsApp:
         # Reader features belong to the layout, independent of brand and skin.
         reader = "docs" if presentation.layout.id == "docs" else ""
         app.template_global("fura_reader")(lambda: reader)
+        app.template_global("fura_python_runtime")(
+            lambda: self.asset_release.versions.get("/docs-theme/local/python/runtime.json", "")
+        )
         app.template_global("fura_htmx_assets")(_htmx_assets_markup)
         app.template_global("fura_page_optional_assets")(
             lambda record=None: Markup(page_optional_assets_markup(record))
@@ -678,6 +687,7 @@ class DocsApp:
         app.template_global("search_partial_attrs")(lambda: search_nav_attrs("/search"))
         app.template_filter("search_shell_nav")(search_nav_attrs)
         app.template_filter("highlight_search")(highlight_search_terms)
+        app.template_filter("response_examples")(response_examples)
         app.template_global("route_link_attrs")(self._shell_route_link_attrs)
 
         for assets in reversed(self.theme.static_mounts):  # Match AssetRelease: last mount wins.

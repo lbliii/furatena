@@ -70,6 +70,8 @@ def _reader(root: Path, embedded: bool) -> Iterator[tuple[str, str]]:
         env=env,
         check=True,
     )
+    with (root / "content/docs/get-started.md").open("a") as guide:
+        guide.write("\n\n```python\nprint(1 + 2)\n```\n")
     subprocess.run(
         [FURA, "build", "--catalog-only", "--workers", "1"], cwd=root, env=env, check=True
     )
@@ -175,6 +177,24 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                 await expect(response).to_contain_text("Example widget")
                 assert json.loads(await response.inner_text()) == WIDGETS
 
+                await page.get_by_role("button", name="Open client").click()
+                client = page.get_by_role("dialog", name="API client")
+                await expect(client.locator("[data-response-metrics]")).to_contain_text("ms")
+                await client.get_by_label("Find in response").fill("widget-1")
+                await expect(client.locator(".fura-matches code")).to_have_text("/0/id")
+                await expect(response).to_be_visible()
+                await client.get_by_role("button", name="Compact").click()
+                assert "\n" not in await response.inner_text()
+                await client.get_by_role("button", name="Pin response").click()
+                await run.click()
+                await expect(client.locator(".fura-client-search [role=status]")).to_have_text(
+                    "0 changes"
+                )
+                await client.get_by_role("button", name="Unpin").click()
+                assert await client.evaluate("e=>e.scrollWidth<=e.clientWidth")
+                await page.keyboard.press("Escape")
+                await expect(response).to_be_visible()
+
                 # Same tab resumes the session. Reset rotates its token and
                 # keeps that replacement out of the request preview and markup.
                 await page.reload(wait_until="domcontentloaded")
@@ -193,6 +213,17 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                 assert await page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 )
+
+                prefix = "" if embedded else "/project"
+                guide = await page.goto(origin + prefix + "/docs/get-started/")
+                assert guide and guide.ok
+                if embedded:
+                    assert guide.headers["x-frame-options"] == "DENY"
+                async with page.expect_response("**/examples/runner.html") as frame:
+                    await page.locator("[data-try-code]").last.click()
+                if embedded:
+                    assert (await frame.value).headers["x-frame-options"] == "SAMEORIGIN"
+                await expect(page.get_by_label("Example output")).to_have_text("3")
         finally:
             await browser.close()
 
@@ -228,6 +259,8 @@ async def test_edited_request_drops_previous_results_and_late_replies(tmp_path: 
                         await route.fulfill(
                             json={
                                 "demo": True,
+                                "live_auth": "basic",
+                                "headers": ["Prefer"],
                                 "live": True,
                                 "live_base_url": "https://live.example.org",
                                 "demo_base_url": "https://demo.example.org",
@@ -236,6 +269,15 @@ async def test_edited_request_drops_previous_results_and_late_replies(tmp_path: 
                                 "query_defaults": {"q": "installation"},
                             }
                         )
+                        return
+                    if request["mode"] == "live":
+                        assert (
+                            route.request.headers.get("authorization")
+                            == "Bearer sample-reader-token"
+                        )
+                        assert "sample-reader-token" not in str(request)
+                        assert request["headers"] == {"Prefer": "return=minimal"}
+                        await route.fulfill(json={"status": 200, "body": {"access": "granted"}})
                         return
                     assert request["mode"] == "demo"
                     query = request["query"]["q"]
@@ -298,7 +340,18 @@ async def test_edited_request_drops_previous_results_and_late_replies(tmp_path: 
                 await panel.get_by_role("radio", name="Live").check()
                 await expect(query).to_be_empty()
                 await expect(response).to_be_empty()
+                live = panel.get_by_role("button", name="Send live request")
+                await expect(live).to_be_disabled()
+                await panel.locator(".fura-http summary").click()
+                await panel.get_by_label("Prefer", exact=True).fill("return=minimal")
+                await expect(snippet).to_contain_text("process.env.API_PASSWORD")
+                await query.fill("testing")
                 await panel.locator("[data-token] input").fill("sample-reader-token")
+                await live.click()
+                await expect(response).to_contain_text("granted")
+                await panel.get_by_role("button", name="Clear token").click()
+                await expect(live).to_be_disabled()
+                await expect(panel.locator("[data-token] input")).to_have_value("")
                 await expect(snippet).not_to_contain_text("sample-reader-token")
                 await panel.get_by_role("radio", name="Local preview").check()
                 await expect(response).to_be_empty()
@@ -329,7 +382,9 @@ async def test_guide_opens_matching_public_query_in_explorer(
     actions = []
 
     async def gateway(route: Route) -> None:
-        actions.append(route.request.post_data_json["action"])
+        request = route.request.post_data_json
+        assert isinstance(request, dict)
+        actions.append(request["action"])
         if actions[-1] == "execute":
             await route.fulfill(
                 json={
@@ -419,5 +474,111 @@ async def test_guide_opens_matching_public_query_in_explorer(
             await expect(panel.locator(".fura-request__rail")).not_to_be_visible()
             assert set(actions) == {"describe", "execute"}
             assert actions.count("execute") == 1
+        finally:
+            await browser.close()
+
+
+async def test_consent_popup_callback_refresh_and_disconnect(tmp_path: Path) -> None:
+    """Exercise the real callback in a mounted static export with a fixture provider."""
+    from urllib.parse import parse_qs, urlencode, urlsplit
+
+    from playwright.async_api import Route
+
+    async with async_playwright() as playwright:
+        try:
+            browser = await playwright.chromium.launch()
+        except PlaywrightError as exc:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"Chromium unavailable: {exc}")
+        try:
+            with _reader(tmp_path, False) as (origin, endpoint):
+                page = await browser.new_page()
+                page.set_default_timeout(10000)
+                state = "s" * 43
+                path = "/project/docs-theme/local/examples/oauth.html"
+                calls = []
+
+                async def gateway(route: Route):
+                    data = route.request.post_data_json
+                    assert isinstance(data, dict)
+                    action = data["action"]
+                    calls.append(data)
+                    result = {}
+                    if action == "describe":
+                        result = {
+                            "live": True,
+                            "live_auth": "oauth2",
+                            "live_base_url": "https://api.example.org",
+                            "oauth": {
+                                "grants": ["authorization_code", "client_credentials"],
+                                "scopes": ["read", "write"],
+                                "provider": "id.example.org",
+                                "redirect_path": path,
+                            },
+                        }
+                    else:
+                        assert route.request.headers["authorization"] == "Bearer test-only"
+                        if action == "oauth_start" and data["grant"] == "authorization_code":
+                            params = urlencode({"state": state, "redirect_uri": origin + path})
+                            result = {
+                                "url": "https://id.example.org/authorize?" + params,
+                                "connection": "pending",
+                                "state": state,
+                            }
+                        elif action == "execute":
+                            result = {"status": 200, "body": {"id": "done"}}
+                        elif action != "oauth_disconnect":
+                            result = {
+                                "connection": action,
+                                "expires_in": 60,
+                                "refreshable": True,
+                                "scopes": ["read"],
+                            }
+                    await route.fulfill(
+                        json=result, headers={"Access-Control-Allow-Origin": origin}
+                    )
+
+                async def provider(route: Route):
+                    query = parse_qs(urlsplit(route.request.url).query)
+                    callback = (
+                        query["redirect_uri"][0]
+                        + "?"
+                        + urlencode({"state": state, "code": "approved"})
+                    )
+                    await route.fulfill(
+                        content_type="text/html",
+                        body=f"<script>location.replace({json.dumps(callback)})</script>",
+                    )
+
+                await page.context.route("https://id.example.org/**", provider)
+                await page.route(endpoint, gateway)
+                await page.goto(origin + "/project" + OPERATION)
+                await page.get_by_role("button", name="Open client").click()
+                panel = page.get_by_role("dialog", name="API client")
+                await panel.get_by_role("radio", name="Live").check()
+                await panel.locator("[data-token] input").fill("test-only")
+                button = panel.get_by_role("button", name="Authorize", exact=True)
+                send = panel.get_by_role("button", name="Send live request")
+                await expect(button).to_be_disabled()
+                await panel.get_by_label("read", exact=True).check()
+                await button.click()
+                await expect(send).to_be_enabled()
+                assert calls[-1]["action"] == "oauth_finish" and calls[-1]["code"] == "approved"
+                await panel.get_by_role("button", name="Refresh", exact=True).click()
+                await expect(send).to_be_enabled()
+                await send.click()
+                await expect(panel.locator("[data-response]")).to_contain_text("done")
+                assert calls[-1]["connection"] == "oauth_refresh"
+                await panel.get_by_role("button", name="Disconnect").click()
+                await expect(send).to_be_disabled()
+                await expect(panel.locator("[data-response]")).to_be_empty()
+                await panel.get_by_label("OAuth grant").select_option("client_credentials")
+                await button.click()
+                await expect(send).to_be_enabled()
+                assert calls[-1]["grant"] == "client_credentials"
+                await panel.get_by_role("button", name="Clear token").click()
+                await expect(send).to_be_disabled()
+                assert "test-only" not in str(calls)
         finally:
             await browser.close()

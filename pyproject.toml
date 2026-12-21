@@ -103,6 +103,7 @@ where = ["src"]
   "_scene_probe.js",
   "_wide_probe.js",
   "browser_assets/js/*.js",
+  "browser_assets/examples/*",
   "browser_assets/css/*.css",
 ]
 "furatena.themes.docs" = [
