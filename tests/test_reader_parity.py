@@ -85,6 +85,8 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("guides/two", "Second guide", "Second steps."),
         ("stack/_index", "Resources", ":::{child-cards}\n:columns: 1\n:::{/child-cards}"),
         ("stack/first", "Introduction", "Start here."),
+        ("tutorials/_index", "Tutorials", "# Write a plugin\n\n## Setup\n\nInstall it."),
+        ("tutorials/part-one", "Part one", "Create your plugin."),
         ("stack/second", "Next", "Keep reading."),
         ("operations/_index", "Quality and Operations", "Operations guide."),
         (
@@ -188,6 +190,17 @@ def test_agent_copy_has_one_leading_title(manual: Path, filename: str) -> None:
     body = (manual / "public/docs" / filename).read_text()
     assert "## Installation" in body
     assert len(re.findall(r"^# Installation$", body, re.MULTILINE)) == 1
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+def test_section_label_does_not_duplicate_authored_heading(page: Page) -> None:
+    _visit(page, "docs/tutorials/#write-a-plugin")
+    assert page.locator("#main h1:visible").all_inner_texts() == ["Write a plugin"]
+    assert page.locator(".fura-hero__title#write-a-plugin").is_visible()
+    assert page.locator("#write-a-plugin").count() == 1
+    assert page.locator("article h2#setup").is_visible()
 
 
 @pytest.mark.browser

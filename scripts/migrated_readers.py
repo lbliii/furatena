@@ -410,7 +410,18 @@ def _check_site(
                     expect(
                         page.locator('[data-reference-layout="python"] .fura-jump input')
                     ).to_be_visible()
-            assert page.locator("#main h1:visible").count() == 1, slug
+            titles = page.locator("#main h1:visible").all_inner_texts()
+            if baseline and len(titles) == 2:
+                # Older section indexes rendered both the authored heading
+                # and the catalog label. Verify both against the released
+                # source. The candidate must retain only the authored heading.
+                entry = next(p for p in catalog["pages"] if p["slug"] == slug.rstrip("/"))
+                first = entry["toc"][0]
+                assert first["depth"] == 1 and first["text"] != entry["title"]
+                assert titles == [first["text"], entry["title"]]
+                assert page.locator('[data-chirp-theme-surface="doc-list"]').count() == 1
+            else:
+                assert len(titles) == 1, (slug, titles)
             # Check the live backlink component at every breakpoint, even
             # when a library moved all incoming links off the Docs index.
             widths = [1440, 1024, 390, 320] if slug in {"docs/", backlink_route} else [1440, 390]

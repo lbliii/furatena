@@ -613,9 +613,16 @@ class RenderContextService:
                     if index and index in pages and self.catalog.can_access_node(index):
                         context["api_index_href"] = index.url
                         context["api_neighbors"] = _api_neighbors(node, operations)
+        # Section indexes often have a concise navigation label and a more
+        # descriptive authored heading. The rendered heading owns its fragment.
+        leading_title = node.title if title_is_first_heading(node) else None
+        if view_name == "views/doc_list.html":
+            headings = getattr(getattr(node, "content_ir", None), "headings", ())
+            if headings and headings[0].level == 1:
+                leading_title = headings[0].text
         if (
             surface == "catalog"
-            and title_is_first_heading(node)
+            and leading_title
             and context.get("catalog_title", node.title) == node.title
         ):
             if (
@@ -626,7 +633,8 @@ class RenderContextService:
                 # the first visible element, preserving the renderer's fragment
                 # and every subsequent heading ID, even on frozen pages.
                 body = self.catalog.body_html(node)
-                if title := _promoted_title(body, node.title):
+                if title := _promoted_title(body, leading_title):
+                    context["catalog_title"] = leading_title
                     context["catalog_title_anchor"], context["catalog_body"] = title
             if "catalog_title_anchor" not in context and has_leading_title(node):
                 # Other layouts keep the authored heading in the article.
