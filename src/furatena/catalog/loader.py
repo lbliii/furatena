@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from patitas.nodes import Document
 
 from furatena.catalog.access import is_public_meta
-from furatena.catalog.ast_store import document_from_json, read_sidecar
+from furatena.catalog.ast_store import document_from_json, freeze_sidecars, read_sidecar
 from furatena.catalog.autodoc import generate_autodoc_nodes
 from furatena.catalog.catalog_nav import CatalogNavConfig, resolve_doc_sections, section_index_slug
 from furatena.catalog.code_blocks import inert_code_blocks
@@ -1018,6 +1018,12 @@ class DocCatalog:
         )
         if adapted.native_document is not None:
             self._ast_documents[slug] = cast("Document", adapted.native_document)
+        if (
+            deferred
+            and (sidecars := freeze_sidecars.get()) is not None
+            and self._stubs[slug].public
+        ):
+            sidecars.prepare(cast("Document", adapted.native_document))
         self._body_by_slug[slug] = body
         doc_version = meta.get("doc_version") or meta.get("version")
         if doc_version is not None:
@@ -1243,9 +1249,10 @@ class DocCatalog:
 
         # Thread context inheritance depends on the interpreter configuration.
         inert = inert_code_blocks.get()
+        sidecars = freeze_sidecars.get()
 
         def adapt_page(page: dict[str, Any]) -> DocNode:
-            with inert_code_blocks.set(inert):
+            with inert_code_blocks.set(inert), freeze_sidecars.set(sidecars):
                 node = self._page_to_node(page, batch=batch)
                 return self._sanitize_node(node)
 

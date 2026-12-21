@@ -1097,6 +1097,34 @@
           "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storewrite_sidecar"
         },
         {
+          "description": "Single-use handoff from a full build's parse workers to its exporter.\n\nCarry final bytes, never a second copy of every tree as uncompressed JSON.\nOnly the exporter can choose a filename or decide which pages are public.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.ast_store.FreezeSidecars",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storefreezesidecars"
+        },
+        {
+          "annotations": {
+            "document": "Document",
+            "return": "None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.ast_store.FreezeSidecars.prepare",
+          "signature": "def prepare(self, document: Document) -> None",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storefreezesidecarsprepare"
+        },
+        {
+          "annotations": {
+            "document": "object",
+            "return": "tuple[str, bytes] | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.ast_store.FreezeSidecars.take",
+          "signature": "def take(self, document: object) -> tuple[str, bytes] | None",
+          "url": "/api/furatena/catalog/ast_store/#furatenacatalogast_storefreezesidecarstake"
+        },
+        {
           "annotations": {
             "data": "bytes"
           },
