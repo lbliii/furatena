@@ -1,15 +1,15 @@
 {
   "algorithms": {
     "hybrid": {
-      "estimated_index_memory_bytes": 4318490,
+      "estimated_index_memory_bytes": 3538540,
       "latency_ms_per_query": {
-        "median": 42.929964,
+        "median": 33.723589,
         "samples": [
-          46.485351,
-          42.929964,
-          45.360131,
-          35.446101,
-          36.59556
+          33.723589,
+          33.197649,
+          33.341554,
+          36.897679,
+          42.503994
         ],
         "unit": "ms"
       },
@@ -30,7 +30,7 @@
           },
           {
             "case_id": "compare-installation-across-surfaces",
-            "relevant_rank": 1
+            "relevant_rank": 2
           },
           {
             "case_id": "find-access-policy-api",
@@ -41,24 +41,24 @@
             "relevant_rank": 1
           }
         ],
-        "mrr": 0.916667,
+        "mrr": 0.833333,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2355029
+      "serialized_index_bytes": 2381740
     },
     "keyword": {
       "estimated_index_memory_bytes": 0,
       "latency_ms_per_query": {
-        "median": 18.657589,
+        "median": 14.731036,
         "samples": [
-          20.101756,
-          18.657589,
-          17.91431,
-          18.666208,
-          17.528625
+          14.731036,
+          14.784244,
+          14.031536,
+          14.424185,
+          14.974958
         ],
         "unit": "ms"
       },
@@ -99,15 +99,15 @@
       "serialized_index_bytes": 0
     },
     "reranked_hybrid": {
-      "estimated_index_memory_bytes": 4318490,
+      "estimated_index_memory_bytes": 3538540,
       "latency_ms_per_query": {
-        "median": 42.739798,
+        "median": 58.881179,
         "samples": [
-          42.739798,
-          44.812738,
-          41.701488,
-          40.479679,
-          43.685744
+          57.100155,
+          60.015375,
+          127.278976,
+          58.881179,
+          52.182494
         ],
         "unit": "ms"
       },
@@ -145,18 +145,18 @@
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2355029
+      "serialized_index_bytes": 2381740
     },
     "tfidf": {
-      "estimated_index_memory_bytes": 4318490,
+      "estimated_index_memory_bytes": 3538540,
       "latency_ms_per_query": {
-        "median": 15.446191,
+        "median": 13.929315,
         "samples": [
-          24.478679,
-          13.819923,
-          13.92725,
-          15.675006,
-          15.446191
+          18.042679,
+          11.288113,
+          14.070476,
+          13.920071,
+          13.929315
         ],
         "unit": "ms"
       },
@@ -165,7 +165,7 @@
         "cases": [
           {
             "case_id": "navigate-installation",
-            "relevant_rank": 1
+            "relevant_rank": 2
           },
           {
             "case_id": "troubleshoot-stale-pages-deploy",
@@ -177,7 +177,7 @@
           },
           {
             "case_id": "compare-installation-across-surfaces",
-            "relevant_rank": 1
+            "relevant_rank": 4
           },
           {
             "case_id": "find-access-policy-api",
@@ -188,18 +188,18 @@
             "relevant_rank": null
           }
         ],
-        "mrr": 0.75,
+        "mrr": 0.541667,
         "negative_case_count": 1,
         "no_result_rate": 0.0,
-        "recall_at_3": 0.833333,
+        "recall_at_3": 0.666667,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2355029
+      "serialized_index_bytes": 2381740
     }
   },
   "dataset": {
     "id": "furatena-known-answers",
-    "version": "1.1.33"
+    "version": "1.1.34"
   },
   "default_algorithm": "reranked_hybrid",
   "environment": {
@@ -242,19 +242,19 @@
       "algorithms": {
         "hybrid": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "keyword": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "reranked_hybrid": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "tfidf": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         }
       },
       "filters": {
@@ -269,19 +269,19 @@
       "algorithms": {
         "hybrid": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "keyword": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "reranked_hybrid": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "tfidf": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         }
       },
       "filters": {
@@ -323,19 +323,19 @@
       "algorithms": {
         "hybrid": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "keyword": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "reranked_hybrid": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         },
         "tfidf": {
           "passed": true,
-          "result_count": 2
+          "result_count": 12
         }
       },
       "filters": {

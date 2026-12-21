@@ -1,6 +1,6 @@
 ---
-title: Authoring
-description: Write a guide, organize the sidebar and review a change
+title: "Write and organize Furatena guides"
+description: "Start with a Markdown page, give it a place in the sidebar and review the change before publishing."
 draft: false
 weight: 30
 lang: en
@@ -10,6 +10,7 @@ icon: pencil
 
 cascade:
   type: doc
+nav_title: "Authoring"
 ---
 
 To add a guide to a starter site, save a Markdown file in `content/docs/guides/`.

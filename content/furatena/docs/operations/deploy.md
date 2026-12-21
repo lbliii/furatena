@@ -1,18 +1,18 @@
 ---
-title: Deploy
+title: "Configure Furatena deployment URLs and release channels"
 owner: security-operations
 reviewed_at: "2026-07-07"
-description: FURA_BASE_URL, version channels, and production configuration
+description: "Set the public URL and channel before exporting so links and canonical metadata point to the deployed version."
 draft: false
 weight: 40
 lang: en
 type: doc
 tags: [deploy, github-pages, seo, channels]
 category: operations
+nav_title: "Deploy"
 ---
 
-Deploy Furatena as a live Chirp app or as a static export. Set public URLs and channels
-before freeze/export so SEO metadata is correct.
+Set `FURA_BASE_URL` to the public site address and `FURA_CHANNEL` to the version you plan to publish. Set both **before** you freeze a live Chirp app or build the static site. Otherwise the exported links can point to your development server.
 
 For a first project-site deployment with a complete GitHub Actions workflow and
 recovery steps, follow [[docs/get-started/first-github-pages-deploy|First GitHub Pages deploy]].

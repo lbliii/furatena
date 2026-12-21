@@ -1,8 +1,8 @@
 ---
-title: Reference
+title: "Furatena API, CLI and configuration reference"
 owner: platform-docs
 reviewed_at: "2026-07-07"
-description: HTTP API, command-line options, Python signatures, and configuration
+description: "Look up an HTTP endpoint, command flag, Python signature or configuration key for a documentation project."
 draft: false
 weight: 50
 lang: en
@@ -12,6 +12,7 @@ icon: code
 
 cascade:
   type: doc
+nav_title: "Reference"
 ---
 
 For a command, start with the [CLI reference](/docs/reference/cli/).
