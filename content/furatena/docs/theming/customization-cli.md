@@ -1,15 +1,16 @@
 ---
-title: Customization CLI
-description: Inspect, eject, and diff template or asset overrides
+title: "Inspect and compare Furatena theme overrides"
+description: "Use the CLI to inspect a template, copy it into your project and compare the override with the upstream version."
 draft: false
 weight: 25
 lang: en
 type: doc
 tags: [theming, templates, overrides, cli]
 category: theming
+nav_title: "Customization CLI"
 ---
 
-# Customization CLI
+# Inspect and compare Furatena theme overrides
 
 Furatena themes are inspectable. Before copying a template, ask the CLI where it comes
 from and where a local override should live.

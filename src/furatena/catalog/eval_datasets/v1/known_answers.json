@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "dataset_id": "furatena-known-answers",
-  "version": "1.1.33",
+  "version": "1.1.34",
   "description": "Representative prose, API, release, operations, negative, and access-boundary retrieval questions.",
   "corpora": [
     {
@@ -10,15 +10,15 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:9fb650868239e45a198d9949c228d65d39b05663ebf37b816c7cf748a9f9757a",
+      "revision": "sha256:48662ae904af520db4a728d717b42cee912ba5885cc26d37664aaa99d13c65a4",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
-          "sha256": "c78d6335bd7a990d5d251cd7a053db27cc35f93eb50d4caae38b7fab8b696711"
+          "sha256": "7176e7a948803e66fbb4dc3ee6d385d248431b31725d8b27a9fc4caa8b219afb"
         },
         {
           "path": "content/furatena/docs/get-started/quickstart.md",
-          "sha256": "a273dda3b6e6df9bb74711e69421d5a6b95ba400ea67cb120e7bcbc7df9d616c"
+          "sha256": "4eb69a20db7a3a060f4bfcefaffb56fff5bc7da086b680c3b51766bc6f12551f"
         },
         {
           "path": "content/furatena/docs/get-started/first-github-pages-deploy.md",
@@ -30,7 +30,7 @@
         },
         {
           "path": "content/furatena/docs/operations/build.md",
-          "sha256": "deb16b133195fc52f306ac47423d03e56110be4873e227ffc1faef7fab2f0635"
+          "sha256": "3506cc714b31f6a7b2ef17c7a75a819fc68fa7874e0209cf1a5b9d58a3d3f807"
         },
         {
           "path": "content/furatena/docs/reference/integrator-operations.md",

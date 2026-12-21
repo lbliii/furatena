@@ -150,10 +150,8 @@ def _recover(page: Page, name: str, base: str, capture: Path) -> None:
     title = row.locator(".recovery-title")
     section = row.locator(".recovery-section")
     expect(section).to_have_text(search.section)
-    # Compare with the linked page itself so renamed guides still have to
-    # show the correct title on both historical and current deployments.
-    result_title = title.inner_text().strip()
-    assert result_title
+    expect(title).to_have_text(re.compile(r"\S"))
+    result_title = title.inner_text()
     expect(title).to_have_attribute("href", f"/{name}/{search.destination}")
     # Inherited list colors can transition for one frame even under reduced
     # motion. Measure the settled result, without suppressing the transition
@@ -187,7 +185,9 @@ def _recover(page: Page, name: str, base: str, capture: Path) -> None:
     page.screenshot(path=capture)
     click_stable(title)
     expect(page).to_have_url(base + search.destination)
-    expect(page.locator("#main h1:visible").first).to_have_text(result_title)
+    # The installed reader can be tested against several pinned content revisions.
+    # The top result must name the actual article, even when its nav label is shorter.
+    expect(page.locator('h1[data-fura-part="article-title"]')).to_have_text(result_title)
     expect(page.locator("#" + search.destination.split("#")[1])).to_be_in_viewport()
     check_viewport(page)
 

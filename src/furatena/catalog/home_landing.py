@@ -71,7 +71,10 @@ def resolve_home(
         if members is None
         else (candidates[s] for s in members if s in candidates)
     )
-    links = {p.url: Destination(p.url, p.title, p.description) for p in ordered}
+    links = {
+        p.url: Destination(p.url, p.nav_title if layout == "search" else p.title, p.description)
+        for p in ordered
+    }
     if not local and members is None:
         # Prefer curated links and section roots over a row of articles
         # from whichever part of the catalog sorts first.

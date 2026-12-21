@@ -1,5 +1,5 @@
 ---
-title: Branding
+title: "Set the site name, icons and sharing images in Furatena"
 description: Set your Brand Kit, site name, icons, search metadata and social preview images.
 draft: false
 weight: 30
@@ -7,6 +7,7 @@ lang: en
 type: doc
 tags: [branding, site, favicon, seo, sharing]
 category: theming
+nav_title: "Branding"
 ---
 
 A Brand Kit supplies the approved site name, colors, fonts and logo. Without

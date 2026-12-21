@@ -1,6 +1,6 @@
 ---
-title: Installation
-description: Install Furatena with uv and verify the installation in your project
+title: "Installation with uv for a new Furatena site"
+description: "Create a documentation project with fura init, check its Python environment and decide when you need a repository checkout."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [installation, setup]
 keywords: [install, uv, pip, fura]
 category: onboarding
+nav_title: "Installation"
 ---
 
 With [uv](https://docs.astral.sh/uv/) installed, create a site in a new directory.

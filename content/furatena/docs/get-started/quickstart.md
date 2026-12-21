@@ -1,6 +1,6 @@
 ---
-title: Quickstart
-description: Run fura serve and edit your first documentation page
+title: "Furatena Quickstart for live Markdown preview"
+description: "Start the local server, save a heading in a Markdown guide and watch the open page update."
 draft: false
 weight: 4
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [quickstart, fura, serve]
 keywords: [fura serve, author mode, htmx]
 category: onboarding
+nav_title: "Quickstart"
 ---
 
 Use live preview to see changes as you save. To inspect the files you’ll

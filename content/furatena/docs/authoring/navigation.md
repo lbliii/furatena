@@ -1,12 +1,13 @@
 ---
-title: Navigation
-description: Weight, sections, doc_list inference, and sidebar scoping
+title: "Control sidebar order and search scope in Furatena"
+description: "Set page weights and section roots, then include a sibling directory when its pages are missing from documentation search."
 draft: false
 weight: 30
 lang: en
 type: doc
 tags: [navigation, sidebar, weight]
 category: authoring
+nav_title: "Navigation"
 ---
 
 Furatena builds navigation from the **catalog graph** — folder structure, front matter

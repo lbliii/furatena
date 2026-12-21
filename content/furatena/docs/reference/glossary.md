@@ -1,14 +1,15 @@
 ---
-title: Glossary
+title: "Furatena documentation glossary"
 owner: docs-product
 reviewed_at: "2026-07-07"
-description: Furatena, Fura, DCP, and catalog vocabulary
+description: "Look up the terms used for catalog mounts, document nodes and the interfaces that expose them."
 draft: false
 weight: 40
 lang: en
 type: doc
 tags: [glossary]
 category: reference
+nav_title: "Glossary"
 ---
 
 :::{glossary}

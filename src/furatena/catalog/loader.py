@@ -1470,7 +1470,7 @@ class DocCatalog:
                 if nested_source:
                     child_items = items_for_parent(page.slug)
                     entry: dict[str, Any] = {
-                        "title": page.title,
+                        "title": page.nav_title,
                         "href": page.url,
                         "active": page.url == active_url,
                         "children": child_items,
@@ -1480,7 +1480,7 @@ class DocCatalog:
                 else:
                     result.append(
                         {
-                            "title": page.title,
+                            "title": page.nav_title,
                             "href": page.url,
                             "active": page.url == active_url,
                         }
@@ -1495,7 +1495,7 @@ class DocCatalog:
                 if not child_items:
                     continue
                 href = index_node.url if index_node else child_items[0]["href"]
-                title = index_node.title if index_node else segment.replace("-", " ").title()
+                title = index_node.nav_title if index_node else segment.replace("-", " ").title()
                 entry = {
                     "title": title,
                     "href": href,
@@ -1556,7 +1556,7 @@ class DocCatalog:
                 )
                 member_groups.append(
                     {
-                        "title": index_node.title
+                        "title": index_node.nav_title
                         if index_node
                         else member_id.replace("-", " ").title(),
                         "href": member_href,
@@ -1578,7 +1578,7 @@ class DocCatalog:
                 section_urls.add(page_node.url)
                 page_items.append(
                     {
-                        "title": page_node.title,
+                        "title": page_node.nav_title,
                         "href": page_node.url,
                         "active": page_node.url == active_url,
                     }

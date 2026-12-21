@@ -1,12 +1,13 @@
 ---
-title: Directives
-description: Cards, tabs, admonitions, and other Patitas rich blocks
+title: "Add tabs, cards and callouts to Markdown in Furatena"
+description: "Choose a Patitas directive for a warning, a group of examples or a set of links and see how the markup renders."
 draft: false
 weight: 20
 lang: en
 type: doc
 tags: [directives, patitas, cards, tabs]
 category: authoring
+nav_title: "Directives"
 ---
 
 Directives are **rich blocks inside markdown**. Furatena renders these blocks with Kida templates and records directive names in Content IR for lint and agent queries. See the [[docs/reference/components|Kida component reference]] for working examples.
