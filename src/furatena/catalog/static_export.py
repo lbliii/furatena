@@ -90,7 +90,12 @@ class StaticExportResult:
 
 @dataclass(frozen=True, slots=True)
 class StaticExportOptions:
-    """Options for ``export_static_site``."""
+    """Options for ``export_static_site``.
+
+    When serving a project under a URL prefix, check ``base_path`` and
+    ``site_url`` together. Follow the [GitHub Pages deployment guide](https://furatena.dev/docs/get-started/first-github-pages-deploy/)
+    to verify links and find a known heading in the published search index.
+    """
 
     output_dir: Path
     base_path: str | None = None
