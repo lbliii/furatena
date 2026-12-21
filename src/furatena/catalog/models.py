@@ -138,6 +138,12 @@ class DocNode(_AstStorage):
         return hash(self.ast_json or "")
 
     @property
+    def nav_title(self) -> str:
+        """Use a short author-supplied label only in navigation."""
+        label = self.meta.get("nav_title")
+        return label.strip() if isinstance(label, str) and label.strip() else self.title
+
+    @property
     def has_ast(self) -> bool:
         """Whether the page can supply a native AST sidecar."""
         return bool(self._ast_payload)
