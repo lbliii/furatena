@@ -540,9 +540,16 @@ class RenderContextService:
             context["playground_url"] = self.playground_url
             if node.meta.get("source_provider") == "openapi":
                 context["api_operations"] = self.api_operations(node, pages)
+        # Section indexes often have a concise navigation label and a more
+        # descriptive authored heading. The rendered heading owns its fragment.
+        leading_title = node.title if title_is_first_heading(node) else None
+        if view_name == "views/doc_list.html":
+            headings = getattr(getattr(node, "content_ir", None), "headings", ())
+            if headings and headings[0].level == 1:
+                leading_title = headings[0].text
         if (
             surface == "catalog"
-            and title_is_first_heading(node)
+            and leading_title
             and context.get("catalog_title", node.title) == node.title
         ):
             if (
@@ -557,8 +564,9 @@ class RenderContextService:
                 if (
                     heading
                     and unescape(heading[2].removeprefix("<code>").removesuffix("</code>"))
-                    == node.title
+                    == leading_title
                 ):
+                    context["catalog_title"] = leading_title
                     context["catalog_title_anchor"] = unescape(heading[1])
                     context["catalog_body"] = body[heading.end() :]
             if "catalog_title_anchor" not in context and has_leading_title(node):

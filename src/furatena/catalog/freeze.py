@@ -7,10 +7,12 @@ import os
 import shutil
 import time
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import BinaryIO
 
 from furatena.catalog.access import AccessPermission, accessible_nodes, is_public_meta
 from furatena.catalog.application_roots import ApplicationRoots
@@ -41,6 +43,7 @@ from furatena.catalog.edition_shards import EditionShardStatus, freeze_edition_s
 from furatena.catalog.embedding_providers import build_embedding_index
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.export import (
+    _catalog_graph,
     api_operations_json,
     catalog_graph,
     compact_json,
@@ -60,7 +63,7 @@ from furatena.catalog.freeze_incremental import (
     write_mount_fingerprint,
 )
 from furatena.catalog.identity import scoped_frozen_dir
-from furatena.catalog.loader import _FROZEN_PAGES
+from furatena.catalog.loader import _FROZEN_PAGES, DocCatalog
 from furatena.catalog.models import DocNode
 from furatena.catalog.operation_lease import (
     OperationLease,
@@ -73,7 +76,7 @@ from furatena.catalog.packaging import (
     validate_packaging_lifecycle,
 )
 from furatena.catalog.presentation_pack import resolve_presentation
-from furatena.catalog.record_types import CatalogGraphRecord
+from furatena.catalog.record_types import CatalogGraphRecord, EdgeRecord, PageRecord
 from furatena.catalog.registry import CatalogRegistry
 from furatena.catalog.renderer_fingerprint import (
     read_renderer_fingerprint,
@@ -201,6 +204,8 @@ def _record_sidecar_paths(
     """Advertise actual files, including older plain JSON in reused mounts."""
     for page in graph["pages"]:
         if relative := page.get("ast_path"):
+            if relative.endswith(".gz"):
+                continue
             compressed = relative + ".gz"
             path = out_dir / "mounts" / page["mount"] / "ast" / compressed
             exists = path in written if written is not None else path.is_file()
@@ -210,13 +215,11 @@ def _record_sidecar_paths(
                     native["path"] = compressed
 
 
-def _write_bulk_json(path: Path, payload: Mapping[str, object]) -> None:
-    """Match compact_json without materializing a catalog-sized Unicode string.
-
-    Encode each top-level array one record at a time. A single non-BMP
-    character would otherwise widen the entire graph before UTF-8 encoding.
-    """
-    encoder = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"))
+@contextmanager
+def _bulk_object(
+    path: Path, payload: Mapping[str, object], encoder: json.JSONEncoder
+) -> Iterator[BinaryIO]:
+    """Write fields in order, handing the pages array to the caller if present."""
     with path.open("wb", buffering=256 * 1024) as stream:
         stream.write(b"{")
         for index, (key, value) in enumerate(payload.items()):
@@ -224,16 +227,74 @@ def _write_bulk_json(path: Path, payload: Mapping[str, object]) -> None:
                 stream.write(b",")
             stream.write(encoder.encode(key).encode("utf-8"))
             stream.write(b":")
-            if isinstance(value, (list, tuple)):
+            if key == "pages" and isinstance(value, list):
+                yield stream
+            elif key in ("edges", "graph_nodes") and isinstance(value, list):
+                # Graph endpoints are small fixed-shape records. Batch their
+                # encoder calls without buffering page bodies or whole graphs.
                 stream.write(b"[")
-                for offset, item in enumerate(value):
+                for offset in range(0, len(value), 128):
                     if offset:
                         stream.write(b",")
-                    stream.write(encoder.encode(item).encode("utf-8"))
+                    chunk = encoder.encode(value[offset : offset + 128])
+                    stream.write(chunk[1:-1].encode("utf-8"))
                 stream.write(b"]")
+            elif isinstance(value, (list, tuple)):
+                _write_array(stream, value, encoder)
             else:
                 stream.write(encoder.encode(value).encode("utf-8"))
         stream.write(b"}\n")
+        if not isinstance(payload.get("pages"), list):
+            yield stream
+
+
+def _write_array(
+    stream: BinaryIO,
+    rows: list | tuple,
+    encoder: json.JSONEncoder,
+    mirror: BinaryIO | None = None,
+) -> None:
+    stream.write(b"[")
+    if mirror is not None:
+        mirror.write(b"[")
+    for offset, item in enumerate(rows):
+        encoded = encoder.encode(item).encode("utf-8")
+        if offset:
+            stream.write(b",")
+        stream.write(encoded)
+        if mirror is not None:
+            if offset:
+                mirror.write(b",")
+            mirror.write(encoded)
+    stream.write(b"]")
+    if mirror is not None:
+        mirror.write(b"]")
+
+
+def _write_bulk_json(
+    path: Path,
+    payload: Mapping[str, object],
+    *,
+    shard: CatalogGraphRecord | None = None,
+) -> None:
+    """Stream compact UTF-8 JSON one page or a small block of edges at a time."""
+    encoder = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"))
+    pages = payload.get("pages")
+    with _bulk_object(path, payload, encoder) as stream:
+        if shard is None:
+            if isinstance(pages, list):
+                _write_array(stream, pages, encoder)
+            return
+        shard_path = path.parent / "mounts" / shard["mount"] / "catalog.json"
+        with _bulk_object(shard_path, shard, encoder) as other:
+            if not isinstance(pages, list):
+                raise ValueError("Missing registry pages")
+            rows = shard["pages"]
+            if len(pages) == len(rows) and all(a is b for a, b in zip(pages, rows, strict=True)):
+                _write_array(stream, pages, encoder, other)
+            else:
+                _write_array(stream, pages, encoder)
+                _write_array(other, rows, encoder)
 
 
 @dataclass(frozen=True, slots=True)
@@ -460,6 +521,27 @@ def _prepare_body_edit(
     return _BodyEdit(updated, graph, corpus)
 
 
+class _FreezeGraphs:
+    """Share page projections only within a single mount's two public exports."""
+
+    def __init__(self) -> None:
+        self._pages: dict[int, tuple[DocNode, PageRecord]] = {}
+        self.shard: CatalogGraphRecord | None = None
+        self._local: tuple[DocCatalog, list[EdgeRecord]] | None = None
+
+    def project_shard(self, shard: DocCatalog) -> CatalogGraphRecord:
+        # Preserve the unfiltered input. Each export enforces its own access
+        # rules, and only the registry adds translation and edition edges.
+        edges = shard.graph_edges()
+        self._local = (shard, edges)
+        self.shard = _catalog_graph(shard, freeze_pages=self._pages, raw_edges=edges)
+        return self.shard
+
+    def project_registry(self, registry: CatalogRegistry) -> CatalogGraphRecord:
+        edges = registry._graph_edges(local=self._local)
+        return _catalog_graph(registry, freeze_pages=self._pages, raw_edges=edges)
+
+
 def _freeze_shard(
     snapshot: CatalogSnapshot,
     mount_id: str,
@@ -467,13 +549,14 @@ def _freeze_shard(
     *,
     workers: int,
     sidecars: FreezeSidecars | None = None,
+    graphs: _FreezeGraphs | None = None,
 ) -> int:
     shard = snapshot.shards[mount_id]
     mount_dir = out_dir / "mounts" / mount_id
     pages_dir = mount_dir / "pages"
     pages_dir.mkdir(parents=True, exist_ok=True)
 
-    graph = catalog_graph(shard)
+    graph = graphs.project_shard(shard) if graphs else catalog_graph(shard)
     graph["mount"] = mount_id
     write_document_scope(mount_dir, shard, {page["node_id"] for page in graph["pages"]})
 
@@ -528,7 +611,8 @@ def _freeze_shard(
     prune_stale_files(pages_dir, keep_pages, suffixes=(".html",))
     prune_stale_files(mount_dir / "ast", keep_ast, suffixes=(".json", ".json.gz"))
     _record_sidecar_paths(graph, out_dir, written=keep_ast)
-    _write_bulk_json(mount_dir / "catalog.json", graph)
+    if graphs is None:
+        _write_bulk_json(mount_dir / "catalog.json", graph)
 
     return len(jobs)
 
@@ -945,6 +1029,11 @@ def _freeze_catalog_locked(
     total = 0
     failed_mounts: dict[str, str] = {}
     export_start = time.perf_counter()
+    graphs = (
+        _FreezeGraphs()
+        if mounts_to_freeze and len(registry.mounts) == 1 and change is None
+        else None
+    )
     if mounts_to_freeze:
         for mount in registry.mounts:
             status = mount_status[mount.id]
@@ -956,7 +1045,12 @@ def _freeze_catalog_locked(
                 snap = registry.snapshot()
                 if change is None:
                     total += _freeze_shard(
-                        snap, mount.id, out_dir, workers=worker_count, sidecars=sidecars
+                        snap,
+                        mount.id,
+                        out_dir,
+                        workers=worker_count,
+                        sidecars=sidecars,
+                        graphs=graphs,
                     )
                 else:
                     total += len(snap.shards[mount.id].nodes)
@@ -994,8 +1088,9 @@ def _freeze_catalog_locked(
         write_edition_projection(registry, out_dir) if not failed_mounts else False
     )
 
-    for mount in registry.mounts:
-        _write_catalog_shard_route_alias(out_dir, mount.id)
+    if graphs is None:
+        for mount in registry.mounts:
+            _write_catalog_shard_route_alias(out_dir, mount.id)
 
     _write_registry_manifest(
         out_dir,
@@ -1066,7 +1161,12 @@ def _freeze_catalog_locked(
             for mount in visible_discovery_mounts
         )
     ):
-        merged_graph = change.validation_graph if change else catalog_graph(registry)
+        if change:
+            merged_graph = change.validation_graph
+        elif graphs:
+            merged_graph = graphs.project_registry(registry)
+        else:
+            merged_graph = catalog_graph(registry)
         _record_sidecar_paths(merged_graph, out_dir)
         from furatena.catalog.dcp_validate import validate_catalog_payload
 
@@ -1082,7 +1182,12 @@ def _freeze_catalog_locked(
         if change:
             change.write_projections(out_dir, registry, base_url=base)
         else:
-            _write_bulk_json(out_dir / "catalog.json", merged_graph)
+            _write_bulk_json(
+                out_dir / "catalog.json", merged_graph, shard=graphs.shard if graphs else None
+            )
+            if graphs:
+                _write_catalog_shard_route_alias(out_dir, registry.mounts[0].id)
+                graphs = None
             del merged_graph
             _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
         (out_dir / "tools.json").write_text(

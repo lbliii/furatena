@@ -2483,28 +2483,39 @@ class CatalogRegistry:
         return {mount.id for mount in self.mounts if mount.source.provider == "remote-shard"}
 
     def graph_edges(self) -> list[EdgeRecord]:
+        return self._graph_edges()
 
+    def _graph_edges(
+        self, *, local: tuple[DocCatalog, list[EdgeRecord]] | None = None
+    ) -> list[EdgeRecord]:
         with self._publication_lock:
             latest = self.active_channel == "latest"
             if latest and self._edges is not None:
                 return self._edges
             from furatena.catalog.graph_schema import build_translation_edges, edge_record
 
-            url_index = {node.url: node.node_id for node in self.nodes}
-            nodes_by_id = {node.node_id: node for node in self.nodes}
+            active = self._active_shards()
             edges: list[EdgeRecord] = []
-            for shard in self._active_shards().values():
-                if not shard.auto_reload and getattr(shard, "_frozen_edges", None) is not None:
-                    edges.extend(shard.graph_edges())
-                else:
-                    edges.extend(
-                        edge_record(edge)
-                        for edge in build_graph_edges(
-                            shard,
-                            url_index=url_index,
-                            nodes_by_id=nodes_by_id,
+            # With one identical shard the local and global URL indexes
+            # resolve exactly the same targets. Never reuse filtered edges.
+            if local is not None and len(active) == 1 and next(iter(active.values())) is local[0]:
+                edges.extend(local[1])
+            else:
+                nodes = self.nodes
+                url_index = {node.url: node.node_id for node in nodes}
+                nodes_by_id = {node.node_id: node for node in nodes}
+                for shard in active.values():
+                    if not shard.auto_reload and getattr(shard, "_frozen_edges", None) is not None:
+                        edges.extend(shard.graph_edges())
+                    else:
+                        edges.extend(
+                            edge_record(edge)
+                            for edge in build_graph_edges(
+                                shard,
+                                url_index=url_index,
+                                nodes_by_id=nodes_by_id,
+                            )
                         )
-                    )
             if self.i18n_config.enabled:
                 edges.extend(edge_record(edge) for edge in build_translation_edges(self.nodes))
             projection = self.edition_projection()

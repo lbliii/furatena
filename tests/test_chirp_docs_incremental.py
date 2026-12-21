@@ -471,3 +471,89 @@ def test_prepared_sidecar_matches_only_its_original_document() -> None:
     assert handoff.take(duplicate) is None
     assert handoff.take(page) == (".json", (document_to_json(page) + "\n").encode())
     assert handoff.take(page) is None
+
+
+def test_freeze_shares_only_equivalent_public_pages(tmp_path: Path) -> None:
+    from furatena.catalog import export, freeze, graph_schema
+    from furatena.catalog.mounts import MountConfig
+    from furatena.catalog.registry import CatalogRegistry
+
+    content = tmp_path / "content"
+    content.mkdir()
+    (content / "large.md").write_text("# Large\n\n" + "Long line. 👀\n\n" * 200)
+    (content / "small.md").write_text("# Small\n")
+    (content / "hidden.md").write_text("---\ndraft: true\n---\n# Secret\n")
+    mount = MountConfig("docs", "Docs", content, default=True)
+    registry = CatalogRegistry((mount,), repo_root=tmp_path, workers=1, autodoc=False)
+    snap = registry.snapshot()
+    shard = snap.shards["docs"]
+    graphs = freeze._FreezeGraphs()
+    with (
+        patch.object(export, "content_ir_record", wraps=export.content_ir_record) as project,
+        patch.object(
+            graph_schema, "build_graph_edges", wraps=graph_schema.build_graph_edges
+        ) as local,
+        patch("furatena.catalog.registry.build_graph_edges", side_effect=AssertionError),
+    ):
+        freeze._freeze_shard(snap, "docs", tmp_path, workers=1, graphs=graphs)
+        merged = graphs.project_registry(registry)
+        assert project.call_count == 2
+        local.assert_called_once_with(shard)
+    assert graphs.shard is not None
+    assert all(a is b for a, b in zip(graphs.shard["pages"], merged["pages"], strict=True))
+    freeze._record_sidecar_paths(merged, tmp_path)
+    freeze._write_bulk_json(tmp_path / "catalog.json", merged, shard=graphs.shard)
+    expected = catalog_graph(shard)
+    expected["mount"] = "docs"
+    for path, graph in (
+        ("mounts/docs/catalog.json", expected),
+        ("catalog.json", catalog_graph(registry)),
+    ):
+        freeze._record_sidecar_paths(graph, tmp_path)
+        assert (tmp_path / path).read_bytes() == export.compact_json(graph).encode()
+        assert {p["slug"] for p in graph["pages"]} == {"large", "small"}
+        assert any(p["ast_path"].endswith(".gz") for p in graph["pages"])
+
+    # Same node identities do not imply the same registry projection.
+    graphs = freeze._FreezeGraphs()
+    local = graphs.project_shard(shard)
+    local["mount"] = "docs"
+    extra = [{"href": "/small/", "title": "Small"}, {"href": "/hidden/", "title": "Secret"}]
+    with patch.object(registry, "backlinks_for", return_value=extra):
+        changed = graphs.project_registry(registry)
+        assert changed == catalog_graph(registry)
+        assert changed["pages"][0]["backlinks"] == extra[:1]
+    assert local["pages"][0]["backlinks"] == []
+    editions = freeze._FreezeGraphs()
+    editions.project_shard(shard)
+    with patch.object(registry, "edition_status_for", return_value="legacy"):
+        legacy = editions.project_registry(registry)
+        assert legacy == catalog_graph(registry)
+        assert legacy["pages"][0]["provenance"]["edition_status"] == "legacy"
+    freeze._write_bulk_json(tmp_path / "catalog.json", changed, shard=local)
+    assert (tmp_path / "catalog.json").read_bytes() == export.compact_json(changed).encode()
+    assert (tmp_path / "mounts/docs/catalog.json").read_bytes() == export.compact_json(
+        local
+    ).encode()
+
+
+def test_paired_graph_writes_preserve_independent_edges_and_key_order(tmp_path: Path) -> None:
+    from furatena.catalog import export, freeze
+
+    (tmp_path / "mounts/docs").mkdir(parents=True)
+    pages = [{"node_id": "guide", "title": 'A "quote" 🐾'}]
+    shard = {"mount": "docs", "pages": pages, "edges": [], "namespaces": [{"label": "Docs"}]}
+    graph = {
+        "edges": [{"target": f"tag:{i}"} for i in range(257)],
+        "pages": list(pages),
+        "namespaces": [{"label": "Registry"}],
+        "graph_nodes": [{"id": "tag:café"}] * 128,
+    }
+    original = json.JSONEncoder.encode
+    with patch.object(json.JSONEncoder, "encode", autospec=True, side_effect=original) as encode:
+        freeze._write_bulk_json(tmp_path / "catalog.json", graph, shard=shard)
+        assert sum(call.args[1] is pages[0] for call in encode.call_args_list) == 1
+    assert (tmp_path / "catalog.json").read_bytes() == export.compact_json(graph).encode()
+    assert (tmp_path / "mounts/docs/catalog.json").read_bytes() == export.compact_json(
+        shard
+    ).encode()

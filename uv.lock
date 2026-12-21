@@ -429,7 +429,7 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.0.0" },
     { name = "kida-templates", specifier = ">=0.16.1,<0.17" },
     { name = "milo-cli", specifier = ">=0.5.1" },
-    { name = "patitas", extras = ["syntax"], specifier = ">=0.7.2" },
+    { name = "patitas", extras = ["syntax"], specifier = ">=0.7.3" },
     { name = "pillow", specifier = ">=12.0.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10.1,<3" },
     { name = "pypdf", specifier = ">=6.21.4" },
@@ -725,14 +725,14 @@ wheels = [
 
 [[package]]
 name = "patitas"
-version = "0.7.2"
+version = "0.7.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2d/33/fd09416b83bc627496e5dec49f9c9b75ce0e71bb01a7d6f08d79bffc0de1/patitas-0.7.2.tar.gz", hash = "sha256:75bf90398f1c684935e1f6e3c703c23040ebfce5c9669d35107c675a818ba202", size = 352284, upload-time = "2026-12-20T23:13:08.29Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/7c/6e03ba36471df3e96714e1b7ab6a5b9ccd3bec6690d37ea7ccd52ab8e59f/patitas-0.7.3.tar.gz", hash = "sha256:c8911ee741b9b77668ab1ee6565878c8fc068e358e4e27900a807a0e33876b2f", size = 351913, upload-time = "2026-12-21T00:45:21.857Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/97/62/7fc904cef7ba140510da8222e4d3fa20443acd23e9ff6146841bda1bc2df/patitas-0.7.2-py3-none-any.whl", hash = "sha256:08673daaf11cc576e4e3acae6b663575bac1924102ac6d43cd86d43b560b8efe", size = 270039, upload-time = "2026-12-20T23:13:06.953Z" },
+    { url = "https://files.pythonhosted.org/packages/31/35/6128c1afef2347c284cc7bfa279368f1db5dc7374270202955cfca6a8be5/patitas-0.7.3-py3-none-any.whl", hash = "sha256:ef989b050c675784a8f054d81890f69103d3a3be3b0979d6c9a3a97596d6c447", size = 269708, upload-time = "2026-12-21T00:45:20.589Z" },
 ]
 
 [package.optional-dependencies]

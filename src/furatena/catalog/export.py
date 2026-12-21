@@ -68,6 +68,25 @@ def catalog_graph(
     lang: str | None = None,
 ) -> CatalogGraphRecord:
     """JSON-serializable view of the documentation graph."""
+    return _catalog_graph(
+        catalog,
+        schema_version=schema_version,
+        include_private=include_private,
+        subject=subject,
+        lang=lang,
+    )
+
+
+def _catalog_graph(
+    catalog: CatalogExport | CatalogReadable,
+    *,
+    schema_version: int = 3,
+    include_private: bool = False,
+    subject: AccessSubject | None = None,
+    lang: str | None = None,
+    raw_edges: list[EdgeRecord] | None = None,
+    freeze_pages: dict[int, tuple[DocNode, PageRecord]] | None = None,
+) -> CatalogGraphRecord:
     pages: list[PageRecord] = []
     raw_nodes = (
         [node for node in catalog.nodes if getattr(node, "lang", "en") == lang]
@@ -97,6 +116,7 @@ def catalog_graph(
                 catalog,
                 node,
                 schema_version=schema_version,
+                freeze_pages=freeze_pages,
                 public_urls=public_urls if not include_private else None,
             )
         )
@@ -105,7 +125,7 @@ def catalog_graph(
     source_ids = node_ids | public_source_ids if public_source_ids else node_ids
     edges = [
         edge
-        for edge in catalog.graph_edges()
+        for edge in (catalog.graph_edges() if raw_edges is None else raw_edges)
         if edge.get("source") in source_ids
         and (
             edge.get("target") in node_ids
@@ -162,12 +182,28 @@ def _page_record(
     *,
     schema_version: int = 3,
     public_urls: set[str] | None = None,
+    freeze_pages: dict[int, tuple[DocNode, PageRecord]] | None = None,
 ) -> PageRecord:
     source_kind = node.meta.get("source", "markdown")
     backlinks = catalog.backlinks_for(node)
     if public_urls is not None:
         backlinks = [item for item in backlinks if item.get("href") in public_urls]
-    provenance = _provenance_record(catalog, node, source_kind=source_kind)
+    status = _edition_status(catalog, node)
+    if freeze_pages is not None and (cached := freeze_pages.get(id(node))):
+        # Content, TOC and source metadata belong to the immutable node.
+        # Recheck every catalog-dependent field, including backlink key order
+        # (dict equality alone does not guarantee identical JSON bytes).
+        original, page = cached
+        if (
+            original is node
+            and page["edition_status"] == status
+            and page["output_channel"] == catalog.active_channel
+            and page["last_indexed_at"] == _last_indexed_at(catalog, node)
+            and page["backlinks"] == backlinks
+            and all(tuple(a) == tuple(b) for a, b in zip(page["backlinks"], backlinks, strict=True))
+        ):
+            return page
+    provenance = _provenance_record(catalog, node, source_kind=source_kind, edition_status=status)
     record: PageRecord = {
         "node_id": node.node_id,
         "url": node.url,
@@ -182,7 +218,7 @@ def _page_record(
         "doc_version": node.meta.get("doc_version"),
         "mount": node.mount,
         "edition": node.edition,
-        "edition_status": _edition_status(catalog, node),
+        "edition_status": status,
         "lang": node.lang,
         "translation_key": node.translation_key,
         "section_root": node.section_root,
@@ -234,6 +270,8 @@ def _page_record(
                 "format": node.content_format,
                 "path": ast_path,
             }
+    if freeze_pages is not None:
+        freeze_pages[id(node)] = (node, record)
     return record
 
 
