@@ -160,7 +160,39 @@ uses deployment manifest schema v3, the same `furatena.deployment` envelope used
 fields. PDF is advertised as `planned` until PDF artifacts exist, then the PDF
 channel lists the generated files.
 
-Open `/llms.txt` and follow one mount link. The root file can list a handbook while the next file lists its individual pages. [Build a one-page manual and check both indexes](https://github.com/lbliii/lbliii/tree/main/labs/examples/furatena). The example includes a browser checker for resolving relative destinations before deployment.
+### Does a renamed chapter update llms.txt?
+
+Your first chapter is called **Install**. You change the title and heading
+to **Quick start** but keep the filename `install.md`. A link checker
+still gets a successful response from the old list. Anyone looking for
+“Quick start” in that list comes up empty.
+
+If you curate the list by hand, the rename needs a second edit. Furatena
+builds the chapter list from the same catalog as the manual. Here is what
+changed on a fresh export of a one-page handbook.
+
+| Where you look | First build | After the rename |
+|---|---|---|
+| Saved copy of the original list | Install | Install |
+| Generated chapter list | Install | Quick start |
+| Chapter address | `/install.md` | `/install.md` |
+
+Follow the link one level deeper than the root file to see the change.
+
+```text
+/llms.txt             Handbook
+    └─ /llms/manual.txt   Quick start
+           └─ /install.md
+```
+
+[Open the one-page handbook](https://github.com/lbliii/lbliii/tree/main/labs/examples/furatena).
+Follow the checker link in its README to switch between the two builds.
+To reproduce them locally, download the example from the checker,
+unzip it and run `uv run --python 3.14t --script run.py` inside the folder.
+The script builds both versions and checks the new label and the exported
+file. On your own site, rebuild and publish the indexes together with the
+pages. If you want a short, editorial reading list, keep that separate
+from the generated inventory.
 
 ## Crawler discovery
 
