@@ -1,18 +1,18 @@
 ---
-title: Check and lint
+title: "Check documentation links and themes with fura check"
 owner: platform-docs
 reviewed_at: "2026-07-07"
-description: fura check, content lint, theme lint, and CI gates
+description: "Run content checks locally and choose when CI needs the full application, theme and schema checks."
 draft: false
 weight: 30
 lang: en
 type: doc
 tags: [check, lint, ci, validation]
 category: operations
+nav_title: "Check and lint"
 ---
 
-`fura check` is the unified validation gate — hypermedia contracts (via Chirp `app.check()`),
-corpus lint, theme lint, and DCP schema validation.
+Run `uv run fura check --content-only` after a Markdown edit. Run `uv run fura check` before deploying to include the application contracts checked by Chirp.
 
 ## Basic usage
 

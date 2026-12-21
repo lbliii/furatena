@@ -1,14 +1,15 @@
 ---
-title: docs.yaml (inline mounts) reference
+title: "Configure content mounts in Furatena docs.yaml"
 owner: platform-docs
 reviewed_at: "2026-07-07"
-description: Content mounts, URL prefixes, and federation
+description: "Map content directories to URL prefixes and identify the default mount when a site uses several sources."
 draft: false
 weight: 30
 lang: en
 type: doc
 tags: [mounts, federation, config]
 category: reference
+nav_title: "docs.yaml (inline mounts) reference"
 ---
 
 `app/docs.yaml` defines **content mounts** — separate corpora federated into one

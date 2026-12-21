@@ -1,6 +1,6 @@
 ---
-title: Theming
-description: Tokens, skin packs, views, and branding
+title: "Customize the appearance of a Furatena site"
+description: "Choose design tokens, a skin, a view override or brand assets depending on which part of a page needs to change."
 draft: false
 weight: 35
 lang: en
@@ -10,6 +10,7 @@ icon: palette
 
 cascade:
   type: doc
+nav_title: "Theming"
 ---
 
 Furatena separates **data** (catalog), **views** (page templates), and **theme** (look-and-feel).

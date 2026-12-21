@@ -1,5 +1,5 @@
 ---
-title: Deployment profiles
+title: "Choose where to host Furatena documentation"
 owner: security-operations
 reviewed_at: "2026-12-14"
 description: Choose a self-managed setup for local writing, GitHub Pages, live previews or private hosting and see what managed hosting would cover.
@@ -9,6 +9,7 @@ lang: en
 type: doc
 tags: [deploy, profiles, mcp, enterprise]
 category: operations
+nav_title: "Deployment profiles"
 ---
 
 ## Choose who operates the site

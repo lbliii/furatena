@@ -1,12 +1,13 @@
 ---
-title: Collections
-description: Multi-node pillar pages with layout collection
+title: "Combine Furatena guides into a single reading view"
+description: "Use a collection to present several related guides in sequence while keeping their individual pages available."
 draft: false
 weight: 40
 lang: en
 type: doc
 tags: [collections, compose, read-through]
 category: authoring
+nav_title: "Collections"
 ---
 
 A **collection view** stitches ordered catalog nodes into one continuous reading surface —

@@ -1,8 +1,8 @@
 ---
-title: Operations
+title: "Run and publish a Furatena site"
 owner: docs-product
 reviewed_at: "2026-07-07"
-description: Preview, build, check, and deploy Furatena sites
+description: "Choose the commands for live preview, content validation, a static build or deployment to a host."
 draft: false
 weight: 40
 lang: en
@@ -12,6 +12,7 @@ icon: rocket
 
 cascade:
   type: doc
+nav_title: "Operations"
 ---
 
 For a starter site, run `uv run fura build` in the directory with `docs.yaml`.

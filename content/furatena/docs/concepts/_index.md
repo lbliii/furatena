@@ -1,6 +1,6 @@
 ---
-title: Concepts
-description: Mental model for the Furatena catalog graph, views, and hypermedia shell
+title: "How the Furatena documentation catalog works"
+description: "Follow a page from its source directory through the catalog to a rendered view and a searchable document."
 draft: false
 weight: 20
 lang: en
@@ -10,6 +10,7 @@ icon: layers
 
 cascade:
   type: doc
+nav_title: "Concepts"
 ---
 
 Follow [one heading](/docs/get-started/one-edit/) from source to page. The catalog records where the section lives. A template determines how it looks.

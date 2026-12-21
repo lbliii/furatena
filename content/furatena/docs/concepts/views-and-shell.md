@@ -1,11 +1,12 @@
 ---
-title: Views and shell
-description: View kinds, templates, and the persistent htmx shell
+title: "How Furatena renders views inside the site layout"
+description: "Find the template responsible for a view and see which parts of the page persist as readers navigate."
 draft: false
 weight: 30
 lang: en
 type: doc
 category: concepts
+nav_title: "Views and shell"
 ---
 
 **Shell** — persistent frame (`app/theme/shell.html`): `#main`, search modal, theme menu.

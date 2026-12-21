@@ -1,12 +1,13 @@
 ---
-title: Philosophy
-description: Hypermedia docs as data — why Furatena exists
+title: "Why Furatena treats documentation as data"
+description: "See how a single source page can support a browser, a search result and a citation without maintaining three copies."
 draft: false
 weight: 10
 lang: en
 type: doc
 tags: [philosophy, hypermedia]
 category: about
+nav_title: "Philosophy"
 ---
 
 Furatena treats documentation as a **live catalog graph**, not a build artifact you regenerate

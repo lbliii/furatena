@@ -1,14 +1,15 @@
 ---
-title: CLI reference
+title: "Furatena CLI commands and flags"
 owner: platform-docs
 reviewed_at: "2026-07-07"
-description: fura subcommands and common flags
+description: "Find the fura subcommand and options for serving a site, validating content or exporting static files."
 draft: false
 weight: 10
 lang: en
 type: doc
 tags: [cli, fura]
 category: reference
+nav_title: "CLI reference"
 ---
 
 In a starter site, prefix each command with `uv run` to use the version

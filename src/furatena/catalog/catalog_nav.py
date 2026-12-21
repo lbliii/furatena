@@ -182,7 +182,7 @@ def resolve_doc_sections(
             continue
         index_slug = _section_index_slug(slug_prefix, section_id)
         index_node = get_index_node(index_slug)
-        label = index_node.title if index_node is not None else section_label(section_id)
+        label = index_node.nav_title if index_node is not None else section_label(section_id)
         sort_weight = (
             float(index_node.weight)
             if index_node is not None

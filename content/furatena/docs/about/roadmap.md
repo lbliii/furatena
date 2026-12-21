@@ -1,5 +1,5 @@
 ---
-title: Roadmap
+title: "Furatena roadmap for publishing and search"
 description: Product priorities for reviewed publishing, cited answers and versioned API documentation
 draft: false
 weight: 30
@@ -7,6 +7,7 @@ lang: en
 type: doc
 tags: [roadmap]
 category: about
+nav_title: "Roadmap"
 ---
 
 Furatena’s first product priority is to let a writer submit a Studio edit, share a protected preview with a reviewer, and publish the approved revision. The catalog already powers the reader, source editor and exports. The proposed milestones connect those pieces into workflows a team can use each week.

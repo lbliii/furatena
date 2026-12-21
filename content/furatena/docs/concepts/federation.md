@@ -1,11 +1,12 @@
 ---
-title: Federation
-description: Multiple content mounts and cross-mount linking
+title: "Link multiple documentation sources in Furatena"
+description: "Mount separate content directories in a shared catalog and link to a page in another mount."
 draft: false
 weight: 50
 lang: en
 type: doc
 category: concepts
+nav_title: "Federation"
 ---
 
 Federation lets one Furatena app serve multiple corpora:
