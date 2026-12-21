@@ -23,6 +23,32 @@
       </select>
     </label>
     {% end %}
+    {% if not embed_id %}
+    <details class="fura-http" hidden>
+      <summary>HTTP settings <span></span></summary>
+      <div data-http-local>
+        <label>Base URL<input type="url" placeholder="https://api.example.com" autocomplete="off" spellcheck="false"></label>
+        <label>Authentication<select aria-label="Authentication" autocomplete="off">
+          <option value="">No auth</option>
+          <option value="bearer">Bearer token</option>
+          <option value="basic">Basic</option>
+          <option value="api_key">API key</option>
+          <option value="oauth2">OAuth 2.0 token</option>
+          <option value="cookie">Cookie</option>
+        </select></label>
+        <label hidden>Cookie name<input data-cookie value="session" autocomplete="off"></label>
+        <label hidden>API key header<input data-key-name value="X-API-Key" autocomplete="off"></label>
+        <small data-env></small>
+        <div data-http-rows></div>
+        <div data-http-add>
+          <button type="button">+ Header</button>
+          <button type="button">+ Query</button>
+        </div>
+      </div>
+      <div data-http-live hidden></div>
+      <small role="alert" hidden></small>
+    </details>
+    {% end %}
     <div class="fura-request__fields" data-fields></div>
     <div class="fura-request__fields" data-local-fields hidden>
       {% for key in operation.query_names ?? [] %}
@@ -38,6 +64,26 @@
       {% end %}
       {% end %}
     </div>
+    {% if not embed_id %}
+    {% if operation.request_fields ?? [] %}
+    <div class="fura-body-shape" hidden>
+      {% for field in operation.request_fields %}
+      <button type="button" data-body-key="{{ field.name }}" data-property="{{ field.schema_json ?? '' }}" aria-label="Add {{ field.name }}">
+        <code>{{ field.name }}</code><small>{{ field.type }}</small>
+        {% if field.required %}<strong>Required</strong>{% end %}
+        {% if field.description %}<span>{{ field.description }}</span>{% end %}
+      </button>
+      {% end %}
+    </div>
+    {% end %}
+    <div class="fura-body-tools" hidden>
+      <span data-json-state role="status"></span>
+      {% if operation.request_skeleton ?? "" %}
+      <button type="button" data-insert-body="{{ operation.request_skeleton }}" hidden>Insert template</button>
+      {% end %}
+      <button type="button" data-format-json>Format JSON</button>
+    </div>
+    {% end %}
     <label data-body hidden>Request body · JSON
       <textarea rows="5" spellcheck="false" autocomplete="off" placeholder="{}"></textarea>
     </label>
@@ -66,6 +112,19 @@
       <pre data-snippet hidden></pre>
       <small data-base-note hidden>Set API_BASE_URL to the server origin, without a trailing slash.</small>
     </div>
+    {% if (operation.response_notes ?? none) and not embed_id and (operation.responses | length) > 1 %}
+    <details class="fura-response-notes">
+      <summary>Responses
+        {% for status in operation.responses %}<code data-status-code="{{ status }}">{{ status }}</code>{% end %}
+      </summary>
+      <dl>
+        {% for status in operation.responses %}
+        <div><dt><code data-status-code="{{ status }}">{{ status }}</code></dt>
+          <dd>{{ operation.response_notes[status] or "—" }}</dd></div>
+        {% end %}
+      </dl>
+    </details>
+    {% end %}
     {% if (operation.response_fields ?? []) and not embed_id %}
     <div class="fura-request__schema" hidden>
       <div class="fura-request__bar">
@@ -73,6 +132,9 @@
         <span data-example-status></span>
         <button type="button" data-api-copy="schema" aria-label="Copy response example">Copy</button>
       </div>
+      {% for label, html in operation.response_fields | response_examples %}
+      <template data-example-variant="{{ label }}">{{ html }}</template>
+      {% end %}
       <pre data-response-example></pre>
       <small>Illustrative values from the response schema</small>
     </div>

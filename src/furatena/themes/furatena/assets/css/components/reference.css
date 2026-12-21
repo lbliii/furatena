@@ -458,7 +458,8 @@
    horizontal overflow at 390px. `!important` is required because the global
    `pre { overflow-x: auto }` and Furatena's `.fura-code-block` live in
    separately-declared cascade layers; the override must win deterministically. */
-.docs-content[data-autodoc] .rosettes[data-language="python"] :is(pre, pre code),
+/* The enhanced usage pane owns its focusable, scrollable example. */
+.docs-content[data-autodoc] .rosettes[data-language="python"]:not(.fura-py-usage *) :is(pre, pre code),
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-member__signature,
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-member__body pre,
 .chirp-theme-docs-layout[data-chirp-theme-surface^="api"] .chirp-theme-reference-description pre,

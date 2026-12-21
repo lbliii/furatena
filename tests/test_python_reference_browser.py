@@ -17,12 +17,19 @@ from tests.test_kida_shell_browser import (
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_responsive
 @pytest.mark.browser_full
 async def test_find_python_symbol_and_follow_its_types(tmp_path: Path) -> None:
     site = _packaged_site(tmp_path)
     module = tmp_path / "src/furatena/catalog/freeze.py"
     module.parent.mkdir(parents=True)
-    module.write_bytes((REPO / "src/furatena/catalog/freeze.py").read_bytes())
+    module.write_text(
+        (REPO / "src/furatena/catalog/freeze.py")
+        .read_text()
+        .replace('on-disk IR."""', 'on-disk IR.\n\nFirst note.\n\nSecond note."""')
+    )
+    module.with_name("empty.py").write_text('"""Package utilities."""')
     config = tmp_path / "autodoc.yaml"
     config.write_text(
         "autodoc:\n  github_repo: org/project\n  github_branch: trunk\n  python:\n"
@@ -41,6 +48,10 @@ async def test_find_python_symbol_and_follow_its_types(tmp_path: Path) -> None:
             await page.route("**/*", _serve_docs(docs))
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
+            await page.goto(ORIGIN + "/library/furatena/catalog/empty/")
+            await expect(
+                page.get_by_text("Package utilities.", exact=True).filter(visible=True)
+            ).to_have_count(1)
             await page.goto(ORIGIN + "/library/")
             await expect(page.locator('[data-reference-layout="python"]')).to_be_visible()
             search = page.locator(".fura-jump input")
@@ -49,9 +60,25 @@ async def test_find_python_symbol_and_follow_its_types(tmp_path: Path) -> None:
             await expect(page).to_have_url(
                 ORIGIN + "/library/furatena/catalog/freeze/#furatenacatalogfreezefreeze_catalog"
             )
+            intro = page.locator(".fura-module-info")
+            await intro.locator("summary").click()
+            gap = await intro.evaluate(
+                """el => {
+                    const notes = [...el.querySelectorAll('p')].slice(-2);
+                    return notes[1].getBoundingClientRect().top - notes[0].getBoundingClientRect().bottom;
+                }"""
+            )
+            assert 0 < gap < 32
             active = page.locator(".fura-py-member.is-current")
+            await expect(
+                active.locator(".fura-py-meta + :is(h2,h3,h4) + .fura-py-signature")
+            ).to_contain_text("def freeze_catalog(")
             await expect(active.locator(".fura-py-usage pre")).to_contain_text(
                 "result = freeze_catalog(options)"
+            )
+            await expect(active.locator(".fura-py-usage pre")).to_have_attribute("tabindex", "0")
+            await expect(active.locator(".fura-py-usage pre code")).to_have_css(
+                "white-space", "pre"
             )
             await expect(active.locator(".fura-py-inspect")).to_contain_text("output_dir")
             source = await active.get_by_text("View source", exact=False).get_attribute("href")

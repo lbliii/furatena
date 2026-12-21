@@ -168,7 +168,7 @@ api_request = "partials/api_request.html"
 
 [imports."catalog/partials/docs_sidebar"]
 "components/doc_rails.html" = "sidebar"
-"partials/docs_nav_icons.html" = "nav_type_icon, docs_icon"
+"partials/docs_nav_icons.html" = "nav_type_icon, docs_icon, section_icon_name"
 
 [imports."catalog/partials/docs_sidebar_oob"]
 "components/doc_rails.html" = "filter_rail"
@@ -195,3 +195,9 @@ api_request = "partials/api_request.html"
 
 [imports."partials/gilded_design"]
 "partials/gilded_icons.html" = "gilt_icon"
+
+[imports."catalog/partials/reader_sections"]
+"partials/docs_nav_icons.html" = "docs_icon, section_icon_name"
+
+[imports."catalog/partials/search_shortcuts"]
+"partials/docs_nav_icons.html" = "docs_icon, section_icon_name"

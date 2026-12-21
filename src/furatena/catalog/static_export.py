@@ -332,6 +332,7 @@ def _route_fingerprint(
     renderer_fp: str,
     frozen_dir: Path | None,
     digests: dict[str, str],
+    api_digests: dict[tuple[str, ...], str],
 ) -> str:
     if url_path in {"/search", "/search/"}:
         return hashlib.sha256(
@@ -350,33 +351,36 @@ def _route_fingerprint(
     has_examples = "api-playground" in node.body_md
     if node.meta.get("source_provider") == "openapi" or has_examples:
         service = docs_app.render_context
-        pages = docs_app.catalog.doc_nodes(lang=service.request_language(node=node))
-        if has_examples:
-            parts = service.playground_parts(node, pages)
-            ops = [part["endpoint"] for part in parts if part["endpoint"]]
+        lang = service.request_language(node=node)
+        # The authorized peer set is invariant within one export and namespace.
+        # Hash it once, keeping each operation's execution settings route-specific.
+        namespace = (node.mount, node.edition, lang, service.api_index_path(node))
+        if has_examples or namespace not in api_digests:
+            pages = docs_app.catalog.doc_nodes(lang=lang)
+            if has_examples:
+                parts = service.playground_parts(node, pages)
+                ops = [part["endpoint"] for part in parts if part["endpoint"]]
+            else:
+                ops = service.api_operations(node, pages)
+            peers = [
+                (
+                    op.node_id,
+                    op.url,
+                    op.title,
+                    op.description,
+                    op.meta["api_operation"],
+                    op.meta.get("api_try_it") if has_examples else None,
+                )
+                for op in ops
+            ]
+            digest = hashlib.sha256(repr(peers).encode()).hexdigest()
+            if not has_examples:
+                api_digests[namespace] = digest
         else:
-            ops = service.api_operations(node, pages)
-        # Navigation depends on peers. An embedded panel also depends on the target's
-        # server list and must retire a removed operator destination on the next build.
+            digest = api_digests[namespace]
         renderer_fp = hashlib.sha256(
             repr(
-                (
-                    renderer_fp,
-                    service.playground_url,
-                    [
-                        (
-                            op.node_id,
-                            op.url,
-                            op.title,
-                            op.description,
-                            op.meta["api_operation"],
-                            op.meta.get("api_try_it")
-                            if has_examples or op.node_id == node.node_id
-                            else None,
-                        )
-                        for op in ops
-                    ],
-                )
+                (renderer_fp, service.playground_url, digest, node.meta.get("api_try_it"))
             ).encode()
         ).hexdigest()
     if docs_app.views.is_home_view(docs_app.views.resolve(node)):
@@ -1309,6 +1313,7 @@ async def _export_async(
                 "/docs-theme/local/js/fura-static-search.js"
             )
             digests: dict[str, str] = {}
+            api_digests: dict[tuple[str, ...], str] = {}
             page_jobs: list[tuple[str, Path, DocNode | None]] = []
             unique_cards: dict[str, Any] = {}
             page_asset_records: dict[str, PageAssetRecord] = {}
@@ -1321,6 +1326,7 @@ async def _export_async(
                     url_path,
                     renderer_fp=html_renderer,
                     digests=digests,
+                    api_digests=api_digests,
                     frozen_dir=frozen_dir,
                 )
                 node = pages.get(url_path)

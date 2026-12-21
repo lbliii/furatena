@@ -421,6 +421,8 @@ h1,h2,h3,h4,h5,h6,.brand-word,.vanilla-brand{{font-family:var(--font-display)}}
   --bg:var(--fura-bg); --paper:var(--bg); --card:var(--bg); --sheet:var(--bg);
   --top:var(--bg); --panel:var(--bg); --wash:var(--bg);
   --ink:var(--fura-text); --quiet:var(--ink); --muted:var(--ink);
+  --mast:var(--bg); --mast-ink:var(--ink); --mast-active:var(--accent);
+  --mast-link:var(--ink); --mast-rule:var(--hair); --mast-hover:var(--selection);
   --gold:var(--accent); --hair:color-mix(in srgb,var(--ink) 25%,var(--bg));
   --selection:color-mix(in srgb,var(--accent) 10%,var(--bg));
   --head:var(--font-display); --sans:var(--font-family-sans); --interface:var(--sans);

@@ -9,6 +9,7 @@ from furatena.catalog.application_roots import ApplicationRoots
 from furatena.catalog.assets import ThemeAssets, bundle_css, load_assets_manifest
 from furatena.catalog.brand import PREFIX
 from furatena.catalog.config import DocsConfig, ThemeConfig
+from furatena.catalog.example_runtime import validate_bundle
 from furatena.catalog.paths import BROWSER_ASSETS
 from furatena.catalog.presentation_pack import (
     PresentationPack,
@@ -250,6 +251,18 @@ class DocsTheme:
         )
         browser_reload_dirs.append(BROWSER_ASSETS)
         if not search_only:
+            project = docs.root / "example-python"
+            if project.exists() or project.is_symlink():
+                validate_bundle(project)
+                static_mounts.append(
+                    ThemeAssets(url_prefix="/docs-theme/local/python", directory=project)
+                )
+                browser_reload_dirs.append(project)
+            static_mounts.append(
+                ThemeAssets(
+                    url_prefix="/docs-theme/local/examples", directory=BROWSER_ASSETS / "examples"
+                )
+            )
             static_mounts.append(
                 ThemeAssets(url_prefix="/docs-assets/components", directory=BROWSER_ASSETS / "css")
             )

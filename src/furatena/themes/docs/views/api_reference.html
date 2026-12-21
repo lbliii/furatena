@@ -10,11 +10,14 @@
 {% if operation %}
 {% if (api_operations | default([])) | length > 1 %}
 <details class="fura-api-links">
-  <summary>HTTP operations</summary>
+  <summary>{% if (api_index_href ?? "") and operation.tags %}{{ operation.tags[0] }}{% else %}HTTP operations{% end %}</summary>
   <nav aria-label="HTTP operations">
+    {% if api_index_href ?? "" %}
+    <a class="fura-all-operations" href="{{ api_index_href }}"{{ route_link_attrs(api_index_href) | html_attrs }}>All operations <span>{{ api_operations | length }}</span></a>
+    {% end %}
     <input type="search" placeholder="Find an operation" aria-label="Find an operation" autocomplete="off" hidden>
     <ul>
-      {% for endpoint in api_operations %}
+      {% for endpoint in api_neighbors ?? api_operations %}
       {% let api = endpoint.meta.api_operation %}
       <li data-operation="{{ api.operation_id }}"{% if api.tags %} data-group="{{ api.tags[0] }}"{% end %}>
         <a href="{{ endpoint.url }}"{{ route_link_attrs(endpoint.url) | html_attrs }}{% if endpoint.node_id == node.node_id %} aria-current="page"{% end %}>
@@ -52,10 +55,10 @@
 
     {% if operation.response_fields ?? [] %}
     <section class="fura-response-fields" aria-labelledby="api-response-fields">
-      <h2 id="api-response-fields">Response fields</h2>
+      <h2 id="api-response-fields">{% if (operation.response_fields[0].array_item ?? false) and not operation.response_fields[0].variant %}Response item fields{% else %}Response fields{% end %}</h2>
       <dl>
         {% for field in operation.response_fields %}
-        <div data-variant="{{ field.variant }}" data-type="{{ field.type }}" data-code="{{ field.status ?? '' }}"{% if field.example_json ?? '' %} data-sample="{{ field.example_json }}"{% end %}>
+        <div data-variant="{{ field.variant }}"{% if field.array_item ?? false %} data-array-item{% end %} data-type="{{ field.type }}" data-code="{{ field.status ?? '' }}"{% if field.example_json ?? '' %} data-sample="{{ field.example_json }}"{% end %}>
           <dt><code>{{ field.name }}</code> <small>{{ field.type }}{% if field.required ?? false %} · required{% end %}</small>{% if field.variant %}<small data-variant-label>{{ field.variant }}</small>{% end %}</dt>
           {% if field.description %}<dd>{{ field.description }}</dd>{% end %}
           {% if field.children ?? [] %}
@@ -184,7 +187,7 @@
     <ul class="fura-endpoints" aria-label="Catalog-native API operation reference">
       {% for endpoint in api_operations %}
       {% let api = endpoint.meta.api_operation %}
-      <li>
+      <li{% if api_previews ?? none %} data-operation-preview="{{ api_previews[endpoint.node_id] }}"{% end %}>
         <a href="{{ endpoint.url }}"{{ route_link_attrs(endpoint.url) | html_attrs }}>
           <span class="fura-verb" data-method="{{ api.method }}">{{ api.method }}</span>
           <span>

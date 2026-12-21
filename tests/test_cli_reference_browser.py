@@ -11,6 +11,8 @@ from tests.test_kida_shell_browser import ORIGIN, REPO, _launch_chromium, _serve
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_responsive
 @pytest.mark.browser_full
 async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
     docs = DocsApp.from_paths(
@@ -36,6 +38,8 @@ async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
             cli = page.locator(".fura-cli")
             line = cli.locator("samp")
             await expect(line).to_contain_text("fura build ./public --full --base-path")
+            await cli.get_by_label("--incremental", exact=True).check()
+            await expect(cli.get_by_label("--full", exact=True)).not_to_be_checked()
             await cli.get_by_role("button", name="Domain root").click()
             await expect(line).to_have_text("fura build ./public --full --base-path /")
             search = cli.get_by_role("searchbox")
@@ -91,6 +95,9 @@ async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
             )
             await search.fill("fura serve")
             await search.press("Enter")
+            await cli.get_by_role("button", name="Alternate port").click()
+            await expect(line).to_contain_text("--port 8080")
+            await cli.get_by_role("button", name="Configured", exact=True).click()
             await cli.get_by_label("--preview", exact=True).check()
             await expect(line).to_have_text("fura serve --preview")
             await cli.get_by_role("button", name="Copy command").click()
@@ -99,6 +106,20 @@ async def test_cli_reference_builds_commands_and_restores_flag_links() -> None:
             await expect(line).to_have_text("fura serve --preview --json")
             await cli.get_by_role("button", name="Reset example").click()
             await expect(line).to_have_text("fura serve")
+            await page.goto(url + "#fura-theme")
+            children = cli.get_by_role("navigation", name="fura theme subcommands")
+            await expect(children).to_contain_text("Validate a site")
+            await expect(line).to_have_text("fura theme --help")
+            await page.goto(url + "#fura-mcp")
+            flags = cli.get_by_placeholder("Filter flags")
+            await flags.fill("--workers")
+            await expect(cli.locator(".fura-cli-option:visible")).to_have_count(1)
+            await flags.press("Enter")
+            await expect(cli.get_by_label("--workers", exact=True)).to_be_focused()
+            await flags.fill("no-such-option")
+            await expect(cli.locator(".fura-cli-heading [role=status]")).to_contain_text("0 /")
+            await page.goto(url + "#fura-mcp-workers")
+            await expect(cli.get_by_label("--workers", exact=True)).to_be_focused()
             await page.emulate_media(media="print")
             await expect(cli).to_be_hidden()
             await expect(page.locator("#fura-serve")).to_be_visible()

@@ -60,6 +60,7 @@ class CollectionSection:
     node: DocNode
     body_html: str
     anchor: str
+    title_anchor: str = ""
 
 
 class ViewRegistry:

@@ -255,6 +255,21 @@ def test_symbol_browser_keeps_heading_targets_and_original_api_content(pair, upg
         upgrade.compare_exports(old, new, version="0.6.2")
 
 
+def test_python_download_only_accepts_additions_to_existing_class(upgrade):
+    path = Path("api/example/index.md")
+    header = "## `example.Widget`\n\nA widget.\n\n"
+    original = header + "Args:\n    value: Original text.\n        Continued.\n\n"
+    current = header + "\n**Args**\n\n- `value`: Original text.\n  Continued.\n\n\n"
+    current += "```python\nWidget(value)\n```\n\n"
+    example = "### `example.Widget.fetch`\n\nUse fetch()."
+    upgrade._compare_download(path, original + example, current + example, version="0.8.4")
+    for lost in ("Original text.", "Continued.", "Use fetch().", "Widget(value)"):
+        with pytest.raises(AssertionError, match="downloadable"):
+            upgrade._compare_download(
+                path, original + example, (current + example).replace(lost, ""), version="0.8.4"
+            )
+
+
 def test_reference_release_preserves_generated_parameters(pair, upgrade) -> None:
     old, new = pair
     for root in pair:

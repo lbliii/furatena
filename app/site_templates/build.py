@@ -54,6 +54,7 @@ GLOBALS = (
     "fura_form_proof",
     "fura_presentation",
     "fura_reader",
+    "fura_python_runtime",
     "fura_static_nav_externalized",
     "route_link_attrs",
     "search_partial_attrs",
@@ -80,6 +81,7 @@ def hosted_layout(path: Path, name: str, bindings: dict) -> str:
         "html_attrs",
         "node_toc_items",
         "highlight_search",
+        "response_examples",
     ):
         env.filters[field] = host_only
     # This nested include inherits imports from both sidebar wrappers.

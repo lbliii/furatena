@@ -66,8 +66,8 @@ function indexCatalog({ pages, edges }, base) {
     const space = [page.mount, page.edition].filter(Boolean).join(' / ');
     const key = JSON.stringify([page.mount, page.edition, page.section]);
     if (!groups.has(key)) {
-      const title = (page.section || page.mount || 'Root').replaceAll('-', ' ')
-        .replace(/\b\w/g, c => c.toUpperCase()).replace(/^Api$/, 'API');
+      const title = !page.section && !page.slug ? page.title || 'Home' : (page.section || page.mount || 'Root').replaceAll('-', ' ')
+        .replace(/\b\w/g, c => c.toUpperCase()).replace(/^Api$/, 'API').replace(/^Cli$/, 'CLI');
       groups.set(key, { title, space, members: [], links: new Set() });
     }
     const group = groups.get(key);
@@ -219,18 +219,34 @@ function drawMap(body, catalog, state, navigate) {
     const query = input.value.trim().toLowerCase();
     const items = query ? pages.filter(n => [n.title, n.page.slug, n.group.space].join(' ').toLowerCase().includes(query))
       : group ? pages : catalog.groups;
-    const entries = items.map(item => {
-      const entry = row(item, item.members ? item.space : item.page.slug, () =>
+    // Draw a network only when at least one visible edge can be explored.
+    const visible = new Set(items);
+    chart.hidden = items.length > 288 || !items.some(item =>
+      Array.from(item.links).some(target => visible.has(target)));
+    const sections = !query && !group;
+    const showSpace = sections && new Set(items.map(item => item.space)).size > 1;
+    const sizes = sections && chart.hidden;
+    const largest = sizes ? items.reduce((max, item) => Math.max(max, item.members.length), 1) : 1;
+    const ordered = sizes ? [...items].sort((a, b) => b.members.length - a.members.length ||
+      a.title.localeCompare(b.title)) : items;
+    const entries = ordered.map(item => {
+      const detail = item.members ? (showSpace ? item.space : '') : item.page.slug;
+      const entry = row(item, detail, () =>
         navigate(item.members ? { group: item } : { node: item, view: 'connections' }));
       if (item.members) entry.append(el('span', '', item.members.length));
+      if (sizes) {
+        const bar = el('meter');
+        bar.max = largest;
+        bar.value = item.members.length;
+        bar.setAttribute('aria-hidden', 'true');
+        entry.append(bar);
+      }
       return entry;
     });
     list.replaceChildren(label(group || query ? 'Pages' : 'Sections', items.length), ...entries);
     if (!items.length) list.append(el('p', '', 'No pages found.'));
-    // Keep dense catalogs searchable without drawing overlapping hit targets.
-    chart.hidden = !items.length || items.length > 288;
-    if (!chart.hidden) chart.replaceChildren(network(items, entries),
-      el('small', '', group || query ? 'Links between these pages' : 'Links between sections · Select a section to explore'));
+    chart.replaceChildren();
+    if (!chart.hidden) chart.append(network(items, entries));
   }
   input.oninput = update;
   update();

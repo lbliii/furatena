@@ -130,6 +130,7 @@ def _register_stub_filters_and_globals(env: Environment) -> None:
         "collection_toc_items",
         "html_attrs",
         "highlight_search",
+        "response_examples",
     ):
         if name not in env.filters:
             env.filters[name] = _identity
@@ -148,6 +149,7 @@ def _register_stub_filters_and_globals(env: Environment) -> None:
         "fura_effects_cards": lambda: "flat",
         "fura_effects_hero": lambda: "wash",
         "fura_reader": lambda: "",
+        "fura_python_runtime": lambda: "",
         "fura_presentation": lambda: {
             "content_digest": "lint",
             "layout": {"id": "lint", "version": "0.0.0", "source": "compatibility"},

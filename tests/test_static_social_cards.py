@@ -307,8 +307,8 @@ def test_selected_skin_and_customer_assets_drive_live_and_incremental_cards(tmp_
     docs = _themed_site(tmp_path)
     style = docs.render_context.card_theme
     assert style.background == (255, 255, 255)
-    assert style.text == (24, 24, 24)
-    assert style.accent == (0, 0, 0)
+    assert style.text == (20, 33, 59)
+    assert style.accent == (36, 84, 204)
     assert not style.logo
     assert style.display == style.sans
 

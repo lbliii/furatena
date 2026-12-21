@@ -260,3 +260,61 @@ async def test_dns_is_part_of_total_deadline(monkeypatch) -> None:
     with pytest.raises(live.LiveError) as failed:
         await _call()
     assert failed.value.status == 504
+
+
+@pytest.mark.parametrize(
+    ("scheme", "header", "secret", "line"),
+    [
+        ("basic", "Authorization", "foo:bar", "Authorization: Basic Zm9vOmJhcg=="),
+        ("oauth2", "Authorization", "sample", "Authorization: Bearer sample"),
+        ("cookie", "Cookie", "sample", "Cookie: session=sample"),
+    ],
+)
+async def test_live_auth_and_rejection_of_echoes(monkeypatch, scheme, header, secret, line) -> None:
+    writer = _writer()
+    connect = AsyncMock(return_value=(_reader(_OK), writer))
+    monkeypatch.setattr(live, "_connect", connect)
+
+    async def send():
+        return await live.execute_live(
+            base_url=_BASE,
+            method="GET",
+            target="/books",
+            body=None,
+            credential=secret,
+            header=header,
+            scheme=scheme,
+            cookie_name="session",
+            headers={"Prefer": "return=minimal"},
+        )
+
+    await send()
+    wire = writer.write.call_args.args[0].split(b"\r\n")
+    assert line.encode() in wire and b"Prefer: return=minimal" in wire
+    for value in (secret, secret.split(":")[-1], line.split()[-1]):
+        raw = b'"' + value.encode() + b'"'
+        connect.return_value = (
+            _reader(_JSON + f"Content-Length: {len(raw)}\r\n\r\n".encode() + raw),
+            _writer(),
+        )
+        with pytest.raises(live.LiveError):
+            await send()
+
+
+async def test_oauth_form_transport(monkeypatch) -> None:
+    writer = _writer()
+    payload = b'{"access_token":"test", "extras":"drop"}'
+    stream = _reader(_JSON + f"Content-Length: {len(payload)}\r\n\r\n".encode() + payload)
+    monkeypatch.setattr(live, "_connect", AsyncMock(return_value=(stream, writer)))
+    result = await live.exchange_token(
+        "https://id.example.org/oauth/token",
+        {"grant_type": "authorization_code", "code": "A&B=2"},
+        "abc",
+        "def",
+        "client_secret_basic",
+    )
+    assert result == {"access_token": "test"}
+    wire = writer.write.call_args.args[0]
+    assert wire.startswith(b"POST /oauth/token HTTP/1.1\r\nHost: id.example.org\r\n")
+    assert b"Authorization: Basic YWJjOmRlZg==\r\n" in wire
+    assert wire.endswith(b"grant_type=authorization_code&code=A%26B%3D2")

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote, unquote
 
-from furatena.catalog.paths import PACKAGED_THEMES
+from furatena.catalog.paths import BROWSER_ASSETS, PACKAGED_THEMES
 from furatena.catalog.presentation_pack import PresentationRecord
 
 
@@ -259,7 +259,18 @@ def _web_files(theme: PublishedTheme) -> dict[str, Path]:
         for path in candidates:
             relative = path.relative_to(root)
             if (
-                path.suffix.lower() not in WEB_ASSET_SUFFIXES
+                (
+                    path.suffix.lower() not in WEB_ASSET_SUFFIXES
+                    and path
+                    not in {
+                        BROWSER_ASSETS / "examples/runner.html",
+                        BROWSER_ASSETS / "examples/oauth.html",
+                    }
+                    and not (
+                        mount.url_prefix == "/docs-theme/local/python"
+                        and relative.as_posix() in {"python_stdlib.zip", "project.zip"}
+                    )
+                )
                 or path.is_symlink()
                 or any(part.startswith(".") or part == "__pycache__" for part in relative.parts)
                 or not path.is_file()

@@ -70,7 +70,9 @@
   }
 
   function openActiveTrail(root) {
-    var active = root.querySelector(ACTIVE_SELECTOR);
+    // Shared fragments may still mark the section root as the active summary.
+    var active = root.querySelector('.chirp-theme-docs-nav [aria-current="page"]') ||
+      root.querySelector(ACTIVE_SELECTOR);
     if (!active) return;
 
     var node = active.parentElement;
@@ -85,10 +87,158 @@
     }
   }
 
+  // Search only the links shipped in this authorized section. Preserve the
+  // disclosure tree so clearing the filter restores the original reading state.
+  var preparedTrees = new WeakSet();
+  function prepareTree(root) {
+    const tree = root.querySelector('.chirp-theme-docs-nav');
+    if (!tree || preparedTrees.has(tree) || !root.querySelector('.docs-field-guide')) return;
+    preparedTrees.add(tree);
+    root.querySelectorAll('[data-tree-filter]').forEach(item => item.remove());
+    if (tree.hasAttribute('data-filtered')) {
+      tree.hidden = false;
+      tree.removeAttribute('data-filtered');
+    }
+    // A collection that links to several section roots has no current
+    // branch. Show its children instead of the first section's fallback.
+    const page = root.closest('.chirp-theme-docs-layout');
+    const children = page?.querySelectorAll('.docs-section-children a[href]') || [];
+    const sections = new Map(Array.from(page?.querySelectorAll('#reader-sections > a[href]') || [],
+      item => [item.href, item]));
+    const roots = Array.from(children).filter(child => sections.has(child.href));
+    if (roots.length > 1 && !tree.querySelector('[aria-current=page]')) {
+      const directory = document.createElement('div');
+      directory.className = 'docs-sibling-sections';
+      for (const child of roots) {
+        const link = sections.get(child.href).cloneNode(true);
+        link.hidden = false;
+        directory.append(link);
+      }
+      tree.replaceChildren(directory);
+      return;
+    }
+    const links = Array.from(tree.querySelectorAll('a[href]'));
+    // The symbol index already has a finder. Open the single package
+    // root so the rail displays its namespaces rather than a second input.
+    if (page?.dataset.referenceLayout === 'python' && page.querySelector('#modules ~ ul')) {
+      const packages = tree.querySelectorAll('.chirp-theme-docs-nav__section--depth-1');
+      if (packages.length === 1) {
+        const toggle = packages[0].querySelector(TOGGLE_SELECTOR);
+        if (toggle) setExpanded(toggle, true);
+      }
+      return;
+    }
+    if (links.length < 24) return;
+    // A quiet count on a closed branch shows which groups contain deep
+    // catalogs. Keep accessible names and filter text unchanged.
+    for (const header of tree.querySelectorAll('.chirp-theme-docs-nav__section--depth-1 > .chirp-theme-docs-nav__section-header')) {
+      const count = header.nextElementSibling?.querySelectorAll('a[href]').length;
+      if (count) header.dataset.pages = count;
+    }
+    const active = tree.querySelector('a[aria-current=page]');
+    if (active) requestAnimationFrame(() => {
+      if (!active.isConnected || !tree.clientHeight || tree.scrollTop) return;
+      const offset = active.getBoundingClientRect().top - tree.getBoundingClientRect().top;
+      if (offset + active.offsetHeight > tree.clientHeight) tree.scrollTop = offset - tree.clientHeight / 3;
+    });
+    const field = document.createElement('input');
+    field.type = 'search';
+    field.dataset.treeFilter = '';
+    field.autocomplete = 'off';
+    field.placeholder = 'Filter this section';
+    field.setAttribute('aria-label', field.placeholder);
+    const results = document.createElement('div');
+    results.dataset.treeFilter = '';
+    results.hidden = true;
+    const tools = document.createElement('header');
+    tools.dataset.treeFilter = '';
+    tools.className = 'fura-tree-tools';
+    tools.append(field);
+    tree.before(tools, results);
+    const toggles = Array.from(tree.querySelectorAll(TOGGLE_SELECTOR));
+    if (toggles.length > 1) {
+      const fold = document.createElement('button');
+      fold.type = 'button';
+      fold.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5-4 5 4m-10 6 5 4 5-4"/></svg>';
+      const sync = () => {
+        const collapse = toggles.some(toggle => toggle.getAttribute('aria-expanded') === 'true');
+        fold.dataset.collapse = String(collapse);
+        fold.querySelector('path').setAttribute('d', collapse
+          ? 'm5 3 5 4 5-4M5 17l5-4 5 4' : 'm5 7 5-4 5 4m-10 6 5 4 5-4');
+        fold.title = collapse ? 'Collapse all groups' : 'Expand all groups';
+        fold.setAttribute('aria-label', fold.title);
+      };
+      fold.addEventListener('click', () => {
+        const expand = fold.dataset.collapse !== 'true';
+        for (const toggle of toggles) setExpanded(toggle, expand);
+        sync();
+        tree.scrollTop = 0;
+      });
+      field.addEventListener('input', () => { fold.hidden = !!field.value.trim(); });
+      tree.addEventListener('click', sync);
+      sync();
+      tools.append(fold);
+    }
+    const rows = links.map(link => {
+      const name = page?.dataset.referenceLayout === 'python' && link.title
+        ? link.title : link.textContent.trim();
+      const branch = link.closest('.chirp-theme-docs-nav__section-links');
+      const group = branch?.parentElement.querySelector(':scope > a, :scope > .chirp-theme-docs-nav__section-header a');
+      const context = group?.textContent.trim() || '';
+      return {link, name, context, text: (name + ' ' + context).toLowerCase()};
+    });
+    field.addEventListener('input', () => {
+      const query = field.value.trim().toLowerCase();
+      tree.toggleAttribute('data-filtered', !!query);
+      tree.hidden = !!query;
+      results.hidden = !query;
+      results.replaceChildren();
+      if (!query) return;
+      const words = query.split(/\s+/);
+      for (const row of rows) {
+        if (!words.every(word => row.text.includes(word))) continue;
+        const link = row.link.cloneNode(false);
+        link.removeAttribute('class');
+        link.removeAttribute('id');
+        link.textContent = row.name;
+        if (row.context) {
+          const group = document.createElement('small');
+          group.textContent = row.context;
+          link.append(group);
+        }
+        results.append(link);
+      }
+      if (!results.childElementCount) results.textContent = 'No pages in this section.';
+    });
+    function navigate(event) {
+      if (event.isComposing || results.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        field.value = '';
+        field.dispatchEvent(new Event('input'));
+        field.focus();
+        return;
+      }
+      if (event.key === 'Enter' && event.target === field) {
+        event.preventDefault();
+        results.querySelector('a')?.click();
+      }
+      if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      const controls = [field, ...results.children];
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      event.preventDefault();
+      controls[(controls.indexOf(event.target) + step + controls.length) % controls.length].focus();
+    }
+    field.addEventListener('keydown', navigate);
+    results.addEventListener('keydown', navigate);
+  }
+
   function enhanceCatalogRoot(root) {
     labelSidebarLandmark(root);
     initToggles(root);
     openActiveTrail(root);
+    prepareTree(root);
   }
 
   function normalizePath(path) {
@@ -114,7 +264,7 @@
         }
       } else {
         link.removeAttribute('aria-current');
-        link.classList.remove('is-active', 'fura-sidebar__link--active');
+        link.classList.remove('is-active', 'fura-sidebar__link--active', 'chirp-theme-docs-nav__summary-link--active');
       }
     });
   }
@@ -131,7 +281,9 @@
         saved.push([selector, pageParts.querySelector(selector)]);
       });
     }
+    const operationNav = aside.querySelector('.fura-api-links, .fura-resources');
     aside.innerHTML = html;
+    if (operationNav) aside.querySelector('.docs-field-guide')?.after(operationNav);
     saved.forEach(function (entry) {
       var node = entry[1];
       if (!node) return;

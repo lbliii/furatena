@@ -123,7 +123,9 @@
   function updatePopoverActiveStates(menu) {
     var current = getStoredTheme();
     menu.querySelectorAll('[data-appearance]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-appearance') === current);
+      const selected = btn.getAttribute('data-appearance') === current;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
     });
   }
 

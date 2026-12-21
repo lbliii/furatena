@@ -1189,6 +1189,9 @@ async def test_section_card_and_mobile_journey_labels() -> None:
             for width in (400, 320):
                 await page.set_viewport_size({"width": width, "height": 871})
                 await page.evaluate("document.fonts.ready")
+                await page.evaluate(
+                    "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+                )
                 labels = (
                     page.get_by_role("table")
                     .filter(has=page.get_by_role("columnheader", name="Task", exact=True))
@@ -1370,7 +1373,9 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
                 await tool.blur()
                 await expect(tool).to_have_css("color", muted)
             await page.get_by_role("button", name="Page formats").click()
-            await expect(page.locator("[data-reader-markdown]")).to_contain_text("Glossary")
+            await expect(page.locator("[data-reader-markdown]")).to_contain_text(
+                "# Furatena documentation glossary"
+            )
             await page.keyboard.press("Escape")
             await page.get_by_role("button", name="Backlinks").click()
             await expect(page.locator("#reader-links a").first).to_be_visible()
@@ -1488,8 +1493,12 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
             await expect(results.locator(".search-page__result-link").first).to_contain_text(
                 "Next article"
             )
+            counts = page.locator(".search-shell-scope-rail__count")
+            # The first article links to Next and is itself a search hit.
+            await expect(counts.first).to_have_text("2")
             await query.fill("<b>unused</b>")
             await expect(results).to_contain_text("<b>unused</b>")
+            await expect(counts.first).to_have_attribute("hidden", "")
             await expect(results.locator("b")).to_have_count(0)
             summary = page.locator(".search-workspace-panel__summary")
             await expect(summary).to_have_css("display", "flex")
@@ -1546,6 +1555,10 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await page.goto(ORIGIN + "/portal/")
             await page.locator('[data-catalog-explorer="map"]').click()
             await expect(title).to_have_text("Catalog map")
+            close = explorer.get_by_role("button", name="Close explorer")
+            await expect(close).to_be_visible()
+            assert await close.evaluate("""button => getComputedStyle(button).color !==
+                getComputedStyle(button.closest('dialog')).backgroundColor""")
             await explorer.locator(".ce-row").filter(has_text="Get Started").first.click()
             await expect(title).to_have_text("Get Started")
             await explorer.locator("input").fill("quickstart")

@@ -163,7 +163,11 @@ def test_api_portal_openapi_fixture_is_valid_json_projection(tmp_path: Path) -> 
 
     payload = json.loads((app_root / "frozen/catalog.json").read_text(encoding="utf-8"))
     serialized = json.dumps(payload, sort_keys=True)
-    assert "listWidgets" in serialized
+    assert {"listWidgets", "getWidget", "createWidget"} <= {
+        page["api_operation"]["operation_id"]
+        for page in payload["pages"]
+        if page.get("api_operation")
+    }
     assert "openapi-operation" in serialized
 
 

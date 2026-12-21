@@ -1,15 +1,14 @@
 /* Public palette. Site packs and Brand Kit can override individual tokens. */
-@layer docs.tokens {
-  :root {
-    --bg: light-dark(#ffffff, #161616);
-    --ink: light-dark(#181818, #f5f5f5);
-    --accent: light-dark(#000000, #ffffff);
-    --fura-bg: var(--bg);
-    --fura-text: var(--ink);
-    --fura-accent: var(--accent);
-    --interface: var(--font-family-sans, system-ui, sans-serif);
-    --book: var(--interface);
-    --head: var(--interface);
-    --mono: ui-monospace, monospace;
-  }
+html {
+  --bg: light-dark(#ffffff, #101622);
+  --ink: light-dark(#14213b, #eef3ff);
+  --accent: light-dark(#2454cc, #94b5ff);
+  --fura-bg: var(--bg);
+  --fura-text: var(--ink);
+  --fura-accent: var(--accent);
+  --interface: var(--font-family-sans, system-ui, sans-serif);
+  --book: var(--interface);
+  --head: var(--interface);
+  --mono: ui-monospace, monospace;
 }
+html[data-theme="oled"] { --bg: #000; }

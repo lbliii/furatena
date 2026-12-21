@@ -130,7 +130,7 @@ def guard(name: str, version: str, rollout: LibraryRollout) -> None:
                 raise ValueError(f"{repo} has disabled {key}")
 
 
-def resolve_publisher_lock(version: str, previous: str) -> str:
+def resolve_publisher_lock(version: str, previous: str, *, search_path: str = os.defpath) -> str:
     """Resolve wheel dependencies with deployed versions as preferences.
 
     Only pass plain pins to uv. Never interpret library-provided options, URLs,
@@ -171,7 +171,7 @@ def resolve_publisher_lock(version: str, previous: str) -> str:
                 "-",
             ],
             cwd=tmp,
-            env={"PATH": os.environ["PATH"], "HOME": tmp},
+            env={"PATH": search_path, "HOME": tmp},
             input=f"furatena[woff2]=={version}\n",
             text=True,
             check=True,
@@ -183,7 +183,9 @@ def resolve_publisher_lock(version: str, previous: str) -> str:
     return "\n".join([*header, *resolved, ""])
 
 
-def bump(pin: Pin, source: bytes, lock: bytes, version: str) -> dict[str, str]:
+def bump(
+    pin: Pin, source: bytes, lock: bytes, version: str, *, search_path: str = os.defpath
+) -> dict[str, str]:
     if not re.fullmatch(VERSION, version) or tuple(map(int, version.split("."))) < tuple(
         map(int, pin.version.split("."))
     ):
@@ -198,7 +200,7 @@ def bump(pin: Pin, source: bytes, lock: bytes, version: str) -> dict[str, str]:
         return {}
     return {
         SOURCE: source.decode().replace(requirement, f"furatena[woff2]=={version}"),
-        LOCK: resolve_publisher_lock(version, lock.decode()),
+        LOCK: resolve_publisher_lock(version, lock.decode(), search_path=search_path),
     }
 
 
@@ -216,7 +218,13 @@ def open_upgrade(settings: Settings, name: str, pin: Pin, version: str, mode: st
         and entry["path"].endswith("/presentation-pack.json")
     )
     changes: dict[str, str | None] = dict(
-        bump(pin, fetch(f"{raw}/{SOURCE}"), fetch(f"{raw}/{LOCK}"), version)
+        bump(
+            pin,
+            fetch(f"{raw}/{SOURCE}"),
+            fetch(f"{raw}/{LOCK}"),
+            version,
+            search_path=settings.process_env.get("PATH", os.defpath),
+        )
     )
     # Same candidate the library-site checks build: pin bump plus the target
     # version's configuration migrations, run by this Furatena checkout.

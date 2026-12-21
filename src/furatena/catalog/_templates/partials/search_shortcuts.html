@@ -1,1 +1,14 @@
-<p class="search-modal__empty-hint">Search by title, heading or keyword</p>
+{% from "partials/docs_nav_icons.html" import docs_icon, section_icon_name %}
+{% if not (search_scope | default('')) and site_nav?.documentation?.links %}
+<nav class="docs-section-shortcuts" data-search-shortcuts aria-label="{{ t('Sections') }}">
+  {% for link in site_nav.documentation.links %}
+  <a href="{{ link.href }}">
+    {{ docs_icon(link.icon ?? (section_icon_name(link.label, link.href) | trim), 18) }}
+    <strong>{{ link.label }}</strong>
+    {{ docs_icon("arrow-right", 16) }}
+  </a>
+  {% end %}
+</nav>
+{% else %}
+<p class="search-modal__empty-hint">{{ t('Search by title, heading or keyword') }}</p>
+{% end %}

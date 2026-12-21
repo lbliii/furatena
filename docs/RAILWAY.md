@@ -30,6 +30,16 @@ Use the embedded playground when Railway serves the docs. For a static site,
 run the same playground as a separate Pounce service. Both deployments start
 with live calls disabled. Local preview remains available without a service.
 
+Select **Open client** on an operation to work with the request and response side
+by side. Duplicate a request to compare up to eight drafts within that operation.
+Changing modes clears the draft list. Live mode keeps a single editor. Drafts
+do not store playground tokens. The response search matches scalar values and
+JSON Pointer paths. Pin a sandbox or demo response to compare subsequent
+results, then unpin to return to normal search. Closing the client discards the
+comparison. The time includes the gateway round trip and the size is
+measured on the compact JSON body. Cancel stops waiting for the reply and cannot
+undo an upstream write.
+
 ### Connect a read-only public API
 
 Deploy the public API and the gateway as separate services when a static
@@ -190,8 +200,8 @@ out of the policy, OpenAPI specification, examples, exports and logs.
    Use 32–512 random printable ASCII characters without spaces.
    For authenticated upstream operations, set `credential_env` to the name of
    a separate, narrowly scoped server credential. The default upstream header
-   is `Authorization` with a Bearer token. Set `header` to `X-API-Key` for
-   key authentication.
+   is `Authorization` with a Bearer token. Select a different scheme with
+   `live.scheme` as described below.
 4. Restart the service. A live client sends `mode` set to `live` and
    `Authorization: Bearer <playground-access-token>`. Omit `session`. Keep
    the upstream credential on the server. An origin check alone cannot
@@ -203,6 +213,92 @@ Upstream responses must be uncompressed JSON of at most 256 KiB or an
 empty 204 or 205 response. The service rejects redirects and times out
 after ten seconds. Check the upstream state before retrying a timed-out
 write. Rotate both secrets by changing their values and restarting the service.
+
+### HTTP settings
+
+Local preview accepts an HTTPS base URL, additional query parameters and
+public headers. These edit the generated cURL, Python and JavaScript
+examples only. Use the authentication selector for secrets. Examples
+reference environment variables and JavaScript uses Node.js for authenticated
+requests. Never paste secrets into the URL, query, body or custom headers.
+Switching to a gateway mode excludes these local overrides.
+
+| `live.scheme` | Server variable named by `credential_env` | Upstream request |
+| --- | --- | --- |
+| `bearer` | Token | Bearer authorization |
+| `oauth2` | Already issued access token | Bearer authorization, no grant or refresh flow |
+| `basic` | Printable ASCII `user:password` without spaces | Basic authorization |
+| `api_key` | Key | `X-API-Key` (also selected by the legacy header setting) |
+| `cookie` | Single cookie value | Set `live.cookie_name` to the cookie name |
+
+To expose optional header fields, add e.g. `"headers": ["Accept-Language", "Prefer"]`
+to an approved live operation rule. The remaining available names are
+`If-Match`, `If-None-Match`, `X-Request-ID` and `X-GitHub-Api-Version`.
+Use these exact names in the execution payload's `headers` object. Values
+must contain 1–512 printable ASCII characters. The gateway never forwards
+the reader's browser cookies. A sandbox or demo cannot send custom headers.
+
+### Managed OAuth 2.0
+
+To exchange grants in the API client, configure one provider per gateway.
+Use a dedicated development client. The site operator determines the client,
+allowed flows, scopes and upstream. Every reader with the playground token
+can request any of these scopes on every approved live operation. Enable
+client credentials only when sharing that machine identity is intended.
+
+Replace the policy's `live` object with a configuration like this one. Omit
+`credential_env` for managed OAuth. Keep the separate playground access token.
+
+```json
+{
+  "enabled": true,
+  "base_url": "https://api.example.org",
+  "access_token_env": "PLAYGROUND_TOKEN",
+  "scheme": "oauth2",
+  "oauth2": {
+    "client_id": "atlas-docs",
+    "client_secret_env": "OAUTH_CLIENT_SECRET",
+    "token_auth": "client_secret_basic",
+    "authorization_url": "https://id.example.org/authorize",
+    "token_url": "https://id.example.org/token",
+    "grants": ["authorization_code", "client_credentials"],
+    "scopes": ["repo:read", "repo:write"],
+    "redirect_path": "/manual/docs-theme/local/examples/oauth.html"
+  }
+}
+```
+
+- Register the exact callback URL for each approved documentation origin.
+  For this example use `https://docs.example.org/manual/docs-theme/local/examples/oauth.html`.
+  Adjust `/manual` to the published base path. The default path has no prefix.
+  Keep the callback HTML and JS together. Exclude callback query strings
+  from access logs and analytics. Use a dedicated, trusted documentation origin.
+- Authorization code uses PKCE with S256 and a single-use state. The reader
+  needs popups and BroadcastChannel. The provider must support a query
+  response with a code. For a public client, omit the secret and token auth
+  fields and allow only `authorization_code`.
+- For a machine client, include a secret and enable `client_credentials`.
+  Omit `authorization_url` for machine-only deployments. Confidential clients
+  can also use `client_secret_post`. Token endpoints must return JSON bearer
+  grants. An empty scope list requests provider defaults. Explicit scope lists
+  limit the reader's choices. Use a restricted client at the provider too.
+- In **Live**, enter the playground token, select the grant and scopes, then
+  **Authorize**. **Refresh** rotates the connection when the provider supplies
+  a refresh token. Otherwise reconnect upon expiry. The client never retries
+  a write after authorization. **Disconnect** drops the gateway connection.
+  To revoke a provider grant, use the provider's account controls.
+
+Pending consent expires in five minutes. The gateway bounds each active
+connection to one hour per exchange, with a 15-minute access lifetime when
+the provider omits expiry. It stores provider credentials in memory. The
+opaque connection is bound to the calling origin and operation. Keep the
+gateway on one worker. Leaving live mode or clearing the token drops the
+browser handle. Reloading a page requires a new connection.
+
+In the expanded editor, **Fields** opens the request schema. Use Ctrl/⌘ + F
+for response search, Ctrl/⌘ + Shift + F in the body for JSON formatting,
+and Ctrl/⌘ + Enter to send an enabled request.
+
 
 ## Optional private-image template
 

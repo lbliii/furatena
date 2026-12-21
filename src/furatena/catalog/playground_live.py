@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import ipaddress
 import json
@@ -10,7 +11,8 @@ import re
 import socket
 import ssl
 from http.client import HTTPException, parse_headers
-from urllib.parse import urlsplit
+from typing import Any
+from urllib.parse import quote_plus, urlencode, urlsplit
 
 _TIMEOUT = 10.0
 _MAX_BYTES = 256 * 1024
@@ -25,6 +27,53 @@ class LiveError(Exception):
     def __init__(self, status: int = 502) -> None:
         self.status = status
         super().__init__("Upstream timed out" if status == 504 else "Upstream request failed")
+
+
+PUBLIC_HEADERS = frozenset(
+    {
+        "Accept-Language",
+        "X-Request-ID",
+        "If-None-Match",
+        "If-Match",
+        "Prefer",
+        "X-GitHub-Api-Version",
+    }
+)
+
+
+def valid_headers(
+    values: object, allowed: tuple[str, ...] | frozenset[str] = PUBLIC_HEADERS
+) -> bool:
+    return isinstance(values, dict) and all(
+        name in allowed and isinstance(value, str) and re.fullmatch(r"[ -~]{1,512}", value)
+        for name, value in values.items()
+    )
+
+
+def auth_header(
+    header: str, scheme: str, cookie: str, credential: str
+) -> tuple[str, tuple[str, ...]]:
+    """Return one operator-pinned header and all secret forms to check for echoes."""
+    if not re.fullmatch(r"[!-~]+", credential):
+        raise ValueError("Supply a nonempty credential using printable ASCII without spaces.")
+    if header == "Authorization":
+        if scheme in {"bearer", "oauth2"}:
+            return "Authorization: Bearer " + credential, (credential,)
+        if scheme == "basic":
+            user, _, password = credential.partition(":")
+            if user and password:
+                encoded = base64.b64encode(credential.encode("ascii")).decode()
+                return "Authorization: Basic " + encoded, (credential, password, encoded)
+    if scheme == "api_key" and header == "X-API-Key":
+        return "X-API-Key: " + credential, (credential,)
+    if (
+        scheme == "cookie"
+        and header == "Cookie"
+        and re.fullmatch(r"[\w.-]{1,64}", cookie, re.ASCII)
+        and not any(c in credential for c in '";,\\')
+    ):
+        return f"Cookie: {cookie}={credential}", (credential,)
+    raise ValueError("Check the upstream authentication scheme, header and credential format.")
 
 
 def _public(address: str) -> bool:
@@ -151,7 +200,7 @@ def _echo(value: object, secret: str) -> bool:
     return secret in str(value)
 
 
-async def _response(reader: asyncio.StreamReader, secret: str | None) -> tuple[int, object]:
+async def _response(reader: asyncio.StreamReader, secrets: tuple[str, ...]) -> tuple[int, object]:
     head = await reader.readuntil(b"\r\n\r\n")
     if len(head) > _MAX_HEADERS:
         raise LiveError()
@@ -182,7 +231,7 @@ async def _response(reader: asyncio.StreamReader, secret: str | None) -> tuple[i
     # Reject non-finite numbers, lone surrogates and credentials, including
     # credentials that were escaped in the incoming JSON.
     json.dumps(result, allow_nan=False, ensure_ascii=False).encode()
-    if secret and (secret.encode() in raw or _echo(result, secret)):
+    if any(secret.encode() in raw or _echo(result, secret) for secret in secrets):
         raise LiveError()
     return status, result
 
@@ -195,6 +244,9 @@ async def execute_live(
     body: dict[str, object] | None,
     credential: str | None,
     header: str = "Authorization",
+    scheme: str = "",
+    cookie_name: str = "",
+    headers: dict[str, str] | None = None,
 ) -> tuple[int, object]:
     """Submit one approved operation. Never follow redirects or forward browser headers."""
     try:
@@ -207,7 +259,8 @@ async def execute_live(
             or not re.fullmatch(r"[!-~]+", target)
             or "#" in target
             or "\\" in target
-            or header not in {"Authorization", "X-API-Key"}
+            or header not in {"Authorization", "X-API-Key", "Cookie"}
+            or (headers is not None and not valid_headers(headers))
         ):
             raise LiveError()
         request = [
@@ -217,23 +270,64 @@ async def execute_live(
             "Accept: application/json",
             "Accept-Encoding: identity",
         ]
+        request.extend(f"{key}: {value}" for key, value in (headers or {}).items())
+        secrets: tuple[str, ...] = ()
         if credential is not None:
-            if not re.fullmatch(r"[!-~]+", credential):
-                raise LiveError()
-            prefix = "Bearer " if header == "Authorization" else ""
-            request.append(f"{header}: {prefix}{credential}")
+            scheme = scheme or ("api_key" if header == "X-API-Key" else "bearer")
+            line, secrets = auth_header(header, scheme, cookie_name, credential)
+            request.append(line)
         payload = b""
         if body is not None:
             payload = json.dumps(body, allow_nan=False, separators=(",", ":")).encode()
             request.extend(("Content-Type: application/json", f"Content-Length: {len(payload)}"))
         wire = ("\r\n".join(request) + "\r\n\r\n").encode("ascii") + payload
 
+        return await _send(base.hostname, base.port or 443, wire, secrets)
+    except ValueError, TypeError, RecursionError:
+        raise LiveError() from None
+
+
+async def exchange_token(
+    endpoint: str, fields: dict[str, str], client: str, secret: str, auth: str
+) -> dict[str, Any]:
+    """POST only to the pinned token endpoint, with the same DNS, TLS and response limits."""
+    url = urlsplit(validate_base_url(endpoint))
+    if not url.hostname:
+        raise LiveError()
+    request = [
+        f"POST {url.path or '/'} HTTP/1.1",
+        f"Host: {url.netloc}",
+        "Connection: close",
+        "Accept: application/json",
+        "Accept-Encoding: identity",
+        "Content-Type: application/x-www-form-urlencoded",
+    ]
+    form = fields.copy()
+    if auth == "client_secret_basic":
+        pair = quote_plus(client) + ":" + quote_plus(secret)
+        request.append("Authorization: Basic " + base64.b64encode(pair.encode()).decode())
+    else:
+        form["client_id"] = client
+        if auth == "client_secret_post":
+            form["client_secret"] = secret
+    body = urlencode(form).encode()
+    request.append(f"Content-Length: {len(body)}")
+    wire = ("\r\n".join(request) + "\r\n\r\n").encode("ascii") + body
+    status, result = await _send(url.hostname, url.port or 443, wire, ())
+    if status != 200 or not isinstance(result, dict) or "error" in result:
+        raise LiveError()
+    keys = ("access_token", "token_type", "expires_in", "refresh_token", "scope")
+    return {name: value for name, value in result.items() if isinstance(name, str) and name in keys}
+
+
+async def _send(host: str, port: int, wire: bytes, secrets: tuple[str, ...]) -> tuple[int, object]:
+    try:
         async with asyncio.timeout(_TIMEOUT):
-            reader, writer = await _connect(base.hostname, base.port or 443)
+            reader, writer = await _connect(host, port)
             try:
                 writer.write(wire)
                 await writer.drain()
-                return await _response(reader, credential)
+                return await _response(reader, secrets)
             finally:
                 writer.close()
     except TimeoutError:
