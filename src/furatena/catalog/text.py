@@ -6,7 +6,6 @@ from html import unescape
 
 from patitas import extract_text
 from patitas.nodes import (
-    Block,
     BlockQuote,
     Directive,
     Document,
@@ -49,25 +48,32 @@ def derive_sections(
 ) -> tuple[SectionChunk, ...]:
     """Split a page into heading-bound sections for search and export."""
     if isinstance(document, Document) and source:
-        chunks: list[SectionChunk] = []
-        for anchor, heading, text in section_texts(document, source=source, content_ir=content_ir):
-            if not text:
-                continue
-            chunks.append(
-                SectionChunk(
-                    id=anchor,
-                    heading=heading,
-                    depth=2,
-                    text=text,
-                )
-            )
-        if chunks:
-            return tuple(chunks)
+        return derive_search_content(content_ir, document, source=source)[1]
+    return _source_sections(content_ir, source)
 
-        if (not content_ir or not content_ir.headings) and intro_titles(document, source):
-            body = search_text(document, source).strip()
-            return (SectionChunk(id="body", heading="", depth=0, text=body),)
 
+def derive_search_content(
+    content_ir: ContentIR | None, document: Document, *, source: str
+) -> tuple[str, tuple[SectionChunk, ...]]:
+    """Extract each block once for both page search and section excerpts."""
+    if not source:
+        return derive_body_text(content_ir), _source_sections(content_ir, source)
+    body_parts: list[str] = []
+    intro: list[str] = []
+    rows = _section_texts(document, source, content_ir, 4, 4000, body_parts=body_parts, intro=intro)
+    body = " ".join(body_parts).strip()
+    if rows:
+        return body, tuple(
+            SectionChunk(id=anchor, heading=heading, depth=2, text=text)
+            for anchor, heading, text in rows
+            if text
+        )
+    if (not content_ir or not content_ir.headings) and intro:
+        return body, (SectionChunk(id="body", heading="", depth=0, text=body),)
+    return body, _source_sections(content_ir, source)
+
+
+def _source_sections(content_ir: ContentIR | None, source: str) -> tuple[SectionChunk, ...]:
     if content_ir is None or not content_ir.headings:
         if source.strip():
             return (SectionChunk(id="body", heading="", depth=0, text=source.strip()),)
@@ -183,6 +189,19 @@ def section_texts(
 ) -> list[tuple[str, str, str]]:
     """Split a document into heading sections as plain text ``(anchor, heading, text)``."""
 
+    return _section_texts(document, source, content_ir, max_level, max_chars)
+
+
+def _section_texts(
+    document: Document,
+    source: str,
+    content_ir: ContentIR | None,
+    max_level: int,
+    max_chars: int,
+    *,
+    body_parts: list[str] | None = None,
+    intro: list[str] | None = None,
+) -> list[tuple[str, str, str]]:
     # Section links must use the same IDs as the TOC, including disambiguated
     # duplicates. Nested headings can also consume IDs in the document.
     ir = content_ir if content_ir is not None else extract_content_ir(document)
@@ -197,34 +216,42 @@ def section_texts(
     sections: list[tuple[str, str, str]] = []
     current_anchor = ""
     current_heading = ""
-    current_blocks: list[Block] = []
+    parts: list[str] = []
+    titles: list[str] = []
 
     def flush() -> None:
-        if not current_heading or not current_blocks:
-            return
-        titles: list[str] = []
-        parts = (search_text(block, source, titles).strip() for block in current_blocks)
-        text = "\n\n".join(part for part in parts if part)
-        if text:
+        if parts:
             sections.append(
-                (current_anchor, current_heading, search_excerpt(text, titles, max_chars))
+                (
+                    current_anchor,
+                    current_heading,
+                    search_excerpt("\n\n".join(parts), titles, max_chars),
+                )
             )
+        parts.clear()
+        titles.clear()
 
     for block in document.children:
         if isinstance(block, Heading):
             flush()
-            current_heading = extract_text(block, source=source).strip()
+            intro = None
+            text = extract_text(block, source=source)
+            if body_parts is not None:
+                body_parts.append(text)
+            current_heading = text.strip()
             current_anchor = anchors.get(
                 (block.location.lineno, block.level, current_heading),
                 unique.get((block.level, current_heading), ""),
             )
-            current_blocks = []
             if not current_anchor or block.level > max_level:
                 current_heading = ""
                 current_anchor = ""
-            continue
-        if current_heading:
-            current_blocks.append(block)
+        elif current_heading or body_parts is not None:
+            text = search_text(block, source, titles if current_heading else intro)
+            if body_parts is not None:
+                body_parts.append(text)
+            if current_heading and (part := text.strip()):
+                parts.append(part)
 
     flush()
     return sections

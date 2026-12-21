@@ -201,9 +201,9 @@ def check_ast_roundtrip(catalog: CatalogLike) -> list[str]:
     for node in catalog.nodes:
         if node.meta.get("source") == "autodoc" or node.meta.get("draft"):
             continue
-        if not node.ast_json:
+        if not (raw := node.ast_json):
             continue
-        error = ast_roundtrip_error(node.ast_json)
+        error = ast_roundtrip_error(raw)
         if error is None:
             continue
         source = node.source_path or node.slug or node.url

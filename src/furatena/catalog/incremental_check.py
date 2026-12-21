@@ -19,6 +19,7 @@ from furatena.catalog.check import (
 from furatena.catalog.content_profiles import starters
 from furatena.catalog.lifecycle import check_lifecycle_sources
 from furatena.catalog.link_lint import check_body_link_boost, should_validate_catalog_link
+from furatena.catalog.models import DocNode
 from furatena.catalog.rendering_heads import check_rendering_head_contracts
 from furatena.catalog.rewrites import normalize_internal_url
 
@@ -77,7 +78,9 @@ def _node_fingerprint(node: Any) -> tuple[Any, ...]:
         len(getattr(node, "body_md", "") or ""),
         hash(getattr(node, "body_html", "") or ""),
         len(getattr(node, "body_html", "") or ""),
-        hash(getattr(node, "ast_json", "") or ""),
+        node._ast_fingerprint
+        if isinstance(node, DocNode)
+        else hash(getattr(node, "ast_json", "") or ""),
     )
 
 
