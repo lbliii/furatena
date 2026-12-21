@@ -20,7 +20,7 @@ from furatena.catalog.assets import (
     copy_tree_files,
     write_assets_manifest,
 )
-from furatena.catalog.ast_store import sidecar_path, write_sidecar
+from furatena.catalog.ast_store import FreezeSidecars, freeze_sidecars, sidecar_path, write_sidecar
 from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
 from furatena.catalog.autodoc_cache import (
     autodoc_fingerprint,
@@ -177,10 +177,17 @@ def _write_frozen_page(
     slug_path: str,
     html: str,
     ast_json: str | None,
+    prepared: tuple[str, bytes] | None = None,
 ) -> Path | None:
     target = pages_dir / f"{slug_path}.html"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(html + "\n", encoding="utf-8")
+    target.write_bytes((html + "\n").encode("utf-8"))
+    if prepared is not None:
+        suffix, data = prepared
+        path = mount_dir / "ast" / (slug_path + suffix)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return path
     if ast_json:
         path = mount_dir / "ast" / sidecar_path(slug_path, ast_json)
         write_sidecar(path, ast_json)
@@ -188,12 +195,16 @@ def _write_frozen_page(
     return None
 
 
-def _record_sidecar_paths(graph: CatalogGraphRecord, out_dir: Path) -> None:
+def _record_sidecar_paths(
+    graph: CatalogGraphRecord, out_dir: Path, *, written: set[Path] | None = None
+) -> None:
     """Advertise actual files, including older plain JSON in reused mounts."""
     for page in graph["pages"]:
         if relative := page.get("ast_path"):
             compressed = relative + ".gz"
-            if (out_dir / "mounts" / page["mount"] / "ast" / compressed).is_file():
+            path = out_dir / "mounts" / page["mount"] / "ast" / compressed
+            exists = path in written if written is not None else path.is_file()
+            if exists:
                 page["ast_path"] = compressed
                 if native := page.get("native_ast"):
                     native["path"] = compressed
@@ -449,7 +460,14 @@ def _prepare_body_edit(
     return _BodyEdit(updated, graph, corpus)
 
 
-def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, workers: int) -> int:
+def _freeze_shard(
+    snapshot: CatalogSnapshot,
+    mount_id: str,
+    out_dir: Path,
+    *,
+    workers: int,
+    sidecars: FreezeSidecars | None = None,
+) -> int:
     shard = snapshot.shards[mount_id]
     mount_dir = out_dir / "mounts" / mount_id
     pages_dir = mount_dir / "pages"
@@ -486,26 +504,30 @@ def _freeze_shard(snapshot: CatalogSnapshot, mount_id: str, out_dir: Path, *, wo
         jobs.append((slug_path, node))
 
     def write_page(job: tuple[str, DocNode]) -> Path | None:
-        # Serialize inside the worker so live sidecars are bounded by worker
-        # count, even when the input contains thousands of pages.
         slug_path, node = job
+        prepared = sidecars.take(node._ast_payload) if sidecars is not None else None
         return _write_frozen_page(
             pages_dir=pages_dir,
             mount_dir=mount_dir,
             slug_path=slug_path,
             html=snapshot.body_html(node),
-            ast_json=node.ast_json,
+            ast_json=None if prepared is not None else node.ast_json,
+            prepared=prepared,
         )
 
     if workers > 1 and len(jobs) > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            keep_ast.update(path for path in pool.map(write_page, jobs) if path is not None)
+            keep_ast.update(
+                path
+                for path in pool.map(write_page, jobs, buffersize=workers * 4)
+                if path is not None
+            )
     else:
         keep_ast.update(path for path in map(write_page, jobs) if path is not None)
 
     prune_stale_files(pages_dir, keep_pages, suffixes=(".html",))
     prune_stale_files(mount_dir / "ast", keep_ast, suffixes=(".json", ".json.gz"))
-    _record_sidecar_paths(graph, out_dir)
+    _record_sidecar_paths(graph, out_dir, written=keep_ast)
     _write_bulk_json(mount_dir / "catalog.json", graph)
 
     return len(jobs)
@@ -839,23 +861,29 @@ def _freeze_catalog_locked(
     session = _FROZEN_PAGES.get()
     if session and edit:
         session.source = out_dir / "mounts" / docs_config.mounts[0].id / "catalog.json"
-    registry = CatalogRegistry(
-        docs_config.mounts,
-        serve_mode=ServeMode.PREVIEW if edit else ServeMode.AUTHOR,
-        frozen_dir=out_dir if edit else None,
-        lazy_html=edit is not None,
-        repo_root=options.repo_root,
-        app_root=options.app_root,
-        rewrites_path=docs_config.rewrites_path,
-        inventories_path=docs_config.inventories_path,
-        catalog_identity=docs_config.identity.to_meta(),
-        profiles=docs_config.profiles,
-        i18n_config=docs_config.i18n,
-        autodoc_config=options.autodoc_config,
-        autodoc=options.autodoc,
-        workers=worker_count,
-        state_root=(options.state_root / "source-sync-state" if options.state_root else None),
+    sidecars = (
+        FreezeSidecars()
+        if not edit and (options.full_rebuild or not (out_dir / "catalog.json").exists())
+        else None
     )
+    with freeze_sidecars.set(sidecars):
+        registry = CatalogRegistry(
+            docs_config.mounts,
+            serve_mode=ServeMode.PREVIEW if edit else ServeMode.AUTHOR,
+            frozen_dir=out_dir if edit else None,
+            lazy_html=edit is not None,
+            repo_root=options.repo_root,
+            app_root=options.app_root,
+            rewrites_path=docs_config.rewrites_path,
+            inventories_path=docs_config.inventories_path,
+            catalog_identity=docs_config.identity.to_meta(),
+            profiles=docs_config.profiles,
+            i18n_config=docs_config.i18n,
+            autodoc_config=options.autodoc_config,
+            autodoc=options.autodoc,
+            workers=worker_count,
+            state_root=(options.state_root / "source-sync-state" if options.state_root else None),
+        )
     change = None
     if edit:
         change = _prepare_body_edit(registry, out_dir, *edit)
@@ -927,7 +955,9 @@ def _freeze_catalog_locked(
             try:
                 snap = registry.snapshot()
                 if change is None:
-                    total += _freeze_shard(snap, mount.id, out_dir, workers=worker_count)
+                    total += _freeze_shard(
+                        snap, mount.id, out_dir, workers=worker_count, sidecars=sidecars
+                    )
                 else:
                     total += len(snap.shards[mount.id].nodes)
                     change.write_page(out_dir)

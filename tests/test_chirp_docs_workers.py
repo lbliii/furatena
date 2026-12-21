@@ -150,3 +150,63 @@ def test_html_format_bridge_indexed():
     assert node is not None
     assert node.content_format == "html"
     assert "HTML format bridge" in node.title or "html" in node.slug
+
+
+def test_compiled_dcp_checks_agree_with_draft_2020_12() -> None:
+    from copy import deepcopy
+
+    from furatena.catalog import dcp_validate as dcp
+
+    schema = dcp.load_catalog_v3_schema()
+    sample = next(path for path in dcp.dcp_fixture_paths() if path.name == "catalog-v3.json")
+    payload = json.loads(sample.read_bytes())
+    assert dcp._valid_export(payload, schema)
+    assert dcp.validate_catalog_payload(payload, schema=schema) == []
+
+    # A supplied schema always takes the reference path. Require identical
+    # diagnostic paths and messages for invalid nested exports.
+    for path, bad in (
+        (("pages", 0, "node_id"), "not-an-id"),
+        (("pages", 0, "source_kind"), "unknown"),
+        (("pages", 0, "provenance", "site"), 0),
+        (("pages", 0, "content", "headings", 0, "line"), 0),
+        (("pages", 0, "toc", 0, "depth"), True),
+        (("pages", 0, "content", "links", 0, "href"), None),
+        (("pages", 0, "api_operation"), {"external_docs": [{}]}),
+        (("pages", 0, "api_try_it"), {"modes": [{"id": "bad"}]}),
+        (("edges", 0, "kind"), []),
+        (("namespaces", 0, "page_count"), -1),
+        (("page_count",), False),
+        (("graph_nodes",), {}),
+        (("inventories",), [{}]),
+        (("structure_index",), {"schema_version": 1}),
+    ):
+        changed = deepcopy(payload)
+        target = changed
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = bad
+        expected = dcp.validate_catalog_payload(changed, schema=schema)
+        assert expected, path
+        assert not dcp._valid_export(changed, schema), path
+        assert dcp.validate_catalog_payload(changed) == expected, path
+
+
+def test_dcp_delegates_custom_and_unrecognized_schema_rules(monkeypatch) -> None:
+    from furatena.catalog import dcp_validate as dcp
+
+    sample = next(path for path in dcp.dcp_fixture_paths() if path.name == "catalog-v3.json")
+    payload = json.loads(sample.read_bytes())
+    schema = dcp.load_catalog_v3_schema()
+    # Draft 2020-12 accepts an integral float. The conservative fast path
+    # delegates to the reference validator when unsure.
+    payload["page_count"] = float(payload["page_count"])
+    assert not dcp._valid_export(payload, schema)
+    assert dcp.validate_catalog_payload(payload) == []
+    payload["page_count"] = int(payload["page_count"])
+    schema["$defs"]["page"]["properties"]["title"]["minLength"] = 500
+    assert not dcp._valid_export(payload, schema)
+    expected = dcp.validate_catalog_payload(payload, schema=schema)
+    assert expected
+    monkeypatch.setattr(dcp, "load_catalog_schema", lambda version: schema)
+    assert dcp.validate_catalog_payload(payload) == expected
