@@ -185,8 +185,10 @@ Follow the link one level deeper than the root file to see the change.
            └─ /install.md
 ```
 
-[Compare both exports and download the handbook](https://lbliii.github.io/lbliii/llms-txt-checker/#compare).
-Run `uv run --python 3.14t --script run.py` from the unzipped folder.
+[Open the one-page handbook](https://github.com/lbliii/lbliii/tree/main/labs/examples/furatena).
+Follow the checker link in its README to switch between the two builds.
+To reproduce them locally, download the example from the checker,
+unzip it and run `uv run --python 3.14t --script run.py` inside the folder.
 The script builds both versions and checks the new label and the exported
 file. On your own site, rebuild and publish the indexes together with the
 pages. If you want a short, editorial reading list, keep that separate
