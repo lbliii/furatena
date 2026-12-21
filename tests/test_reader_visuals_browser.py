@@ -13,6 +13,7 @@ from playwright.async_api import Page, Route, async_playwright
 
 from furatena.catalog.view_kinds import VIEW_KINDS
 from furatena.cli.main import run_command
+from tests.reader_visuals import difference
 from tests.test_kida_shell_browser import REPO, _launch_chromium
 
 ORIGIN = "https://atlas.test/"
@@ -137,21 +138,11 @@ async def _prepare(page: Page, name: str) -> None:
     assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), name
 
 
-def _difference(expected: Image.Image, actual: Image.Image) -> Image.Image | None:
-    if expected.size != actual.size:
-        raise ValueError(f"Viewport changed from {expected.size} to {actual.size}")
-    r, g, b = ImageChops.difference(expected.convert("RGB"), actual.convert("RGB")).split()
-    mask = ImageChops.lighter(r, ImageChops.lighter(g, b)).point(lambda v: 255 if v > 16 else 0)
-    if mask.histogram()[255] <= actual.width * actual.height * 0.0005:
-        return None
-    return Image.composite(Image.new("RGB", actual.size, "magenta"), actual.convert("RGB"), mask)
-
-
 def test_visual_comparison_detects_a_shifted_control() -> None:
     before = Image.new("RGB", (1400, 960), "white")
     before.paste("navy", (200, 100, 360, 132))
-    assert _difference(before, before.copy()) is None
-    assert _difference(before, ImageChops.offset(before, 0, 4)) is not None
+    assert difference(before, before.copy()) is None
+    assert difference(before, ImageChops.offset(before, 0, 4)) is not None
 
 
 @pytest.mark.browser
@@ -199,7 +190,7 @@ async def test_reader_views(atlas: Path, theme: str, width: int, height: int) ->
                 baseline = GOLDENS / file
                 if baseline.is_file():
                     with Image.open(baseline) as expected, Image.open(io.BytesIO(png)) as actual:
-                        diff = _difference(expected, actual)
+                        diff = difference(expected, actual)
                     if diff is None:
                         continue
                     (RESULTS / "diff").mkdir(parents=True, exist_ok=True)
