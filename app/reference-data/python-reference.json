@@ -32792,7 +32792,7 @@
             "release_feed": "bool",
             "site_url": "str | None"
           },
-          "description": "Options for ``export_static_site``.",
+          "description": "Options for ``export_static_site``.\n\nWhen serving a project under a URL prefix, check ``base_path`` and\n``site_url`` together. Follow the [GitHub Pages deployment guide](https://furatena.dev/docs/get-started/first-github-pages-deploy/)\nto verify links and find a known heading in the published search index.",
           "kind": "class",
           "qualified_name": "furatena.catalog.static_export.StaticExportOptions",
           "signature": "StaticExportOptions(output_dir, base_path=None, site_url=None, frozen_dir=None, include_index_txt=True, include_portal=True, include_search=True, incremental=False, extra_routes=(), allow_lifecycle_errors=False, expected_build=None, release_feed=False, local_receipt='', previous_local_receipt='')",

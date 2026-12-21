@@ -23,9 +23,18 @@ the command. Back up edits before starting a new Studio outline.
 
 ## Choose a starting point
 
-Run `fura author profiles` to see the site's conventions. A star marks a
-required section. Pages opt in with the `profile` front matter key. The
-`layout`, `type`, tags and URL do not select a profile.
+List the profiles available in this project.
+
+```bash
+fura author profiles
+```
+
+Find the `how-to` row. With the built-in settings, `Procedure*` and
+`Verify your work*` are required. The stars appear in the command output
+only. Leave them out of your Markdown headings.
+
+To use those checks on a guide, add `profile: how-to` to its front matter.
+The `layout`, `type`, tags and URL do not select a profile.
 
 | Starter | Required sections |
 | --- | --- |
