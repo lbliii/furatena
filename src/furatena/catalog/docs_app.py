@@ -461,13 +461,17 @@ class DocsApp:
             self.theme,
             self.validation,
         )
-        semantic_root = scoped_frozen_dir(
-            frozen or config.root / "frozen", config.identity.to_meta()
-        )
-        semantic_path = semantic_root / "semantic.json"
-        remote_mounts = self.catalog._remote_mount_ids()
+        # A previous export can sit beside edited Markdown. Only pair its
+        # passages with a reader explicitly serving the same frozen catalog.
+        semantic_root = self.catalog.frozen_root
         local_nodes = self.catalog._local_nodes()
-        persisted_index = None if remote_mounts else EmbeddingIndex.load(semantic_path)
+        persisted_index = None
+        if (
+            semantic_root is not None
+            and self.serve.mode == ServeMode.PREVIEW
+            and not self.catalog._remote_mount_ids()
+        ):
+            persisted_index = EmbeddingIndex.load(semantic_root / "semantic.json")
         self.embedding_index = persisted_index or build_embedding_index(
             local_nodes,
             documents=self.catalog._local_ast_documents(),

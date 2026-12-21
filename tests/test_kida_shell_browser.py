@@ -1189,6 +1189,9 @@ async def test_section_card_and_mobile_journey_labels() -> None:
             for width in (400, 320):
                 await page.set_viewport_size({"width": width, "height": 871})
                 await page.evaluate("document.fonts.ready")
+                await page.evaluate(
+                    "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+                )
                 labels = (
                     page.get_by_role("table")
                     .filter(has=page.get_by_role("columnheader", name="Task", exact=True))
@@ -1370,7 +1373,9 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
                 await tool.blur()
                 await expect(tool).to_have_css("color", muted)
             await page.get_by_role("button", name="Page formats").click()
-            await expect(page.locator("[data-reader-markdown]")).to_contain_text("Glossary")
+            await expect(page.locator("[data-reader-markdown]")).to_contain_text(
+                "# Furatena documentation glossary"
+            )
             await page.keyboard.press("Escape")
             await page.get_by_role("button", name="Backlinks").click()
             await expect(page.locator("#reader-links a").first).to_be_visible()

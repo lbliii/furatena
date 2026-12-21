@@ -18,6 +18,7 @@ from chirp.testing import TestClient
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.embeddings import EmbeddingIndex
 from furatena.catalog.registry import CatalogRegistry
+from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.search_experience import (
     build_search_url,
     group_search_hits,
@@ -26,6 +27,34 @@ from furatena.catalog.search_experience import (
     search_hit_url,
 )
 from furatena.catalog.semantic import hybrid_search
+from tests.support import write_inline_mounts
+
+
+def test_source_preview_ignores_a_previous_exports_passages(tmp_path: Path) -> None:
+    content = tmp_path / "content"
+    content.mkdir()
+    page = content / "guide.md"
+    config = tmp_path / "docs.yaml"
+    write_inline_mounts(config, content)
+
+    def preview() -> EmbeddingIndex:
+        return DocsApp.from_paths(
+            config,
+            repo_root=tmp_path,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+        ).embedding_index
+
+    page.write_text("---\ntitle: Guide\n---\n\nOld instructions.\n")
+    frozen = tmp_path / "frozen"
+    frozen.mkdir(exist_ok=True)
+    previous = preview()
+    previous.write(frozen / "semantic.json")
+    assert "Old instructions" in str(previous.to_json())
+    page.write_text("---\ntitle: Guide\n---\n\nUpdated instructions.\n")
+    passages = str(preview().to_json())
+    assert "Updated instructions" in passages
+    assert "Old instructions" not in passages
 
 
 @pytest.fixture(scope="module")
