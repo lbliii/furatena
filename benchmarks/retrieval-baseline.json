@@ -1,13 +1,15 @@
 {
   "algorithms": {
     "hybrid": {
-      "estimated_index_memory_bytes": 3525378,
+      "estimated_index_memory_bytes": 4318490,
       "latency_ms_per_query": {
-        "median": 35.710679,
+        "median": 42.929964,
         "samples": [
-          35.710679,
-          35.560577,
-          39.419762
+          46.485351,
+          42.929964,
+          45.360131,
+          35.446101,
+          36.59556
         ],
         "unit": "ms"
       },
@@ -45,16 +47,18 @@
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2366542
+      "serialized_index_bytes": 2355029
     },
     "keyword": {
       "estimated_index_memory_bytes": 0,
       "latency_ms_per_query": {
-        "median": 16.772345,
+        "median": 18.657589,
         "samples": [
-          19.66672,
-          16.735226,
-          16.772345
+          20.101756,
+          18.657589,
+          17.91431,
+          18.666208,
+          17.528625
         ],
         "unit": "ms"
       },
@@ -95,13 +99,15 @@
       "serialized_index_bytes": 0
     },
     "reranked_hybrid": {
-      "estimated_index_memory_bytes": 3525378,
+      "estimated_index_memory_bytes": 4318490,
       "latency_ms_per_query": {
-        "median": 48.529625,
+        "median": 42.739798,
         "samples": [
-          48.529625,
-          52.968262,
-          46.325923
+          42.739798,
+          44.812738,
+          41.701488,
+          40.479679,
+          43.685744
         ],
         "unit": "ms"
       },
@@ -139,16 +145,18 @@
         "recall_at_3": 1.0,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2366542
+      "serialized_index_bytes": 2355029
     },
     "tfidf": {
-      "estimated_index_memory_bytes": 3525378,
+      "estimated_index_memory_bytes": 4318490,
       "latency_ms_per_query": {
-        "median": 11.446,
+        "median": 15.446191,
         "samples": [
-          17.971345,
-          11.446,
-          10.54525
+          24.478679,
+          13.819923,
+          13.92725,
+          15.675006,
+          15.446191
         ],
         "unit": "ms"
       },
@@ -186,12 +194,12 @@
         "recall_at_3": 0.833333,
         "retrieval_case_count": 6
       },
-      "serialized_index_bytes": 2366542
+      "serialized_index_bytes": 2355029
     }
   },
   "dataset": {
     "id": "furatena-known-answers",
-    "version": "1.1.32"
+    "version": "1.1.33"
   },
   "default_algorithm": "reranked_hybrid",
   "environment": {
@@ -350,7 +358,7 @@
     "index_size_method": "compact semantic index JSON bytes",
     "latency_statistic": "median",
     "memory_method": "recursive sys.getsizeof estimate",
-    "repeats": 3,
+    "repeats": 5,
     "result_limit": 12
   },
   "schema_version": 1,
