@@ -6,6 +6,38 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.8.5] — 2026-12-20
+
+### Added
+
+- New public GitHub Pages projects automatically check agent readiness after deployment. The index links to explicit Markdown downloads for dotted page names and pages named `index`. ([#916](https://github.com/lbliii/furatena/issues/916))
+- Learn how to test documentation search, compare results from eight libraries and run a browser check before each release. ([#922](https://github.com/lbliii/furatena/issues/922))
+- Use `fura contracts` to check imports and verify the results of reviewed Python examples in Markdown guides before you publish them. ([#924](https://github.com/lbliii/furatena/issues/924))
+
+### Changed
+
+- Large documentation sites index pages faster by batching common Markdown tags during HTML filtering and accelerating wrapped descriptions and simple tag lists in YAML front matter. ([#919](https://github.com/lbliii/furatena/issues/919))
+- Documentation maintainers can catch broken links and missing search metadata before the Pages export goes live. ([#923](https://github.com/lbliii/furatena/issues/923))
+- Patitas 0.7.2 speeds up Markdown parsing and AST serialization. Catalog checks also skip a second decode when a saved syntax tree round-trips unchanged. ([#925](https://github.com/lbliii/furatena/issues/925))
+- Markdown catalogs build faster by sharing text extraction between page search and section excerpts and reusing code block wrappers.
+  Large Markdown catalogs use less memory by keeping one parsed document per page and generating AST JSON on demand during export. ([#926](https://github.com/lbliii/furatena/issues/926))
+- The GitHub Pages guide now shows how to check that a published heading appears in the search index for the correct version. ([#927](https://github.com/lbliii/furatena/issues/927))
+- Explore documentation with faster section switching, searchable Python and CLI references, runnable code examples, and a compact API client with highlighted JSON, request drafts and optional gateway-managed OAuth. ([#928](https://github.com/lbliii/furatena/issues/928))
+- Full builds prepare size-limited batches of AST sidecars while parsing Markdown, reducing the work left for frozen catalog writers.
+  Large catalogs validate faster against the bundled DCP v3 schema and still receive the standard JSON Schema diagnostics for invalid records. ([#929](https://github.com/lbliii/furatena/issues/929))
+- Documentation titles and summaries now distinguish project setup, live preview, static builds and deployment. Sidebars and search homepage shortcuts now use `nav_title` when provided, while search results keep the full page title. ([#930](https://github.com/lbliii/furatena/issues/930))
+- Large documentation builds parse Markdown faster with Patitas 0.7.3 and reuse shared pages, links and JSON encoding when freezing a single mount.
+  Section indexes now show one leading heading when the authored title differs from the navigation label, preserving the original heading link. ([#931](https://github.com/lbliii/furatena/issues/931))
+- The static export API links to a deployment walkthrough, and the content profiles guide shows how to identify required sections from the CLI. ([#932](https://github.com/lbliii/furatena/issues/932))
+- The deployment guide shows how a renamed chapter reaches a generated llms.txt index and how to verify the exported file. ([#933](https://github.com/lbliii/furatena/issues/933))
+- Existing GitHub Pages documentation links now open the matching page on furatena.dev, while the full static site remains under test in CI. ([#934](https://github.com/lbliii/furatena/issues/934))
+
+### Fixed
+
+- The homepage Markdown now pairs each before and after search ranking with the same label and result readers see on the site. ([#920](https://github.com/lbliii/furatena/issues/920))
+- Library upgrade PRs now refresh the publisher lock when a Furatena release raises a dependency minimum. Extra pin changes still require review. ([#921](https://github.com/lbliii/furatena/issues/921))
+
+
 ## [0.8.4] — 2026-12-20
 
 ### Added
