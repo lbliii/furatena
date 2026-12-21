@@ -413,6 +413,7 @@
     },
     {
       "paths": [
+        "tests/reader_visuals.py",
         "tests/test_*_browser.py"
       ],
       "lanes": [

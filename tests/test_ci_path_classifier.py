@@ -71,6 +71,7 @@ def selected(paths: list[str]) -> set[str]:
         ("scripts/verify-unprivileged-image.sh", MANDATORY | {"image"}),
         ("scripts/check_htmx4_candidate.sh", MANDATORY | {"release", "browser"}),
         ("tests/test_mcp_catalog_search_app_browser.py", MANDATORY | {"browser"}),
+        ("tests/reader_visuals.py", MANDATORY | {"browser"}),
         ("tests/test_fura_cli_standalone.py", MANDATORY | {"agent"}),
         (".agents/plugins/marketplace.json", MANDATORY | {"agent"}),
         (".claude-plugin/marketplace.json", MANDATORY | {"agent"}),
