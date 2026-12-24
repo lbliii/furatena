@@ -9319,6 +9319,85 @@
       "url": "/api/furatena/catalog/docs_reference/"
     },
     {
+      "description": "Validate ``docs.yaml`` once, where it is read.\n\nEvery problem becomes a :class:`CatalogConfigError` that names the file, the key\npath, and the line when the YAML source provides one, plus what was expected and\nwhat was found.",
+      "name": "furatena.catalog.docs_yaml",
+      "source_path": "src/furatena/catalog/docs_yaml.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "str",
+            "value": "object"
+          },
+          "description": "Name a YAML value the way an operator would.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.docs_yaml.describe",
+          "signature": "def describe(value: object) -> str",
+          "url": "/api/furatena/catalog/docs_yaml/#furatenacatalogdocs_yamldescribe"
+        },
+        {
+          "annotations": {
+            "lines": "dict[str, int]",
+            "path": "Path"
+          },
+          "description": "Line numbers for key paths in one ``docs.yaml`` file.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.docs_yaml.DocsYamlSource",
+          "signature": "DocsYamlSource(path, lines=...)",
+          "url": "/api/furatena/catalog/docs_yaml/#furatenacatalogdocs_yamldocsyamlsource"
+        },
+        {
+          "annotations": {
+            "key_path": "str",
+            "return": "int | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.docs_yaml.DocsYamlSource.line",
+          "signature": "def line(self, key_path: str) -> int | None",
+          "url": "/api/furatena/catalog/docs_yaml/#furatenacatalogdocs_yamldocsyamlsourceline"
+        },
+        {
+          "annotations": {
+            "expected": "str | None",
+            "found": "str | None",
+            "key_path": "str",
+            "line": "int | None",
+            "problem": "str",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.docs_yaml.DocsYamlSource.message",
+          "signature": "def message(self, key_path: str, problem: str, *, expected: str | None = None, found: str | None = None, line: int | None = None) -> str",
+          "url": "/api/furatena/catalog/docs_yaml/#furatenacatalogdocs_yamldocsyamlsourcemessage"
+        },
+        {
+          "annotations": {
+            "path": "Path",
+            "return": "tuple[Any, DocsYamlSource]"
+          },
+          "description": "Read and parse ``docs.yaml``, reporting read and syntax errors cleanly.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.docs_yaml.read_docs_yaml",
+          "signature": "def read_docs_yaml(path: Path) -> tuple[Any, DocsYamlSource]",
+          "url": "/api/furatena/catalog/docs_yaml/#furatenacatalogdocs_yamlread_docs_yaml"
+        },
+        {
+          "annotations": {
+            "raw": "Any",
+            "return": "dict[str, Any]",
+            "source": "DocsYamlSource"
+          },
+          "description": "Check the document shape and top-level keys; return the mapping.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.docs_yaml.validate_docs_yaml",
+          "signature": "def validate_docs_yaml(raw: Any, source: DocsYamlSource) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/docs_yaml/#furatenacatalogdocs_yamlvalidate_docs_yaml"
+        }
+      ],
+      "url": "/api/furatena/catalog/docs_yaml/"
+    },
+    {
       "description": "Canonical lifecycle metadata for documentation editions.\n\nLifecycle narrows already-authorized retrieval sets.  It never grants access and\ntherefore remains separate from the catalog visibility policy.",
       "name": "furatena.catalog.edition_lifecycle",
       "source_path": "src/furatena/catalog/edition_lifecycle.py",
@@ -35215,6 +35294,18 @@
           "qualified_name": "furatena.cli.contracts.command_result_from_catalog_error",
           "signature": "def command_result_from_catalog_error(command: str, error: CatalogError) -> CommandResult",
           "url": "/api/furatena/cli/contracts/#furatenaclicontractscommand_result_from_catalog_error"
+        },
+        {
+          "annotations": {
+            "args": "Any",
+            "exc": "Exception",
+            "return": "CommandResult"
+          },
+          "description": "Report a theme or presentation selection failure as a docs.yaml config error.",
+          "kind": "function",
+          "qualified_name": "furatena.cli.contracts.command_result_from_presentation_error",
+          "signature": "def command_result_from_presentation_error(args: Any, exc: Exception) -> CommandResult",
+          "url": "/api/furatena/cli/contracts/#furatenaclicontractscommand_result_from_presentation_error"
         },
         {
           "annotations": {

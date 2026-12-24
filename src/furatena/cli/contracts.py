@@ -122,6 +122,24 @@ def command_result_from_catalog_error(command: str, error: CatalogError) -> Comm
     )
 
 
+def command_result_from_presentation_error(args: Any, exc: Exception) -> CommandResult:
+    """Report a theme or presentation selection failure as a docs.yaml config error."""
+    from furatena.catalog.exceptions import CatalogConfigError, CatalogError
+    from furatena.cli.commands._shared import _docs_yaml
+
+    try:
+        docs_yaml: Path | None = _docs_yaml(args)
+    except CatalogError:
+        docs_yaml = None
+    where = f"{docs_yaml}: " if docs_yaml is not None else ""
+    error = CatalogConfigError(
+        f"{where}invalid theme or presentation setting: {exc}",
+        path=docs_yaml,
+        operation="load docs.yaml",
+    )
+    return command_result_from_catalog_error(str(args.command), error)
+
+
 def command_name(args: Any) -> str:
     """Return a stable command identifier for nested argparse commands."""
 
