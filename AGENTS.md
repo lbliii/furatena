@@ -25,4 +25,5 @@ Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task
 
 - Nested maps are generated from `.stewards/manifest.toml`. Pillars, search policy, and stop-and-ask stay there.
 - Start at `docs/contributor-factory.md`. Lanes: `docs/CI.md`. Dual IR: `docs/DUAL_IR.md`.
+- Principles: `docs/PRODUCT.md`, `docs/DESIGN.md`, `SECURITY.md`. Verify skills: `.cursor/skills/verify-furatena/SKILL.md` (Codex symlink at `.agents/skills/verify-furatena`).
 - Explicit review only: `.stewards/PROTOCOL.md`.

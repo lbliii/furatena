@@ -1,0 +1,206 @@
+{
+  "viewport": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "modes": [
+    {
+      "id": "desktop-light",
+      "device": "desktop",
+      "color_scheme": "light",
+      "java_script_enabled": true
+    },
+    {
+      "id": "desktop-dark",
+      "device": "desktop",
+      "color_scheme": "dark",
+      "java_script_enabled": true
+    },
+    {
+      "id": "mobile",
+      "device": "mobile",
+      "color_scheme": "light",
+      "java_script_enabled": true
+    },
+    {
+      "id": "desktop-nojs",
+      "device": "desktop",
+      "color_scheme": "light",
+      "java_script_enabled": false
+    },
+    {
+      "id": "mobile-nojs",
+      "device": "mobile",
+      "color_scheme": "light",
+      "java_script_enabled": false
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "path": "/",
+      "note": "Homepage"
+    },
+    {
+      "id": "product",
+      "path": "/product/",
+      "note": "Product marketing page"
+    },
+    {
+      "id": "use-cases",
+      "path": "/use-cases/",
+      "note": "Use cases marketing page"
+    },
+    {
+      "id": "enterprise",
+      "path": "/enterprise/",
+      "note": "Enterprise marketing page"
+    },
+    {
+      "id": "themes",
+      "path": "/themes/",
+      "note": "Themes showcase page"
+    },
+    {
+      "id": "404",
+      "path": "/404.html",
+      "note": "404 error page",
+      "allow_404": true
+    },
+    {
+      "id": "directives",
+      "path": "/docs/authoring/directives/",
+      "note": "Directives reference (callouts, tabs, cards, code)"
+    },
+    {
+      "id": "operations",
+      "path": "/docs/operations/",
+      "note": "Operations guide"
+    },
+    {
+      "id": "api-module",
+      "path": "/api/furatena/catalog/access/",
+      "note": "Python API module page with API subtree expanded"
+    },
+    {
+      "id": "api-index",
+      "path": "/api/",
+      "note": "Python API index page"
+    },
+    {
+      "id": "quickstart",
+      "path": "/docs/get-started/quickstart/",
+      "note": "Quickstart guide"
+    },
+    {
+      "id": "docs-index",
+      "path": "/docs/",
+      "note": "Docs landing page"
+    },
+    {
+      "id": "section-index",
+      "path": "/docs/authoring/",
+      "note": "Docs section index"
+    },
+    {
+      "id": "releases",
+      "path": "/releases/",
+      "note": "Releases changelog index"
+    },
+    {
+      "id": "search",
+      "path": "/search/",
+      "note": "Static search page"
+    },
+    {
+      "id": "large-section",
+      "path": "/docs/operations/consume-agent-outputs/",
+      "note": "Large section (>40 links, 374-link shared _nav fragment)"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "section-toggles",
+      "device": "desktop",
+      "color_scheme": "light",
+      "start_path": "/docs/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "button.chirp-theme-docs-nav__toggle[aria-label=\"Toggle Get Started section\"]"
+        }
+      ],
+      "note": "Expand Get Started section toggle in /docs/ sidebar"
+    },
+    {
+      "id": "nav-to-installation",
+      "device": "desktop",
+      "color_scheme": "light",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "#docs-sidebar a[href=\"/docs/get-started/installation/\"]"
+        },
+        {
+          "action": "wait_url",
+          "contains": "/docs/get-started/installation/"
+        }
+      ],
+      "note": "Navigate from Quickstart to Installation via sidebar"
+    },
+    {
+      "id": "mobile-docs-drawer",
+      "device": "mobile",
+      "color_scheme": "light",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "button.docs-sidebar-toggle[aria-label=\"Toggle navigation sidebar\"]"
+        }
+      ],
+      "note": "Open mobile docs navigation drawer"
+    },
+    {
+      "id": "card-switcher",
+      "device": "desktop",
+      "color_scheme": "light",
+      "start_path": "/docs/authoring/directives/",
+      "steps": [
+        {
+          "action": "click_first_visible",
+          "selectors": [
+            "button[role=\"tab\"]:nth-of-type(2)",
+            ".fura-tabs [role=\"tab\"]:nth-of-type(2)",
+            "button[popovertarget=\"reader-sections\"]"
+          ]
+        }
+      ],
+      "note": "Switch tab/card or section switcher on directives page"
+    },
+    {
+      "id": "htmx-api-nav",
+      "device": "desktop",
+      "color_scheme": "light",
+      "start_path": "/api/furatena/catalog/access/",
+      "steps": [
+        {
+          "action": "expand_and_click",
+          "selector": "#docs-sidebar a[href=\"/api/furatena/catalog/activation/\"]"
+        },
+        {
+          "action": "wait_url",
+          "contains": "/api/furatena/catalog/activation/"
+        }
+      ],
+      "note": "htmx navigation between Python API module pages"
+    }
+  ]
+}
