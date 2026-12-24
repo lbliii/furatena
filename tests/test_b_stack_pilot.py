@@ -20,7 +20,6 @@ PRODUCTION_MOUNTS = REPO / "app" / "docs.yaml"
 EXPECTED_IDS = (
     "bengal",
     "chirp",
-    "chirp-ui",
     "kida",
     "patitas",
     "pounce",
@@ -30,12 +29,17 @@ EXPECTED_IDS = (
 EXPECTED_RELEASES = {
     "bengal": ("0.5.1", "0.5.0", "0.4.3"),
     "chirp": ("0.10.3", "0.10.2", "0.10.1"),
-    "chirp-ui": ("0.11.4", "0.11.3", "0.11.2"),
     "kida": ("0.12.1", "0.12.0", "0.11.0"),
     "patitas": ("0.4.0", "0.3.5", "0.3.4"),
     "pounce": ("0.9.2", "0.9.1", "0.9.0"),
     "rosettes": ("0.2.0",),
     "zoomies": ("0.3.3", "0.3.1", "0.3.0"),
+}
+# The 2026-08-03 snapshot predates chirp-ui's removal from the pilot config.
+RECORDED_IDS = (*EXPECTED_IDS[:2], "chirp-ui", *EXPECTED_IDS[2:])
+RECORDED_RELEASES = {
+    **EXPECTED_RELEASES,
+    "chirp-ui": ("0.11.4", "0.11.3", "0.11.2"),
 }
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -48,8 +52,9 @@ def test_pilot_config_is_exact_public_and_production_isolated() -> None:
     mounts = load_mounts(MOUNTS_PATH, repo_root=REPO)
 
     assert tuple(item.id for item in mounts) == EXPECTED_IDS
-    assert len({item.id for item in mounts}) == 8
-    assert len({item.url_prefix for item in mounts}) == 8
+    assert len({item.id for item in mounts}) == len(EXPECTED_IDS)
+    assert len({item.url_prefix for item in mounts}) == len(EXPECTED_IDS)
+    assert "chirp-ui" not in mounts_text.lower()
     assert [item.id for item in mounts if item.default] == ["bengal"]
     assert "purr" not in mounts_text.lower()
     assert "/Users/" not in mounts_text
@@ -94,9 +99,9 @@ def test_discovery_evidence_matches_bounded_config_and_peeled_shas() -> None:
     assert evidence["configuration"] == "config/pilots/b-stack/docs.yaml"
     assert evidence["discovery"]["bounded"] is True
     assert evidence["discovery"]["release_limit_per_mount"] == 3
-    assert tuple(item["id"] for item in records) == EXPECTED_IDS
+    assert tuple(item["id"] for item in records) == RECORDED_IDS
     assert evidence["expected_edition_shards"] == sum(
-        1 + len(EXPECTED_RELEASES[mount_id]) for mount_id in EXPECTED_IDS
+        1 + len(RECORDED_RELEASES[mount_id]) for mount_id in RECORDED_IDS
     )
     assert evidence["expected_edition_shards"] == 30
 
@@ -106,7 +111,7 @@ def test_discovery_evidence_matches_bounded_config_and_peeled_shas() -> None:
         assert record["default_ref"] == "main"
         assert SHA.fullmatch(record["latest_resolved_ref"])
         releases = record["releases"]
-        assert tuple(item["edition"] for item in releases) == EXPECTED_RELEASES[mount_id]
+        assert tuple(item["edition"] for item in releases) == RECORDED_RELEASES[mount_id]
         assert len(releases) <= evidence["discovery"]["release_limit_per_mount"]
         for release in releases:
             assert release["ref"] == f"v{release['edition']}"
@@ -140,14 +145,14 @@ def test_runtime_proof_covers_every_configured_edition_context() -> None:
         },
     }
     assert freeze["ok"] is True
-    assert freeze["current_mount_count"] == len(EXPECTED_IDS)
+    assert freeze["current_mount_count"] == len(RECORDED_IDS)
     assert freeze["release_shard_count"] == sum(
-        len(EXPECTED_RELEASES[mount_id]) for mount_id in EXPECTED_IDS
+        len(RECORDED_RELEASES[mount_id]) for mount_id in RECORDED_IDS
     )
     assert freeze["total_edition_context_count"] == evidence["expected_edition_shards"]
-    assert set(shard_bytes) == set(EXPECTED_IDS)
-    for mount_id in EXPECTED_IDS:
-        assert set(shard_bytes[mount_id]) == {"latest", *EXPECTED_RELEASES[mount_id]}
+    assert set(shard_bytes) == set(RECORDED_IDS)
+    for mount_id in RECORDED_IDS:
+        assert set(shard_bytes[mount_id]) == {"latest", *RECORDED_RELEASES[mount_id]}
         assert all(size > 0 for size in shard_bytes[mount_id].values())
     assert freeze["output_bytes"] >= sum(
         size for mount in shard_bytes.values() for size in mount.values()
@@ -158,6 +163,6 @@ def test_runtime_proof_covers_every_configured_edition_context() -> None:
     assert preview["preflight_ok"] is True
     assert preview["health_status"] == "healthy"
     assert preview["health_http_status"] == 200
-    assert preview["mount_count"] == len(EXPECTED_IDS)
+    assert preview["mount_count"] == len(RECORDED_IDS)
     assert preview["page_count"] == freeze["current_page_count"]
     assert preview["rss_kib"] > 0
