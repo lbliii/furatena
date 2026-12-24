@@ -1,8 +1,9 @@
 # B-stack versioned-corpus pilot
 
 The isolated pilot app in `config/pilots/b-stack/` composes documentation from
-exactly eight public repositories: bengal, chirp, chirp-ui, kida, patitas,
-pounce, rosettes, and zoomies. Purr is deliberately excluded because Furatena
+exactly seven public repositories: bengal, chirp, kida, patitas, pounce,
+rosettes, and zoomies. Chirp UI is archived and deprecated, so the pilot no
+longer mounts it. Purr is deliberately excluded because Furatena
 supersedes that exploration.
 
 Each mount reads `site/content` from its canonical HTTPS GitHub remote. `main`
@@ -32,9 +33,12 @@ contexts: four for seven mounts and two for rosettes, which currently has one
 matching release tag. It indexed 775 current pages and produced 392,918,523
 bytes of frozen output. Preview preflight and loopback health passed for all
 eight mounts; the sampled process RSS after the health response was 317,952
-KiB. These are one-run observations, not performance guarantees. Because
+KiB. That run included chirp-ui, which the pilot has since dropped. These are
+one-run observations, not performance guarantees. Because
 `main` is mutable, refresh the snapshot deliberately before treating a later
-freeze as release evidence.
+freeze as release evidence. Refreshing it also drops chirp-ui from the
+manifest, which `scripts/verify-edition-pilot.py` reads as the expected mount
+set for a deployed pilot.
 
 ## Handoff to #357
 
@@ -65,7 +69,7 @@ python scripts/verify-edition-pilot.py "$ORIGIN" \
 
 The origin must be a credential-free HTTPS origin without a path. The verifier
 does not discover or modify deployment resources. It fails unless
-`/versions.json` matches all eight pinned mounts and editions, `/readyz` has
+`/versions.json` matches all pinned mounts and editions in the manifest, `/readyz` has
 passing source and index checks for every mount, and `/meta.json` exactly
 matches the supplied build SHA, active content generation and ref, and image
 digest. It also exercises each mount's latest and historical routes, `latest`
