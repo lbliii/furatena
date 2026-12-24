@@ -1,6 +1,6 @@
 site:
   name: Furatena b-stack pilot
-  tagline: Eight public projects, one versioned catalog
+  tagline: Seven public projects, one versioned catalog
 
 shell: shell.html
 
@@ -47,16 +47,6 @@ mounts:
     source:
       provider: git
       repo: https://github.com/lbliii/chirp.git
-      ref: main
-      path: site/content
-    editions: *pilot_editions
-
-  - id: chirp-ui
-    label: Chirp UI
-    url_prefix: /chirp-ui
-    source:
-      provider: git
-      repo: https://github.com/lbliii/chirp-ui.git
       ref: main
       path: site/content
     editions: *pilot_editions
