@@ -69,6 +69,7 @@ Confirm: process is alive, port is owned by your PID (`lsof -i :8785`), `/readyz
 - `scripts/verify/visual_diff.py` — executable visual-diff harness. Invoke via `make verify-visual` or `PYTHON_GIL=0 .venv/bin/python scripts/verify/visual_diff.py --base origin/main --head HEAD --output .verify-artifacts/visual-diff/latest`.
 - `scripts/verify/visual_matrix.json` — single data file defining all 16 page types, 5 modes, and 5 interactions. Adding a page type is one line.
 - `scripts/benchmark_author_preview.py` — author live-preview latency benchmark.
+- `scripts/verify/persona_checks.py` — deterministic Admin/operator and Agent consumer checks (CLI, live and static HTTP surfaces, MCP stdio). Invoke with `--persona admin|agent|all`; see `admin/SKILL.md` and `agent/SKILL.md`.
 
 ## Maintenance loop
 

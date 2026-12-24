@@ -28,5 +28,5 @@ Kida components and CSS.
 
 ## Maintain an existing integration
 
-Chirp UI is deprecated. The [Chirp UI repository](https://github.com/lbliii/chirp-ui) covers existing
-components and assets. Check the versions your application uses before replacing a field.
+Chirp UI is archived and deprecated. Use [Plume](https://github.com/lbliii/plume) instead: write
+components as `{% def %}` in `_components/`, and shells as `_layout.plume`.
