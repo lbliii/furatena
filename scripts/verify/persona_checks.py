@@ -97,7 +97,7 @@ def clean_env() -> dict[str, str]:
 
 def fetch(url: str) -> tuple[int, str, bytes]:
     try:
-        with urllib.request.urlopen(url, timeout=60) as resp:
+        with urllib.request.urlopen(url, timeout=180) as resp:
             return resp.status, resp.headers.get("content-type", ""), resp.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.headers.get("content-type", ""), exc.read()

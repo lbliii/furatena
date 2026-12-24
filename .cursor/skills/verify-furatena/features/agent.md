@@ -37,3 +37,4 @@ Preconditions:
 - `/catalog/retrieve` takes a node `id`; `?q=` returns 400 `missing node id`. Use `/search/semantic?q=` for query search.
 - `/llms-full.txt` embeds code samples (`[code:...]` blocks) and lint examples with links to starter or missing pages; link checks over it report false failures.
 - Do not confuse this repo's development verify skill (`.cursor/skills/verify-furatena/`) with the end-user content-check Stop hook plugin (`plugins/furatena-verify/`).
+- On a busy host, live /search.json took 8-57 s per request and the server logged 500 when a client gave up at 60 s; the static export serves the same file in milliseconds. The helper allows 180 s per request.
