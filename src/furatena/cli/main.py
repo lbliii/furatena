@@ -8,12 +8,12 @@ from furatena.catalog.exceptions import CatalogError
 from furatena.catalog.presentation_pack import PresentationPackError
 from furatena.cli._help import GroupedHelpFormatter
 from furatena.cli.commands import COMMANDS
-from furatena.cli.commands._shared import _finish_result, _json_output
-from furatena.cli.contracts import (
-    CommandResult,
-    command_result_from_catalog_error,
+from furatena.cli.commands._shared import (
+    _finish_result,
+    _json_output,
     command_result_from_presentation_error,
 )
+from furatena.cli.contracts import CommandResult, command_result_from_catalog_error
 
 __all__ = ["main", "run_command"]
 

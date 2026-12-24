@@ -12,7 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from furatena.catalog.exceptions import CatalogConfigError
-from furatena.cli.contracts import CommandResult, ExitCode
+from furatena.cli.contracts import (
+    CommandResult,
+    ExitCode,
+    command_result_from_catalog_error,
+)
 
 
 class CommandCategory(StrEnum):
@@ -69,6 +73,21 @@ def _docs_yaml(args: argparse.Namespace | None = None) -> Path:
             operation="resolve application roots",
         )
     return path
+
+
+def command_result_from_presentation_error(args: Any, exc: Exception) -> CommandResult:
+    """Report a theme or presentation selection failure as a docs.yaml config error."""
+    try:
+        docs_yaml: Path | None = _docs_yaml(args)
+    except CatalogConfigError:
+        docs_yaml = None
+    where = f"{docs_yaml}: " if docs_yaml is not None else ""
+    error = CatalogConfigError(
+        f"{where}invalid theme or presentation setting: {exc}",
+        path=docs_yaml,
+        operation="load docs.yaml",
+    )
+    return command_result_from_catalog_error(str(args.command), error)
 
 
 def _repo_for_app(app_root: Path) -> Path:
