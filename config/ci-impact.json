@@ -76,6 +76,8 @@
         ".agents/plugins/marketplace.json",
         ".claude-plugin/marketplace.json",
         "plugins/furatena-verify/**",
+        ".agents/skills/verify-furatena",
+        ".cursor/skills/verify-furatena/**",
         "tests/test_agent_verify_plugin.py"
       ],
       "lanes": [
@@ -99,6 +101,7 @@
         "docs/*.txt",
         "changelog.d/**",
         "docs/design/*.md",
+        "docs/maintenance/*.md",
         "docs/feature-inventory/*.md",
         "docs/feature-inventory/*.csv",
         "benchmarks/AGENTS.md",
@@ -390,7 +393,8 @@
         "scripts/lint_raise_messages.py",
         "scripts/check_changelog_fragments.py",
         "scripts/check_mcp_evidence.py",
-        "scripts/plan_release_channels.py"
+        "scripts/plan_release_channels.py",
+        "scripts/verify/**"
       ],
       "lanes": [
         "fast",
