@@ -511,3 +511,10 @@ ci-release:
 
 clean:
 	rm -rf app/frozen app/public app/.docs-cache app/.docs-cache-test .pytest_cache .ruff_cache dist build *.egg-info
+
+.PHONY: verify-visual
+BASE ?= origin/main
+HEAD ?= HEAD
+VERIFY_OUT ?= .verify-artifacts/visual-diff/latest
+verify-visual:
+	$(UV_RUN) python scripts/verify/visual_diff.py --base $(BASE) --head $(HEAD) --output $(VERIFY_OUT)
