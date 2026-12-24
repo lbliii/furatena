@@ -14,7 +14,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Prefer ARIA roles, accessible names, and `data-*` attributes over brittle DOM positions.
 - Serve static exports with `http.server.ThreadingHTTPServer` (never single-threaded `python -m http.server`).
-- Wait for `networkidle`, `document.fonts.ready`, and `#docs-sidebar[data-fura-nav-src]` hydration (`aside.dataset.furaNavLoaded === src`) before screenshotting.
+- Wait for `load`, `document.fonts.ready`, and `#docs-sidebar[data-fura-nav-src]` hydration (`aside.dataset.furaNavLoaded === src`) before screenshotting. Never wait for `networkidle`: it never settles while server-sent events or live reload are connected. Drive Playwright through `async_playwright`; the sync API hangs under free-threaded Python.
 - Always clean up servers by PID and remove temp worktrees while preserving proof artifacts.
 
 ## Proof and skip reporting
