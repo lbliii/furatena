@@ -1,0 +1,29 @@
+<!doctype html>
+{# Full "Linked from" list for pages with more than 50 backlinks. Loaded on demand. #}
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ backlinks_view.heading }}: {{ page_title }}</title>
+  {% for href in docs_stylesheets() %}<link rel="stylesheet" href="{{ href }}">{% end %}
+</head>
+<body class="fura-backlinks-page">
+  <main class="fura-backlinks-page__main docs-content">
+    <p class="fura-backlinks-page__back"><a href="{{ page_href }}">{{ page_title }}</a></p>
+    <h1>{{ backlinks_view.heading }}</h1>
+    <div data-fura-backlinks-list>
+      {% for group in groups %}
+      <div class="fura-backlinks__group">
+        {% if groups | length > 1 or group.title %}<p class="fura-backlinks__group-title">{{ group.title }} <span class="fura-backlinks__count">({{ group.items | length }})</span></p>{% end %}
+        <ul class="fura-list">
+          {% for ref in group.items %}
+          <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
+          {% end %}
+        </ul>
+      </div>
+      {% end %}
+    </div>
+  </main>
+</body>
+</html>

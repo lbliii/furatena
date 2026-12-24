@@ -59,6 +59,7 @@ from furatena.catalog.versions import (
     version_fallback_context,
 )
 from furatena.catalog.view_kinds import DEFAULT_CATALOG_VIEW_TEMPLATES
+from furatena.catalog.view_models import backlinks_fragment_href, build_backlinks_view
 
 _PLAYGROUND = re.compile(r'<pre><code class="language-api-playground">([^<>]+)</code></pre>')
 
@@ -375,6 +376,58 @@ class RenderContextService:
             for stub in stubs
         ]
 
+    def _backlinks_view(
+        self,
+        node: Any,
+        page_lang: str,
+        active_url: str,
+        rail_items: list[dict[str, Any]],
+    ) -> Any:
+        """Capped, same-locale "Linked from" list for the page the reader requested."""
+        from furatena.catalog.i18n import locale_url
+
+        catalog = self.catalog
+        i18n = self.config.i18n
+        sections = sorted(
+            (
+                (item["href"], item.get("title"))
+                for item in rail_items
+                if isinstance(item.get("href"), str) and item["href"] != "/"
+            ),
+            key=lambda pair: -len(pair[0]),
+        )
+
+        def section_title(source: Any) -> str:
+            for href, title in sections:
+                if isinstance(title, str) and source.url.startswith(href):
+                    return title
+            return str(getattr(source, "section", "") or "").replace("-", " ").title()
+
+        def localize(href: str, lang: str) -> str:
+            if not i18n.enabled or lang == i18n.default_language:
+                return href
+            source = catalog.get(href)
+            if source is not None and source.lang == lang:
+                return href
+            candidate = locale_url(href, lang, i18n)
+            if catalog.get(candidate) is not None or i18n.fallback_to_default:
+                return candidate
+            return href
+
+        def overflow_href(url: str) -> str:
+            return catalog.scoped_url(backlinks_fragment_href(active_url, page_lang))
+
+        return build_backlinks_view(
+            node,
+            catalog.backlinks_for(node),
+            catalog.get,
+            page_lang=page_lang,
+            localize=localize,
+            overflow_href=overflow_href,
+            section_title=section_title,
+            translate=partial(self.messages.translate, page_lang),
+        )
+
     def _nav_fragment_src(
         self,
         rail_items: list[dict[str, Any]],
@@ -548,6 +601,7 @@ class RenderContextService:
             "search_query": query,
             "page_count": len(pages),
             "backlinks": self.catalog.backlinks_for(node),
+            "backlinks_view": self._backlinks_view(node, page_lang, active_url, rail_items),
             "markdown_url": markdown_page_url(base, active_url),
             **page_metadata(
                 base=base,

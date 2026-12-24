@@ -16,7 +16,7 @@ title = "Shell Nav Mega"
   <p>{{ description }}</p>
   <span class="chirp-theme-shell__mega-overview-cta" aria-hidden="true">
     {{ docs_icon('arrow-right', 14) }}
-    <span>Section overview</span>
+    <span>{{ t('Section overview') }}</span>
   </span>
 </a>
 {% end %}

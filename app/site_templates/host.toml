@@ -86,6 +86,7 @@ api_request = "partials/api_request.html"
 "article_body" = "templates/partials/doc_article.html"
 
 [imports."templates/partials/doc_article"]
+"partials/doc_backlinks.html" = "doc_backlinks"
 "partials/doc_link.html" = "doc_link"
 
 [imports."templates/partials/docs_shell_nav"]
@@ -97,6 +98,7 @@ api_request = "partials/api_request.html"
 "partials/docs_nav_icons.html" = "docs_icon"
 
 [imports."views/api_reference"]
+"partials/doc_backlinks.html" = "doc_backlinks"
 "components/doc_breadcrumbs.html" = "breadcrumbs"
 
 [imports."views/collection"]
@@ -201,3 +203,9 @@ api_request = "partials/api_request.html"
 
 [imports."catalog/partials/search_shortcuts"]
 "partials/docs_nav_icons.html" = "docs_icon, section_icon_name"
+
+[imports."catalog/partials/doc_backlinks"]
+"partials/doc_backlinks_more.html" = "doc_backlinks_more"
+
+[imports."catalog/partials/reader_explore"]
+"partials/doc_backlinks_more.html" = "doc_backlinks_more"

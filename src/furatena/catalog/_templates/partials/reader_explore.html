@@ -1,55 +1,51 @@
-  <nav class="{{ reader_prefix }}-explore" id="reader-more" data-reader-explore data-reader-tools aria-label="Explore">
-    <strong>Explore</strong>
-    <button type="button" popovertarget="reader-formats" aria-label="Page formats" title="Page formats">
+{% from "partials/doc_backlinks_more.html" import doc_backlinks_more %}
+
+  <nav class="{{ reader_prefix }}-explore" id="reader-more" data-reader-explore data-reader-tools aria-label="{{ t('Explore') }}">
+    <strong>{{ t('Explore') }}</strong>
+    <button type="button" popovertarget="reader-formats" aria-label="{{ t('Page formats') }}" title="{{ t('Page formats') }}">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2Q4 2 4 6t-3 4q3 0 3 4t3 4M13 2q3 0 3 4t3 4q-3 0-3 4t-3 4"/></svg>
-      <span>Page formats</span>
+      <span>{{ t('Page formats') }}</span>
     </button>
     <button type="button" popovertarget="reader-links" aria-label="{{ t('Backlinks') }}" title="{{ t('Backlinks') }}">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 7l3-3a3.6 3.6 0 0 1 5 5l-3 3m-1 1-3 3a3.6 3.6 0 0 1-5-5l3-3m0 5 6-6"/></svg>
       <span>{{ t('Backlinks') }}</span>
     </button>
     {% if llms_url | default(false) %}
-    <button type="button" popovertarget="reader-agent" aria-label="Agent view" title="Agent view">
+    <button type="button" popovertarget="reader-agent" aria-label="{{ t('Agent view') }}" title="{{ t('Agent view') }}">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="6" width="14" height="11" rx="3"/><path d="M10 6V2M7 11v1m6-1v1"/></svg>
-      <span>Agent view</span>
+      <span>{{ t('Agent view') }}</span>
     </button>
     {% end %}
   </nav>
-  <section id="reader-formats" class="{{ reader_prefix }}-sheet" data-reader-sheet popover aria-label="Page formats">
-    <button type="button" popovertarget="reader-formats" popovertargetaction="hide" aria-label="Close">×</button>
-    <h2>Page formats</h2>
-    <a href="./index.md" hx-boost="false">Open Markdown</a>
-    <button type="button" hidden data-reader-print>Print / Save PDF</button>
-    <pre hidden data-reader-markdown tabindex="0" aria-label="Markdown preview"></pre>
+  <section id="reader-formats" class="{{ reader_prefix }}-sheet" data-reader-sheet popover aria-label="{{ t('Page formats') }}">
+    <button type="button" popovertarget="reader-formats" popovertargetaction="hide" aria-label="{{ t('Close') }}">×</button>
+    <h2>{{ t('Page formats') }}</h2>
+    <a href="./index.md" hx-boost="false">{{ t('Open Markdown') }}</a>
+    <button type="button" hidden data-reader-print>{{ t('Print / Save PDF') }}</button>
+    <pre hidden data-reader-markdown tabindex="0" aria-label="{{ t('Markdown preview') }}"></pre>
   </section>
-  <section id="reader-links" class="{{ reader_prefix }}-sheet" data-reader-sheet popover aria-label="Page connections">
-    <button type="button" popovertarget="reader-links" popovertargetaction="hide" aria-label="Close">×</button>
-    <h2>Page connections</h2>
-    <a href="/catalog.json" hx-boost="false" data-catalog-explorer="connections">Catalog explorer</a>
-    <h3>Links to this page</h3>
-    {% if backlinks | default(false) %}
-    {% if backlinks | length > 8 %}
-    <ul data-page-directory="{{ t('Filter linking pages') }}">
-      {% for ref in backlinks %}
-      <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
-      {% end %}
-    </ul>
-    {% else %}
-    {% for ref in backlinks %}
+  <section id="reader-links" class="{{ reader_prefix }}-sheet" data-reader-sheet popover aria-label="{{ t('Page connections') }}">
+    <button type="button" popovertarget="reader-links" popovertargetaction="hide" aria-label="{{ t('Close') }}">×</button>
+    <h2>{{ t('Page connections') }}</h2>
+    <a href="/catalog.json" hx-boost="false" data-catalog-explorer="connections">{{ t('Catalog explorer') }}</a>
+    <h3>{{ t('Links to this page') }}</h3>
+    {% if backlinks_view is defined and backlinks_view and backlinks_view.total %}
+    {% let bv = backlinks_view %}
+    {% for ref in bv.featured %}
     <a href="{{ ref.href }}"{{ route_link_attrs(ref.href) | html_attrs }}>{{ ref.title }}</a>
     {% end %}
-    {% end %}
+    {{ doc_backlinks_more(bv) }}
     {% else %}
-    <p>No backlinks in this catalog.</p>
+    <p>{{ t('No pages link here yet.') }}</p>
     {% end %}
-    <div data-reader-outgoing hidden><h3>Referenced here</h3></div>
+    <div data-reader-outgoing hidden><h3>{{ t('Referenced here') }}</h3></div>
   </section>
   {% if llms_url | default(false) %}
-  <section id="reader-agent" class="{{ reader_prefix }}-sheet" data-reader-sheet popover aria-label="Agent view">
-    <button type="button" popovertarget="reader-agent" popovertargetaction="hide" aria-label="Close">×</button>
-    <h2>Agent view</h2>
-    <a href="/catalog.json" hx-boost="false" data-catalog-explorer="passages">AI passages</a>
-    <a href="./index.md" hx-boost="false">This page in Markdown</a>
-    <a href="{{ llms_url }}" hx-boost="false">Documentation index · llms.txt</a>
+  <section id="reader-agent" class="{{ reader_prefix }}-sheet" data-reader-sheet popover aria-label="{{ t('Agent view') }}">
+    <button type="button" popovertarget="reader-agent" popovertargetaction="hide" aria-label="{{ t('Close') }}">×</button>
+    <h2>{{ t('Agent view') }}</h2>
+    <a href="/catalog.json" hx-boost="false" data-catalog-explorer="passages">{{ t('AI passages') }}</a>
+    <a href="./index.md" hx-boost="false">{{ t('This page in Markdown') }}</a>
+    <a href="{{ llms_url }}" hx-boost="false">{{ t('Documentation index · llms.txt') }}</a>
   </section>
   {% end %}

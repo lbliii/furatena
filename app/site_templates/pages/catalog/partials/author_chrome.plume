@@ -324,14 +324,14 @@ title = "Author Chrome"
           </dl>
           <div class="fura-author-chrome__details-actions" aria-label="Source and workspace tools">
             <a class="fura-author-chrome__action" href="{{ author_chrome.actions.studio }}">Studio</a>
-            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.open_source }}">Open source</a>
+            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.open_source }}">{{ t('Open source') }}</a>
             <a class="fura-author-chrome__action" href="{{ author_chrome.actions.dashboard }}">Dashboard</a>
             <button
               class="fura-author-chrome__action"
               type="button"
               data-action="copy-source-path"
               data-source-path="{{ author_chrome.source_path }}"
-            >Copy source path</button>
+            >{{ t('Copy source path') }}</button>
           </div>
         </div>
       </details>

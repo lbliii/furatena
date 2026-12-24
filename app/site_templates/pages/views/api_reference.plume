@@ -27,8 +27,8 @@ meta = "dict[str, any]"
 type = "list[Endpoint]?"
 input = true
 
-[backlinks]
-type = "list[Link]"
+[backlinks_view]
+type = "any?"
 input = true
 
 [breadcrumb_items]
@@ -51,10 +51,6 @@ input = true
 type = "Node"
 input = true
 
-[i18n_enabled]
-type = "bool?"
-input = true
-
 [api_neighbors]
 type = "list[Endpoint]?"
 input = true
@@ -69,7 +65,7 @@ input = true
 
 @layout
 {% block catalog_hero_eyebrow %}
-{{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}
+{{ breadcrumbs(breadcrumb_items ?? [{"label": t('Home'), "href": "/"}], t('Breadcrumb')) }}
 {% end %}
 
 {% block catalog_hero_metadata %}
@@ -272,27 +268,7 @@ input = true
   </div>
   {% end %}
 
-  {% if backlinks %}
-  <footer data-fura-part="backlinks" class="docs-footer chirp-theme-docs-layout__footer">
-    {% if backlinks | length > 8 %}
-    <details class="docs-referrers">
-      <summary>{% if i18n_enabled ?? false %}{{ t('Linked from {count} pages', count=backlinks | length) }}{% else %}Linked from {{ backlinks | length }} pages{% end %}</summary>
-      <ul data-page-directory="{{ t('Filter linking pages') }}">
-      {% for ref in backlinks %}
-      <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
-      {% end %}
-      </ul>
-    </details>
-    {% else %}
-    <span class="docs-footer-label">{{ t('Linked from') }}</span>
-    <ul class="fura-list">
-      {% for ref in backlinks %}
-      <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
-      {% end %}
-    </ul>
-    {% end %}
-  </footer>
-  {% end %}
+  {{ doc_backlinks(backlinks_view ?? none) }}
 </article>
 {% end %}
 

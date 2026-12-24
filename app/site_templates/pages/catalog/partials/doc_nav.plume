@@ -34,10 +34,10 @@ input = true
 {% end %}
 
 {% if prev_page or next_page %}
-<nav class="page-navigation chirp-theme-docs-nav" aria-label="Previous and next pages">
+<nav class="page-navigation chirp-theme-docs-nav" aria-label="{{ t('Previous and next pages') }}">
   <div class="fura-grid fura-grid--cols-2 fura-grid--gap-md nav-links">
-    {% if prev_page %}{{ page_link(prev_page, "prev", "Previous") }}{% end %}
-    {% if next_page %}{{ page_link(next_page, "next", "Next") }}{% end %}
+    {% if prev_page %}{{ page_link(prev_page, "prev", t('Previous')) }}{% end %}
+    {% if next_page %}{{ page_link(next_page, "next", t('Next')) }}{% end %}
   </div>
 </nav>
 {% end %}

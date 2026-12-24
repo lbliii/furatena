@@ -34,7 +34,7 @@ input = true
 
 @layout
 {% block catalog_hero_eyebrow %}
-{{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}
+{{ breadcrumbs(breadcrumb_items ?? [{"label": t('Home'), "href": "/"}], t('Breadcrumb')) }}
 {% end %}
 
 {% block catalog_article %}
@@ -61,7 +61,7 @@ input = true
   {% elif node.edition %}
   <span>{{ node.edition }}</span>
   {% end %}
-  <span data-reader-time></span>
+  <span data-reader-time data-reader-time-label="{{ t('{count} min read') }}"></span>
 </span>
 {% end %}
 {% end %}

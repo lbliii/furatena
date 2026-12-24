@@ -48,6 +48,7 @@ _CATALOG_CONTEXT = frozenset(
         "prev_page",
         "next_page",
         "backlinks",
+        "backlinks_view",
         "search_query",
         "page_count",
         "canonical_url",

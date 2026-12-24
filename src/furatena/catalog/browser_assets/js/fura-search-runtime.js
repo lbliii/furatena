@@ -252,7 +252,7 @@
     var filters = document.createElement("div");
     filters.className = "search-suggestion-filters";
     filters.setAttribute("role", "group");
-    filters.setAttribute("aria-label", "Filter suggestions by section");
+    filters.setAttribute("aria-label", document.body.dataset.furaLabelFilterSuggestions || "Filter suggestions by section");
     filters.hidden = true;
     els.modal.querySelector(".search-modal__header").after(filters);
     function groupSuggestions() {

@@ -732,8 +732,7 @@
       display: flex; gap: .2rem; align-items: center;
       margin-inline-start: .6rem; padding-inline-start: .6rem; border-left: 1px solid var(--vanilla-line);
       & a {
-        padding: .6rem .7rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
-        max-width: min(7.2vw,8rem); font: 520 .86rem/1.4 var(--interface);
+        padding: .6rem .7rem; white-space: nowrap; font: 520 .86rem/1.4 var(--interface);
         border-radius: .5rem; text-decoration: none; color: var(--vanilla-muted);
         &:is(:hover,:focus-visible,[aria-current]) { color: var(--accent); background: var(--selection); }
         &[aria-current] { font-weight: 650; }
@@ -817,7 +816,7 @@
 
 @media screen {
   #page-root .header-appshell .docs-direct-links:has(a:nth-child(6)) a {
-    max-width: min(5.8vw,7rem); padding-inline: .5rem;
+    padding-inline: .5rem;
   }
   #page-root #docs-sidebar :is(.chirp-theme-docs-nav[data-filtered], [data-tree-filter][hidden]) { display: none; }
   #page-root #docs-sidebar .fura-resources button { text-transform: capitalize; }
@@ -1034,14 +1033,14 @@
     --rail-height: calc(100dvh - var(--bar-height,68px) - 2rem);
   }
   #page-root .header-appshell .docs-direct-links {
-    max-width: 43vw;
+    /* Links that do not fit move into the Documentation menu (fura-nav.js). */
+    flex-shrink: 0;
     & a { flex-shrink: 0; }
+    & a[hidden] { display: none; }
     &:has(a:nth-child(8)) {
       & a { font-size: .82rem; padding-inline: .42rem; }
-      /* Keep the reference routes at the end reachable when new guides appear. */
-      & a:nth-child(n+7):nth-last-child(n+4):not([aria-current]) { display: none; }
     }
-    overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain;
+    &:not([data-fura-nav-fitted]) { visibility: hidden; }
   }
   @media (min-width:64rem) {
     #page-root:has(.docs-guide) .chirp-theme-docs-layout:has(.docs-guide) {

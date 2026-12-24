@@ -55,7 +55,7 @@ input = true
     {% let current = sections | selectattr("active") | first %}
     <div class="docs-section-card">
       <button type="button" popovertarget="reader-sections"
-              aria-label="Switch section, {{ current?.title ?? 'Documentation' }}">
+              aria-label="{{ t('Switch section, {section}', section=current?.title ?? t('Documentation')) }}">
         {% let branch = (nav_items ?? ()) | first %}
         {% if current and not branch?.children and not (api_operations ?? none) %}
         {# A standalone page has no section tree. Keep the site identity. #}

@@ -55,6 +55,11 @@
       "finding": "public_feature:route:GET /shared/{slug:path}",
       "disposition": "internal",
       "reason": "The dynamic federated-mount dispatcher is implementation metadata; concrete shared-page URLs and federation behavior are documented."
+    },
+    {
+      "finding": "public_feature:route:GET /_backlinks/{lang}/{rest:path}",
+      "disposition": "internal",
+      "reason": "The per-locale backlinks fragment is an implementation route that pages with more than 50 backlinks load through data-fura-backlinks-src; the rendered Linked from list is the public interface."
     }
   ]
 }

@@ -757,7 +757,54 @@ class DocsApp:
                 "catalog_rail_items": rail_items,
                 "search_enabled": search_available.get(),
             }
+            # The fragment URL names the locale; the request itself carries none.
+            if self.config.i18n.enabled and active_lang in self.config.i18n.language_codes():
+                set_locale(active_lang)
+                ctx["t"] = lambda key, **kw: self.render_context.messages.translate(
+                    active_lang, key, **kw
+                )
             return Template("partials/docs_catalog_sidebar_fragment.html", **ctx)
+
+        @app.route("/_backlinks/{lang}/{rest:path}", referenced=True)
+        def backlinks_fragment(lang: str, rest: str, request: Request) -> Template:
+            """Full same-locale "Linked from" list, fetched on demand by large pages."""
+            from furatena.catalog.view_models import (
+                group_backlinks,
+                page_url_from_backlinks_fragment,
+            )
+
+            self._ensure_catalog()
+            i18n = self.config.i18n
+            active_lang = lang or i18n.default_language
+            if i18n.enabled:
+                set_locale(active_lang)
+            self.catalog.refresh_if_stale()
+            page_url = page_url_from_backlinks_fragment(active_lang, rest)
+            if active_lang != i18n.default_language and not page_url.startswith(f"/{active_lang}/"):
+                page_url = f"/{active_lang}{page_url}"
+            match = self.locale_service.resolve_page(
+                self.catalog, page_url, requested_lang=active_lang
+            )
+            node = match.node if match is not None else self.catalog.get(page_url)
+            if node is None and page_url == f"/{active_lang}/" and i18n.fallback_to_default:
+                node = self.catalog.get("/")
+            if node is None:
+                raise NotFound(f"No page matches the requested backlinks list: {page_url}.")
+            view = self.render_context._backlinks_view(
+                node,
+                active_lang,
+                page_url,
+                list(self.catalog.catalog_rail_items(active_url=node.url, lang=active_lang)),
+            )
+            groups = group_backlinks((*view.featured, *view.overflow))
+            return Template(
+                "backlinks_fragment.html",
+                lang=active_lang,
+                page_title=node.title,
+                page_href=page_url,
+                groups=groups,
+                backlinks_view=view,
+            )
 
         @app.route("/_nav/{lang}/sidebar.html", referenced=True)
         def static_nav_sidebar_fragment(lang: str, request: Request) -> Template:

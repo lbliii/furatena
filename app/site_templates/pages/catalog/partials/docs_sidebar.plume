@@ -45,6 +45,7 @@ input = true
 {% let is_open = item.open ?? false %}
 {% let is_branch_active = is_active or is_open %}
 {% let item_title = label ?? item.title ?? 'Untitled' %}
+{% let item_full_title = item.full_title ?? item_title %}
 {% let item_href = item.href ?? '' %}
 {% let item_kind = nav_item_kind(item_title, item_href) %}
 
@@ -58,7 +59,7 @@ input = true
               class="chirp-theme-docs-nav__toggle"
               aria-expanded="{{ 'true' if is_branch_active else 'false' }}"
               aria-controls="{{ section_id }}"
-              aria-label="Toggle {{ item_title }} section">
+              aria-label="{{ t('Toggle {section} section', section=item_title) }}">
         <span class="chirp-theme-docs-nav__disclosure" aria-hidden="true">
           <span class="chirp-theme-docs-nav__folder chirp-theme-docs-nav__folder--closed">{{ nav_type_icon(item_kind, true) }}</span>
           <span class="chirp-theme-docs-nav__folder chirp-theme-docs-nav__folder--open">{{ docs_icon('folder-open', 14) }}</span>
@@ -67,7 +68,7 @@ input = true
       {% if item_href %}
       <a class="chirp-theme-docs-nav__summary-link chirp-theme-docs-nav__link--{{ item_kind }}{{ ' chirp-theme-docs-nav__summary-link--active' if is_active else '' }}"
          href="{{ item_href }}"
-         title="{{ item_title }}"
+         title="{{ item_full_title }}"
          {% if is_active %}aria-current="page"{% end %}{{ route_link_attrs(item_href) | html_attrs }}>
         <span class="chirp-theme-docs-nav__summary-copy">
           <span class="fura-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
@@ -92,7 +93,7 @@ input = true
     {% if item_href %}
     <a class="fura-sidebar__section-title chirp-theme-docs-nav__summary-link chirp-theme-docs-nav__link--{{ item_kind }}{{ ' chirp-theme-docs-nav__summary-link--active' if is_active else '' }}"
        href="{{ item_href }}"
-       title="{{ item_title }}"
+       title="{{ item_full_title }}"
        {% if is_active %}aria-current="page"{% end %}{{ route_link_attrs(item_href) | html_attrs }}>
       <span class="fura-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind, true) }}</span>
       <span class="chirp-theme-docs-nav__summary-copy">
@@ -117,7 +118,7 @@ input = true
 {% elif item_href %}
   <a class="fura-sidebar__link chirp-theme-docs-nav__link chirp-theme-docs-nav__leaf-link{{ ' chirp-theme-docs-nav__root-leaf' if depth == 1 else '' }} chirp-theme-docs-nav__link--{{ item_kind }}{{ ' fura-sidebar__link--active' if is_active else '' }}"
      href="{{ item_href }}"
-     title="{{ item_title }}"
+     title="{{ item_full_title }}"
      {% if is_active %}aria-current="page"{% end %}{{ route_link_attrs(item_href) | html_attrs }}>
     <span class="fura-sidebar__icon chirp-theme-docs-nav__type-icon" aria-hidden="true">{{ nav_type_icon(item_kind) }}</span>
     <span class="fura-sidebar__label chirp-theme-docs-nav__label">{{ item_title }}</span>
@@ -125,7 +126,7 @@ input = true
 {% end %}
 {% end %}
 
-{% call sidebar(cls='chirp-theme-docs-nav', aria_label='Documentation sections') %}
+{% call sidebar(cls='chirp-theme-docs-nav', aria_label=t('Documentation sections')) %}
   {% let sections = catalog_rail_items ?? () %}
   {% let current = (sections | selectattr("active") | first) if fura_reader() and sections | length > 3 else none %}
   {% for item in nav_items ?? () %}
