@@ -6,6 +6,17 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.8.6] — 2026-12-24
+
+### Added
+
+- Maintainers can now review desktop and phone visual regressions across the seven library sites with `make ci-library-visuals` and the Reader upgrades workflow. ([#936](https://github.com/lbliii/furatena/issues/936))
+
+### Fixed
+
+- Vanilla code samples now use the active theme’s text color for readable examples in light and dark modes. ([#936](https://github.com/lbliii/furatena/issues/936))
+
+
 ## [0.8.5] — 2026-12-20
 
 ### Added
