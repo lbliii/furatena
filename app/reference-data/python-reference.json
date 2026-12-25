@@ -27708,12 +27708,13 @@
             "node": "Any",
             "query": "str",
             "request": "Any | None",
-            "return": "dict[str, Any]"
+            "return": "dict[str, Any]",
+            "subject": "AccessSubject | None"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.render_context.RenderContextService.page_context",
-          "signature": "def page_context(self, node: Any, *, query: str = '', request: Any | None = None, locale_match: LocalizedNodeMatch | None = None, author_chrome: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature": "def page_context(self, node: Any, *, query: str = '', request: Any | None = None, locale_match: LocalizedNodeMatch | None = None, author_chrome: dict[str, Any] | None = None, subject: AccessSubject | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/render_context/#furatenacatalogrender_contextrendercontextservicepage_context"
         },
         {

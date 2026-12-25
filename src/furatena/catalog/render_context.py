@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlsplit
 from chirp.i18n import MessageCatalog
 from kida.template import Markup
 
-from furatena.catalog.access import AccessPermission, accessible_nodes
+from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
 from furatena.catalog.brand import SystemPage
 from furatena.catalog.catalog_nav import derive_site_navigation
 from furatena.catalog.check import check_catalog
@@ -376,12 +376,23 @@ class RenderContextService:
             for stub in stubs
         ]
 
+    def _readable_backlinks(self, node: Any, subject: AccessSubject | None) -> list[dict[str, str]]:
+        """The author catalog can index links from other teams' private pages."""
+        return [
+            ref
+            for ref in self.catalog.backlinks_for(node)
+            if (source := self.catalog.get(ref["href"])) is not None
+            and self.catalog.can_access_node(source, subject, permission=AccessPermission.READ)
+        ]
+
     def _backlinks_view(
         self,
         node: Any,
         page_lang: str,
         active_url: str,
         rail_items: list[dict[str, Any]],
+        backlinks: list[dict[str, str]],
+        subject: AccessSubject | None,
     ) -> Any:
         """Capped, same-locale "Linked from" list for the page the reader requested."""
         from furatena.catalog.i18n import locale_url
@@ -410,16 +421,17 @@ class RenderContextService:
             if source is not None and source.lang == lang:
                 return href
             candidate = locale_url(href, lang, i18n)
-            if catalog.get(candidate) is not None or i18n.fallback_to_default:
-                return candidate
-            return href
+            translated = catalog.get(candidate)
+            if translated is not None:
+                return candidate if catalog.can_access_node(translated, subject) else href
+            return candidate if i18n.fallback_to_default else href
 
         def overflow_href(url: str) -> str:
             return catalog.scoped_url(backlinks_fragment_href(active_url, page_lang))
 
         return build_backlinks_view(
             node,
-            catalog.backlinks_for(node),
+            backlinks,
             catalog.get,
             page_lang=page_lang,
             localize=localize,
@@ -508,6 +520,7 @@ class RenderContextService:
         request: Any | None = None,
         locale_match: LocalizedNodeMatch | None = None,
         author_chrome: dict[str, Any] | None = None,
+        subject: AccessSubject | None = None,
     ) -> dict[str, Any]:
         self.catalog.refresh_if_stale()
         if locale_match is None:
@@ -600,8 +613,10 @@ class RenderContextService:
             "next_page": next_node,
             "search_query": query,
             "page_count": len(pages),
-            "backlinks": self.catalog.backlinks_for(node),
-            "backlinks_view": self._backlinks_view(node, page_lang, active_url, rail_items),
+            "backlinks": (backlinks := self._readable_backlinks(node, subject)),
+            "backlinks_view": self._backlinks_view(
+                node, page_lang, active_url, rail_items, backlinks, subject
+            ),
             "markdown_url": markdown_page_url(base, active_url),
             **page_metadata(
                 base=base,

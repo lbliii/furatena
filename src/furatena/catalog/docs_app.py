@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
@@ -763,6 +764,7 @@ class DocsApp:
                 ctx["t"] = lambda key, **kw: self.render_context.messages.translate(
                     active_lang, key, **kw
                 )
+            self._scope_author_navigation(ctx)
             return Template("partials/docs_catalog_sidebar_fragment.html", **ctx)
 
         @app.route("/_backlinks/{lang}/{rest:path}", referenced=True)
@@ -788,16 +790,19 @@ class DocsApp:
             node = match.node if match is not None else self.catalog.get(page_url)
             if node is None and page_url == f"/{active_lang}/" and i18n.fallback_to_default:
                 node = self.catalog.get("/")
+            subject = self._browser_page_subject()
             if node is None or not self.catalog.can_access_node(
-                node, self._browser_page_subject(), permission=AccessPermission.READ
+                node, subject, permission=AccessPermission.READ
             ):
-                # The author shell can include titles from the full catalog.
+                # Missing and inaccessible lists return the same minimal response.
                 return Response("Page not found.", status=404, content_type="text/plain")
             view = self.render_context._backlinks_view(
                 node,
                 active_lang,
                 page_url,
                 list(self.catalog.catalog_rail_items(active_url=node.url, lang=active_lang)),
+                self.render_context._readable_backlinks(node, subject),
+                subject,
             )
             groups = group_backlinks((*view.featured, *view.overflow))
             return Template(
@@ -1924,9 +1929,10 @@ class DocsApp:
         if self.config.i18n.enabled:
             set_locale(active_lang)
         author_chrome = None
+        subject = self._browser_page_subject()
         if self._is_author_mode() and self.catalog.can_access_node(
             node,
-            self._browser_author_subject(),
+            subject,
             permission=AccessPermission.AUTHOR,
         ):
             author_chrome = self._author_page_chrome(node, allow_stale_validation=True)
@@ -1937,6 +1943,7 @@ class DocsApp:
                 request=request,
                 locale_match=locale_match,
                 author_chrome=author_chrome,
+                subject=subject,
             ),
             **self._preview_template_context(),
         }
@@ -2052,7 +2059,7 @@ class DocsApp:
             shell["nav_items"] = self.catalog._local_docs_section_nav(
                 active_url="/search", lang=page_lang
             )
-        return {
+        context = {
             **shell,
             **workspace,
             **layout,
@@ -2061,6 +2068,8 @@ class DocsApp:
                 lang=page_lang,
             ),
         }
+        self._scope_author_navigation(context)
+        return context
 
     def _shell_context(self, *, query: str = "", request: Request | None = None) -> dict[str, Any]:
         active_lang = self._request_language(request)
@@ -2197,7 +2206,52 @@ class DocsApp:
             return OOB(main, *oob_fragments)
         return main
 
+    def _scope_author_navigation(
+        self, context: dict[str, Any], *, subject: AccessSubject | None = None
+    ) -> None:
+        """Project shared navigation for this browser without mutating the cached tree."""
+        if not self._is_author_mode():
+            return
+        subject = subject or self._browser_page_subject()
+        shards = self.catalog._local_active_shards()
+        decisions: dict[str, bool] = {}
+
+        def readable(href: str) -> bool:
+            if not href.startswith("/"):
+                return True
+            if href not in decisions:
+                # Navigation also contains synthetic routes such as search. Never
+                # fetch a remote shard to render the local shell or a 404.
+                decisions[href] = all(
+                    self.catalog.can_access_node(node, subject, permission=AccessPermission.READ)
+                    for shard in shards.values()
+                    if (node := shard.get(href)) is not None
+                )
+            return decisions[href]
+
+        def visible(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            result = []
+            for item in items:
+                if not readable(item.get("href") or ""):
+                    continue
+                if item.get("children"):
+                    item = {**item, "children": visible(item["children"])}
+                result.append(item)
+            return result
+
+        for key in ("nav_items", "catalog_rail_items", "breadcrumb_items", "section_children"):
+            if context.get(key):
+                context[key] = visible(context[key])
+        for key in ("prev_page", "next_page"):
+            if (page := context.get(key)) is not None and not readable(page.url):
+                context[key] = None
+        if site_nav := context.get("site_nav"):
+            docs = site_nav.documentation
+            links = tuple(link for link in docs.links if readable(link.href))
+            context["site_nav"] = replace(site_nav, documentation=replace(docs, links=links))
+
     def _render_view(self, view_name: str, request: Request, **context: Any):
+        self._scope_author_navigation(context)
         node = context.get("node")
         if node is not None and self._is_author_reload(request):
             return self._render_author_reload(view_name, request, **context)
@@ -2231,6 +2285,8 @@ class DocsApp:
 
     def _render_error(self, request: Request, exc: Exception | None, *, status: int):
         ctx = build_error_context(self, request, status=status, exc=exc)
+        # Session middleware may have unwound before the error handler runs.
+        self._scope_author_navigation(ctx, subject=AccessSubject.anonymous())
         main = Page.mounted("error.html", **ctx)
         if request.is_htmx and request.is_boosted and not request.is_history_restore:
             return OOB(
