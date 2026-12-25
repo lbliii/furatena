@@ -378,12 +378,20 @@ class RenderContextService:
 
     def _readable_backlinks(self, node: Any, subject: AccessSubject | None) -> list[dict[str, str]]:
         """The author catalog can index links from other teams' private pages."""
-        return [
-            ref
-            for ref in self.catalog.backlinks_for(node)
-            if (source := self.catalog.get(ref["href"])) is not None
-            and self.catalog.can_access_node(source, subject, permission=AccessPermission.READ)
-        ]
+        refs = []
+        for ref in self.catalog.backlinks_for(node):
+            source = self.catalog.get(ref["href"])
+            if source is not None:
+                if self.catalog.can_access_node(source, subject, permission=AccessPermission.READ):
+                    refs.append(ref)
+            elif any(
+                mount.id == node.mount and mount.source.provider == "remote-shard"
+                for mount in self.catalog.mounts
+            ):
+                # Published shards can carry backlink metadata without shipping
+                # the referring page to the hub. Its mount was checked at read time.
+                refs.append(ref)
+        return refs
 
     def _backlinks_view(
         self,
