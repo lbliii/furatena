@@ -21,6 +21,7 @@ _ROOT_PATH_ATTRS = (
     "hx-post",
     "hx-push-url",
     "formaction",
+    "data-fura-backlinks-src",
 )
 _ROOT_PATH_RE = re.compile(
     rf"""(?P<prefix>\s(?:{"|".join(_ROOT_PATH_ATTRS)})=(["']))(?P<url>/[^"']*)""",
