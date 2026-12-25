@@ -345,30 +345,36 @@ def _is_nav_fragment_path(path: Path) -> bool:
     return len(path.parts) > 1 and path.parts[0] == "_nav"
 
 
-def _is_nav_fragment_route(route: object) -> bool:
+def _is_reader_fragment_route(route: dict) -> bool:
+    path = route.get("path")
+    if isinstance(path, str) and path.startswith("/_nav/"):
+        return True
     return (
-        isinstance(route, dict)
-        and isinstance(route.get("path"), str)
-        and route["path"].startswith("/_nav/")
+        path == "/_backlinks/{lang}/{rest:path}"
+        and route.get("methods") == ["GET"]
+        and route.get("handler") == "backlinks_fragment"
+        and route.get("response_contract") == "html-document"
     )
 
 
-def _routes_without_added_nav(old_data: object, new_data: object) -> object:
-    """Drop /_nav/ sidebar fragment routes the candidate added; keep everything else.
-
-    Static exports may add shared per-locale sidebar fragments. Added fragments are
-    allowed, but removed or changed routes (including fragment routes) still differ.
-    """
+def _routes_without_added_fragments(old_data: object, new_data: object) -> object:
+    """Allow new sidebar routes and the read-only full backlink list endpoint."""
     if not (isinstance(old_data, dict) and isinstance(new_data, dict)):
         return new_data
     old_routes, new_routes = old_data.get("routes"), new_data.get("routes")
     if not (isinstance(old_routes, list) and isinstance(new_routes, list)):
         return new_data
-    kept = [
-        route
-        for route in new_routes
-        if not (_is_nav_fragment_route(route) and route not in old_routes)
-    ]
+    paths = {r.get("path") for r in old_routes if isinstance(r, dict)}
+    kept = []
+    for route in new_routes:
+        if (
+            isinstance(route, dict)
+            and route.get("path") not in paths
+            and _is_reader_fragment_route(route)
+        ):
+            paths.add(route["path"])
+            continue
+        kept.append(route)
     dropped = len(new_routes) - len(kept)
     if not dropped:
         return new_data
@@ -483,7 +489,7 @@ def compare_exports(released: Path, candidate: Path, *, version: str) -> dict[st
         if filename == "catalog.json":
             old_data, new_data = old_data["edges"], new_data["edges"]
         if filename == "routes.json":
-            new_data = _routes_without_added_nav(old_data, new_data)
+            new_data = _routes_without_added_fragments(old_data, new_data)
         if old_data != new_data:
             raise AssertionError(f"{filename}: changed routes or graph edges")
     anchors, bullets = _markdown_discovery_links(released, candidate)

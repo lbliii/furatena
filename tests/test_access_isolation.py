@@ -336,3 +336,13 @@ def test_cross_tenant_or_missing_gateway_context_fails_before_surface_access() -
     with pytest.raises(GatewayIdentityError) as unavailable:
         map_gateway_claims(claims, trusted_transport=False)
     assert unavailable.value.code == "untrusted_transport"
+
+
+@pytest.mark.parametrize(("team", "expected"), [("alpha", 200), ("beta", 404)])
+async def test_backlinks_fragment_respects_page_access(
+    isolated_app: Path, team: str, expected: int
+) -> None:
+    client = TestClient(_docs(isolated_app, _subject("reader", team=team)).create_app())
+    response = await client.get("/_backlinks/en/docs/team-alpha/index.html")
+    assert response.status == expected
+    assert ("Team Alpha runbook" in response.text) is (expected == 200)

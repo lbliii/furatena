@@ -853,9 +853,6 @@
     &:hover { text-decoration-thickness: 2px; }
     &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   }
-  @media (width < 40rem) {
-    #page-root:has([data-reader-bar]) .fura-breadcrumbs__current {display:none}
-  }
   #page-root:has(.docs-bar) .docs-guide {
     @media (40rem <= width < 80rem) {
       padding-inline: 0;

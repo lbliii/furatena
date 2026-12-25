@@ -766,7 +766,7 @@ class DocsApp:
             return Template("partials/docs_catalog_sidebar_fragment.html", **ctx)
 
         @app.route("/_backlinks/{lang}/{rest:path}", referenced=True)
-        def backlinks_fragment(lang: str, rest: str, request: Request) -> Template:
+        def backlinks_fragment(lang: str, rest: str, request: Request) -> Template | Response:
             """Full same-locale "Linked from" list, fetched on demand by large pages."""
             from furatena.catalog.view_models import (
                 group_backlinks,
@@ -788,8 +788,11 @@ class DocsApp:
             node = match.node if match is not None else self.catalog.get(page_url)
             if node is None and page_url == f"/{active_lang}/" and i18n.fallback_to_default:
                 node = self.catalog.get("/")
-            if node is None:
-                raise NotFound(f"No page matches the requested backlinks list: {page_url}.")
+            if node is None or not self.catalog.can_access_node(
+                node, self._browser_page_subject(), permission=AccessPermission.READ
+            ):
+                # The author shell can include titles from the full catalog.
+                return Response("Page not found.", status=404, content_type="text/plain")
             view = self.render_context._backlinks_view(
                 node,
                 active_lang,

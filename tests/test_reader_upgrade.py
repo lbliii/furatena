@@ -759,3 +759,30 @@ def test_reader_exercises_backlinks_even_if_docs_index_has_none():
     assert _backlink_route(pages) == "docs/get-started/"
     pages[0]["backlinks"] = ["/"]
     assert _backlink_route(pages) == "docs/"
+
+
+def test_upgrade_only_allows_the_new_read_only_backlinks_route(pair, upgrade) -> None:
+    old, new = pair
+    docs = {"path": "/example/docs/", "methods": ["GET"]}
+    fragment = {
+        "path": "/_backlinks/{lang}/{rest:path}",
+        "methods": ["GET"],
+        "handler": "backlinks_fragment",
+        "response_contract": "html-document",
+    }
+    _write_routes(old, [docs])
+    _write_routes(new, [fragment, docs])
+    upgrade.compare_exports(old, new, version="0.8.5")
+    for change in (
+        {"methods": ["POST"]},
+        {"path": "/_backlinks/admin"},
+        {"handler": "other"},
+        {"response_contract": "json"},
+    ):
+        _write_routes(new, [dict(fragment, **change), docs])
+        with pytest.raises(AssertionError, match="routes"):
+            upgrade.compare_exports(old, new, version="0.8.5")
+    _write_routes(old, [fragment, docs])
+    _write_routes(new, [docs])
+    with pytest.raises(AssertionError, match="routes"):
+        upgrade.compare_exports(old, new, version="0.8.5")
