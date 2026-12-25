@@ -5,9 +5,14 @@ from __future__ import annotations
 import argparse
 
 from furatena.catalog.exceptions import CatalogError
+from furatena.catalog.presentation_pack import PresentationPackError
 from furatena.cli._help import GroupedHelpFormatter
 from furatena.cli.commands import COMMANDS
-from furatena.cli.commands._shared import _finish_result, _json_output
+from furatena.cli.commands._shared import (
+    _finish_result,
+    _json_output,
+    command_result_from_presentation_error,
+)
 from furatena.cli.contracts import CommandResult, command_result_from_catalog_error
 
 __all__ = ["main", "run_command"]
@@ -40,6 +45,8 @@ def _invoke(argv: list[str] | None = None) -> tuple[argparse.Namespace, CommandR
         return args, args.handler(args)
     except CatalogError as exc:
         return args, command_result_from_catalog_error(str(args.command), exc)
+    except (PresentationPackError, LookupError) as exc:
+        return args, command_result_from_presentation_error(args, exc)
 
 
 def run_command(argv: list[str]) -> CommandResult | None:

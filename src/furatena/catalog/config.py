@@ -18,6 +18,12 @@ from furatena.catalog.catalog_nav import (
     parse_catalog_nav,
 )
 from furatena.catalog.content_profiles import ContentProfile, parse_profiles, starters
+from furatena.catalog.docs_yaml import (
+    DocsYamlSource,
+    read_docs_yaml,
+    validate_docs_yaml,
+)
+from furatena.catalog.exceptions import CatalogConfigError
 from furatena.catalog.homepage import HomeHero, Sample, parse_options
 from furatena.catalog.i18n import DocsI18nConfig, load_i18n_config
 from furatena.catalog.mounts import MountConfig, parse_mounts
@@ -1107,8 +1113,37 @@ def _parse_extras_config(raw: object) -> ExtrasConfig:
 
 def load_docs_config(path: Path) -> DocsConfig:
     """Parse a ``docs.yaml`` file."""
+    raw, source = read_docs_yaml(path)
+    try:
+        return _parse_docs_config(path, validate_docs_yaml(raw, source))
+    except CatalogConfigError as exc:
+        if exc.path is None:
+            exc.path = str(path)
+        raise
+    except (ValueError, TypeError, AttributeError, KeyError, LookupError, OSError) as exc:
+        # Deeper parsers raise plain errors; report them as config errors, never tracebacks.
+        raise _located_error(source, raw, exc) from exc
+
+
+def _located_error(source: DocsYamlSource, raw: object, exc: Exception) -> CatalogConfigError:
+    detail = str(exc) or type(exc).__name__
+    key_path = ""
+    if isinstance(raw, dict):
+        words = detail.replace(":", " ").replace(",", " ").split()
+        candidates = [word.strip("'`.") for word in words if "." in word or word.strip("'`") in raw]
+        for candidate in candidates:
+            if source.line(candidate) is not None:
+                key_path = candidate
+                break
+    return CatalogConfigError(
+        source.message(key_path, f"invalid setting: {detail}"),
+        path=source.path,
+        operation="load docs.yaml",
+    )
+
+
+def _parse_docs_config(path: Path, raw: dict[str, Any]) -> DocsConfig:
     root = path.parent.resolve()
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
     views_raw = raw.get("views") or {}
     views = {str(key): str(value) for key, value in views_raw.items() if value}
