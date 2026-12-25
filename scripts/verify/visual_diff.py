@@ -99,6 +99,8 @@ def build_ref_export(repo_root: Path, ref: str, out_dir: Path, fura_bin: Path) -
         )
         env = os.environ.copy()
         env["PYTHON_GIL"] = "0"
+        # The shared entry point otherwise imports the editable checkout for both refs.
+        env["PYTHONPATH"] = str(tmp_wt / "src")
         subprocess.run(
             [str(fura_bin), "--app-root", "app", "build", str(out_dir)],
             cwd=str(tmp_wt),
@@ -247,13 +249,12 @@ def compare_images(
         base_img, head_img = b_pad, h_pad
 
     diff = ImageChops.difference(base_img, head_img)
-    bbox = diff.getbbox()
-    if bbox is None:
-        diff_pixels = 0
-    else:
-        gray = diff.convert("L")
-        diff_pixels = sum(1 for px in gray.getdata() if px > 0)
+    # An RGBA bounding box defaults to alpha only. Browser screenshots are
+    # opaque, so compare all channels and count each changed pixel once.
+    red, green, blue, alpha = diff.split()
+    changed = ImageChops.lighter(ImageChops.lighter(red, green), ImageChops.lighter(blue, alpha))
     total_pixels = w * h
+    diff_pixels = total_pixels - changed.histogram()[0]
 
     if pair_path is not None:
         header_h = 28
@@ -264,7 +265,9 @@ def compare_images(
         draw.text((w * 2 + 8, 6), f"DIFF ({diff_pixels} px)", fill=(255, 120, 120))
         canvas.paste(base_img.convert("RGB"), (0, header_h))
         canvas.paste(head_img.convert("RGB"), (w, header_h))
-        amp = diff.convert("RGB").point(lambda v: min(255, v * 8))
+        amp = ImageChops.lighter(diff.convert("RGB"), alpha.convert("RGB")).point(
+            lambda v: min(255, v * 8)
+        )
         canvas.paste(amp, (w * 2, header_h))
         pair_path.parent.mkdir(parents=True, exist_ok=True)
         canvas.save(pair_path)
