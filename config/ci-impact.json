@@ -828,6 +828,7 @@
         "src/furatena/catalog/example_runner.py",
         "src/furatena/catalog/docs_quality.py",
         "src/furatena/catalog/docs_reference.py",
+        "src/furatena/catalog/docs_yaml.py",
         "src/furatena/catalog/embed*.py",
         "src/furatena/catalog/exceptions.py",
         "src/furatena/catalog/federat*.py",
