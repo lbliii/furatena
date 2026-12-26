@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 
 import pytest
 from PIL import Image, ImageChops
-from playwright.async_api import Page, Route, async_playwright
+from playwright.async_api import Page, Route, async_playwright, expect
 
 from furatena.catalog.view_kinds import VIEW_KINDS
 from furatena.cli.main import run_command
@@ -95,6 +95,16 @@ def atlas(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return root / "public"
 
 
+async def _serve_desktop_cli(route: Route) -> None:
+    # The deferred script mounts two sticky panels. Chromium can retain their
+    # first paint's pixel rounding if the article title is still resizing.
+    await route.request.frame.wait_for_function(
+        """() => document.readyState !== 'loading'
+            && document.querySelector('.fura-hero__title')?.getAnimations().length === 0"""
+    )
+    await route.fallback()
+
+
 async def _prepare(page: Page, name: str) -> None:
     if name == "collection":
         await page.locator("#collection-section-2").wait_for()
@@ -116,6 +126,14 @@ async def _prepare(page: Page, name: str) -> None:
         await dialog.get_by_role("button", name="+ Header").click()
         await dialog.get_by_label("Header name", exact=True).fill("Prefer")
         await dialog.get_by_label("Header value", exact=True).fill("return=minimal")
+    elif name == "cli":
+        await page.locator(".fura-cli-title").wait_for()
+        await expect(page.locator('.fura-cli-nav [aria-current="true"]')).to_have_attribute(
+            "aria-label", "fura build"
+        )
+        await expect(page.locator(".fura-cli-line")).to_have_text(
+            "fura build ./public --full --base-path /manual"
+        )
     elif name == "palette":
         await page.keyboard.press("Control+k")
         await page.locator("#search-modal-input").fill("widgets")
@@ -125,7 +143,6 @@ async def _prepare(page: Page, name: str) -> None:
         await page.locator("#reader-sections").wait_for()
     else:
         selector = {
-            "cli": ".fura-cli-title",
             "python": ".fura-py-member.is-current",
             "api_reference": ".fura-inspector",
             "search": ".search-page__result-link",
@@ -178,6 +195,8 @@ async def test_reader_views(atlas: Path, theme: str, width: int, height: int) ->
                 )
                 page.set_default_timeout(6000)
                 await page.route("**/*", serve)
+                if name == "cli" and width == 1400:
+                    await page.route("**/reference-cli.js*", _serve_desktop_cli)
                 errors = []
                 page.on("pageerror", lambda error, sink=errors: sink.append(str(error)))
                 response = await page.goto(ORIGIN + slug)
