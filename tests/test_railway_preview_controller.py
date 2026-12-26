@@ -15,6 +15,7 @@ from furatena.catalog.railway_preview_controller import (
     PreviewControllerError,
     RailwayCLI,
     _environment_config,
+    _guard_preview_writes,
     _preview_environment_name,
     _redact,
     _trusted_pull_request,
@@ -24,6 +25,16 @@ from furatena.catalog.railway_preview_controller import (
 
 SHA = "a" * 40
 TOKEN = "review-token-" + "x" * 40
+
+
+def _open_pull() -> dict[str, Any]:
+    return {
+        "html_url": "https://github.com/owner/repo/pull/424",
+        "state": "open",
+        "draft": False,
+        "head": {"sha": SHA, "repo": {"full_name": "owner/repo"}},
+        "user": {"type": "User"},
+    }
 
 
 def _config() -> ControllerConfig:
@@ -263,7 +274,8 @@ def test_controller_seals_token_and_publishes_only_exact_sha() -> None:
         publish=publisher,
     )
 
-    assert result.deployment_id == "deployment-2"
+    assert result is not None and result.deployment_id == "deployment-2"
+    assert not any(call[0] == "redeploy" for call, _ in railway.calls)
     assert [call["state"] for call in publisher.calls] == ["building", "ready"]
     assert railway.calls[0][0] == (
         "status",
@@ -280,6 +292,115 @@ def test_controller_seals_token_and_publishes_only_exact_sha() -> None:
     assert variables["FURA_PREVIEW_AUTH_TOKEN"] == {"value": TOKEN, "isSealed": True}
     assert variables["FURA_PREVIEW_SHA"] == {"value": SHA, "isSealed": False}
     assert all(TOKEN not in " ".join(call) for call, _payload in railway.calls)
+
+
+class PreviewSequence(FakeRailway):
+    """Repeat the last observation once the scripted deployment list runs out."""
+
+    def __init__(self, *observations: tuple[str, str]) -> None:
+        super().__init__()
+        self.observations = observations
+
+    def __call__(self, arguments: Sequence[str], input_payload: Mapping[str, object] | None) -> Any:
+        result = super().__call__(arguments, input_payload)
+        if tuple(arguments[:2]) == ("deployment", "list"):
+            index = min(self.deployment_lists, len(self.observations)) - 1
+            result[0]["id"], result[0]["status"] = self.observations[index]
+        return result
+
+
+def test_preview_waits_for_first_boot_and_uses_the_edit_build() -> None:
+    railway = PreviewSequence(
+        ("first", "DEPLOYING"),
+        ("first", "FAILED"),
+        ("first", "FAILED"),
+        ("configured", "BUILDING"),
+        ("configured", "SUCCESS"),
+    )
+    result = configure_preview(_config(), preview_token=TOKEN, railway=railway, publish=Publisher())
+    assert result is not None and result.deployment_id == "configured"
+    assert [call[0] for call, _ in railway.calls if call[0] != "status"] == [
+        "deployment",
+        "deployment",
+        "environment",
+        "deployment",
+        "deployment",
+        "deployment",
+        "domain",
+    ]
+
+
+def test_preview_only_requests_one_rebuild_if_edit_starts_none() -> None:
+    railway = PreviewSequence(("existing", "SUCCESS"))
+    now = 0.0
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+        if any(call[0] == "redeploy" for call, _ in railway.calls):
+            railway.observations = (("rebuilt", "SUCCESS"),)
+
+    result = configure_preview(
+        replace(_config(), poll_seconds=10, timeout_seconds=120),
+        preview_token=TOKEN,
+        railway=railway,
+        publish=Publisher(),
+        sleep=advance,
+        clock=lambda: now,
+    )
+    assert result is not None and result.deployment_id == "rebuilt"
+    rebuilds = [call for call, _ in railway.calls if call[0] == "redeploy"]
+    assert len(rebuilds) == 1 and "--from-source" in rebuilds[0]
+    assert now >= 20
+
+
+def test_stalled_first_boot_never_rotates_the_token() -> None:
+    railway = PreviewSequence(("first", "DEPLOYING"))
+    with pytest.raises(PreviewControllerError, match="initial deployment"):
+        configure_preview(
+            replace(_config(), timeout_seconds=0.02),
+            preview_token=TOKEN,
+            railway=railway,
+            publish=Publisher(),
+        )
+    assert not any(call[0] in {"environment", "redeploy"} for call, _ in railway.calls)
+
+
+@pytest.mark.parametrize("before_edit", [True, False])
+def test_head_change_stops_the_next_preview_write(before_edit: bool) -> None:
+    railway = PreviewSequence(("initial", "DEPLOYING"), ("initial", "FAILED"))
+    stale = {**_open_pull(), "head": {"repo": {"full_name": "owner/repo"}, "sha": "b" * 40}}
+    pulls = iter([stale] if before_edit else [_open_pull(), stale])
+    now = 0.0
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    with pytest.raises(PreviewControllerError, match="no longer"):
+        configure_preview(
+            replace(_config(), poll_seconds=10, timeout_seconds=120),
+            preview_token=TOKEN,
+            railway=_guard_preview_writes(railway, _config(), lambda: next(pulls)),
+            publish=Publisher(),
+            sleep=advance,
+            clock=lambda: now,
+        )
+    edits = [call for call, _ in railway.calls if call[0] == "environment"]
+    assert len(edits) == (0 if before_edit else 1)
+    assert not any(call[0] == "redeploy" for call, _ in railway.calls)
+
+
+def test_failed_edit_build_does_not_trigger_another_build() -> None:
+    railway = FakeRailway(status="FAILED")
+    with pytest.raises(PreviewControllerError, match="ended in failed"):
+        configure_preview(
+            _config(),
+            preview_token=TOKEN,
+            railway=railway,
+            publish=Publisher(),
+        )
+    assert not any(call[0] == "redeploy" for call, _ in railway.calls)
 
 
 def test_controller_rejects_a_superseded_provider_deployment() -> None:
@@ -400,13 +521,7 @@ def test_preview_environment_name_matches_railway_pr_naming() -> None:
 
 
 def test_trusted_pr_requires_current_internal_nonbot_head() -> None:
-    payload = {
-        "html_url": "https://github.com/owner/repo/pull/424",
-        "state": "open",
-        "draft": False,
-        "head": {"sha": SHA, "repo": {"full_name": "owner/repo"}},
-        "user": {"type": "User"},
-    }
+    payload = _open_pull()
     assert _trusted_pull_request(payload, "owner/repo", SHA) == payload["html_url"]
     with pytest.raises(PreviewControllerError, match="ready"):
         _trusted_pull_request({**payload, "draft": True}, "owner/repo", SHA)

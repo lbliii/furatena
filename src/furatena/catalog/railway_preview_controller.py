@@ -20,6 +20,8 @@ from furatena.catalog.preview_reporting import MISSING_ENVIRONMENT, report_previ
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _TERMINAL_FAILURES = {"CANCELED", "CRASHED", "FAILED", "NEEDS_APPROVAL", "SKIPPED"}
+_IN_PROGRESS = {"INITIALIZING", "QUEUED", "WAITING", "BUILDING", "DEPLOYING"}
+_EDIT_GRACE_SECONDS = 20
 _ALLOWED_RAILWAY_COMMANDS = {
     ("deployment", "list"),
     ("domain", "list"),
@@ -161,10 +163,9 @@ def configure_preview(
             f"https://railway.com/project/{config.project_id}/service/{config.service_id}"
             f"?environmentId={environment_id}"
         )
-        baseline = _list_deployments(railway, config, environment_id)
-        baseline_ids = {
-            str(deployment.get("id")) for deployment in baseline if deployment.get("id")
-        }
+        baseline_ids = _wait_for_initial_deployment(
+            railway, config, environment_id, deadline, sleep, clock
+        )
         variables = _environment_config(config, preview_token)
         railway(
             (
@@ -180,25 +181,6 @@ def configure_preview(
             ),
             variables,
         )
-        redeploy = railway(
-            (
-                "redeploy",
-                "--project",
-                config.project_id,
-                "--environment",
-                environment_id,
-                "--service",
-                config.service_id,
-                "--from-source",
-                "--yes",
-                "--json",
-            ),
-            None,
-        )
-        if not isinstance(redeploy, Mapping) or redeploy.get("success") is not True:
-            raise PreviewControllerError(
-                "Railway did not accept the requested preview source redeploy."
-            )
         deployment = _wait_for_deployment(
             railway,
             config,
@@ -473,6 +455,60 @@ def _assert_protected_service_safe(config: ControllerConfig, state: _ProtectedSe
         )
 
 
+def _wait_for_initial_deployment(
+    railway: RailwayCall,
+    config: ControllerConfig,
+    environment_id: str,
+    deadline: float,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> set[str]:
+    # Cancelling the first boot can post a late cancellation over a healthy
+    # preview on the same commit. Let it settle before rotating credentials.
+    baseline_ids: set[str] = set()
+    while True:
+        baseline = _list_deployments(railway, config, environment_id)
+        baseline_ids.update(str(item["id"]) for item in baseline if item.get("id"))
+        if not any(
+            isinstance(item.get("meta"), Mapping)
+            and item["meta"].get("commitHash") == config.expected_sha
+            and str(item.get("status")).upper() in _IN_PROGRESS
+            for item in baseline
+        ):
+            return baseline_ids
+        _sleep_or_timeout(
+            deadline,
+            config.poll_seconds,
+            sleep,
+            clock,
+            "Railway initial deployment did not settle before timeout",
+        )
+
+
+def _request_source_redeploy(
+    railway: RailwayCall, config: ControllerConfig, environment_id: str
+) -> None:
+    redeploy = railway(
+        (
+            "redeploy",
+            "--project",
+            config.project_id,
+            "--environment",
+            environment_id,
+            "--service",
+            config.service_id,
+            "--from-source",
+            "--yes",
+            "--json",
+        ),
+        None,
+    )
+    if not isinstance(redeploy, Mapping) or redeploy.get("success") is not True:
+        raise PreviewControllerError(
+            "Railway did not accept the requested preview source redeploy."
+        )
+
+
 def _wait_for_deployment(
     railway: RailwayCall,
     config: ControllerConfig,
@@ -483,9 +519,17 @@ def _wait_for_deployment(
     clock: Callable[[], float],
 ) -> Mapping[str, Any]:
     terminal_candidate = ""
+    # An environment edit normally starts its own build. Only request a
+    # source rebuild if no new deployment appears during the grace period.
+    rebuild_at: float | None = clock() + _EDIT_GRACE_SECONDS
     while True:
         deployments = _list_deployments(railway, config, environment_id)
         fresh = [item for item in deployments if str(item.get("id") or "") not in baseline_ids]
+        if fresh:
+            rebuild_at = None
+        elif rebuild_at is not None and rebuild_at <= clock() < deadline:
+            _request_source_redeploy(railway, config, environment_id)
+            rebuild_at = None
         fresh.sort(key=lambda item: str(item.get("createdAt") or ""), reverse=True)
         known_heads = [
             item
@@ -708,6 +752,19 @@ def _trusted_pull_request(payload: Mapping[str, Any], repository: str, expected_
     return review_url
 
 
+def _guard_preview_writes(
+    railway: RailwayCall, config: ControllerConfig, read_pull: Callable[[], Mapping[str, Any]]
+) -> RailwayCall:
+    """Revalidate the PR after provider waits, immediately before either write."""
+
+    def guarded(arguments: Sequence[str], payload: Mapping[str, object] | None) -> Any:
+        if tuple(arguments[:2]) == ("environment", "edit") or arguments[0] == "redeploy":
+            _trusted_pull_request(read_pull(), config.repository, config.expected_sha)
+        return railway(arguments, payload)
+
+    return guarded
+
+
 def main() -> int:
     args = _parser().parse_args()
     railway_token = os.environ.get("RAILWAY_API_TOKEN", "")
@@ -773,7 +830,7 @@ def main() -> int:
             deployment = configure_preview(
                 config,
                 preview_token=preview_token,
-                railway=cli,
+                railway=_guard_preview_writes(cli, config, read_pull),
                 publish=publish,
             )
         if deployment is None:
