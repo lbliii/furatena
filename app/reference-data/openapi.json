@@ -585,6 +585,15 @@
               "pattern": "^[^:]+:[^:]+:.+$"
             },
             "required": false
+          },
+          {
+            "name": "shard_fingerprint",
+            "in": "query",
+            "description": "Copy this value from a scoped remote hit to require the cited publication. A mismatch returns 404.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -1126,6 +1135,10 @@
                 },
                 "score": {
                   "type": "number"
+                },
+                "shard_fingerprint": {
+                  "type": "string",
+                  "description": "Publication fingerprint for a scoped remote hit or a retrieved remote document."
                 }
               }
             }
@@ -1229,6 +1242,10 @@
                     "string",
                     "null"
                   ]
+                },
+                "shard_fingerprint": {
+                  "type": "string",
+                  "description": "Publication fingerprint for a scoped remote hit or a retrieved remote document."
                 }
               }
             }
@@ -1311,6 +1328,10 @@
                 }
               }
             }
+          },
+          "shard_fingerprint": {
+            "type": "string",
+            "description": "Publication fingerprint for a scoped remote hit or a retrieved remote document."
           }
         }
       },

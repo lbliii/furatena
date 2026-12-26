@@ -367,11 +367,13 @@ def retrieve_node(
     include_private: bool = True,
     subject: AccessSubject | None = None,
     include_eol: bool = False,
+    shard_fingerprint: str | None = None,
 ) -> dict[str, Any] | None:
+    """Return the requested node, requiring the cited publication when given a fingerprint."""
     try:
-        _mount, requested_edition, _slug = node_id.split(":", 2)
+        mount, requested_edition, slug = node_id.split(":", 2)
     except ValueError:
-        requested_edition = ""
+        return None
     active_edition = str(getattr(catalog, "active_channel", ""))
     use_edition = getattr(catalog, "use_edition", None)
     if requested_edition and requested_edition != active_edition and callable(use_edition):
@@ -383,8 +385,25 @@ def retrieve_node(
                 include_private=include_private,
                 subject=subject,
                 include_eol=include_eol,
+                shard_fingerprint=shard_fingerprint,
             )
-    node = catalog.get_by_node_id(node_id)
+    source = catalog
+    shard = None
+    if mount in getattr(catalog, "_remote_mount_ids", lambda: set())():
+        resolve = getattr(catalog, "remote_retrieval_source", None)
+        if not callable(resolve):
+            return None
+        bound = resolve(node_id, subject=subject, shard_fingerprint=shard_fingerprint)
+        if bound is None:
+            return None
+        source, shard = bound
+        node = source.get_by_slug("" if slug == "index" else slug)
+        if node is None or node.node_id != node_id:
+            return None
+    else:
+        if shard_fingerprint is not None:
+            return None
+        node = catalog.get_by_node_id(node_id)
     if node is None or (
         not include_private
         and node
@@ -397,14 +416,15 @@ def retrieve_node(
     ):
         return None
     status_for = getattr(catalog, "edition_status_for", None)
-    edition_status = (
-        str(status_for(node.mount, node.edition))
-        if callable(status_for)
-        else ("current" if node.edition == "latest" else "legacy")
-    )
+    if shard is not None:
+        edition_status = str(shard.manifest["lifecycle"]["status"])
+    elif callable(status_for):
+        edition_status = str(status_for(node.mount, node.edition))
+    else:
+        edition_status = "current" if node.edition == "latest" else "legacy"
     if edition_status == "eol" and not include_eol:
         return None
-    ast_documents = getattr(catalog, "ast_documents", None)
+    ast_documents = getattr(source, "ast_documents", None)
     documents = ast_documents() if callable(ast_documents) else None
     chunks = [
         {
@@ -426,16 +446,16 @@ def retrieve_node(
             }
             for hit in index.similar(chunks[0]["chunk_id"], limit=5)
         ]
-        if chunks
+        if chunks and shard is None
         else []
     )
-    backlinks = catalog.backlinks_for(node)
+    backlinks = source.backlinks_for(node)
     if not include_private:
         public_urls = {
             item.url
             for item in accessible_nodes(
                 catalog,
-                catalog.doc_nodes(),
+                source.doc_nodes(),
                 subject=subject,
                 permission=AccessPermission.RETRIEVE,
             )
@@ -455,6 +475,8 @@ def retrieve_node(
         "chunks": chunks,
         "similar": similar,
     }
+    if shard is not None:
+        payload["shard_fingerprint"] = shard.fingerprint
     api_operation = node.meta.get("api_operation")
     if isinstance(api_operation, dict):
         payload["api_operation"] = api_operation
@@ -550,6 +572,7 @@ def _search_response(
         "results": [
             {
                 "node_id": hit.node.node_id,
+                **(scoped.citation_for(hit.node) if scoped else {}),
                 "url": _absolute_url(base_url, hit.url),
                 "title": hit.node.title,
                 "snippet": hit.snippet,
