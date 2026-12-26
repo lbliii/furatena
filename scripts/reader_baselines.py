@@ -61,6 +61,23 @@ def load(path: Path = DEFAULT) -> Snapshots:
     return result
 
 
+def _publisher_contents_request(url: str) -> Request | None:
+    """Read the same immutable publisher file through GitHub's Contents API."""
+    match = re.fullmatch(
+        r"https://raw\.githubusercontent\.com/lbliii/([^/]+)/([0-9a-f]{40})/"
+        r"site/(publisher\.(?:in|txt))",
+        url,
+    )
+    if not match or match[1] not in LIBRARIES:
+        return None
+    name, revision, filename = match.groups()
+    # Do not inherit or attach workflow credentials to a publisher read.
+    return Request(
+        f"https://api.github.com/repos/lbliii/{name}/contents/site/{filename}?ref={revision}",
+        headers={"Accept": "application/vnd.github.raw+json"},
+    )
+
+
 def fetch(url: str) -> bytes:
     request = Request(url)
     # Only the workflow's read token may reach the Pages API. Redirects,
@@ -71,13 +88,17 @@ def fetch(url: str) -> bytes:
         and (token := os.getenv("GH_TOKEN"))
     ):
         request.add_unredirected_header("Authorization", f"Bearer {token}")
-    for delay in (1, 2, 0):
+    for attempt, delay in enumerate((1, 2, 0), start=1):
         try:
             with urlopen(request, timeout=30) as response:
                 return response.read()
         except (URLError, TimeoutError) as exc:
             if not delay or (isinstance(exc, HTTPError) and 400 <= exc.code < 500):
                 raise
+            if attempt == 2 and isinstance(exc, HTTPError) and exc.code in (502, 503, 504):
+                alternate = _publisher_contents_request(url)
+                if alternate is not None:
+                    request = alternate
             time.sleep(delay)
     raise AssertionError("unreachable")
 

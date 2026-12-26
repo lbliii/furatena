@@ -3,9 +3,11 @@
 import hashlib
 import json
 import shutil
+from email.message import Message
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 import pytest
 import yaml
@@ -318,6 +320,94 @@ def test_deployment_reads_use_only_the_workflow_token(baselines, monkeypatch):
     monkeypatch.delenv("GH_TOKEN")
     assert list(baselines.deployed_revisions("chirp")) == []
     assert all(not request.has_header("Authorization") for request in requests)
+
+
+@pytest.mark.parametrize("filename", ["publisher.in", "publisher.txt"])
+@pytest.mark.parametrize("status", [502, 503, 504])
+def test_pinned_publisher_recovers_without_credentials(baselines, monkeypatch, filename, status):
+    revision = "a" * 40
+    raw = f"https://raw.githubusercontent.com/lbliii/milo-cli/{revision}/site/{filename}"
+    alternate = (
+        f"https://api.github.com/repos/lbliii/milo-cli/contents/site/{filename}?ref={revision}"
+    )
+    requests = []
+    payload = b"furatena==0.8.6\n"
+
+    def read(request, timeout):
+        requests.append(request.full_url)
+        assert not request.has_header("Authorization")
+        if request.full_url == raw:
+            raise HTTPError(raw, status, "unavailable", Message(), None)
+        assert request.get_header("Accept") == "application/vnd.github.raw+json"
+        return BytesIO(payload)
+
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GH_TOKEN", "read-only")
+    monkeypatch.setenv("READER_WRITE_TOKEN", "app-secret")
+    monkeypatch.setattr(baselines, "urlopen", read)
+    monkeypatch.setattr(baselines.time, "sleep", lambda _: None)
+    assert baselines.fetch(raw) == payload
+    assert requests == [raw, raw, alternate]
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("chirp/main/site/publisher.txt", 503),
+        (f"chirp/{'a' * 40}/site/docs.yaml", 503),
+        (f"unknown/{'a' * 40}/site/publisher.in", 503),
+        (f"chirp/{'a' * 40}/site/publisher.in", 404),
+        (f"chirp/{'a' * 40}/site/publisher.txt", 403),
+    ],
+)
+def test_publisher_recovery_stays_scoped(baselines, monkeypatch, path, status):
+    raw = f"https://raw.githubusercontent.com/lbliii/{path}"
+    requests = []
+
+    def read(request, timeout):
+        requests.append(request.full_url)
+        raise HTTPError(raw, status, "unavailable", Message(), None)
+
+    monkeypatch.setattr(baselines, "urlopen", read)
+    monkeypatch.setattr(baselines.time, "sleep", lambda _: None)
+    with pytest.raises(HTTPError) as error:
+        baselines.fetch(raw)
+    assert error.value.code == status
+    assert requests == [raw] * (1 if status < 500 else 3)
+
+
+def test_publisher_recovery_stops_at_final_attempt(baselines, monkeypatch):
+    raw = f"https://raw.githubusercontent.com/lbliii/chirp/{'a' * 40}/site/publisher.txt"
+    requests = []
+
+    def read(request, timeout):
+        requests.append(request.full_url)
+        status = 503 if request.full_url == raw else 502
+        raise HTTPError(request.full_url, status, "unavailable", Message(), None)
+
+    monkeypatch.setattr(baselines, "urlopen", read)
+    monkeypatch.setattr(baselines.time, "sleep", lambda _: None)
+    with pytest.raises(HTTPError) as error:
+        baselines.fetch(raw)
+    assert error.value.code == 502
+    assert len(requests) == 3
+
+
+def test_recovered_lock_still_needs_review(baselines, monkeypatch):
+    pin = baselines.load()["current"]["chirp"]
+
+    def read(request, timeout):
+        if request.full_url.startswith("https://api.github.com/"):
+            return BytesIO(f"furatena=={pin.version}\nunreviewed==1.0\n".encode())
+        if request.full_url.endswith("publisher.in"):
+            return BytesIO(f"furatena[woff2]=={pin.version}\n".encode())
+        raise HTTPError(request.full_url, 503, "unavailable", Message(), None)
+
+    monkeypatch.setattr(baselines, "deployed_revisions", lambda name: [pin.revision])
+    monkeypatch.setattr(baselines, "urlopen", read)
+    monkeypatch.setattr(baselines.time, "sleep", lambda _: None)
+    with pytest.raises(ValueError, match=r"review changed publisher\.txt dependencies"):
+        baselines.resolve_site("chirp", baselines.load())
 
 
 def test_reviewed_and_historical_manifests(baselines, tmp_path):

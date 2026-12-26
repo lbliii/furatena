@@ -811,6 +811,12 @@ history to avoid the shared anonymous API limit. The resolver omits credentials
 on redirects, raw publisher files and PyPI requests. Browser tests receive
 the resolved manifest without the token.
 
+For a pinned library’s `site/publisher.in` or `site/publisher.txt`, a 502,
+503 or 504 on the second raw download sends the final attempt to GitHub’s
+Contents API. It requests the same file at the same commit without credentials.
+The resolver still checks the publisher version, lock and published wheel.
+A missing file or access error stops the read immediately.
+
 Online runs write only `build/reader-baselines.json`. Failed lookups, conflicting
 publisher files, changed reviewed wheel hashes and missing or yanked wheels
 fail the run. The only automatic lock change allowed is the Furatena version.
