@@ -128,6 +128,15 @@ def test_browser_enforces_same_matrix_for_htmx_and_fallback(
             "source_revision": source_revision or "",
             "source": "## Unpublished\n\n<script>unsafe()</script>",
         }
+        visual = {**draft, "projection": "visual"}
+        assert asyncio.run(client.post(preview_path, data=visual)).status == 403
+        model = asyncio.run(client.post(preview_path, headers=base_headers, data=visual))
+        assert model.status == (200 if "edit" in allowed else 403)
+        if "edit" in allowed:
+            assert "no-store" in dict(model.headers).get("cache-control", "")
+            data = json.loads(model.text)
+            assert data["blocks"][0]["model"]["type"] == "heading"
+            assert "html" not in data
         assert asyncio.run(client.post(preview_path, data=draft)).status == 403
         copy = {
             **draft,

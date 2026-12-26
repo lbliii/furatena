@@ -14,7 +14,26 @@ In the Docs layout, choose **Edit page** in the author bar or **Pages** to searc
 
 For a new page, choose **New page**, enter a title and a path such as `docs/first-project`, then **Start writing**. Choose a content profile before writing if you want an outline. **Create draft** writes the file. An existing page opens with its saved visibility.
 
-**Edit page** and **Pages** open a single writing column. Choose **Split** on a wider screen to see the preview alongside your work. **Body** edits Markdown while preserving the metadata at the top. **Source** includes that metadata. A direct Studio URL without `view=body` opens Source. Use the formatting buttons on selected text, jump to a heading, or press Ctrl/⌘ S to save. On small screens, switch between **Write** and **Preview**.
+**Edit page** and **Pages** open a single writing column in **Visual**. Type directly into formatted paragraphs, select text to change its styling, or press Ctrl/⌘ K to add a link. Press Ctrl/⌘ S to save. Choose **Split** on a wider screen or switch between **Write** and **Preview** on a phone.
+
+**Body** edits Markdown while preserving page metadata. **Source** includes that metadata. Direct URLs without a view open Source. Use `view=visual` or `view=body` for the other editing modes.
+
+### Insert and edit blocks
+
+Choose **Insert** or type `/` at the start of a paragraph. Search for a block and press Enter, or move through the results with the arrow keys. Escape closes the dialog. Select a paragraph first to use that text in a callout.
+
+| Block | What to enter |
+| --- | --- |
+| Callout | Choose a style such as Note, Warning or Tip. Supply a message. The title defaults to the style name. |
+| Code tabs | Give each tab a unique label, a language such as `bash` or `python` and a snippet. Add tabs or move them left and right. At least two tabs are required. |
+| Image | Choose an existing site image or supply a path or HTTPS address. Describe the image for readers using assistive technology. The editor previews supported local paths. Remote images remain unloaded while writing. |
+| Code block | Paste code and optionally name its language. |
+| Heading or list | Apply a section heading, bullet list or numbered list to the current paragraph. |
+| Link | Provide a destination and text. Place the cursor in an existing link to change or remove it. |
+
+Use a block’s **Edit**, move, **Duplicate** and **Remove** controls to revise it. **Undo** and **Redo** work across prose and block edits in the open visual document. Save applies the full Markdown draft. Component dialogs keep changes local until you choose Insert or Apply changes.
+
+Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 
 **Preview** or **Live preview** sends unsaved Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Save before submitting for [review](STUDIO_REVIEW.md).
 

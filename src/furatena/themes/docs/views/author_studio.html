@@ -78,7 +78,7 @@
   {% if author_studio.profile_choices %}
   <form method="get" action="/docs/_author/studio" class="chirp-theme-author-studio__notice" hx-boost="false">
     <input type="hidden" name="new" value="1">
-    <input type="hidden" name="view" value="body">
+    <input type="hidden" name="view" value="visual">
     <input type="hidden" name="slug" value="{{ author_studio.slug }}">
     <input type="hidden" name="title" value="{{ author_studio.title }}">
     <label for="studio-profile">Content profile</label>
@@ -222,17 +222,37 @@
       <div class="fura-panel-bar">
         <label for="author-studio-source">Markdown</label>
         <div class="fura-format-tools" role="group" aria-label="Editing area" hidden>
+          <button type="button" data-edit-area="visual" aria-controls="studio-visual">Visual</button>
           <button type="button" data-edit-area="body" aria-controls="author-studio-body">Body</button>
           <button type="button" data-edit-area="source" aria-controls="author-studio-source" title="Edit Markdown and page metadata">Source</button>
         </div>
         <div class="fura-format-tools" role="group" aria-label="Format selection" hidden>
+          <button type="button" data-visual-action="undo" title="Undo" aria-label="Undo" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4l-6 6 6 6M3 10h11a7 7 0 0 1 7 7v3"/></svg></button>
+          <button type="button" data-visual-action="redo" title="Redo" aria-label="Redo" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m6-6H10a7 7 0 0 0-7 7v3"/></svg></button>
           <button type="button" data-format="heading" title="Heading" aria-label="Heading">H2</button>
           <button type="button" data-format="bold" title="Bold" aria-label="Bold"><b>B</b></button>
           <button type="button" data-format="italic" title="Italic" aria-label="Italic"><i>I</i></button>
           <button type="button" data-format="code" title="Inline code" aria-label="Inline code"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg></button>
           <button type="button" data-format="link" aria-label="Link" title="Link"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/></svg></button>
         </div>
+        <button hidden type="button" data-visual-action="insert" aria-haspopup="dialog" aria-controls="studio-insert" title="Insert a block or type /">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Insert
+        </button>
       </div>
+      <small data-visual-status role="status" hidden></small>
+      <div id="studio-visual" hidden></div>
+      <dialog id="studio-insert" aria-labelledby="insert-heading" hx-boost="false">
+        <header>
+          <h2 id="insert-heading">Insert</h2>
+          <button type="button" aria-label="Close" data-close><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+        </header>
+        <div data-insert-content></div>
+        <div data-insert-error role="alert" hidden></div>
+        <footer hidden>
+          <button type="button" data-close>Cancel</button>
+          <button type="button" data-apply>Insert</button>
+        </footer>
+      </dialog>
       {% if not author_studio.review.available %}
       <small hidden id="studio-reload-warning" role="alert">The page changed. Copy your edits before reloading.</small>
       {% end %}

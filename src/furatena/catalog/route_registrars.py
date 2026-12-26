@@ -31,6 +31,7 @@ from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
 from furatena.catalog._studio_recovery import recovery
+from furatena.catalog._studio_visual import visual_model
 from furatena.catalog.author_review import (
     PREVIEW_AUTH_REALM,
     AuthorReviewError,
@@ -754,13 +755,28 @@ def register_author_routes(docs: Any, app: App) -> None:
             self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
 
-    async def _studio_preview(source: str):
+    async def _studio_preview(source: str, *, visual: bool = False):
         """Render a draft without changing the catalog, source or review state."""
         denied = self._browser_author_denial("read")
         if denied is not None:
             return denied
         if len(source.encode("utf-8")) > 512 * 1024:
             raise PayloadTooLarge("Live preview supports Markdown drafts up to 512 KiB.")
+        if visual:
+            try:
+                model = await asyncio.to_thread(visual_model, source)
+            except ValueError, RecursionError:
+                model = {"ok": False}
+            model["images"] = sorted(
+                url
+                for url, file in self.asset_release.files.items()
+                if url.startswith(
+                    ("/docs-theme/imported-images/", "/docs-theme/branding/", "/docs-presentation/")
+                )
+                and file.suffix.lower()
+                in {".jpg", ".jpeg", ".png", ".gif", ".avif", ".webp", ".svg"}
+            )
+            return _json_response(model).with_header("Cache-Control", "private, no-store")
         try:
             rendered = await asyncio.to_thread(render_submitted_body, source)
         except AuthorReviewError:
@@ -812,7 +828,7 @@ def register_author_routes(docs: Any, app: App) -> None:
                 "Cache-Control", "private, no-store"
             )
         if mode == "preview":
-            return await _studio_preview(source_text)
+            return await _studio_preview(source_text, visual=form.get("projection") == "visual")
 
         self._ensure_catalog()
         slug = str(form.get("slug") or request.query.get("slug") or "").strip().strip("/")

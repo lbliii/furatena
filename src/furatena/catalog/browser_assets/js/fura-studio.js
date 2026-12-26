@@ -9,6 +9,10 @@
   let suffix = "";
   let section;
   let bodyOnly;
+  let visual = false;
+  let composer;
+  let projecting;
+  let restoreVisual;
   let mode;
   let live;
   let timer;
@@ -81,8 +85,8 @@
     const url = new URL(location.href);
     for (const key of ["section", "revision", "range"]) url.searchParams.delete(key);
     history.replaceState(history.state, "", url);
-    setArea(body);
-    editor.focus();
+    setArea(body, body && visual);
+    if (!visual) editor.focus();
   }
 
   function openSection(saved, retained) {
@@ -145,10 +149,70 @@
     history.replaceState(history.state, "", url);
   }
 
-  function setArea(body) {
+  async function showVisual(field, host, status) {
+    const token = new AbortController();
+    projecting = token;
+    const source = field.value;
+    const focus = document.activeElement === field;
+    try {
+      field.hidden = true;
+      if (!composer || composer.value() !== source) {
+        composer?.destroy();
+        composer = null;
+        status.textContent = "Opening visual editor…";
+        status.hidden = false;
+        const [module, response] = await Promise.all([
+          import("./fura-visual.js"),
+          fetch("/docs/_author/studio/save?visual=1", {
+            method:"POST", signal: token.signal,
+            headers: {"X-CSRF-Token": field.form.elements._csrf_token.value},
+            body:new URLSearchParams({mode:"preview", projection:"visual", source}),
+          }),
+        ]);
+        if (!response.ok) throw new Error("Model unavailable");
+        const model = await response.json();
+        if (token.signal.aborted || !field.isConnected) return;
+        if (!model.ok || source !== field.value) throw new Error("Incomplete model");
+        composer = module.mountVisual(field.form, field, model, (start, end) => {
+          setArea(true);
+          field.focus();
+          field.setSelectionRange(start, end);
+        });
+        if (restoreVisual) composer.restore(restoreVisual);
+        else if (focus || field.selectionStart !== field.selectionEnd) {
+          composer.jump(field.selectionStart, field.selectionEnd, focus);
+        }
+        restoreVisual = null;
+      }
+      status.hidden = true;
+      host.hidden = false;
+      studio.querySelectorAll("[data-visual-action]").forEach(control => control.hidden = false);
+      composer.sync();
+      if (focus) composer.focus();
+    } catch {
+      if (token.signal.aborted || !field.isConnected) return;
+      setArea(true);
+      status.textContent = "Visual editing is unavailable for this draft. Your Markdown is intact.";
+      status.hidden = false;
+    }
+  }
+
+  function setArea(body, rich = false) {
+    projecting?.abort();
+    visual = rich;
+    const area = rich ? "visual" : body ? "body" : "source";
+    const host = studio.querySelector("#studio-visual");
+    const status = studio.querySelector("[data-visual-status]");
+    if (status) status.hidden = true;
+    if (host) host.hidden = true;
+    studio.querySelectorAll("[data-visual-action]").forEach(control => control.hidden = true);
+    studio.querySelectorAll("[data-format]").forEach(control => {
+      control.removeAttribute("aria-pressed");
+      control.disabled = false;
+    });
     bodyOnly = body;
     const profileView = studio.querySelector('input[name="view"]');
-    if (profileView) profileView.value = body ? "body" : "source";
+    if (profileView) profileView.value = area;
     const field = studio.querySelector("#author-studio-body");
     sourceField.hidden = body;
     field.hidden = !body;
@@ -159,9 +223,10 @@
     editor = body ? field : sourceField;
     studio.querySelectorAll("[data-edit-area]").forEach(button => {
       if (button.dataset.editArea === "body") button.textContent = section ? "Section" : "Body";
-      button.setAttribute("aria-pressed", String(button.dataset.editArea === (body ? "body" : "source")));
+      button.setAttribute("aria-pressed", String(button.dataset.editArea === area));
     });
     update();
+    if (rich && host) showVisual(field, host, status);
   }
 
   function setView(view) {
@@ -301,6 +366,12 @@
     request?.abort();
     const samePage = studio && next && studio.dataset.authorStudioSlug === next.dataset.authorStudioSlug;
     const retained = sourceField && next?.contains(sourceField);
+    projecting?.abort();
+    if (!retained) {
+      restoreVisual = samePage && pending && visual ? composer?.bookmark() : null;
+      composer?.destroy();
+      composer = null;
+    }
     studio = next;
     editor = null;
     sourceField = studio?.querySelector("#author-studio-source");
@@ -311,7 +382,9 @@
     if (!samePage) {
       section = null;
       pending = null;
-      bodyOnly = new URLSearchParams(location.search).get("view") === "body";
+      const area = new URLSearchParams(location.search).get("view");
+      visual = area === "visual" && !!studio.querySelector("#studio-visual");
+      bodyOnly = visual || area === "body";
       live = false;
       // Reader and library entry favors prose. Existing source links keep
       // their side-by-side view, including on a workspace refresh.
@@ -327,15 +400,23 @@
       const button = event.target.closest("button");
       if (button?.dataset.editArea && !editor.readOnly && !editor.disabled) {
         if (section && button.dataset.editArea === "source") wholePage(false);
-        else setArea(button.dataset.editArea === "body");
-        editor.focus();
+        else setArea(button.dataset.editArea !== "source", button.dataset.editArea === "visual");
+        if (visual) composer?.focus();
+        else editor.focus();
       }
       if (button?.hasAttribute("data-whole-page") && !editor.readOnly && !editor.disabled) wholePage();
-      if (button?.dataset.format) format(button.dataset.format);
+      if (button?.dataset.visualAction) composer?.format(button.dataset.visualAction);
+      if (button?.dataset.format) {
+        if (visual) composer?.format(button.dataset.format);
+        else format(button.dataset.format);
+      }
       if (button?.dataset.studioView) {
         if (button.dataset.studioView === "preview") live = toggle.checked = true;
         setView(button.dataset.studioView);
-        if (mode === "write") editor.focus({preventScroll: true});
+        if (mode === "write") {
+          if (visual) composer?.focus();
+          else editor.focus({preventScroll: true});
+        }
       }
     });
     studio.addEventListener("input", event => {
@@ -354,6 +435,7 @@
         const start = Number(event.target.value);
         event.target.selectedIndex = 0;
         if (studio.dataset.view === "preview") setView("write");
+        if (visual) return composer?.jump(start);
         editor.focus();
         editor.setSelectionRange(start, start);
         // Scroll to the caret even when the textarea is already focused.
@@ -372,9 +454,11 @@
     }
     const saved = studio.querySelector("[data-author-studio-saved]");
     openSection(saved, retained);
+    const rich = visual;
     setArea(bodyOnly);
     setView(mode);
     if (section && !samePage) focusSection();
+    if (rich) setArea(true, true);
     window.FuraRecovery?.bind(studio, source => {
       sourceField.value = source;
       wholePage(false);
@@ -390,6 +474,10 @@
   }
 
   document.addEventListener("keydown", event => {
+    if (studio?.querySelector("#studio-insert[open]")) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") event.preventDefault();
+      return;
+    }
     if (event.key === "Escape" && section && editor?.isConnected &&
         !window.FuraAuthor.studioHasDraft(sourceField) && !event.defaultPrevented &&
         !document.querySelector("dialog[open]")) {
@@ -422,7 +510,7 @@
       return;
     }
     pending = {start: editor.selectionStart, end: editor.selectionEnd, scroll: editor.scrollTop,
-      focus: document.activeElement === editor};
+      focus: document.activeElement === editor || (visual && composer?.owns(document.activeElement))};
     editor.readOnly = true;
     studio.querySelector(".fura-save-state").textContent = "Saving…";
   });

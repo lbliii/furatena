@@ -2172,6 +2172,8 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
         edit_action = page.get_by_role("link", name="Edit page", exact=True)
         action_color = await edit_action.evaluate("el => getComputedStyle(el).backgroundColor")
         await edit_action.click()
+        await expect(page.get_by_role("textbox", name="Visual editor")).to_be_visible()
+        await page.get_by_role("button", name="Body", exact=True).click()
         body = page.get_by_label("Page body", exact=True)
         await expect(body).to_have_value(re.compile(r"^# Page"))
         await expect(page.get_by_role("button", name="Write", exact=True)).to_have_attribute(
@@ -2248,6 +2250,8 @@ async def test_pages_finds_and_creates_a_draft(
         await search.press("Enter")
         await expect(page.locator(".fura-page-row")).to_have_count(1)
         await page.locator(".fura-page-row").click()
+        await expect(page.get_by_label("Visual editor")).to_contain_text("Preloaded target")
+        await page.get_by_role("button", name="Body", exact=True).click()
         await expect(page.get_by_label("Page body")).to_have_value(re.compile("Preloaded target"))
         await page.locator(".fura-studio-crumb a").click()
         await page.locator(".fura-new-page summary").click()
@@ -2261,6 +2265,8 @@ async def test_pages_finds_and_creates_a_draft(
         await page.get_by_label("Page path").fill("docs/getting-started")
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         await page.get_by_role("button", name="Start writing").click()
+        await expect(page.get_by_label("Visual editor")).to_contain_text("Getting started")
+        await page.get_by_role("button", name="Body", exact=True).click()
         await expect(page.get_by_label("Page body")).to_have_value(re.compile("Getting started"))
         assert not draft.exists()
         await _submit_studio(page, button_name="Create draft")
@@ -2336,6 +2342,9 @@ async def test_studio_section_and_recovery(
             """p => getSelection().setBaseAndExtent(p.firstChild, 0, p.firstChild, 6)"""
         )
         await link.click()
+        await expect(page.get_by_label("Visual editor")).to_be_visible()
+        assert await page.evaluate("getSelection().toString()") == "Choose"
+        await page.get_by_role("button", name="Section", exact=True).click()
         editor = page.get_by_label("Section Markdown")
         section = await editor.input_value()
         assert section == original[original.index("## Setup") : original.index("## Next")].rstrip()
@@ -2353,6 +2362,7 @@ async def test_studio_section_and_recovery(
         await expect(page.get_by_text("Section changed", exact=False)).to_be_visible()
         await page.goto(base + "/docs/page/")
         await link.click()
+        await page.get_by_role("button", name="Section", exact=True).click()
         await editor.fill(section.replace("Choose", "Enter"))
         await expect(page.get_by_text("Recovery copy saved")).to_be_visible()
         url = page.url
@@ -2439,3 +2449,135 @@ async def test_studio_recovery_new_page(browser: Browser, author_server: tuple[s
         assert "New page in progress" in (path.parent / "intro.md").read_text()
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["sections"], indirect=True)
+async def test_studio_visual_components(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page()
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=visual")
+        visual = page.get_by_label("Visual editor", exact=True)
+        await expect(visual).to_be_visible()
+        await expect(visual.locator("h2").first).to_have_text("Setup")
+        await visual.get_by_text("Choose a name.").evaluate(
+            """p => {p.closest('[contenteditable]').focus();
+            getSelection().setBaseAndExtent(p.firstChild, 0, p.firstChild, 6)}"""
+        )
+        await page.get_by_role("button", name="Bold", exact=True).click()
+        await expect(visual.locator("strong")).to_have_text("Choose")
+        source = page.locator("#author-studio-source")
+        await expect(source).to_have_value(original.replace("Choose", "**Choose**"))
+        await visual.get_by_text("Run the installer.").click()
+        await page.keyboard.press("End")
+        await page.keyboard.press("Enter")
+        await page.keyboard.type("/")
+        dialog = page.get_by_role("dialog")
+        await dialog.get_by_label("Find a block").fill("warning")
+        await page.keyboard.press("Enter")
+        await expect(dialog.get_by_label("Style")).to_have_value("warning")
+        await dialog.get_by_label("Message").fill("Back up first.")
+        await dialog.get_by_role("button", name="Insert callout").click()
+        await expect(visual.get_by_text("Back up first.")).to_be_visible()
+        await page.get_by_role("button", name="Undo", exact=True).click()
+        await expect(visual.get_by_text("Back up first.")).to_have_count(0)
+        await page.get_by_role("button", name="Redo", exact=True).click()
+        await page.get_by_role("button", name="Insert", exact=True).click()
+        await dialog.get_by_role("button", name=re.compile("Code tabs")).click()
+        await dialog.get_by_label("Tab label").fill("Python")
+        await dialog.get_by_label("Language").fill("python")
+        await dialog.get_by_label("Code", exact=True).fill("print(1)")
+        await dialog.get_by_role("button", name="Insert code tabs").click()
+        await expect(dialog.get_by_role("alert")).to_contain_text("unique")
+        await dialog.get_by_label("Tab label").fill("Shell")
+        await dialog.get_by_label("Language").fill("bash")
+        await dialog.get_by_label("Code", exact=True).fill("echo 1")
+        await dialog.get_by_role("button", name="Move left").click()
+        await dialog.get_by_role("button", name="Insert code tabs").click()
+        draft = await source.input_value()
+        assert draft.index('title="Shell"') < draft.index('title="Python"')
+        assert ":::{warning}\nBack up first.\n:::" in draft
+        assert "[[docs/target|target]]" in draft
+        assert path.read_text() == original
+        await expect(page.get_by_text("Recovery copy saved")).to_be_visible()
+        await page.get_by_role("button", name="Save source").click()
+        await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+        await visual.get_by_role("button", name="Python").click()
+        await expect(visual.get_by_text("print(1)")).to_be_visible()
+        assert path.read_text() == draft
+        await page.locator("[data-return-page]").click()
+        await expect(page.get_by_text("Back up first.")).to_be_visible()
+        await expect(page.get_by_role("tab", name="Python")).to_be_visible()
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_visual_image_and_source_round_trip(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page")
+        source = page.locator("#author-studio-source")
+        untouched = (
+            "\n\n<!-- keep this comment -->\n\n::::{custom}\n"
+            ":::{nested}\nPreserve **all** text.\n:::\n::::\n\n"
+            "\x60\x60\x60yaml\n  nested: true\n\x60\x60\x60\n"
+        )
+        draft = "---\n# keep\ntitle: Page\n---\n\nHello **world**." + untouched
+        await source.fill(draft)
+        await page.get_by_role("button", name="Visual", exact=True).click()
+        visual = page.get_by_label("Visual editor", exact=True)
+        await expect(visual.get_by_text("Source block", exact=True).first).to_be_visible()
+        await expect(source).to_have_value(draft)
+        await visual.locator("p").first.click()
+        await page.keyboard.press("Home")
+        await page.keyboard.insert_text("Start. ")
+        await expect(source).to_have_value(draft.replace("Hello", "Start. Hello"))
+        await page.get_by_role("button", name="Insert", exact=True).click()
+        dialog = page.get_by_role("dialog")
+        search = dialog.get_by_label("Find a block")
+        await search.fill("nothing here")
+        await expect(dialog).to_contain_text("No matching blocks")
+        await search.fill("image")
+        await search.press("ArrowDown")
+        await page.keyboard.press("Enter")
+        await dialog.get_by_label("Image path or URL").fill("javascript:alert(1)")
+        await dialog.get_by_label("Image description").fill("An example")
+        await dialog.get_by_role("button", name="Insert image").click()
+        await expect(dialog.get_by_role("alert")).to_be_visible()
+        await dialog.get_by_label("Image path or URL").fill("/docs-theme/branding/mark.svg")
+        await dialog.get_by_role("button", name="Insert image").click()
+        await expect(visual.locator("img")).to_have_attribute("alt", "An example")
+        await visual.get_by_role("button", name="Edit image").click()
+        await dialog.get_by_label("Image description").fill("Furatena mountain mark")
+        await dialog.get_by_role("button", name="Apply changes").click()
+        await expect(visual.locator("img")).to_have_attribute("alt", "Furatena mountain mark")
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await page.get_by_role("button", name="Source", exact=True).click()
+        final = await source.input_value()
+        assert "![Furatena mountain mark](/docs-theme/branding/mark.svg)" in final
+        assert final.endswith(untouched)
+        assert path.read_text() == original
+        await page.route("**/studio/save?visual=1", lambda r: r.abort())
+        await source.fill(final + "\nMore text.\n")
+        await page.get_by_role("button", name="Visual", exact=True).click()
+        await expect(page.locator("[data-visual-status]")).to_contain_text("Markdown is intact")
+        await expect(page.get_by_label("Page body")).to_be_editable()
+        await expect(source).to_have_value(final + "\nMore text.\n")
+    finally:
+        await page.close()
