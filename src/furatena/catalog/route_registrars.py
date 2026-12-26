@@ -764,7 +764,7 @@ def register_author_routes(docs: Any, app: App) -> None:
         form = await request.form()
         source = str(form.get("source") or "")
         if len(source.encode("utf-8")) > 512 * 1024:
-            raise PayloadTooLarge("Draft is too large for live preview.")
+            raise PayloadTooLarge("Live preview supports Markdown drafts up to 512 KiB.")
         try:
             rendered = await asyncio.to_thread(render_submitted_body, source)
         except AuthorReviewError:
