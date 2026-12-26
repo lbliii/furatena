@@ -89,10 +89,12 @@ The manifest digest identifies the tested artifact. It does not prove who
 published it.
 
 The [remote contract test](../tests/test_remote_shards.py)
-publishes test artifacts in memory and uses a test verifier. This pilot
-covers live search. Static exports keep their existing indexes. A signed
-cross-request receipt for later fetches, automatic promotion, and managed
-private federation remain on the [roadmap](ROADMAP.md).
+publishes test artifacts in memory and uses a test verifier. The
+[Patitas pilot](PUBLIC_FEDERATION_PILOT.md) separately verified a tag-published
+artifact on an independent reader without local content. Static exports keep
+their existing indexes. Production publisher verification, signed receipts for
+later fetches, automatic promotion and managed private federation remain on the
+[roadmap](ROADMAP.md).
 
 ## From source to citation
 
