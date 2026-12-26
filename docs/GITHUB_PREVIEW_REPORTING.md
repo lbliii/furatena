@@ -27,9 +27,10 @@ comment, JSON output, or logs.
 
 The Railway controller uses the repository Actions secret
 `RAILWAY_API_TOKEN`, revalidates the current internal non-bot PR through the
-GitHub API, and triggers a source redeploy only after applying commit-bound
-identity. It will not mark a deployment ready unless Railway metadata and the
-protected manifest both report the requested immutable SHA. Manual recovery
+GitHub API, and follows the deployment started by applying commit-bound
+identity. It [requests a rebuild](RAILWAY_PR_PREVIEWS.md#per-pr-identity-and-secret)
+only if no deployment appears. Railway metadata and the protected manifest
+must both report the requested commit before the preview is ready. Manual recovery
 sets `configure_railway=true`; synchronize events cancel older runs so they
 cannot bless a superseded URL.
 

@@ -49,7 +49,7 @@ Railway does not copy sealed variables into PR environments. On every eligible
 internal, non-bot PR head, `.github/workflows/preview-report.yml` runs trusted
 default-branch code that generates a fresh `FURA_PREVIEW_AUTH_TOKEN`, applies
 it as a sealed Railway variable, and atomically applies these non-secret
-identity variables before a source redeploy:
+identity variables in the same change:
 
 ```text
 FURA_PR_PREVIEW=1
@@ -69,8 +69,15 @@ review credential is a separate, out-of-band operator action.
 The controller re-reads the GitHub pull request before touching Railway. It
 rejects forks, bots, drafts and superseded SHAs. It waits for the matching
 Railway PR environment by explicit project ID and its deterministic
-`<repo>-pr-<number>` name, applies the variables through
-`railway environment edit` and requests a source redeploy.
+`<repo>-pr-<number>` name. If a deployment for the same commit is still in
+progress, the controller lets it finish first. Cancelling that deployment can
+overwrite the new preview’s successful GitHub status. The controller ignores
+all deployments observed before the edit when deciding whether to report ready.
+
+After `railway environment edit`, the controller follows the new deployment.
+If none appears within 20 seconds, it requests one source rebuild. A failed
+build remains a failure. The controller verifies the PR is still eligible at
+the reviewed commit before each write. Both waits share the existing timeout.
 It never relies on mutable local Railway linking.
 
 ### Missing environments
