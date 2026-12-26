@@ -13,31 +13,77 @@
   hx-disinherit="hx-select hx-target hx-swap"
 >
   <header class="chirp-theme-author-studio__header">
-    <div>
+    <div class="fura-writing-bar">
       <div class="fura-studio-crumb">
-        <a href="/docs/_author/dashboard" hx-boost="false">Pages</a>
-        <span aria-hidden="true">/</span>
-        <span title="{{ author_studio.source_path }}">{{ author_studio.file_label }}</span>
-        <span class="fura-visibility" data-visibility="{{ author_studio.visibility }}">{{ author_studio.visibility | title }}</span>
+        <a href="/docs/_author/dashboard" hx-boost="false" aria-label="Pages" title="Pages"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><span>Pages</span></a>
       </div>
-      <h1>{{ author_studio.title }}</h1>
+      <details class="fura-menu fura-section-context" hidden>
+        <summary aria-label="Section" title="Editing this section"><span>Section</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="fura-popover">
+          <strong>{{ author_studio.title }}</strong>
+          <button type="button" data-whole-page>Edit whole page</button>
+        </div>
+      </details>
+      <div class="fura-format-tools" hidden>
+        <button hidden type="button" data-visual-action="insert" aria-label="Insert" aria-haspopup="dialog" aria-controls="studio-insert" title="Insert a block or type /">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span>Insert</span>
+        </button>
+        <details class="fura-menu">
+          <summary aria-label="Formatting" title="Formatting">Aa</summary>
+          <div class="fura-popover" role="group" aria-label="Format selection">
+            <button type="button" data-visual-action="undo" title="Undo" aria-label="Undo" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4l-6 6 6 6M3 10h11a7 7 0 0 1 7 7v3"/></svg></button>
+            <button type="button" data-visual-action="redo" title="Redo" aria-label="Redo" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m6-6H10a7 7 0 0 0-7 7v3"/></svg></button>
+            <button type="button" data-format="heading" title="Heading" aria-label="Heading">H2</button>
+            <button type="button" data-format="bold" title="Bold" aria-label="Bold"><b>B</b></button>
+            <button type="button" data-format="italic" title="Italic" aria-label="Italic"><i>I</i></button>
+            <button type="button" data-format="code" title="Inline code" aria-label="Inline code"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg></button>
+            <button type="button" data-format="link" aria-label="Link" title="Link"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/></svg></button>
+          </div>
+        </details>
+      </div>
+      <div class="fura-document-state" role="status">
+        <span data-recovery-state></span>
+        <span class="fura-save-state"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>{% if author_studio.saved %}Saved{% end %}</span>
+      </div>
+      <button type="button" data-open-recovery hidden aria-haspopup="dialog" aria-label="Recover drafts" title="Recover drafts">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3.4 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg><span>Drafts</span>
+      </button>
+      <div class="fura-studio-modes" hidden>
+        <button type="button" data-studio-view="preview" aria-label="Preview" title="Preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></svg><span>Preview</span></button>
+        <button type="button" data-studio-view="write" aria-label="Write" title="Write"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6l-3-3L5 16z"/></svg></button>
+      </div>
+      <details class="fura-menu fura-page-options">
+        <summary aria-label="Page options" title="Page options">•••</summary>
+        <div class="fura-popover">
+          <div class="fura-studio-modes" role="group" aria-label="Editing area" hidden>
+            <button type="button" data-edit-area="visual" aria-controls="studio-visual">Visual</button>
+            <button type="button" data-edit-area="body" aria-controls="author-studio-body">Body</button>
+            <button type="button" data-edit-area="source" aria-controls="author-studio-source" title="Edit Markdown and page metadata">Source</button>
+          </div>
+          <button type="button" data-studio-view="split" hidden>Split</button>
+          {% if author_studio.page_url %}
+          <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" hx-boost="false" data-return-page href="{{ author_studio.page_url }}">View page</a>
+          {% end %}
+          <div class="fura-writing-footer" hidden>
+            <select aria-label="Jump to heading" data-studio-outline>
+              <option value="">Jump to heading</option>
+              {% for region in author_studio.source_regions %}
+              <option value="{{ region.line }}">{{ region.heading }}</option>
+              {% end %}
+            </select>
+            <small data-backup-state role="status"></small>
+            <span data-writing-stats></span>
+          </div>
+          <small title="{{ author_studio.source_path }}">{{ author_studio.file_label }} · {{ author_studio.visibility | title }}</small>
+        </div>
+      </details>
+      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit"{% if author_studio.mode != "create" %} aria-label="Save source"{% else %} aria-label="Create draft"{% end %}>
+        {% if author_studio.mode == "create" %}Create<span>&nbsp;draft</span>{% else %}Save{% end %}
+      </button>
     </div>
-    <div>
-      <div class="chirp-theme-author-studio__actions">
-        {% if author_studio.page_url %}
-        <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" hx-boost="false" data-return-page href="{{ author_studio.page_url }}">Page</a>
-        {% end %}
-        {% if author_studio.review.available %}
-        <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit"
-          formtarget="_blank" aria-describedby="studio-review-hint">
-          Submit for review
-        </button>
-        {% end %}
-        <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit">
-          {% if author_studio.mode == "create" %}Create draft{% else %}Save source{% end %}
-        </button>
-      </div>
-      {% if author_studio.review.available %}
+    {% if author_studio.review.available %}
+    <details class="fura-review">
+      <summary>Review</summary>
       <form
         id="author-studio-review"
         method="post"
@@ -71,26 +117,32 @@
         <button type="submit">Check review status ↗</button>
       </form>
       {% end %}
-      {% end %}
-    </div>
+      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit"
+        formtarget="_blank" aria-describedby="studio-review-hint">Submit for review</button>
+    </details>
+    {% end %}
+    <h1>{{ author_studio.title }}</h1>
   </header>
 
   {% if author_studio.profile_choices %}
-  <form method="get" action="/docs/_author/studio" class="chirp-theme-author-studio__notice" hx-boost="false">
-    <input type="hidden" name="new" value="1">
-    <input type="hidden" name="view" value="body">
-    <input type="hidden" name="slug" value="{{ author_studio.slug }}">
-    <input type="hidden" name="title" value="{{ author_studio.title }}">
-    <label for="studio-profile">Content profile</label>
-    <select name="profile" id="studio-profile" class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary">
-      <option value="">Blank page</option>
-      {% for name in author_studio.profile_choices %}
-      <option value="{{ name }}"{% if author_studio.guidance and author_studio.guidance.profile == name %} selected{% end %}>{{ name }}</option>
-      {% end %}
-    </select>
-    <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" type="submit" aria-describedby="studio-reset-hint">Start fresh</button>
-    <small id="studio-reset-hint">Opens a new outline and discards unsaved edits.</small>
-  </form>
+  <details class="fura-profile">
+    <summary>Start from an outline</summary>
+    <form method="get" action="/docs/_author/studio" hx-boost="false">
+      <input type="hidden" name="new" value="1">
+      <input type="hidden" name="view" value="visual">
+      <input type="hidden" name="slug" value="{{ author_studio.slug }}">
+      <input type="hidden" name="title" value="{{ author_studio.title }}">
+      <label for="studio-profile">Content profile</label>
+      <select name="profile" id="studio-profile" class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary">
+        <option value="">Blank page</option>
+        {% for name in author_studio.profile_choices %}
+        <option value="{{ name }}"{% if author_studio.guidance and author_studio.guidance.profile == name %} selected{% end %}>{{ name }}</option>
+        {% end %}
+      </select>
+      <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" type="submit" aria-describedby="studio-reset-hint">Start fresh</button>
+      <small id="studio-reset-hint">Opens a new outline and discards unsaved edits.</small>
+    </form>
+  </details>
   {% end %}
 
   {% if author_studio.guidance %}
@@ -183,27 +235,13 @@
   </section>
   {% end %}
 
-  <div data-recovery-panel hidden></div>
-  <div class="fura-section-context" hidden>
-    <span role="status"></span>
-    <button type="button" data-whole-page>Edit whole page</button>
-  </div>
+  <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
+  <small data-section-warning role="status" hidden>Section changed. Use Page options to jump to a heading.</small>
   <template data-section-map>
     {% for section in author_studio.sections %}
     <span data-anchor="{{ section.anchor }}" data-start="{{ section.start }}" data-stop="{{ section.stop }}">{{ section.heading }}</span>
     {% end %}
   </template>
-  <div class="fura-writing-bar">
-    <div class="fura-studio-modes" role="group" aria-label="Editor view" hidden>
-      <button type="button" data-studio-view="write"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6l-3-3L5 16z"/></svg>Write</button>
-      <button type="button" data-studio-view="split"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>Split</button>
-      <button type="button" data-studio-view="preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
-    </div>
-    <span data-recovery-state role="status"></span>
-    <span class="fura-save-state" role="status"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>
-      {% if author_studio.saved %}Saved{% elif author_studio.mode == "create" %}New draft{% end %}
-    </span>
-  </div>
   <div class="chirp-theme-author-studio__split">
     <form
       id="author-studio-form"
@@ -219,20 +257,21 @@
       <input type="hidden" name="mode" value="{{ author_studio.mode }}">
       <input type="hidden" name="title" value="{{ author_studio.title }}">
       <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
-      <div class="fura-panel-bar">
-        <label for="author-studio-source">Markdown</label>
-        <div class="fura-format-tools" role="group" aria-label="Editing area" hidden>
-          <button type="button" data-edit-area="body" aria-controls="author-studio-body">Body</button>
-          <button type="button" data-edit-area="source" aria-controls="author-studio-source" title="Edit Markdown and page metadata">Source</button>
-        </div>
-        <div class="fura-format-tools" role="group" aria-label="Format selection" hidden>
-          <button type="button" data-format="heading" title="Heading" aria-label="Heading">H2</button>
-          <button type="button" data-format="bold" title="Bold" aria-label="Bold"><b>B</b></button>
-          <button type="button" data-format="italic" title="Italic" aria-label="Italic"><i>I</i></button>
-          <button type="button" data-format="code" title="Inline code" aria-label="Inline code"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg></button>
-          <button type="button" data-format="link" aria-label="Link" title="Link"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/></svg></button>
-        </div>
-      </div>
+      <label class="fura-panel-bar" for="author-studio-source">Markdown</label>
+      <small data-visual-status role="status" hidden></small>
+      <div id="studio-visual" hidden></div>
+      <dialog id="studio-insert" aria-labelledby="insert-heading" hx-boost="false">
+        <header>
+          <h2 id="insert-heading">Insert</h2>
+          <button type="button" aria-label="Close" data-close><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+        </header>
+        <div data-insert-content></div>
+        <div data-insert-error role="alert" hidden></div>
+        <footer hidden>
+            <button type="button" data-close>Cancel</button>
+            <button type="button" data-apply>Insert</button>
+        </footer>
+      </dialog>
       {% if not author_studio.review.available %}
       <small hidden id="studio-reload-warning" role="alert">The page changed. Copy your edits before reloading.</small>
       {% end %}
@@ -265,17 +304,6 @@
       </article>
       {% end %}
     </section>
-  </div>
-
-  <div class="fura-writing-footer" hidden>
-    <select aria-label="Jump to heading" data-studio-outline>
-      <option value="">Jump to heading</option>
-      {% for region in author_studio.source_regions %}
-      <option value="{{ region.line }}">{{ region.heading }}</option>
-      {% end %}
-    </select>
-    <span data-writing-stats></span>
-    <span data-save-shortcut></span>
   </div>
 </main>
 {% end %}

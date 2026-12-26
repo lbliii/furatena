@@ -81,48 +81,52 @@ input = true
   <header class="chirp-theme-author-dashboard__header">
     <div>
       <p class="fura-studio-kicker">Studio · {{ library.name }}</p>
-      <h1>Pages</h1>
+      <h1 title="{{ library.name }}">Pages</h1>
     </div>
-    <a class="fura-studio-link" href="#workspace-health">Site health · {{ author_dashboard.summary.error_count }} blocking error{% if author_dashboard.summary.error_count != 1 %}s{% end %}</a>
+    <button hidden type="button" data-open-recovery aria-haspopup="dialog" aria-label="Recover drafts">Drafts</button>
+    <a class="fura-studio-link" href="#workspace-health">Site health{% if author_dashboard.summary.error_count %} · {{ author_dashboard.summary.error_count }} blocking error{% if author_dashboard.summary.error_count != 1 %}s{% end %}{% end %}</a>
   </header>
 
   <div hidden data-recovery-token>{{ csrf_field() }}</div>
-  <div data-recovery-panel hidden></div>
+  <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
+  <small role="status" data-recovery-state></small>
   {% if library.can_create %}
   <details class="fura-new-page"{% if library.retry %} open{% end %}>
-    <summary class="chirp-theme-button chirp-theme-button--primary">New page</summary>
+    <summary class="chirp-theme-button chirp-theme-button--primary" aria-label="New page">New<span>&nbsp;page</span></summary>
     <form method="get" action="/docs/_author/studio" hx-boost="false" class="fura-library-fields">
       <input type="hidden" name="new" value="1">
-      <input type="hidden" name="view" value="body">
+      <input type="hidden" name="view" value="visual">
       {% if library.retry %}<small role="alert">That path is unavailable. Choose a different page path.</small>{% end %}
       <label>Title<input name="title" value="{{ library.title }}" required placeholder="Your first project" maxlength="180"></label>
       <label>Page path<input name="slug" value="{{ library.slug }}" required placeholder="docs/first-project" pattern="[a-zA-Z0-9_\-]+(/[a-zA-Z0-9_\-]+)*" title="Use letters, numbers, dashes or underscores. Separate folders with a slash and omit .md."></label>
       <button type="submit" class="chirp-theme-button chirp-theme-button--primary">Start writing</button>
-      <small>Use a path like docs/first-project without .md. The file is created when you save the draft.</small>
+      <small>Omit .md. Save the draft to create the file.</small>
     </form>
   </details>
   {% end %}
 
   <section class="fura-library" aria-label="Editable Markdown pages">
     <form method="get" action="/docs/_author/dashboard" hx-boost="false" class="fura-library-fields" role="search" aria-label="Find pages">
-      <input name="q" type="search" aria-label="Search by title or path" placeholder="Search by title or path" value="{{ library.query }}">
+      <input name="q" type="search" aria-label="Search by title or path" placeholder="Find pages" value="{{ library.query }}">
       <select name="visibility" aria-label="Visibility">
-        <option value="">All visibility</option>
+        <option value="">All</option>
         {% for choice in library.choices %}
         <option value="{{ choice }}"{% if choice == library.visibility %} selected{% end %}>{{ choice | title }}</option>
         {% end %}
       </select>
-      <button class="chirp-theme-button chirp-theme-button--secondary" type="submit">Search</button>
+      <button class="chirp-theme-button chirp-theme-button--secondary" type="submit" aria-label="Search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      </button>
       {% if library.query or library.visibility %}<a href="/docs/_author/dashboard" hx-boost="false">Clear</a>{% end %}
     </form>
     {% if library.pages %}
     <ul>
       {% for item in library.pages %}
       <li>
-        <a class="fura-page-row" href="{{ item.href }}&amp;view=body" hx-boost="false">
-          <span><strong>{{ item.title }}</strong><small>{{ item.path }}</small></span>
+        <a class="fura-page-row" href="{{ item.href }}&amp;view=visual" hx-boost="false">
+          <span><strong>{{ item.title }}</strong><small title="{{ item.path }}">{{ item.path }}</small></span>
           <span class="fura-visibility" data-visibility="{{ item.visibility }}">{{ item.visibility | title }}</span>
-          <span class="fura-edit-label"><span>Edit</span> <span aria-hidden="true">→</span></span>
+          <span aria-hidden="true">→</span>
         </a>
       </li>
       {% end %}
@@ -133,7 +137,7 @@ input = true
       {% if library.next %}<a href="{{ library.next }}">Next</a>{% end %}
     </nav>
     {% elif library.query or library.visibility %}
-    <p>No matching pages. <a href="/docs/_author/dashboard" hx-boost="false">Clear filters</a></p>
+    <p>No matching pages.</p>
     {% else %}
     <p>No editable Markdown pages in this source.</p>
     {% end %}

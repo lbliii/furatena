@@ -521,6 +521,7 @@
         "src/furatena/catalog/autodoc/**",
         "src/furatena/catalog/autodoc_cache.py",
         "src/furatena/catalog/references/**",
+        "scripts/studio-vendor/**",
         "src/furatena/catalog/browser_assets/**",
         "src/furatena/catalog/vendor/**",
         "src/furatena/catalog/assets.py",

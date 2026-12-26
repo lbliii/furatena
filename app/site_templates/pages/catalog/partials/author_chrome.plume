@@ -70,7 +70,7 @@ title = "Author Chrome"
         data-fura-author-open-workflow
       >Workflow</button>
       {% if author_chrome.can_edit %}
-      <a class="fura-author-chrome__action fura-author-chrome__action--primary" hx-boost="false" data-edit-page data-revision="{{ author_chrome.source_revision }}" href="{{ author_chrome.actions.studio }}&amp;view=body">Edit page</a>
+      <a class="fura-author-chrome__action fura-author-chrome__action--primary" hx-boost="false" data-edit-page data-revision="{{ author_chrome.source_revision }}" href="{{ author_chrome.actions.studio }}&amp;view=visual">Edit page</a>
       <template data-editable-sections>
         {% for section in author_chrome.sections %}
         <span data-anchor="{{ section.anchor }}"></span>

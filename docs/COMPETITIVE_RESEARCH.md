@@ -16,6 +16,29 @@ studies, and official product references. It focuses on the market around Furate
 hosted documentation platforms, open-source documentation frameworks, custom docs
 stacks, API developer portals, and agent-facing documentation infrastructure.
 
+## Browser editing follow-up (2026-12-26)
+
+This comparison uses published product walkthroughs. It does not measure task times or include hands-on competitor testing.
+
+| Writer task | Competitor experience | Studio design decision |
+| --- | --- | --- |
+| Insert a component | [Mintlify](https://www.mintlify.com/blog/editor) offers slash commands in formatted prose. | Keep a visible plus alongside `/` so touch users can insert a block without a keyboard shortcut. |
+| Change an existing block | [GitBook](https://gitbook.com/docs/guides/docs-workflow-optimization/quick-tips-to-improve-your-technical-writing-workflow-in-gitbook) opens actions for the current block. | Give each block one menu. Keep the tab switcher directly usable while reading code. |
+| Edit markup | [ReadMe](https://docs.readme.com/main/docs/creating-and-managing-guides) puts Raw Mode in its overflow menu. | Group Body, Source and Split in Page options. Keep the source form usable without scripts. |
+
+### Control density
+
+The interrupted section editor is the stress case. On a 390 × 844 phone with a recovery copy, the first section heading previously started about 360 CSS pixels down. With the controls in one row it starts near 117. The same document and type size were used for both captures.
+
+| Reference | Pattern used in Studio |
+| --- | --- |
+| [Linear’s interface redesign](https://linear.app/changelog/2024-03-20-new-linear-ui) | Keep the heading being edited in the document. Show its parent in the scope menu. |
+| [Airtable views](https://support.airtable.com/articles/5189551686-getting-started-with-airtable-views) | Default to a short row for paths and controls. Keep the complete title readable. |
+| [GitHub Primer action bar](https://primer.style/product/components/) | Keep primary actions in one horizontal row. Move Preview into Page options on narrow section views. |
+| [monday.com’s template editor](https://support.monday.com/hc/en-us/articles/19105791772690-The-Template-Editor) | Put management commands behind a contextual control. Show the recovery history button only when drafts exist. |
+
+The remaining question for user testing is whether a new writer can find formatting, edit a block and distinguish a private backup from a file save without help.
+
 ## Bottom line
 
 The market has moved beyond “beautiful documentation from Markdown.” That promise is

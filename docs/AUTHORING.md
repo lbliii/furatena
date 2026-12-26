@@ -12,23 +12,42 @@ Template and rendered-content trust boundaries are inventoried in
 
 In the Docs layout, choose **Edit page** in the author bar or **Pages** to search the default source by title, path and visibility. The list covers editable Markdown pages. Use **Site health** for import and validation issues across sources. A public reader or static export has no author controls.
 
-For a new page, choose **New page**, enter a title and a path such as `docs/first-project`, then **Start writing**. Choose a content profile before writing if you want an outline. **Create draft** writes the file. An existing page opens with its saved visibility.
+For a new page, choose **New page**, enter a title and a path such as `docs/first-project`, then **Start writing**. Use **Start from an outline** to choose a content profile. **Create draft** writes the file. An existing page opens with its saved visibility.
 
-**Edit page** and **Pages** open a single writing column. Choose **Split** on a wider screen to see the preview alongside your work. **Body** edits Markdown while preserving the metadata at the top. **Source** includes that metadata. A direct Studio URL without `view=body` opens Source. Use the formatting buttons on selected text, jump to a heading, or press Ctrl/⌘ S to save. On small screens, switch between **Write** and **Preview**.
+**Edit page** and **Pages** open a single writing column in **Visual**. Type directly into formatted paragraphs, select text and open **Aa** to change its styling, or press Ctrl/⌘ K to add a link. Press Ctrl/⌘ S to save. Use the eye icon to preview and the pencil to return. Open **Page options** (•••) for **Split** on wider screens, **Jump to heading**, word count, visibility and the source path.
+
+Under **Page options**, **Body** edits Markdown while preserving page metadata. **Source** includes that metadata. Direct URLs without a view open Source. Use `view=visual` or `view=body` for the other editing modes.
+
+### Insert and edit blocks
+
+Choose **Insert** or type `/` at the start of a paragraph. Search for a block and press Enter, or move through the results with the arrow keys. Escape closes the dialog. Select a paragraph first to use that text in a callout.
+
+| Block | What to enter |
+| --- | --- |
+| Callout | Choose a style such as Note, Warning or Tip. Supply a message. The title defaults to the style name. |
+| Code tabs | Give each tab a unique label, a language such as `bash` or `python` and a snippet. Add tabs or move them left and right. At least two tabs are required. |
+| Image | Choose an existing site image or supply a path or HTTPS address. Describe the image for readers using assistive technology. The editor previews supported local paths. Remote images remain unloaded while writing. |
+| Code block | Paste code and optionally name its language. |
+| Heading or list | Apply a section heading, bullet list or numbered list to the current paragraph. |
+| Link | Provide a destination and text. Place the cursor in an existing link to change or remove it. |
+
+Hover over a block, tab to it or use its **•••** button on touch screens. Choose **Edit**, **Move up**, **Move down**, **Duplicate** or **Remove**. **Undo** and **Redo** under **Aa** work across prose and block edits in the open visual document. Save applies the full Markdown draft. Component dialogs keep changes local until you choose Insert or Apply changes.
+
+Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 
 **Preview** or **Live preview** sends unsaved Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Save before submitting for [review](STUDIO_REVIEW.md).
 
 ### Edit one section
 
-On a page, hover over a heading or focus its **Edit section** link. Touch screens show the link directly. Select words in a paragraph first to focus a unique matching phrase. Studio opens the heading and its subsections in one column. **Edit whole page** expands the same draft. After saving, press Escape or choose **Back to section** to return.
+On a page, hover over a heading or focus its **Edit section** link. Touch screens show the link directly. Select words in a paragraph first to focus a unique matching phrase. Studio opens the heading and its subsections in one column. Open **Section** (shown as **§** on the smallest screens) for the parent page title and **Edit whole page**. Expanding keeps the same draft. On narrow phones, **Preview** moves into **Page options** while editing a section. After saving, press Escape or choose **Page options → Back to section** to return.
 
 Only unique top-level Markdown headings with verified source positions get links. If the file changed before Studio opened, use **Jump to heading** in the full editor. The normal revision check still protects the entire file on save.
 
 ### Recover interrupted work
 
-With JavaScript enabled, Studio sends the full unsaved Markdown to the author server after a pause in typing. **Recovery copy saved** confirms a private copy. Only **Save source** or **Create draft** writes the file. A failed recovery or an edit made just before closing a tab can leave only an older copy. Keep the tab open and save explicitly if recovery is unavailable.
+With JavaScript enabled, Studio sends the full unsaved Markdown to the author server after a pause in typing. **Page options** shows **Recovery copy saved** after a successful backup. The toolbar still says **Unsaved** until you save the file. Only **Save** or **Create draft** writes the file. A failed recovery or an edit made just before closing a tab can leave only an older copy. Keep the tab open and save explicitly if recovery is unavailable.
 
-Reopen the page in Studio, or look under **Pages** for interrupted work, including new pages. **Restore** loads a copy into Source for review. When the saved file changed, use **Compare** and manually copy the edits you want into the latest version. The older copy stays available until you discard it or it expires.
+Reopen the page and select **Drafts** (the history icon with a dot), or use **Pages → Drafts** to find interrupted work, including new pages. **Restore** loads a copy into Source for review. When the saved file changed, use **Compare** and manually copy the edits you want into the latest version. The older copy stays available until you discard it or it expires.
 
 Recovery uses private server state in `studio-recovery` under the runtime state root. Use durable storage outside the content tree and public output. Protect this directory and its backups like the source files. Copies are plaintext, limited to 512 KiB each and 40 active copies per writer and site. They expire after seven days of inactivity and are removed on the next recovery request. Local copies belong to the signed browser session. Losing the session or restarting a local server with an ephemeral secret prevents access. A verified gateway identity can retrieve copies across sessions on the same site and state store. Access is checked again on retrieval.
 
@@ -225,7 +244,7 @@ Pages with no lifecycle fields remain public by legacy default. To opt into life
 
 ## Submit for review
 
-A saved Studio page can be submitted for review before a publication plan is approved. Choose an in-process review or send one saved Markdown page to a GitHub draft PR. Check the committed revision, require an independent reviewer on GitHub and verify deployment separately. See [Studio submit for review](STUDIO_REVIEW.md).
+Open **Review** on a saved Studio page to submit it before a publication plan is approved. Choose an in-process review or send one saved Markdown page to a GitHub draft PR. Check the committed revision, require an independent reviewer on GitHub and verify deployment separately. See [Studio submit for review](STUDIO_REVIEW.md).
 
 ## Safety Checks
 
