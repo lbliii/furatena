@@ -409,6 +409,9 @@ class FuraMCPServer:
                     "type": "object",
                     "properties": {
                         "node_id": _string_schema("Stable catalog node id to retrieve."),
+                        "shard_fingerprint": _string_schema(
+                            "Pass the search hit's shard_fingerprint to require the cited publication."
+                        ),
                         "include_eol": _boolean_schema(
                             "Allow explicit retrieval of an end-of-life node."
                         ),
@@ -1572,8 +1575,11 @@ class FuraMCPServer:
         node_id = str(arguments.get("node_id") or "").strip()
         if not node_id:
             raise MCPError(-32602, "retrieve_node requires node_id")
-        payload = self._node_payload(node_id, include_eol=bool(arguments.get("include_eol")))
-        return payload
+        return self._node_payload(
+            node_id,
+            include_eol=bool(arguments.get("include_eol")),
+            shard_fingerprint=arguments.get("shard_fingerprint"),
+        )
 
     def _query_graph(self, arguments: dict[str, Any]) -> dict[str, Any]:
         edition = _optional_str(arguments.get("edition"))
@@ -1622,7 +1628,9 @@ class FuraMCPServer:
                 ),
             )
 
-    def _node_payload(self, node_id: str, *, include_eol: bool = False) -> dict[str, Any]:
+    def _node_payload(
+        self, node_id: str, *, include_eol: bool = False, shard_fingerprint: str | None = None
+    ) -> dict[str, Any]:
         try:
             mount, edition, _slug = node_id.split(":", 2)
         except ValueError as exc:
@@ -1630,8 +1638,6 @@ class FuraMCPServer:
         if not self.catalog.has_edition(mount, edition):
             raise MCPError(-32602, f"unknown node_id: {node_id}")
         with self.catalog.use_edition(edition):
-            if self._get_by_node_id(node_id) is None:
-                raise MCPError(-32602, f"unknown node_id: {node_id}")
             payload = retrieve_node(
                 self.catalog,
                 self._embedding_index_for(edition),
@@ -1639,6 +1645,7 @@ class FuraMCPServer:
                 include_private=False,
                 subject=self.access_subject,
                 include_eol=include_eol,
+                shard_fingerprint=shard_fingerprint,
             )
         if payload is None:
             raise MCPError(-32602, f"unknown node_id: {node_id}")
@@ -1937,12 +1944,20 @@ def build_milo_cli(server: FuraMCPServer) -> CLI:
 
     @cli.command(
         "retrieve_node",
-        description="Retrieve a catalog node with chunks, backlinks, and similar pages.",
+        description="Retrieve a node. Pass the search hit's shard_fingerprint to require the cited publication.",
         annotations={"readOnlyHint": True},
     )
-    def retrieve_node_tool(node_id: str, include_eol: bool = False) -> dict:
+    def retrieve_node_tool(
+        node_id: str, include_eol: bool = False, shard_fingerprint: str | None = None
+    ) -> dict:
         return _milo_tool_payload(
-            server, "retrieve_node", {"node_id": node_id, "include_eol": include_eol}
+            server,
+            "retrieve_node",
+            {
+                "node_id": node_id,
+                "include_eol": include_eol,
+                "shard_fingerprint": shard_fingerprint,
+            },
         )
 
     @cli.command(

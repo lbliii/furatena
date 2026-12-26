@@ -163,6 +163,7 @@ PARAMETERS = {
     "status": "Select one lifecycle status instead of the default set.",
     "id": "Node ID from a search result, in mount:edition:slug form. Takes precedence over node_id.",
     "node_id": "Alternative to id. Supply one of the two parameters.",
+    "shard_fingerprint": "Copy this value from a scoped remote hit to require the cited publication. A mismatch returns 404.",
     "slug": "Page slug within the selected mount. Omit for a mount-wide comparison.",
     "from": "Starting edition.",
     "to": "Ending edition.",
@@ -271,6 +272,15 @@ def _record(**fields: Schema) -> Schema:
     return {"type": "object", "required": list(fields), "properties": fields}
 
 
+def _retrieval_record(**fields: Schema) -> Schema:
+    record = _record(**fields)
+    record["properties"]["shard_fingerprint"] = {
+        "type": "string",
+        "description": "Publication fingerprint for a scoped remote hit or a retrieved remote document.",
+    }
+    return record
+
+
 def _schemas() -> dict[str, Schema]:
     text = {"type": "string"}
     integer = {"type": "integer"}
@@ -294,7 +304,7 @@ def _schemas() -> dict[str, Schema]:
             query={**text, "example": "installation"},
             count={**integer, "example": 1},
             results=_array(
-                _record(
+                _retrieval_record(
                     **{
                         **match,
                         "node_id": {**text, "example": NODE_ID},
@@ -318,7 +328,7 @@ def _schemas() -> dict[str, Schema]:
             query=text,
             count=integer,
             results=_array(
-                _record(
+                _retrieval_record(
                     **match,
                     keyword_score=score,
                     semantic_score=score,
@@ -326,7 +336,7 @@ def _schemas() -> dict[str, Schema]:
                 )
             ),
         ),
-        "Document": _record(
+        "Document": _retrieval_record(
             **page["properties"],
             description=text,
             tags=_array(text),

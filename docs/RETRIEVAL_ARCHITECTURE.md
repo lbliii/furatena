@@ -52,11 +52,31 @@ no hits. An empty scoped JSON query never dumps the full index.
 
 Scoped JSON includes `coverage.sources` with the resolved mount, edition,
 consumer products and a fingerprint for each remote source. A missing
-configured source, missing pin or unavailable search index sets
+configured source, missing pin or unavailable remote index or catalog sets
 `coverage.complete` to false. The reader displays a partial-results notice.
 Access exclusions and lifecycle filters do not count as failed sources.
 Coverage describes the eligible search space, not the quality of an answer.
 Use public names for scopes. A collection grants no access.
+
+### Fetch the publication cited by search
+
+Copy both `node_id` and `shard_fingerprint` from a scoped remote hit into
+MCP `retrieve_node`. For HTTP, pass the same values as `id` and
+`shard_fingerprint` to `/catalog/retrieve`. The fingerprint covers the
+published inventory, including the search index and catalog. The response
+returns the same fingerprint with the passage. A node ID alone requests
+the currently served copy of that edition. Remote fetches limit backlinks
+to that publication and omit suggestions from the local similarity index.
+
+For example, a result from networking 2.8 still retrieves its original
+passage after the default advances to 4.0 if the hub still serves that
+publication. Replacing 2.8 under the same node ID, withdrawing the shard or
+losing access yields HTTP 404 or MCP `unknown node_id`. Run a new search
+before citing a replacement. Current access and end-of-life checks apply to
+every fetch. The fingerprint grants no access and carries no signature.
+
+Reproduce the in-memory pilot with
+`uv run pytest tests/test_remote_shards.py -k product_scopes`.
 
 The [Bengal walkthrough](AGENT_WORKFLOWS.md#search-the-bengal-libraries)
 uses real Git sources. A [release candidate](AGENT_WORKFLOWS.md#verify-a-bengal-release)
