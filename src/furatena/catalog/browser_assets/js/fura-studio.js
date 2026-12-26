@@ -120,7 +120,7 @@
     const before = start ? lines.slice(0, start).join("\n") + "\n" : "";
     const text = lines.slice(start, stop).join("\n").replace(/\n+$/, "");
     suffix = sourceField.value.slice(before.length + text.length);
-    section = {start: entry.dataset.start, title: entry.textContent, before};
+    section = {start: entry.dataset.start, before};
     bodyOnly = true;
     context.firstElementChild.textContent = "Section only";
     const back = studio.querySelector("[data-return-page]");
@@ -325,8 +325,8 @@
     const source = sourceField.value;
     const content = bodyOnly ? editor.value : source.slice(frontmatter(source).length);
     const title = studio.querySelector(":scope > header h1");
-    // Avoid repeating a title already supplied by the Markdown.
-    if (title) title.hidden = visual && content.trimStart().split("\n", 1)[0].trim() === "# " + title.textContent.trim();
+    // Keep the toolbar still while the writer edits the leading heading.
+    if (title) title.hidden = visual && /^#(?:[ \t]|$)/.test(content.trimStart());
     const words = content.match(/[\p{L}\p{N}]+/gu)?.length || 0;
     studio.querySelector("[data-writing-stats]").textContent = words + (words === 1 ? " word" : " words");
     const outline = studio.querySelector("[data-studio-outline]");

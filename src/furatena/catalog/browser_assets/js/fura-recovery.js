@@ -27,10 +27,13 @@
     return control;
   }
 
-  function notice(state, message) {
+  // Only a file save clears the unsaved indicator. Successful backups
+  // belong with page details, while recovery failures need attention now.
+  function notice(state, message, backedUp = false) {
     const status = state.root.querySelector("[data-recovery-state]");
     if (!status) return;
-    status.toggleAttribute("data-notice", !!message && message !== "Backed up");
+    const detail = state.root.querySelector("[data-backup-state]");
+    if (detail) detail.textContent = backedUp ? "Recovery copy saved" : "";
     status.textContent = message;
   }
 
@@ -64,7 +67,7 @@
       if (state.copy !== copy) return;
       try {
         await send(state.token, "put", {...copy, source, title: state.title}, leaving);
-        if (state.copy === copy && source === state.field.value) notice(state, "Backed up");
+        if (state.copy === copy && source === state.field.value) notice(state, "", true);
       } catch (error) {
         if (state.copy === copy) unavailable(state, error);
       }

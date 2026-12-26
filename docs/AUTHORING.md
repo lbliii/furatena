@@ -45,7 +45,7 @@ Only unique top-level Markdown headings with verified source positions get links
 
 ### Recover interrupted work
 
-With JavaScript enabled, Studio sends the full unsaved Markdown to the author server after a pause in typing. **Backed up** confirms a private recovery copy. Only **Save** or **Create draft** writes the file. A failed recovery or an edit made just before closing a tab can leave only an older copy. Keep the tab open and save explicitly if recovery is unavailable.
+With JavaScript enabled, Studio sends the full unsaved Markdown to the author server after a pause in typing. **Page options** shows **Recovery copy saved** after a successful backup. The toolbar still says **Unsaved** until you save the file. Only **Save** or **Create draft** writes the file. A failed recovery or an edit made just before closing a tab can leave only an older copy. Keep the tab open and save explicitly if recovery is unavailable.
 
 Reopen the page in Studio, or look under **Pages** for interrupted work, including new pages. **Restore** loads a copy into Source for review. When the saved file changed, use **Compare** and manually copy the edits you want into the latest version. The older copy stays available until you discard it or it expires.
 

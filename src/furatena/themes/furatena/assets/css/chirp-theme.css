@@ -8110,11 +8110,12 @@ main#author-dashboard .fura-new-page[open] { grid-column: 1 / -1; }
   color: var(--fura-text-muted);
   font-size: var(--studio-caption);
 }
-.fura-document-state:has([data-notice], [data-error]) {
+.fura-document-state:has([data-recovery-state]:not(:empty), [data-error]) {
   order: 1;
   flex-basis: 100%;
   text-align: start;
 }
+.fura-page-options [data-backup-state]:empty,
 .fura-document-state [data-recovery-state]:not(:empty) + [data-unsaved="true"],
 .fura-document-state:has(.fura-save-state:not(:empty):not([data-unsaved])) [data-recovery-state],
 main#author-studio-workspace[data-view="preview"] :is(.fura-format-tools, [data-studio-view="preview"]),
@@ -8552,6 +8553,8 @@ main#author-studio-workspace:is([data-view="write"], [data-view="preview"]) .chi
   .fura-library-fields > input { flex-basis: 100%; }
   .fura-library-fields select { flex: 1; }
   .fura-library .fura-page-row { grid-template-columns: minmax(0,1fr) auto auto; gap: var(--fura-spacing-sm); }
+  .fura-page-row > span:first-child { display: contents; }
+  .fura-page-row small { grid-area: 2 / 1 / 3 / -1; }
   .fura-library-fields input, .fura-library-fields select, .chirp-theme-author-studio__editor textarea { font-size: 1rem; }
   main#author-studio-workspace form:has(#studio-profile) > label { flex-basis: 100%; }
   .chirp-theme-author-studio__workspace { width: 100%; padding: var(--fura-spacing-md); }
