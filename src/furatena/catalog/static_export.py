@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from html import escape
 from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Any
@@ -67,6 +68,7 @@ from furatena.catalog.page_assets import (
     detect_node_features,
     record_for_features,
 )
+from furatena.catalog.rewrites import redirect_paths
 from furatena.catalog.seo_cards import SocialCard, can_share, page_card, render_images, tool_card
 from furatena.catalog.shard_discovery import robots_txt
 from furatena.catalog.static_provenance import file_digest, file_digests
@@ -319,6 +321,8 @@ def _navigation_fingerprint(routes: list[str], pages: dict[str, DocNode]) -> str
             node.lang,
             node.translation_key,
             node.meta.get("main_menu", True),
+            node.meta.get("journey_order"),
+            redirect_paths(node),
         )
         for url, node in sorted(pages.items())
     ]
@@ -1318,6 +1322,23 @@ async def _export_async(
             pages: dict[str, DocNode] = {}
             routes = _collect_routes(docs_app, options, pages=pages)
             public_routes = frozenset(routes)
+            # Old URLs have no independent search, sitemap or graph entry.
+            for destination, node in pages.items():
+                for old_path in redirect_paths(node):
+                    route = docs_app.catalog.scoped_url(old_path)
+                    if route in public_routes or docs_app.catalog.get(old_path) is not node:
+                        continue
+                    href = escape(base_path + destination, quote=True)
+                    body = (
+                        '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">'
+                        f'<link rel="canonical" href="{href}"><meta http-equiv="refresh" content="0;url={href}">'
+                        f'<title>Page moved</title><a href="{href}">{escape(node.title)}</a>'
+                    )
+                    relative = url_path_to_output_file(route)
+                    (output_dir / relative).parent.mkdir(parents=True, exist_ok=True)
+                    (output_dir / relative).write_text(body, encoding="utf-8")
+                    written_paths.add(relative)
+                    route_fps[route] = hashlib.sha256(body.encode()).hexdigest()
             # An unmounted route like /docs/ must still be prefixed on a site
             # hosted at /docs. Keep existing scoped links idempotent elsewhere.
             markdown_routes = _markdown_routes(docs_app)

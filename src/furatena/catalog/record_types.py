@@ -33,6 +33,8 @@ class PageRecord(TypedDict, total=False):
     description: str
     section: str
     weight: int | float
+    redirect_from: list[str]
+    journey_order: int
     tags: list[str]
     source_path: str
     source: str

@@ -2667,3 +2667,61 @@ async def test_studio_visual_image_and_source_round_trip(
         await expect(source).to_have_value(final + "\nMore text.\n")
     finally:
         await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_pages_organize(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    context = await browser.new_context(viewport={"width": 360, "height": 740}, has_touch=True)
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    panel = page.locator(".fura-organizer")
+
+    async def open_page():
+        await page.get_by_role("button", name="Manage Page", exact=True).click()
+        await expect(panel.get_by_role("button", name="Navigation")).to_be_visible()
+        assert await panel.evaluate("e => e.scrollWidth <= e.clientWidth")
+
+    try:
+        await page.goto(base + "/docs/_author/dashboard")
+        await open_page()
+        await panel.get_by_role("button", name="Move Page down").click()
+        await expect(panel.locator("li").first).to_contain_text("Target")
+        await panel.get_by_role("button", name="Save order").click()
+        await expect(panel).not_to_be_visible()
+        await open_page()
+        await expect(panel.locator("li").first).to_contain_text("Target")
+        await panel.get_by_role("button", name="Redirects", exact=True).click()
+        await panel.get_by_role("button", name="Add redirect").click()
+        await panel.get_by_label("Old path 1").fill("/docs/old/")
+        await panel.get_by_role("button", name="Save redirects").click()
+        await expect(panel).not_to_be_visible()
+        response = await context.request.get(base + "/docs/old/")
+        assert response.url == base + "/docs/page/"
+        await open_page()
+        await panel.get_by_role("button", name="Move", exact=True).click()
+        await panel.get_by_label("Page slug").fill("target")
+        await panel.get_by_role("button", name="Move page").click()
+        await expect(panel.get_by_role("alert")).to_contain_text("already in use")
+        await panel.get_by_label("Page slug").fill("guide/start")
+        await panel.get_by_role("button", name="Move page").click()
+        await expect(page.locator(".fura-page-row")).to_have_count(1)
+        await expect(page.locator(".fura-page-row")).to_contain_text("docs/guide/start.md")
+        assert not path.exists()
+        assert "Hello from browser SSE." in (path.parent / "guide/start.md").read_text()
+        for old in ("old", "page"):
+            response = await context.request.get(base + f"/docs/{old}/")
+            assert response.url == base + "/docs/guide/start/"
+        await open_page()
+        await panel.get_by_role("button", name="Redirects", exact=True).click()
+        await panel.get_by_role("button", name="Remove redirect 1").click()
+        await panel.get_by_role("button", name="Save redirects").click()
+        await expect(panel).not_to_be_visible()
+        assert (await context.request.get(base + "/docs/old/")).status == 404
+        assert not errors
+    finally:
+        await context.close()

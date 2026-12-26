@@ -2328,6 +2328,19 @@
           "qualified_name": "furatena.catalog.author_store.FilesystemAuthorMutationStore.replace",
           "signature": "def replace(self, path: Path, source: str, *, expected_revision: str | None) -> AuthorSourceSnapshot",
           "url": "/api/furatena/catalog/author_store/#furatenacatalogauthor_storefilesystemauthormutationstorereplace"
+        },
+        {
+          "annotations": {
+            "changes": "dict[Path, str]",
+            "destination": "Path | None",
+            "return": "None",
+            "snapshots": "list[AuthorSourceSnapshot]"
+          },
+          "description": "Check the whole ordering before writing. A move never overwrites a destination.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.author_store.FilesystemAuthorMutationStore.organize",
+          "signature": "def organize(self, snapshots: list[AuthorSourceSnapshot], changes: dict[Path, str], *, destination: Path | None = None) -> None",
+          "url": "/api/furatena/catalog/author_store/#furatenacatalogauthor_storefilesystemauthormutationstoreorganize"
         }
       ],
       "url": "/api/furatena/catalog/author_store/"
@@ -4325,6 +4338,19 @@
           "qualified_name": "furatena.catalog.catalog_nav.ResolvedCatalogSection",
           "signature": "ResolvedCatalogSection(id, label, icon=None, mark=None, sort_weight=0.0, section_ids=(), page_slugs=(), href=None)",
           "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navresolvedcatalogsection"
+        },
+        {
+          "annotations": {
+            "catalog": "Any",
+            "prefix": "str",
+            "return": "list[DocNode]",
+            "slugs": "tuple[str, ...]"
+          },
+          "description": "Retain explicit membership across page moves. Unranked pages keep YAML order.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.catalog_nav.journey_pages",
+          "signature": "def journey_pages(catalog: Any, slugs: tuple[str, ...], prefix: str = '') -> list[DocNode]",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navjourney_pages"
         },
         {
           "annotations": {
@@ -25860,6 +25886,7 @@
             "edition": "str",
             "edition_status": "str",
             "generated_from": "str | None",
+            "journey_order": "int",
             "lang": "str",
             "last_indexed_at": "str | None",
             "layout": "str",
@@ -25870,6 +25897,7 @@
             "owner": "str | None",
             "profile": "str",
             "provenance": "ProvenanceRecord",
+            "redirect_from": "list[str]",
             "section": "str",
             "section_root": "bool",
             "sections": "list[dict[str, Any]]",
@@ -28463,6 +28491,28 @@
       "name": "furatena.catalog.rewrites",
       "source_path": "src/furatena/catalog/rewrites.py",
       "symbols": [
+        {
+          "annotations": {
+            "path": "str",
+            "return": "bool"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.rewrites.is_doc_path",
+          "signature": "def is_doc_path(path: str) -> bool",
+          "url": "/api/furatena/catalog/rewrites/#furatenacatalogrewritesis_doc_path"
+        },
+        {
+          "annotations": {
+            "node": "Any",
+            "return": "tuple[str, ...]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.rewrites.redirect_paths",
+          "signature": "def redirect_paths(node: Any) -> tuple[str, ...]",
+          "url": "/api/furatena/catalog/rewrites/#furatenacatalogrewritesredirect_paths"
+        },
         {
           "annotations": {
             "rules": "tuple[tuple[str, str], ...]"

@@ -71,6 +71,32 @@ class ResolvedCatalogSection:
     href: str | None = None
 
 
+def _catalog_page_slug(slug_prefix: str, page_slug: str) -> str:
+    """Resolve a configured journey page to its catalog slug."""
+    slug = page_slug.strip("/")
+    if not slug.startswith("docs/"):
+        slug = f"docs/{slug}"
+    prefix = slug_prefix.strip("/")
+    if prefix and not slug.startswith(f"{prefix}/"):
+        slug = f"{prefix}/{slug}"
+    return slug
+
+
+def journey_pages(catalog: Any, slugs: tuple[str, ...], prefix: str = "") -> list[DocNode]:
+    """Retain explicit membership across page moves. Unranked pages keep YAML order."""
+    entries = []
+    seen = set()
+    for index, path in enumerate(slugs, 1):
+        slug = _catalog_page_slug(prefix, path)
+        node = catalog.get_by_slug(slug) or catalog.get(f"/{slug}/")
+        if node is None or node.slug in seen:
+            continue
+        seen.add(node.slug)
+        order = node.meta.get("journey_order")
+        entries.append((order if type(order) is int else index, index, node))
+    return [node for _, _, node in sorted(entries)]
+
+
 _DEFAULT_SECTION_ICONS: dict[str, str] = {
     "get-started": "book-open",
     "guides": "pencil",

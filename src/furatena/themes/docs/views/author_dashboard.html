@@ -20,6 +20,26 @@
   <div hidden data-recovery-token>{{ csrf_field() }}</div>
   <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
   <small role="status" data-recovery-state></small>
+  <small role="status" data-organized></small>
+  <dialog class="fura-organizer" aria-labelledby="organizer-title" hx-boost="false">
+    <form hx-ignore hx-boost="false">
+      <header>
+        <strong id="organizer-title"></strong>
+        <button type="button" aria-label="Close" data-close>×</button>
+      </header>
+      <div role="group" aria-label="Page actions">
+        <button type="button" data-mode="order">Navigation</button>
+        <button type="button" data-mode="move">Move</button>
+        <button type="button" data-mode="redirects">Redirects</button>
+      </div>
+      <div data-controls></div>
+      <p role="alert" hidden></p>
+      <footer>
+        <span role="status"></span>
+        <button type="submit" class="chirp-theme-button chirp-theme-button--primary">Save</button>
+      </footer>
+    </form>
+  </dialog>
   {% if library.can_create %}
   <details class="fura-new-page"{% if library.retry %} open{% end %}>
     <summary class="chirp-theme-button chirp-theme-button--primary" aria-label="New page">New<span>&nbsp;page</span></summary>
@@ -54,10 +74,14 @@
       {% for item in library.pages %}
       <li>
         <a class="fura-page-row" href="{{ item.href }}&amp;view=visual" hx-boost="false">
-          <span><strong>{{ item.title }}</strong><small title="{{ item.path }}">{{ item.path }}</small></span>
+          <span><strong title="{{ item.title }}"><span>{{ item.title }}</span><span>{{ item.label }}</span></strong><small title="{{ item.path }}">{{ item.path }}</small></span>
           <span class="fura-visibility" data-visibility="{{ item.visibility }}">{{ item.visibility | title }}</span>
-          <span aria-hidden="true">→</span>
         </a>
+        {% if item.manage %}
+        <button type="button" class="fura-manage" data-manage="{{ item.manage }}" aria-haspopup="dialog" aria-label="Manage {{ item.title }}" title="Manage page">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+        {% end %}
       </li>
       {% end %}
     </ul>

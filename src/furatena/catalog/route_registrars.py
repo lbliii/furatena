@@ -30,6 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog._studio_pages import organize
 from furatena.catalog._studio_recovery import recovery
 from furatena.catalog._studio_visual import visual_model
 from furatena.catalog.author_review import (
@@ -730,7 +731,12 @@ def register_author_routes(docs: Any, app: App) -> None:
             # A request for a new page must never become an edit of an
             # existing file. Return the entered values to the creation form.
             slug = (request.query.get("slug") or "").strip().strip("/")
-            if node is not None or not slug or slug.split("/")[-1] == "_index":
+            if (
+                node is not None
+                or not slug
+                or slug.split("/")[-1] == "_index"
+                or self.catalog.get(f"/{slug}/") is not None
+            ):
                 retry = urlencode(
                     {"new": "1", "slug": slug, "title": request.query.get("title") or ""}
                 )
@@ -827,6 +833,22 @@ def register_author_routes(docs: Any, app: App) -> None:
             return _json_response(payload, status=status).with_header(
                 "Cache-Control", "private, no-store"
             )
+        if mode == "organize":
+            self._ensure_catalog()
+            denied = self._browser_author_denial("save_source")
+            if denied is not None:
+                return denied
+            payload, status = await asyncio.to_thread(
+                organize,
+                self,
+                {
+                    k: str(form.get(k) or "")
+                    for k in ("action", "slug", "revision", "destination", "values")
+                },
+            )
+            return _json_response(payload, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
         if mode == "preview":
             return await _studio_preview(source_text, visual=form.get("projection") == "visual")
 
@@ -839,6 +861,10 @@ def register_author_routes(docs: Any, app: App) -> None:
         subject = self._browser_author_subject()
 
         if create:
+            if self.catalog.get(f"/{slug}/") is not None and self.catalog.get_by_slug(slug) is None:
+                return _json_response(
+                    {"ok": False, "error": "That path is a redirect."}, status=409
+                )
             source_text = _draft_source_text(source_text, slug=slug, title=title)
             result = author_new(
                 slug,
