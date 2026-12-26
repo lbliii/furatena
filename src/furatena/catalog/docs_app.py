@@ -42,6 +42,7 @@ from chirp.middleware.stack import secure_stack
 from chirp.middleware.static import StaticFiles
 from kida.template import Markup
 
+from furatena.catalog._studio_sections import studio_sections
 from furatena.catalog.access import (
     AccessPermission,
     AccessPolicy,
@@ -156,7 +157,6 @@ from furatena.catalog.shard_discovery import (
     llms_hub_txt,
     sitemap_index_xml,
 )
-from furatena.catalog.studio_sections import studio_sections
 from furatena.catalog.theme import DocsTheme
 from furatena.catalog.toc import build_toc_tree, collection_toc_items, node_toc_items
 from furatena.catalog.validation import ValidationSnapshotService

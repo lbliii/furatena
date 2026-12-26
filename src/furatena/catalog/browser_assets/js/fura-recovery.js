@@ -127,7 +127,8 @@
     });
     row.dataset.copy = "";
     if (!state.field) {
-      const link = element("a", draft.slug);
+      const link = element("a", "Resume · " + draft.slug);
+      link.className = "fura-studio-link";
       const params = new URLSearchParams({slug: draft.slug, view: "body"});
       if (!draft.revision) {
         params.set("new", "1");

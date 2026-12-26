@@ -30,6 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog._studio_recovery import recovery
 from furatena.catalog.author_review import (
     PREVIEW_AUTH_REALM,
     AuthorReviewError,
@@ -123,7 +124,6 @@ from furatena.catalog.shard_discovery import (
 )
 from furatena.catalog.sitemap import sitemap_xml
 from furatena.catalog.structure_index import build_structure_index
-from furatena.catalog.studio_recovery import recovery
 from furatena.catalog.version_artifacts import versions_for_mount, versions_manifest
 
 _CATALOG_QUERY_FILTERS = frozenset(

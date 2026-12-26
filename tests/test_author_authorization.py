@@ -465,3 +465,58 @@ def test_mcp_revision_rejects_change_to_edited_span(tmp_path: Path) -> None:
     assert payload["diagnostics"][0]["rule_id"] == "fura.author.conflict"
     assert payload["current_revision"] == _source_revision(target)
     assert target.read_text(encoding="utf-8") == concurrent
+
+
+def test_studio_gateway_recovery_is_private_versioned_and_expires(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog._studio_recovery import recovery
+    from furatena.catalog.gateway_identity import map_gateway_claims
+
+    root = tmp_path / "site"
+    main(["init", str(root), "--name", "Recovery"])
+    docs = DocsApp.from_paths(
+        root / "docs.yaml",
+        repo_root=root,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+    )
+    docs._ensure_catalog()
+    session = {}
+
+    def sign_in(actor: str, role: str = "contributor") -> None:
+        session.clear()
+        session["fura_author_subject"] = map_gateway_claims(
+            {**docs.config.identity.to_meta(), "sub": actor, "roles": [role]},
+            trusted_transport=True,
+        ).to_session()
+
+    monkeypatch.setattr("furatena.catalog.docs_app.get_session", lambda: session)
+    monkeypatch.setattr("furatena.catalog._studio_recovery.get_session", lambda: session)
+    source = root / "content/docs/get-started.md"
+    original = _source_revision(source)
+    fields = {"slug": "docs/get-started", "source_revision": original, "copy": "a" * 32}
+
+    def run(operation: str, **extra: str):
+        return recovery(docs, {**fields, "recovery": operation, **extra})
+
+    sign_in("writer")
+    assert run("put", source="first")[1] == 200
+    version = str(run("list")[0]["copies"][0]["modified"])
+    assert run("put", source="newer")[1] == 200
+    assert run("discard", version=version)[1] == 409
+    assert run("put", copy="b" * 32, source="parallel")[1] == 200
+    sign_in("another-writer")
+    assert run("list")[0]["copies"] == []
+    assert run("read")[1] == 404
+    sign_in("writer", "reader")
+    assert run("read")[1] == 403
+    assert run("list")[0]["copies"] == []
+    sign_in("writer")
+    assert run("read")[0]["source"] == "newer"
+    assert run("read", copy="b" * 32)[0]["source"] == "parallel"
+    assert run("put", source="a" * (512 * 1024 + 1))[1] == 413
+    monkeypatch.setattr("furatena.catalog._studio_recovery._TTL", 0)
+    assert run("list")[0]["copies"] == []
+    assert run("read")[1] == 404
+    assert _source_revision(source) == original
