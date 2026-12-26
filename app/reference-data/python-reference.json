@@ -33364,6 +33364,17 @@
         },
         {
           "annotations": {
+            "page": "Page",
+            "return": "None"
+          },
+          "description": "Raise ValueError for low contrast, clipped code or toolbars covering examples.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.theme_audit.check_code_blocks",
+          "signature": "def check_code_blocks(page: Page) -> None",
+          "url": "/api/furatena/catalog/theme_audit/#furatenacatalogtheme_auditcheck_code_blocks"
+        },
+        {
+          "annotations": {
             "engine": "str",
             "expect_scene": "str | None",
             "prefix": "str",

@@ -1193,7 +1193,7 @@ def test_theme_audit_finds_shrinking_cover_before_the_title_wraps(page: Page) ->
 @pytest.mark.browser_responsive
 @pytest.mark.parametrize("mode", ["light", "dark"])
 def test_cover_code_uses_reader_without_navigation(page: Page, mode: str) -> None:
-    from furatena.catalog.theme_audit import _code_blocks
+    from furatena.catalog.theme_audit import check_code_blocks
 
     _visit(page, "docs/guides/ink/")
     # Reuse a published fence as a full-bleed pack would, next to a custom demo.
@@ -1224,26 +1224,26 @@ def test_cover_code_uses_reader_without_navigation(page: Page, mode: str) -> Non
     block = page.locator(".code-block-wrapper")
     expect(block.get_by_role("button", name="Copy")).to_be_visible()
     assert block.locator("pre").evaluate("el => el.scrollWidth > el.clientWidth")
-    _code_blocks(page)
+    check_code_blocks(page)
     page.locator(".cover .body").evaluate("""section => {
         section.classList.add("docs-content");
         section.insertAdjacentHTML("afterbegin", "<p><strong>Install</strong> <code>demo</code></p>");
     }""")
     page.wait_for_function(_COLORS_SETTLED)
-    _code_blocks(page)
+    check_code_blocks(page)
     toolbar = block.locator(".code-header-inline")
     toolbar.evaluate("el => el.style.cssText = 'position:absolute; inset:0 0 auto'")
     with pytest.raises(ValueError, match="covered"):
-        _code_blocks(page)
+        check_code_blocks(page)
     toolbar.evaluate("el => el.removeAttribute('style')")
     block.locator("pre").evaluate("el => el.style.overflow = 'hidden'")
     with pytest.raises(ValueError, match="clipped"):
-        _code_blocks(page)
+        check_code_blocks(page)
     block.locator("pre").evaluate("el => el.style.removeProperty('overflow')")
     block.locator(".syntax-string").evaluate("el => el.style.color = 'var(--bg)'")
     page.wait_for_function(_COLORS_SETTLED)
     with pytest.raises(ValueError, match="contrast"):
-        _code_blocks(page)
+        check_code_blocks(page)
 
 
 @pytest.mark.browser
@@ -1916,14 +1916,45 @@ def test_large_catalog_navigation(browser: Browser, tmp_path: Path) -> None:
 @pytest.mark.browser_full
 @pytest.mark.browser_smoke
 def test_vanilla_code_contrast(page: Page) -> None:
-    from furatena.catalog.theme_audit import _code_blocks
+    from furatena.catalog.theme_audit import check_code_blocks
 
     _visit(page, "docs/guides/play/")
     expect(page.locator(".code-block-wrapper pre code").first).to_be_visible()
     for mode in ("light", "dark"):
         page.locator("html").evaluate("(el, theme) => el.dataset.theme = theme", mode)
         page.wait_for_function(_COLORS_SETTLED)
-        _code_blocks(page)
+        check_code_blocks(page)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_candidate_rejects_unreadable_code(page: Page, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from scripts.migrated_readers import _measure
+
+    _visit(page, "docs/guides/play/")
+    page.add_style_tag(content="* {transition: none !important}")
+    page.emulate_media(color_scheme="light")
+    page.evaluate("document.fonts.ready")
+    code = page.locator(".code-block-wrapper pre code").first
+    code.evaluate("el => el.style.cssText = 'background: white; color: #fafafa'")
+
+    def measure() -> None:
+        _measure(
+            page,
+            390,
+            require_backlinks=False,
+            python_index=False,
+            baseline=False,
+            view={},
+            image=None,
+        )
+
+    with pytest.raises(ValueError, match=r"contrast.*console\.log"):
+        measure()
+    code.evaluate("el => el.removeAttribute('style')")
+    measure()
 
 
 @pytest.mark.browser

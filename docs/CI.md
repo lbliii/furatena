@@ -728,7 +728,10 @@ and keep Plume Motion assets out of the reader.
 For the Docs index, getting-started guide and available API index, the browser
 compares titles, fragments and backlinks in both system modes. Independent
 checks enforce the candidate column and title sizes, alignment, overflow,
-link colors, open menu surface and keyboard focus. Generated Python
+link colors, open menu surface and keyboard focus. The candidate articles
+and current homepages use the Pages theme audit to catch low contrast,
+clipped code and toolbars covering examples before publication. Historical
+releases remain comparison inputs and do not have to pass this audit. Generated Python
 directories use the wider reference grid and symbol search in place of the
 old outline. All original heading targets remain required. Authored indexes
 keep the guide grid. Zoomies has authored reference guides and no generated API index.

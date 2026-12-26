@@ -17,6 +17,7 @@ import pytest
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 from furatena import __version__
+from furatena.catalog.theme_audit import check_code_blocks
 from scripts.reader_baselines import (
     DEFAULT,
     Pin,
@@ -166,6 +167,8 @@ def _measure(
     if baseline:
         trigger = page.locator(".chirp-theme-page-actions__trigger")
         menu = page.locator(".chirp-theme-page-actions__menu")
+    else:
+        check_code_blocks(page)
     trigger.press("Enter")
     expect(menu).to_be_visible()
     values = page.evaluate(
@@ -451,7 +454,7 @@ def _check_site(
                             view=view,
                             image=image,
                         )
-                    except AssertionError as exc:
+                    except (AssertionError, ValueError) as exc:
                         raise AssertionError(
                             f"{name}/{slug} at {width}px in system {scheme}: {exc}"
                         ) from exc
