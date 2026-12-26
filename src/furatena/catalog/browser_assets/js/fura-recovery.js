@@ -29,7 +29,9 @@
 
   function notice(state, message) {
     const status = state.root.querySelector("[data-recovery-state]");
-    if (status) status.textContent = message;
+    if (!status) return;
+    status.toggleAttribute("data-notice", !!message && message !== "Backed up");
+    status.textContent = message;
   }
 
   function unavailable(state, error) {
@@ -62,7 +64,7 @@
       if (state.copy !== copy) return;
       try {
         await send(state.token, "put", {...copy, source, title: state.title}, leaving);
-        if (state.copy === copy && source === state.field.value) notice(state, "Recovery copy saved");
+        if (state.copy === copy && source === state.field.value) notice(state, "Backed up");
       } catch (error) {
         if (state.copy === copy) unavailable(state, error);
       }
@@ -77,7 +79,7 @@
       close(state).catch(error => unavailable(state, error));
       return;
     }
-    notice(state, "Saving recovery copy…");
+    notice(state, "");
     state.timer = setTimeout(() => flush(state), 450);
   }
 

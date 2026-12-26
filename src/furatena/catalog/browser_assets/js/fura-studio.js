@@ -102,7 +102,7 @@
     const entry = [...map.children].find(item => item.dataset.anchor === anchor);
     if (retained && section) {
       context.hidden = false;
-      context.firstElementChild.textContent = "Editing section · " + section.title;
+      context.firstElementChild.textContent = "Section only";
       return;
     }
     const valid = entry && ((saved && section && entry.dataset.start === section.start) ||
@@ -110,7 +110,7 @@
     context.hidden = false;
     if (!valid) {
       section = null;
-      context.firstElementChild.textContent = "Section changed or unavailable. Choose a heading below to edit the full page.";
+      context.firstElementChild.textContent = "Section changed. Use Page options to jump to a heading.";
       context.querySelector("button").hidden = true;
       return;
     }
@@ -122,7 +122,7 @@
     suffix = sourceField.value.slice(before.length + text.length);
     section = {start: entry.dataset.start, title: entry.textContent, before};
     bodyOnly = true;
-    context.firstElementChild.textContent = "Editing section · " + section.title;
+    context.firstElementChild.textContent = "Section only";
     const back = studio.querySelector("[data-return-page]");
     if (back) {
       back.hash = anchor;
@@ -251,6 +251,7 @@
     studio.querySelectorAll("[data-studio-view]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.studioView === active));
     });
+    studio.querySelector('[data-studio-view="split"]').hidden = narrow.matches;
     if (active !== "write") schedulePreview();
   }
 
@@ -317,12 +318,15 @@
   function update() {
     const dirty = window.FuraAuthor.studioHasDraft(sourceField);
     const status = studio.querySelector(".fura-save-state");
-    status.textContent = dirty ? "Unsaved changes" :
-      studio.dataset.authorStudioMode === "create" ? "New draft" : "Saved";
+    status.textContent = dirty ? "Unsaved" : status.hasAttribute("data-author-studio-saved") ? "Saved" : "";
+    delete status.dataset.error;
     status.dataset.unsaved = String(dirty);
     if (dirty) status.removeAttribute("data-author-studio-saved");
     const source = sourceField.value;
     const content = bodyOnly ? editor.value : source.slice(frontmatter(source).length);
+    const title = studio.querySelector(":scope > header h1");
+    // Avoid repeating a title already supplied by the Markdown.
+    if (title) title.hidden = visual && content.trimStart().split("\n", 1)[0].trim() === "# " + title.textContent.trim();
     const words = content.match(/[\p{L}\p{N}]+/gu)?.length || 0;
     studio.querySelector("[data-writing-stats]").textContent = words + (words === 1 ? " word" : " words");
     const outline = studio.querySelector("[data-studio-outline]");
@@ -372,6 +376,15 @@
     else editor.setSelectionRange(position, position + text.length);
   }
 
+  function closeMenus(event) {
+    studio?.querySelectorAll(".fura-menu[open]").forEach(menu => {
+      if (!menu.contains(event.target) ||
+          (event.type === "click" && event.target.closest("button, a"))) menu.open = false;
+    });
+  }
+  document.addEventListener("click", closeMenus, true);
+  document.addEventListener("focusin", closeMenus);
+
   function bind() {
     bindReader();
     window.FuraRecovery?.bind(document.querySelector("main#author-dashboard"));
@@ -409,11 +422,12 @@
     const toggle = studio.querySelector("[data-live-preview]");
     toggle.parentElement.hidden = false;
     toggle.checked = live;
-    studio.querySelector("[data-save-shortcut]").textContent =
-      (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ S" : "Ctrl S") + " to save";
+    studio.querySelector('[form="author-studio-form"]').title =
+      /Mac|iPhone|iPad/.test(navigator.platform) ? "Save (⌘ S)" : "Save (Ctrl S)";
     studio.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (button?.dataset.editArea && !editor.readOnly && !editor.disabled) {
+        if (mode === "preview") setView("write");
         const nextArea = button.dataset.editArea;
         const offset = prefix.length;
         const range = visual ? composer?.sourceRange() : [editor.selectionStart, editor.selectionEnd];
@@ -435,7 +449,10 @@
       }
       if (button?.dataset.studioView) {
         if (button.dataset.studioView === "preview") live = toggle.checked = true;
-        setView(button.dataset.studioView);
+        const target = button.dataset.studioView;
+        setView(target === "split" && mode === "split" ? "write" : target);
+        if (mode === "preview") studio.querySelector('[data-studio-view="write"]').focus();
+        if (mode === "split") studio.querySelector(".fura-page-options summary").focus();
         if (mode === "write") {
           if (visual) composer?.focus();
           else editor.focus({preventScroll: true});
@@ -455,6 +472,7 @@
         live = toggle.checked;
         schedulePreview();
       } else if (event.target.matches("[data-studio-outline]") && event.target.value) {
+        event.target.closest("details").open = false;
         const start = Number(event.target.value);
         event.target.selectedIndex = 0;
         if (studio.dataset.view === "preview") setView("write");
@@ -501,6 +519,13 @@
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") event.preventDefault();
       return;
     }
+    const menu = studio?.querySelector(".fura-menu[open]");
+    if (event.key === "Escape" && menu) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape" && section && editor?.isConnected &&
         !window.FuraAuthor.studioHasDraft(sourceField) && !event.defaultPrevented &&
         !document.querySelector("dialog[open]")) {
@@ -535,7 +560,10 @@
     pending = {start: editor.selectionStart, end: editor.selectionEnd, scroll: editor.scrollTop,
       focus: document.activeElement === editor || (visual && composer?.owns(document.activeElement))};
     editor.readOnly = true;
-    studio.querySelector(".fura-save-state").textContent = "Saving…";
+    const status = studio.querySelector(".fura-save-state");
+    delete status.dataset.error;
+    delete status.dataset.unsaved;
+    status.textContent = "Saving…";
   });
   document.addEventListener("htmx:before:swap", event => {
     const ctx = event.detail.ctx;
@@ -555,7 +583,9 @@
     pending = null;
     editor.readOnly = false;
     const denied = [401, 403].includes(ctx.response?.status);
-    studio.querySelector(".fura-save-state").textContent = denied
+    const status = studio.querySelector(".fura-save-state");
+    status.dataset.error = "";
+    status.textContent = denied
       ? "Save failed · check your access and retry"
       : "Save failed · check your connection and retry";
   });

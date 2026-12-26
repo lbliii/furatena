@@ -16,6 +16,18 @@ studies, and official product references. It focuses on the market around Furate
 hosted documentation platforms, open-source documentation frameworks, custom docs
 stacks, API developer portals, and agent-facing documentation infrastructure.
 
+## Browser editing follow-up (2026-12-26)
+
+This comparison uses published product walkthroughs. It does not measure task times or include hands-on competitor testing.
+
+| Writer task | Competitor experience | Studio design decision |
+| --- | --- | --- |
+| Insert a component | [Mintlify](https://www.mintlify.com/blog/editor) offers slash commands in formatted prose. | Keep a visible plus alongside `/` so touch users can insert a block without a keyboard shortcut. |
+| Change an existing block | [GitBook](https://gitbook.com/docs/guides/docs-workflow-optimization/quick-tips-to-improve-your-technical-writing-workflow-in-gitbook) opens actions for the current block. | Give each block one menu. Keep the tab switcher directly usable while reading code. |
+| Edit markup | [ReadMe](https://docs.readme.com/main/docs/creating-and-managing-guides) puts Raw Mode in its overflow menu. | Group Body, Source and Split in Page options. Keep the source form usable without scripts. |
+
+The remaining question for user testing is whether a new writer can find formatting, edit a block and distinguish a private backup from a file save without help.
+
 ## Bottom line
 
 The market has moved beyond “beautiful documentation from Markdown.” That promise is

@@ -117,7 +117,9 @@ export function mountVisual(form, field, model, onSource) {
   const {doc, serialize} = project(field.value, model);
   const host = form.querySelector("#studio-visual");
   const dialog = form.querySelector("#studio-insert");
-  const controls = key => form.querySelector('[data-visual-action="' + key + '"]');
+  // A live refresh can retain this form and replace the toolbar around it.
+  const toolbar = () => form.closest("#author-studio-workspace");
+  const controls = key => toolbar().querySelector('[data-visual-action="' + key + '"]');
   const locked = () => field.readOnly || field.disabled || !form.isConnected;
   const marks = {bold:schema.marks.strong, italic:schema.marks.em, code:schema.marks.code};
   const apply = command => command(view.state, view.dispatch, view);
@@ -126,7 +128,7 @@ export function mountVisual(form, field, model, onSource) {
     controls("undo").disabled = !undoDepth(state) || locked();
     controls("redo").disabled = !redoDepth(state) || locked();
     controls("insert").disabled = locked();
-    for (const button of form.querySelectorAll("[data-format]")) {
+    for (const button of toolbar().querySelectorAll("[data-format]")) {
       const kind = button.dataset.format;
       const mark = marks[kind] || schema.marks[kind];
       const {from, to, empty, $from} = state.selection;
@@ -217,8 +219,18 @@ export function mountVisual(form, field, model, onSource) {
     const dom = document.createElement("div");
     dom.className = "fura-visual-block";
     const data = node.attrs.data;
+    const menu = document.createElement("details");
+    menu.className = "fura-menu";
+    const trigger = document.createElement("summary");
+    trigger.textContent = "•••";
+    trigger.title = "Block actions";
+    trigger.setAttribute("aria-label", trigger.title);
     const actions = document.createElement("div");
-    actions.className = "fura-block-actions";
+    actions.className = "fura-block-actions fura-popover";
+    menu.append(trigger, actions);
+    menu.ontoggle = () => {
+      if (menu.open) actions.scrollIntoView({block: "nearest"});
+    };
     function action(text, title, handler) {
       const control = document.createElement("button");
       control.type = "button";
@@ -247,13 +259,17 @@ export function mountVisual(form, field, model, onSource) {
       });
     } else {
       action("Edit", "Edit " + data.type, pos => insert(data, pos));
-      action("↑", "Move block up", pos => move(pos, -1));
-      action("↓", "Move block down", pos => move(pos, 1));
+      action("Move up", "Move block up", pos => move(pos, -1));
+      action("Move down", "Move block down", pos => move(pos, 1));
       action("Duplicate", "Duplicate block", pos => commit(editor.state.tr.insert(pos + node.nodeSize, node)));
       action("Remove", "Remove block", pos => commit(editor.state.tr.delete(pos, pos + node.nodeSize)));
     }
-    dom.append(actions, renderComponent(data));
-    return {dom, stopEvent: event => !!event.target.closest("button"), ignoreMutation: () => true};
+    const preview = renderComponent(data);
+    preview.ondblclick = event => {
+      if (!event.target.closest("button")) actions.firstElementChild.click();
+    };
+    dom.append(menu, preview);
+    return {dom, stopEvent: event => !!event.target.closest("button, details"), ignoreMutation: () => true};
   }
 
   const view = new EditorView(host, {

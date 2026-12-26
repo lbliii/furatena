@@ -151,8 +151,9 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
   };
   function configure(data) {
     if (!titles[data.type]) return apply(data);
-    heading.textContent = (editing ? "Edit " : "Insert ") + titles[data.type].toLowerCase();
-    submit.textContent = editing ? "Apply changes" : "Insert " + titles[data.type].toLowerCase();
+    heading.textContent = titles[data.type];
+    submit.textContent = editing ? "Apply changes" : "Insert";
+    submit.setAttribute("aria-label", editing ? "Apply changes" : "Insert " + titles[data.type].toLowerCase());
     footer.hidden = false;
     error.hidden = true;
     content.replaceChildren();
@@ -161,7 +162,9 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
     preview.className = "fura-block-sample";
     const refresh = () => {
       error.hidden = true;
-      preview.replaceChildren(element("small", "Preview"), renderComponent(data, tab));
+      if (data.type === "callout" || data.type === "image") {
+        preview.replaceChildren(renderComponent(data));
+      }
     };
     const inputs = element("div");
     function field(key, title, placeholder, type = "input", target = data) {
@@ -186,7 +189,7 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
       nav.setAttribute("role", "group");
       nav.setAttribute("aria-label", "Edit code tabs");
       data.tabs.forEach((entry, i) => {
-        const control = button("Tab " + (i + 1), () => { tab = i; tabFields(); });
+        const control = button(entry.title || "Tab " + (i + 1), () => { tab = i; tabFields(); });
         control.setAttribute("aria-pressed", String(i === tab));
         nav.append(control);
       });
@@ -197,6 +200,9 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
       inputs.append(nav);
       const current = data.tabs[tab];
       const name = field("title", "Tab label", "e.g. Python", "input", current);
+      name.addEventListener("input", () => {
+        nav.children[tab].textContent = current.title || "Tab " + (tab + 1);
+      });
       field("language", "Language", "e.g. python", "input", current);
       field("text", "Code", "Paste a snippet", "textarea", current);
       const actions = element("div");
@@ -216,12 +222,15 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
       left.disabled = tab === 0;
       right.disabled = tab === data.tabs.length - 1;
       remove.disabled = data.tabs.length <= 2;
-      actions.append(left, right, remove);
+      if (!left.disabled) actions.append(left);
+      if (!right.disabled) actions.append(right);
+      if (!remove.disabled) actions.append(remove);
       inputs.append(actions);
       name.focus();
       refresh();
     }
-    content.append(inputs, preview);
+    content.append(inputs);
+    if (data.type === "callout" || data.type === "image") content.append(preview);
     if (data.type === "tabs") tabFields();
     else if (data.type === "callout") {
       field("tone", "Style", "", "select");
@@ -306,12 +315,10 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
         }));
         const glyph = element("span", icon);
         glyph.setAttribute("aria-hidden", "true");
-        const caption = element("span");
-        caption.append(element("strong", title), element("small", hint));
-        item.append(glyph, caption);
+        item.append(glyph, title);
         results.append(item);
       }
-      if (!results.childElementCount) results.append(element("p", "No matching blocks. Try “image” or clear the search."));
+      if (!results.childElementCount) results.append(element("p", "No matching blocks."));
     }
     search.oninput = filter;
     filter();

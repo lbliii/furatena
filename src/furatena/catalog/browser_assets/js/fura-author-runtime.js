@@ -26,7 +26,11 @@
     if (saved && !saved.matches(".fura-save-state")) saved.hidden = dirty;
     button.disabled = dirty;
     var message = dirty ? "Save changes before submitting for review." : "Review uses the saved revision.";
-    if (stale) message = "The page changed. Copy your edits before reloading.";
+    if (stale) {
+      message = "The page changed. Copy your edits before reloading.";
+      const review = form.closest("details");
+      if (review) review.open = true;
+    }
     if (hint.textContent !== message) hint.textContent = message;
     return !dirty;
   }

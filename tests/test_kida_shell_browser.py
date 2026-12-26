@@ -1676,9 +1676,12 @@ async def test_studio_browser_remote_review_and_status(tmp_path):
             )
             editor = page.locator("#author-studio-source")
             await editor.fill(PUBLIC + "Reviewed from Studio.\n")
+            await page.locator(".fura-review summary").click()
             submit = page.get_by_role("button", name="Submit for review")
             await expect(submit).to_be_disabled()
             await page.get_by_role("button", name="Save source").click()
+            await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+            await page.locator(".fura-review summary").click()
             await expect(submit).to_be_enabled()
             async with page.expect_response(
                 lambda response: response.url.endswith("/studio/review")
@@ -1700,6 +1703,7 @@ async def test_studio_browser_remote_review_and_status(tmp_path):
             )
             repo.calls.clear()
             await editor.fill("Unsaved local note")
+            await page.locator(".fura-review summary").click()
             async with context.expect_page() as opened:
                 await page.get_by_role("button", name="Check review status").click()
             status = await opened.value
