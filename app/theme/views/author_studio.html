@@ -17,6 +17,13 @@
       <div class="fura-studio-crumb">
         <a href="/docs/_author/dashboard" hx-boost="false" aria-label="Pages" title="Pages"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><span>Pages</span></a>
       </div>
+      <details class="fura-menu fura-section-context" hidden>
+        <summary aria-label="Section" title="Editing this section"><span>Section</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="fura-popover">
+          <strong>{{ author_studio.title }}</strong>
+          <button type="button" data-whole-page>Edit whole page</button>
+        </div>
+      </details>
       <div class="fura-format-tools" hidden>
         <button hidden type="button" data-visual-action="insert" aria-label="Insert" aria-haspopup="dialog" aria-controls="studio-insert" title="Insert a block or type /">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span>Insert</span>
@@ -38,8 +45,11 @@
         <span data-recovery-state></span>
         <span class="fura-save-state"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>{% if author_studio.saved %}Saved{% end %}</span>
       </div>
+      <button type="button" data-open-recovery hidden aria-haspopup="dialog" aria-label="Recover drafts" title="Recover drafts">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3.4 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg><span>Drafts</span>
+      </button>
       <div class="fura-studio-modes" hidden>
-        <button type="button" data-studio-view="preview" aria-label="Preview" title="Preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button type="button" data-studio-view="preview" aria-label="Preview" title="Preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></svg><span>Preview</span></button>
         <button type="button" data-studio-view="write" aria-label="Write" title="Write"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6l-3-3L5 16z"/></svg></button>
       </div>
       <details class="fura-menu fura-page-options">
@@ -50,7 +60,7 @@
             <button type="button" data-edit-area="body" aria-controls="author-studio-body">Body</button>
             <button type="button" data-edit-area="source" aria-controls="author-studio-source" title="Edit Markdown and page metadata">Source</button>
           </div>
-            <button type="button" data-studio-view="split" hidden>Split</button>
+          <button type="button" data-studio-view="split" hidden>Split</button>
           {% if author_studio.page_url %}
           <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" hx-boost="false" data-return-page href="{{ author_studio.page_url }}">View page</a>
           {% end %}
@@ -225,11 +235,8 @@
   </section>
   {% end %}
 
-  <div data-recovery-panel hidden></div>
-  <div class="fura-section-context" hidden>
-    <span role="status"></span>
-    <button type="button" data-whole-page>Edit whole page</button>
-  </div>
+  <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
+  <small data-section-warning role="status" hidden>Section changed. Use Page options to jump to a heading.</small>
   <template data-section-map>
     {% for section in author_studio.sections %}
     <span data-anchor="{{ section.anchor }}" data-start="{{ section.start }}" data-stop="{{ section.stop }}">{{ section.heading }}</span>

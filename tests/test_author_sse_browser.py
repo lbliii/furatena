@@ -2409,9 +2409,36 @@ async def test_studio_section_and_recovery(
         await other.goto(url)
         await expect(other.locator("[data-recovery-panel] strong")).to_be_attached()
         await expect(other.locator("[data-recovery-panel]")).to_be_hidden()
+        await expect(other.locator("[data-open-recovery]")).to_be_hidden()
         await other.close()
         page = await context.new_page()
         await page.goto(url)
+        trigger = page.get_by_role("button", name="Recover drafts")
+        await expect(trigger).to_be_visible()
+        await expect(page.locator("[data-recovery-panel]")).to_be_hidden()
+        await expect(page.get_by_label("Visual editor")).to_be_visible()
+        await expect(page.locator("#author-studio-workspace > header h1")).to_be_hidden()
+        toolbar = page.locator(".fura-writing-bar")
+        for width in (390, 320):
+            await page.set_viewport_size({"width": width, "height": 760})
+            await expect(
+                page.locator(".fura-page-options [data-studio-view=preview]")
+            ).to_be_attached()
+            assert await toolbar.evaluate(
+                "e => e.offsetHeight <= 48 && e.scrollWidth <= e.clientWidth"
+            )
+        await _studio_command(page, "Preview")
+        await page.get_by_role("button", name="Write", exact=True).click()
+        await expect(page.get_by_label("Visual editor")).to_be_focused()
+        await page.locator(".fura-section-context summary").click()
+        await expect(page.get_by_role("button", name="Edit whole page")).to_be_visible()
+        await page.keyboard.press("Escape")
+        await expect(page).to_have_url(url)
+        await trigger.click()
+        await page.keyboard.press("Escape")
+        await expect(trigger).to_be_focused()
+        await expect(page).to_have_url(url)
+        await trigger.click()
         await page.get_by_role("button", name="Restore", exact=True).click(timeout=5000)
         await expect(page.get_by_label("Markdown source")).to_have_value(
             original.replace("Choose", "Enter")
@@ -2422,6 +2449,7 @@ async def test_studio_section_and_recovery(
         await page.goto(base + "/docs/_author/dashboard")
         await expect(page.locator("[data-recovery-panel] strong")).to_be_attached()
         await expect(page.locator("[data-recovery-panel]")).to_be_hidden()
+        await expect(page.locator("[data-open-recovery]")).to_be_hidden()
     finally:
         await context.close()
 
@@ -2445,6 +2473,7 @@ async def test_studio_stale_recovery(browser: Browser, author_server: tuple[str,
         page = await context.new_page()
         await page.goto(url)
         panel = page.locator("[data-recovery-panel]")
+        await page.get_by_role("button", name="Recover drafts").click()
         await expect(panel.get_by_text("File changed", exact=False)).to_be_visible()
         await expect(panel.get_by_role("button", name="Restore")).to_have_count(0)
         await panel.get_by_role("button", name="Compare").click()
@@ -2476,7 +2505,9 @@ async def test_studio_recovery_new_page(browser: Browser, author_server: tuple[s
         assert not (path.parent / "intro.md").exists()
         page = await context.new_page()
         await page.goto(base + "/docs/_author/dashboard")
+        await page.get_by_role("button", name="Recover drafts").click(timeout=5000)
         await page.locator("[data-recovery-panel] a").click(timeout=5000)
+        await expect(page.get_by_role("dialog", name="Recover drafts")).to_be_visible()
         await page.get_by_role("button", name="Restore", exact=True).click(timeout=5000)
         await expect(page.get_by_label("Markdown source")).to_have_value(
             re.compile("New page in progress")

@@ -39,7 +39,7 @@ Visual mode uses the author server to parse the body. It keeps untouched source 
 
 ### Edit one section
 
-On a page, hover over a heading or focus its **Edit section** link. Touch screens show the link directly. Select words in a paragraph first to focus a unique matching phrase. Studio opens the heading and its subsections in one column. **Edit whole page** expands the same draft. After saving, press Escape or choose **Page options → Back to section** to return.
+On a page, hover over a heading or focus its **Edit section** link. Touch screens show the link directly. Select words in a paragraph first to focus a unique matching phrase. Studio opens the heading and its subsections in one column. Open **Section** (shown as **§** on the smallest screens) for the parent page title and **Edit whole page**. Expanding keeps the same draft. On narrow phones, **Preview** moves into **Page options** while editing a section. After saving, press Escape or choose **Page options → Back to section** to return.
 
 Only unique top-level Markdown headings with verified source positions get links. If the file changed before Studio opened, use **Jump to heading** in the full editor. The normal revision check still protects the entire file on save.
 
@@ -47,7 +47,7 @@ Only unique top-level Markdown headings with verified source positions get links
 
 With JavaScript enabled, Studio sends the full unsaved Markdown to the author server after a pause in typing. **Page options** shows **Recovery copy saved** after a successful backup. The toolbar still says **Unsaved** until you save the file. Only **Save** or **Create draft** writes the file. A failed recovery or an edit made just before closing a tab can leave only an older copy. Keep the tab open and save explicitly if recovery is unavailable.
 
-Reopen the page in Studio, or look under **Pages** for interrupted work, including new pages. **Restore** loads a copy into Source for review. When the saved file changed, use **Compare** and manually copy the edits you want into the latest version. The older copy stays available until you discard it or it expires.
+Reopen the page and select **Drafts** (the history icon with a dot), or use **Pages → Drafts** to find interrupted work, including new pages. **Restore** loads a copy into Source for review. When the saved file changed, use **Compare** and manually copy the edits you want into the latest version. The older copy stays available until you discard it or it expires.
 
 Recovery uses private server state in `studio-recovery` under the runtime state root. Use durable storage outside the content tree and public output. Protect this directory and its backups like the source files. Copies are plaintext, limited to 512 KiB each and 40 active copies per writer and site. They expire after seven days of inactivity and are removed on the next recovery request. Local copies belong to the signed browser session. Losing the session or restarting a local server with an ephemeral secret prevents access. A verified gateway identity can retrieve copies across sessions on the same site and state store. Access is checked again on retrieval.
 

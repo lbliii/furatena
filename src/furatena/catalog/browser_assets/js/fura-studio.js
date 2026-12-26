@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const narrow = window.matchMedia("(max-width: 760px)");
+  const compact = window.matchMedia("(max-width: 415px)");
   let studio;
   let editor;
   let sourceField;
@@ -81,7 +82,9 @@
   function wholePage(body = true) {
     section = null;
     suffix = "";
-    studio.querySelector(".fura-section-context").hidden = true;
+    const context = studio.querySelector(".fura-section-context");
+    context.open = false;
+    context.hidden = true;
     const url = new URL(location.href);
     for (const key of ["section", "revision", "range"]) url.searchParams.delete(key);
     history.replaceState(history.state, "", url);
@@ -100,29 +103,24 @@
     const revision = sourceField.form.elements.source_revision.value;
     const map = studio.querySelector("[data-section-map]").content;
     const entry = [...map.children].find(item => item.dataset.anchor === anchor);
-    if (retained && section) {
-      context.hidden = false;
-      context.firstElementChild.textContent = "Section only";
-      return;
+    if (!retained || !section) {
+      const valid = entry && ((saved && section && entry.dataset.start === section.start) ||
+        (revision && revision === url.searchParams.get("revision")));
+      if (!valid) {
+        section = null;
+        studio.querySelector("[data-section-warning]").hidden = false;
+        return;
+      }
+      const lines = sourceField.value.split("\n");
+      const start = Number(entry.dataset.start);
+      const stop = Number(entry.dataset.stop);
+      const before = start ? lines.slice(0, start).join("\n") + "\n" : "";
+      const text = lines.slice(start, stop).join("\n").replace(/\n+$/, "");
+      suffix = sourceField.value.slice(before.length + text.length);
+      section = {start: entry.dataset.start, before};
     }
-    const valid = entry && ((saved && section && entry.dataset.start === section.start) ||
-      (revision && revision === url.searchParams.get("revision")));
-    context.hidden = false;
-    if (!valid) {
-      section = null;
-      context.firstElementChild.textContent = "Section changed. Use Page options to jump to a heading.";
-      context.querySelector("button").hidden = true;
-      return;
-    }
-    const lines = sourceField.value.split("\n");
-    const start = Number(entry.dataset.start);
-    const stop = Number(entry.dataset.stop);
-    const before = start ? lines.slice(0, start).join("\n") + "\n" : "";
-    const text = lines.slice(start, stop).join("\n").replace(/\n+$/, "");
-    suffix = sourceField.value.slice(before.length + text.length);
-    section = {start: entry.dataset.start, before};
     bodyOnly = true;
-    context.firstElementChild.textContent = "Section only";
+    context.hidden = false;
     const back = studio.querySelector("[data-return-page]");
     if (back) {
       back.hash = anchor;
@@ -212,6 +210,17 @@
     }
   }
 
+  // Overflow the same control so tab order follows the layout. Write stays
+  // in the toolbar as the direct way back from a full-page preview.
+  function fitToolbar() {
+    const preview = studio?.querySelector('[data-studio-view="preview"]');
+    if (!preview) return;
+    const anchor = studio.querySelector(section && compact.matches
+      ? '[data-studio-view="split"]' : '[data-studio-view="write"]');
+    if (preview.nextElementSibling !== anchor) anchor.before(preview);
+  }
+  compact.addEventListener("change", fitToolbar);
+
   function setArea(body, rich = false) {
     projecting?.abort();
     visual = rich;
@@ -226,6 +235,7 @@
       control.disabled = false;
     });
     bodyOnly = body;
+    fitToolbar();
     const profileView = studio.querySelector('input[name="view"]');
     if (profileView) profileView.value = area;
     const field = studio.querySelector("#author-studio-body");
@@ -326,7 +336,7 @@
     const content = bodyOnly ? editor.value : source.slice(frontmatter(source).length);
     const title = studio.querySelector(":scope > header h1");
     // Keep the toolbar still while the writer edits the leading heading.
-    if (title) title.hidden = visual && /^#(?:[ \t]|$)/.test(content.trimStart());
+    if (title) title.hidden = !!section || (visual && /^#(?:[ \t]|$)/.test(content.trimStart()));
     const words = content.match(/[\p{L}\p{N}]+/gu)?.length || 0;
     studio.querySelector("[data-writing-stats]").textContent = words + (words === 1 ? " word" : " words");
     const outline = studio.querySelector("[data-studio-outline]");
@@ -515,7 +525,7 @@
   }
 
   document.addEventListener("keydown", event => {
-    if (studio?.querySelector("#studio-insert[open]")) {
+    if (studio?.querySelector("dialog[open]")) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") event.preventDefault();
       return;
     }
