@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from html import escape
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from chirp import (
     OOB,
@@ -106,6 +107,7 @@ from furatena.catalog.query import (
 )
 from furatena.catalog.railway_preview import runtime_railway_preview_manifest
 from furatena.catalog.runtime import ServeMode
+from furatena.catalog.safe_html import sanitize_rendered_html
 from furatena.catalog.semantic import (
     _search_response,
     retrieve_node,
@@ -696,6 +698,7 @@ def register_author_routes(docs: Any, app: App) -> None:
         ctx = self._author_dashboard_context(request)
         if _query_bool(request, "json", default=False):
             return _json_response({"ok": True, "data": ctx["author_dashboard"]})
+        ctx["library"] = self._studio_library(request)
         return Page.mounted("views/author_dashboard.html", **ctx)
 
     @app.route(
@@ -710,6 +713,8 @@ def register_author_routes(docs: Any, app: App) -> None:
         node = self._author_node_from_request_or_none(request)
         create = _query_bool(request, "new", default=False)
         if node is None and not create:
+            if not request.query.get("slug") and not request.query.get("node_id"):
+                return Response("", status=303).with_header("Location", "/docs/_author/dashboard")
             raise NotFound("Author studio target not found.")
         if create:
             denied = self._browser_author_denial("new")
@@ -720,6 +725,16 @@ def register_author_routes(docs: Any, app: App) -> None:
                 and request.query.get("profile") not in self.config.profiles
             ):
                 return Response("Unknown or disabled content profile", status=400)
+            # A request for a new page must never become an edit of an
+            # existing file. Return the entered values to the creation form.
+            slug = (request.query.get("slug") or "").strip().strip("/")
+            if node is not None or not slug or slug.split("/")[-1] == "_index":
+                retry = urlencode(
+                    {"new": "1", "slug": slug, "title": request.query.get("title") or ""}
+                )
+                return Response("", status=303).with_header(
+                    "Location", f"/docs/_author/dashboard?{retry}"
+                )
         elif node is not None:
             denied = self._browser_node_denial(node, "read")
             if denied is not None:
@@ -738,6 +753,21 @@ def register_author_routes(docs: Any, app: App) -> None:
             self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
 
+    async def _studio_preview(source: str):
+        """Render a draft without changing the catalog, source or review state."""
+        denied = self._browser_author_denial("read")
+        if denied is not None:
+            return denied
+        if len(source.encode("utf-8")) > 512 * 1024:
+            raise PayloadTooLarge("Live preview supports Markdown drafts up to 512 KiB.")
+        try:
+            rendered = await asyncio.to_thread(render_submitted_body, source)
+        except AuthorReviewError:
+            return _json_response({"ok": False}, status=422)
+        return _json_response(
+            {"ok": True, "html": str(sanitize_rendered_html(rendered))}
+        ).with_header("Cache-Control", "private, no-store")
+
     @app.route(
         "/docs/_author/studio/save",
         methods=["POST"],
@@ -750,13 +780,17 @@ def register_author_routes(docs: Any, app: App) -> None:
                 {"ok": False, "error": "author studio saves are available only in author mode"},
                 status=404,
             )
-        self._ensure_catalog()
         form = await request.form()
-        slug = str(form.get("slug") or request.query.get("slug") or "").strip().strip("/")
         source_text = str(form.get("source") or "")
+        mode = str(form.get("mode") or "").strip()
+        if mode == "preview":
+            return await _studio_preview(source_text)
+
+        self._ensure_catalog()
+        slug = str(form.get("slug") or request.query.get("slug") or "").strip().strip("/")
         expected_revision = str(form.get("source_revision") or "").strip() or None
         title = str(form.get("title") or "").strip() or None
-        create = str(form.get("mode") or "").strip() == "create"
+        create = mode == "create"
         result = None
         subject = self._browser_author_subject()
 
@@ -801,7 +835,7 @@ def register_author_routes(docs: Any, app: App) -> None:
         if _author_authorization_denied(result):
             return _json_response({"ok": False, "data": result.to_dict()}, status=403)
         self._reindex_author_result(result)
-        node = self.catalog.get_by_slug(slug)
+        node = None if create and not result.ok else self.catalog.get_by_slug(slug)
         ctx = self._author_studio_context(
             request,
             node=node,

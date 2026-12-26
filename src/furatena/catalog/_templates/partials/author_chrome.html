@@ -57,11 +57,17 @@
         <span aria-hidden="true"></span>
         <span class="fura-author-chrome__connection-label">Connecting</span>
       </div>
+      {% if author_chrome.can_manage %}
+      <a class="fura-author-chrome__action" hx-boost="false" href="{{ author_chrome.actions.dashboard }}">Pages</a>
+      {% end %}
       <button
         type="button"
-        class="fura-author-chrome__action fura-author-chrome__action--primary"
+        class="fura-author-chrome__action"
         data-fura-author-open-workflow
       >Workflow</button>
+      {% if author_chrome.can_edit %}
+      <a class="fura-author-chrome__action fura-author-chrome__action--primary" hx-boost="false" href="{{ author_chrome.actions.studio }}&amp;view=body">Edit page</a>
+      {% end %}
     </div>
   </div>
 

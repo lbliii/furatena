@@ -2131,3 +2131,174 @@ async def test_artwork_preview_and_removal(
         await expect(page.locator("#preview")).to_contain_text("Supply before publishing.")
     finally:
         await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_from_reader_preserves_metadata_and_previews_without_saving(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, path = author_server
+    original = path.read_text()
+    context = await browser.new_context()
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        await page.goto(base_url + "/docs/page/")
+        # A reader heading can legitimately have the same slug as Studio's main.
+        await page.locator(".docs-content").first.evaluate(
+            """article => article.insertAdjacentHTML("beforeend",
+                '<h2 id="author-dashboard">Author dashboard</h2>' +
+                '<h2 id="author-studio-workspace">Author Studio workspace</h2>')"""
+        )
+        await expect(page.locator("h2#author-dashboard")).not_to_have_css("display", "grid")
+        reader_font = await page.locator(".docs-content p").first.evaluate(
+            "el => getComputedStyle(el).fontFamily"
+        )
+        edit_action = page.get_by_role("link", name="Edit page", exact=True)
+        action_color = await edit_action.evaluate("el => getComputedStyle(el).backgroundColor")
+        await edit_action.click()
+        body = page.get_by_label("Page body", exact=True)
+        await expect(body).to_have_value(re.compile(r"^# Page"))
+        await expect(page.get_by_role("button", name="Write", exact=True)).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        await expect(page.get_by_label("Rendered preview")).to_be_hidden()
+        await expect(body).to_have_css("font-family", reader_font)
+        await expect(page.get_by_role("button", name="Save source")).to_have_css(
+            "background-color", action_color
+        )
+        await body.fill("## Installation\n\nQuick start")
+        await body.evaluate("el => el.setSelectionRange(17, 22)")
+        await page.get_by_role("button", name="Bold", exact=True).click()
+        await expect(body).to_have_value("## Installation\n\n**Quick** start")
+        await expect(page.get_by_role("status").filter(has_text="Unsaved changes")).to_be_visible()
+        await page.get_by_role("button", name="Split", exact=True).click()
+        await page.get_by_label("Live preview").check()
+        preview = page.get_by_label("Rendered preview")
+        await expect(preview.locator(".docs-content p").first).to_have_css(
+            "font-family", reader_font
+        )
+        await expect(preview.locator("strong")).to_have_text("Quick")
+        assert path.read_text() == original
+        await page.get_by_label("Live preview").uncheck()
+        await expect(preview).to_contain_text("Hello from browser SSE.")
+        await page.get_by_role("button", name="Source", exact=True).click()
+        source = page.locator("#author-studio-source")
+        expected = "---\ntitle: Page\n---\n## Installation\n\n**Quick** start"
+        await expect(source).to_have_value(expected)
+        await page.get_by_role("button", name="Body", exact=True).click()
+        await body.press("Control+s")
+        await expect(page.locator('[data-author-studio-saved="true"]')).to_be_visible()
+        assert path.read_text() == expected
+        await expect(body).to_be_visible()
+        await expect(preview.locator("strong")).to_have_text("Quick")
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await expect(preview).to_be_hidden()
+        await body.fill("## Updated on mobile")
+        await page.route("**/studio/save", lambda route: route.fulfill(status=413), times=1)
+        await page.get_by_role("button", name="Preview", exact=True).click()
+        await expect(preview).to_contain_text("512 KiB")
+        await page.get_by_label("Live preview").uncheck()
+        await page.get_by_label("Live preview").check()
+        await expect(preview).to_contain_text("Updated on mobile")
+        await expect(body).to_be_hidden()
+        await page.get_by_role("button", name="Write", exact=True).click()
+        await expect(body).to_have_value("## Updated on mobile")
+        await expect(body).to_be_focused()
+        await page.set_viewport_size({"width": 320, "height": 760})
+        await expect(page.locator(".fura-studio-crumb a")).to_have_css("white-space", "nowrap")
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_pages_finds_and_creates_a_draft(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, path = author_server
+    draft = path.parent / "getting-started.md"
+    context = await browser.new_context(viewport={"width": 390, "height": 844})
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    try:
+        await page.goto(base_url + "/docs/page/")
+        await page.locator("#fura-author-chrome").get_by_role("link", name="Pages").click()
+        search = page.get_by_role("searchbox", name="Search by title or path")
+        await search.fill("target.md")
+        await search.press("Enter")
+        await expect(page.locator(".fura-page-row")).to_have_count(1)
+        await page.locator(".fura-page-row").click()
+        await expect(page.get_by_label("Page body")).to_have_value(re.compile("Preloaded target"))
+        await page.locator(".fura-studio-crumb a").click()
+        await page.locator(".fura-new-page summary").click()
+        await page.locator(".fura-new-page input[name=title]").fill("Getting started")
+        await page.get_by_label("Page path").fill("docs/page")
+        await page.get_by_role("button", name="Start writing").click()
+        await expect(page.get_by_text("That path is unavailable.", exact=False)).to_be_visible()
+        await expect(page.locator(".fura-new-page input[name=title]")).to_have_value(
+            "Getting started"
+        )
+        await page.get_by_label("Page path").fill("docs/getting-started")
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await page.get_by_role("button", name="Start writing").click()
+        await expect(page.get_by_label("Page body")).to_have_value(re.compile("Getting started"))
+        assert not draft.exists()
+        await _submit_studio(page, button_name="Create draft")
+        assert "visibility: draft" in draft.read_text()
+        await page.locator(".fura-studio-crumb a").click()
+        await page.locator(".fura-library select").select_option("draft")
+        await search.press("Enter")
+        await expect(page.locator(".fura-library")).to_contain_text("Getting started")
+        await expect(page.locator(".fura-library")).not_to_contain_text("target.md")
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_failed_save_keeps_body_editable_for_retry(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, path = author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    original = path.read_text()
+    try:
+        await page.goto(base_url + "/docs/_author/studio?slug=docs/page&view=body")
+        body = page.get_by_label("Page body", exact=True)
+        await body.fill("A draft that must survive.")
+        save = page.get_by_role("button", name="Save source")
+        status = page.locator(".fura-save-state")
+        await page.route("**/studio/save", lambda route: route.abort(), times=1)
+        await save.click()
+        await expect(status).to_contain_text("connection")
+        await expect(body).to_be_editable()
+        await page.route(
+            "**/studio/save",
+            lambda route: route.fulfill(status=403, json={"error": "Session expired"}),
+            times=1,
+        )
+        await save.click()
+        await expect(status).to_contain_text("access")
+        await expect(body).to_be_editable()
+        await expect(body).to_have_value("A draft that must survive.")
+        assert path.read_text() == original
+        await save.click()
+        await expect(status).to_have_text("Saved")
+        await expect(body).to_be_editable()
+        assert path.read_text().endswith("A draft that must survive.")
+    finally:
+        await context.close()
