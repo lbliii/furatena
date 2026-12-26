@@ -69,6 +69,7 @@ _RESPONSE_CONTRACTS = {
     "author_stale": "json",
     "author_events": "event-stream",
     "author_dashboard": "html-or-json",
+    "author_studio_preview": "json",
     "author_studio_save": "html-or-json",
     "author_studio_review": "html-or-json",
     "author_review_preview": "private-preview",

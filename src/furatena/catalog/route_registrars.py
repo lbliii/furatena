@@ -106,6 +106,7 @@ from furatena.catalog.query import (
 )
 from furatena.catalog.railway_preview import runtime_railway_preview_manifest
 from furatena.catalog.runtime import ServeMode
+from furatena.catalog.safe_html import sanitize_rendered_html
 from furatena.catalog.semantic import (
     _search_response,
     retrieve_node,
@@ -696,6 +697,7 @@ def register_author_routes(docs: Any, app: App) -> None:
         ctx = self._author_dashboard_context(request)
         if _query_bool(request, "json", default=False):
             return _json_response({"ok": True, "data": ctx["author_dashboard"]})
+        ctx["library"] = self._studio_library(request)
         return Page.mounted("views/author_dashboard.html", **ctx)
 
     @app.route(
@@ -720,7 +722,7 @@ def register_author_routes(docs: Any, app: App) -> None:
                 and request.query.get("profile") not in self.config.profiles
             ):
                 return Response("Unknown or disabled content profile", status=400)
-        elif node is not None:
+        if node is not None:
             denied = self._browser_node_denial(node, "read")
             if denied is not None:
                 return denied
@@ -737,6 +739,26 @@ def register_author_routes(docs: Any, app: App) -> None:
         ):
             self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
+
+    @app.route("/docs/_author/studio/preview", methods=["POST"], referenced=True)
+    async def author_studio_preview(request: Request):
+        """Render a draft without changing the catalog, source or review state."""
+        if not self._is_author_mode():
+            return Response("Studio preview requires author mode.", status=404)
+        denied = self._browser_author_denial("read")
+        if denied is not None:
+            return denied
+        form = await request.form()
+        source = str(form.get("source") or "")
+        if len(source.encode("utf-8")) > 512 * 1024:
+            raise PayloadTooLarge("Draft is too large for live preview.")
+        try:
+            rendered = await asyncio.to_thread(render_submitted_body, source)
+        except AuthorReviewError:
+            return _json_response({"ok": False}, status=422)
+        return _json_response(
+            {"ok": True, "html": str(sanitize_rendered_html(rendered))}
+        ).with_header("Cache-Control", "private, no-store")
 
     @app.route(
         "/docs/_author/studio/save",

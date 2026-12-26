@@ -14,16 +14,18 @@
 >
   <header class="chirp-theme-author-studio__header">
     <div>
-      <p class="chirp-theme-author-studio__eyebrow">{{ author_studio.visibility }}</p>
+      <div class="fura-studio-crumb">
+        <a href="/docs/_author/dashboard" hx-boost="false">Pages</a>
+        <span aria-hidden="true">/</span>
+        <span title="{{ author_studio.source_path }}">{{ author_studio.file_label }}</span>
+        <span class="fura-visibility" data-visibility="{{ author_studio.visibility }}">{{ author_studio.visibility | title }}</span>
+      </div>
       <h1>{{ author_studio.title }}</h1>
-      {% if author_studio.source_path %}
-      <code>{{ author_studio.source_path }}</code>
-      {% end %}
     </div>
     <div>
       <div class="chirp-theme-author-studio__actions">
         {% if author_studio.page_url %}
-        <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" href="{{ author_studio.page_url }}">Page</a>
+        <a class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" hx-boost="false" href="{{ author_studio.page_url }}">Page</a>
         {% end %}
         {% if author_studio.review.available %}
         <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit"
@@ -76,6 +78,7 @@
   {% if author_studio.profile_choices %}
   <form method="get" action="/docs/_author/studio" class="chirp-theme-author-studio__notice" hx-boost="false">
     <input type="hidden" name="new" value="1">
+    <input type="hidden" name="view" value="body">
     <input type="hidden" name="slug" value="{{ author_studio.slug }}">
     <input type="hidden" name="title" value="{{ author_studio.title }}">
     <label for="studio-profile">Content profile</label>
@@ -162,14 +165,8 @@
   </section>
   {% end %}
 
-  {% if author_studio.saved %}
-  <div class="chirp-theme-author-studio__notice" data-author-studio-saved="true">
-    Saved
-  </div>
-  {% end %}
-
   {% if author_studio.diagnostics %}
-  <section class="chirp-theme-author-studio__diagnostics" aria-label="Save diagnostics">
+  <section class="chirp-theme-author-studio__diagnostics" aria-label="Save diagnostics" role="alert">
     {% for diagnostic in author_studio.diagnostics %}
     <article
       class="chirp-theme-author-studio__diagnostic"
@@ -186,6 +183,16 @@
   </section>
   {% end %}
 
+  <div class="fura-writing-bar">
+    <div class="fura-studio-modes" role="group" aria-label="Editor view" hidden>
+      <button type="button" data-studio-view="write">Write</button>
+      <button type="button" data-studio-view="split">Split</button>
+      <button type="button" data-studio-view="preview">Preview</button>
+    </div>
+    <span class="fura-save-state" role="status"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>
+      {% if author_studio.saved %}Saved{% elif author_studio.mode == "create" %}New draft{% end %}
+    </span>
+  </div>
   <div class="chirp-theme-author-studio__split">
     <form
       id="author-studio-form"
@@ -201,12 +208,27 @@
       <input type="hidden" name="mode" value="{{ author_studio.mode }}">
       <input type="hidden" name="title" value="{{ author_studio.title }}">
       <input type="hidden" name="source_revision" value="{{ author_studio.source_revision | default('') }}">
-      <label for="author-studio-source">Source</label>
+      <div class="fura-panel-bar">
+        <label for="author-studio-source">Markdown</label>
+        <div class="fura-format-tools" role="group" aria-label="Editing area" hidden>
+          <button type="button" data-edit-area="body" aria-controls="author-studio-body">Body</button>
+          <button type="button" data-edit-area="source" aria-controls="author-studio-source" title="Edit Markdown and page metadata">Source</button>
+        </div>
+        <div class="fura-format-tools" role="group" aria-label="Format selection" hidden>
+          <button type="button" data-format="heading" title="Heading" aria-label="Heading">H2</button>
+          <button type="button" data-format="bold" title="Bold" aria-label="Bold"><b>B</b></button>
+          <button type="button" data-format="italic" title="Italic" aria-label="Italic"><i>I</i></button>
+          <button type="button" data-format="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
+          <button type="button" data-format="link">Link</button>
+        </div>
+      </div>
       {% if not author_studio.review.available %}
       <small hidden id="studio-reload-warning" role="alert">The page changed. Copy your edits before reloading.</small>
       {% end %}
+      <textarea id="author-studio-body" aria-label="Page body" hidden spellcheck="true"></textarea>
       <textarea
         id="author-studio-source"
+        aria-label="Markdown source"
         name="source"
         spellcheck="false"
         data-source-path="{{ author_studio.source_path }}"
@@ -214,6 +236,10 @@
       >{{ author_studio.source_text }}</textarea>
     </form>
     <section class="chirp-theme-author-studio__preview" aria-label="Rendered preview">
+      <div class="fura-panel-bar">
+        <span data-preview-state role="status">{% if author_studio.mode == "create" %}Draft title{% else %}Saved preview{% end %}</span>
+        <label hidden title="Send unsaved Markdown to this site for rendering as you type"><input type="checkbox" data-live-preview> Live preview</label>
+      </div>
       {% if author_studio.preview_html %}
       <article class="prose chirp-theme-docs-layout__article">
         <div class="docs-content chirp-theme-docs-layout__content">
@@ -230,20 +256,16 @@
     </section>
   </div>
 
-  {% if author_studio.source_regions %}
-  <ol class="chirp-theme-author-studio__regions" aria-label="Source regions">
-    {% for region in author_studio.source_regions %}
-    <li
-      data-source-line="{{ region.line }}"
-      data-heading-depth="{{ region.depth }}"
-      data-preview-anchor="{{ region.anchor }}"
-    >
-      <span>{{ region.heading }}</span>
-      <code>L{{ region.line }}</code>
-    </li>
-    {% end %}
-  </ol>
-  {% end %}
+  <div class="fura-writing-footer" hidden>
+    <select aria-label="Jump to heading" data-studio-outline>
+      <option value="">Jump to heading</option>
+      {% for region in author_studio.source_regions %}
+      <option value="{{ region.line }}">{{ region.heading }}</option>
+      {% end %}
+    </select>
+    <span data-writing-stats></span>
+    <span data-save-shortcut></span>
+  </div>
 </main>
 {% end %}
 {% end %}

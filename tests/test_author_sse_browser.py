@@ -2131,3 +2131,97 @@ async def test_artwork_preview_and_removal(
         await expect(page.locator("#preview")).to_contain_text("Supply before publishing.")
     finally:
         await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_from_reader_preserves_metadata_and_previews_without_saving(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, path = author_server
+    original = path.read_text()
+    context = await browser.new_context()
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        await page.goto(base_url + "/docs/page/")
+        await page.get_by_role("link", name="Edit page", exact=True).click()
+        body = page.get_by_label("Page body", exact=True)
+        await expect(body).to_have_value(re.compile(r"^# Page"))
+        await body.fill("## Installation\n\nQuick start")
+        await body.evaluate("el => el.setSelectionRange(17, 22)")
+        await page.get_by_role("button", name="Bold", exact=True).click()
+        await expect(body).to_have_value("## Installation\n\n**Quick** start")
+        await expect(page.get_by_role("status").filter(has_text="Unsaved changes")).to_be_visible()
+        await page.get_by_label("Live preview").check()
+        preview = page.get_by_label("Rendered preview")
+        await expect(preview.locator("strong")).to_have_text("Quick")
+        assert path.read_text() == original
+        await page.get_by_label("Live preview").uncheck()
+        await expect(preview).to_contain_text("Hello from browser SSE.")
+        await page.get_by_role("button", name="Source", exact=True).click()
+        source = page.locator("#author-studio-source")
+        expected = "---\ntitle: Page\n---\n## Installation\n\n**Quick** start"
+        await expect(source).to_have_value(expected)
+        await page.get_by_role("button", name="Body", exact=True).click()
+        await body.press("Control+s")
+        await expect(page.locator('[data-author-studio-saved="true"]')).to_be_visible()
+        assert path.read_text() == expected
+        await expect(body).to_be_visible()
+        await expect(preview.locator("strong")).to_have_text("Quick")
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await expect(preview).to_be_hidden()
+        await body.fill("## Updated on mobile")
+        await page.get_by_role("button", name="Preview", exact=True).click()
+        await expect(preview).to_contain_text("Updated on mobile")
+        await expect(body).to_be_hidden()
+        await page.get_by_role("button", name="Write", exact=True).click()
+        await expect(body).to_have_value("## Updated on mobile")
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_pages_finds_and_creates_a_draft(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, path = author_server
+    draft = path.parent / "getting-started.md"
+    context = await browser.new_context(viewport={"width": 390, "height": 844})
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    try:
+        await page.goto(base_url + "/docs/page/")
+        await page.locator("#fura-author-chrome").get_by_role("link", name="Pages").click()
+        search = page.get_by_role("searchbox", name="Search by title or path")
+        await search.fill("target.md")
+        await search.press("Enter")
+        await expect(page.locator(".fura-page-row")).to_have_count(1)
+        await page.locator(".fura-page-row").click()
+        await expect(page.get_by_label("Page body")).to_have_value(re.compile("Preloaded target"))
+        await page.locator(".fura-studio-crumb a").click()
+        await page.locator(".fura-new-page summary").click()
+        await page.locator(".fura-new-page input[name=title]").fill("Getting started")
+        await page.get_by_label("Page path").fill("docs/getting-started")
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await page.get_by_role("button", name="Start writing").click()
+        await expect(page.get_by_label("Page body")).to_have_value(re.compile("Getting started"))
+        assert not draft.exists()
+        await _submit_studio(page, button_name="Create draft")
+        assert "visibility: draft" in draft.read_text()
+        await page.locator(".fura-studio-crumb a").click()
+        await page.locator(".fura-library select").select_option("draft")
+        await search.press("Enter")
+        await expect(page.locator(".fura-library")).to_contain_text("Getting started")
+        await expect(page.locator(".fura-library")).not_to_contain_text("target.md")
+    finally:
+        await context.close()

@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote, urlencode
 
 from furatena.catalog.home_landing import search_available, static_nav_externalized
 
@@ -1448,7 +1449,7 @@ class DocsApp:
         states.append("stale" if stale else "clean")
         states.append("public-output" if export_included else "excluded-output")
         source_path = source["path"]
-        query = f"slug={node.slug}"
+        query = f"slug={quote(node.slug)}"
         action_urls = {
             "dashboard": "/docs/_author/dashboard",
             "status": f"/docs/_author/page.json?{query}",
@@ -1505,6 +1506,8 @@ class DocsApp:
             "title": node.title,
             "source_path": source_path,
             "source_exists": source["exists"],
+            "can_edit": source["exists"]
+            and self._studio_editable(node, self._browser_author_subject()),
             "content_format": node.content_format,
             "visibility": visibility,
             "states": sorted(set(states), key=states.index),
@@ -1637,6 +1640,65 @@ class DocsApp:
             force_validation=(request.query.get("validate") or "").strip().lower()
             in {"1", "true", "yes", "on"},
         )
+
+    def _studio_editable(self, node: Any, subject: AccessSubject) -> bool:
+        # Studio saves by slug on the default mount. Never offer another
+        # mount's same-named page, generated references or imported formats.
+        return bool(
+            node.slug
+            and node.mount == self.catalog.default_mount.id
+            and node.content_format == "patitas-markdown"
+            and node.source_path in (f"{node.slug}.md", f"{node.slug}/_index.md")
+            and self.catalog.can_access_node(node, subject, permission=AccessPermission.AUTHOR)
+        )
+
+    def _studio_library(self, request: Request) -> dict[str, Any]:
+        subject = self._browser_author_subject()
+        mount = self.catalog.default_mount
+        query = (request.query.get("q") or "").strip()
+        terms = query.casefold().split()
+        state = request.query.get("visibility") or ""
+        choices: set[str] = set()
+        pages = []
+        for node in self.catalog.nodes:
+            if not self._studio_editable(node, subject):
+                continue
+            visibility = visibility_state(node.meta)
+            choices.add(visibility)
+            if state and state != visibility:
+                continue
+            searchable = f"{node.title} {node.source_path}".casefold()
+            if all(term in searchable for term in terms):
+                pages.append(
+                    {
+                        "title": node.title,
+                        "path": node.source_path,
+                        "visibility": visibility,
+                        "href": f"/docs/_author/studio?slug={quote(node.slug)}",
+                    }
+                )
+        pages.sort(key=lambda item: (item["title"].casefold(), item["path"]))
+        size = 15
+        try:
+            number = int(request.query.get("page") or "1")
+        except ValueError:
+            number = 1
+        number = max(1, min(number, (len(pages) + size - 1) // size))
+        start = (number - 1) * size
+        base = "/docs/_author/dashboard?" + urlencode({"q": query, "visibility": state})
+        return {
+            "name": mount.label,
+            "can_create": evaluate_author_access("new", mount.access, subject).allowed,
+            "query": query,
+            "visibility": state,
+            "choices": sorted(choices),
+            "pages": pages[start : start + size],
+            "count": len(pages),
+            "first": start + 1 if pages else 0,
+            "last": min(start + size, len(pages)),
+            "previous": f"{base}&page={number - 1}" if start else "",
+            "next": f"{base}&page={number + 1}" if start + size < len(pages) else "",
+        }
 
     def _author_source_info(self, node) -> dict[str, Any]:
         source_path = str(getattr(node, "source_path", "") or "")
@@ -1858,6 +1920,7 @@ class DocsApp:
                     "preview_revision": self.catalog._author_update(slug)[0] if node else "",
                     "source_path": source_path,
                     "source_regions": _source_heading_regions(source_text or ""),
+                    "file_label": node.source_path if node else f"{slug}.md",
                     "has_ast": bool(getattr(node, "ast_json", None)) if node is not None else False,
                     "source_provenance": "patitas-ast"
                     if getattr(node, "ast_json", None)
