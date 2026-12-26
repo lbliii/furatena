@@ -410,8 +410,22 @@ jobs:
     if: always()
     needs: [fast, contract, public-safety, coverage, export, browser, agent, release, pdf, image]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
+      - name: Read current PR state before checking out candidate code
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            --jq '{number,state,draft,base:{ref:.base.ref,sha:.base.sha},head:{sha:.head.sha}}' \
+            > "$RUNNER_TEMP/current-pr.json"
       - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
       - name: Check planned job results
         env:
           PYTHON_GIL: "1"

@@ -266,7 +266,7 @@ def test_stable_gate_requires_every_selected_result_and_only_planned_skips(heavy
     def gate(results: dict) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, str(SCRIPTS / "ci_event_gate.py")],
-            env={**os.environ, "CI_JOB_RESULTS": json.dumps(results)},
+            env={**os.environ, "GITHUB_EVENT_NAME": "push", "CI_JOB_RESULTS": json.dumps(results)},
             capture_output=True,
             text=True,
         )
@@ -291,6 +291,62 @@ def test_stable_gate_requires_every_selected_result_and_only_planned_skips(heavy
         assert gate(needs).returncode
 
 
+@pytest.mark.parametrize("draft", [True, False])
+def test_gate_rechecks_live_pr_before_accepting_the_plan(history, draft: bool) -> None:
+    repo, base, head = history
+    pr = {
+        "number": 42,
+        "state": "open",
+        "draft": draft,
+        "base": {"ref": "main", "sha": base},
+        "head": {"sha": head},
+    }
+    event = {"number": 42, "pull_request": pr}
+    # A draft and a ready docs-only change can legitimately select the same lanes.
+    selected = run_plan(repo, "pull_request", event, base, "refs/pull/42/merge")
+    assert selected == ALWAYS
+    needs: dict[str, dict[str, object]] = {
+        lane: {"result": "success" if lane in selected else "skipped"} for lane in PRIMARY
+    }
+    needs["fast"]["outputs"] = {"plan": json.dumps({lane: lane in selected for lane in PRIMARY})}
+
+    def gate() -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / "ci_event_gate.py")],
+            env={
+                **os.environ,
+                "GITHUB_EVENT_NAME": "pull_request",
+                "GITHUB_EVENT_PATH": str(repo.parent / "event.json"),
+                "RUNNER_TEMP": str(repo.parent),
+                "CI_JOB_RESULTS": json.dumps(needs),
+            },
+            capture_output=True,
+            text=True,
+        )
+
+    live = repo.parent / "current-pr.json"
+    assert gate().returncode != 0
+    live.write_text(json.dumps(pr))
+    result = gate()
+    assert result.returncode == 0, result.stderr
+    assert "matches the current PR" in result.stdout
+    for change in (
+        {"draft": not draft},
+        {"draft": int(draft)},
+        {"base": {"ref": "release", "sha": base}},
+        {"base": {"ref": "main", "sha": head}},
+        {"head": {"sha": base}},
+        {"state": "closed"},
+        {"number": 43},
+        {"head": None},
+    ):
+        live.write_text(json.dumps(pr | change))
+        result = gate()
+        assert result.returncode != 0 and "Furatena CI gate failed" in result.stderr, change
+    live.write_text("incomplete response")
+    assert gate().returncode != 0
+
+
 def test_stable_workflow_keeps_publication_on_trusted_main_events() -> None:
     workflow = yaml.safe_load((REPO / ".github/workflows/pages.yml").read_text())
     events = workflow.get("on") or workflow[True]
@@ -300,8 +356,18 @@ def test_stable_workflow_keeps_publication_on_trusted_main_events() -> None:
     jobs = workflow["jobs"]
     gate = jobs["ci-gate"]
     assert gate["name"] == "Furatena CI" and gate["if"] == "always()"
-    assert set(gate["needs"]) == PRIMARY and "permissions" not in gate
-    check = gate["steps"][-1]
+    assert set(gate["needs"]) == PRIMARY
+    assert gate["permissions"] == {"contents": "read", "pull-requests": "read"}
+    snapshot, checkout, check = gate["steps"]
+    assert snapshot["if"] == "github.event_name == 'pull_request'"
+    assert snapshot["env"] == {
+        "GH_TOKEN": "${{ github.token }}",
+        "PR_NUMBER": "${{ github.event.number }}",
+    }
+    assert 'gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"' in snapshot["run"]
+    assert '"$RUNNER_TEMP/current-pr.json"' in snapshot["run"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"]["persist-credentials"] is False
     assert check["env"] == {"PYTHON_GIL": "1", "CI_JOB_RESULTS": "${{ toJSON(needs) }}"}
     assert check["run"] == "python scripts/ci_event_gate.py"
     publish = "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')"
