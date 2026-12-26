@@ -8239,8 +8239,8 @@ main#author-dashboard #workspace-health h2 { margin-inline-end: auto; }
   background: var(--fura-accent-secondary);
   box-shadow: 0 0 0 2px var(--fura-bg);
   position: absolute;
-  inset-block-start: .25rem;
-  inset-inline-end: .25rem;
+  inset-block-start: max(0px, (var(--studio-tool) - 1.5rem) / 3);
+  inset-inline-end: max(0px, (var(--studio-tool) - 1.5rem) / 3);
 }
 dialog[data-recovery-panel] {
   position: fixed;

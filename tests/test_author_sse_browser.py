@@ -2294,6 +2294,7 @@ async def test_pages_finds_and_creates_a_draft(
         toggle = page.locator(".fura-new-page summary")
         closed = await toggle.bounding_box()
         await toggle.click()
+        await expect(toggle).to_have_attribute("title", "Close new page")
         assert await toggle.bounding_box() == closed
         await page.locator(".fura-new-page input[name=title]").fill("Getting started")
         await page.get_by_label("Page path").fill("docs/page")
@@ -2465,15 +2466,32 @@ async def test_studio_section_and_recovery(
         await page.goto(base + "/docs/page/")
         await page.locator("#setup .fura-edit-section").click()
         await _studio_command(page, "Section")
-        await page.get_by_label("Section Markdown").fill(section.replace("Choose", "Type"))
+        edited = page.get_by_label("Section Markdown")
+        await edited.fill(section.replace("Choose", "Type"))
+        await edited.evaluate(
+            "e => e.setSelectionRange(e.value.indexOf('Type'), e.value.indexOf('Type') + 4)"
+        )
         await expand.press("Enter")
         await expect(expand).to_be_hidden()
         assert "section=" not in page.url
-        body = await page.get_by_label("Page body").input_value()
+        full = page.get_by_label("Page body")
+        body = await full.input_value()
         assert "Type a name." in body and "## Next" in body
+        assert await full.evaluate("e => e.value.slice(e.selectionStart, e.selectionEnd)") == "Type"
         await page.get_by_role("button", name="Save source").click()
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         assert path.read_text() == original.replace("Choose", "Type")
+        await page.goto(base + "/docs/page/")
+        await page.get_by_text("Type a name.", exact=True).evaluate(
+            """p => getSelection().setBaseAndExtent(p.firstChild, 0, p.firstChild, 4)"""
+        )
+        await page.locator("#setup .fura-edit-section").click()
+        visual = page.get_by_label("Visual editor")
+        await expect(visual).to_be_visible()
+        await expand.click()
+        await expect(visual).to_contain_text("Continue.")
+        await expect(visual).to_be_focused()
+        assert await page.evaluate("getSelection().toString()") == "Type"
         await page.goto(base + "/docs/_author/dashboard")
         await expect(page.locator("[data-recovery-panel] strong")).to_be_attached()
         await expect(page.locator("[data-recovery-panel]")).to_be_hidden()

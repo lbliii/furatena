@@ -81,6 +81,10 @@
   }
 
   function wholePage(body = true) {
+    // Anchor the selection in the file before replacing the section buffer.
+    const rich = body && visual;
+    const range = body && (rich ? composer?.sourceRange() : [editor.selectionStart, editor.selectionEnd]);
+    const offset = prefix.length;
     section = null;
     suffix = "";
     const context = studio.querySelector(".fura-section-context");
@@ -94,8 +98,12 @@
     const url = new URL(location.href);
     for (const key of ["section", "revision", "range"]) url.searchParams.delete(key);
     history.replaceState(history.state, "", url);
-    setArea(body, body && visual);
-    if (!visual) editor.focus();
+    setArea(body);
+    if (range) {
+      const [start, end] = range.map(n => Math.max(0, n + offset - prefix.length));
+      revealRange(editor, start, end);
+    } else editor.focus();
+    if (rich) setArea(true, true);
   }
 
   function openSection(saved, retained) {
@@ -461,7 +469,10 @@
         }
         if (visual) composer?.focus();
       }
-      if (button?.hasAttribute("data-whole-page") && !editor.readOnly && !editor.disabled) wholePage();
+      if (button?.hasAttribute("data-whole-page") && !editor.readOnly && !editor.disabled) {
+        if (mode === "preview") setView("write");
+        wholePage();
+      }
       if (button?.dataset.visualAction) composer?.format(button.dataset.visualAction);
       if (button?.dataset.format) {
         if (visual) composer?.format(button.dataset.format);

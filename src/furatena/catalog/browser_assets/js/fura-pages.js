@@ -16,6 +16,13 @@
     return button;
   }
 
+  document.addEventListener("toggle", event => {
+    if (!event.target.matches(".fura-new-page")) return;
+    const summary = event.target.querySelector("summary");
+    summary.title = event.target.open ? "Close new page" : "New page";
+    summary.setAttribute("aria-label", summary.title);
+  }, true);
+
   document.addEventListener("click", async event => {
     const opener = event.target.closest("[data-manage]");
     if (!opener) return;
