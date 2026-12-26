@@ -101,7 +101,7 @@
         label.textContent = "Draft preview";
       } catch (error) {
         if (!controller.signal.aborted) {
-          label.textContent = error.message === "413" ? "Draft too large for preview" : "Preview out of date · edit to retry";
+          label.textContent = error.message === "413" ? "Preview limit exceeded · 512 KiB" : "Preview out of date · edit to retry";
         }
       }
     }, 300);
