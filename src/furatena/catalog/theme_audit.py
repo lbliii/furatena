@@ -143,8 +143,8 @@ def _contrast(page: Page, selector: str) -> None:
         )
 
 
-def _code_blocks(page: Page) -> None:
-    """Check visible examples, including product pages without a reader bar."""
+def check_code_blocks(page: Page) -> None:
+    """Raise ValueError for low contrast, clipped code or toolbars covering examples."""
     issues = page.locator(".code-block-wrapper:visible").evaluate_all(
         """blocks => blocks.flatMap(block => {
             const pre = block.querySelector('pre');
@@ -344,12 +344,12 @@ def audit(
                         "The page extends beyond the viewport. Check the widest component."
                     )
                 _edges(page)
-                _code_blocks(page)
+                check_code_blocks(page)
                 _controls(page, theme)
                 _search(page, root, prefix)
                 if not start:
                     page.goto(base + "docs/get-started/")
-                    _code_blocks(page)
+                    check_code_blocks(page)
                 _reader(page)
                 if interactive or expect_scene:
                     _reader_motion(page)

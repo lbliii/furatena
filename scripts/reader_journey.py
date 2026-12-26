@@ -17,7 +17,7 @@ from plume.browser import (
     click_stable,
 )
 
-from furatena.catalog.theme_audit import check_wide_layout
+from furatena.catalog.theme_audit import check_code_blocks, check_wide_layout
 
 
 class Search(NamedTuple):
@@ -233,6 +233,7 @@ def verify_journey(
                 errors = _observe(page, base)
                 if stage == "home":
                     _open(page, base, 200, files[""] if files is not None else None)
+                    check_code_blocks(page)
                     if width == 1440:
                         check_wide_layout(page)
                     capture = out / f"{case}.png"

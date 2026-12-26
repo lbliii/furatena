@@ -14,7 +14,7 @@ from typing import Any
 
 from playwright.sync_api import Browser, expect, sync_playwright
 
-from furatena.catalog.theme_audit import _code_blocks, _reader, _scenes
+from furatena.catalog.theme_audit import _reader, _scenes, check_code_blocks
 from furatena.settings import GitHubActions, Settings
 from scripts.migrated_readers import BACKLINK_SLUGS, _backlink_route, _measure
 from scripts.reader_baselines import LIBRARIES, fetch
@@ -137,7 +137,7 @@ def exercise(browser: Browser, name: str, base: str, out: Path, report: dict[str
                 raise ValueError(f"{url}: browser did not receive the deployed page")
             page.evaluate("document.fonts.ready")
             if not path:
-                _code_blocks(page)
+                check_code_blocks(page)
                 if name != "zoomies":
                     _scenes(page, 2880, expected=SCENES[name])
                 page.emulate_media(reduced_motion="reduce")
@@ -160,7 +160,6 @@ def exercise(browser: Browser, name: str, base: str, out: Path, report: dict[str
                     page.evaluate(
                         "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))"
                     )
-                    _code_blocks(page)
                     _measure(
                         page,
                         width,
