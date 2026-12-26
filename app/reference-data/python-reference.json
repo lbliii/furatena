@@ -33063,6 +33063,46 @@
       "url": "/api/furatena/catalog/structure_index/"
     },
     {
+      "description": "Private, expiring Studio copies. No catalog writes or publication side effects.",
+      "name": "furatena.catalog.studio_recovery",
+      "source_path": "src/furatena/catalog/studio_recovery.py",
+      "symbols": [
+        {
+          "annotations": {
+            "app": "DocsApp",
+            "fields": "dict[str, str]",
+            "return": "tuple[dict[str, Any], int]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.studio_recovery.recovery",
+          "signature": "def recovery(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]",
+          "url": "/api/furatena/catalog/studio_recovery/#furatenacatalogstudio_recoveryrecovery"
+        }
+      ],
+      "url": "/api/furatena/catalog/studio_recovery/"
+    },
+    {
+      "description": "Join rendered anchors to unambiguous top-level Markdown sections.",
+      "name": "furatena.catalog.studio_sections",
+      "source_path": "src/furatena/catalog/studio_sections.py",
+      "symbols": [
+        {
+          "annotations": {
+            "node": "Any",
+            "return": "list[dict[str, Any]]",
+            "source": "str | None"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.studio_sections.studio_sections",
+          "signature": "def studio_sections(node: Any, source: str | None = None) -> list[dict[str, Any]]",
+          "url": "/api/furatena/catalog/studio_sections/#furatenacatalogstudio_sectionsstudio_sections"
+        }
+      ],
+      "url": "/api/furatena/catalog/studio_sections/"
+    },
+    {
       "description": "Private workspace data for the opt-in team backend.\n\nA request owns one connection and transaction. SQLite serializes membership,\nrevision and approval writes on one persistent volume, independently of the GIL.\nWorkspace credentials never resolve to a site author or publication identity.",
       "name": "furatena.catalog.team_store",
       "source_path": "src/furatena/catalog/team_store.py",

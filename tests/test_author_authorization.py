@@ -129,6 +129,37 @@ def test_browser_enforces_same_matrix_for_htmx_and_fallback(
             "source": "## Unpublished\n\n<script>unsafe()</script>",
         }
         assert asyncio.run(client.post(preview_path, data=draft)).status == 403
+        copy = {
+            **draft,
+            "mode": "recovery",
+            "recovery": "put",
+            "copy": "a" * 32,
+            "actor": "forged-admin",
+        }
+        assert asyncio.run(client.post(preview_path, data=copy)).status == 403
+        saved = asyncio.run(client.post(preview_path, headers=base_headers, data=copy))
+        assert saved.status == (200 if "edit" in allowed else 403)
+        if "edit" in allowed:
+
+            def recover(
+                operation: str,
+                client=client,
+                preview_path=preview_path,
+                base_headers=base_headers,
+                copy=copy,
+            ):
+                return asyncio.run(
+                    client.post(
+                        preview_path, headers=base_headers, data={**copy, "recovery": operation}
+                    )
+                )
+
+            assert "no-store" in dict(saved.headers).get("cache-control", "")
+            assert "Unpublished" not in recover("list").text
+            assert json.loads(recover("read").text)["source"] == draft["source"]
+            assert recover("discard").status == 200
+            assert recover("put").status == 409
+            assert json.loads(recover("list").text)["copies"] == []
         preview = asyncio.run(client.post(preview_path, headers=base_headers, data=draft))
         assert preview.status == (200 if "edit" in allowed else 403)
         if "edit" in allowed:

@@ -18,6 +18,20 @@ For a new page, choose **New page**, enter a title and a path such as `docs/firs
 
 **Preview** or **Live preview** sends unsaved Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Save before submitting for [review](STUDIO_REVIEW.md).
 
+### Edit one section
+
+On a page, hover over a heading or focus its **Edit section** link. Touch screens show the link directly. Select words in a paragraph first to focus a unique matching phrase. Studio opens the heading and its subsections in one column. **Edit whole page** expands the same draft. After saving, press Escape or choose **Back to section** to return.
+
+Only unique top-level Markdown headings with verified source positions get links. If the file changed before Studio opened, use **Jump to heading** in the full editor. The normal revision check still protects the entire file on save.
+
+### Recover interrupted work
+
+With JavaScript enabled, Studio sends the full unsaved Markdown to the author server after a pause in typing. **Recovery copy saved** confirms a private copy. Only **Save source** or **Create draft** writes the file. A failed recovery or an edit made just before closing a tab can leave only an older copy. Keep the tab open and save explicitly if recovery is unavailable.
+
+Reopen the page in Studio, or look under **Pages** for interrupted work, including new pages. **Restore** loads a copy into Source for review. When the saved file changed, use **Compare** and manually copy the edits you want into the latest version. The older copy stays available until you discard it or it expires.
+
+Recovery uses private server state in `studio-recovery` under the runtime state root. Use durable storage outside the content tree and public output. Protect this directory and its backups like the source files. Copies are plaintext, limited to 512 KiB each and 40 active copies per writer and site. They expire after seven days of inactivity and are removed on the next recovery request. Local copies belong to the signed browser session. Losing the session or restarting a local server with an ephemeral secret prevents access. A verified gateway identity can retrieve copies across sessions on the same site and state store. Access is checked again on retrieval.
+
 ## One source per route
 
 A file such as `setup.md` and a section index such as `setup/_index.md`
