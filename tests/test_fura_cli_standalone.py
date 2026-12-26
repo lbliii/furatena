@@ -227,6 +227,83 @@ def test_init_app_passes_strict_content_check(tmp_path: Path) -> None:
     )
 
 
+def test_content_check_resolves_generated_python_links(tmp_path: Path) -> None:
+    site = tmp_path / "guide"
+    _run_result(["init", str(site), "--name", "Library"])
+    package = tmp_path / "src" / "example"
+    (package / "lexers").mkdir(parents=True)
+    (package / "__init__.py").write_text("raise AssertionError('never import the library')\n")
+    (package / "lexers/__init__.py").write_text('"""Lexers."""\n')
+    (package / "lexers/json.py").write_text('"""JSON lexer."""\n')
+    (package / "_private.py").write_text("")
+    (package / "excluded.py").write_text("")
+    (package / "invalid.py").write_text("def broken(")
+    config = site / "config/autodoc.yaml"
+    config.parent.mkdir(exist_ok=True)
+    config.write_text(
+        "autodoc:\n  python:\n    source_dirs: [../src/example]\n"
+        "    output_prefix: reference/python\n    exclude: ['*/excluded.py']\n"
+    )
+    index = site / "content/reference/python/_index.md"
+    index.parent.mkdir(parents=True)
+    links = (
+        "---\ntitle: Library API\n---\n\n"
+        "[Root](/reference/python/example/)\n\n"
+        "[Lexers](/reference/python/example/lexers/)\n\n"
+        "[JSON](/reference/python/example/lexers/json/?mode=quick#usage)\n"
+    )
+    index.write_text(links)
+    args = ["--app-root", str(site)]
+    check = [*args, "check", "--content-only", "--warnings-as-errors"]
+    result = _run_result(check)
+    assert result.ok, result.diagnostics
+    assert not (site / "public").exists()
+    assert _run_result([*args, "build", "--full", "--base-path", "/project"]).ok
+    exported = site / "public/reference/python"
+    assert "Library API" in (exported / "index.html").read_text()
+    assert (
+        'href="/project/reference/python/example/lexers/"' in (exported / "index.html").read_text()
+    )
+    assert (exported / "example/lexers/json/index.html").is_file()
+
+    missing = ("lexerz", "_private", "excluded", "invalid", "lexers/missing")
+    index.write_text(
+        links + "".join(f"\n[Missing](/reference/python/example/{s}/)\n" for s in missing)
+    )
+    result = _run_result(check)
+    errors = [d.message for d in result.diagnostics if "broken internal link" in d.message]
+    assert len(errors) == len(missing)
+    assert all(any(f"/example/{s}/" in message for message in errors) for s in missing)
+
+    # An old export is not evidence of a public module in a source-free checkout.
+    package.rename(tmp_path / "removed")
+    index.write_text(links)
+    result = _run_result(check)
+    assert not result.ok
+    assert any("/example/lexers/" in d.message for d in result.diagnostics)
+
+
+def test_generated_reference_links_require_enabled_source(tmp_path: Path) -> None:
+    site = tmp_path / "manual"
+    _run_result(["init", str(site), "--name", "Library"])
+    package = site / "src" / "example"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("")
+    config = site / "config/autodoc.yaml"
+    config.parent.mkdir(exist_ok=True)
+    settings = "autodoc:\n  python:\n    source_dirs: [src/example]\n"
+    config.write_text(settings)
+    index = site / "content/api/_index.md"
+    index.parent.mkdir(exist_ok=True)
+    index.write_text("---\ntitle: API\n---\n\n[Example](/api/example.md)\n")
+    check = ["--app-root", str(site), "check", "--content-only"]
+    assert _run_result(check).ok
+    config.write_text(settings + "    enabled: false\n")
+    assert any("/api/example.md" in d.message for d in _run_result(check).diagnostics)
+    config.write_text("autodoc: [")
+    assert any("invalid autodoc config" in d.message for d in _run_result(check).diagnostics)
+
+
 def test_check_returns_standard_result_in_process(tmp_path: Path) -> None:
     app_root = tmp_path / "docs-site"
 

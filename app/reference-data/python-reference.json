@@ -3098,6 +3098,18 @@
         },
         {
           "annotations": {
+            "output_prefix": "str",
+            "qualified_name": "str",
+            "return": "str"
+          },
+          "description": "Return the canonical reference URL for a Python module or package.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.autodoc.python_module_url",
+          "signature": "def python_module_url(output_prefix: str, qualified_name: str) -> str",
+          "url": "/api/furatena/catalog/autodoc/#furatenacatalogautodocpython_module_url"
+        },
+        {
+          "annotations": {
             "config_path": "Path",
             "repo_root": "Path",
             "return": "list[Path]"

@@ -337,6 +337,12 @@ def _legacy_fragments(module: DocElement, body: str) -> str:
     return re.sub(r'<h[12] id="([^"]+)"><code>([^<]+)</code></h[12]>', aliases, body)
 
 
+def python_module_url(output_prefix: str, qualified_name: str) -> str:
+    """Return the canonical reference URL for a Python module or package."""
+    slug = f"{output_prefix.strip('/')}/{qualified_name.replace('.', '/')}".strip("/")
+    return f"/{slug}/"
+
+
 def _module_doc_node(
     element: Any,
     *,
@@ -345,8 +351,8 @@ def _module_doc_node(
     weight: int,
     config: dict[str, Any],
 ) -> DocNode:
-    slug = f"{output_prefix}/{element.qualified_name.replace('.', '/')}".strip("/")
-    url = f"/{slug}/"
+    url = python_module_url(output_prefix, element.qualified_name)
+    slug = url.strip("/")
     body_md = _element_to_markdown(element)
     body_html, content_ir, body_text = _render_markdown(body_md)
     body_html = _legacy_fragments(element, body_html)
@@ -579,7 +585,7 @@ def _python_nodes(
             "## Modules",
             "",
             *[
-                f"- [{m.qualified_name}](/{output_prefix}/{m.qualified_name.replace('.', '/')}/)"
+                f"- [{m.qualified_name}]({python_module_url(output_prefix, m.qualified_name)})"
                 for m in modules
             ],
         ]
