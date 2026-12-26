@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Sequence
+from typing import Any, NotRequired, TypedDict
 
 from patitas import nodes
 
@@ -15,8 +16,14 @@ class _SourceOnly(Exception):
     """Keep a complex construct together rather than partially translating it."""
 
 
-def _inline(children: tuple[Any, ...], marks: tuple = ()) -> list[dict]:
-    result = []
+class _TextRun(TypedDict):
+    type: str
+    text: str
+    marks: NotRequired[Sequence[dict[str, Any]]]
+
+
+def _inline(children: tuple[Any, ...], marks: tuple = ()) -> list[_TextRun]:
+    result: list[_TextRun] = []
     for child in children:
         match child:
             case nodes.Text(content=text):
@@ -44,16 +51,16 @@ def _inline(children: tuple[Any, ...], marks: tuple = ()) -> list[dict]:
             case _:
                 raise _SourceOnly
         if text:
-            if result and result[-1]["marks"] == marks:
+            if result and result[-1].get("marks") == marks:
                 result[-1]["text"] += text
             else:
                 result.append({"type": "text", "text": text, "marks": marks})
     if marks:
         return result
-    output = []
+    output: list[_TextRun] = []
     for run in result:
         value = run["text"]
-        if run["marks"] or "[[" not in value:
+        if run.get("marks") or "[[" not in value:
             output.append(run)
             continue
         cursor = 0
