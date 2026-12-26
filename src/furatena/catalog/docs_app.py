@@ -42,6 +42,7 @@ from chirp.middleware.stack import secure_stack
 from chirp.middleware.static import StaticFiles
 from kida.template import Markup
 
+from furatena.catalog._studio_sections import studio_sections
 from furatena.catalog.access import (
     AccessPermission,
     AccessPolicy,
@@ -1347,6 +1348,8 @@ class DocsApp:
     def _browser_author_subject(self) -> AccessSubject:
         """Resolve the server-owned subject from the signed browser session."""
         session = get_session()
+        if "fura_recovery_session" not in session:
+            session["fura_recovery_session"] = secrets.token_urlsafe(24)
         raw = session.get("fura_author_subject")
         if isinstance(raw, dict) and raw.get("source") == "trusted_gateway":
             try:
@@ -1506,6 +1509,9 @@ class DocsApp:
             "title": node.title,
             "source_path": source_path,
             "source_exists": source["exists"],
+            "sections": studio_sections(node)
+            if not dirty and self._studio_editable(node, self._browser_author_subject())
+            else [],
             "can_manage": evaluate_author_access(
                 "status", AccessPolicy(), self._browser_author_subject()
             ).allowed,
@@ -1926,6 +1932,9 @@ class DocsApp:
                     "preview_revision": self.catalog._author_update(slug)[0] if node else "",
                     "source_path": source_path,
                     "source_regions": _source_heading_regions(source_text or ""),
+                    "sections": studio_sections(node, source_text)
+                    if node and source_text == current_source
+                    else [],
                     "file_label": node.source_path if node else f"{slug}.md",
                     "has_ast": bool(getattr(node, "ast_json", None)) if node is not None else False,
                     "source_provenance": "patitas-ast"

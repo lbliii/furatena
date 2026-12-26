@@ -1,4 +1,4 @@
-/* Progressive editing controls. Keep unsaved content in the textarea only. */
+/* Progressive editing controls. The complete Markdown file remains the only submitted value. */
 (function () {
   "use strict";
   const narrow = window.matchMedia("(max-width: 760px)");
@@ -6,6 +6,8 @@
   let editor;
   let sourceField;
   let prefix;
+  let suffix = "";
+  let section;
   let bodyOnly;
   let mode;
   let live;
@@ -20,6 +22,129 @@
     return source.match(/^---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n[ \t]*\n|\n|$)/)?.[0] || "";
   }
 
+  // Carry only rendered paragraph coordinates across navigation. Recheck
+  // the selected words against the saved preview and the exact revision.
+  function selectionHint(article) {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return "";
+    const range = selection.getRangeAt(0);
+    const p = range.startContainer.parentElement?.closest("p");
+    if (!p || !p.contains(range.endContainer) || !article.contains(p)) return "";
+    const before = range.cloneRange();
+    before.selectNodeContents(p);
+    before.setEnd(range.startContainer, range.startOffset);
+    return [[...article.querySelectorAll("p")].indexOf(p), before.toString().length,
+      range.toString().length].join("-");
+  }
+
+  function bindReader() {
+    const chrome = document.querySelector("#fura-author-chrome");
+    const page = chrome?.querySelector("[data-edit-page]");
+    const map = chrome?.querySelector("[data-editable-sections]");
+    if (!page || !map || map.dataset.bound) return;
+    map.dataset.bound = "true";
+    for (const item of map.content.children) {
+      const anchor = item.dataset.anchor;
+      const matches = document.querySelectorAll(".docs-content :is(h1,h2,h3,h4,h5,h6)#" + CSS.escape(anchor));
+      if (matches.length !== 1) continue;
+      const heading = matches[0];
+      const article = heading.closest(".docs-content");
+      heading.querySelector(".fura-edit-section")?.remove();
+      const link = document.createElement("a");
+      const url = new URL(page.href);
+      url.searchParams.set("section", anchor);
+      url.searchParams.set("revision", page.dataset.revision);
+      link.href = url;
+      link.className = "fura-edit-section";
+      link.setAttribute("hx-boost", "false");
+      link.setAttribute("aria-label", "Edit this section · " + heading.textContent.trim());
+      link.textContent = "Edit section";
+      link.addEventListener("mousedown", event => event.preventDefault());
+      link.addEventListener("click", () => {
+        const hint = selectionHint(article);
+        if (hint) url.searchParams.set("range", hint);
+        else url.searchParams.delete("range");
+        link.href = url;
+      });
+      heading.append(link);
+      if (location.hash === "#" + encodeURIComponent(anchor)) {
+        heading.tabIndex = -1;
+        heading.focus({preventScroll: true});
+      }
+    }
+  }
+
+  function wholePage(body = true) {
+    section = null;
+    suffix = "";
+    studio.querySelector(".fura-section-context").hidden = true;
+    const url = new URL(location.href);
+    for (const key of ["section", "revision", "range"]) url.searchParams.delete(key);
+    history.replaceState(history.state, "", url);
+    setArea(body);
+    editor.focus();
+  }
+
+  function openSection(saved, retained) {
+    const url = new URL(location.href);
+    const anchor = url.searchParams.get("section");
+    const context = studio.querySelector(".fura-section-context");
+    if (!anchor || !context) {
+      section = null;
+      return;
+    }
+    const revision = sourceField.form.elements.source_revision.value;
+    const map = studio.querySelector("[data-section-map]").content;
+    const entry = [...map.children].find(item => item.dataset.anchor === anchor);
+    if (retained && section) {
+      context.hidden = false;
+      context.firstElementChild.textContent = "Editing section · " + section.title;
+      return;
+    }
+    const valid = entry && ((saved && section && entry.dataset.start === section.start) ||
+      (revision && revision === url.searchParams.get("revision")));
+    context.hidden = false;
+    if (!valid) {
+      section = null;
+      context.firstElementChild.textContent = "Section changed or unavailable. Choose a heading below to edit the full page.";
+      context.querySelector("button").hidden = true;
+      return;
+    }
+    const lines = sourceField.value.split("\n");
+    const start = Number(entry.dataset.start);
+    const stop = Number(entry.dataset.stop);
+    const before = start ? lines.slice(0, start).join("\n") + "\n" : "";
+    const text = lines.slice(start, stop).join("\n").replace(/\n+$/, "");
+    suffix = sourceField.value.slice(before.length + text.length);
+    section = {start: entry.dataset.start, title: entry.textContent, before};
+    bodyOnly = true;
+    context.firstElementChild.textContent = "Editing section · " + section.title;
+    const back = studio.querySelector("[data-return-page]");
+    if (back) {
+      back.hash = anchor;
+      back.textContent = "Back to section";
+    }
+    url.searchParams.set("revision", revision);
+    history.replaceState(history.state, "", url);
+  }
+
+  function focusSection() {
+    const url = new URL(location.href);
+    const hint = url.searchParams.get("range");
+    editor.focus();
+    editor.setSelectionRange(0, 0);
+    if (!hint) return;
+    const [index, start, length] = hint.split("-").map(Number);
+    const p = studio.querySelectorAll(".docs-content p")[index];
+    const phrase = p?.textContent.slice(start, start + length);
+    const offset = phrase ? editor.value.indexOf(phrase) : -1;
+    if (offset >= 0 && offset === editor.value.lastIndexOf(phrase)) {
+      editor.setSelectionRange(offset, offset + phrase.length);
+    }
+    url.searchParams.delete("range");
+    history.replaceState(history.state, "", url);
+  }
+
   function setArea(body) {
     bodyOnly = body;
     const profileView = studio.querySelector('input[name="view"]');
@@ -27,11 +152,13 @@
     const field = studio.querySelector("#author-studio-body");
     sourceField.hidden = body;
     field.hidden = !body;
-    prefix = body ? frontmatter(sourceField.value) : "";
-    const text = sourceField.value.slice(prefix.length);
+    prefix = section ? section.before : body ? frontmatter(sourceField.value) : "";
+    field.setAttribute("aria-label", section ? "Section Markdown" : "Page body");
+    const text = sourceField.value.slice(prefix.length, sourceField.value.length - suffix.length);
     if (body && field.value !== text) field.value = text;
     editor = body ? field : sourceField;
     studio.querySelectorAll("[data-edit-area]").forEach(button => {
+      if (button.dataset.editArea === "body") button.textContent = section ? "Section" : "Body";
       button.setAttribute("aria-pressed", String(button.dataset.editArea === (body ? "body" : "source")));
     });
     update();
@@ -71,7 +198,7 @@
     const label = panel.querySelector("[data-preview-state]");
     const body = panel.querySelector(".docs-content");
     const composing = studio.dataset.authorStudioMode === "create";
-    if (!live || (!composing && !window.FuraAuthor.studioHasDraft(sourceField))) {
+    if (!live || (!section && !composing && !window.FuraAuthor.studioHasDraft(sourceField))) {
       if (savedBody) body.replaceChildren(savedBody);
       savedBody = null;
       label.textContent = composing ? "Draft title" : "Saved preview";
@@ -87,7 +214,7 @@
           method: "POST",
           signal: controller.signal,
           headers: {"X-CSRF-Token": editor.form.elements._csrf_token.value},
-          body: new URLSearchParams({mode: "preview", source: sourceField.value}),
+          body: new URLSearchParams({mode: "preview", source: section ? editor.value : sourceField.value}),
         });
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
@@ -98,7 +225,7 @@
           savedBody.append(...body.childNodes);
         }
         body.replaceChildren(fragment);
-        label.textContent = "Draft preview";
+        label.textContent = section ? "Section preview" : "Draft preview";
       } catch (error) {
         if (!controller.signal.aborted) {
           label.textContent = error.message === "413" ? "Preview limit exceeded · 512 KiB" : "Preview out of date · edit to retry";
@@ -121,7 +248,7 @@
     const outline = studio.querySelector("[data-studio-outline]");
     outline.length = 1;
     let fence;
-    let start = source.length - content.length - prefix.length;
+    let start = bodyOnly ? 0 : source.length - content.length;
     for (const line of content.split("\n")) {
       const marker = line.match(/^ {0,3}(`{3,}|~{3,})/);
       if (marker && !fence) fence = marker[1];
@@ -166,18 +293,23 @@
   }
 
   function bind() {
+    bindReader();
+    window.FuraRecovery?.bind(document.querySelector("main#author-dashboard"));
     const next = document.querySelector("main#author-studio-workspace");
     if (next === studio) return;
     clearTimeout(timer);
     request?.abort();
     const samePage = studio && next && studio.dataset.authorStudioSlug === next.dataset.authorStudioSlug;
+    const retained = sourceField && next?.contains(sourceField);
     studio = next;
     editor = null;
     sourceField = studio?.querySelector("#author-studio-source");
     savedBody = null;
     if (!sourceField?.form || !studio.querySelector("[data-live-preview]")) return;
     studio.querySelector('label[for="author-studio-source"]').hidden = true;
+    if (!retained) suffix = "";
     if (!samePage) {
+      section = null;
       pending = null;
       bodyOnly = new URLSearchParams(location.search).get("view") === "body";
       live = false;
@@ -194,9 +326,11 @@
     studio.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (button?.dataset.editArea && !editor.readOnly && !editor.disabled) {
-        setArea(button.dataset.editArea === "body");
+        if (section && button.dataset.editArea === "source") wholePage(false);
+        else setArea(button.dataset.editArea === "body");
         editor.focus();
       }
+      if (button?.hasAttribute("data-whole-page") && !editor.readOnly && !editor.disabled) wholePage();
       if (button?.dataset.format) format(button.dataset.format);
       if (button?.dataset.studioView) {
         if (button.dataset.studioView === "preview") live = toggle.checked = true;
@@ -207,7 +341,7 @@
     studio.addEventListener("input", event => {
       if (event.target !== editor) return;
       if (bodyOnly) {
-        sourceField.value = prefix + editor.value;
+        sourceField.value = prefix + editor.value + suffix;
         sourceField.dispatchEvent(new Event("input", {bubbles: true}));
       }
       update();
@@ -236,8 +370,17 @@
         history.replaceState(history.state, "", url);
       }
     }
+    const saved = studio.querySelector("[data-author-studio-saved]");
+    openSection(saved, retained);
     setArea(bodyOnly);
     setView(mode);
+    if (section && !samePage) focusSection();
+    window.FuraRecovery?.bind(studio, source => {
+      sourceField.value = source;
+      wholePage(false);
+      setView("write");
+      sourceField.dispatchEvent(new Event("input", {bubbles: true}));
+    });
     if (samePage && pending) {
       editor.setSelectionRange(pending.start, pending.end);
       editor.scrollTop = pending.scroll;
@@ -247,6 +390,12 @@
   }
 
   document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && section && editor?.isConnected &&
+        !window.FuraAuthor.studioHasDraft(sourceField) && !event.defaultPrevented &&
+        !document.querySelector("dialog[open]")) {
+      studio.querySelector("[data-return-page]")?.click();
+      return;
+    }
     if (!editor?.isConnected || (!event.ctrlKey && !event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === "s") {

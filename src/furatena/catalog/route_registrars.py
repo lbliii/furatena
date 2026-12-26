@@ -30,6 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog._studio_recovery import recovery
 from furatena.catalog.author_review import (
     PREVIEW_AUTH_REALM,
     AuthorReviewError,
@@ -783,6 +784,33 @@ def register_author_routes(docs: Any, app: App) -> None:
         form = await request.form()
         source_text = str(form.get("source") or "")
         mode = str(form.get("mode") or "").strip()
+        if mode == "recovery" or "recovery" in form or "recovery" in request.query:
+            self._ensure_catalog()
+            denied = self._browser_author_denial("read")
+            if denied is not None:
+                return denied
+            try:
+                payload, status = await asyncio.to_thread(
+                    recovery,
+                    self,
+                    {
+                        k: str(form.get(k) or "")
+                        for k in (
+                            "recovery",
+                            "copy",
+                            "slug",
+                            "source_revision",
+                            "source",
+                            "title",
+                            "version",
+                        )
+                    },
+                )
+            except sqlite3.Error, OSError:
+                payload, status = {"ok": False}, 503
+            return _json_response(payload, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
         if mode == "preview":
             return await _studio_preview(source_text)
 

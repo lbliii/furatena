@@ -144,6 +144,15 @@ async def browser() -> AsyncIterator[Browser]:
 def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
     branded = getattr(request, "param", None) in ("branded", "separate")
     page = _write_author_fixture(tmp_path, project_theme=not branded)
+    if getattr(request, "param", None) == "sections":
+        page.write_text(
+            page.read_text()
+            + (
+                "\n## Setup\n\nChoose a name.\n\nSee [[docs/target|target]].\n\n### Details\n\nRun the installer.\n"
+                "\n```md\n## Example\n```\n\n## Next\n\nContinue.\n"
+                "\n## Repeat\n\nFirst.\n\n## Repeat\n\nLast.\n"
+            )
+        )
     if branded:
         import yaml
 
@@ -1616,7 +1625,8 @@ async def test_studio_review_keeps_unsaved_edits(
                 return !form.dispatchEvent(event);
             }"""
         )
-        assert not posts
+        # Private recovery may run, but neither a review nor a file save can start.
+        assert all(url.endswith("/studio/save?recovery=1") for url in posts)
         assert path.read_text() == original
         assert await source.input_value() == draft
         await source.fill(original)
@@ -2300,5 +2310,132 @@ async def test_studio_failed_save_keeps_body_editable_for_retry(
         await expect(status).to_have_text("Saved")
         await expect(body).to_be_editable()
         assert path.read_text().endswith("A draft that must survive.")
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["sections"], indirect=True)
+async def test_studio_section_and_recovery(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    context = await browser.new_context()
+    page = await context.new_page()
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(base + "/docs/page/#setup")
+        await expect(page.locator(".fura-edit-section")).to_have_count(3)
+        link = page.locator("#setup .fura-edit-section")
+        target = await link.get_attribute("href")
+        assert target
+        await page.get_by_text("Choose a name.", exact=True).evaluate(
+            """p => getSelection().setBaseAndExtent(p.firstChild, 0, p.firstChild, 6)"""
+        )
+        await link.click()
+        editor = page.get_by_label("Section Markdown")
+        section = await editor.input_value()
+        assert section == original[original.index("## Setup") : original.index("## Next")].rstrip()
+        assert (
+            await editor.evaluate("e => e.value.substring(e.selectionStart,e.selectionEnd)")
+            == "Choose"
+        )
+        await editor.fill(section.replace("Choose", "Pick"))
+        await page.get_by_role("button", name="Save source").click()
+        await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+        assert path.read_text() == original.replace("Choose", "Pick")
+        await page.keyboard.press("Escape")
+        await expect(page).to_have_url(base + "/docs/page/#setup")
+        await page.goto(target)
+        await expect(page.get_by_text("Section changed", exact=False)).to_be_visible()
+        await page.goto(base + "/docs/page/")
+        await link.click()
+        await editor.fill(section.replace("Choose", "Enter"))
+        await expect(page.get_by_text("Recovery copy saved")).to_be_visible()
+        url = page.url
+        await page.close(run_before_unload=False)
+        assert path.read_text() == original.replace("Choose", "Pick")
+        other = await browser.new_page()
+        await other.goto(url)
+        await expect(other.locator("[data-recovery-panel] strong")).to_be_attached()
+        await expect(other.locator("[data-recovery-panel]")).to_be_hidden()
+        await other.close()
+        page = await context.new_page()
+        await page.goto(url)
+        await page.get_by_role("button", name="Restore", exact=True).click(timeout=5000)
+        await expect(page.get_by_label("Markdown source")).to_have_value(
+            original.replace("Choose", "Enter")
+        )
+        await page.get_by_role("button", name="Save source").click()
+        await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+        assert path.read_text() == original.replace("Choose", "Enter")
+        await page.goto(base + "/docs/_author/dashboard")
+        await expect(page.locator("[data-recovery-panel] strong")).to_be_attached()
+        await expect(page.locator("[data-recovery-panel]")).to_be_hidden()
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_stale_recovery(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    original = path.read_text()
+    context = await browser.new_context(viewport={"width": 375, "height": 740})
+    try:
+        page = await context.new_page()
+        url = base + "/docs/_author/studio?slug=docs/page&view=body"
+        await page.goto(url)
+        await page.get_by_label("Page body").fill("Interrupted work")
+        await expect(page.get_by_text("Recovery copy saved")).to_be_visible()
+        await page.close(run_before_unload=False)
+        current = original + "\nSomeone else's edit.\n"
+        path.write_text(current)
+        page = await context.new_page()
+        await page.goto(url)
+        panel = page.locator("[data-recovery-panel]")
+        await expect(panel.get_by_text("File changed", exact=False)).to_be_visible()
+        await expect(panel.get_by_role("button", name="Restore")).to_have_count(0)
+        await panel.get_by_role("button", name="Compare").click()
+        await expect(panel.get_by_label("Current file")).to_have_value(current)
+        await expect(panel.get_by_label("Recovery copy")).to_have_value(
+            re.compile("Interrupted work")
+        )
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.once("dialog", lambda dialog: dialog.accept())
+        await panel.get_by_role("button", name="Discard").click()
+        await expect(panel).to_be_hidden()
+        assert path.read_text() == current
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_recovery_new_page(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    context = await browser.new_context()
+    try:
+        page = await context.new_page()
+        await page.goto(base + "/docs/_author/studio?new=1&slug=docs/intro&title=Intro&view=body")
+        await page.get_by_label("Page body").fill("New page in progress")
+        await expect(page.get_by_text("Recovery copy saved")).to_be_visible()
+        await page.close(run_before_unload=False)
+        assert not (path.parent / "intro.md").exists()
+        page = await context.new_page()
+        await page.goto(base + "/docs/_author/dashboard")
+        await page.locator("[data-recovery-panel] a").click(timeout=5000)
+        await page.get_by_role("button", name="Restore", exact=True).click(timeout=5000)
+        await expect(page.get_by_label("Markdown source")).to_have_value(
+            re.compile("New page in progress")
+        )
+        await _submit_studio(page, button_name="Create draft")
+        await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+        assert "New page in progress" in (path.parent / "intro.md").read_text()
     finally:
         await context.close()
