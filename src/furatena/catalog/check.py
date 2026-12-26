@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+import yaml
 
 from furatena.catalog.ast_store import ast_roundtrip_error
 from furatena.catalog.content_lint import lint_page_ast
@@ -50,27 +54,74 @@ _renderer: DocsRenderer | None = None
 _registry = None
 
 
+@dataclass
+class _PythonReferenceLinks:
+    """Check source-backed links without rendering the generated reference."""
+
+    prefix: str
+    config: dict[str, Any]
+    repo_root: Path
+
+    @cached_property
+    def urls(self) -> set[str]:
+        # Extract once per check, and only for unresolved links under the API prefix.
+        from furatena.catalog.autodoc import python_module_url, python_modules
+
+        _, modules = python_modules(self.config, repo_root=self.repo_root)
+        return {python_module_url(self.prefix, module.qualified_name) for module in modules}
+
+
+def _python_reference_links(catalog: CatalogLike) -> _PythonReferenceLinks | None:
+    from furatena.catalog.autodoc import load_autodoc_config
+
+    path = getattr(catalog, "autodoc_config", None)
+    root = getattr(catalog, "repo_root", None)
+    if not path or not root or getattr(catalog, "autodoc_enabled", True):
+        return None
+    try:
+        config = load_autodoc_config(path).get("python")
+    except OSError, UnicodeError, yaml.YAMLError:
+        # The CLI reports config errors separately. Never grant unverified links.
+        return None
+    if (
+        not isinstance(config, dict)
+        or not config.get("enabled", True)
+        or not config.get("source_dirs")
+    ):
+        return None
+    prefix = str(config.get("output_prefix") or "api").strip("/")
+    return _PythonReferenceLinks(f"/{prefix}/", config, root)
+
+
 def check_broken_internal_links(catalog: CatalogLike) -> list[str]:
     """Return errors for markdown links that do not resolve in the catalog."""
     errors: list[str] = []
+    reference = _python_reference_links(catalog)
     rewrite_table = getattr(catalog, "rewrite_table", None)
     for node in catalog.nodes:
         for link in _page_links(node, rewrite_table):
             raw_href = str(link["href"])
             href = normalize_internal_url(raw_href, rewrite_table)
-            if href is None or not should_validate_catalog_link(href, catalog):
+            if href is None:
+                continue
+            in_reference = reference is not None and href.startswith(reference.prefix)
+            if not in_reference and not should_validate_catalog_link(href, catalog):
                 continue
             target = _resolve_catalog_target(catalog, href, source=node)
             # Generated Markdown aliases point to a catalog page. Normalization
             # adds a slash, so distinguish a real .md link from a .md/ slug.
             path = raw_href.split("?", 1)[0].split("#", 1)[0]
+            page = href
             if target is None and path.endswith(".md") and href.endswith(".md/"):
                 page = href.removesuffix(".md/") + "/"
                 target = _resolve_catalog_target(catalog, page, source=node)
-            if target is None:
-                location = _format_location(node, link.get("line"))
-                label = link.get("text") or href
-                errors.append(f"{location}: broken internal link [{label}]({href})")
+            if target is not None:
+                continue
+            if reference and in_reference and (page == reference.prefix or page in reference.urls):
+                continue
+            location = _format_location(node, link.get("line"))
+            label = link.get("text") or href
+            errors.append(f"{location}: broken internal link [{label}]({href})")
     return sorted(errors)
 
 
