@@ -2030,7 +2030,13 @@ def test_product_scopes_bind_independent_public_indexes(tmp_path: Path) -> None:
     assert search("partial")["coverage"]["complete"] is False
     assert search("historic")["results"] == []
     assert _object_url(assets[4][0], "search") not in transport.calls
-    assert search("historic", include_eol=True)["results"][0]["edition"] == "1.0"
+    retired = search("historic", include_eol=True)["results"][0]
+    assert retired["edition"] == "1.0"
+    citation = {key: retired[key] for key in ("node_id", "shard_fingerprint")}
+    with pytest.raises(MCPError, match="unknown node_id"):
+        server.call_tool("retrieve_node", citation)
+    fetched = server.call_tool("retrieve_node", {**citation, "include_eol": True})
+    assert fetched["structuredContent"]["edition_status"] == "eol"
     assert _object_url(assets[5][0], "search") not in transport.calls
 
     async def check_reader() -> None:
@@ -2069,3 +2075,148 @@ def test_product_scopes_bind_independent_public_indexes(tmp_path: Path) -> None:
     assert {r["edition"] for r in changed["results"]} == {"latest", "2.8"}
     assert search("field") == field
     assert search("support") == support
+
+
+async def test_product_scopes_retrieve_the_cited_publication_across_refresh(tmp_path: Path) -> None:
+    from chirp.testing import TestClient
+    from milo.testing import MCPClient
+
+    from furatena.catalog.mcp import FuraMCPServer, MCPError, build_milo_cli
+
+    product, files = _artifact(tmp_path, "robotics", "robotics")
+    pinned, old_files = _artifact(
+        tmp_path, "networking", "needle-original", edition="2.8", lifecycle_status="legacy"
+    )
+    current, current_files = _artifact(tmp_path, "networking", "needle-current", edition="3.1")
+    transport = MemoryTransport(files | old_files | current_files)
+    _install_hub(transport, _hub([product, pinned, current]))
+    registry = _registry(tmp_path, transport, RecordingVerifier())
+    registry.refresh()
+    docs = _remote_docs_app(
+        tmp_path,
+        registry,
+        "robotics",
+        "networking",
+        app_name="pilot",
+        scopes={"products": {"robotics": {"robotics": "latest", "networking": "2.8"}}},
+    )
+    server = FuraMCPServer(docs)
+    client = MCPClient(build_milo_cli(server))
+    client.initialize()
+    search = client.call("semantic_search", query="needle", scope="robotics").structured
+    [hit] = search["results"]
+    assert hit["node_id"] == "networking:2.8:guide"
+    assert hit["shard_fingerprint"] == pinned["fingerprint"]
+    citation = {key: hit[key] for key in ("node_id", "shard_fingerprint")}
+
+    async with TestClient(docs.create_app()) as http:
+        for route in ("/search.json", "/search/semantic"):
+            response = await http.get(route + "?scope=robotics&q=needle")
+            [result] = json.loads(response.text)["results"]
+            assert {key: result[key] for key in citation} == citation
+
+        newer, newer_files = _artifact(tmp_path, "networking", "needle-next", edition="4.0")
+        transport.objects.update(newer_files)
+        _install_hub(transport, _hub([product, pinned, newer]))
+        docs.refresh_remote_shards()
+        assert registry.shard("networking").edition == "4.0"
+        path = f"/catalog/retrieve?id={hit['node_id']}&shard_fingerprint={hit['shard_fingerprint']}"
+        response = await http.get(path)
+        assert response.status == 200
+        fetched = client.call("retrieve_node", **citation).structured
+        assert json.loads(response.text) == fetched
+        for key in (
+            "node_id",
+            "mount",
+            "edition",
+            "edition_status",
+            "url",
+            "title",
+            "shard_fingerprint",
+        ):
+            assert fetched[key] == hit[key]
+        assert fetched["edition_status"] == "legacy"
+        assert [chunk["text"] for chunk in fetched["chunks"]] == ["needle-original"]
+        assert fetched["similar"] == []
+        assert client.call("retrieve_node", node_id=hit["node_id"]).structured == fetched
+
+        # A warm, valid fingerprint cannot grant access after a policy change.
+        restricted = _remote_docs_app(
+            tmp_path,
+            registry,
+            "robotics",
+            "networking",
+            app_name="restricted",
+            private_mounts=frozenset({"networking"}),
+        )
+        with pytest.raises(MCPError, match="unknown node_id"):
+            FuraMCPServer(restricted).call_tool("retrieve_node", citation)
+        async with TestClient(restricted.create_app()) as denied:
+            assert (await denied.get(path)).status == 404
+
+        # Reusing the same node id for different bytes invalidates the citation.
+        replacement, replacements = _artifact(
+            tmp_path,
+            "networking",
+            "needle-republished",
+            edition="2.8",
+            lifecycle_status="legacy",
+        )
+        transport.objects.update(replacements)
+        _install_hub(transport, _hub([product, replacement, newer]))
+        docs.refresh_remote_shards()
+        assert registry.shard("networking", "2.8").fingerprint == replacement["fingerprint"]
+        assert (await http.get(path)).status == 404
+        assert client.call("retrieve_node", **citation).is_error
+        with pytest.raises(MCPError, match="unknown node_id"):
+            server.call_tool("retrieve_node", citation)
+        fresh = client.call("semantic_search", query="needle", scope="robotics").structured
+        [updated] = fresh["results"]
+        assert updated["node_id"] == hit["node_id"]
+        assert updated["shard_fingerprint"] == replacement["fingerprint"]
+        updated_citation = {key: updated[key] for key in citation}
+        assert (
+            client.call("retrieve_node", **updated_citation).structured["title"] == updated["title"]
+        )
+
+        # A verified removal must also invalidate a previously warmed result.
+        _install_hub(transport, _hub([product]))
+        docs.refresh_remote_shards()
+        with pytest.raises(MCPError, match="unknown node_id"):
+            server.call_tool("retrieve_node", updated_citation)
+        partial = client.call("semantic_search", query="needle", scope="robotics").structured
+        assert partial["coverage"]["complete"] is False
+        assert partial["results"] == []
+
+
+def test_product_scopes_abstain_when_the_cited_catalog_is_offline(tmp_path: Path) -> None:
+    from furatena.catalog.mcp import FuraMCPServer, MCPError
+
+    manifest, objects = _artifact(tmp_path, "networking", "needle")
+    transport = MemoryTransport(objects)
+    _install_hub(transport, _hub([manifest]))
+
+    def reader(name: str) -> FuraMCPServer:
+        registry = _registry(tmp_path / name, transport, RecordingVerifier())
+        registry.refresh()
+        return FuraMCPServer(
+            _remote_docs_app(
+                tmp_path,
+                registry,
+                "networking",
+                app_name=name + "-app",
+                scopes={"products": {"networking": {"networking": "latest"}}},
+            )
+        )
+
+    query = {"scope": "networking", "query": "needle"}
+    result = reader("first").call_tool("semantic_search", query)["structuredContent"]
+    [hit] = result["results"]
+    citation = {key: hit[key] for key in ("node_id", "shard_fingerprint")}
+    transport.objects.pop(_object_url(manifest, "catalog"))
+    cold = reader("cold")
+    with pytest.raises(MCPError, match="unknown node_id"):
+        cold.call_tool("retrieve_node", citation)
+    partial = cold.call_tool("semantic_search", query)["structuredContent"]
+    assert partial["coverage"] == {"complete": False, "sources": []}
+    assert partial["results"] == []

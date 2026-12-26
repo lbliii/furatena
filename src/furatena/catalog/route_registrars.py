@@ -1596,6 +1596,7 @@ def register_catalog_routes(docs: Any, app: App) -> None:
             include_private=False,
             subject=self._output_access_subject(request),
             include_eol=_query_bool(request, "include_eol", default=False),
+            shard_fingerprint=request.query.get("shard_fingerprint"),
         )
         if payload is None:
             return Response(

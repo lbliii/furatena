@@ -10945,6 +10945,17 @@
         },
         {
           "annotations": {
+            "node": "DocNode",
+            "return": "dict[str, str]"
+          },
+          "description": "Identify the publication used for this hit without re-resolving a channel.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.federated_scopes.ScopedResult.citation_for",
+          "signature": "def citation_for(self, node: DocNode) -> dict[str, str]",
+          "url": "/api/furatena/catalog/federated_scopes/#furatenacatalogfederated_scopesscopedresultcitation_for"
+        },
+        {
+          "annotations": {
             "catalog": "CatalogReadable",
             "node": "DocNode",
             "return": "str"
@@ -26254,6 +26265,19 @@
         },
         {
           "annotations": {
+            "node_id": "str",
+            "return": "tuple[DocCatalog, RemoteShardGeneration] | None",
+            "shard_fingerprint": "str | None",
+            "subject": "AccessSubject | None"
+          },
+          "description": "Bind a fetch to one currently authorized publication, even during refresh.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.registry.CatalogRegistry.remote_retrieval_source",
+          "signature": "def remote_retrieval_source(self, node_id: str, *, subject: AccessSubject | None, shard_fingerprint: str | None) -> tuple[DocCatalog, RemoteShardGeneration] | None",
+          "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistryremote_retrieval_source"
+        },
+        {
+          "annotations": {
             "return": "None"
           },
           "description": "A degraded preview may omit a failed mount. A release cannot.",
@@ -29773,12 +29797,13 @@
             "index": "EmbeddingSearchIndex",
             "node_id": "str",
             "return": "dict[str, Any] | None",
+            "shard_fingerprint": "str | None",
             "subject": "AccessSubject | None"
           },
-          "description": "",
+          "description": "Return the requested node, requiring the cited publication when given a fingerprint.",
           "kind": "function",
           "qualified_name": "furatena.catalog.semantic.retrieve_node",
-          "signature": "def retrieve_node(catalog: CatalogLike, index: EmbeddingSearchIndex, node_id: str, *, include_private: bool = True, subject: AccessSubject | None = None, include_eol: bool = False) -> dict[str, Any] | None",
+          "signature": "def retrieve_node(catalog: CatalogLike, index: EmbeddingSearchIndex, node_id: str, *, include_private: bool = True, subject: AccessSubject | None = None, include_eol: bool = False, shard_fingerprint: str | None = None) -> dict[str, Any] | None",
           "url": "/api/furatena/catalog/semantic/#furatenacatalogsemanticretrieve_node"
         },
         {

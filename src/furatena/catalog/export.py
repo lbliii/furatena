@@ -995,6 +995,7 @@ def _query_entries(
         "results": [
             {
                 "node_id": hit.node.node_id,
+                **(scoped.citation_for(hit.node) if scoped else {}),
                 "url": _absolute_url(base_url, hit.url),
                 "title": hit.node.title,
                 "description": hit.node.description,
