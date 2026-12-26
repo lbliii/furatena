@@ -32,6 +32,14 @@ GitHub branch rules must require an independent reviewer and invalidate stale ap
 4. For a correction, save and submit again. Studio updates the same open PR. An unchanged retry reuses its commit. A new commit retires the previous preview password. Opening or reading a preview does not approve the change.
 5. Mark the PR ready and request an independent review on GitHub. After approval and the required checks, merge there. **Check review status** opens a read-only report for the saved revision without replacing unsaved edits. A merged result verifies the file at GitHub’s merge commit. It does not establish that the site is serving it.
 
+### Check feedback on the saved revision
+
+Choose **Check review status** to see what to do next. For a draft, check the preview and mark the pull request ready on GitHub. For a ready PR, Studio checks [submitted GitHub reviews](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request) against the exact commit. If feedback belongs to an earlier revision, ask for another review. After a request for changes, read the comments on GitHub, edit the original Studio tab, save and submit again.
+
+Studio shows the latest decision per reviewer on this commit. A request for changes takes precedence over another reviewer’s approval. Comments, bots and the PR author do not count as approvals. Studio keeps review text and reviewer names out of the report. If the lookup fails or returns a full page of 100 reviews, check GitHub directly because the list may be incomplete.
+
+An approval means GitHub recorded feedback. Only GitHub can confirm reviewer eligibility, branch rules and required checks. Studio cannot establish that a GitHub account and a Studio writer belong to different people.
+
 ### Repositories that require release notes
 
 The optional Towncrier setting adds a short note based on the document filename. GitHub assigns the number only after opening the draft, so the first submit makes a second commit. Wait for the final head before reviewing checks. Further page edits retain the note. Studio refuses to overwrite a pre-existing fragment. To write a more specific release note, finish Studio edits first, then have the maintainer take over the branch. That independent edit ends automatic Studio updates and expires the protected page preview.

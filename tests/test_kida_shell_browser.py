@@ -1690,6 +1690,7 @@ async def test_studio_browser_remote_review_and_status(tmp_path):
             await expect(
                 receipt.get_by_role("link", name="Open pull request #9")
             ).to_have_attribute("href", "https://github.com/example/docs/pull/9")
+            await expect(receipt).to_contain_text("Draft pull request")
             await receipt.locator("summary").click()
             password = await receipt.get_by_label("Password").input_value()
             url = await receipt.get_by_role("link", name="Protected preview").get_attribute("href")
@@ -1698,12 +1699,27 @@ async def test_studio_browser_remote_review_and_status(tmp_path):
             assert repo.git("show", repo.pull["head"]["sha"] + ":" + PAGE) == (
                 PUBLIC + "Reviewed from Studio."
             )
+            repo.pull["draft"] = False
+            repo.reviews = [
+                {
+                    "commit_id": repo.pull["head"]["sha"],
+                    "state": "CHANGES_REQUESTED",
+                    "user": {"id": 2, "type": "User"},
+                    "body": "Private reviewer feedback",
+                }
+            ]
             repo.calls.clear()
             await editor.fill("Unsaved local note")
             async with context.expect_page() as opened:
                 await page.get_by_role("button", name="Check review status").click()
             status = await opened.value
-            await expect(status.locator('[data-review-ok="true"]')).to_be_visible()
+            report = status.locator('[data-review-ok="true"]')
+            await expect(report).to_contain_text("Changes requested")
+            await expect(report).to_contain_text("original Studio tab")
+            await expect(report).to_have_attribute("data-review-status", "changes_requested")
+            assert "Private reviewer feedback" not in await status.content()
+            await status.set_viewport_size({"width": 390, "height": 844})
+            assert await report.evaluate("el => el.scrollWidth <= el.clientWidth")
             await expect(editor).to_have_value("Unsaved local note")
             assert repo.calls and all(method == "GET" for method, _ in repo.calls)
             await page.set_viewport_size({"width": 390, "height": 844})

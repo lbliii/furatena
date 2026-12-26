@@ -104,6 +104,48 @@ class GitHubAPI:
             connection.close()
 
 
+def _review_status(reviews: object, head: str, author: object) -> str:
+    """Summarize submitted feedback only. GitHub enforces the actual merge rules."""
+    # The endpoint returns oldest first. A full page can omit newer decisions.
+    if not isinstance(reviews, list) or len(reviews) >= 100 or type(author) is not int:
+        return "unavailable"
+    decisions: dict[int, str] = {}
+    older = False
+    for review in reviews:
+        if not isinstance(review, dict):
+            return "unavailable"
+        state = review.get("state")
+        if state in ("COMMENTED", "PENDING"):
+            continue
+        user = review.get("user")
+        reviewer = user.get("id") if isinstance(user, dict) else None
+        commit = review.get("commit_id")
+        if (
+            not isinstance(state, str)
+            or state not in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")
+            or not isinstance(user, dict)
+            or type(reviewer) is not int
+            or user.get("type") not in ("User", "Bot")
+            or not isinstance(commit, str)
+            or not _SHA.fullmatch(commit)
+        ):
+            return "unavailable"
+        if user.get("type") != "User" or reviewer == author:
+            continue
+        if state == "DISMISSED":
+            if commit == head:
+                decisions.pop(reviewer, None)
+        elif commit == head:
+            decisions[reviewer] = state
+        else:
+            older = True
+    if "CHANGES_REQUESTED" in decisions.values():
+        return "changes_requested"
+    if decisions:
+        return "approval_recorded"
+    return "outdated" if older else "waiting"
+
+
 class GitHubReviewTransport:
     """One repository, one pinned checkout and a managed branch per page."""
 
@@ -470,6 +512,27 @@ class GitHubReviewTransport:
             _require(
                 self._metadata(head)[:2] == (submission.repository_path, submission.source_revision)
             )
+        review_status = ""
+        if current["state"] == "open":
+            if current.get("draft") is True:
+                review_status = "draft"
+            elif current.get("draft") is not False:
+                review_status = "unavailable"
+            elif not observed:
+                review_status = "ready"
+            else:
+                try:
+                    reviews = self.api.request("GET", f"/pulls/{number}/reviews?per_page=100")
+                except AuthorReviewError:
+                    # An unavailable review list does not invalidate the saved page.
+                    reviews = None
+                user = current.get("user")
+                author = user.get("id") if isinstance(user, dict) else None
+                review_status = _review_status(reviews, head, author)
+                # Feedback is useful only while the same revision is still under review.
+                current = self.api.request("GET", f"/pulls/{number}")
+                self._verify_pull(current, branch, head)
+                _require(current["number"] == number and current.get("draft") is False)
         merged = current.get("merged") is True
         merge_commit = ""
         if merged:
@@ -489,6 +552,7 @@ class GitHubReviewTransport:
             state=current["state"],
             merged=merged,
             merge_commit=merge_commit,
+            review_status=review_status,
             review_required=True,
             opened_remotely=True,
             preview_token=token if current["state"] == "open" else "",

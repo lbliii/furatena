@@ -124,22 +124,41 @@
     data-review-preview-url="{{ author_studio.review.receipt.preview_url }}"
     data-review-share-code="{{ author_studio.review.receipt.share_code }}"
     data-review-preview-status="{{ author_studio.review.receipt.preview_status }}"
+    data-review-status="{{ author_studio.review.receipt.review_status }}"
     data-review-required="{{ 'true' if author_studio.review.receipt.review_required else 'false' }}"
     data-review-merged="{{ 'true' if author_studio.review.receipt.merged else 'false' }}"
     data-review-remote="{{ 'true' if author_studio.review.receipt.opened_remotely else 'false' }}"
   >
     {% if author_studio.review.receipt.ok %}
     {% if author_studio.review.receipt.opened_remotely %}
-    <p>
-      <a href="https://github.com/{{ author_studio.review.repository }}/pull/{{ author_studio.review.receipt.pull_number }}" target="_blank" rel="noopener noreferrer" hx-boost="false">Open pull request #{{ author_studio.review.receipt.pull_number }}</a>
-      in {{ author_studio.review.repository }}.
-    </p>
     {% if author_studio.review.receipt.merged %}
     <p>Merged on GitHub. The saved page matches commit <code>{{ author_studio.review.receipt.merge_commit }}</code>. Deployment is unverified.</p>
     {% elif author_studio.review.receipt.state == "closed" %}
     <p>Closed without merging. Preview access has ended.</p>
     {% else %}
-    <p>Review commit <code>{{ author_studio.review.receipt.head_commit }}</code> on GitHub before merging.</p>
+    {% let feedback = author_studio.review.receipt.review_status %}
+    {% if feedback == "draft" %}
+    <p><strong>Draft pull request.</strong> Check the preview, then mark the PR ready on GitHub and request a review.</p>
+    {% elif feedback == "changes_requested" %}
+    <p><strong>Changes requested.</strong> Read the feedback on GitHub, then return to your original Studio tab to edit, save and resubmit.</p>
+    {% elif feedback == "approval_recorded" %}
+    <p><strong>Approval recorded for this revision.</strong> Confirm all required reviews and checks on GitHub before merging.</p>
+    {% elif feedback == "outdated" %}
+    <p><strong>Feedback is on an earlier revision.</strong> Request a new review on GitHub for this revision.</p>
+    {% elif feedback == "waiting" %}
+    <p><strong>Waiting for review.</strong> Check reviewer assignments on GitHub.</p>
+    {% elif feedback == "ready" %}
+    <p><strong>Ready for review.</strong> Check review status for feedback on this revision.</p>
+    {% else %}
+    <p><strong>Review status unavailable.</strong> Open the pull request to check feedback on GitHub.</p>
+    {% end %}
+    {% end %}
+    <p>
+      <a href="https://github.com/{{ author_studio.review.repository }}/pull/{{ author_studio.review.receipt.pull_number }}" target="_blank" rel="noopener noreferrer" hx-boost="false">Open pull request #{{ author_studio.review.receipt.pull_number }}</a>
+      in {{ author_studio.review.repository }}.
+    </p>
+    {% if author_studio.review.receipt.head_commit and author_studio.review.receipt.state == "open" %}
+    <p>Review commit <code>{{ author_studio.review.receipt.head_commit }}</code></p>
     {% end %}
     {% else %}
     <p>Submitted for review as #{{ author_studio.review.receipt.pull_number }}

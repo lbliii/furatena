@@ -105,6 +105,7 @@ class ReviewRecord:
     invalidated_revisions: tuple[str, ...]
     head_commit: str = ""
     merge_commit: str = ""
+    review_status: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +126,7 @@ class ReviewReceipt:
     diagnostics: tuple[ReviewDiagnostic, ...]
     head_commit: str = ""
     merge_commit: str = ""
+    review_status: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -140,6 +142,7 @@ class ReviewReceipt:
             "opened_remotely": self.opened_remotely,
             "head_commit": self.head_commit,
             "merge_commit": self.merge_commit,
+            "review_status": self.review_status,
             "state": self.state,
             "merged": self.merged,
             "failure": self.failure,
@@ -718,6 +721,7 @@ def _receipt(record: ReviewRecord, *, preview_status: str) -> ReviewReceipt:
         head_commit=record.head_commit,
         state=record.state,
         merge_commit=record.merge_commit,
+        review_status=record.review_status,
         merged=record.merged,
         failure="",
         diagnostics=(),

@@ -64,6 +64,7 @@ class Repository(GitHubAPI):
         self.base = self.git("rev-parse", "HEAD")
         self.repo = {"full_name": REPO, "private": True}
         self.pull: dict[str, Any] = {}
+        self.reviews: list[dict[str, Any]] = []
         self.calls = []
         self.lag: dict[str, Any] | None = None
         self.lose_response = False
@@ -117,6 +118,8 @@ class Repository(GitHubAPI):
                 }
             if url.startswith("/pulls?"):
                 return [self.pull] if self.pull else []
+            if url == "/pulls/9/reviews?per_page=100":
+                return self.reviews
             if url == "/pulls/9":
                 if self.lag:
                     old, self.lag = self.lag, None
@@ -165,6 +168,7 @@ class Repository(GitHubAPI):
                 "state": "open",
                 "number": 9,
                 "draft": True,
+                "user": {"id": 1},
                 "merged": False,
                 "base": {"repo": self.repo, "ref": "main"},
                 "head": {
@@ -390,3 +394,106 @@ def test_studio_checks_curated_navigation_before_remote_review(tmp_path, listed)
     assert "Submit for review" in response.text
     assert ('data-review-navigation="unlisted"' in response.text) is not listed
     assert not repo.calls
+
+
+def test_review_status_tracks_feedback_for_the_saved_commit(tmp_path):
+    repo = Repository(tmp_path / "repository")
+    service = repo.service()
+    page = submission("Corrected instructions")
+    first = service.submit(page)
+    assert first.review_status == "draft"
+    assert not any("/reviews?" in url for _, url in repo.calls)
+    repo.pull["draft"] = False
+    repo.calls.clear()
+
+    def status():
+        result = service.submit(page, status_only=True)
+        assert result.ok and result.review_required and not result.merged
+        assert result.preview_token == first.preview_token
+        assert "private feedback" not in str(result.to_dict())
+        assert all(method == "GET" for method, _ in repo.calls)
+        return result.review_status
+
+    approval = {
+        "commit_id": first.head_commit,
+        "state": "APPROVED",
+        "user": {"type": "User", "id": 2},
+        "body": "private feedback",
+    }
+    assert status() == "waiting"
+    repo.reviews = [
+        approval | {"user": {"type": "User", "id": 1}},
+        approval | {"user": {"type": "Bot", "id": 3}},
+        approval | {"state": "COMMENTED"},
+    ]
+    assert status() == "waiting"
+    repo.reviews.append(approval | {"commit_id": repo.base})
+    assert status() == "outdated"
+    repo.reviews.append(approval)
+    assert status() == "approval_recorded"
+    repo.reviews.append(
+        approval | {"user": {"type": "User", "id": 4}, "state": "CHANGES_REQUESTED"}
+    )
+    assert status() == "changes_requested"
+    repo.reviews.append(approval | {"user": {"type": "User", "id": 4}})
+    assert status() == "approval_recorded"
+    assert not service.merge_gate(9).allowed
+    repo.reviews = [approval, approval | {"state": "DISMISSED"}]
+    assert status() == "waiting"
+    repo.reviews = [
+        approval | {"state": "CHANGES_REQUESTED"},
+        approval | {"state": "DISMISSED", "commit_id": repo.base},
+    ]
+    assert status() == "changes_requested"
+    repo.reviews = [approval] * 100
+    assert status() == "unavailable"
+    repo.reviews = [approval | {"user": None}]
+    assert status() == "unavailable"
+
+
+def test_review_lookup_failure_preserves_saved_preview(tmp_path, monkeypatch):
+    repo = Repository(tmp_path / "repository")
+    service = repo.service()
+    page = submission("Saved page")
+    first = service.submit(page)
+    repo.pull["draft"] = False
+    request = repo.request
+    repo.calls.clear()
+
+    def unavailable(method, path, data=None):
+        assert method == "GET"
+        if "/reviews?" in path:
+            raise AuthorReviewError("private error", rule_id="provider", next_action="retry")
+        return request(method, path, data)
+
+    monkeypatch.setattr(repo, "request", unavailable)
+    result = service.submit(page, status_only=True)
+    assert result.ok and result.review_status == "unavailable"
+    assert result.preview_token == first.preview_token
+    assert "private error" not in str(result.to_dict())
+
+
+def test_status_detects_a_new_head_during_review_lookup(tmp_path, monkeypatch):
+    repo = Repository(tmp_path / "repository")
+    service = repo.service()
+    page = submission("Saved page")
+    first = service.submit(page)
+    repo.pull["draft"] = False
+    request = repo.request
+
+    def race(method, path, data=None):
+        if "/reviews?" in path:
+            repo.pull["head"]["sha"] = repo.base
+            return [
+                {
+                    "commit_id": first.head_commit,
+                    "state": "APPROVED",
+                    "user": {"type": "User", "id": 2},
+                }
+            ]
+        return request(method, path, data)
+
+    monkeypatch.setattr(repo, "request", race)
+    status = service.submit(page, status_only=True)
+    assert not status.ok and status.failure == "conflict"
+    assert not status.preview_token and not status.review_status
