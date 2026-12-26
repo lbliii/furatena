@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from pathlib import Path
 
 from ci_event_plan import ALWAYS, PRIMARY
 
@@ -39,10 +40,35 @@ def verify(needs: dict) -> None:
         )
 
 
+def verify_current_pr(event: dict, current: dict) -> None:
+    """Even a completely successful draft plan can be stale by the time it finishes."""
+    planned = event["pull_request"]
+    if (
+        current["state"] != "open"
+        or current["number"] != event["number"]
+        or type(current["draft"]) is not bool
+        or current["draft"] is not planned["draft"]
+        or current["base"]["ref"] != planned["base"]["ref"]
+        or current["base"]["sha"] != planned["base"]["sha"]
+        or current["head"]["sha"] != planned["head"]["sha"]
+    ):
+        raise ValueError(
+            "The PR no longer matches the planned draft state, target branch or commits. "
+            "Use a fresh run for the current PR instead of rerunning the stale event."
+        )
+
+
 def main() -> int:
     try:
         verify(json.loads(os.environ["CI_JOB_RESULTS"]))
-    except (KeyError, TypeError, ValueError) as error:
+        if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+            event_path = Path(os.environ["GITHUB_EVENT_PATH"])
+            snapshot_path = Path(os.environ["RUNNER_TEMP"]) / "current-pr.json"
+            verify_current_pr(
+                json.loads(event_path.read_bytes()), json.loads(snapshot_path.read_bytes())
+            )
+            print("The CI plan matches the current PR draft status, base and head.")
+    except (KeyError, OSError, TypeError, ValueError) as error:
         print(f"Furatena CI gate failed: {error}", file=sys.stderr)
         return 1
     return 0

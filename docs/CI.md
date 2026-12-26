@@ -208,8 +208,18 @@ when checking whether a lifecycle transition received the expected proof.
 The stable **Furatena CI** job checks ten results against the fast job's plan,
 including the reusable read-only PDF and image proofs. Each selected job must succeed, and each unselected job must
 report a skip. Missing results or plans, failures, cancellations, and unexpected
-skips fail the gate. This check is available for observation before the
-separate branch-protection migration in #590.
+skips fail the gate.
+
+For a PR, the gate reads its current state from GitHub before checkout.
+The PR must still be open with the same number, draft status, target branch,
+base commit and head commit as the event that selected the jobs. This also
+applies when both states select the same jobs. The read token stays in the
+lookup step. Other events skip the lookup.
+
+If the PR changed during validation, use the run for the new event. After a
+retarget to `main`, reopen the PR if GitHub did not start a new run. Rerunning
+the old event repeats its original plan. If the lookup itself failed and the
+PR is unchanged, retry the failed job.
 
 | Event | Candidate and validation | Pages publication |
 | --- | --- | --- |
@@ -479,10 +489,11 @@ and [#594](https://github.com/lbliii/furatena/issues/594).
 
 ### Required check cutover and rollback
 
-The December 5 protection readback required `Fast lint and unit checks` and
-`Hypermedia and diagnostic contracts`, both from GitHub Actions, with the
-branch required to be up to date. An authorized repository administrator
-can stage a cutover once hosted event and cost evidence meet the issue.
+On December 26, branch protection required `Furatena CI` alongside
+`Fast lint and unit checks` and `Hypermedia and diagnostic contracts`.
+All three checks came from GitHub Actions, and the branch had to be up
+to date. Keep these requirements in place while collecting the remaining
+event and cost evidence for [#590](https://github.com/lbliii/furatena/issues/590).
 
 1. Record the current rules, including strictness and the source GitHub App.
    Require `Furatena CI` **alongside** the existing contexts. Keep the P0
