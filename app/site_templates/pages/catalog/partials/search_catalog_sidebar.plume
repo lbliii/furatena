@@ -19,21 +19,21 @@ input = true
 {# Search catalog sidebar — icon rail + section facet filters. #}
 {% block host_preamble %}{% end %}
 
-<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar">
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-filter-label="{{ t('Filter this section') }}">
   <div class="chirp-theme-doc-catalog" data-chirp-theme-doc-nav="catalog" data-fura-docs="docs-nav">
     <div class="chirp-theme-doc-catalog__primary">
-      {% call filter_rail(label="Documentation catalog", cls="chirp-theme-doc-catalog-rail") %}
+      {% call filter_rail(label=t('Documentation catalog'), cls="chirp-theme-doc-catalog-rail") %}
         <div class="chirp-theme-doc-catalog-rail__group">
           {% for item in catalog_rail_items ?? () %}
           {% if loop.first %}
           <a class="fura-filter-rail__item chirp-theme-doc-catalog-rail__item{{ ' is-active' if item.active else '' }}"
              href="{{ item.href }}"
-             aria-label="{{ item.title }}"
-             title="{{ item.title }}"
+             aria-label="{{ t('Home') }}"
+             title="{{ t('Home') }}"
              {% if item.active %}aria-current="page"{% endif %}{{ route_link_attrs(item.href) | html_attrs }}>
             <span class="fura-filter-rail__mark chirp-theme-doc-catalog-rail__mark chirp-theme-doc-catalog-rail__brand-mark" aria-hidden="true">{{ item.mark }}</span>
             <span class="fura-filter-rail__body">
-              <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">{{ item.title }}</strong>
+              <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">{{ t('Home') }}</strong>
             </span>
           </a>
           {% endif %}
@@ -57,7 +57,7 @@ input = true
           {% endfor %}
         </div>
 
-        <div class="chirp-theme-doc-catalog-rail__group chirp-theme-doc-catalog-rail__group--actions" aria-label="Global actions">
+        <div class="chirp-theme-doc-catalog-rail__group chirp-theme-doc-catalog-rail__group--actions" aria-label="{{ t('Global actions') }}">
           <button type="button"
                   class="fura-filter-rail__item chirp-theme-doc-catalog-rail__item chirp-theme-doc-catalog-rail__button nav-search-trigger"
                   title="{{ t('Search') }} (⌘K)"

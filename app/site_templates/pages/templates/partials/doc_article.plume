@@ -14,8 +14,8 @@ meta = "dict[str, any]"
 type = "list[dict[str, any]]?"
 input = true
 
-[backlinks]
-type = "list[Link]"
+[backlinks_view]
+type = "any?"
 input = true
 
 [catalog_body]
@@ -24,10 +24,6 @@ input = true
 
 [node]
 type = "Node"
-input = true
-
-[i18n_enabled]
-type = "bool?"
 input = true
 
 @layout
@@ -58,25 +54,5 @@ input = true
     {% end %}
   </div>
 
-  {% if backlinks %}
-  <footer data-fura-part="backlinks" class="docs-footer chirp-theme-docs-layout__footer">
-    {% if backlinks | length > 8 %}
-    <details class="docs-referrers">
-      <summary>{% if i18n_enabled ?? false %}{{ t('Linked from {count} pages', count=backlinks | length) }}{% else %}Linked from {{ backlinks | length }} pages{% end %}</summary>
-      <ul data-page-directory="{{ t('Filter linking pages') }}">
-      {% for ref in backlinks %}
-      <li><a href="{{ ref.href }}">{{ ref.title }}</a></li>
-      {% end %}
-      </ul>
-    </details>
-    {% else %}
-    <span class="docs-footer-label">{{ t('Linked from') }}</span>
-    <ul class="fura-list">
-      {% for ref in backlinks %}
-      <li>{{ doc_link(ref.href, ref.title) }}</li>
-      {% end %}
-    </ul>
-    {% end %}
-  </footer>
-  {% end %}
+  {{ doc_backlinks(backlinks_view ?? none) }}
 </article>

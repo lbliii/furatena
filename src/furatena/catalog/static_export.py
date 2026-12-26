@@ -873,6 +873,49 @@ def _nav_fragment_routes(docs_app: DocsApp) -> tuple[str, ...]:
     return tuple(routes)
 
 
+def _backlinks_fragment_routes(docs_app: DocsApp) -> tuple[str, ...]:
+    """Lazy full "Linked from" lists for pages with more than 50 same-locale backlinks."""
+    from furatena.catalog.access import AccessPermission, accessible_nodes
+    from furatena.catalog.view_models import BACKLINKS_INLINE_MAX, backlinks_fragment_href
+
+    routes: list[str] = []
+    seen: set[str] = set()
+
+    def add(page_url: str, lang: str, count: int) -> None:
+        if count <= BACKLINKS_INLINE_MAX:
+            return
+        route = docs_app.catalog.scoped_url(backlinks_fragment_href(page_url, lang))
+        if route not in seen:
+            seen.add(route)
+            routes.append(route)
+
+    i18n = docs_app.config.i18n
+    default = i18n.default_language
+    nodes = accessible_nodes(
+        docs_app.catalog, docs_app.catalog.nodes, permission=AccessPermission.EXPORT
+    )
+    counts: dict[str, int] = {}
+    for node in nodes:
+        count = len(docs_app.catalog.backlinks_for(node))
+        counts[node.url] = count
+        add(node.url, node.lang or default, count)
+    if i18n.enabled and i18n.fallback_to_default:
+        from furatena.catalog.i18n import collect_i18n_export_routes, strip_locale_prefix
+
+        public_urls = {node.url for node in nodes}
+        by_url = {node.url: node for node in nodes}
+        for url in collect_i18n_export_routes(docs_app.catalog, i18n):
+            if not _is_public_i18n_fallback(url, i18n, public_urls):
+                continue
+            lang = url.strip("/").split("/", 1)[0]
+            canonical = strip_locale_prefix(url, i18n)
+            source = by_url.get(f"/{canonical}/" if canonical else "/")
+            if source is None:
+                continue
+            add(url, lang, counts.get(source.url, 0))
+    return tuple(routes)
+
+
 def _search_projections(path: Path, site_url: str, localized: tuple[str, ...]) -> dict[str, str]:
     """Partition a verified local public index before applying deployment prefixes."""
     from furatena.catalog.export import compact_json
@@ -1259,6 +1302,7 @@ async def _export_async(
             *_sidecar_routes(),
             *localized,
             *_nav_fragment_routes(docs_app),
+            *_backlinks_fragment_routes(docs_app),
             *_edition_sidecar_routes(docs_app),
             *_sharded_discovery_routes(docs_app),
             *_catalog_shard_routes(docs_app),

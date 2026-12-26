@@ -1,0 +1,19 @@
+@plume 1
+title = "Doc Backlinks"
+
+@layout
+{% def doc_backlinks(backlinks_view) %}
+  {# Capped "Linked from" list. Expects backlinks_view (catalog.view_models.BacklinksView). #}
+  {% if backlinks_view is defined and backlinks_view and backlinks_view.total %}
+  {% let bv = backlinks_view %}
+  <footer data-fura-part="backlinks" class="docs-footer chirp-theme-docs-layout__footer fura-backlinks" data-fura-backlinks-mode="{{ bv.mode }}">
+    <span class="docs-footer-label">{{ bv.heading }}</span>
+    <ul class="fura-list fura-backlinks__featured">
+      {% for ref in bv.featured %}
+      <li><a href="{{ ref.href }}"{{ route_link_attrs(ref.href) | html_attrs }}>{{ ref.title }}</a></li>
+      {% end %}
+    </ul>
+    {{ doc_backlinks_more(bv) }}
+  </footer>
+  {% end %}
+{% end %}

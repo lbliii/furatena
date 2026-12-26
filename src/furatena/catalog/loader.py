@@ -15,6 +15,8 @@ from threading import Event, Lock
 from typing import TYPE_CHECKING, Any, cast
 from uuid import uuid4
 
+from chirp.i18n import t
+
 if TYPE_CHECKING:
     from patitas.nodes import Document
 
@@ -1366,7 +1368,11 @@ class DocCatalog:
         return sorted(items, key=lambda n: (n.lang, n.section, n.weight, n.title))
 
     def trail(self, node: DocNode) -> list[dict[str, str]]:
-        crumbs: list[dict[str, str]] = [{"label": "Home", "href": "/"}]
+        i18n = self.i18n_config
+        home_href = "/"
+        if i18n.enabled and node.lang and node.lang != i18n.default_language:
+            home_href = f"/{node.lang}/"
+        crumbs: list[dict[str, str]] = [{"label": t("Home"), "href": home_href}]
         parts = node.slug.split("/")
         built: list[str] = []
         for part in parts:
@@ -1444,6 +1450,23 @@ class DocCatalog:
                 return True
             return any(child.get("active") or child.get("open") for child in children)
 
+        def nav_label(page: DocNode, parent_slug: str) -> str:
+            """Drop the parent module prefix from Python module labels.
+
+            The parent entry already names the prefix, so `furatena.catalog.access`
+            under `furatena.catalog` reads `access` with or without JavaScript.
+            """
+            label = page.nav_title
+            if page.meta.get("source") != "autodoc" or page.meta.get("nav_title"):
+                return label
+            parent = self.get_by_slug(parent_slug)
+            if parent is None or parent.meta.get("source") != "autodoc":
+                return label
+            prefix = f"{parent.title}."
+            if label.startswith(prefix) and len(label) > len(prefix):
+                return label[len(prefix) :]
+            return label
+
         def items_for_parent(parent_slug: str) -> list[dict[str, Any]]:
             direct: list[DocNode] = []
             deeper_by_segment: dict[str, list[DocNode]] = {}
@@ -1470,7 +1493,8 @@ class DocCatalog:
                 if nested_source:
                     child_items = items_for_parent(page.slug)
                     entry: dict[str, Any] = {
-                        "title": page.nav_title,
+                        "title": nav_label(page, parent_slug),
+                        "full_title": page.nav_title,
                         "href": page.url,
                         "active": page.url == active_url,
                         "children": child_items,
@@ -1480,7 +1504,8 @@ class DocCatalog:
                 else:
                     result.append(
                         {
-                            "title": page.nav_title,
+                            "title": nav_label(page, parent_slug),
+                            "full_title": page.nav_title,
                             "href": page.url,
                             "active": page.url == active_url,
                         }

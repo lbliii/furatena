@@ -137,7 +137,7 @@
       {% end %}
 
       {% if directory %}
-      <nav class="docs-home-directory" aria-label="Documentation sections">
+      <nav class="docs-home-directory" aria-label="{{ t('Documentation sections') }}">
         {% for link in site_nav.documentation.links %}
         {{ shell_mega_item(link.href, link.label, link.blurb, link.icon) }}
         {% end %}

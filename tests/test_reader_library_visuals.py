@@ -44,3 +44,18 @@ def test_library_comparison_requires_matching_inputs_and_flags_a_shift(tmp_path:
     assert len(changes) == 3
     assert (report / "diff/actions-390-dark.png").is_file()
     assert not (references / "home-1440-light.png").exists()
+
+
+def test_visual_matrix_counts_opaque_color_and_alpha_changes(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT))
+    from scripts.verify.visual_diff import compare_images
+
+    base, head = tmp_path / "base.png", tmp_path / "head.png"
+    image = Image.new("RGBA", (3, 1), "white")
+    image.save(base)
+    image.putpixel((0, 0), (255, 255, 254, 255))
+    image.save(head)
+    assert compare_images(base, head, None) == (1, 3, False)
+    image.putpixel((1, 0), (255, 255, 255, 0))
+    image.save(head)
+    assert compare_images(base, head, None) == (2, 3, False)

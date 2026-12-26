@@ -705,3 +705,24 @@ def test_local_policy_scan_rejects_inputs_changed_during_export(tmp_path: Path) 
     assert live.read_bytes() == original
     main(args)
     assert not live.exists()
+
+
+def test_large_backlink_list_keeps_project_prefix_with_and_without_js(tmp_path: Path) -> None:
+    cfg = _write_i18n_site(tmp_path)
+    for i in range(51):
+        (tmp_path / "docs" / f"source-{i}.md").write_text(
+            f"---\ntitle: Source {i}\n---\n\n[Intro](/docs/guides/intro/)\n"
+        )
+    out = tmp_path / "public"
+    app = DocsApp(load_docs_config(cfg), repo_root=tmp_path)
+    export_static_site(app, StaticExportOptions(output_dir=out, base_path="/project"))
+
+    page = (out / "docs/guides/intro/index.html").read_text()
+    path = "_backlinks/en/docs/guides/intro/index.html"
+    assert f'href="/project/{path}"' in page
+    assert f'data-fura-backlinks-src="/project/{path}"' in page
+    fragment = (out / path).read_text()
+    assert "data-fura-backlinks-list" in fragment
+    assert 'href="/project/docs/guides/intro/"' in fragment
+    for i in range(51):
+        assert f'href="/project/docs/source-{i}/"' in fragment

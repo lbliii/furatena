@@ -1,14 +1,14 @@
 {# Mobile docs sidebar affordances — matches chirp-theme doc/single.html contract. #}
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 
-<button type="button" class="docs-sidebar-toggle" aria-label="Toggle navigation sidebar"
+<button type="button" class="docs-sidebar-toggle" aria-label="{{ t('Toggle navigation sidebar') }}"
         aria-expanded="false" aria-controls="docs-sidebar">
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
     <path class="browse-open" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 4v16"/>
     <path class="browse-close" d="m6 6 12 12M18 6 6 18" display="none"/>
-  </svg> <span>Browse</span>
+  </svg> <span>{{ t('Browse') }}</span>
 </button>
 <noscript>
-  <a class="docs-mobile-nav-link" href="#docs-sidebar">Browse documentation</a>
+  <a class="docs-mobile-nav-link" href="#docs-sidebar">{{ t('Browse documentation') }}</a>
 </noscript>
 <div class="docs-sidebar-overlay" aria-hidden="true"></div>

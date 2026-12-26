@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlsplit
 from chirp.i18n import MessageCatalog
 from kida.template import Markup
 
-from furatena.catalog.access import AccessPermission, accessible_nodes
+from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
 from furatena.catalog.brand import SystemPage
 from furatena.catalog.catalog_nav import derive_site_navigation
 from furatena.catalog.check import check_catalog
@@ -59,6 +59,7 @@ from furatena.catalog.versions import (
     version_fallback_context,
 )
 from furatena.catalog.view_kinds import DEFAULT_CATALOG_VIEW_TEMPLATES
+from furatena.catalog.view_models import backlinks_fragment_href, build_backlinks_view
 
 _PLAYGROUND = re.compile(r'<pre><code class="language-api-playground">([^<>]+)</code></pre>')
 
@@ -375,6 +376,78 @@ class RenderContextService:
             for stub in stubs
         ]
 
+    def _readable_backlinks(self, node: Any, subject: AccessSubject | None) -> list[dict[str, str]]:
+        """The author catalog can index links from other teams' private pages."""
+        refs = []
+        for ref in self.catalog.backlinks_for(node):
+            source = self.catalog.get(ref["href"])
+            if source is not None:
+                if self.catalog.can_access_node(source, subject, permission=AccessPermission.READ):
+                    refs.append(ref)
+            elif any(
+                mount.id == node.mount and mount.source.provider == "remote-shard"
+                for mount in self.catalog.mounts
+            ):
+                # Published shards can carry backlink metadata without shipping
+                # the referring page to the hub. Its mount was checked at read time.
+                refs.append(ref)
+        return refs
+
+    def _backlinks_view(
+        self,
+        node: Any,
+        page_lang: str,
+        active_url: str,
+        rail_items: list[dict[str, Any]],
+        backlinks: list[dict[str, str]],
+        subject: AccessSubject | None,
+    ) -> Any:
+        """Capped, same-locale "Linked from" list for the page the reader requested."""
+        from furatena.catalog.i18n import locale_url
+
+        catalog = self.catalog
+        i18n = self.config.i18n
+        sections = sorted(
+            (
+                (item["href"], item.get("title"))
+                for item in rail_items
+                if isinstance(item.get("href"), str) and item["href"] != "/"
+            ),
+            key=lambda pair: -len(pair[0]),
+        )
+
+        def section_title(source: Any) -> str:
+            for href, title in sections:
+                if isinstance(title, str) and source.url.startswith(href):
+                    return title
+            return str(getattr(source, "section", "") or "").replace("-", " ").title()
+
+        def localize(href: str, lang: str) -> str:
+            if not i18n.enabled or lang == i18n.default_language:
+                return href
+            source = catalog.get(href)
+            if source is not None and source.lang == lang:
+                return href
+            candidate = locale_url(href, lang, i18n)
+            translated = catalog.get(candidate)
+            if translated is not None:
+                return candidate if catalog.can_access_node(translated, subject) else href
+            return candidate if i18n.fallback_to_default else href
+
+        def overflow_href(url: str) -> str:
+            return catalog.scoped_url(backlinks_fragment_href(active_url, page_lang))
+
+        return build_backlinks_view(
+            node,
+            backlinks,
+            catalog.get,
+            page_lang=page_lang,
+            localize=localize,
+            overflow_href=overflow_href,
+            section_title=section_title,
+            translate=partial(self.messages.translate, page_lang),
+        )
+
     def _nav_fragment_src(
         self,
         rail_items: list[dict[str, Any]],
@@ -455,6 +528,7 @@ class RenderContextService:
         request: Any | None = None,
         locale_match: LocalizedNodeMatch | None = None,
         author_chrome: dict[str, Any] | None = None,
+        subject: AccessSubject | None = None,
     ) -> dict[str, Any]:
         self.catalog.refresh_if_stale()
         if locale_match is None:
@@ -547,7 +621,10 @@ class RenderContextService:
             "next_page": next_node,
             "search_query": query,
             "page_count": len(pages),
-            "backlinks": self.catalog.backlinks_for(node),
+            "backlinks": (backlinks := self._readable_backlinks(node, subject)),
+            "backlinks_view": self._backlinks_view(
+                node, page_lang, active_url, rail_items, backlinks, subject
+            ),
             "markdown_url": markdown_page_url(base, active_url),
             **page_metadata(
                 base=base,

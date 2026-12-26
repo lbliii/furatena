@@ -1,0 +1,28 @@
+@plume 1
+title = "Doc Backlinks More"
+
+@layout
+{% def doc_backlinks_more(bv) %}
+  {# Overflow of the capped "Linked from" list: inline groups up to 50 pages, lazy list above. #}
+  {% if bv.overflow_count %}
+  <details class="fura-backlinks__more{% if bv.mode == 'lazy' %} fura-backlinks__more--lazy{% end %}"{% if bv.mode == "lazy" and bv.overflow_href %} data-fura-backlinks-src="{{ bv.overflow_href }}"{% end %}>
+    <summary>{{ bv.more_label }}</summary>
+    {% if bv.mode == "inline" %}
+    {% for group in bv.groups %}
+    <div class="fura-backlinks__group">
+      {% if bv.groups | length > 1 or group.title %}<p class="fura-backlinks__group-title">{{ group.title }} <span class="fura-backlinks__count">({{ group.items | length }})</span></p>{% end %}
+      <ul class="fura-list">
+        {% for ref in group.items %}
+        <li><a href="{{ ref.href }}"{{ route_link_attrs(ref.href) | html_attrs }}>{{ ref.title }}</a></li>
+        {% end %}
+      </ul>
+    </div>
+    {% end %}
+    {% elif bv.overflow_href %}
+    <div class="fura-backlinks__lazy" data-fura-backlinks-body>
+      <a href="{{ bv.overflow_href }}">{{ bv.show_all_label }}</a>
+    </div>
+    {% end %}
+  </details>
+  {% end %}
+{% end %}

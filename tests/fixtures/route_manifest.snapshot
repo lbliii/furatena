@@ -1,6 +1,7 @@
 # Generated pre-refactor route contract. Update intentionally with route changes.
-# handler-origins-sha256: 219aad8c3a4248549ccc432d3c0f871dcb04fad9ad336fadc29b33ce2c5a5261
+# handler-origins-sha256: a4675e7f7f90f5677f7fd69eb4efb2354fc8dc4d95e5cc8354b3f9b51af2e15a
 GET|/|-|furatena|home|html-document|dynamic:view-kind|-
+GET|/_backlinks/{lang}/{rest:path}|-|application|backlinks_fragment|html-document|-|-
 GET|/_fura/content/operations/{operation_id}|-|application|content_refresh_operation|html-document|-|-
 POST|/_fura/content/refresh|-|application|content_refresh|html-document|-|-
 POST|/_fura/content/rollback|-|application|content_rollback|html-document|-|-

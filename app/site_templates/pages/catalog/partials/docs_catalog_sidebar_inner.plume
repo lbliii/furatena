@@ -46,18 +46,18 @@ input = true
 {# Shared sidebar body — wrapped by docs_catalog_sidebar / docs_sidebar_oob. #}
 <div class="chirp-theme-doc-catalog" data-chirp-theme-doc-nav="{{ nav_nojs_catalog_marker ?? 'catalog' }}" data-fura-docs="docs-nav">
   <div class="chirp-theme-doc-catalog__primary">
-    {% call filter_rail(label="Documentation catalog", cls="chirp-theme-doc-catalog-rail") %}
+    {% call filter_rail(label=t('Documentation catalog'), cls="chirp-theme-doc-catalog-rail") %}
       <div class="chirp-theme-doc-catalog-rail__group">
         {% for item in catalog_rail_items ?? () %}
         {% if loop.first %}
         <a class="fura-filter-rail__item chirp-theme-doc-catalog-rail__item{{ ' is-active' if item.active else '' }}"
            href="{{ item.href }}"
-           aria-label="{{ item.title }}"
-           title="{{ item.title }}"
+           aria-label="{{ t('Home') }}"
+           title="{{ t('Home') }}"
            {% if item.active %}aria-current="page"{% endif %}{{ route_link_attrs(item.href) | html_attrs }}>
           <span class="fura-filter-rail__mark chirp-theme-doc-catalog-rail__mark chirp-theme-doc-catalog-rail__brand-mark" aria-hidden="true">{{ item.mark }}</span>
           <span class="fura-filter-rail__body">
-            <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">{{ item.title }}</strong>
+            <strong class="fura-filter-rail__label chirp-theme-doc-catalog-rail__label">{{ t('Home') }}</strong>
           </span>
         </a>
         {% endif %}
@@ -81,7 +81,7 @@ input = true
         {% endfor %}
       </div>
 
-      <div class="chirp-theme-doc-catalog-rail__group chirp-theme-doc-catalog-rail__group--actions" aria-label="Global actions">
+      <div class="chirp-theme-doc-catalog-rail__group chirp-theme-doc-catalog-rail__group--actions" aria-label="{{ t('Global actions') }}">
         <button type="button"
                 class="fura-filter-rail__item chirp-theme-doc-catalog-rail__item chirp-theme-doc-catalog-rail__button nav-search-trigger"
                 title="{{ t('Search') }} (⌘K)"
@@ -111,7 +111,7 @@ input = true
       {% let current = sections | selectattr("active") | first %}
       <div class="docs-section-card">
         <button type="button" popovertarget="reader-sections"
-                aria-label="Switch section, {{ current?.title ?? 'Documentation' }}">
+                aria-label="{{ t('Switch section, {section}', section=current?.title ?? t('Documentation')) }}">
           {% let branch = (nav_items ?? ()) | first %}
           {% if current and not branch?.children and not (api_operations ?? none) %}
           {# A standalone page has no section tree. Keep the site identity. #}

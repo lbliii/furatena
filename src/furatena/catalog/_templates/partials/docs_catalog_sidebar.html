@@ -4,7 +4,7 @@
 
 {% if (fura_static_nav_externalized is defined) and fura_static_nav_externalized() %}
 {% let _nav_lang = active_language ?? (i18n_active_lang ?? 'en') %}
-<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-nav-src="{{ nav_fragment_src ?? ('/_nav/' ~ _nav_lang ~ '/sidebar.html') }}">
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-filter-label="{{ t('Filter this section') }}" data-fura-nav-src="{{ nav_fragment_src ?? ('/_nav/' ~ _nav_lang ~ '/sidebar.html') }}">
   {# Page-specific sidebar pieces (section card, locale and version switchers) stay
      inline; fura-nav.js restores them after loading the shared fragment. The
      section tree itself comes from the fragment. Noscript visitors get the list. #}
@@ -14,7 +14,7 @@
   </div>
   {% end %}
   {% if nav_nojs_inline ?? false %}<noscript>{% end %}
-  <nav class="chirp-theme-docs-nav fura-sidebar fura-sidebar--fallback" aria-label="Documentation navigation">
+  <nav class="chirp-theme-docs-nav fura-sidebar fura-sidebar--fallback" aria-label="{{ t('Documentation navigation') }}">
     <div class="fura-sidebar__section-links chirp-theme-docs-nav__section-links">
       {% let _branch = (nav_items ?? ()) | first %}
       {% if _branch %}
@@ -34,7 +34,7 @@
           {% end %}
         {% end %}
       {% end %}
-      <a class="fura-sidebar__link chirp-theme-docs-nav__link" href="/sitemap.xml">Sitemap</a>
+      <a class="fura-sidebar__link chirp-theme-docs-nav__link" href="/sitemap.xml">{{ t('Sitemap') }}</a>
     </div>
   </nav>
   {% if nav_nojs_inline ?? false %}</noscript>{% end %}
@@ -48,7 +48,7 @@
   {% end %}
 </aside>
 {% else %}
-<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar">
+<aside class="chirp-theme-docs-layout__sidebar" id="docs-sidebar" data-fura-filter-label="{{ t('Filter this section') }}">
   {% include "partials/docs_catalog_sidebar_inner.html" %}
 </aside>
 {% end %}

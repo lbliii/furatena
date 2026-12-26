@@ -27708,12 +27708,13 @@
             "node": "Any",
             "query": "str",
             "request": "Any | None",
-            "return": "dict[str, Any]"
+            "return": "dict[str, Any]",
+            "subject": "AccessSubject | None"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.render_context.RenderContextService.page_context",
-          "signature": "def page_context(self, node: Any, *, query: str = '', request: Any | None = None, locale_match: LocalizedNodeMatch | None = None, author_chrome: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature": "def page_context(self, node: Any, *, query: str = '', request: Any | None = None, locale_match: LocalizedNodeMatch | None = None, author_chrome: dict[str, Any] | None = None, subject: AccessSubject | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/render_context/#furatenacatalogrender_contextrendercontextservicepage_context"
         },
         {
@@ -34198,6 +34199,130 @@
         }
       ],
       "url": "/api/furatena/catalog/view_lint/"
+    },
+    {
+      "description": "Scale-bounded view models for reader widgets.\n\nTemplates render these views instead of raw catalog lists, so caps and\noverflow behaviour live in one tested place.",
+      "name": "furatena.catalog.view_models",
+      "source_path": "src/furatena/catalog/view_models.py",
+      "symbols": [
+        {
+          "annotations": {
+            "href": "str",
+            "section_key": "str",
+            "section_title": "str",
+            "title": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.view_models.BacklinkItem",
+          "signature": "BacklinkItem(title, href, section_key, section_title)",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsbacklinkitem"
+        },
+        {
+          "annotations": {
+            "items": "tuple[BacklinkItem, ...]",
+            "title": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.view_models.BacklinkGroup",
+          "signature": "BacklinkGroup(title, items)",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsbacklinkgroup"
+        },
+        {
+          "annotations": {
+            "featured": "tuple[BacklinkItem, ...]",
+            "groups": "tuple[BacklinkGroup, ...]",
+            "heading": "str",
+            "mode": "OverflowMode",
+            "more_label": "str",
+            "overflow": "tuple[BacklinkItem, ...]",
+            "overflow_href": "str | None",
+            "show_all_label": "str",
+            "target_href": "str",
+            "total": "int"
+          },
+          "description": "Same-locale \"Linked from\" list capped at the approved limits.\n\nUp to ``BACKLINKS_FEATURED`` links show directly. The rest expand inline,\ngrouped by section, while the total is at most ``BACKLINKS_INLINE_MAX``.\nAbove that the rest load on demand from ``overflow_href``.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.view_models.BacklinksView",
+          "signature": "BacklinksView(featured, overflow, groups, total, mode, overflow_href=None, target_href='', heading='Linked from', more_label='', show_all_label='')",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsbacklinksview"
+        },
+        {
+          "annotations": {
+            "return": "int"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.view_models.BacklinksView.overflow_count",
+          "signature": "def overflow_count(self) -> int",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsbacklinksviewoverflow_count"
+        },
+        {
+          "annotations": {
+            "return": "int"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.view_models.BacklinksView.section_count",
+          "signature": "def section_count(self) -> int",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsbacklinksviewsection_count"
+        },
+        {
+          "annotations": {
+            "backlinks": "Iterable[Mapping[str, str]]",
+            "localize": "Callable[[str, str], str] | None",
+            "lookup": "Callable[[str], Any]",
+            "overflow_href": "Callable[[str], str] | None",
+            "page_lang": "str",
+            "return": "BacklinksView",
+            "section_title": "Callable[[Any], str] | None",
+            "target": "Any",
+            "translate": "Callable[..., str] | None"
+          },
+          "description": "Rank and cap the backlinks shown on ``target`` for readers of ``page_lang``.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.view_models.build_backlinks_view",
+          "signature": "def build_backlinks_view(target: Any, backlinks: Iterable[Mapping[str, str]], lookup: Callable[[str], Any], *, page_lang: str, localize: Callable[[str, str], str] | None = None, overflow_href: Callable[[str], str] | None = None, section_title: Callable[[Any], str] | None = None, translate: Callable[..., str] | None = None) -> BacklinksView",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsbuild_backlinks_view"
+        },
+        {
+          "annotations": {
+            "lang": "str",
+            "page_url": "str",
+            "return": "str"
+          },
+          "description": "Static path of the lazy full \"Linked from\" list for one page.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.view_models.backlinks_fragment_href",
+          "signature": "def backlinks_fragment_href(page_url: str, lang: str) -> str",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsbacklinks_fragment_href"
+        },
+        {
+          "annotations": {
+            "lang": "str",
+            "rest": "str",
+            "return": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.view_models.page_url_from_backlinks_fragment",
+          "signature": "def page_url_from_backlinks_fragment(lang: str, rest: str) -> str",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelspage_url_from_backlinks_fragment"
+        },
+        {
+          "annotations": {
+            "items": "Iterable[BacklinkItem]",
+            "return": "tuple[BacklinkGroup, ...]"
+          },
+          "description": "Group backlinks by section, largest group first.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.view_models.group_backlinks",
+          "signature": "def group_backlinks(items: Iterable[BacklinkItem]) -> tuple[BacklinkGroup, ...]",
+          "url": "/api/furatena/catalog/view_models/#furatenacatalogview_modelsgroup_backlinks"
+        }
+      ],
+      "url": "/api/furatena/catalog/view_models/"
     },
     {
       "description": "View resolution and compose context for catalog nodes.",

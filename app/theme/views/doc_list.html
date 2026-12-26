@@ -2,7 +2,7 @@
 {% from "components/doc_breadcrumbs.html" import breadcrumbs %}
 
 {% block catalog_hero_eyebrow %}
-{{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}
+{{ breadcrumbs(breadcrumb_items ?? [{"label": t('Home'), "href": "/"}], t('Breadcrumb')) }}
 {% end %}
 
 {% block catalog_hero_metadata %}

@@ -3345,8 +3345,8 @@
     var field = document.createElement('input');
     field.dataset.sectionFilter = "";
     field.type = 'search';
-    field.placeholder = 'Find a section or page';
-    field.setAttribute('aria-label', 'Filter sections and current tree');
+    field.placeholder = document.body.dataset.furaLabelFindSection || 'Find a section or page';
+    field.setAttribute('aria-label', document.body.dataset.furaLabelFilterTree || 'Filter sections and current tree');
     var results = document.createElement('div');
     results.dataset.sectionFilter = '';
     sheet.querySelector('h2').after(field);
@@ -3724,7 +3724,7 @@
     }
     var words = article.textContent.trim().split(/\s+/).length;
     var time = document.querySelector('[data-reader-time]');
-    if (time) time.textContent = Math.ceil(words / 220) + ' min read';
+    if (time) time.textContent = (time.dataset.readerTimeLabel || '{count} min read').replace('{count}', String(Math.ceil(words / 220)));
     var focus = guide.querySelector('[data-reader-focus]');
     readerHints(guide);
     var focusLabel = focus?.querySelector('span')?.textContent;
@@ -3870,4 +3870,30 @@
       run();
     }
   })();
+
+  // Large "Linked from" lists (> 50 pages) load their full list on first open.
+  // Without JavaScript the <noscript>-free fallback link opens the list page.
+  document.addEventListener('toggle', function (event) {
+    const details = event.target;
+    if (!(details instanceof HTMLDetailsElement) || !details.open) return;
+    const src = details.getAttribute('data-fura-backlinks-src');
+    const body = details.querySelector('[data-fura-backlinks-body]');
+    if (!src || !body || details.hasAttribute('data-fura-backlinks-loaded')) return;
+    details.setAttribute('data-fura-backlinks-loaded', '');
+    fetch(src, { credentials: 'same-origin' })
+      .then(function (response) {
+        if (!response.ok) throw new Error(String(response.status));
+        return response.text();
+      })
+      .then(function (html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const list = doc.querySelector('[data-fura-backlinks-list]');
+        if (!list) throw new Error('missing list');
+        body.replaceChildren(document.importNode(list, true));
+      })
+      .catch(function () {
+        details.removeAttribute('data-fura-backlinks-loaded');
+      });
+  }, true);
+
 })();

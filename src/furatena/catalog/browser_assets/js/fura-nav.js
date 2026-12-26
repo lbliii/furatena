@@ -11,7 +11,7 @@
   'use strict';
 
   var ROOT_SELECTOR = '[data-chirp-theme-doc-nav="catalog"]';
-  var SIDEBAR_LABEL = 'Documentation sections';
+  var SIDEBAR_LABEL = document.body.dataset.furaLabelDocSections || 'Documentation sections';
   var SECTION_SELECTOR = '.chirp-theme-docs-nav__section--has-toggle';
   var TOGGLE_SELECTOR = '.chirp-theme-docs-nav__toggle';
   var ACTIVE_SELECTOR =
@@ -145,7 +145,7 @@
     field.type = 'search';
     field.dataset.treeFilter = '';
     field.autocomplete = 'off';
-    field.placeholder = 'Filter this section';
+    field.placeholder = tree.closest('#docs-sidebar')?.dataset.furaFilterLabel || 'Filter this section';
     field.setAttribute('aria-label', field.placeholder);
     const results = document.createElement('div');
     results.dataset.treeFilter = '';
@@ -165,7 +165,7 @@
         fold.dataset.collapse = String(collapse);
         fold.querySelector('path').setAttribute('d', collapse
           ? 'm5 3 5 4 5-4M5 17l5-4 5 4' : 'm5 7 5-4 5 4m-10 6 5 4 5-4');
-        fold.title = collapse ? 'Collapse all groups' : 'Expand all groups';
+        fold.title = collapse ? (document.body.dataset.furaLabelCollapseGroups || 'Collapse all groups') : (document.body.dataset.furaLabelExpandGroups || 'Expand all groups');
         fold.setAttribute('aria-label', fold.title);
       };
       fold.addEventListener('click', () => {
@@ -487,6 +487,37 @@
     }
     catalogs.forEach(enhanceCatalogRoot);
   }
+
+  // Top-nav overflow: direct links that do not fit beside the actions move into the
+  // Documentation menu, so labels stay whole and the strip never scrolls or overlaps search.
+  const fitDirectLinks = () => {
+    for (const strip of document.querySelectorAll('.docs-direct-links')) {
+      const links = [...strip.children].filter(el => el.tagName === 'A');
+      for (const link of links) link.hidden = false;
+      if (!strip.getClientRects().length || !links.length) continue;
+      const nav = strip.closest('.chirp-theme-shell__desktop-nav') || strip.parentElement;
+      const bar = strip.closest('.fura-navbar') || nav.parentElement;
+      const end = bar.querySelector('.fura-navbar__links--end');
+      const limit = (end || bar).getBoundingClientRect()[end ? 'left' : 'right'] - 8;
+      const fits = () => strip.getBoundingClientRect().right <= limit && strip.scrollWidth <= strip.clientWidth + 1;
+      const overflow = [];
+      for (let i = links.length - 1; i >= 0 && !fits(); i--) {
+        links[i].hidden = true;
+        overflow.unshift(links[i]);
+      }
+      strip.toggleAttribute('data-fura-nav-fitted', true);
+    }
+  };
+  let fitFrame = 0;
+  const scheduleFit = () => {
+    cancelAnimationFrame(fitFrame);
+    fitFrame = requestAnimationFrame(fitDirectLinks);
+  };
+  scheduleFit();
+  window.addEventListener('resize', scheduleFit);
+  document.fonts?.ready.then(scheduleFit);
+  document.addEventListener('htmx:after:swap', scheduleFit);
+  document.addEventListener('htmx:after:settle', scheduleFit);
 
   window.FuraDocsNav = {
     enhance: enhance,

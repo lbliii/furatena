@@ -15,7 +15,10 @@
   #page-root:has([data-reader-bar]) .docs-content :is(table,td,th) {border-color:var(--rule)}
   #page-root:has([data-reader-bar]) .docs-content th {text-transform:none;font-weight:600;color:var(--ink);letter-spacing:normal}
   #page-root:has([data-reader-bar]) .docs-content td {color:var(--ink)}
-  #page-root:has([data-reader-bar]) .docs-content td code {white-space:normal;overflow-wrap:anywhere}
+  /* Table code wraps only between tokens, so identifier columns keep their natural width (QA-14). */
+  #page-root:has([data-reader-bar]) .docs-content :is(td,th) code {white-space:normal;overflow-wrap:break-word;word-break:normal}
+  /* A table wider than the article scrolls sideways instead of squeezing its columns. */
+  #page-root:has([data-reader-bar]) .docs-content > table {display:block;width:max-content;max-width:100%;overflow-x:auto}
 
   /* The base typography uses these aliases for emphasis and inline code. */
   #page-root[data-fura-surface="app"] :where(.docs-content, [data-fura-full-bleed]) {
@@ -850,9 +853,6 @@
     &:hover { text-decoration-thickness: 2px; }
     &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   }
-  @media (width < 40rem) {
-    #page-root:has([data-reader-bar]) .fura-breadcrumbs__current {display:none}
-  }
   #page-root:has(.docs-bar) .docs-guide {
     @media (40rem <= width < 80rem) {
       padding-inline: 0;
@@ -1526,3 +1526,33 @@
   }
 }
 @media print { [data-try-code], [data-inline-edit], .fura-console { display: none; } }
+
+/* Capped "Linked from" list: five related pages, then "+N more". */
+#page-root .fura-backlinks__featured { margin-block: .35rem 0; }
+#page-root .fura-backlinks__more { margin-block-start: .35rem; }
+#page-root .fura-backlinks__more > summary {
+  cursor: pointer; width: fit-content; padding-block: .35rem;
+  color: var(--accent, var(--jade)); font-weight: 550;
+}
+#page-root .fura-backlinks__more > summary:focus-visible { outline: 2px solid var(--jade, currentColor); outline-offset: 2px; }
+#page-root .fura-backlinks__group { margin-block-start: .6rem; }
+#page-root .fura-backlinks__group-title {
+  margin: 0 0 .2rem; color: var(--muted, var(--quiet));
+  font: 600 .78rem/1.4 var(--interface, system-ui); letter-spacing: .04em; text-transform: uppercase;
+}
+#page-root .fura-backlinks__count { font-weight: 450; letter-spacing: normal; }
+#page-root .fura-backlinks__group .fura-list { margin-block: 0; }
+#page-root .fura-backlinks__lazy { padding-block: .35rem; }
+#reader-links .fura-backlinks__more { margin-block-start: .5rem; }
+
+.fura-backlinks-page { margin: 0; background: Canvas; color: CanvasText; font: 16px/1.55 system-ui, sans-serif; }
+.fura-backlinks-page__main { max-width: 48rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+.fura-backlinks-page__back { margin: 0 0 1rem; }
+.fura-backlinks-page h1 { margin: 0 0 1rem; font-size: 1.75rem; }
+.fura-backlinks-page .fura-backlinks__group { margin-block-start: 1.25rem; }
+.fura-backlinks-page .fura-backlinks__group-title { margin: 0 0 .35rem; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
+.fura-backlinks-page .fura-list { margin: 0; padding-inline-start: 1.2rem; }
+.fura-backlinks-page .fura-list li { margin-block: .2rem; }
+/* The lazy full list repeats the featured pages, so hide them while it is open. */
+:is(#page-root, #reader-links) :has(> .fura-backlinks__more--lazy[open]) > .fura-backlinks__featured { display: none; }
+#reader-links:has(.fura-backlinks__more--lazy[open]) > a[href] { display: none; }

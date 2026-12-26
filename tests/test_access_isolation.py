@@ -336,3 +336,42 @@ def test_cross_tenant_or_missing_gateway_context_fails_before_surface_access() -
     with pytest.raises(GatewayIdentityError) as unavailable:
         map_gateway_claims(claims, trusted_transport=False)
     assert unavailable.value.code == "untrusted_transport"
+
+
+@pytest.mark.parametrize(("team", "expected"), [("alpha", 200), ("beta", 404)])
+async def test_backlinks_fragment_respects_page_access(
+    isolated_app: Path, team: str, expected: int
+) -> None:
+    client = TestClient(_docs(isolated_app, _subject("reader", team=team)).create_app())
+    response = await client.get("/_backlinks/en/docs/team-alpha/index.html")
+    assert response.status == expected
+    assert ("Team Alpha runbook" in response.text) is (expected == 200)
+
+
+async def test_author_navigation_keeps_team_titles_out_of_other_sessions(
+    isolated_app: Path,
+) -> None:
+    with (isolated_app / "content/docs/team-alpha.md").open("a") as page:
+        page.write("\n[Public guide](/docs/public/)\n")
+    for team in ("beta", "alpha"):
+        async with TestClient(
+            _docs(isolated_app, _subject("reader", team=team)).create_app()
+        ) as client:
+            for path in (
+                "/docs/public/",
+                "/docs/",
+                "/_nav/en/sidebar.html",
+                "/search",
+                "/_backlinks/en/docs/public/index.html",
+            ):
+                response = await client.get(path)
+                assert response.status == 200
+                assert ("Team Alpha runbook" in response.text) is (team == "alpha"), path
+                assert "Admin runbook" not in response.text
+                if team == "beta":
+                    assert "/docs/team-alpha/" not in response.text
+                    assert "Protected Alpha handbook" not in response.text
+            missing = await client.get("/does-not-exist/")
+            assert missing.status == 404
+            assert "Team Alpha runbook" not in missing.text
+            assert "/docs/team-alpha/" not in missing.text

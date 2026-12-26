@@ -2,7 +2,7 @@
 {% from "components/doc_breadcrumbs.html" import breadcrumbs %}
 
 {% block catalog_hero_eyebrow %}
-{{ breadcrumbs(breadcrumb_items ?? [{"label": "Home", "href": "/"}]) }}
+{{ breadcrumbs(breadcrumb_items ?? [{"label": t('Home'), "href": "/"}], t('Breadcrumb')) }}
 {% end %}
 
 {% block catalog_article %}
@@ -29,7 +29,7 @@
   {% elif node.edition %}
   <span>{{ node.edition }}</span>
   {% end %}
-  <span data-reader-time></span>
+  <span data-reader-time data-reader-time-label="{{ t('{count} min read') }}"></span>
 </span>
 {% end %}
 {% end %}
