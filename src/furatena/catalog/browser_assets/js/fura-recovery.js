@@ -20,8 +20,8 @@
     return node;
   }
 
-  function button(text, onClick) {
-    const control = element("button", text);
+  function button(icon, label, onClick) {
+    const control = window.FuraAuthor.tool(element("button", ""), icon, label);
     control.type = "button";
     control.addEventListener("click", onClick);
     return control;
@@ -133,7 +133,7 @@
         state.root.querySelector("[data-open-recovery]").hidden = true;
       } else remaining.querySelector("a, button").focus();
     }
-    const discard = button("Discard", async () => {
+    const discard = button("trash", "Discard", async () => {
       if (!confirm("Permanently discard this recovery copy?")) return;
       try {
         await send(state.token, "discard", info);
@@ -188,8 +188,8 @@
       };
       if (stale) row.append(element("strong", "File changed"));
       row.append(when);
-      if (!stale) row.append(button("Restore", () => open(true)));
-      const compare = button("Compare", () => {
+      if (!stale) row.append(button("restore", "Restore", () => open(true)));
+      const compare = button("compare", "Compare", () => {
         if (!box.hidden) {
           box.hidden = true;
           state.comparing = null;
@@ -239,8 +239,7 @@
       if (!root.isConnected) return;
       const trigger = root.querySelector("[data-open-recovery]");
       const header = element("header", "");
-      const closeButton = button("×", () => panel.close());
-      closeButton.setAttribute("aria-label", "Close");
+      const closeButton = button("close", "Close", () => panel.close());
       header.append(element("strong", "Private drafts"), element("small", "Kept for 7 days"), closeButton);
       panel.append(header);
       trigger.onclick = () => panel.showModal();

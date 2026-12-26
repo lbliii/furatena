@@ -919,6 +919,11 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
         assert await current.inner_text() == "Page"
         assert await breadcrumb.get_by_role("link", name="Page", exact=True).count() == 0
         assert await breadcrumb.get_by_role("link", name="Home", exact=True).is_visible()
+        assert await chrome.locator(".fura-author-chrome__read-actions").evaluate(
+            """bar => [...bar.querySelectorAll('button, a')].every(el =>
+                el.title && el.getAttribute('aria-label') && el.querySelector('svg') &&
+                !el.innerText.trim() && el.offsetWidth <= 44)"""
+        )
         workflow_box = await chrome.locator("[data-fura-author-open-workflow]").bounding_box()
         assert workflow_box is not None
         for box in (workflow_box, read_boxes["chrome"], read_boxes["article"]):
@@ -2286,7 +2291,10 @@ async def test_pages_finds_and_creates_a_draft(
         await _studio_command(page, "Body")
         await expect(page.get_by_label("Page body")).to_have_value(re.compile("Preloaded target"))
         await page.locator(".fura-studio-crumb a").click()
-        await page.locator(".fura-new-page summary").click()
+        toggle = page.locator(".fura-new-page summary")
+        closed = await toggle.bounding_box()
+        await toggle.click()
+        assert await toggle.bounding_box() == closed
         await page.locator(".fura-new-page input[name=title]").fill("Getting started")
         await page.get_by_label("Page path").fill("docs/page")
         await page.get_by_role("button", name="Start writing").click()
@@ -2421,24 +2429,32 @@ async def test_studio_section_and_recovery(
         toolbar = page.locator(".fura-writing-bar")
         for width in (390, 320):
             await page.set_viewport_size({"width": width, "height": 760})
-            await expect(
-                page.locator(".fura-page-options [data-studio-view=preview]")
-            ).to_be_attached()
+            preview = toolbar.locator("[data-studio-view=preview]")
+            await expect(preview).to_be_visible(visible=width == 390)
+            assert await toolbar.locator("button:visible, a:visible, summary:visible").evaluate_all(
+                """items => items.every(el => !el.innerText.trim() && el.title &&
+                   el.getAttribute('aria-label') && el.querySelector('svg[aria-hidden=true]'))"""
+            )
             assert await toolbar.evaluate(
                 "e => e.offsetHeight <= 48 && e.scrollWidth <= e.clientWidth"
             )
         await _studio_command(page, "Preview")
         await page.get_by_role("button", name="Write", exact=True).click()
         await expect(page.get_by_label("Visual editor")).to_be_focused()
-        await page.locator(".fura-section-context summary").click()
-        await expect(page.get_by_role("button", name="Edit whole page")).to_be_visible()
-        await page.keyboard.press("Escape")
+        expand = page.get_by_role("button", name="Edit whole page")
+        await expect(expand).to_be_visible()
+        await expect(expand).to_have_attribute("title", re.compile("Edit whole page"))
         await expect(page).to_have_url(url)
         await trigger.click()
         await page.keyboard.press("Escape")
         await expect(trigger).to_be_focused()
         await expect(page).to_have_url(url)
         await trigger.click()
+        for name in ("Restore", "Compare", "Discard"):
+            action = page.get_by_role("button", name=name, exact=True)
+            await expect(action).to_have_attribute("title", name)
+            await expect(action.locator("svg")).to_be_visible()
+            await expect(action).to_have_text("")
         await page.get_by_role("button", name="Restore", exact=True).click(timeout=5000)
         await expect(page.get_by_label("Markdown source")).to_have_value(
             original.replace("Choose", "Enter")
@@ -2446,6 +2462,18 @@ async def test_studio_section_and_recovery(
         await page.get_by_role("button", name="Save source").click()
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         assert path.read_text() == original.replace("Choose", "Enter")
+        await page.goto(base + "/docs/page/")
+        await page.locator("#setup .fura-edit-section").click()
+        await _studio_command(page, "Section")
+        await page.get_by_label("Section Markdown").fill(section.replace("Choose", "Type"))
+        await expand.press("Enter")
+        await expect(expand).to_be_hidden()
+        assert "section=" not in page.url
+        body = await page.get_by_label("Page body").input_value()
+        assert "Type a name." in body and "## Next" in body
+        await page.get_by_role("button", name="Save source").click()
+        await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+        assert path.read_text() == original.replace("Choose", "Type")
         await page.goto(base + "/docs/_author/dashboard")
         await expect(page.locator("[data-recovery-panel] strong")).to_be_attached()
         await expect(page.locator("[data-recovery-panel]")).to_be_hidden()
@@ -2646,6 +2674,8 @@ async def test_studio_visual_image_and_source_round_trip(
         await trigger.focus()
         await trigger.press("Enter")
         await expect(image_menu.get_by_role("button", name="Edit image")).to_be_visible()
+        await expect(image_menu.locator(".fura-block-actions")).to_have_text("")
+        await expect(image_menu.get_by_title("Edit image").locator("svg")).to_be_visible()
         await page.keyboard.press("Escape")
         await expect(trigger).to_be_focused()
         await trigger.click()
@@ -2689,7 +2719,10 @@ async def test_pages_organize(browser: Browser, author_server: tuple[str, Path])
     try:
         await page.goto(base + "/docs/_author/dashboard")
         await open_page()
-        await panel.get_by_role("button", name="Move Page down").click()
+        down = panel.get_by_role("button", name="Move Page down")
+        await expect(down.locator("svg")).to_be_visible()
+        await expect(down).to_have_text("")
+        await down.click()
         await expect(panel.locator("li").first).to_contain_text("Target")
         await panel.get_by_role("button", name="Save order").click()
         await expect(panel).not_to_be_visible()

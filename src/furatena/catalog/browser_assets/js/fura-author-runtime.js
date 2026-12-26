@@ -705,5 +705,22 @@
       startPollingFallback();
     }
   }
-  window.FuraAuthor = { setupAuthorReload, studioHasDraft };
+  // Clone the active workspace's Plume glyphs, including after an HTMX swap.
+  function icon(name) {
+    const bank = document.querySelector("main:is(#author-dashboard, #author-studio-workspace) > template[data-studio-icons]");
+    return bank?.content.querySelector('[data-glyph="' + name + '"] svg')?.cloneNode(true);
+  }
+
+  // Actions use one glyph and a stable accessible name. Fall back to the name
+  // alone when a custom theme does not include the Studio icon template.
+  function tool(control, name, label) {
+    control.title = label;
+    control.setAttribute("aria-label", label);
+    const glyph = icon(name);
+    control.classList.toggle("fura-tool", !!glyph);
+    control.replaceChildren(glyph || label);
+    return control;
+  }
+
+  window.FuraAuthor = { setupAuthorReload, studioHasDraft, icon, tool };
 })();

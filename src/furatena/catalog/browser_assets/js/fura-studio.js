@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const narrow = window.matchMedia("(max-width: 760px)");
-  const compact = window.matchMedia("(max-width: 415px)");
+  const compact = window.matchMedia("(max-width: 355px)");
   let studio;
   let editor;
   let sourceField;
@@ -63,7 +63,8 @@
       link.className = "fura-edit-section";
       link.setAttribute("hx-boost", "false");
       link.setAttribute("aria-label", "Edit this section · " + heading.textContent.trim());
-      link.textContent = "Edit section";
+      link.title = "Edit section";
+      link.append(page.querySelector("svg")?.cloneNode(true) || link.title);
       link.addEventListener("mousedown", event => event.preventDefault());
       link.addEventListener("click", () => {
         const hint = selectionHint(article);
@@ -83,8 +84,13 @@
     section = null;
     suffix = "";
     const context = studio.querySelector(".fura-section-context");
-    context.open = false;
     context.hidden = true;
+    const back = studio.querySelector("[data-return-page]");
+    if (back) {
+      back.hash = "";
+      back.title = "View page";
+      back.setAttribute("aria-label", back.title);
+    }
     const url = new URL(location.href);
     for (const key of ["section", "revision", "range"]) url.searchParams.delete(key);
     history.replaceState(history.state, "", url);
@@ -124,7 +130,8 @@
     const back = studio.querySelector("[data-return-page]");
     if (back) {
       back.hash = anchor;
-      back.textContent = "Back to section";
+      back.title = "Back to section";
+      back.setAttribute("aria-label", back.title);
     }
     url.searchParams.set("revision", revision);
     history.replaceState(history.state, "", url);
@@ -247,7 +254,10 @@
     if (body && field.value !== text) field.value = text;
     editor = body ? field : sourceField;
     studio.querySelectorAll("[data-edit-area]").forEach(button => {
-      if (button.dataset.editArea === "body") button.textContent = section ? "Section" : "Body";
+      if (button.dataset.editArea === "body") {
+        button.setAttribute("aria-label", section ? "Section" : "Body");
+        button.title = section ? "Section Markdown" : "Markdown body";
+      }
       button.setAttribute("aria-pressed", String(button.dataset.editArea === area));
     });
     update();
@@ -432,8 +442,8 @@
     const toggle = studio.querySelector("[data-live-preview]");
     toggle.parentElement.hidden = false;
     toggle.checked = live;
-    studio.querySelector('[form="author-studio-form"]').title =
-      /Mac|iPhone|iPad/.test(navigator.platform) ? "Save (⌘ S)" : "Save (Ctrl S)";
+    const save = studio.querySelector('[form="author-studio-form"]');
+    save.title = save.getAttribute("aria-label") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘ S)" : " (Ctrl S)");
     studio.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (button?.dataset.editArea && !editor.readOnly && !editor.disabled) {

@@ -9,10 +9,9 @@
   }
 
   function tool(label, symbol, run) {
-    const button = el("button", symbol);
+    const button = el("button", label);
     button.type = "button";
-    button.title = label;
-    button.setAttribute("aria-label", label);
+    if (symbol) window.FuraAuthor.tool(button, symbol, label);
     button.onclick = run;
     return button;
   }
@@ -81,7 +80,7 @@
         state.order.forEach((path, i) => {
           const row = el("li");
           const name = pages.get(path);
-          const label = tool(name, name, () => {
+          const label = tool(name, null, () => {
             selected = path;
             for (const item of list.children) item.removeAttribute("aria-current");
             row.setAttribute("aria-current", "page");
@@ -89,8 +88,8 @@
           label.className = "fura-order-label";
           label.title = name + " · /" + path + "/";
           if (path === selected) row.setAttribute("aria-current", "page");
-          const up = tool("Move " + name + " up", "↑", () => move(i, i - 1, 0));
-          const down = tool("Move " + name + " down", "↓", () => move(i, i + 1, 1));
+          const up = tool("Move " + name + " up", "arrow-up", () => move(i, i - 1, 0));
+          const down = tool("Move " + name + " down", "arrow-down", () => move(i, i + 1, 1));
           up.disabled = !i;
           down.disabled = i === state.order.length - 1;
           row.draggable = true;
@@ -161,7 +160,7 @@
           input.required = true;
           input.setAttribute("aria-label", "Old path " + (i + 1));
           input.oninput = () => { state.aliases[i] = input.value; update(); };
-          row.append(input, tool("Remove redirect " + (i + 1), "×", () => {
+          row.append(input, tool("Remove redirect " + (i + 1), "trash", () => {
             state.aliases.splice(i, 1);
             draw();
             update();
@@ -169,7 +168,7 @@
           }));
           body.append(row);
         });
-        body.append(tool("Add redirect", "+ Add redirect", () => {
+        body.append(tool("Add redirect", "plus", () => {
           state.aliases.push("");
           draw();
           update();
@@ -184,7 +183,7 @@
       for (const item of modes.children) item.setAttribute("aria-pressed", item.dataset.mode === mode);
       body.replaceChildren();
       status.textContent = "";
-      save.textContent = {order: "Save order", move: "Move page", redirects: "Save redirects"}[mode];
+      window.FuraAuthor.tool(save, "check", {order: "Save order", move: "Move page", redirects: "Save redirects"}[mode]);
       ({order: navigation, move: movePage, redirects})[mode]();
       update();
     }
@@ -197,7 +196,7 @@
     body.replaceChildren();
     status.textContent = "Loading…";
     modes.hidden = error.hidden = save.disabled = true;
-    save.textContent = "Save";
+    window.FuraAuthor.tool(save, "check", "Save");
     panel.showModal();
     form.onsubmit = async e => {
       e.preventDefault();
