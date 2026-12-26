@@ -1506,6 +1506,9 @@ class DocsApp:
             "title": node.title,
             "source_path": source_path,
             "source_exists": source["exists"],
+            "can_manage": evaluate_author_access(
+                "status", AccessPolicy(), self._browser_author_subject()
+            ).allowed,
             "can_edit": source["exists"]
             and self._studio_editable(node, self._browser_author_subject()),
             "content_format": node.content_format,
@@ -1688,6 +1691,9 @@ class DocsApp:
         base = "/docs/_author/dashboard?" + urlencode({"q": query, "visibility": state})
         return {
             "name": mount.label,
+            "retry": _query_bool(request, "new", default=False),
+            "title": request.query.get("title") or "",
+            "slug": request.query.get("slug") or "",
             "can_create": evaluate_author_access("new", mount.access, subject).allowed,
             "query": query,
             "visibility": state,

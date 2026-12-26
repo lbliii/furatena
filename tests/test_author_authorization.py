@@ -119,6 +119,8 @@ def test_browser_enforces_same_matrix_for_htmx_and_fallback(
         source_revision = _source_revision_context(page) if "edit" in allowed else None
         base_headers = {"Cookie": cookie, "X-CSRF-Token": token}
 
+        assert (">Edit page</a>" in page.text) is ("edit" in allowed)
+        assert ('href="/docs/_author/dashboard">Pages</a>' in page.text) is ("edit" in allowed)
         preview_path = "/docs/_author/studio/preview"
         draft = {"source": "## Unpublished\n\n<script>unsafe()</script>"}
         assert asyncio.run(client.post(preview_path, data=draft)).status == 403

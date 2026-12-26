@@ -5,6 +5,9 @@ title = "Author Dashboard"
 [types.Library]
 name = "str"
 can_create = "bool"
+retry = "bool"
+title = "str"
+slug = "str"
 query = "str"
 visibility = "str"
 choices = "list[str]"
@@ -84,13 +87,14 @@ input = true
   </header>
 
   {% if library.can_create %}
-  <details class="fura-new-page">
+  <details class="fura-new-page"{% if library.retry %} open{% end %}>
     <summary class="chirp-theme-button chirp-theme-button--primary">New page</summary>
     <form method="get" action="/docs/_author/studio" hx-boost="false" class="fura-library-fields">
       <input type="hidden" name="new" value="1">
       <input type="hidden" name="view" value="body">
-      <label>Title<input name="title" required placeholder="Your first project" maxlength="180"></label>
-      <label>Page path<input name="slug" required placeholder="docs/first-project" pattern="[a-zA-Z0-9_\-]+(/[a-zA-Z0-9_\-]+)*" title="Use letters, numbers, dashes or underscores. Separate folders with a slash and omit .md."></label>
+      {% if library.retry %}<small role="alert">That path is unavailable. Choose a different page path.</small>{% end %}
+      <label>Title<input name="title" value="{{ library.title }}" required placeholder="Your first project" maxlength="180"></label>
+      <label>Page path<input name="slug" value="{{ library.slug }}" required placeholder="docs/first-project" pattern="[a-zA-Z0-9_\-]+(/[a-zA-Z0-9_\-]+)*" title="Use letters, numbers, dashes or underscores. Separate folders with a slash and omit .md."></label>
       <button type="submit" class="chirp-theme-button chirp-theme-button--primary">Start writing</button>
       <small>Use a path like docs/first-project without .md. The file is created when you save the draft.</small>
     </form>
@@ -116,7 +120,7 @@ input = true
         <a class="fura-page-row" href="{{ item.href }}&amp;view=body" hx-boost="false">
           <span><strong>{{ item.title }}</strong><small>{{ item.path }}</small></span>
           <span class="fura-visibility" data-visibility="{{ item.visibility }}">{{ item.visibility | title }}</span>
-          <span class="fura-edit-label">Edit <span aria-hidden="true">→</span></span>
+          <span class="fura-edit-label"><span>Edit</span> <span aria-hidden="true">→</span></span>
         </a>
       </li>
       {% end %}

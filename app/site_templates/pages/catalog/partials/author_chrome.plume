@@ -61,7 +61,9 @@ title = "Author Chrome"
         <span aria-hidden="true"></span>
         <span class="fura-author-chrome__connection-label">Connecting</span>
       </div>
+      {% if author_chrome.can_manage %}
       <a class="fura-author-chrome__action" hx-boost="false" href="{{ author_chrome.actions.dashboard }}">Pages</a>
+      {% end %}
       <button
         type="button"
         class="fura-author-chrome__action"

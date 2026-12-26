@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from html import escape
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from chirp import (
     OOB,
@@ -712,6 +713,8 @@ def register_author_routes(docs: Any, app: App) -> None:
         node = self._author_node_from_request_or_none(request)
         create = _query_bool(request, "new", default=False)
         if node is None and not create:
+            if not request.query.get("slug") and not request.query.get("node_id"):
+                return Response("", status=303).with_header("Location", "/docs/_author/dashboard")
             raise NotFound("Author studio target not found.")
         if create:
             denied = self._browser_author_denial("new")
@@ -722,7 +725,17 @@ def register_author_routes(docs: Any, app: App) -> None:
                 and request.query.get("profile") not in self.config.profiles
             ):
                 return Response("Unknown or disabled content profile", status=400)
-        if node is not None:
+            # A request for a new page must never become an edit of an
+            # existing file. Return the entered values to the creation form.
+            slug = (request.query.get("slug") or "").strip().strip("/")
+            if node is not None or not slug or slug.split("/")[-1] == "_index":
+                retry = urlencode(
+                    {"new": "1", "slug": slug, "title": request.query.get("title") or ""}
+                )
+                return Response("", status=303).with_header(
+                    "Location", f"/docs/_author/dashboard?{retry}"
+                )
+        elif node is not None:
             denied = self._browser_node_denial(node, "read")
             if denied is not None:
                 return denied
@@ -823,7 +836,7 @@ def register_author_routes(docs: Any, app: App) -> None:
         if _author_authorization_denied(result):
             return _json_response({"ok": False, "data": result.to_dict()}, status=403)
         self._reindex_author_result(result)
-        node = self.catalog.get_by_slug(slug)
+        node = None if create and not result.ok else self.catalog.get_by_slug(slug)
         ctx = self._author_studio_context(
             request,
             node=node,

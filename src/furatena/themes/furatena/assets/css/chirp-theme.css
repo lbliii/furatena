@@ -8113,8 +8113,8 @@ a.chirp-theme-button {
   .fura-studio-modes [data-studio-view="split"] { display: none; }
   .fura-library-fields > input { flex-basis: 100%; }
   .fura-library-fields select { flex: 1; }
-  .fura-library .fura-page-row { grid-template-columns: minmax(0,1fr) auto; gap: var(--fura-spacing-sm); }
-  .fura-page-row .fura-edit-label { display: none; }
+  .fura-library .fura-page-row { grid-template-columns: minmax(0,1fr) auto auto; gap: var(--fura-spacing-sm); }
+  .fura-page-row .fura-edit-label > span:first-child { display: none; }
   .fura-library-fields input, .fura-library-fields select, .chirp-theme-author-studio__editor textarea { font-size: 1rem; }
   .fura-writing-footer select { width: 100%; }
   .fura-format-tools button, .fura-studio-modes button { min-height: var(--studio-control); }

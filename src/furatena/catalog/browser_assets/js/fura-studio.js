@@ -115,7 +115,7 @@
     status.dataset.unsaved = String(dirty);
     if (dirty) status.removeAttribute("data-author-studio-saved");
     const source = sourceField.value;
-    const content = source.slice(frontmatter(source).length);
+    const content = bodyOnly ? editor.value : source.slice(frontmatter(source).length);
     const words = content.match(/[\p{L}\p{N}]+/gu)?.length || 0;
     studio.querySelector("[data-writing-stats]").textContent = words + (words === 1 ? " word" : " words");
     const outline = studio.querySelector("[data-studio-outline]");
@@ -145,7 +145,10 @@
       italic: ["*", "*", "italic text"], code: ["`", "`", "code"],
       link: ["[", "](url)", "link text"],
     }[kind];
-    if (kind === "heading") start = editor.value.lastIndexOf("\n", start - 1) + 1;
+    if (kind === "heading") {
+      start = editor.value.slice(0, start).lastIndexOf("\n") + 1;
+      hint = editor.value[end] && editor.value[end] !== "\n" ? "" : hint;
+    }
     const selected = editor.value.slice(start, end);
     const text = selected || hint;
     if (kind === "heading" && /^#{1,6} /.test(selected)) prefix = "";
@@ -221,6 +224,15 @@
         editor.focus();
       }
     });
+    if (studio.dataset.authorStudioMode === "edit" && studio.querySelector("[data-author-studio-saved]")) {
+      const url = new URL(location.href);
+      if (url.searchParams.has("new")) {
+        url.searchParams.delete("new");
+        url.searchParams.delete("title");
+        url.searchParams.delete("profile");
+        history.replaceState(history.state, "", url);
+      }
+    }
     setArea(bodyOnly);
     setView(mode);
     if (samePage && pending) {
@@ -243,18 +255,46 @@
     }
   });
   document.addEventListener("htmx:before:request", event => {
-    if (!editor || event.detail.ctx.sourceElement !== editor.form) return;
+    if (!editor?.isConnected) return;
+    const ctx = event.detail.ctx;
+    if (ctx.sourceElement !== editor.form) {
+      if (ctx.target?.contains(studio) && ctx.target !== studio &&
+          window.FuraAuthor.studioHasDraft(sourceField) &&
+          !window.confirm("Leave this page and discard unsaved changes?")) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (editor.readOnly || editor.disabled) {
+      event.preventDefault();
+      return;
+    }
     pending = {start: editor.selectionStart, end: editor.selectionEnd, scroll: editor.scrollTop,
       focus: document.activeElement === editor};
     editor.readOnly = true;
     studio.querySelector(".fura-save-state").textContent = "Saving…";
   });
-  document.addEventListener("htmx:after:request", event => {
-    if (!editor || event.detail.ctx.sourceElement !== editor.form) return;
-    editor.readOnly = false;
-    if (!event.detail.ctx.response?.raw?.ok) {
-      studio.querySelector(".fura-save-state").textContent = "Save failed · keep your edits";
+  document.addEventListener("htmx:before:swap", event => {
+    const ctx = event.detail.ctx;
+    if (!editor || ctx.target !== studio) return;
+    // Validation and revision conflicts return a full workspace with the
+    // draft intact. Never swap an expired session, login or JSON error into it.
+    const response = document.createElement("template");
+    response.innerHTML = ctx.text || "";
+    if (!response.content.querySelector("#author-studio-workspace")) {
+      ctx.swap = "none";
+      event.preventDefault();
     }
+  });
+  document.addEventListener("htmx:finally:request", event => {
+    const ctx = event.detail.ctx;
+    if (!editor?.isConnected || ctx.sourceElement !== editor.form) return;
+    pending = null;
+    editor.readOnly = false;
+    const denied = [401, 403].includes(ctx.response?.status);
+    studio.querySelector(".fura-save-state").textContent = denied
+      ? "Save failed · check your access and retry"
+      : "Save failed · check your connection and retry";
   });
   narrow.addEventListener("change", () => { if (editor?.isConnected && mode) setView(mode); });
   window.FuraStudio = {bind};

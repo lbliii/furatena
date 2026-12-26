@@ -2211,6 +2211,12 @@ async def test_pages_finds_and_creates_a_draft(
         await page.locator(".fura-studio-crumb a").click()
         await page.locator(".fura-new-page summary").click()
         await page.locator(".fura-new-page input[name=title]").fill("Getting started")
+        await page.get_by_label("Page path").fill("docs/page")
+        await page.get_by_role("button", name="Start writing").click()
+        await expect(page.get_by_text("That path is unavailable.", exact=False)).to_be_visible()
+        await expect(page.locator(".fura-new-page input[name=title]")).to_have_value(
+            "Getting started"
+        )
         await page.get_by_label("Page path").fill("docs/getting-started")
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         await page.get_by_role("button", name="Start writing").click()
@@ -2223,5 +2229,45 @@ async def test_pages_finds_and_creates_a_draft(
         await search.press("Enter")
         await expect(page.locator(".fura-library")).to_contain_text("Getting started")
         await expect(page.locator(".fura-library")).not_to_contain_text("target.md")
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_failed_save_keeps_body_editable_for_retry(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    base_url, path = author_server
+    context = await browser.new_context()
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    original = path.read_text()
+    try:
+        await page.goto(base_url + "/docs/_author/studio?slug=docs/page&view=body")
+        body = page.get_by_label("Page body", exact=True)
+        await body.fill("A draft that must survive.")
+        save = page.get_by_role("button", name="Save source")
+        status = page.locator(".fura-save-state")
+        await page.route("**/studio/save", lambda route: route.abort(), times=1)
+        await save.click()
+        await expect(status).to_contain_text("connection")
+        await expect(body).to_be_editable()
+        await page.route(
+            "**/studio/save",
+            lambda route: route.fulfill(status=403, json={"error": "Session expired"}),
+            times=1,
+        )
+        await save.click()
+        await expect(status).to_contain_text("access")
+        await expect(body).to_be_editable()
+        await expect(body).to_have_value("A draft that must survive.")
+        assert path.read_text() == original
+        await save.click()
+        await expect(status).to_have_text("Saved")
+        await expect(body).to_be_editable()
+        assert path.read_text().endswith("A draft that must survive.")
     finally:
         await context.close()
