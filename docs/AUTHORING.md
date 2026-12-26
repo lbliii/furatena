@@ -14,7 +14,7 @@ In the Docs layout, choose **Edit page** in the author bar or **Pages** to searc
 
 For a new page, choose **New page**, enter a title and a path such as `docs/first-project`, then **Start writing**. Choose a content profile before writing if you want an outline. **Create draft** writes the file. An existing page opens with its saved visibility.
 
-**Body** edits Markdown while preserving the metadata at the top. **Source** includes that metadata. A direct Studio URL without `view=body` opens Source. Use the formatting buttons on selected text, jump to a heading, or press Ctrl/⌘ S to save. On small screens, switch between **Write** and **Preview**.
+**Edit page** and **Pages** open a single writing column. Choose **Split** on a wider screen to see the preview alongside your work. **Body** edits Markdown while preserving the metadata at the top. **Source** includes that metadata. A direct Studio URL without `view=body` opens Source. Use the formatting buttons on selected text, jump to a heading, or press Ctrl/⌘ S to save. On small screens, switch between **Write** and **Preview**.
 
 **Preview** or **Live preview** sends unsaved Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Save before submitting for [review](STUDIO_REVIEW.md).
 

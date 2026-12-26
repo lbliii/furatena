@@ -181,7 +181,9 @@
       pending = null;
       bodyOnly = new URLSearchParams(location.search).get("view") === "body";
       live = false;
-      mode = "split";
+      // Reader and library entry favors prose. Existing source links keep
+      // their side-by-side view, including on a workspace refresh.
+      mode = bodyOnly ? "write" : "split";
     }
     studio.querySelectorAll(".fura-studio-modes, .fura-format-tools, .fura-writing-footer").forEach(el => el.hidden = false);
     const toggle = studio.querySelector("[data-live-preview]");
@@ -199,6 +201,7 @@
       if (button?.dataset.studioView) {
         if (button.dataset.studioView === "preview") live = toggle.checked = true;
         setView(button.dataset.studioView);
+        if (mode === "write") editor.focus({preventScroll: true});
       }
     });
     studio.addEventListener("input", event => {

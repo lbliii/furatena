@@ -2149,16 +2149,33 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
         await page.goto(base_url + "/docs/page/")
-        await page.get_by_role("link", name="Edit page", exact=True).click()
+        reader_font = await page.locator(".docs-content p").first.evaluate(
+            "el => getComputedStyle(el).fontFamily"
+        )
+        edit_action = page.get_by_role("link", name="Edit page", exact=True)
+        action_color = await edit_action.evaluate("el => getComputedStyle(el).backgroundColor")
+        await edit_action.click()
         body = page.get_by_label("Page body", exact=True)
         await expect(body).to_have_value(re.compile(r"^# Page"))
+        await expect(page.get_by_role("button", name="Write", exact=True)).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        await expect(page.get_by_label("Rendered preview")).to_be_hidden()
+        await expect(body).to_have_css("font-family", reader_font)
+        await expect(page.get_by_role("button", name="Save source")).to_have_css(
+            "background-color", action_color
+        )
         await body.fill("## Installation\n\nQuick start")
         await body.evaluate("el => el.setSelectionRange(17, 22)")
         await page.get_by_role("button", name="Bold", exact=True).click()
         await expect(body).to_have_value("## Installation\n\n**Quick** start")
         await expect(page.get_by_role("status").filter(has_text="Unsaved changes")).to_be_visible()
+        await page.get_by_role("button", name="Split", exact=True).click()
         await page.get_by_label("Live preview").check()
         preview = page.get_by_label("Rendered preview")
+        await expect(preview.locator(".docs-content p").first).to_have_css(
+            "font-family", reader_font
+        )
         await expect(preview.locator("strong")).to_have_text("Quick")
         assert path.read_text() == original
         await page.get_by_label("Live preview").uncheck()
@@ -2185,6 +2202,9 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
         await expect(body).to_be_hidden()
         await page.get_by_role("button", name="Write", exact=True).click()
         await expect(body).to_have_value("## Updated on mobile")
+        await expect(body).to_be_focused()
+        await page.set_viewport_size({"width": 320, "height": 760})
+        await expect(page.locator(".fura-studio-crumb a")).to_have_css("white-space", "nowrap")
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors
     finally:
