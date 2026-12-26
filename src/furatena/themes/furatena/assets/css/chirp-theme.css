@@ -8177,6 +8177,16 @@ main#author-studio-workspace form#author-studio-form > .fura-panel-bar {
   color: var(--fura-text-muted);
   padding: var(--fura-spacing);
 }
+main#author-studio-workspace #author-studio-form { position: relative; }
+#author-studio-form textarea.fura-caret-measure {
+  position: absolute;
+  inset-inline: 0;
+  visibility: hidden;
+  height: 0;
+}
+#author-studio-form:has(#author-studio-body:not([hidden])) textarea.fura-caret-measure {
+  font: 1rem/1.7 var(--fura-prose-font-family);
+}
 #studio-visual {
   flex: 1;
   min-height: 0;
@@ -8369,6 +8379,7 @@ main#author-studio-workspace form#author-studio-form > .fura-panel-bar {
   color: var(--fura-text);
   font: 400 1rem/1.5 var(--fura-ui-font-family);
 }
+#studio-insert :is(input,textarea)::placeholder { color: var(--fura-text-muted); opacity: 1; }
 #studio-insert textarea { min-height: 6rem; resize: vertical; }
 #studio-insert textarea[spellcheck="false"] { font-family: var(--fura-mono-font-family); }
 #studio-insert .fura-block-sample { display: grid; gap: var(--fura-spacing-xs); margin-top: var(--fura-spacing); }

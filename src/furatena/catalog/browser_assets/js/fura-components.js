@@ -134,7 +134,7 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
   const error = dialog.querySelector("[data-insert-error]");
   const footer = dialog.querySelector("footer");
   const submit = dialog.querySelector("[data-apply]");
-  const close = () => dialog.close();
+  const close = () => { dialog.close(); onReturn(); };
   const unlink = button("Remove link", () => apply({type:"unlink"}));
   if (editing && existing?.type === "link") submit.before(unlink);
   dialog.querySelectorAll("[data-close]").forEach(control => control.onclick = close);

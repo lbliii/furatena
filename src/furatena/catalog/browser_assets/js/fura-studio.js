@@ -149,6 +149,21 @@
     history.replaceState(history.state, "", url);
   }
 
+  function revealRange(field, start, end) {
+    field.setSelectionRange(start, end);
+    field.focus({preventScroll:true});
+    // Measure wrapped lines at this viewport without touching the live
+    // textarea value or its undo stack.
+    const measure = document.createElement("textarea");
+    measure.tabIndex = -1;
+    measure.setAttribute("aria-hidden", "true");
+    measure.className = "fura-caret-measure";
+    measure.value = field.value.slice(0, start) + " ";
+    field.after(measure);
+    field.scrollTop = Math.max(0, measure.scrollHeight - field.clientHeight * .45);
+    measure.remove();
+  }
+
   async function showVisual(field, host, status) {
     const token = new AbortController();
     projecting = token;
@@ -175,9 +190,9 @@
         if (!model.ok || source !== field.value) throw new Error("Incomplete model");
         composer = module.mountVisual(field.form, field, model, (start, end) => {
           setArea(true);
-          field.focus();
-          field.setSelectionRange(start, end);
+          revealRange(field, start, end);
         });
+        host.hidden = false;
         if (restoreVisual) composer.restore(restoreVisual);
         else if (focus || field.selectionStart !== field.selectionEnd) {
           composer.jump(field.selectionStart, field.selectionEnd, focus);
@@ -399,10 +414,18 @@
     studio.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (button?.dataset.editArea && !editor.readOnly && !editor.disabled) {
-        if (section && button.dataset.editArea === "source") wholePage(false);
-        else setArea(button.dataset.editArea !== "source", button.dataset.editArea === "visual");
+        const nextArea = button.dataset.editArea;
+        const offset = prefix.length;
+        const range = visual ? composer?.sourceRange() : [editor.selectionStart, editor.selectionEnd];
+        if (section && nextArea === "source") wholePage(false);
+        else setArea(nextArea !== "source", nextArea === "visual");
+        if (range) {
+          const [start, end] = range.map(n => Math.max(0, n + offset - prefix.length));
+          if (!visual) revealRange(editor, start, end);
+          else if (composer) composer.jump(start, end);
+          else editor.setSelectionRange(start, end);
+        }
         if (visual) composer?.focus();
-        else editor.focus();
       }
       if (button?.hasAttribute("data-whole-page") && !editor.readOnly && !editor.disabled) wholePage();
       if (button?.dataset.visualAction) composer?.format(button.dataset.visualAction);

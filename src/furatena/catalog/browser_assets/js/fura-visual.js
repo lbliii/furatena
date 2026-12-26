@@ -305,7 +305,10 @@ export function mountVisual(form, field, model, onSource) {
     if (!item) return focus();
     const node = view.state.doc.nodeAt(item.pos);
     const text = field.value.slice(start, end);
-    const at = text && node.isTextblock ? node.textContent.indexOf(text) : -1;
+    let at = text && node.isTextblock ? node.textContent.indexOf(text) : -1;
+    if (!text && node.isTextblock && item.raw.includes(node.textContent)) {
+      at = Math.min(node.content.size, Math.max(0, start - item.start - item.raw.indexOf(node.textContent)));
+    }
     const selection = at >= 0 ? TextSelection.create(view.state.doc, item.pos + 1 + at, item.pos + 1 + at + text.length) :
       TextSelection.near(view.state.doc.resolve(item.pos), 1);
     view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
@@ -317,6 +320,37 @@ export function mountVisual(form, field, model, onSource) {
   });
   observer.observe(field, {attributes:true, attributeFilter:["disabled","readonly"]});
   sync(view.state);
+  function sourceRange() {
+    const positions = [];
+    const {doc, selection} = view.state;
+    serialize(doc, positions);
+    const block = positions.findLast(item => item.pos <= selection.from);
+    if (!block) return [0, 0];
+    const {start, raw, pos} = block;
+    const selected = doc.textBetween(selection.from, selection.to, "\n");
+    if (selected && raw.includes(selected) && raw.indexOf(selected) === raw.lastIndexOf(selected)) {
+      const index = start + raw.indexOf(selected);
+      return [index, index + selected.length];
+    }
+    const node = doc.nodeAt(pos);
+    // Select a block only when it is selected visually. For text with
+    // formatting, anchor the caret using a unique run of adjacent prose.
+    if (selection instanceof NodeSelection) return [start, start + raw.length];
+    let cursor = start;
+    if (node.isTextblock) {
+      const offset = Math.min(selection.from - pos - 1, node.content.size);
+      const before = node.textContent.slice(0, offset);
+      if (raw.includes(node.textContent)) cursor += raw.indexOf(node.textContent) + offset;
+      else {
+        for (let n = Math.min(48, before.length); n > 0; n--) {
+          const text = before.slice(-n);
+          const at = raw.indexOf(text);
+          if (at >= 0 && at === raw.lastIndexOf(text)) { cursor += at + n; break; }
+        }
+      }
+    }
+    return [cursor, cursor];
+  }
   function bookmark() {
     const {from, to} = view.state.selection;
     return {from, to, top:host.scrollTop, focused:view.hasFocus(), source:field.value};
@@ -329,6 +363,6 @@ export function mountVisual(form, field, model, onSource) {
     host.scrollTop = saved.top;
     if (saved.focused) focus();
   }
-  return {focus, jump, format, bookmark, restore, sync: () => sync(view.state), value: () => serialize(view.state.doc),
+  return {focus, jump, format, bookmark, restore, sourceRange, sync: () => sync(view.state), value: () => serialize(view.state.doc),
     owns: el => view.dom.contains(el), destroy() {observer.disconnect(); view.destroy();}};
 }
