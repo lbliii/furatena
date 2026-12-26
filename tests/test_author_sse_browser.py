@@ -2149,6 +2149,13 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
         await page.goto(base_url + "/docs/page/")
+        # A reader heading can legitimately have the same slug as Studio's main.
+        await page.locator(".docs-content").first.evaluate(
+            """article => article.insertAdjacentHTML("beforeend",
+                '<h2 id="author-dashboard">Author dashboard</h2>' +
+                '<h2 id="author-studio-workspace">Author Studio workspace</h2>')"""
+        )
+        await expect(page.locator("h2#author-dashboard")).not_to_have_css("display", "grid")
         reader_font = await page.locator(".docs-content p").first.evaluate(
             "el => getComputedStyle(el).fontFamily"
         )

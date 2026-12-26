@@ -498,7 +498,7 @@
   #page-root:has(.docs-modes) .fura-error__suggest-link {padding:10px}
   #page-root:has(.docs-modes) .fura-error__suggest-link:hover {background:var(--selection)}
   /* Keep the site switch, search and navigation. A writer already has a site. */
-  #page-root:has(#author-dashboard, #author-studio-workspace) {
+  #page-root:has(main#author-dashboard, main#author-studio-workspace) {
     .gilded-header :is(.btn.mini, .smallStart), .valley-footer {display:none}
     .gilded-header .fura-shell-nav {height:3.5rem}
   }

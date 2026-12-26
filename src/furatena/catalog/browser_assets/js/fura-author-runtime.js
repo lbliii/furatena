@@ -483,7 +483,7 @@
       if (payload && payload.current && payload.current.dirty) {
         // Studio owns its stream without an htmx marker. Its workspace carries
         // the same catalog revision as the preview rendered inside it.
-        var marker = authorMarker() || document.getElementById("author-studio-workspace");
+        var marker = authorMarker() || document.querySelector("main#author-studio-workspace");
         var slug = currentSlug();
         if (payload.current.slug && payload.current.slug !== slug) return;
         if (payload.generation && (

@@ -166,7 +166,7 @@
   }
 
   function bind() {
-    const next = document.getElementById("author-studio-workspace");
+    const next = document.querySelector("main#author-studio-workspace");
     if (next === studio) return;
     clearTimeout(timer);
     request?.abort();
