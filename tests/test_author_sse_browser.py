@@ -2176,7 +2176,7 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
         await page.set_viewport_size({"width": 390, "height": 844})
         await expect(preview).to_be_hidden()
         await body.fill("## Updated on mobile")
-        await page.route("**/studio/preview", lambda route: route.fulfill(status=413), times=1)
+        await page.route("**/studio/save", lambda route: route.fulfill(status=413), times=1)
         await page.get_by_role("button", name="Preview", exact=True).click()
         await expect(preview).to_contain_text("512 KiB")
         await page.get_by_label("Live preview").uncheck()

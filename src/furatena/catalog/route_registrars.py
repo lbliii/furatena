@@ -753,16 +753,11 @@ def register_author_routes(docs: Any, app: App) -> None:
             self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
 
-    @app.route("/docs/_author/studio/preview", methods=["POST"], referenced=True)
-    async def author_studio_preview(request: Request):
+    async def _studio_preview(source: str):
         """Render a draft without changing the catalog, source or review state."""
-        if not self._is_author_mode():
-            return Response("Studio preview requires author mode.", status=404)
         denied = self._browser_author_denial("read")
         if denied is not None:
             return denied
-        form = await request.form()
-        source = str(form.get("source") or "")
         if len(source.encode("utf-8")) > 512 * 1024:
             raise PayloadTooLarge("Live preview supports Markdown drafts up to 512 KiB.")
         try:
@@ -785,13 +780,17 @@ def register_author_routes(docs: Any, app: App) -> None:
                 {"ok": False, "error": "author studio saves are available only in author mode"},
                 status=404,
             )
-        self._ensure_catalog()
         form = await request.form()
-        slug = str(form.get("slug") or request.query.get("slug") or "").strip().strip("/")
         source_text = str(form.get("source") or "")
+        mode = str(form.get("mode") or "").strip()
+        if mode == "preview":
+            return await _studio_preview(source_text)
+
+        self._ensure_catalog()
+        slug = str(form.get("slug") or request.query.get("slug") or "").strip().strip("/")
         expected_revision = str(form.get("source_revision") or "").strip() or None
         title = str(form.get("title") or "").strip() or None
-        create = str(form.get("mode") or "").strip() == "create"
+        create = mode == "create"
         result = None
         subject = self._browser_author_subject()
 

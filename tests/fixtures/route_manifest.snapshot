@@ -1,5 +1,5 @@
 # Generated pre-refactor route contract. Update intentionally with route changes.
-# handler-origins-sha256: b45d5bf88bae938fdced94c2033a4ef1e56ed419ca378415f806610c68d161e2
+# handler-origins-sha256: a4675e7f7f90f5677f7fd69eb4efb2354fc8dc4d95e5cc8354b3f9b51af2e15a
 GET|/|-|furatena|home|html-document|dynamic:view-kind|-
 GET|/_backlinks/{lang}/{rest:path}|-|application|backlinks_fragment|html-document|-|-
 GET|/_fura/content/operations/{operation_id}|-|application|content_refresh_operation|html-document|-|-
@@ -33,7 +33,6 @@ GET|/docs/_author/page.json|-|catalog|author_page_status|json-or-fragment|-|auth
 GET|/docs/_author/source|-|catalog|author_page_source|text-or-json|-|-
 GET|/docs/_author/stale|-|catalog|author_stale|json|-|-
 GET|/docs/_author/studio|-|catalog|author_studio|html-document|views/author_studio.html|-
-POST|/docs/_author/studio/preview|-|catalog|author_studio_preview|json|-|-
 POST|/docs/_author/studio/review|-|catalog|author_studio_review|html-or-json|views/author_studio.html|author_studio_workspace
 POST|/docs/_author/studio/save|-|catalog|author_studio_save|html-or-json|views/author_studio.html|author_studio_workspace
 POST|/docs/_author/transition|-|catalog|author_page_transition|form-action-or-json|-|-

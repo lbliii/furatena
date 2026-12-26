@@ -83,11 +83,11 @@
       const controller = new AbortController();
       request = controller;
       try {
-        const response = await fetch("/docs/_author/studio/preview", {
+        const response = await fetch("/docs/_author/studio/save", {
           method: "POST",
           signal: controller.signal,
           headers: {"X-CSRF-Token": editor.form.elements._csrf_token.value},
-          body: new URLSearchParams({source: sourceField.value}),
+          body: new URLSearchParams({mode: "preview", source: sourceField.value}),
         });
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
