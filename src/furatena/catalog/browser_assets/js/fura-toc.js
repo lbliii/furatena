@@ -63,6 +63,7 @@
   let tocNav = null;
   let tocGroups = [];
   let tocScrollContainer = null;
+  let outlineObservers = [];
   let headings = [];
   let activeRoot = null;
 
@@ -544,6 +545,58 @@
   // Initialization
   // ============================================================================
 
+  // Follow the rendered rows rather than assuming fixed heights or adjacent
+  // heading levels. The path scrolls with the links, so scrolling needs no work.
+  function traceOutline(container) {
+    if (!window.ResizeObserver) return;
+    const links = container.querySelectorAll('a[href^="#"]');
+    if (links.length < 2) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'fura-outline-line');
+    svg.setAttribute('aria-hidden', 'true');
+    // Only the screen stylesheet opts in to drawing the decoration.
+    svg.setAttribute('width', '0');
+    svg.setAttribute('height', '0');
+    const path = document.createElementNS(ns, 'path');
+    svg.append(path);
+    container.querySelector(':scope > .fura-outline-line')?.remove();
+    container.prepend(svg);
+
+    function draw() {
+      const origin = svg.getBoundingClientRect();
+      if (!origin.width) return;
+      const rtl = getComputedStyle(container).direction === 'rtl';
+      const offset = (rtl ? -1 : 1) * origin.width / 2 - origin.left;
+      let d = '';
+      let previous;
+      for (const link of links) {
+        // Closed details can retain layout boxes for their hidden children.
+        if (link.closest('details:not([open]) > .toc-subitems')) continue;
+        const row = link.getBoundingClientRect();
+        if (!row.height) continue;
+        const x = (rtl ? row.right : row.left) + offset;
+        const top = row.top - origin.top;
+        if (!previous) {
+          d = `M${x} ${top + row.height / 2}`;
+        } else if (previous.x !== x) {
+          const mid = (previous.bottom + top) / 2;
+          const bend = Math.min(origin.width, previous.height / 2, row.height / 2);
+          d += ` V${mid - bend} C${previous.x} ${mid} ${x} ${mid} ${x} ${mid + bend}`;
+        }
+        previous = { x, height: row.height, bottom: top + row.height };
+      }
+      if (previous) d += ` V${previous.bottom - previous.height / 2}`;
+      path.setAttribute('d', d);
+    }
+
+    const observer = new ResizeObserver(draw);
+    for (const link of links) observer.observe(link);
+    for (const group of container.querySelectorAll('details')) observer.observe(group);
+    observer.observe(svg);
+    return observer;
+  }
+
   /**
    * Initialize the TOC within a page root (default #page-root).
    */
@@ -587,6 +640,10 @@
 
     // Initialize all features
     initGroupToggles();
+    outlineObservers = Array.from(
+      scope.querySelectorAll('#toc-panel .toc-scroll-container, [data-reader-outline] nav'),
+      traceOutline
+    ).filter(Boolean);
     initControlButtons(scope);
     initSmoothScroll();
     initKeyboardNavigation();
@@ -611,6 +668,8 @@
   function cleanup(root) {
     const scope = resolveRoot(root);
 
+    for (const observer of outlineObservers) observer.disconnect();
+    outlineObservers = [];
     if (scrollHandler) {
       window.removeEventListener('scroll', scrollHandler);
       scrollHandler = null;

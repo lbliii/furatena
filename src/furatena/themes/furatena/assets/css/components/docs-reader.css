@@ -721,7 +721,7 @@
       min-width:0;width:100%;max-width:100%;box-sizing:border-box;padding:0;margin:0;
       border:0;background:none;box-shadow:none;
     }
-    #toc-panel .toc-subitems {padding-inline-start:10px}
+    #toc-panel .toc-subitems {padding-inline-start:var(--outline-indent)}
     #toc-panel .toc-group-header {display:flex;align-items:center;cursor:pointer}
     #toc-panel .toc-group-header::before {display:none}
     #toc-panel .toc-group-header::after {
@@ -2072,6 +2072,44 @@
     &:focus-visible {
       outline: var(--reader-focus-ring);
       outline-offset: calc(-1 * var(--reader-inset));
+    }
+  }
+}
+
+@media screen {
+  /* The scrollable outline owns the line. Its links own the current marker. */
+  #page-root :is(#toc-panel, [data-reader-outline]) {
+    --outline-indent: 10px;
+    --outline-gutter: 13px;
+    --outline-marker: 8px;
+    --outline-stroke: 1.5px;
+    --outline-line: color-mix(in srgb, var(--jade) 22%, var(--rule));
+  }
+  #page-root #toc-panel .toc-scroll-container { position: relative; }
+  #page-root [data-reader-outline] nav > a {
+    grid-column: 1;
+    margin-inline-start: calc(var(--outline-depth, 0) * var(--outline-indent));
+    &[aria-current] { background: transparent; }
+    &:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--selection) 50%, transparent); }
+  }
+  #page-root :is(#toc-panel, [data-reader-outline]) .fura-outline-line {
+    position: absolute; inset-block-start: 0; inset-inline-start: 0;
+    width: var(--outline-marker); height: var(--outline-marker);
+    pointer-events: none; overflow: visible; fill: none;
+    stroke: var(--outline-line); stroke-width: var(--outline-stroke); stroke-linecap: round;
+  }
+  #page-root :is(#toc-panel .toc-scroll-container, [data-reader-outline] nav):has(> .fura-outline-line) {
+    & a[href^="#"] {
+      position: relative; border: 0; padding-inline-start: var(--outline-gutter);
+      transition-property: color, background-color;
+      &::after { content: none; }
+      &[aria-current]::before {
+        content: ""; position: absolute; inset-inline-start: 0; top: 50%;
+        width: var(--outline-marker); height: var(--outline-marker);
+        background: var(--filament, var(--jade));
+        transform: translateY(-50%) rotate(45deg) scale(.75);
+        border-radius: 25%;
+      }
     }
   }
 }

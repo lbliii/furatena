@@ -2509,6 +2509,66 @@ async def test_search_home_keeps_the_first_example_in_view(tmp_path: Path) -> No
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+async def test_outline_line_follows_visible_headings(tmp_path: Path) -> None:
+    config = _packaged_site(tmp_path)
+    with (tmp_path / "content/docs/first.md").open("a") as stream:
+        stream.write(
+            "\n# Guide\n\n## Introduction\n\n### A nested heading that wraps in the outline"
+            "\n\nText.\n\n## Finish\n\nText.\n"
+        )
+    docs = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 1440, "height": 850}, reduced_motion="reduce"
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/first/")
+            await page.evaluate("document.fonts.ready")
+            panel = page.locator("#toc-panel")
+            line = panel.locator(".fura-outline-line")
+            await expect(line).to_have_attribute("aria-hidden", "true")
+            await expect(line).to_have_css("pointer-events", "none")
+            await panel.locator("details").evaluate_all(
+                "groups => groups.forEach(g => g.open = true)"
+            )
+            path = line.locator("path")
+            await expect(path).to_have_attribute("d", re.compile("C.*C"))
+            group = panel.locator("details").last
+            await group.evaluate("group => group.open = false")
+            await expect(path).not_to_have_attribute("d", re.compile("C.*C"))
+            await group.evaluate("group => group.open = true")
+            await expect(path).to_have_attribute("d", re.compile("C.*C"))
+
+            await page.set_viewport_size({"width": 320, "height": 740})
+            outline = page.locator("[data-reader-outline]")
+            await outline.locator("summary").click()
+            await expect(outline.locator(".fura-outline-line path")).to_have_attribute(
+                "d", re.compile("C.*C")
+            )
+            # A title without a bookmark must never put the next link in the button column.
+            assert await outline.locator("nav").evaluate("""nav => {
+                const svg = nav.querySelector('.fura-outline-line');
+                const origin = svg.getBoundingClientRect();
+                const stroke = svg.querySelector('path');
+                return [...nav.querySelectorAll('a')].every(a => {
+                    const box = a.getBoundingClientRect();
+                    return box.width > nav.clientWidth / 2 && stroke.isPointInStroke(new DOMPoint(
+                        box.left - origin.left + origin.width / 2,
+                        box.top - origin.top + box.height / 2
+                    ));
+                });
+            }""")
+            await outline.locator('a[href="#finish"]').click()
+            await expect(page).to_have_url(ORIGIN + "/docs/first/#finish")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
 @pytest.mark.parametrize("custom_navigation", [True, False])
 async def test_docs_outline_uses_the_available_width(
     tmp_path: Path, custom_navigation: bool
