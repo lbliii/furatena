@@ -119,7 +119,7 @@
   // Only allow drops between visible peers. Use the server's full ordering
   // (including off-screen siblings), revision and access checks for writes.
   let drag, ordering = false;
-  const leaf = '#docs-sidebar :is(a.chirp-theme-docs-nav__leaf-link, .docs-sibling-sections > a)[href^="/docs/"]';
+  const leaf = '#docs-sidebar a.chirp-theme-docs-nav__leaf-link[href^="/docs/"]';
   const path = link => new URL(link.href).pathname.slice(1, -1);
   const navToken = () => document.querySelector('[data-navigation-token] input')?.value;
   async function reorder(from, to) {

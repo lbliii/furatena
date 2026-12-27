@@ -144,6 +144,13 @@ async def browser() -> AsyncIterator[Browser]:
 def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
     branded = getattr(request, "param", None) in ("branded", "separate")
     page = _write_author_fixture(tmp_path, project_theme=not branded)
+    if getattr(request, "param", None) == "siblings":
+        # Put these leaves in one rail. Independent sections live in the switcher.
+        with (tmp_path / "docs.yaml").open("a") as stream:
+            stream.write(
+                "\ncatalog:\n  sections:\n"
+                "    - { id: guides, label: Guides, pages: [page, target, tabs] }\n"
+            )
     if getattr(request, "param", None) == "sections":
         page.write_text(
             page.read_text()
@@ -3183,7 +3190,11 @@ async def test_pages_inline_rename_and_redirect(
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
-async def test_sidebar_drag_and_undo(browser: Browser, author_server: tuple[str, Path]) -> None:
+@pytest.mark.parametrize("author_server", ["siblings"], indirect=True)
+@pytest.mark.parametrize("action", ["drag", "keyboard"])
+async def test_sidebar_reorder_and_undo(
+    browser: Browser, author_server: tuple[str, Path], action: str
+) -> None:
     base, path = author_server
     page = await browser.new_page()
     page.set_default_timeout(6500)
@@ -3191,12 +3202,17 @@ async def test_sidebar_drag_and_undo(browser: Browser, author_server: tuple[str,
         await page.goto(base + "/docs/page/")
         target = page.locator('#docs-sidebar a[href="/docs/target/"]:visible').first
         tools = page.locator('#docs-sidebar a[href="/docs/tabs/"]:visible').first
-        await target.drag_to(tools)
+        if action == "drag":
+            await target.drag_to(tools)
+        else:
+            await target.press("Alt+ArrowDown")
         undo = page.locator("body > [data-organized] button")
         await expect(undo).to_be_visible()
         target_path = path.parent / "target.md"
-        assert "order: 30" in target_path.read_text()
+        assert "journey_order: 3" in target_path.read_text().splitlines()
         await page.reload()
+        leaves = page.locator("#docs-sidebar a.chirp-theme-docs-nav__leaf-link:visible")
+        await expect(leaves).to_have_text(["Page", "Tools", "Target"])
         async with page.expect_response(
             lambda r: (
                 r.url.endswith("/studio/save") and "action=order" in (r.request.post_data or "")
@@ -3204,6 +3220,7 @@ async def test_sidebar_drag_and_undo(browser: Browser, author_server: tuple[str,
         ) as restored:
             await undo.click()
         assert (await restored.value).ok
-        assert "order: 20" in target_path.read_text()
+        assert "journey_order: 2" in target_path.read_text().splitlines()
+        await expect(leaves).to_have_text(["Page", "Target", "Tools"])
     finally:
         await page.close()
