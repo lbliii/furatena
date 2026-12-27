@@ -269,7 +269,25 @@
     results.addEventListener('keydown', navigate);
   }
 
+  // A theme can hide the whole rail or just its search field. Follow the
+  // rendered control, including when a deferred sidebar replaces its shell.
+  let searchObserver;
+  function syncSearchEntry() {
+    const header = document.querySelector('.docs-bar');
+    const search = document.querySelector('#docs-sidebar .docs-field-guide .nav-search-trigger');
+    header?.toggleAttribute('data-rail-search', !!search?.getClientRects().length);
+  }
+
   function enhanceCatalogRoot(root) {
+    if (root.closest('#docs-sidebar')) {
+      const search = root.querySelector('.docs-field-guide .nav-search-trigger');
+      searchObserver?.disconnect();
+      if (search) {
+        searchObserver ??= new ResizeObserver(syncSearchEntry);
+        searchObserver.observe(search);
+      }
+      syncSearchEntry();
+    }
     labelSidebarLandmark(root);
     initToggles(root);
     openActiveTrail(root);

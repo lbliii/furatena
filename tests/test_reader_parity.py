@@ -1917,6 +1917,7 @@ def test_large_catalog_navigation(browser: Browser, tmp_path: Path) -> None:
         _visit(tab, "docs/guides/item27/")
         sidebar = tab.get_by_placeholder("Filter this section")
         expect(sidebar).to_be_visible()
+        expect(tab.locator(".nav-search-trigger:visible")).to_have_count(1)
         expect(
             tab.locator('#docs-sidebar .chirp-theme-docs-nav a[aria-current="page"]')
         ).to_be_visible()
