@@ -58,6 +58,8 @@ def write_document_scope(directory: Path, shard: CatalogReadable, public_ids: se
             continue
         if node.layout != "doc" and node.layout in VIEW_KIND_BY_NAME:
             views[node.node_id] = {"kind": node.layout}
+        if node.nav_title != node.title:
+            views.setdefault(node.node_id, {})["nav_title"] = node.nav_title
         if node.meta.get("main_menu") is False:
             views.setdefault(node.node_id, {})["menu"] = "hidden"
         if (preset := node.meta.get("home_layout")) in _HOME_PRESETS:
@@ -118,6 +120,7 @@ def read_document_scope(
                 (key == "kind" and value in VIEW_KIND_BY_NAME)
                 or (key == "home_layout" and value in _HOME_PRESETS)
                 or (key == "menu" and value == "hidden")
+                or (key == "nav_title" and bool(value.strip()))
             )
             for key, value in item.items()
         )

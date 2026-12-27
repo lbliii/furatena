@@ -2036,8 +2036,9 @@ class DocCatalog:
             layout = layouts.get(str(page.get("node_id")), {})
             if layout.get("menu") == "hidden":
                 meta["main_menu"] = False
-            if "home_layout" in layout:
-                meta["home_layout"] = layout["home_layout"]
+            for key in ("home_layout", "nav_title"):
+                if key in layout:
+                    meta[key] = layout[key]
             if "page" in layout:
                 meta["reference_layout"] = layout["page"]
             if "section" in layout:
