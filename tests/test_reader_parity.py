@@ -2057,6 +2057,65 @@ def test_deployed_and_candidate_titles_are_not_interchangeable(
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+@pytest.mark.browser_responsive
+@pytest.mark.parametrize(("width", "mode"), [(320, "light"), (390, "dark"), (1280, "light")])
+def test_code_viewer_follows_reader_controls(page: Page, width: int, mode: str) -> None:
+    page.set_viewport_size({"width": width, "height": 844})
+    page.emulate_media(color_scheme="dark" if mode == "light" else "light")
+    _visit(page, "docs/guides/play/")
+    page.locator("html").evaluate("(el, theme) => el.dataset.theme = theme", mode)
+    block = page.locator(".code-block-wrapper").first
+    expand = block.get_by_role("button", name="Expand code")
+    expand.click()
+    viewer = page.get_by_role("dialog", name="Code example")
+    page.evaluate("document.fonts.ready")
+    page.wait_for_function(_COLORS_SETTLED)
+    paper = block.evaluate("el => getComputedStyle(el).backgroundColor")
+    expect(viewer).to_have_css("background-color", paper)
+    expect(viewer.locator("pre")).to_have_text(block.locator("pre").text_content() or "")
+    token = block.locator("code span").first
+    expect(viewer.locator("code span").first).to_have_css(
+        "color", token.evaluate("el => getComputedStyle(el).color")
+    )
+    for bar, size in (
+        (block.locator(".code-header-inline"), 24),
+        (viewer.locator(".fura-code-toolbar"), 30),
+    ):
+        assert bar.evaluate(
+            """(bar, size) => {
+                const center = el => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+                const mid = bar.getBoundingClientRect().top + bar.clientHeight / 2;
+                const buttons = [...bar.querySelectorAll('button')].filter(el => el.offsetWidth);
+                return buttons.length === 4 && buttons.every(el =>
+                    el.offsetHeight === size && el.offsetWidth === size &&
+                    Math.abs(center(el) - mid) < 1 &&
+                    Math.abs(center(el.querySelector('svg')) - mid) < 1);
+            }""",
+            40 if width < 1024 else size,
+        )
+    select = viewer.get_by_label("Code examples")
+    assert select.evaluate("el => el.offsetWidth === el.closest('dialog').clientWidth")
+    viewer.get_by_role("button", name="Edit").click()
+    editor = viewer.get_by_label("Edit example")
+    expect(editor).to_be_focused()
+    expect(editor).to_have_css("background-color", paper)
+    assert editor.evaluate("el => el.offsetWidth === el.closest('dialog').clientWidth")
+    editor.fill("<b>my draft</b>")
+    select.select_option(index=1)
+    select.select_option(index=0)
+    expect(viewer.locator("pre")).to_have_text("<b>my draft</b>")
+    page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: {writeText: async text => {window.copied = text}}
+    })""")
+    viewer.get_by_role("button", name="Copy code").click()
+    expect(viewer.get_by_role("status")).to_have_text("Copied")
+    assert page.evaluate("window.copied") == "<b>my draft</b>"
+    viewer.get_by_role("button", name="Close").click()
+    expect(expand).to_be_focused()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 @pytest.mark.browser_smoke
 def test_run_isolated_examples(page: Page) -> None:
     _visit(page, "docs/guides/play/")

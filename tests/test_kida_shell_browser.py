@@ -1273,7 +1273,9 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                     };
                     const crumbs = [...document.querySelectorAll('.fura-breadcrumbs a')]
                         .map(a => a.getBoundingClientRect());
+                    const drawer = box('.docs-sidebar-toggle');
                     return aligned(crumbs)
+                        && (!drawer.width || (drawer.width === 40 && drawer.height === 40))
                         && Math.abs(crumbs[0].left - box('.fura-hero__title').left) < 1
                         && aligned([box('.docs-search'), box('.docs-brand'),
                             box('.docs-sidebar-toggle'), box('.docs-modes')])

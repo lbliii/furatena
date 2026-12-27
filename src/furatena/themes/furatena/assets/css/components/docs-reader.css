@@ -38,6 +38,18 @@
     /* The root scroll padding already clears the sticky header. */
     margin-block:1.55em .6em; scroll-margin-top:0;
   }
+  /* Leave space for the section action even when the last word fills a line. */
+  @media (pointer: coarse), (width < 64rem) {
+    #page-root .docs-content :is(h1,h2,h3,h4,h5,h6):has(> .fura-edit-section) {
+      position: relative; padding-inline-end: calc(var(--reader-target) + 4px);
+      text-wrap: balance;
+      & > .fura-edit-section {
+        position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%);
+        margin: 0; width: var(--reader-target); height: var(--reader-target);
+        &:is(:hover,:focus-visible) { background: var(--selection); color: var(--accent); }
+      }
+    }
+  }
   #page-root:has([data-reader-bar]) .docs-content :is(h2,h3,h4) code {font-size:.85em;white-space:normal;overflow-wrap:anywhere}
   #page-root:has([data-reader-bar]) .docs-content a:not([class]) {color:var(--jade);text-underline-offset:3px}
   #page-root:has([data-reader-bar]) .docs-content :is(table,td,th) {border-color:var(--rule)}
@@ -408,8 +420,8 @@
     [data-reader-outline] summary::-webkit-details-marker {display:none}
     [data-reader-outline] summary {
       cursor:pointer; list-style:none; color:var(--jade); font:500 13px/1.5 var(--interface);
-      display:flex;align-items:center;gap:9px;min-height:40px;
-      padding:6px 0;
+      display:flex;align-items:center;gap:9px;min-height:var(--reader-target);
+      padding:4px 0;
     }
     [data-reader-outline] summary::after { content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg) }
     [data-reader-outline][open] summary::after { transform:translateY(2px) rotate(225deg) }
@@ -422,7 +434,7 @@
       #page-root [data-reader-outline][open] nav {position:fixed;inset:auto 16px 12px;max-height:calc(100dvh - 80px);margin-inline:auto}
     }
     [data-reader-outline] a {
-      display:flex; align-items:center; min-height:40px; padding:8px; color:var(--ink); font:14px/1.4 var(--interface);
+      display:flex; align-items:center; min-height:var(--reader-row); padding:6px 8px; border-radius:var(--reader-radius); color:var(--ink); font:14px/1.4 var(--interface);
       overflow-wrap:anywhere; white-space:normal; text-decoration:none;
     }
     [data-reader-outline] a:is(:hover,:focus-visible,[aria-current]) { background:var(--selection) }
@@ -553,6 +565,12 @@
       overscroll-behavior:contain;background:var(--paper);color:var(--ink);border:1px solid var(--rule);
       border-radius:10px;box-shadow:0 12px 34px #0003;
     }
+    /* Constrain the menu to the available space below its anchor. */
+    @supports (position-area: bottom span-left) {
+      @media (height > 740px) {
+        .chirp-theme-page-actions__menu[popover] {max-height:min(100dvh - 76px, 100% - 16px)}
+      }
+    }
     @media (max-height:740px) {
       .chirp-theme-page-actions__menu {
         position-area:none;position-try-fallbacks:none;inset:auto 0 max(12px,env(safe-area-inset-bottom));
@@ -572,6 +590,7 @@
         min-height:var(--action-size); width:100%; padding:5px 9px;
         border:none; border-radius:var(--reader-radius,5px); background:none; color:var(--ink);
         font:400 13px/1.4 var(--interface); text-align:start; white-space:normal; overflow-wrap:anywhere;
+        & svg {flex:none}
         &:is(:hover,:focus-visible) {background:var(--selection);color:var(--jade)}
         &:focus-visible {outline:2px solid var(--jade);outline-offset:-2px}
       }
@@ -1631,6 +1650,8 @@
       background: var(--reader-backdrop);
       -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
     }
+    /* The dialog receives initial focus, then Tab moves to the first action. */
+    &:focus-visible { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
     & .fura-code-toolbar {
       position: sticky; top: 0; z-index: 1; background: inherit;
       display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 14px;
@@ -1783,6 +1804,9 @@
       }
     }
     &:has(.fura-console:not([hidden])) > :is(pre,textarea) { max-height: 37dvh; }
+    & > textarea:not(:has(~ .fura-console:not([hidden]))) {
+      border-end-start-radius: inherit; border-end-end-radius: inherit;
+    }
     @media (pointer: coarse), (width < 64rem) {
       & :is(select,textarea) { font-size: 16px; }
     }

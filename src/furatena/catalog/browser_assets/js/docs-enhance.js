@@ -3895,7 +3895,11 @@
     if (siteMenu && !compactTools.matches) siteMenu.before(spaces);
     else explore.append(spaces);
     const studio = bar.querySelector('[data-reader-studio]');
-    if (studio) explore.append(studio);
+    // Author menus already link to the same Studio page. Keep the reader
+    // fallback for skins without that action and unenhanced navigation.
+    if (studio && !Array.from(menu.querySelectorAll('a[href]')).some(a => a.href === studio.href)) {
+      explore.append(studio);
+    }
     const info = layout.querySelector('.fura-hero__metadata > [data-reader-byline]');
     if (info) menu.append(info);
   }
