@@ -124,7 +124,13 @@
     const article = slot?.querySelector("article > .docs-content");
     if (!article || !window.htmx?.process || !window.getSelection) return;
     const position = takePosition("reader", page.dataset.revision);
-    if (position && !location.hash) restoreReader(article, position);
+    if (position && !location.hash) {
+      restoreReader(article, position);
+      // Hold this coordinate through the reader's first layout, including
+      // a late font swap on phones. Preserve a relocated selection instead.
+      const guide = document.querySelector("[data-reader-guide]");
+      if (guide && !guide.dataset.ready) guide.dataset.returnTop = String(window.scrollY);
+    }
     // Keep the native selection alive while activating Edit page with a mouse.
     page.addEventListener("mousedown", event => {
       if (directClick(event) && selectionHint(article)) event.preventDefault();

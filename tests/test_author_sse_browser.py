@@ -3328,6 +3328,10 @@ async def test_studio_reader_selection_and_preview_round_trip(
     page.set_default_timeout(6000)
     try:
         await page.goto(base + "/docs/page/")
+        await page.evaluate("document.fonts.ready")
+        await page.evaluate(
+            "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))"
+        )
         passage = page.locator(".docs-content > p").filter(has_text="Paragraph 53").first
         await passage.evaluate(
             """p => {
@@ -3337,6 +3341,9 @@ async def test_studio_reader_selection_and_preview_round_trip(
         )
         before = await page.evaluate("scrollY")
         assert before > 300
+        # A reader can scroll back to the toolbar after selecting the passage.
+        await page.evaluate("new Promise(resolve => requestAnimationFrame(() => resolve()))")
+        await page.evaluate("scrollTo({top:0,behavior:'instant'})")
         await page.get_by_role("link", name="Edit page", exact=True).click()
         rich = page.get_by_role("textbox", name="Visual editor")
         await expect(rich).to_be_focused()
@@ -3357,7 +3364,7 @@ async def test_studio_reader_selection_and_preview_round_trip(
         await page.locator(".fura-page-options summary").click()
         await page.locator("[data-return-page]").click()
         await expect(passage).to_be_in_viewport()
-        assert abs(await page.evaluate("scrollY") - before) <= 2
+        await page.wait_for_function("top => Math.abs(window.scrollY - top) <= 2", arg=before)
         assert await page.evaluate("getSelection().toString()") == "Paragraph 53"
         assert path.read_text() == original
     finally:

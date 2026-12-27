@@ -33,7 +33,11 @@
 
   function enhance(root) {
     const guide = root.querySelector('[data-reader-guide]');
-    const restoredTop = guide && !readyGuides.has(guide) && !location.hash && window.scrollY;
+    let restoredTop = 0;
+    if (guide && !readyGuides.has(guide) && !location.hash) {
+      restoredTop = Number(guide.dataset.returnTop ?? window.scrollY);
+      delete guide.dataset.returnTop;
+    }
     for (var i = 0; i < modules.length; i += 1) {
       if (modules[i].enhance) {
         modules[i].enhance(root);
@@ -41,7 +45,7 @@
     }
     // Browser scroll anchoring can otherwise shift a restored history entry
     // when code controls and the page toolbar finish laying out.
-    if (restoredTop) requestAnimationFrame(() => {
+    if (Number.isFinite(restoredTop) && restoredTop > 0) requestAnimationFrame(() => {
       if (guide.isConnected && !location.hash && window.scrollY !== restoredTop) {
         window.scrollTo({top: restoredTop, behavior: 'instant'});
       }
