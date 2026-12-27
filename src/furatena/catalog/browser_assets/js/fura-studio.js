@@ -708,7 +708,16 @@
     const linkKey = location.hash.match(/^#feedback-([a-f0-9]{32})$/)?.[1];
     const preview = get("excerpt"), compose = get("compose"), notice = get("notice");
     const comment = get("comment"), proposal = get("proposal"), share = get("share");
-    let data = {}, quote = "", busy = false;
+    let data = {}, quote = "", busy = false, rendered;
+    const sourceToggle = tool("Snapshot Markdown", "code", () => {
+      if (!rendered || busy) return;
+      const active = sourceToggle.getAttribute("aria-pressed") !== "true";
+      sourceToggle.setAttribute("aria-pressed", String(active));
+      preview.replaceChildren(active ? element("pre", data.source) : rendered.cloneNode(true));
+      pointTo(quote, false);
+    });
+    sourceToggle.hidden = true;
+    get("refresh").before(sourceToggle);
     const latest = () => data.proposed || data.source;
     const dirty = () => data.mine && field.value !== data.source;
     const valid = () => field.isConnected && !field.hasAttribute("data-reload-pending") &&
@@ -900,8 +909,10 @@
             method:"POST", headers:{"X-CSRF-Token":_csrf_token.value},
             body:new URLSearchParams({mode:"preview", source:data.source}),
           });
-          if (response.ok) preview.replaceChildren(previewBody((await response.json()).html));
-          else preview.textContent = data.source;
+          rendered = response.ok ? previewBody((await response.json()).html) : null;
+          preview.replaceChildren(rendered ? rendered.cloneNode(true) : element("pre", data.source));
+          sourceToggle.hidden = !rendered;
+          sourceToggle.setAttribute("aria-pressed", "false");
         } else if (selected) anchor(selected);
         pointTo(selected || data.notes.findLast(note => note.state === "open")?.quote, false);
         if (action === "share") await copy();
@@ -909,6 +920,8 @@
       } catch (error) {
         if (error.message === "403" || error.message === "404") {
           preview.replaceChildren();
+          rendered = null;
+          sourceToggle.hidden = true;
           get("notes").replaceChildren();
           get("approve").hidden = get("revoke").hidden = share.hidden = compose.hidden = true;
           data = {thread:data.thread};
@@ -929,6 +942,8 @@
       dialog.showModal();
       data = {thread:key};
       anchor("");
+      sourceToggle.hidden = true;
+      rendered = null;
       preview.replaceChildren();
       get("notes").replaceChildren();
       get("approve").hidden = get("revoke").hidden = true;

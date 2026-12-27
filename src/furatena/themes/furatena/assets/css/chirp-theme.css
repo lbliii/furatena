@@ -9934,7 +9934,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
     &[open] { display:flex; flex-direction:column; }
     &::backdrop { background:color-mix(in srgb, var(--fura-text) 30%,transparent); }
     & :is(header,[data-compose] > div,[data-notes] section > div):not([hidden]) {
-      display:flex; align-items:center; gap:var(--studio-unit);
+      display:flex; align-items:center; gap:var(--feedback-gap,var(--studio-unit));
     }
     & strong, & q { margin-inline-end:auto; min-width:0; }
     & header { padding:var(--studio-unit) var(--fura-spacing-sm); }
@@ -9954,6 +9954,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
     }
     & [data-excerpt] { padding:var(--fura-spacing); font:400 var(--studio-body, 1rem)/1.6 var(--fura-ui-font-family); overflow:auto; }
     & [data-excerpt] > :first-child { margin-top:0; }
+    & [data-excerpt] pre { white-space:pre-wrap; overflow-wrap:anywhere; font:var(--studio-caption)/1.6 var(--fura-mono-font-family); }
     & [data-excerpt] :is(h1,h2,h3) { font-size:1.2em; line-height:1.3; }
     & [data-notes] {
       grid-row:1; overflow:auto;
@@ -9982,6 +9983,8 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
     }
     @media (max-width: 44rem) {
       & :is(input,textarea) { font-size:1rem; }
+      & header { --feedback-gap:0px; padding-inline:var(--studio-unit); }
+      & header strong { margin-inline-start:var(--studio-unit); font-size:var(--studio-caption); }
     }
   }
 }

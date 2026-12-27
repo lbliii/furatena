@@ -3588,6 +3588,10 @@ async def test_studio_shared_feedback(browser: Browser, author_server: tuple[str
         await expect(shared.locator("[data-notes]")).to_contain_text("Keep it concise.")
         await expect(shared.get_by_title("Approve snapshot")).to_be_hidden()
         await expect(shared.get_by_title("Resolve comment")).to_have_count(0)
+        toggle = shared.get_by_role("button", name="Snapshot Markdown")
+        await toggle.click()
+        await expect(shared.locator("[data-excerpt]")).to_have_text(original)
+        await toggle.click()
         paragraph = shared.locator("[data-excerpt] p").first
         await paragraph.evaluate(
             """p => {getSelection().setBaseAndExtent(p.firstChild,0,p.firstChild,5);
