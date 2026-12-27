@@ -6,6 +6,65 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.9.0] — 2026-12-27
+
+### Added
+
+- Studio lets writers edit a single Markdown section and recover interrupted work privately, with a comparison when the file has changed.
+  Writers can reorder navigation, move Markdown pages and manage old addresses from the Pages list in Studio.
+  Compact icon controls keep the editor on one row and let writers expand a section to the full page in one step.
+  Publishers can compare page content, search snippets and AI exports in Studio before making a saved page public or returning it to draft.
+  Studio now fits the editor, preview and page list to the available panel, including narrow desktop panes and landscape phones.
+  Studio autosaves private drafts and resumes a matching draft when you return. Applying changes to a file, submitting for review and publishing remain explicit.
+  Writers can edit prose in place, format a selection, start a page from its title, reorder sidebar links with undo, move addresses with redirects and review pending changes in one panel.
+  Quick search can run page and Studio actions with `>` and jump to headings in a document or draft with `#`.
+  Preview search results in place, jump to a matching section and revisit pages from this tab directly in quick search.
+  Search shows cited passages and lets readers share unanswered questions with authors. Studio supports comments and suggested edits on shared drafts. Interactive examples remember the reader’s language and offer a quicker path through the API sandbox.
+  Readers can bookmark sections, resume reading from quick search and find examples by tab label. Studio supports visual tables, block reordering and explicit public image import. Publishers can preview a group of pages together, review link and freshness warnings, apply the release to source and restore the previous files. ([#380](https://github.com/lbliii/furatena/issues/380))
+- Added persona-organized verification skills (`.cursor/skills/verify-furatena/` with Codex symlink), a deterministic `make verify-visual` static export diff harness, `docs/PRODUCT.md`, `docs/DESIGN.md`, an expanded `SECURITY.md` threat model, and a 60-day CI/flakiness baseline in `docs/maintenance/BASELINE.md`. ([#937](https://github.com/lbliii/furatena/issues/937))
+- Studio shows which GitHub reviews apply to the saved revision and can verify its published reader page and Markdown after approval and merge. ([#953](https://github.com/lbliii/furatena/issues/953))
+- Studio now opens formatted prose from Pages and the reader, with visual controls for callouts, code tabs, images, lists, links and code blocks. ([#956](https://github.com/lbliii/furatena/issues/956))
+
+### Changed
+
+- Repeated public catalog, graph, search, structure and full-text requests reuse responses until the local catalog changes.
+  Navigation waits for pointer intent before preloading links. Readiness checks spend less time scanning large documentation trees.
+  Search uses indexed text for snippets and reuses semantic scoring calculations so new queries return faster. ([#335](https://github.com/lbliii/furatena/issues/335))
+- Previews backed entirely by remote shards now serve versioned guides and catalog entries using the verified publication’s lifecycle and report readiness without a local freeze once their remote indexes are loaded. ([#361](https://github.com/lbliii/furatena/issues/361))
+- Authors can open Studio from a page, find and create Markdown drafts in Pages, and preview unsaved edits before saving or submitting for review.
+
+  The reader sidebar uses compact rows, keeps short navigation titles in static builds and remembers the scroll position when you open a neighboring page.
+  Readers can press Enter immediately to open the first search match, jump to a heading with `# `, and dismiss compact search without losing their place.
+  Readers can copy the page link directly and open one page actions menu beside the outline on narrow screens.
+  Guides, reference pages and search use compact controls and smaller headings. The page menu gathers formats, backlinks, agent tools and reading details.
+  Studio shares the reader’s typography, compact navigation and touch targets. Editing a paragraph replaces the reading controls with a single writing toolbar.
+  Search keeps filters as you type. The workflow tray, site settings and health checks share the reader’s compact controls.
+  The reader keeps expanded groups, Focus mode and reading position within a tab. Studio carries a paragraph selection through editing and preview, and reopens a matching draft in the last editing mode.
+  Icon hints follow hover and keyboard focus. Copy failures offer a retry, and Cmd/Ctrl+Z can undo a focused sidebar move. ([#380](https://github.com/lbliii/furatena/issues/380))
+- Release checks now catch low-contrast or obscured code examples on library homepages and documentation pages before publication. ([#936](https://github.com/lbliii/furatena/issues/936))
+- The stack guide points readers from the archived Chirp UI to Plume, and the b-stack pilot no longer mounts chirp-ui. ([#939](https://github.com/lbliii/furatena/issues/939))
+- Corrected the Admin/operator and Agent consumer verify-persona instructions and added scripts/verify/persona_checks.py to rerun their deterministic checks. ([#941](https://github.com/lbliii/furatena/issues/941))
+- Release checks now recognize the Pounce and Zoomies documentation built with Furatena 0.8.6 and compare it with the last successful 0.8.4 deployments. ([#946](https://github.com/lbliii/furatena/issues/946))
+- Offline library checks now compare the deployed Furatena 0.8.6 documentation with each library’s last successful release. ([#948](https://github.com/lbliii/furatena/issues/948))
+
+### Fixed
+
+- Library rollout checks now use the deployed publisher’s heading sizes and wait for the selected Rosettes engraving to load before checking its animation. ([#966](https://github.com/lbliii/furatena/issues/966))
+- Desktop outlines stay aligned with the header when bookmarks appear, including on wide screens.
+- Scoped remote search results now include a publication fingerprint that HTTP and MCP clients can pass back to retrieve the cited edition or get a missing result if it has changed or become unavailable. ([#361](https://github.com/lbliii/furatena/issues/361))
+- Content checks now recognize links to generated Python packages and modules while still reporting nonexistent, private and excluded targets. ([#786](https://github.com/lbliii/furatena/issues/786))
+- Capped the "Linked from" list to five same-locale pages with a "+N more" disclosure (inline and grouped up to 50 pages, loaded on demand above that), showed the current page in breadcrumbs with a localized Home link, kept table identifiers from breaking mid-word, moved desktop top-nav links that do not fit into the Documentation menu instead of truncating or hiding them, shortened Python module labels in the sidebar without JavaScript, and translated the remaining reader labels. ([#867](https://github.com/lbliii/furatena/issues/867))
+- docs.yaml errors now name the file, key, and line, and unknown top-level keys fail with a suggestion instead of being ignored. ([#942](https://github.com/lbliii/furatena/issues/942))
+- Library release checks can recover from temporary GitHub download failures by reading the same publisher file at its deployed commit through the Contents API. ([#949](https://github.com/lbliii/furatena/issues/949))
+- Railway previews now wait for the initial build to finish and reuse the deployment started by the settings change, avoiding duplicate builds and late cancellation reports. ([#950](https://github.com/lbliii/furatena/issues/950))
+- The final PR check now rejects results from an outdated draft state, target branch or commit, even when every planned job passed. ([#951](https://github.com/lbliii/furatena/issues/951))
+- Desktop CLI screenshot checks now wait for the page title to settle so temporary layout shifts do not trigger false failures. ([#954](https://github.com/lbliii/furatena/issues/954))
+
+### Security
+
+- Author previews now hide restricted page titles and links from readers outside the permitted team in navigation, search menus, error pages and backlink lists. ([#867](https://github.com/lbliii/furatena/issues/867))
+
+
 ## [0.8.6] — 2026-12-24
 
 ### Added
