@@ -7,6 +7,7 @@
   id="author-studio-workspace"
   class="chirp-theme-author-studio__workspace"
   data-author-studio-mode="{{ author_studio.mode }}"
+  data-file-visibility="{{ author_studio.visibility }}"
   data-author-studio-slug="{{ author_studio.slug }}"
   data-fura-revision="{{ author_studio.preview_revision }}"
   data-author-studio-ok="{{ 'true' if author_studio.ok else 'false' }}"
@@ -134,6 +135,8 @@
             <button type="submit" class="fura-tool" aria-label="Check review status" title="Check review status">{{ docs_icon('restore') }}</button>
           </form>
           {% end %}
+          <button type="button" class="fura-tool" data-submit-draft hidden aria-describedby="studio-review-hint"
+            aria-label="Update file and submit for review" title="Update file and submit for review">{{ docs_icon('send') }}</button>
           <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit"
             formtarget="_blank" aria-describedby="studio-review-hint" aria-label="Submit for review" title="Submit for review">{{ docs_icon('send') }}</button>
           {% end %}

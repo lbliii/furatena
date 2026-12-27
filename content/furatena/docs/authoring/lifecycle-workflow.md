@@ -67,8 +67,10 @@ Reopening the page resets that baseline. **Public output** shows the current
 projection when there are no edits to compare. Studio compares one page up to
 512 KiB. It does not fetch a deployed site or expand file includes.
 
-A draft stays excluded from public output. Apply your changes, then select **Review publishing**
-to inspect what will appear. On a public page, **Review unpublishing** shows
+A draft stays excluded from public output. **Review** opens a publication
+preview for a draft file. If a review service is configured, select **Review publishing**
+to inspect what will appear. **Make public** writes pending edits to the draft file
+and checks the projected output again before changing visibility. On a public page, **Review unpublishing** shows
 what will disappear. Go back to cancel or confirm **Make public** or **Make draft**.
 Studio checks the saved revision again before changing the source. Deployment
 is separate.
@@ -76,7 +78,8 @@ is separate.
 ### Submit a saved revision for review
 
 If your operator has [configured Studio review](https://github.com/lbliii/furatena/blob/main/docs/STUDIO_REVIEW.md),
-apply your changes, open **Review** and select **Submit for review**. The receipt identifies
+open **Review** and select **Submit for review**. For pending edits, choose
+**Update file and submit for review** to submit the new revision in one step. The receipt identifies
 a local rehearsal or links to a GitHub draft pull request. A public GitHub
 branch exposes its source immediately. Send unpublished work only to a private
 repository whose readers are authorized to see the source.

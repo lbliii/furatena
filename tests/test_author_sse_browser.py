@@ -1629,7 +1629,7 @@ async def test_studio_review_keeps_unsaved_edits(
         draft = original + "\nAn unsaved paragraph.\n"
         await source.fill(draft)
         await expect(review).to_be_disabled()
-        await expect(hint).to_contain_text("Apply changes")
+        await expect(hint).to_contain_text("Submitting updates the file first.")
         assert await page.evaluate("document.documentElement.scrollWidth") <= 320
         assert await page.locator("#author-studio-review").evaluate(
             """form => {
@@ -2278,13 +2278,17 @@ async def test_pages_finds_and_creates_a_draft(
         await expect(toggle).to_have_attribute("title", "Close new page")
         assert await toggle.bounding_box() == closed
         await page.locator(".fura-new-page input[name=title]").fill("Getting started")
-        await page.get_by_label("Page path").fill("docs/page")
+        await expect(page.locator('.fura-new-page input[name="slug"]')).to_have_value(
+            "docs/getting-started"
+        )
+        await page.get_by_role("button", name="Edit page path").click()
+        await page.get_by_label("Page path", exact=True).fill("docs/page")
         await page.get_by_role("button", name="Start writing").click()
         await expect(page.get_by_text("That path is unavailable.", exact=False)).to_be_visible()
         await expect(page.locator(".fura-new-page input[name=title]")).to_have_value(
             "Getting started"
         )
-        await page.get_by_label("Page path").fill("docs/getting-started")
+        await page.get_by_label("Page path", exact=True).fill("docs/getting-started")
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         await page.get_by_role("button", name="Start writing").click()
         visual = page.get_by_label("Visual editor")
@@ -2816,14 +2820,22 @@ async def test_studio_publication(browser: Browser, author_server: tuple[str, Pa
             await panel.get_by_role("button", name="Make draft").click()
         assert "draft: true" in path.read_text()
         await menu.click()
-        await expect(panel.locator('[data-effect="Excluded"]')).to_have_count(3)
-        await panel.get_by_title("Review publishing").click()
         await expect(panel.locator('[data-effect="Added"]')).to_have_count(3)
+        await page.keyboard.press("Escape")
+        await body.fill((await body.input_value()).replace("a new revision", "the final revision"))
+        await menu.click()
+        await expect(panel.locator('[data-effect="Added"]')).to_have_count(3)
+        await panel.get_by_role("button", name=re.compile("^Website")).click()
+        await expect(panel.locator("#impact-Website")).to_contain_text("the final revision")
+        await expect(page.get_by_role("button", name="Update file", exact=True)).to_be_visible()
+        assert "the final revision" not in path.read_text()
         assert "draft: true" in path.read_text()
-        async with page.expect_navigation():
+        async with page.expect_response(lambda r: r.url.endswith("/_author/transition")) as publish:
             await panel.get_by_role("button", name="Make public").click()
+        assert (await publish.value).ok
         assert "visibility: public" in path.read_text()
-        assert "Hello from a new revision" in path.read_text()
+        assert "the final revision" in path.read_text()
+        assert "Hello from the final revision" in path.read_text()
         assert not errors
     finally:
         await context.close()
@@ -2998,3 +3010,182 @@ async def test_studio_autosave_keeps_later_edits_and_parallel_drafts(
     finally:
         release.set()
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("htmx4_author_server", [("docs", "review")], indirect=True)
+async def test_studio_explicit_combined_review(
+    browser: Browser, htmx4_author_server: tuple[str, Path]
+) -> None:
+    base, path = htmx4_author_server
+    page = await browser.new_page()
+    page.set_default_timeout(6500)
+    original = path.read_text()
+    posts = []
+    page.on(
+        "request", lambda req: posts.append(req.url) if req.url.endswith("/studio/review") else None
+    )
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page")
+        field = page.locator("#author-studio-source")
+        await field.fill("")
+        await page.locator(".fura-review summary").click()
+        submit = page.get_by_role("button", name="Update file and submit for review")
+        await submit.click()
+        await expect(page.get_by_label("Save diagnostics")).to_be_visible()
+        assert not posts and path.read_text() == original
+        changed = original.replace("browser SSE", "the combined review")
+        await field.fill(changed)
+        await page.locator(".fura-review summary").click()
+        await submit.click()
+        await expect(page.locator("[data-review-ok=true]")).to_be_visible()
+        assert len(posts) == 1 and path.read_text() == changed
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_direct_prose_and_contextual_formatting(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 320, "height": 720}, has_touch=True)
+    page.set_default_timeout(5500)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        await page.goto(base + "/docs/page/")
+        await page.locator(".docs-content > p").first.click(position={"x": 22, "y": 10})
+        editor = page.get_by_role("textbox", name="Visual editor")
+        await expect(editor).to_be_focused()
+        assert page.url == base + "/docs/page/"
+        assert await page.evaluate("getSelection().focusNode.textContent.startsWith('Hello')")
+        await editor.locator("p").first.evaluate(
+            "p => getSelection().setBaseAndExtent(p.firstChild,0,p.firstChild,5)"
+        )
+        floating = page.locator(".fura-popover[popover]")
+        await expect(floating).to_be_visible()
+        assert await floating.evaluate(
+            "el=>el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth"
+        )
+        await floating.get_by_title("Bold").click()
+        await expect(editor.locator("strong")).to_have_text("Hello")
+        await expect(floating).to_have_count(0)
+        await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
+        assert path.read_text() == original
+        await _submit_studio(page)
+        assert path.read_text() == original.replace("Hello", "**Hello**")
+        await page.get_by_title("Return to reading").click()
+        await expect(page.locator(".docs-content > p strong").first).to_have_text("Hello")
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_resume_caret_and_scroll(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 390, "height": 700})
+    page.set_default_timeout(6000)
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=visual")
+        editor = page.get_by_role("textbox", name="Visual editor")
+        await editor.locator("p").first.click()
+        await page.keyboard.press("End")
+        await page.keyboard.insert_text(" A private addition." * 100)
+        await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
+        await editor.locator("p").first.evaluate(
+            """p => {
+                getSelection().setBaseAndExtent(p.firstChild, 400, p.firstChild, 405);
+                document.getElementById("studio-visual").scrollTop=240;
+            }"""
+        )
+        await page.wait_for_timeout(120)
+        before = await page.evaluate("getSelection().toString()")
+        top = await page.locator("#studio-visual").evaluate("e => e.scrollTop")
+        assert before and top
+        await page.reload()
+        await expect(editor).to_contain_text("A private addition.")
+        await _wait_for_window_state(page, "getSelection().focusOffset === 405")
+        assert await page.evaluate("getSelection().toString()") == before
+        assert await page.locator("#studio-visual").evaluate("e => e.scrollTop") == top
+        assert not await page.evaluate(
+            "JSON.stringify(sessionStorage).includes('private addition')"
+        )
+        assert path.read_text() == original
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_pages_inline_rename_and_redirect(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+    page.set_default_timeout(6500)
+    try:
+        await page.goto(base + "/docs/_author/dashboard")
+        rename = page.get_by_role("button", name="Rename address for Page", exact=True)
+        await rename.click()
+        address = page.get_by_label("New page path")
+        await expect(address).to_be_focused()
+        await address.fill("docs/target")
+        await page.get_by_title("Move and redirect").click()
+        await expect(page.locator(".fura-rename")).to_contain_text("already in use")
+        assert path.exists()
+        await address.press("Escape")
+        await expect(rename).to_be_focused()
+        await rename.click()
+        await address.fill("docs/guides/introduction")
+        await expect(page.get_by_title("Move and redirect")).to_be_enabled()
+        await address.press("Enter")
+        await expect(page.locator(".fura-page-row")).to_have_count(1)
+        assert (path.parent / "guides/introduction.md").exists()
+        assert (
+            await page.request.get(base + "/docs/page/")
+        ).url == base + "/docs/guides/introduction/"
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_sidebar_drag_and_undo(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    page = await browser.new_page()
+    page.set_default_timeout(6500)
+    try:
+        await page.goto(base + "/docs/page/")
+        target = page.locator('#docs-sidebar a[href="/docs/target/"]:visible').first
+        tools = page.locator('#docs-sidebar a[href="/docs/tabs/"]:visible').first
+        await target.drag_to(tools)
+        undo = page.locator("body > [data-organized] button")
+        await expect(undo).to_be_visible()
+        target_path = path.parent / "target.md"
+        assert "order: 30" in target_path.read_text()
+        await page.reload()
+        async with page.expect_response(
+            lambda r: (
+                r.url.endswith("/studio/save") and "action=order" in (r.request.post_data or "")
+            )
+        ) as restored:
+            await undo.click()
+        assert (await restored.value).ok
+        assert "order: 20" in target_path.read_text()
+    finally:
+        await page.close()

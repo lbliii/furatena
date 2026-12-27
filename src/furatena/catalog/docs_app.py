@@ -1690,6 +1690,13 @@ class DocsApp:
         state = request.query.get("visibility") or ""
         choices: set[str] = set()
         pages = []
+        can_create = evaluate_author_access("new", mount.access, subject).allowed
+        parents = {
+            str(parent)
+            for item in self.catalog.nodes
+            if item.mount == mount.id
+            for parent in Path(item.slug).parents
+        }
         for node in self.catalog.nodes:
             if not self._studio_editable(node, subject):
                 continue
@@ -1704,6 +1711,9 @@ class DocsApp:
                         "title": node.title,
                         "path": node.source_path,
                         "manage": node.slug if self._studio_manageable(node) else "",
+                        "movable": can_create
+                        and node.source_path == node.slug + ".md"
+                        and node.slug not in parents,
                         "label": node.nav_title,
                         "visibility": visibility,
                         "href": f"/docs/_author/studio?slug={quote(node.slug)}",
@@ -1723,7 +1733,7 @@ class DocsApp:
             "retry": _query_bool(request, "new", default=False),
             "title": request.query.get("title") or "",
             "slug": request.query.get("slug") or "",
-            "can_create": evaluate_author_access("new", mount.access, subject).allowed,
+            "can_create": can_create,
             "query": query,
             "visibility": state,
             "choices": sorted(choices),
@@ -1923,7 +1933,15 @@ class DocsApp:
             data = result.to_dict() if hasattr(result, "to_dict") else result
             diagnostics = list(data.get("diagnostics") or []) if isinstance(data, dict) else []
         public_review_path = self.author_review.public_path if self.author_review else ""
-        review_available = self.author_review is not None and mode == "edit"
+        review_available = (
+            self.author_review is not None
+            and node is not None
+            and self.catalog.can_access_node(
+                node,
+                self._browser_author_subject(),
+                permission=author_permission_for("submit_review"),
+            )
+        )
         if public_review_path:
             review_available = bool(
                 review_available

@@ -120,6 +120,7 @@
       if (state.pending !== task) return;
       state.pending = null;
       syncStatus(state.field);
+      if (active === state) window.FuraStudio?.remember();
     });
   }
 
@@ -368,5 +369,9 @@
   window.addEventListener("pagehide", () => flush(active, true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(active, true); });
   window.addEventListener("online", () => { if (active?.error) flushNow(); });
-  window.FuraRecovery = {bind, flushNow, isSaved};
+  function version() {
+    if (!active?.copy?.version) return null;
+    return {id:active.copy.copy, version:active.copy.version};
+  }
+  window.FuraRecovery = {bind, flushNow, isSaved, version};
 })();

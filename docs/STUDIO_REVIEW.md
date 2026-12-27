@@ -27,7 +27,7 @@ GitHub branch rules must require an independent reviewer and invalidate stale ap
 
 ## Writer and reviewer
 
-1. Choose **Review → Update file** in Studio. **Submit for review** sends the file revision. Private drafts stay on the author server. Studio checks the contributor’s review capability and reads the path from the catalog.
+1. Open **Review** in Studio. For a changed draft, **Update file and submit for review** writes the file and submits that exact revision. If validation or the revision check fails, submission stops. A failed remote submission leaves the file update in place. For an unchanged file, **Submit for review** sends the current revision. Autosave alone keeps your draft on the author server. Studio checks the contributor’s review capability and reads the path from the catalog.
 2. Follow the link to the draft PR. Review the diff for unexpected metadata or private notes. Use **Share preview access** to send the protected link and password separately. Keep credentials out of GitHub comments and logs. The reviewer needs network access to the trusted Studio host.
 3. Open **Protected preview** with username `preview` and the supplied password. The page shows the saved body and revision. The preview is a single page. A [full-site PR environment](GOVERNED_PR_PREVIEWS.md) requires its own controller and credentials.
 4. For a correction, apply changes and submit again. Studio updates the same open PR. An unchanged retry reuses its commit. A new commit retires the previous preview password. Opening or reading a preview does not approve the change.

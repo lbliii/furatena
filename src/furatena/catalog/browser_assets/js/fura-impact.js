@@ -129,7 +129,9 @@
     const apply = find("impact-apply");
     const token = form.elements._csrf_token.value;
     const slug = form.elements.slug.value;
-    let request, operation, applying = false;
+    const direct = studio.dataset.fileVisibility === "draft" && !studio.querySelector("#author-studio-review");
+    menu.toggleAttribute("data-direct", direct);
+    let request, operation, compared, projection, applying = false;
     panel.hidden = menu.hidden = false;
 
     const stale = () => !field.isConnected || field.hasAttribute("data-reload-pending") ||
@@ -149,7 +151,7 @@
       const baseline = action === "edit" && !dirty() && opening !== field.defaultValue ? opening : "";
       find("comparison").textContent = action !== "edit" ? "Visibility change" :
         dirty() ? "Draft changes" : baseline ? "Opened → File" : "Public output";
-      if (stale() || (action !== "edit" && dirty())) {
+      if (stale() || (action === "unpublish" && dirty())) {
         message.textContent = "Page changed. Reopen review.";
         return;
       }
@@ -179,20 +181,24 @@
           message.textContent = "Visibility changed. Reopen review.";
           return;
         }
+        compared = source;
+        projection = JSON.stringify(data.surfaces);
         menu.toggleAttribute("data-confirming", confirming);
         apply.disabled = false;
         if (confirming) find("comparison").textContent = isPublic ? "Public → Draft" : "Draft → Public";
         message.textContent = "";
         draw(list, data.surfaces, !confirming && !dirty() && !baseline);
-        change.hidden = dirty();
-        back.hidden = apply.hidden = !confirming;
-        plan.hidden = confirming || dirty() || !["public", "draft"].includes(data.visibility);
-        find("visibility-note").textContent = confirming ? "Deploy separately" :
+        change.hidden = dirty() && isPublic;
+        back.hidden = !confirming || direct;
+        apply.hidden = !confirming;
+        plan.hidden = confirming || (dirty() && isPublic) || !["public", "draft"].includes(data.visibility);
+        find("visibility-note").textContent = confirming ?
+          (dirty() ? "Updates file · deploy separately" : "Deploy separately") :
           "File · " + data.visibility;
         window.FuraAuthor.tool(plan, isPublic ? "unpublish" : "rocket",
           isPublic ? "Review unpublishing" : "Review publishing");
         apply.textContent = isPublic ? "Make draft" : "Make public";
-        if (confirming) back.focus();
+        if (confirming && !direct) back.focus();
         else if (returning) plan.focus();
       } catch {
         if (!controller.signal.aborted) message.textContent = "Review unavailable. Reopen to retry.";
@@ -206,7 +212,11 @@
       menu.querySelector("summary").focus();
     };
     menu.ontoggle = () => {
-      if (menu.open && !applying) compare();
+      if (menu.open && !applying) {
+        // Show the publication diff directly for local drafts. A configured
+        // review workflow always opens on the submission options first.
+        compare(direct ? "publish" : "edit");
+      }
       else reset();
     };
     field.addEventListener("input", () => {
@@ -215,42 +225,82 @@
       message.textContent = "Edits changed. Reopen review.";
     });
 
-    apply.onclick = async () => {
+    apply.onclick = () => {
       if (applying || !menu.hasAttribute("data-confirming")) return;
-      if (dirty() || stale()) {
+      if (stale() || field.value !== compared) {
         reset();
         message.textContent = "Page changed. Reopen review.";
         return;
       }
-      applying = true;
-      studio.inert = true;
-      message.textContent = "Updating…";
-      try {
-        const response = await fetch("/docs/_author/transition", {
-          method:"POST", headers:{"X-CSRF-Token":token},
-          body:new URLSearchParams({slug, source_revision:revision, operation,
-            dry_run:"false", confirmed:"true", return_to:"studio"}),
-        });
-        if (!response.ok || !(await response.json()).ok) {
-          message.textContent = response.status === 409 ? "Page changed. Reload before publishing." :
-            "Visibility update failed. Check access and retry.";
-          apply.disabled = true;
-          return;
-        }
-        if (studio.isConnected && !dirty()) {
-          const url = new URL(location.href);
-          for (const key of ["section", "revision", "range", "new", "profile"]) url.searchParams.delete(key);
-          url.searchParams.set("slug", slug);
-          location.replace(url);
-        }
-      } catch {
-        message.textContent = "Update unverified. Reload to check visibility.";
-        apply.disabled = true;
-      } finally {
-        studio.inert = false;
-        applying = false;
+      if (dirty()) {
+        if (operation !== "publish") return;
+        const expected = projection;
+        menu.open = false;
+        window.FuraStudio.applyThen(root => transition(root, "publish", expected));
+      } else {
+        applying = true;
+        transition(studio, operation).finally(() => { applying = false; });
       }
     };
+  }
+
+  async function transition(studio, operation, expected) {
+    const field = studio.querySelector("#author-studio-source");
+    const form = field.form;
+    const revision = form.elements.source_revision.value;
+    const slug = form.elements.slug.value;
+    const headers = {"X-CSRF-Token":form.elements._csrf_token.value};
+    const status = studio.querySelector(".fura-save-state");
+    const message = studio.querySelector("[data-impact-message]");
+    const stale = () => !studio.isConnected || field.hasAttribute("data-reload-pending") ||
+      window.FuraAuthor.studioHasDraft(field) || form.elements.source_revision.value !== revision;
+    const fail = text => {
+      status.dataset.error = "";
+      status.textContent = text;
+      if (message) message.textContent = text;
+      studio.querySelector("[data-impact-apply]")?.setAttribute("disabled", "");
+    };
+    studio.inert = true;
+    if (message) message.textContent = "Updating…";
+    try {
+      if (expected) {
+        // Recompute against the committed revision before issuing the separate
+        // visibility request. The transition endpoint checks that revision again.
+        status.textContent = "Checking…";
+        const check = await fetch(form.action + "?impact=1", {
+          method:"POST", headers,
+          body:new URLSearchParams({mode:"preview", projection:"impact", operation,
+            source_revision:revision, slug, source:field.value}),
+        });
+        const data = check.ok && await check.json();
+        if (!data || data.revision !== revision || data.visibility !== "draft" ||
+            JSON.stringify(data.surfaces) !== expected) {
+          return fail("File updated. Review changes again before publishing.");
+        }
+      }
+      if (stale()) return fail("Page changed. Reopen review.");
+      status.textContent = "Updating…";
+      const response = await fetch("/docs/_author/transition", {
+        method:"POST", headers,
+        body:new URLSearchParams({slug, source_revision:revision, operation,
+          dry_run:"false", confirmed:"true", return_to:"studio"}),
+      });
+      if (!response.ok || !(await response.json()).ok) {
+        return fail(response.status === 409 ? "Page changed. Reload before publishing." :
+          "Visibility update failed. Check access and retry.");
+      }
+      if (!stale()) {
+        if (studio.closest(".fura-inline-editor")) return location.reload();
+        const url = new URL(location.href);
+        for (const key of ["section", "revision", "range", "new", "profile"]) url.searchParams.delete(key);
+        url.searchParams.set("slug", slug);
+        location.replace(url);
+      }
+    } catch {
+      fail("Update unverified. Reload to check visibility.");
+    } finally {
+      studio.inert = false;
+    }
   }
 
   window.FuraImpact = {bind};

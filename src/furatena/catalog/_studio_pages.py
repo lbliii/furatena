@@ -223,6 +223,14 @@ def _organize(
     store.organize(checked, changes, destination=destination)
     if changes:
         catalog.apply_source_changes([*changes, *([destination] if destination else [])])
+    if action == "order":
+        # Undo is another conditional reorder. Never undo across a subsequent edit.
+        versions = []
+        for slug in order:
+            item = snapshots[slug]
+            version = source_revision(changes[item.path]) if item.path in changes else item.revision
+            versions.append((slug, version))
+        return {"url": url, "revision": source_revision(json.dumps(versions))}
     return {"url": url}
 
 

@@ -12,11 +12,17 @@ Template and rendered-content trust boundaries are inventoried in
 
 In the Docs layout, choose **Edit page** in the author bar or **Pages** to search the default source by title, path and visibility. The list covers editable Markdown pages. Use **Site health** for import and validation issues across sources. A public reader or static export has no author controls.
 
-For a new page, choose **New page**, enter a title and a path such as `docs/first-project`, then **Start writing**. Use **Start from an outline** to choose a content profile. Choose **Review → Create file** to write the draft file. An existing page opens with its saved visibility.
+For a new page, choose **New page**, type the title and press Enter. Studio suggests an address under the docs folder and places the cursor below the title. Use **Edit page path** to change the address. When an address is unavailable, the path opens for correction and the title stays in place. Use **Start from an outline** to choose a content profile. Choose **Review → Create file** to write the draft file. An existing page opens with its saved visibility.
 
-**Edit page** and **Pages** open a single writing column in **Visual**. Type directly into formatted paragraphs, select text and open **Aa** to change its styling, or press Ctrl/⌘ K to add a link. Studio autosaves privately. Press Ctrl/⌘ S to send the draft immediately. Use the eye icon to preview and the pencil to return. Open **Page options** (•••) for **Split** on wider screens, **Jump to heading**, word count, visibility and the source path.
+Click a plain paragraph on an editable page to write in the reading column. Escape returns to reading. Links and text selection retain their usual behavior. **Edit page** and **Pages** open a focused writing column in **Visual**. Select text for formatting controls, open **Formatting** from the toolbar, or press Ctrl/⌘ K to add a link. Studio autosaves privately. Press Ctrl/⌘ S to send the draft immediately. Use the eye icon to preview and the pencil to return. Open **Page options** (•••) for **Split** on wider screens, **Jump to heading**, word count, visibility and the source path.
 
 Under **Page options**, **Body** edits Markdown while preserving page metadata. **Source** includes that metadata. Direct URLs without a view open Source. Use `view=visual` or `view=body` for the other editing modes.
+
+### Organize pages
+
+Drag a page onto a sibling in the documentation sidebar or focus its link and press Alt + Up or Down. Use **Undo** to restore the order. A conflicting change stops the undo. On touch screens, use **Pages → Manage page → Navigation** and the up and down controls.
+
+In **Pages**, choose the pencil beside an individual page to edit its address. Press Enter to move it or Escape to cancel. The original address becomes a redirect. Use **Manage page → Redirects** for additional aliases.
 
 ### Insert and edit blocks
 
@@ -35,7 +41,7 @@ Hover over a block, tab to it or use its **•••** button on touch screens. 
 
 Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 
-**Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Apply changes before submitting for [review](STUDIO_REVIEW.md).
+**Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Use [review](STUDIO_REVIEW.md) to submit the file or the current draft.
 
 ### Edit one section
 
@@ -47,7 +53,7 @@ Only unique top-level Markdown headings with verified source positions get links
 
 With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Wait for **Draft saved** before leaving. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
 
-Reopening a page resumes a single matching draft. If there are competing drafts or the file has changed, use **Recover drafts** to compare copies. **Restore** loads a matching revision. Copy edits from an older revision manually. **Pages → Recover drafts** also lists new pages without files.
+Reopening a page resumes a single matching draft. The same tab also remembers numeric selection and scroll positions for that draft revision and editing mode when session storage is available. If there are competing drafts or the file has changed, use **Recover drafts** to compare copies. **Restore** loads a matching revision. Copy edits from an older revision manually. **Pages → Recover drafts** also lists new pages without files.
 
 Open **Review** to discard your private draft or select **Update file** to apply it. Applying to an existing public page updates the public source. Creating a new file gives it draft visibility. Review submission and visibility changes each require a separate action. Without JavaScript, use the explicit source form instead of autosave.
 
