@@ -1,7 +1,8 @@
 {% def search_product_card(card) %}
 {% set node = card.node %}
 {% set query = search_query | default('') %}
-{% set page_href = node.url %}
+{% set direct = query and card.matches and '#' in card.matches[0].url and card.matches[0].label != node.title and ((card.matches[0].label | lower) == (query | lower) or card.matches | length == 1) %}
+{% set page_href = card.matches[0].url if direct else node.url %}
 <article class="search-product-card">
   <header class="search-product-card__header">
     <span class="search-product-card__mark" aria-hidden="true">{{ node.title[:2] | upper }}</span>
@@ -27,10 +28,14 @@
     {% endif %}
   </div>
 
-  {% if card.matches | length > 0 %}
+  {% if direct %}
+  <a class="search-direct-match" href="{{ page_href }}"{{ route_link_attrs(page_href) | html_attrs }}>{{ card.matches[0].label | highlight_search(query) }}</a>
+  {% end %}
+  {% if query and card.matches | length > 1 %}
+  {% let other_matches = card.matches[1:] if direct else card.matches %}
   <details class="search-product-card__matches">
-    <summary>{{ card.matches | length }} {{ "matching heading" if card.matches | length == 1 else "matching headings" }}</summary>
-    {% for match in card.matches %}
+    <summary>{{ other_matches | length }} {{ "matching heading" if other_matches | length == 1 else "matching headings" }}</summary>
+    {% for match in other_matches %}
     <a class="search-product-card__match" href="{{ match.url }}"{{ route_link_attrs(match.url) | html_attrs }}>
       <span class="search-product-card__match-label">{{ match.label | highlight_search(query) }}</span>
       {% if match.snippet %}

@@ -1746,3 +1746,53 @@
 /* The lazy full list repeats the featured pages, so hide them while it is open. */
 :is(#page-root, #reader-links) :has(> .fura-backlinks__more--lazy[open]) > .fura-backlinks__featured { display: none; }
 #reader-links:has(.fura-backlinks__more--lazy[open]) > a[href] { display: none; }
+
+@media screen {
+  .fura-root :is(#search-modal, #page-root .search-workspace) {
+    & [data-recent] small { margin-inline-start: auto; color: var(--quiet); font: 12px var(--interface,system-ui); }
+    & :is(.search-modal__result, .search-page__result-item, .search-product-card):has(> [data-search-preview]) {
+      position: relative;
+      & > [data-search-preview] {
+        position: absolute; inset-block-start: 2px; inset-inline-end: 3px;
+        display: grid; place-items: center; width: var(--reader-target); height: var(--reader-target);
+        border: 0; background: transparent; border-radius: var(--reader-radius);
+        color: var(--quiet, currentColor); padding: 0; cursor: pointer;
+        &:is(:hover, :focus-visible, [aria-expanded=true]) {
+          color: var(--accent); background: var(--selection);
+        }
+      }
+      &:is(.search-page__result-item, .search-product-card) > [data-search-preview] { inset-block-start: 9px; }
+      @media (hover: hover) and (pointer: fine) {
+        &:not(:hover,:focus-within,:has([aria-expanded=true])) > [data-search-preview] {
+          opacity: 0; pointer-events: none;
+        }
+      }
+      &:is(:hover,:focus-within,:has([aria-expanded=true])) {
+        & > :is(.search-modal__result-link, .search-page__result-link, .search-product-card__header) {
+          padding-inline-end: calc(var(--reader-target) + 8px);
+          &::after { display: none; }
+        }
+      }
+      @media (hover: none), (pointer: coarse) {
+        & > :is(.search-modal__result-link, .search-page__result-link, .search-product-card__header) {
+          padding-inline-end: calc(var(--reader-target) + 8px);
+          &::after { display: none; }
+        }
+      }
+    }
+    & #search-passage {
+      padding: 8px 10px; margin-block: 2px 6px;
+      font: 400 13px/1.55 var(--interface,system-ui);
+      color: var(--ink); text-align: start; overflow-wrap: anywhere;
+      border-inline-start: 2px solid var(--accent);
+      & p { margin: 0; font: inherit; color: inherit; white-space: pre-line; }
+    }
+    & :is(#search-passage a, .search-direct-match) {
+      display: flex; align-items: center; gap: 6px; min-height: var(--reader-row);
+      color: var(--accent); font: 550 13px/1.45 var(--interface,system-ui);
+      text-align: start; text-decoration: none; overflow-wrap: anywhere;
+      &::before { content: "#" / ""; font-family: var(--mono, monospace); }
+      &:hover { text-decoration: underline; }
+    }
+  }
+}

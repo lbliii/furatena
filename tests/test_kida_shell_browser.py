@@ -1786,6 +1786,68 @@ async def test_quick_search_keeps_focus_and_only_opens_the_latest_query() -> Non
 
 
 @pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_preview_search_passages_and_revisit_current_navigation() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+            await page.route("**/*", _serve_docs(docs))
+            installation = "/docs/get-started/installation/"
+            await page.goto(ORIGIN + installation + "?private=value")
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await page.keyboard.press("Control+k")
+            dialog = page.locator("#search-modal")
+            recent = dialog.locator("[data-recent]")
+            await expect(recent).to_have_count(1)
+            await expect(recent).to_have_attribute("href", ORIGIN + installation)
+            await expect(dialog.locator(f'a[href$="{installation}"]:visible')).to_have_count(1)
+            await expect(recent).to_contain_text("Installation")
+
+            field = dialog.get_by_role("combobox")
+            await field.fill("serve modes")
+            first = dialog.get_by_role("option").first
+            await expect(first).to_have_attribute("href", re.compile("#serve-modes$"))
+            target = await first.get_attribute("href")
+            assert target
+            preview = dialog.locator("[data-search-preview]").first
+            await preview.tap()
+            passage = dialog.locator("#search-passage")
+            await expect(passage.locator("a")).to_have_text("Serve modes")
+            await expect(passage.locator("p")).to_contain_text("fura serve")
+            await expect(preview).to_have_attribute("aria-expanded", "true")
+            assert await preview.evaluate("el => el.offsetWidth >= 40 && el.offsetHeight >= 40")
+            assert await dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+            await page.keyboard.press("Escape")
+            await expect(passage).to_have_count(0)
+            await expect(dialog).to_be_visible()
+            await field.press("Alt+p")
+            await expect(passage.locator("a")).to_be_visible()
+            await field.press("Enter")
+            await expect(page).to_have_url(ORIGIN + target)
+            await expect(page.locator("#serve-modes")).to_be_in_viewport()
+
+            await page.set_viewport_size({"width": 1400, "height": 900})
+            await page.goto(ORIGIN + "/search?q=serve+modes")
+            result = page.locator(".search-product-card").first
+            direct = result.locator(".search-direct-match")
+            await expect(direct).to_have_attribute("href", re.compile("#serve-modes$"))
+            await direct.press("Alt+p")
+            await expect(result.locator("#search-passage p")).to_contain_text("fura serve")
+            await page.locator("#search-page-input").fill("installation")
+            await expect(page.locator("#search-passage")).to_have_count(0)
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_full
 async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
     tmp_path: Path,
@@ -1809,7 +1871,7 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
         path = url.path.removeprefix("/docs-site")
         requests.append(path)
         response = await client.get(path)
-        if path in {"/search", "/docs/first/"}:
+        if path in {"/search", "/docs/first/", "/docs/next/"}:
             await route.fulfill(
                 content_type="text/html", body=_finalize_static_html(response.text, "/docs-site")
             )
@@ -1842,6 +1904,16 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
             await expect(page.locator(".docs-all-results")).to_have_attribute(
                 "href", "/docs-site/search/?q=First"
             )
+            await search.fill("Next article")
+            await expect(page.locator("#search-modal .is-active")).to_contain_text("Next article")
+            await expect(page.locator("#search-modal .is-active")).to_have_attribute(
+                "href", "/docs-site/docs/next/"
+            )
+            await search.press("Alt+p")
+            await expect(page.locator("#search-passage p")).to_contain_text("First article")
+            await expect(page).to_have_url(ORIGIN + "/docs-site/docs/first/")
+            await search.press("Escape")
+            await expect(search).to_be_focused()
             await page.goto(ORIGIN + "/docs-site/search?q=First")
             results = page.locator("#search-results-panel")
             await expect(results.locator(".search-page__result-link").first).to_contain_text(

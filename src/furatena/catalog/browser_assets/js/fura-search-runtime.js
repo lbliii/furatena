@@ -67,7 +67,10 @@
       title.prepend(method);
     });
   }
-  document.addEventListener("fura:search-results", function (event) { markOperations(event.target); });
+  document.addEventListener("fura:search-results", function (event) {
+    markOperations(event.target);
+    enablePreviews(event.target);
+  });
 
   function isTypingTarget(target) {
     if (!target || typeof target.closest !== "function") return false;
@@ -132,6 +135,137 @@
     openSearchModal(trigger);
   }
 
+  // Reuse navigation the current reader is allowed to see. Browser history
+  // supplies only the order. Never render a historical URL, title or query.
+  function recentPages(shortcuts, label) {
+    if (!shortcuts || !window.navigation?.entries) return;
+    const current = window.navigation.currentEntry;
+    if (!current || current.index < 1) return;
+    const allowed = new Map();
+    for (const link of document.querySelectorAll("#docs-sidebar a[href], [data-search-shortcuts] a[href]")) {
+      const name = link.querySelector(".fura-sidebar__label, strong")?.textContent.trim();
+      if (name && link.origin === location.origin && !link.search && !link.hash &&
+          link.pathname !== location.pathname) allowed.set(link.pathname, {name, href:link.href});
+    }
+    const entries = window.navigation.entries();
+    let count = 0;
+    const recent = document.createDocumentFragment();
+    for (let i = current.index - 1; i >= 0 && count < 3; i--) {
+      if (!entries[i]?.url) continue;
+      const url = new URL(entries[i].url);
+      if (url.origin !== location.origin || !allowed.has(url.pathname)) continue;
+      const link = document.createElement("a");
+      const destination = allowed.get(url.pathname);
+      link.href = destination.href;
+      link.dataset.recent = "";
+      const name = document.createElement("strong");
+      name.textContent = destination.name;
+      const badge = document.createElement("small");
+      badge.textContent = label;
+      link.append(name, badge);
+      recent.append(link);
+      allowed.delete(url.pathname);
+      for (const original of shortcuts.querySelectorAll("a[href]")) {
+        if (original.pathname === url.pathname) {
+          original.hidden = true;
+          original.dataset.replaced = "";
+        }
+      }
+      count++;
+    }
+    shortcuts.prepend(recent);
+  }
+
+  // One requested article at a time. Only text and heading ids from the
+  // published reader are used. No page HTML is attached to the live document.
+  let preview;
+  function closePreview() {
+    if (!preview) return;
+    preview.controller.abort();
+    preview.button.setAttribute("aria-expanded", "false");
+    preview.button.removeAttribute("aria-controls");
+    preview.panel.remove();
+    preview = null;
+  }
+
+  async function togglePreview(button, link, labels) {
+    const collapse = preview?.button === button;
+    closePreview();
+    if (collapse) return;
+    const panel = document.createElement("section");
+    panel.id = "search-passage";
+    panel.setAttribute("aria-live", "polite");
+    panel.textContent = labels.loading;
+    button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-controls", panel.id);
+    button.after(panel);
+    const controller = new AbortController();
+    preview = {button, panel, controller};
+    const url = new URL(link.href);
+    try {
+      const response = await fetch(url, {mode:"same-origin", redirect:"error",
+        referrerPolicy:"no-referrer", signal:controller.signal});
+      if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) throw new Error();
+      const html = await response.text();
+      if (controller.signal.aborted || !panel.isConnected) return;
+      const source = document.createElement("template");
+      source.innerHTML = html;
+      const article = source.content.querySelector("article.prose, .chirp-theme-docs-layout__article");
+      if (!article) throw new Error();
+      article.querySelectorAll("script, style, [hidden], [aria-hidden=true], template, form, nav, button").forEach(el => el.remove());
+      const headings = Array.from(article.querySelectorAll("h2[id], h3[id], h4[id]"));
+      const matched = source.content.getElementById(decodeURIComponent(url.hash.slice(1)));
+      const start = headings.includes(matched) ? matched : null;
+      const extract = document.createRange();
+      extract.selectNodeContents(article);
+      if (start) extract.setStartAfter(start);
+      const next = headings[headings.indexOf(start) + 1];
+      if (next) extract.setEndBefore(next);
+      const content = extract.cloneContents();
+      for (const row of content.querySelectorAll("tr")) {
+        const labels = Array.from(row.cells, cell => cell.textContent.trim());
+        row.replaceWith("\n" + labels.join(" · ") + "\n");
+      }
+      const text = content.textContent.trim().replace(/[ \t]+/g, " ").replace(/\n+/g, "\n");
+      const snippet = document.createElement("p");
+      snippet.textContent = text.length > 420 ? text.slice(0, 420).replace(/\s+\S*$/, "") + "…" : text;
+      panel.replaceChildren();
+      function headingLink(heading) {
+        const jump = document.createElement("a");
+        url.hash = heading.id;
+        jump.href = url.href;
+        jump.textContent = heading.textContent.trim();
+        panel.append(jump);
+      }
+      if (start && !button.parentElement.querySelector(".search-direct-match")) headingLink(start);
+      if (text) panel.append(snippet);
+      if (!start) headings.slice(0, 4).forEach(headingLink);
+      if (!panel.children.length) throw new Error();
+      panel.scrollIntoView({block:"nearest"});
+    } catch {
+      if (!controller.signal.aborted) panel.textContent = labels.error;
+    }
+  }
+
+  function enablePreviews(container) {
+    const template = document.getElementById("search-preview-action");
+    if (!template) return;
+    const results = ".search-modal__result a[role=option], .search-product-card__title a, .search-page__result-link";
+    for (const link of container.querySelectorAll(results)) {
+      const row = link.closest("li, .search-product-card");
+      // Only reader routes emitted by search. Skip downloads, actions,
+      // other sites and service endpoints, even in a custom result template.
+      if (!row || row.querySelector("[data-search-preview]") || link.origin !== location.origin ||
+          link.search || link.hasAttribute("download") || /\/(?:_|%5f)|%2f|%5c/i.test(link.pathname) ||
+          !/\/$|\.html?$/.test(link.pathname) && !(link.hash && /\/[^/.]+$/.test(link.pathname))) continue;
+      const button = template.content.firstElementChild.cloneNode(true);
+      const title = link.querySelector(".search-modal__result-title") || link;
+      button.setAttribute("aria-label", button.getAttribute("aria-label") + " · " + title.textContent.trim());
+      button.addEventListener("click", () => togglePreview(button, link, template.dataset));
+      row.append(button);
+    }
+  }
+
   function setupSearchModal() {
     var els = searchModalElements();
     if (!els.modal || !els.input || !els.results) return;
@@ -167,6 +301,7 @@
       // link already owns keyboard input when the event finally arrives.
       if (els.modal.open) return;
       window.visualViewport?.removeEventListener("resize", sizeForKeyboard);
+      closePreview();
       ++searchRequest;
       cancelSuggestions();
       document.body.classList.remove("search-modal-open");
@@ -191,6 +326,7 @@
       }
       var links = searchModalResultLinks(els.results);
       if (!links.length) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") closePreview();
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setSearchModalActiveIndex((searchModalActiveIndex + 1) % links.length);
@@ -423,6 +559,7 @@
         button.textContent = (label || "All") + " " + count;
         button.setAttribute("aria-pressed", String(!label));
         button.addEventListener("click", function () {
+          closePreview();
           links.forEach(function (link) {
             var section = link.querySelector(".search-modal__result-badge")?.textContent.trim();
             (link.closest("li") || link).hidden = Boolean(label && label !== section);
@@ -496,6 +633,7 @@
       if (els.modal.open) window.visualViewport?.addEventListener("resize", sizeForKeyboard);
       sizeForKeyboard();
       var query = els.input.value.trim();
+      closePreview();
       var request = ++searchRequest;
       cancelSuggestions();
       els.results.replaceChildren();
@@ -516,6 +654,11 @@
         full.textContent = query ? full.dataset.resultsLabel || "View all results" : fullLabel;
       }
       if (status) status.textContent = query ? status.dataset.loading || "Searching…" : "";
+      shortcutsList?.querySelectorAll("[data-recent]").forEach(link => link.remove());
+      shortcutsList?.querySelectorAll("[data-replaced]").forEach(link => {
+        link.hidden = false;
+        delete link.dataset.replaced;
+      });
       if (scopes) {
         shortcutsList?.querySelectorAll("[data-story]").forEach(function (link) { link.remove(); });
         shortcutsList?.querySelectorAll("a").forEach(function (link) {
@@ -531,6 +674,7 @@
       }
       if (!query) {
         pageShortcuts();
+        if (scope === allScope) recentPages(shortcutsList, els.modal.dataset.recentLabel);
         return;
       }
       var job = pending = {controller:new AbortController(), openFirst:false, run:load};
@@ -565,6 +709,7 @@
           }
           markOperations(els.results);
           groupSuggestions();
+          enablePreviews(els.results);
           // A listbox contains options only. Announce an empty response once.
           var hasMatches = searchModalResultLinks(els.results).length > 0;
           if (!hasMatches) els.results.replaceChildren();
@@ -589,6 +734,24 @@
 
     document.addEventListener("keydown", function (event) {
       if (event.defaultPrevented || event.isComposing) return;
+      if (event.key === "Escape" && preview?.panel.isConnected) {
+        event.preventDefault();
+        const {button, panel} = preview;
+        if (panel.contains(event.target)) button.focus({preventScroll:true});
+        closePreview();
+        return;
+      }
+      if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === "KeyP") {
+        const link = event.target.id === "search-modal-input"
+          ? document.querySelector("#search-modal .is-active") : event.target;
+        const button = link?.closest(".search-modal__result, .search-product-card, .search-page__result-item")
+          ?.querySelector("[data-search-preview]");
+        if (button) {
+          event.preventDefault();
+          button.click();
+          return;
+        }
+      }
       if (!event.altKey && !event.ctrlKey && !event.metaKey &&
           (event.key === "ArrowUp" || event.key === "ArrowDown")) {
         var pageInput = document.getElementById("search-page-input");
@@ -706,7 +869,9 @@
   // The previous query's links are still visible during the input delay.
   // The live search response replaces the entire panel, including inert.
   document.addEventListener("input", function (event) {
-    if (window.FURA_STATIC || event.target.id !== "search-page-input") return;
+    if (event.target.id !== "search-page-input") return;
+    closePreview();
+    if (window.FURA_STATIC) return;
     var panel = document.getElementById("search-results-panel");
     var current = new URLSearchParams(location.search).get("q") || "";
     if (panel) panel.inert = event.target.value.trim() !== current.trim();
@@ -722,6 +887,9 @@
   function syncSearch() {
     setupSearchModal();
     setupSearchPageSync();
+    const results = document.getElementById("search-results-panel");
+    if (results) enablePreviews(results);
+    if (preview && !preview.panel.isConnected) closePreview();
   }
 
   document.body.addEventListener("htmx:after:swap", syncSearchAfterSwap);

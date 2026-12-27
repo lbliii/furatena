@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from kida.template import Markup
@@ -599,7 +599,7 @@ def hybrid_search_hits(
     include_private: bool = False,
 ) -> HybridSearchResult:
     """Rank pages with keyword + TF-IDF chunk retrieval."""
-    return hybrid_search(
+    result = hybrid_search(
         catalog,
         index,
         query,
@@ -615,6 +615,25 @@ def hybrid_search_hits(
         subject=subject,
         include_private=include_private,
     )
+    # Only promote exact headings on already ranked, authorized pages. A
+    # semantic chunk can point to a different passage on the same page.
+    needle = query.strip().casefold()
+    resolved = []
+    for hit in result.hits:
+        if not hit.node.meta.get("api_operation") and hit.node.title.casefold() != needle:
+            for entry in hit.node.toc:
+                if entry.anchor and entry.text.strip().casefold() == needle:
+                    hit = replace(hit, anchor=entry.anchor, heading=entry.text, chunk_id=None)
+                    break
+        resolved.append(hit)
+    resolved.sort(key=lambda hit: _destination_rank(hit.node.title, hit.heading, needle))
+    return replace(result, hits=tuple(resolved))
+
+
+def _destination_rank(title: str, heading: str, needle: str) -> int:
+    if title.casefold() == needle or title.casefold().startswith(needle + " "):
+        return 0
+    return 1 if heading.strip().casefold() == needle else 2
 
 
 def build_search_page_cards(
@@ -655,10 +674,13 @@ def build_search_page_cards(
             page_matches: list[SearchPageMatch] = matches,
             page_seen_urls: set[str] = seen_urls,
         ) -> None:
-            if url in page_seen_urls:
+            # Semantic chunks and catalog links differ by a trailing slash.
+            path, separator, anchor = url.partition("#")
+            key = path.rstrip("/") + separator + anchor
+            if key in page_seen_urls:
                 return
             page_matches.append(SearchPageMatch(label=label, url=url, snippet=snippet[:180]))
-            page_seen_urls.add(url)
+            page_seen_urls.add(key)
 
         for hit in node_hits:
             url = search_hit_url(hit, index)
@@ -683,8 +705,14 @@ def build_search_page_cards(
         )
     if preserve_rank:
         return cards
+    needle = query.strip().casefold()
     cards.sort(
         key=lambda card: (
+            _destination_rank(
+                getattr(card.node, "title", ""),
+                card.matches[0].label if card.matches else "",
+                needle,
+            ),
             -card.score,
             getattr(card.node, "title", "").lower(),
             getattr(card.node, "node_id", ""),
