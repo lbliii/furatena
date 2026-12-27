@@ -142,9 +142,9 @@
       margin: 0 0 .75rem;
       padding: 0;
       border: none;
-      font: 750 clamp(1.65rem, 7cqi, 2.5rem)/1.15 var(--interface, system-ui);
+      font: 600 var(--reader-title, 2.125rem)/1.16 var(--interface, system-ui);
       overflow-wrap: anywhere;
-      letter-spacing: -.045em;
+      letter-spacing: -.035em;
       code { background: transparent; padding: 0; font: inherit; color: inherit; }
       .fura-py-prefix { display: none; }
     }

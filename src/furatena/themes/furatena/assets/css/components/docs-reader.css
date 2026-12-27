@@ -1,10 +1,18 @@
 /* Shared reader controls for Docs headers. Keep the site's own palette. */
 @media screen {
   /* One rhythm across the reader, including the narrow touch drawer. */
-  #page-root {
-    --reader-target: 28px;
-    --reader-radius: 5px;
-    @media (pointer: coarse) { --reader-target: 40px; }
+  :is(#page-root, #search-modal) {
+    --reader-target: 30px;
+    --reader-row: 32px;
+    --reader-title: 34px;
+    @media (width < 64rem) { --reader-title: 29px; }
+    --reader-code-target: 24px;
+    --reader-radius: 6px;
+    @media (pointer: coarse), (width < 64rem) {
+      --reader-row: 40px;
+      --reader-target: 40px;
+      --reader-code-target: 40px;
+    }
   }
   /* light-dark() must follow the saved appearance even when the OS disagrees. */
   html[data-theme="light"] .fura-root {color-scheme: light}
@@ -80,7 +88,8 @@
   .fura-root #page-root [data-reader-article] .code-header-inline {
     align-items:center; justify-content:flex-start; gap:2px; padding-block:2px;
     & :is(.code-copy-button,[data-expand-code]) {
-      flex:none; width:var(--reader-target); height:var(--reader-target);
+      flex:none; width:max(26px,var(--reader-code-target)); height:var(--reader-code-target);
+      & svg {width:14px; height:14px}
       min-width:0; min-height:0; padding:0; border-radius:var(--reader-radius);
       color:var(--quiet, currentColor);
       &:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
@@ -128,8 +137,8 @@
   #page-root:has([data-reader-bar]) .chirp-theme-docs-nav a:hover {
     color:var(--jade); background:color-mix(in srgb,var(--selection) 55%,transparent);
   }
-  #page-root [data-reader-guide] .chirp-theme-doc-toc__context {display:block;min-height:0;padding:8px 0 12px;margin:0;border:none}
-  #page-root [data-reader-guide] .chirp-theme-doc-toc__eyebrow {font:600 10.5px/1.4 var(--mono);color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  #page-root [data-reader-guide] .chirp-theme-doc-toc__context {display:block;min-height:0;padding:0 0 6px;margin:0;border:none}
+  #page-root [data-reader-guide] .chirp-theme-doc-toc__eyebrow {font:600 13px/var(--reader-row) var(--interface);color:var(--ink);letter-spacing:normal;text-transform:none}
   #page-root [data-reader-guide] .chirp-theme-doc-toc__items {display:block;margin:0;padding:0}
   #page-root [data-reader-guide] .chirp-theme-doc-toc__link {
     display:flex;align-items:start;gap:5px;min-height:unset;height:auto;
@@ -219,9 +228,9 @@
     .docs-field-guide {
       display:block;padding-bottom:6px;
       button {
-        display:flex;align-items:center;width:100%;gap:9px;padding:10px 13px;
+        display:flex;align-items:center;width:100%;gap:9px;padding:4px 10px;min-height:var(--reader-row);
         color:var(--quiet);background:var(--card);border:1px solid var(--hair);
-        border-radius:6px;font:14px var(--interface);cursor:pointer;
+        border-radius:var(--reader-radius);font:13px var(--interface);cursor:pointer;
       }
       button:hover {color:var(--ink);border-color:var(--accent)}
       kbd {margin-inline-start:auto;font:11px var(--mono);border:0;padding:0;background:none}
@@ -229,12 +238,12 @@
         margin-block-start:6px;
         button {
           display:flex; justify-content:space-between; gap:6px;
-          padding:3px 7px; background:transparent; border-color:transparent;
+          padding:3px 10px; background:var(--paper);
           color:var(--ink); text-align:start;
           &:is(:hover,:focus-visible) {background:var(--selection);color:var(--jade)}
         }
         span {display:none}
-        strong {font:650 14px/1.35 var(--interface);overflow-wrap:anywhere;color:inherit}
+        strong {font:600 13px/1.45 var(--interface);overflow-wrap:anywhere;color:inherit}
         svg {
           flex:none; width:16px; height:16px; color:var(--quiet);
           fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round;
@@ -287,8 +296,8 @@
       .fura-breadcrumbs a:hover {color:var(--accent);text-decoration:underline}
       .fura-hero__title {
         grid-area:2 / 1 / 3 / -1; min-width:0; max-width:100%; margin:16px 0 0; padding:0;
-        font:var(--heading-weight,600) clamp(2rem,3.5vw,2.875rem)/1.09 var(--head,var(--interface));
-        color:var(--ink); text-shadow:none; letter-spacing:-.045em; overflow-wrap:anywhere; text-wrap:balance;
+        font:var(--heading-weight,600) var(--reader-title)/1.16 var(--head,var(--interface));
+        color:var(--ink); text-shadow:none; letter-spacing:-.035em; overflow-wrap:anywhere; text-wrap:balance;
         scroll-margin-top:calc(var(--bar-height) + 24px);
       }
       .fura-hero__actions {grid-area:3 / 2; align-self:center; margin:18px 0 0}
@@ -301,11 +310,23 @@
       .fura-hero__subtitle {
         grid-area:4 / 1 / 5 / -1; width:auto; max-width:none; margin:10px 0 0; padding:0 0 16px;
         border-bottom:1px solid var(--hair); color:var(--quiet);
-        font:400 18px/1.55 var(--interface); overflow-wrap:anywhere;
+        font:400 17px/1.55 var(--interface); overflow-wrap:anywhere;
+      }
+      @media (width >= 64rem) {
+        .fura-hero__subtitle {text-wrap:balance}
+        .fura-hero__eyebrow {font-size:13px}
+      }
+      @media (width >= 80rem) {
+        .fura-hero__eyebrow {grid-area:1 / 1}
+        .fura-hero__actions {grid-area:1 / 2; margin:0}
+        .fura-hero__metadata:not(:has(> :not([data-reader-outline]))) {display:none}
+      }
+      @media (width < 80rem) {
+        .fura-hero__metadata,.fura-hero__actions {margin-top:6px}
       }
       @media (width < 64rem) {
-        .fura-hero__subtitle {font-size:16px}
-        .fura-hero__metadata,.fura-hero__actions {margin-top:10px}
+        .fura-hero__title {line-height:1.15;margin-top:12px}
+        .fura-hero__subtitle {font-size:16px;margin-top:5px}
       }
     }
     .chirp-theme-doc-catalog__secondary, .chirp-theme-doc-toc__context,
@@ -451,7 +472,7 @@
   /* Keep the same article measure and type in the saved and draft previews. */
   #page-root:has([data-reader-guide], [data-author-studio-mode]) {
     #page-content .docs-content {max-width:none;width:100%;margin:0;font:400 15px/1.68 var(--interface)}
-    #page-content .docs-content h2 {font:600 26px/1.22 var(--interface);letter-spacing:-.04em}
+    #page-content :is(.docs-content h2, .chirp-theme-track-section__title) {font:600 23px/1.3 var(--interface);letter-spacing:-.026em}
   }
   #page-root:has([data-reader-guide]) {
     padding:0;
@@ -484,6 +505,18 @@
       & span { display:none }
       &:is(:hover,:focus-visible) { background:var(--selection); color:var(--jade) }
       &:focus-visible { outline:2px solid var(--jade); outline-offset:-2px }
+    }
+    @media (width >= 64rem) {
+      [data-chirp-page-actions] {
+        gap:0;
+        & > [data-reader-focus] {margin-inline-end:6px}
+        & > button:not([hidden],[data-reader-focus]) {
+          border:1px solid var(--hair);
+          &:not(:hover,:focus-visible,[aria-expanded=true]) {background:var(--paper)}
+          &[data-action="copy-url"] {border-radius:var(--reader-radius) 0 0 var(--reader-radius)}
+          &.chirp-theme-page-actions__trigger {border-radius:0 var(--reader-radius) var(--reader-radius) 0;margin-inline-start:-1px}
+        }
+      }
     }
     [data-chirp-page-actions]:has(:popover-open) .chirp-theme-page-actions__trigger { background:var(--selection); color:var(--jade) }
     [data-chirp-page-actions] > [data-action="copy-url"] {
@@ -526,6 +559,10 @@
         &:focus-visible {outline:2px solid var(--jade);outline-offset:-2px}
       }
     }
+    .chirp-theme-page-actions__menu [data-reader-byline] {
+      display:flex; flex-wrap:wrap; gap:6px; padding:6px 6px 0; margin-top:4px;
+      border-top:1px solid var(--rule); font-size:12px;
+    }
     .chirp-theme-page-actions__section {padding:8px 9px 4px;color:var(--muted)}
     #page-content {
       grid-area:2 / 1; min-width:0; width:100%; max-width:none; margin:0; padding:0;
@@ -543,6 +580,9 @@
     .page-navigation .chirp-theme-page-nav-card {background:transparent;border:0;box-shadow:none}
     .page-navigation .chirp-theme-page-nav-card::before,
     .page-navigation .chirp-theme-page-nav-card::after {display:none}
+    .page-navigation .fura-card__top-meta {display:none}
+    .page-navigation .fura-card__header {padding:10px 12px}
+    .page-navigation .fura-card__title {white-space:normal;overflow-wrap:anywhere}
     .page-navigation .fura-resource-card__header {background:transparent;border:none}
     /* Give short row labels room while keeping long tokens breakable. */
     @media (width <= 40rem) {
@@ -571,15 +611,11 @@
     [data-reader-guide] {grid-area:1/1;min-width:0;padding:0;border:0;box-shadow:none;background:none}
     #toc-panel {
       position:static; padding:0; width:100%; height:auto;max-height:none;
-      border:0;background:none;margin:14px 0; border-block:1px solid var(--rule);padding-block:12px;
+      border:0;background:none;margin:0;
     }
     #toc-panel :is(.toc-sidebar,.toc-scroll-container,.toc-nav) {height:auto;max-height:none;overflow:visible}
-    .chirp-theme-doc-toc__eyebrow {
-      display:block; color:var(--gold,var(--accent)); font:11px var(--mono);
-      letter-spacing:.12em;text-transform:uppercase;
-    }
     #toc-panel .toc-scroll-container {
-      max-height:clamp(160px, 100dvh - 435px, 58dvh);margin:0;padding:0;max-width:100%;
+      max-height:max(160px, 100dvh - var(--bar-height) - 92px);margin:0;padding:0;max-width:100%;
       overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
     }
     #toc-panel :is(.toc-sidebar,.toc-nav,.toc-items,.toc-item,.toc-subitems,.toc-group,.toc-group-header) {
@@ -597,7 +633,8 @@
     #toc-panel .toc-count-badge {display:none}
     #toc-panel .chirp-theme-doc-toc__link {
       flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:13px;
-      min-height:var(--reader-target,28px);padding-block:4px;line-height:1.45;
+      min-height:var(--reader-target);padding-block:5px;line-height:19px;
+      &[aria-current] {background:transparent; border-inline-start-color:var(--jade); color:var(--jade)}
     }
     [data-reader-tools] {display:flex;gap:4px;align-items:center;flex-wrap:wrap}
     [data-reader-explore] strong, [data-reader-tools] span {display:none}
@@ -639,20 +676,19 @@
       border:1px solid var(--rule); border-radius:9px; color:var(--ink); background:var(--sheet);
       font:14px/1.55 var(--interface); box-shadow:0 18px 80px #021b1955;
       &::backdrop {background:var(--reader-backdrop)}
-      h2 {font:700 28px/1.2 var(--book);margin:2px 0 16px}
+      h2 {font:600 23px/1.3 var(--interface);letter-spacing:-.026em;margin:2px 0 12px}
       h3 {font:600 14px/1.5 var(--interface);margin:18px 0 4px;color:var(--muted)}
-      input {box-sizing:border-box;padding:12px;margin-bottom:12px;width:100%;font-size:16px;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:5px}
+      input {box-sizing:border-box;padding:5px 10px;min-height:var(--reader-row);margin-bottom:8px;width:100%;font-size:16px;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:5px}
       a,button {
-        display:block;text-decoration:none;font:600 14px/1.45 var(--interface);text-align:left;color:var(--jade);
-        padding:11px 10px;background:none;border:0;border-radius:8px;cursor:pointer;overflow-wrap:anywhere;
+        display:block;text-decoration:none;font:500 13px/1.45 var(--interface);text-align:left;color:var(--jade);
+        padding:6px 10px;min-height:var(--reader-row);background:none;border:0;border-radius:var(--reader-radius);cursor:pointer;overflow-wrap:anywhere;
       }
       small {display:block;font-weight:400;color:var(--muted);margin-top:3px}
       button[popovertargetaction] {float:right;font:22px/1 var(--interface);padding:6px 10px}
       pre {color:var(--ink);background:var(--paper);padding:14px;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 var(--mono)}
     }
     #docs-sidebar {
-      --rail-target:var(--reader-target,28px);
-      @media (pointer:coarse), (width < 64rem) {--rail-target:max(40px,var(--reader-target,28px))}
+      --rail-target:var(--reader-row);
       :is(.docs-field-guide button,.chirp-theme-docs-nav a,.chirp-theme-docs-nav__summary-link) {
         min-height:var(--rail-target);
         border-radius:var(--reader-radius,5px);
@@ -674,9 +710,9 @@
     }
     #docs-sidebar .chirp-theme-docs-nav__section--depth-0 > .chirp-theme-docs-nav__summary-link {font-size:15px;font-weight:650}
     #docs-sidebar .chirp-theme-docs-nav a[aria-current="page"] {
-      color:var(--jade);background:var(--selection);font-weight:600;
-      box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--jade) 10%,transparent);
-      &::after {content:"";flex:none;width:5px;height:5px;border-radius:50%;background:currentColor;margin-inline-start:auto}
+      color:var(--jade);background:color-mix(in srgb,var(--selection) 55%,transparent);font-weight:600;
+      box-shadow:none;
+      &::after {content:none}
     }
     @media (min-width:64rem) {
       .chirp-theme-docs-layout {grid-template-columns:var(--reader-sidebar,clamp(15rem,19.5vw,18rem)) minmax(0,1fr)}
@@ -767,7 +803,7 @@
       }
       #docs-sidebar .chirp-theme-docs-nav__disclosure {display:none}
       #docs-sidebar :is(.chirp-theme-docs-nav__link,.chirp-theme-docs-nav__summary-link) {
-        font-size:13.5px;line-height:1.4;padding:3px 8px;gap:6px;
+        font-size:13px;line-height:19px;padding:3px 8px;gap:6px;
       }
     }
     @media (min-width:80rem) {
@@ -797,11 +833,11 @@
       [data-reader-guide] button {min-height:38px}
     }
   }
+  #page-root .docs-guide[data-page-tools] :is(.docs-tools,[data-reader-toggle]) {display:none}
   /* In compact mode the invokers live under the title. Keep their native
      popover targets reachable without reserving an empty grid row. */
   #page-root .chirp-theme-docs-layout:has(.docs-guide[data-compact]) {
     & .docs-guide[data-compact] {display:contents}
-    & .docs-guide[data-compact] :is(.docs-tools,[data-reader-toggle]) {display:none}
     & #page-content {grid-row:1}
   }
   #page-root:has([data-reader-focus][aria-pressed="true"]) {

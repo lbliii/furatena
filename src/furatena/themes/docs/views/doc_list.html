@@ -7,7 +7,7 @@
 
 {% block catalog_hero_metadata %}
 {% if child_page_count > 0 %}
-<span>{% if i18n_enabled ?? false %}{{ t('{count} item' if child_page_count == 1 else '{count} items', count=child_page_count) }}{% else %}{{ child_page_count }} item{{ '' if child_page_count == 1 else 's' }}{% end %}</span>
+<span data-reader-byline>{% if i18n_enabled ?? false %}{{ t('{count} item' if child_page_count == 1 else '{count} items', count=child_page_count) }}{% else %}{{ child_page_count }} item{{ '' if child_page_count == 1 else 's' }}{% end %}</span>
 {% end %}
 {% end %}
 

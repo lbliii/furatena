@@ -302,7 +302,12 @@ def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
             "compact => document.querySelector('[data-reader-guide]').hasAttribute('data-compact') === compact",
             arg=width < 1280,
         )
-        assert tools.count() == (1 if width < 1280 else 5)
+        assert tools.count() == 1
+        more = page.get_by_role("button", name="Open page actions")
+        more.press("Enter")
+        for name in ("Page formats", "Backlinks", "Agent view"):
+            assert page.get_by_role("button", name=name, exact=True).is_visible()
+        page.keyboard.press("Escape")
         for tool in tools.all():
             tool.scroll_into_view_if_needed()
             metrics = "g => [g.clientWidth,g.scrollWidth,g.clientHeight,g.scrollHeight]"

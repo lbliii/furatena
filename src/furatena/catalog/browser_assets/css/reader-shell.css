@@ -59,7 +59,18 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
     column-gap: clamp(18px, 2.5vw, 40px);
     --inset: clamp(16px, 2vw, 32px);
     row-gap: 10px;
-    [data-reader-byline] { display: none; }
+    .fura-hero__metadata [data-reader-byline] { display: none; }
+    &:has([data-page-tools]) {
+      & [data-page-tools] { display: contents; }
+      & #page-content { grid-row: 1; }
+      & #page-content .fura-hero__inner .fura-hero__eyebrow { padding-inline-end: 0; }
+      & .fura-jump input {
+        padding-block: 4px;
+        min-height: var(--reader-row);
+        border-radius: var(--reader-radius);
+        @media (width >= 64rem) { font-size: 13px; }
+      }
+    }
     [data-reader-guide] { display:flex; align-items:center; gap:4px; padding:0 2px; }
     @media (min-width:80rem) {
       grid-template-columns:208px minmax(0,1fr);
