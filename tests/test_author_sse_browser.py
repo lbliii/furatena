@@ -2776,3 +2776,130 @@ async def test_pages_organize(browser: Browser, author_server: tuple[str, Path])
         assert not errors
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_publication(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    original = path.read_text()
+    context = await browser.new_context(viewport={"width": 320, "height": 760}, has_touch=True)
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=body")
+        menu = page.locator(".fura-review summary")
+        panel = page.locator("[data-impact]")
+        body = page.get_by_label("Page body")
+        await body.fill((await body.input_value()).replace("browser SSE", "a new revision"))
+        await menu.click()
+        await expect(panel).to_contain_text("Saved → Edits")
+        await expect(panel.locator('[data-effect="Updated"]')).to_have_count(3)
+        await expect(panel.locator("[data-impact-plan]")).to_be_hidden()
+        for name in ("Website", "Search", "AI"):
+            button = panel.get_by_role("button", name=re.compile("^" + name))
+            await button.click()
+            details = panel.locator("#impact-" + name)
+            await expect(details).to_contain_text("Hello from browser SSE")
+            await expect(details).to_contain_text("Hello from a new revision")
+            highlights = await details.locator("ins mark").all_text_contents()
+            assert "new" in "".join(highlights) and "Hello" not in "".join(highlights)
+            assert await panel.evaluate("e => e.scrollWidth <= e.clientWidth")
+            await button.click()
+        assert path.read_text() == original
+        await page.keyboard.press("Escape")
+        await expect(menu).to_be_focused()
+        await page.get_by_role("button", name="Save source").click()
+        await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+        await menu.click()
+        await expect(panel).to_contain_text("Opened → Saved")
+        await expect(panel.locator('[data-effect="Updated"]')).to_have_count(3)
+        await panel.get_by_title("Review unpublishing").click()
+        await expect(panel.locator('[data-effect="Removed"]')).to_have_count(3)
+        await panel.get_by_title("Back to changes").click()
+        await panel.get_by_title("Review unpublishing").click()
+        assert "draft: true" not in path.read_text()
+        async with page.expect_navigation():
+            await panel.get_by_role("button", name="Make draft").click()
+        assert "draft: true" in path.read_text()
+        await menu.click()
+        await expect(panel.locator('[data-effect="Excluded"]')).to_have_count(3)
+        await panel.get_by_title("Review publishing").click()
+        await expect(panel.locator('[data-effect="Added"]')).to_have_count(3)
+        assert "draft: true" in path.read_text()
+        async with page.expect_navigation():
+            await panel.get_by_role("button", name="Make public").click()
+        assert "visibility: public" in path.read_text()
+        assert "Hello from a new revision" in path.read_text()
+        assert not errors
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_studio_fits_its_pane(browser: Browser, author_server: tuple[str, Path]) -> None:
+    """A pane can shrink or grow without the browser window changing."""
+    base, path = author_server
+    context = await browser.new_context(viewport={"width": 1152, "height": 740})
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    try:
+        await page.goto(base + "/docs/_author/dashboard")
+        host = page.locator("#page-content")
+        await host.evaluate("el => el.style.maxWidth = '340px'")
+        rows = page.locator(".fura-library li")
+        await expect(rows.first).to_be_visible()
+        assert await rows.evaluate_all(
+            """rows => rows.every(row => {
+                const title = row.querySelector('strong').getBoundingClientRect();
+                const path = row.querySelector('small').getBoundingClientRect();
+                return path.y >= title.bottom && path.x === title.x &&
+                  row.scrollWidth <= row.clientWidth && row.offsetHeight <= 54;
+            })"""
+        )
+        await page.goto(base + "/docs/_author/studio?slug=docs/page")
+        workspace = page.locator("#author-studio-workspace")
+        await expect(workspace).to_have_attribute("data-view", "split")
+        preview = page.get_by_label("Rendered preview")
+        assert await preview.evaluate(
+            """panel => {
+                const label = panel.querySelector('[data-preview-state]');
+                const body = panel.querySelector('.docs-content');
+                return Math.abs(label.getBoundingClientRect().x - body.getBoundingClientRect().x) < 1;
+            }"""
+        )
+        source = page.get_by_label("Markdown source")
+        draft = path.read_text() + "\nKeep this while resizing.\n"
+        await source.fill(draft)
+        await host.evaluate("el => el.style.maxWidth = '340px'")
+        await expect(workspace).to_have_attribute("data-view", "write")
+        await expect(preview).to_be_hidden()
+        await host.evaluate("el => el.style.removeProperty('max-width')")
+        await expect(workspace).to_have_attribute("data-view", "split")
+        await expect(source).to_have_value(draft)
+        await page.set_viewport_size({"width": 568, "height": 320})
+        await expect(workspace).to_have_attribute("data-view", "write")
+        assert await source.evaluate(
+            """el => el.clientHeight > 100 && el.getBoundingClientRect().bottom <= innerHeight &&
+              document.documentElement.scrollHeight <= innerHeight"""
+        )
+        bar = page.locator(".fura-writing-bar")
+        await bar.locator(".fura-review summary").click()
+        await expect(bar.locator('[data-effect="Updated"]').first).to_be_visible()
+        await bar.locator('[aria-controls="impact-Website"]').click()
+        assert await bar.locator(".fura-review .fura-popover").evaluate(
+            """el => {
+                const menu = el.getBoundingClientRect();
+                const bar = el.closest('.fura-writing-bar').getBoundingClientRect();
+                return menu.top > bar.bottom && menu.bottom <= innerHeight &&
+                  menu.left >= bar.left && menu.right <= bar.right && el.scrollWidth <= el.clientWidth;
+            }"""
+        )
+    finally:
+        await context.close()

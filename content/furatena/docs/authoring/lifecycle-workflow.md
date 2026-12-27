@@ -11,7 +11,7 @@ category: authoring
 # Review and publish an author change
 
 This workflow moves one page from an author-only draft to verified public output.
-It uses the browser studio for editing and the CLI for reviewable state changes.
+Publishers can review and change visibility in Studio or use the CLI below.
 
 ## 1. Start the trusted author surface
 
@@ -49,10 +49,32 @@ actions. `validate` returns target-scoped diagnostics. Fix validation errors bef
 requesting a lifecycle transition; do not use publication state to hide broken
 content.
 
+### Compare public output in Studio
+
+With publisher access, open **Review** on a saved Markdown page. Expand a row to
+inspect the content available to anonymous readers.
+
+- **Website** shows page Markdown, including links, plus title, navigation and redirects.
+- **Search** shows the snippet, tags and indexed sections.
+- **AI** shows the page entries in `llms.txt` and `llms-full.txt`, the Markdown
+  download and the text of individual retrieval chunks.
+
+**Saved → Edits** compares the saved file with your unsaved changes. After a save,
+**Opened → Saved** compares the page you opened in this tab with your latest save.
+Reopening the page resets that baseline. **Public output** shows the current
+projection when there are no edits to compare. Studio compares one page up to
+512 KiB. It does not fetch a deployed site or expand file includes.
+
+A draft stays excluded from public output. Save it, then select **Review publishing**
+to inspect what will appear. On a public page, **Review unpublishing** shows
+what will disappear. Go back to cancel or confirm **Make public** or **Make draft**.
+Studio checks the saved revision again before changing the source. Deployment
+is separate.
+
 ### Submit a saved revision for review
 
 If your operator has [configured Studio review](https://github.com/lbliii/furatena/blob/main/docs/STUDIO_REVIEW.md),
-save a Markdown page and select **Submit for review**. The receipt identifies
+save a Markdown page, open **Review** and select **Submit for review**. The receipt identifies
 a local rehearsal or links to a GitHub draft pull request. A public GitHub
 branch exposes its source immediately. Send unpublished work only to a private
 repository whose readers are authorized to see the source.

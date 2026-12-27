@@ -30,6 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog._studio_impact import studio_impact
 from furatena.catalog._studio_pages import organize
 from furatena.catalog._studio_publication import verify_publication
 from furatena.catalog._studio_recovery import recovery
@@ -834,6 +835,26 @@ def register_author_routes(docs: Any, app: App) -> None:
             return _json_response(payload, status=status).with_header(
                 "Cache-Control", "private, no-store"
             )
+        if form.get("projection") == "impact" or "impact" in request.query:
+            self._ensure_catalog()
+            node = self.catalog.get_by_slug(str(form.get("slug") or ""))
+            if node is None:
+                raise NotFound("Save the page in Studio before reviewing its public output.")
+            denied = self._browser_node_denial(node, "inspect_publication_impact")
+            if denied is not None:
+                return denied.with_header("Cache-Control", "private, no-store")
+            payload, status = await asyncio.to_thread(
+                studio_impact,
+                self,
+                node,
+                str(form.get("source_revision") or ""),
+                str(form.get("operation") or "edit"),
+                source_text,
+                str(form.get("baseline") or ""),
+            )
+            return _json_response(payload, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
         if mode == "organize":
             self._ensure_catalog()
             denied = self._browser_author_denial("save_source")
@@ -1279,6 +1300,10 @@ def register_author_routes(docs: Any, app: App) -> None:
             return FormAction(refreshed.url)
         self._reindex_author_result(result)
         refreshed = self.catalog.get_by_slug(node.slug, mount=node.mount) or node
+        if form.get("return_to") == "studio":
+            return _json_response(
+                {"ok": True, "visibility": result.resulting_visibility}
+            ).with_header("Cache-Control", "private, no-store")
         if request.is_htmx:
             return FormAction(
                 refreshed.url,
