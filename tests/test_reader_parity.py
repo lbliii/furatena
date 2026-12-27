@@ -628,6 +628,42 @@ def test_theme_audit_operates_reader_tools_by_keyboard(page: Page, width: int) -
     assert not formats.is_visible()
 
 
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+def test_focus_mode_pauses_in_drawer_layout(page: Page) -> None:
+    page.set_viewport_size({"width": 1024, "height": 844})
+    _visit(page, "docs/guides/ink/")
+    focus = page.locator("[data-reader-focus]")
+    more = page.get_by_role("button", name="Open page actions")
+    focus.click()
+    expect(more).to_be_hidden()
+    page.set_viewport_size({"width": 1023, "height": 844})
+    expect(focus).to_be_hidden()
+    expect(more).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.reload()
+    expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
+    expect(focus).to_be_hidden()
+    expect(focus).to_have_attribute("aria-pressed", "false")
+    expect(page.locator('[data-action="copy-url"]')).to_be_visible()
+    expect(more).to_be_visible()
+    page.locator(".docs-sidebar-toggle").click()
+    expect(page.locator("#docs-sidebar")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
+    page.locator("#search-modal-input").fill("> focus")
+    expect(page.locator("#search-modal [role=option]")).to_have_count(0)
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 1024, "height": 844})
+    expect(focus).to_be_visible()
+    expect(focus).to_have_accessible_name("Show navigation")
+    expect(more).to_be_hidden()
+    focus.click()
+    expect(page.locator("#docs-sidebar")).to_be_visible()
+    expect(more).to_be_visible()
+
+
 # One small real fence for every lexer in the pinned Rosettes distribution.
 # Plain text deliberately produces no spans.
 _FENCES = {

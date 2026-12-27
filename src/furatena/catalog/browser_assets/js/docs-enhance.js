@@ -3924,6 +3924,35 @@
     });
   }
 
+  // Focus hides a persistent rail. Suspend the tab preference while the
+  // layout uses a drawer, including when the reader rotates or zooms.
+  const docsRail = window.matchMedia('(min-width: 64rem)');
+  const vanillaRail = window.matchMedia('(min-width: 48rem)');
+  let focusPreferred = false;
+  function hasReaderRail(focus) {
+    return (focus.closest('.vanilla-page') ? vanillaRail : docsRail).matches;
+  }
+
+  function syncReaderFocus(focus) {
+    const label = focus.querySelector('span');
+    // History snapshots can already contain the translated restore label.
+    focus.dataset.focusMode ??= focus.getAttribute('aria-label');
+    focus.dataset.focusLabel ??= label?.textContent || '';
+    focus.hidden = !hasReaderRail(focus);
+    const active = !focus.hidden && focusPreferred;
+    const restore = focus.dataset.restoreLabel || 'Show navigation';
+    focus.setAttribute('aria-pressed', String(active));
+    focus.setAttribute('aria-label', active ? restore : focus.dataset.focusMode);
+    if (label) label.textContent = active ? restore : focus.dataset.focusLabel;
+  }
+
+  function updateReaderRail() {
+    const focus = document.querySelector('[data-reader-focus]');
+    if (focus) syncReaderFocus(focus);
+  }
+  docsRail.addEventListener('change', updateReaderRail);
+  vanillaRail.addEventListener('change', updateReaderRail);
+
   // Restore geometry before history positions the article. The other reader
   // enhancements wait two frames for styles and layout measurements.
   function restoreReaderLayout(root) {
@@ -3937,7 +3966,8 @@
     }
     const focus = root.querySelector('[data-reader-focus]');
     if (focus) {
-      try { focus.setAttribute('aria-pressed', String(sessionStorage.getItem('fura-reader-focus') === '1')); } catch {}
+      try { focusPreferred = sessionStorage.getItem('fura-reader-focus') === '1'; } catch {}
+      focus.setAttribute('aria-pressed', String(hasReaderRail(focus) && focusPreferred));
     }
   }
 
@@ -3960,27 +3990,17 @@
       tool.removeAttribute('title');
     });
     if (focus) {
-      // History may contain the active label. Preserve both original translated
-      // strings in the markup so returning to a snapshot still toggles correctly.
-      const label = focus.querySelector('span');
-      focus.dataset.focusMode ??= focus.getAttribute('aria-label');
-      focus.dataset.focusLabel ??= label?.textContent || '';
-      const restore = focus.dataset.restoreLabel || 'Show navigation';
-      function setFocusMode(active) {
-        focus.setAttribute('aria-pressed', String(active));
-        focus.setAttribute('aria-label', active ? restore : focus.dataset.focusMode);
-        if (label) label.textContent = active ? restore : focus.dataset.focusLabel;
-      }
-      setFocusMode(focus.getAttribute('aria-pressed') === 'true');
-      focus.hidden = false;
+      syncReaderFocus(focus);
       focus.addEventListener('click', function () {
-        const active = focus.getAttribute('aria-pressed') !== 'true';
+        if (focus.hidden) return;
+        const active = !focusPreferred;
         // Keep the visible passage in place as the reading column reflows.
         const box = article.getBoundingClientRect();
         const passage = box.top < 0 && Array.from(article.querySelectorAll('h2,h3,p,pre,li,table'))
           .find(node => node.getBoundingClientRect().bottom > 96);
         const top = passage ? passage.getBoundingClientRect().top : null;
-        setFocusMode(active);
+        focusPreferred = active;
+        syncReaderFocus(focus);
         if (top !== null) requestAnimationFrame(() => {
           if (passage.isConnected) window.scrollBy({top: passage.getBoundingClientRect().top - top, behavior: 'instant'});
         });

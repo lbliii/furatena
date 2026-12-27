@@ -524,6 +524,7 @@
       @media (pointer:coarse), (width < 40rem) { --action-size:40px }
       display:inline-flex; align-items:center; gap:2px;
     }
+    [data-reader-focus][hidden] { display:none }
     [data-chirp-page-actions] > button:not([hidden]) {
       display:inline-flex; align-items:center; justify-content:center;
       width:var(--action-size); height:var(--action-size); min-height:0;
