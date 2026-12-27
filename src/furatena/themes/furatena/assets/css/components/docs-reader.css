@@ -1905,6 +1905,17 @@
       &:is(:hover,:focus-visible,:active) { color: var(--jade); background: var(--selection); }
       &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
     }
+    /* Put the action in the outer gutter. Revealing it must not reflow the outline. */
+    @media (min-width:80rem) {
+      & .chirp-theme-docs-layout:has(#toc-panel [data-bookmark]) {
+        max-width: calc(100% - 2 * var(--reader-target));
+        overflow-x: visible;
+      }
+      & [data-reader-guide]:has(#toc-panel [data-bookmark]) {
+        margin-inline-end: calc(-1 * var(--reader-target));
+      }
+      & #toc-panel .toc-group-header > [data-bookmark] { order: 1; }
+    }
     @media (hover:hover) and (pointer:fine) {
       & #toc-panel :is(.toc-item,.toc-group-header):not(:hover,:focus-within) > [data-bookmark][aria-pressed=false] {
         opacity: 0;
