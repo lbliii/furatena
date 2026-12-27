@@ -629,7 +629,8 @@
     const host = studio?.querySelector("#studio-visual");
     if (!visual || !host?.isConnected || host.hidden || !host.contains(selection?.anchorNode) ||
         !host.contains(selection.focusNode) || selection.isCollapsed || !selection.rangeCount ||
-        !composer?.owns(selection.anchorNode) || studio.querySelector("dialog[open]") ||
+        !composer?.hasTextSelection() || !composer.owns(selection.anchorNode) ||
+        studio.querySelector("dialog[open]") ||
         (!host.contains(document.activeElement) && !floating?.contains(document.activeElement))) {
       hideSelection();
       return;

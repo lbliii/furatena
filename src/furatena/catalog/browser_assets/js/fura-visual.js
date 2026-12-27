@@ -578,6 +578,7 @@ export function mountVisual(form, field, model, onSource) {
     if (saved.focused) focus();
   }
   return {focus, jump, format, placeCaret, startWriting, bookmark, restore, sourceRange, sync: () => sync(view.state), value: () => serialize(view.state.doc),
+    hasTextSelection: () => view.state.selection instanceof TextSelection && !view.state.selection.empty,
     owns: el => view.dom.contains(el), destroy() {
       cleanup.abort();
       marker.remove();

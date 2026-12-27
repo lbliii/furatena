@@ -2847,6 +2847,10 @@ async def test_studio_canvas_tables_and_reorder(
         await dialog.get_by_title("Apply changes").click()
         changed = draft.replace(" 3 |", " A \\| B |\n| Next | 8 |")
         await expect(source).to_have_value(changed)
+        await page.evaluate(
+            "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))"
+        )
+        await expect(page.locator(".fura-format-tools .fura-popover")).to_be_hidden()
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         await visual.get_by_role("cell", name="Next").click()
         await dialog.get_by_title("Remove row").click()
