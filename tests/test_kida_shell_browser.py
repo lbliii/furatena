@@ -1849,8 +1849,12 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(title).to_have_text("Furatena Quickstart for live Markdown preview")
             await expect(explorer).to_contain_text("No indexed passages")
             await page.keyboard.press("Escape")
+            # The native dialog's close event restores focus asynchronously.
+            await expect(page.get_by_role("button", name="Open page actions")).to_be_focused()
             await page.unroute("**/semantic.json")
-            if not await page.locator('[data-fura-part="page-actions-menu"]').is_visible():
+            # A closing popover can still paint during its exit transition.
+            menu = page.locator('[data-fura-part="page-actions-menu"]')
+            if not await menu.evaluate("el => el.matches(':popover-open')"):
                 await page.get_by_role("button", name="Open page actions").click()
             await page.get_by_role("button", name="Agent view", exact=True).click()
             await page.locator("#reader-agent [data-catalog-explorer]").click()
