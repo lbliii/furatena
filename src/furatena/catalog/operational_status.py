@@ -41,13 +41,19 @@ def operational_status(docs: Any, *, now: float | None = None) -> dict[str, Any]
         (_tree_mtime(mount.content_root) for mount in docs.catalog.mounts),
         default=0.0,
     )
+    # A remote-only portal consumes verified publications instead of a local freeze.
+    remote_only = (
+        docs.catalog.remote_shards is not None
+        and bool(docs.catalog.mounts)
+        and all(mount.source.provider == "remote-shard" for mount in docs.catalog.mounts)
+    )
     freeze = _artifact(
         "freeze",
         frozen_root,
         frozen_root / "freeze.manifest.json",
         observed_at,
         upstream_mtime=source_mtime,
-        required=docs.serve.mode == ServeMode.PREVIEW,
+        required=docs.serve.mode == ServeMode.PREVIEW and not remote_only,
     )
     export = _artifact(
         "export",
@@ -76,7 +82,7 @@ def operational_status(docs: Any, *, now: float | None = None) -> dict[str, Any]
         "export": export,
     }
     freshness = _freshness(source_health, freeze, export, observed_at)
-    readiness = _readiness(docs, source_health, freeze, observed_at)
+    readiness = _readiness(source_health, freeze, observed_at)
     report = {
         "schema_version": 1,
         "kind": "operational_status",
@@ -94,7 +100,6 @@ def operational_status(docs: Any, *, now: float | None = None) -> dict[str, Any]
 
 
 def _readiness(
-    docs: Any,
     source_health: dict[str, Any],
     freeze: dict[str, Any],
     observed_at: float,
@@ -121,7 +126,7 @@ def _readiness(
                 ),
             ]
         )
-    if docs.serve.mode == ServeMode.PREVIEW:
+    if freeze["required"]:
         checks.append(
             _check(
                 "freeze:required",

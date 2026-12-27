@@ -2038,6 +2038,24 @@ class CatalogRegistry:
     def edition_lifecycle_for(self, mount_id: str, edition: str | None = None) -> EditionLifecycle:
         """Return lifecycle facts; unknown namespaces fail closed."""
         edition_id = (edition or self.active_channel).strip() or "latest"
+        remote = getattr(self, "remote_shards", None)
+        if (
+            remote is not None
+            and (mount := self._mount_by_id.get(mount_id)) is not None
+            and mount.source.provider == "remote-shard"
+        ):
+            from furatena.catalog.remote_shards import RemoteShardUnavailableError
+
+            try:
+                shard = remote.shard(mount_id, edition_id)
+            except RemoteShardUnavailableError as exc:
+                raise KeyError(
+                    f"Unknown edition lifecycle namespace {mount_id}:{edition_id}. "
+                    "Choose an available remote edition."
+                ) from exc
+            return EditionLifecycle(
+                mount=mount_id, edition=shard.edition, **shard.manifest["lifecycle"]
+            )
         try:
             return self._edition_lifecycle[(mount_id, edition_id)]
         except KeyError as exc:
