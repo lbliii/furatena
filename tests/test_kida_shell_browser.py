@@ -1828,9 +1828,10 @@ async def test_preview_search_passages_and_revisit_current_navigation() -> None:
             await page.keyboard.press("Escape")
             await expect(passage).to_have_count(0)
             await expect(dialog).to_be_visible()
-            await field.press("Alt+p")
+            await expect(field).to_be_focused()
+            await page.keyboard.press("Alt+p")
             await expect(passage.locator("a")).to_be_visible()
-            await field.press("Enter")
+            await page.keyboard.press("Enter")
             await expect(page).to_have_url(ORIGIN + target)
             await expect(page.locator("#serve-modes")).to_be_in_viewport()
 

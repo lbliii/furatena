@@ -369,6 +369,14 @@
         else if (focus || field.selectionStart !== field.selectionEnd) {
           if (focus) composer.focus();
           composer.jump(field.selectionStart, field.selectionEnd, focus);
+          // The editor normally scrolls just enough to expose the cursor.
+          // Leave space around a carried passage for its floating toolbar.
+          const selection = window.getSelection();
+          if (readerPosition?.range && selection?.rangeCount && !selection.isCollapsed && host.contains(selection.anchorNode)) {
+            const line = selection.getRangeAt(0).getBoundingClientRect();
+            const pane = host.getBoundingClientRect();
+            host.scrollTop += line.top - pane.top - pane.height * .45;
+          }
         }
         restoreVisual = null;
       }

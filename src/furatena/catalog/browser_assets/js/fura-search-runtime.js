@@ -192,6 +192,9 @@
     const collapse = preview?.button === button;
     closePreview();
     if (collapse) return;
+    // A preview opened on another row becomes the keyboard destination too.
+    const list = link.closest("#search-modal-results-list");
+    if (list) setSearchModalActiveIndex(searchModalResultLinks(list).indexOf(link));
     const panel = document.createElement("section");
     panel.id = "search-passage";
     panel.setAttribute("aria-live", "polite");
@@ -737,7 +740,11 @@
       if (event.key === "Escape" && preview?.panel.isConnected) {
         event.preventDefault();
         const {button, panel} = preview;
-        if (panel.contains(event.target)) button.focus({preventScroll:true});
+        if (button.closest("#search-modal")) {
+          searchModalElements().input?.focus({preventScroll:true});
+        } else if (panel.contains(event.target)) {
+          button.focus({preventScroll:true});
+        }
         closePreview();
         return;
       }
