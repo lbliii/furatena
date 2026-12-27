@@ -111,7 +111,12 @@ def _issues(app: DocsApp, node: DocNode, group: dict[str, DocNode]) -> list[dict
             target = _resolve_catalog_target(catalog, href[:-4] + "/", source=node)
         target = group.get(target.url, target) if target else group.get(href)
         if not target or not catalog.can_access_node(target, AccessSubject.anonymous()):
-            issues.append({"message": f"Unavailable link · {raw}", "blocking": True})
+            issues.append(
+                {
+                    "message": f"Fix this link or include its page in the release · {raw}",
+                    "blocking": True,
+                }
+            )
         elif fragment and not any(section.id == fragment for section in target.sections):
             # A custom component may supply an id outside the heading index.
             issues.append({"message": f"Check section · {raw}", "blocking": False})
@@ -239,8 +244,16 @@ def _list(app: DocsApp, db: sqlite3.Connection, owner: str) -> dict[str, Any]:
         "SELECT id,created,slugs FROM releases WHERE owner=? ORDER BY rowid DESC", (owner,)
     ):
         names = json.loads(slugs)
-        if all((n := app.catalog.get_by_slug(s)) and _eligible(app, n) for s in names):
-            history.append({"id": key, "created": created, "slugs": names})
+        nodes = [app.catalog.get_by_slug(s) for s in names]
+        if all(n and _eligible(app, n) for n in nodes):
+            history.append(
+                {
+                    "id": key,
+                    "created": created,
+                    "slugs": names,
+                    "titles": [n.title for n in nodes if n],
+                }
+            )
     reviews = []
     if remote:
         for created, selection in db.execute(
@@ -251,6 +264,7 @@ def _list(app: DocsApp, db: sqlite3.Connection, owner: str) -> dict[str, Any]:
             if all((n := app.catalog.get_by_slug(s)) and _eligible(app, n) for s in versions):
                 reviews.append({"created": created, "versions": versions})
     return {
+        "group_review": remote,
         "pages": sorted(pages, key=lambda p: (p["saved"], p["title"].casefold())),
         "history": history,
         "reviews": reviews,
@@ -500,7 +514,7 @@ def release(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]:
     except PermissionError:
         return {"error": "This release is unavailable."}, 403
     except _Changed, AuthorStoreError:
-        return {"error": "Pages changed. Reopen the release to check revisions."}, 409
+        return {"error": "These pages changed. Select them again to review the latest edits."}, 409
     except OverflowError:
         return {"error": "Keep each page within 512 KiB and the release within 2 MiB."}, 413
     except OSError, sqlite3.Error:

@@ -900,6 +900,10 @@ def test_studio_release_review_and_verify(tmp_path, monkeypatch):
     verified = post("status", pages=pages)["review"]
     assert verified["deployment_status"] == "verified", (verified["checks"], reads)
     assert len(verified["checks"]) == 2
+    assert {check["title"]: check["live_url"] for check in verified["checks"]} == {
+        "Next": "https://docs.example.com/docs/next/",
+        "Getting started": "https://docs.example.com/docs/start/",
+    }
     question = "How do I start the server?"
     answer = asyncio.run(call(reader, "ask_docs", question=question))
     assert answer["status"] == "answered" and "cobalt" in answer["passage"]

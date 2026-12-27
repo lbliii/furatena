@@ -90,11 +90,11 @@ In **Pages → Releases**, select saved drafts or your own pending edits to publ
 
 On a configured private GitHub repository, a publisher can also [submit the selected pages for a single review](STUDIO_REVIEW.md#review-a-release-on-github) and verify delivery together. Include saved pages when their order or old addresses changed.
 
-Choose **Review release**. Expand a page to inspect its website, search and AI changes. An internal page link must resolve in the proposed public catalog. Include the linked draft in the group or correct the link. Studio flags unknown heading links, expired pages and `reviewed_at` dates older than 180 days for review. These warnings allow publication.
+Choose **Review changes**. Expand a page to inspect its website, search and AI changes. An internal page link must resolve in the proposed public catalog. Include the linked draft in the group or correct the link. Studio flags unknown heading links, expired pages and `reviewed_at` dates older than 180 days for review. These warnings allow publication.
 
-**Preview site** opens a read-only copy. Switch between the selected pages, follow article links or try phone width. Scripts and forms are disabled. **Publish release** explicitly writes the group to source. It consumes the matching private edits and keeps newer copies. A changed source or copy requires a fresh review. Git review and deployment remain separate.
+**Preview site** opens a read-only copy. Switch between the selected pages, follow article links or try phone width. Scripts and forms are disabled. **Apply locally** updates the selected files. Readers see the changes after deployment. Studio clears matching private edits and keeps newer copies. A changed source or copy requires a fresh review. Git review and deployment remain separate.
 
-To undo, open **Releases → Release history**, expand a group, choose **Roll back** and confirm. Every file must still match the published revision. Studio restores the previous source files together. The last 20 releases are available for up to seven days to the same signed local session or verified gateway identity. Protect the plaintext rollback copies in private runtime state as you would the original files.
+To undo, open **Releases → History**, expand a local group, choose **Restore previous files** and confirm with **Restore files**. This leaves the live site alone. Every file must still match the published revision. Studio restores the previous source files together. The last 20 releases are available for up to seven days to the same signed local session or verified gateway identity. Protect the plaintext rollback copies in private runtime state as you would the original files.
 
 ## One source per route
 

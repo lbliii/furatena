@@ -249,7 +249,7 @@ def verify_release(
                 stage = "verified"
             except ValueError, OSError, http.client.HTTPException, KeyError, TypeError:
                 pass
-            checks.append({"url": path, "status": stage})
+            checks.append({"url": path, "title": page.title, "status": stage})
         if before != _identity(origin, deadline) or _ready(
             origin, receipt.merge_commit, before, deadline
         ):

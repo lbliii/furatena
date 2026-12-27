@@ -2149,11 +2149,11 @@ async def test_studio_browser_remote_review_and_status(tmp_path, monkeypatch):
             response = await result.value
             assert "no-store" in response.headers.get("cache-control", "")
             receipt = page.locator('[data-review-remote="true"]')
-            await expect(
-                receipt.get_by_role("link", name="Open pull request #9")
-            ).to_have_attribute("href", "https://github.com/example/docs/pull/9")
-            await expect(receipt).to_contain_text("Draft pull request")
-            await receipt.locator("summary").click()
+            await expect(receipt.get_by_role("link", name="Open on GitHub")).to_have_attribute(
+                "href", "https://github.com/example/docs/pull/9"
+            )
+            await expect(receipt).to_contain_text("Draft sent to GitHub")
+            await receipt.get_by_text("Share preview access").click()
             password = await receipt.get_by_label("Password").input_value()
             url = await receipt.get_by_role("link", name="Protected preview").get_attribute("href")
             assert password and url and password not in url
@@ -2217,8 +2217,9 @@ async def test_studio_browser_remote_review_and_status(tmp_path, monkeypatch):
                 await page.get_by_role("button", name="Check review status").click()
             published = await opened.value
             verified = published.locator('[data-deployment-status="verified"]')
-            await expect(verified).to_contain_text("Verified live")
-            await expect(verified.get_by_role("link", name="Open live page")).to_have_attribute(
+            await expect(verified).to_contain_text("Your changes are live")
+            await expect(verified.locator("code")).to_be_hidden()
+            await expect(verified.get_by_role("link", name="Getting started")).to_have_attribute(
                 "href", "https://docs.example.com/docs/start/"
             )
             await expect(verified.get_by_text("Protected preview")).to_have_count(0)
