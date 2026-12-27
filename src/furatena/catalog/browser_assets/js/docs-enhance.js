@@ -3805,6 +3805,14 @@
     items.forEach(function (item) {
       var link = document.createElement('a');
       link.href = item.getAttribute('href');
+      // The compact list is flat. Mirror the actual nesting, including skipped heading levels.
+      let depth = 0;
+      let group = item.closest('.toc-subitems');
+      while (group) {
+        depth++;
+        group = group.parentElement.closest('.toc-subitems');
+      }
+      link.style.setProperty('--outline-depth', depth);
       link.textContent = (item.querySelector('.chirp-theme-doc-toc__label') || item).textContent.trim();
       nav.append(link);
     });
