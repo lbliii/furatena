@@ -2220,3 +2220,65 @@ def test_product_scopes_abstain_when_the_cited_catalog_is_offline(tmp_path: Path
     partial = cold.call_tool("semantic_search", query)["structuredContent"]
     assert partial["coverage"] == {"complete": False, "sources": []}
     assert partial["results"] == []
+
+
+async def test_remote_only_preview_serves_the_search_link_without_a_local_freeze(
+    tmp_path: Path,
+) -> None:
+    from urllib.parse import urlsplit
+
+    from chirp.testing import TestClient
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+
+    current, current_files = _artifact(tmp_path, "library", "needle", edition="1.2.3")
+    old, old_files = _artifact(
+        tmp_path, "library", "older", edition="1.0", lifecycle_status="legacy"
+    )
+    transport = MemoryTransport(current_files | old_files)
+    _install_hub(transport, _hub([current, old]))
+    registry = _registry(tmp_path, transport, RecordingVerifier())
+    registry.refresh()
+    configured = _remote_docs_app(
+        tmp_path,
+        registry,
+        "library",
+        app_name="pilot-reader",
+        scopes={"products": {"library": {"library": "1.2.3"}}},
+    )
+    docs = DocsApp.from_paths(
+        configured.config.root / "docs.yaml",
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, True, False),
+        remote_shards=registry,
+    )
+    assert not docs.embedding_index.chunks
+    assert not (docs.config.root / "frozen").exists()
+    assert docs.catalog.edition_lifecycle_for("library", "latest").edition == "1.2.3"
+    assert docs.catalog.edition_status_for("library", "1.0") == "legacy"
+    with pytest.raises(KeyError):
+        docs.catalog.edition_status_for("library", "unknown")
+
+    async with TestClient(docs.create_app()) as http:
+        assert (await http.get("/readyz")).status == 503
+        search = await http.get("/search/semantic?scope=library&q=needle")
+        [hit] = json.loads(search.text)["results"]
+        assert hit["edition"] == "1.2.3"
+        page = await http.get(urlsplit(hit["url"]).path)
+        assert page.status == 200, page.text[:350]
+        assert "Guide needle" in page.text
+        catalog = await http.get("/catalog.json")
+        assert catalog.status == 200
+        assert json.loads(catalog.text)["pages"][0]["node_id"] == hit["node_id"]
+        assert (await http.get("/readyz")).status == 200
+
+        # A verified withdrawal must take the warm reader out of service.
+        other, files = _artifact(tmp_path, "other", "unrelated")
+        transport.objects.update(files)
+        _install_hub(transport, _hub([other]))
+        docs.refresh_remote_shards()
+        assert (await http.get("/readyz")).status == 503
+        with pytest.raises(KeyError):
+            docs.catalog.edition_status_for("library", "1.2.3")

@@ -133,3 +133,14 @@ def test_operational_status_is_free_threading_safe(tmp_path: Path) -> None:
     assert len(reports) == 256
     assert {report["readiness"]["status"] for report in reports} == {"ready"}
     assert {report["health"]["process"]["pid"] for report in reports} == {os.getpid()}
+
+
+def test_local_preview_still_requires_a_frozen_catalog(tmp_path: Path) -> None:
+    docs, _source = _docs(tmp_path)
+    docs.serve = ServeConfig(ServeMode.PREVIEW, None, True, False)
+    report = operational_status(docs)
+    assert report["artifacts"]["freeze"]["required"] is True
+    assert report["readiness"]["http_status"] == 503
+    assert [item["id"] for item in report["readiness"]["checks"] if not item["ok"]] == [
+        "freeze:required"
+    ]
