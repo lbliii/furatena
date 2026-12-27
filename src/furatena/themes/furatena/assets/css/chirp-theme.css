@@ -8591,6 +8591,20 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
   background: var(--studio-tint);
   color: var(--fura-accent);
 }
+/* The same paired control as Copy and Page options in the reader. */
+@media (width >= 64rem) {
+  .fura-writing-bar > .fura-studio-modes:not([hidden]) {
+    & > button {
+      border: var(--studio-rule);
+      border-radius: var(--fura-radius) 0 0 var(--fura-radius);
+    }
+    & + .fura-page-options > summary {
+      margin-inline-start: calc(-1px - var(--writing-gap, var(--studio-unit)));
+      border: var(--studio-rule);
+      border-radius: 0 var(--fura-radius) var(--fura-radius) 0;
+    }
+  }
+}
 .fura-writing-bar button[data-visual-action="insert"] { color: var(--fura-accent); }
 .fura-popover {
   position: absolute;
@@ -8945,7 +8959,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
   color: var(--fura-accent);
 }
 @container studio (width <= 47.5rem) {
-  .fura-writing-bar { gap: 0; }
+  .fura-writing-bar { --writing-gap: 0px; gap: var(--writing-gap); }
   .fura-studio-crumb { padding: 0; border: 0; }
   .fura-document-state { font-size: .75rem; padding-inline-end: var(--studio-unit); }
   .fura-format-tools .fura-popover { gap: 0; padding: var(--studio-unit); }
@@ -9585,8 +9599,8 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 
 .fura-author-chrome__read-bar {
   display: grid;
-  grid-template-columns: 2.2rem minmax(0, 1fr) auto auto;
-  gap: 0.45rem 0.65rem;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 4px 8px;
   align-items: center;
   min-width: 0;
 }
@@ -9594,7 +9608,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-chrome {
   gap: 0;
   margin: 0;
-  padding-block: 4px;
+  padding: 4px 0;
   border-block-end: 1px solid var(--hair, var(--fura-border));
 }
 
@@ -9602,7 +9616,36 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   display: none;
 }
 
-.fura-author-chrome__read-bar .fura-author-chrome__status { grid-area: auto; }
+/* The author identity is a label. Reserve filled shapes for actions and alerts. */
+.fura-author-chrome__read-bar {
+  .fura-author-chrome__mark {
+    inline-size: auto;
+    block-size: auto;
+    background: none;
+    box-shadow: none;
+  }
+  .fura-author-chrome__heading strong { font: 600 13px/1.4 var(--interface); }
+  .fura-author-chrome__status { grid-area: auto; }
+  .fura-author-chrome__state, .fura-author-chrome__connection-compact {
+    font: 500 12px/1.4 var(--interface);
+  }
+  .fura-author-chrome__state { text-transform: capitalize; }
+  .fura-author-chrome__state:is([data-author-state="valid"], [data-author-state="public"]) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--quiet, var(--fura-text-muted));
+    &::before { content: none; }
+    & + [data-author-state="public"]::before {
+      content: "·";
+      position: static;
+      background: none;
+      width: auto;
+      height: auto;
+      margin-inline-end: 4px;
+    }
+  }
+}
 .fura-author-chrome__details-actions [role="status"]:empty { display: none; }
 .fura-author-chrome :is(.fura-author-chrome__read-actions, .fura-author-chrome__details-actions, .fura-author-tray__header-actions) .fura-author-chrome__action {
   flex: 0 0 auto;
