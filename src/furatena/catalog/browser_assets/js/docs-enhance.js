@@ -3758,6 +3758,15 @@
     var article = document.querySelector('[data-reader-article], #page-content .chirp-theme-docs-layout__article-slot');
     if (!guide || !article || readyGuides.has(guide)) return;
     readyGuides.add(guide);
+    // Themes can hide the whole rail or just its search button. Keep the
+    // header entry available whenever the rail's own control has no box.
+    const header = document.querySelector('.docs-bar');
+    const railSearch = document.querySelector('#docs-sidebar .docs-field-guide .nav-search-trigger');
+    if (header) {
+      const syncSearch = () => header.toggleAttribute('data-rail-search', !!railSearch?.getClientRects().length);
+      syncSearch();
+      if (railSearch) new ResizeObserver(syncSearch).observe(railSearch);
+    }
     readerTools(guide);
     guide.dataset.ready = 'true';
     syncOutline();

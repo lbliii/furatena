@@ -265,6 +265,11 @@ def test_docs_reader_survives_skin_changes(page: Page) -> None:
     for width in (390, 1024, 1280):
         page.set_viewport_size({"width": width, "height": 780})
         assert card.is_visible()
+        page.wait_for_function(
+            """() => [...document.querySelectorAll(".nav-search-trigger")]
+                .filter(button => button.getClientRects().length).length === 1""",
+            timeout=3000,
+        )
         assert not page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary").is_visible()
         assert page.locator("#docs-sidebar .chirp-theme-docs-nav").is_visible()
         assert page.locator("[data-reader-bar] a[href='/']").first.is_visible()
@@ -297,7 +302,7 @@ def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
             "compact => document.querySelector('[data-reader-guide]').hasAttribute('data-compact') === compact",
             arg=width < 1280,
         )
-        assert tools.count() == (1 if width < 1280 else 6)
+        assert tools.count() == (1 if width < 1280 else 5)
         for tool in tools.all():
             tool.scroll_into_view_if_needed()
             metrics = "g => [g.clientWidth,g.scrollWidth,g.clientHeight,g.scrollHeight]"

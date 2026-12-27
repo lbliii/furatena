@@ -694,15 +694,8 @@ html:has(.gilded) {
   & .docs-bar .gilded .tools .mini { padding-block: 8px; }
   @media (width < 64rem) {
     --bar-height: 53px;
-    /* The open drawer owns search until it gives focus back to the header. */
-    &:has(#docs-sidebar[data-open] .docs-field-guide .nav-search-trigger) .docs-bar .lens { display: none; }
     & .docs-bar .gilded .brand { font-size: 20px; gap: 4px; }
     & .docs-bar .gilded .brand .brand-mark { width: 27px; height: 27px; }
-  }
-  @media (width >= 64rem) {
-    &:has(#docs-sidebar .docs-field-guide .nav-search-trigger):not(:has([data-reader-focus][aria-pressed="true"])) .docs-bar .lens {
-      display: none;
-    }
   }
 }
 #page-root:has(.gilded) .gilded .bar {

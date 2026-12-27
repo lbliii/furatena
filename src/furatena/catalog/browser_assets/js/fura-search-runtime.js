@@ -121,7 +121,10 @@
 
   function openSearchUi(trigger) {
     var sidebarToggle = document.querySelector('.docs-sidebar-toggle[aria-expanded="true"]');
-    if (sidebarToggle) sidebarToggle.click();
+    if (sidebarToggle) {
+      if (trigger?.closest("#docs-sidebar")) trigger = sidebarToggle;
+      sidebarToggle.click();
+    }
     var siteToggle = document.querySelector('.chirp-theme-shell__mobile-toggle[aria-expanded="true"]');
     if (siteToggle) siteToggle.click();
     if (focusPageSearch()) return;
@@ -495,7 +498,10 @@
         return;
       }
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
-        if (!modalOpen && isTypingTarget(event.target) && event.target.id !== "search-page-input") return;
+        // Local navigation filters can hand off to global search. Leave the
+        // same chord available to editors for inserting links.
+        if (!modalOpen && isTypingTarget(event.target) &&
+            !event.target.matches("#search-page-input, input[data-tree-filter]")) return;
         event.preventDefault();
         if (modalOpen) {
           var input = searchModalElements().input;

@@ -215,6 +215,7 @@
   #main:has(.docs-bar, :where(main#author-dashboard, main#author-studio-workspace)) {padding-top:0}
   #page-root:has(.docs-bar) {
     --bar-height:68px;
+    .docs-bar[data-rail-search] .nav-search-trigger {display:none}
     .docs-field-guide {
       display:block;padding-bottom:6px;
       button {
@@ -482,7 +483,7 @@
       & svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round }
       & span { display:none }
       &:is(:hover,:focus-visible) { background:var(--selection); color:var(--jade) }
-      &:focus-visible { outline:2px solid var(--jade); outline-offset:1px }
+      &:focus-visible { outline:2px solid var(--jade); outline-offset:-2px }
     }
     [data-chirp-page-actions]:has(:popover-open) .chirp-theme-page-actions__trigger { background:var(--selection); color:var(--jade) }
     [data-chirp-page-actions] > [data-action="copy-url"] {
@@ -607,7 +608,7 @@
     }
     [data-reader-tools] [data-reader-studio] {font-size:12px}
     @media (width >= 80rem) {
-      .chirp-theme-docs-layout:has(#docs-sidebar .docs-section-card button) .docs-tools [popovertarget="reader-sections"] {
+      .chirp-theme-docs-layout:not([data-reference-layout]):has(#docs-sidebar .docs-section-card button) .docs-tools [popovertarget="reader-sections"] {
         display:none;
       }
     }
