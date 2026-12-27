@@ -3212,6 +3212,61 @@ async def test_studio_direct_prose_and_contextual_formatting(
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
+async def test_command_palette_follows_studio_and_keeps_review_explicit(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 1024, "height": 760})
+    page.set_default_timeout(5500)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        await page.goto(base + "/docs/page/")
+        await page.keyboard.press("Control+k")
+        field = page.locator("#search-modal-input")
+        await field.fill("> pages")
+        await expect(page.locator("#search-modal .is-active")).to_have_text("Pages")
+        await field.fill("> edit")
+        await expect(page.locator("#search-modal .is-active")).to_have_text("Edit page")
+        await field.press("Enter")
+        editor = page.get_by_label("Visual editor")
+        await expect(editor).to_be_visible()
+        await editor.locator("p").first.click()
+        await page.keyboard.press("End")
+        await page.keyboard.type(" Changed")
+        trigger = page.locator("[data-fura-search]:visible, .nav-search-trigger:visible").first
+        await trigger.click()
+        await field.fill("> review")
+        await expect(page.locator("#search-modal [role=option]")).to_have_text(["Review"])
+        await field.press("Enter")
+        await expect(page.locator(".fura-review .fura-popover")).to_be_visible()
+        await expect(page.locator("#search-modal")).to_be_hidden()
+        await page.keyboard.press("Escape")
+        await trigger.click()
+        await field.fill("> insert")
+        await field.press("Enter")
+        await expect(page.locator("#studio-insert")).to_be_visible()
+        await page.keyboard.press("Control+k")
+        await expect(page.locator("#search-modal")).to_be_hidden()
+        await page.keyboard.press("Escape")
+        await expect(editor).to_contain_text("Changed")
+        await trigger.click()
+        await field.fill("> jump")
+        await field.press("Enter")
+        await expect(field).to_have_value("# ")
+        await expect(page.locator("#search-modal .is-active")).to_have_text("Page")
+        await field.press("Enter")
+        await expect(editor).to_be_focused()
+        assert path.read_text() == original
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 async def test_studio_resume_caret_and_scroll(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:

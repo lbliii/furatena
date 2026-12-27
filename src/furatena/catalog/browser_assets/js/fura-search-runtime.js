@@ -120,6 +120,7 @@
   }
 
   function openSearchUi(trigger) {
+    if (document.querySelector('dialog[open]:not(#search-modal)')) return;
     var sidebarToggle = document.querySelector('.docs-sidebar-toggle[aria-expanded="true"]');
     if (sidebarToggle) {
       if (trigger?.closest("#docs-sidebar")) trigger = sidebarToggle;
@@ -199,7 +200,7 @@
       } else if (event.key === "Enter" && searchModalActiveIndex >= 0 && links[searchModalActiveIndex]) {
         event.preventDefault();
         var target = links[searchModalActiveIndex];
-        if (event.metaKey || event.ctrlKey) window.open(target.href, "_blank", "noopener");
+        if (target.href && (event.metaKey || event.ctrlKey)) window.open(target.href, "_blank", "noopener");
         else target.click();
       }
     });
@@ -208,6 +209,20 @@
     var shortcutsList = empty?.querySelector("[data-search-shortcuts]");
     // Resolve the current outline on each open, including after a boosted page change.
     function outline() {
+      var studio = document.getElementById("author-studio-workspace");
+      if (studio) {
+        // The live outline knows draft positions, even in section-only editing.
+        var select = studio.querySelector("[data-studio-outline]");
+        if (!select || select.disabled) return [];
+        return Array.from(select.options).slice(1).map(option => ({
+          label: option.textContent,
+          jump: function () {
+            if (!option.isConnected) return;
+            select.value = option.value;
+            select.dispatchEvent(new Event("change", {bubbles:true}));
+          },
+        }));
+      }
       return Array.from(document.querySelectorAll('[data-reader-guide] a.toc-link[href^="#"]'))
         .filter(item => !item.closest(".toc-item")?.matches(".toc-level-1"))
         .map(item => ({
@@ -215,11 +230,103 @@
           href: item.getAttribute("href"),
         })).filter(item => item.label);
     }
+    function setQuery(value) {
+      els.input.value = value;
+      els.input.dispatchEvent(new Event("input"));
+      els.input.focus({preventScroll:true});
+    }
+
+    function localOption(label, run, icon, keepOpen = false) {
+      var option = document.createElement("button");
+      option.type = "button";
+      option.className = "search-modal__result-link";
+      option.setAttribute("role", "option");
+      option.tabIndex = -1;
+      if (icon) {
+        var symbol = icon.cloneNode(true);
+        symbol.setAttribute("aria-hidden", "true");
+        option.append(symbol);
+      } else {
+        option.dataset.heading = "";
+      }
+      option.append(label);
+      option.addEventListener("click", function () {
+        if (!keepOpen) closeSearchModal();
+        run();
+      });
+      els.results.append(option);
+    }
+
+    var commands = els.modal.querySelector("[data-search-commands]");
+    var listLabel = els.results.getAttribute("aria-label");
+    commands?.addEventListener("click", function () {
+      var query = els.input.value.trimStart();
+      setQuery(query.startsWith(">") ? query.slice(1).trimStart() : "> " + query);
+    });
+
+    // Resolve against this page on every query. Reuse the controls rendered
+    // by the host, never infer author permissions or construct author URLs.
+    function showCommands(query) {
+      var labels = commands.dataset;
+      var terms = query.slice(1).trim().toLowerCase().split(/\s+/);
+      function matches(label, aliases) {
+        // Match word prefixes so "review" never activates "preview".
+        var words = (label + " " + aliases).toLowerCase().split(/\s+/);
+        return terms.every(term => words.some(word => word.startsWith(term)));
+      }
+      function action(control, label, aliases) {
+        if (!control || control.closest("[hidden]") || control.matches(":disabled")) return;
+        label = label || control.getAttribute("aria-label");
+        if (!label || !matches(label, aliases)) return;
+        localOption(label, function () {
+          if (!control.isConnected || control.matches(":disabled") || control.closest("[hidden]")) return;
+          if (control.matches("summary")) control.focus({preventScroll:true});
+          control.click();
+        }, control.querySelector("svg"));
+      }
+      var studio = document.getElementById("author-studio-workspace");
+      var pages = document.getElementById("author-dashboard");
+      if (studio) {
+        // Stay in the draft. Review opens a menu, never an apply or publish button.
+        var bar = studio.querySelector(".fura-writing-bar");
+        var view = studio.dataset.view === "preview" ? "write" : "preview";
+        if (view === "preview") action(bar?.querySelector('[data-visual-action="insert"]'), null, "block component");
+        action(bar?.querySelector('[data-studio-view="' + view + '"]'), null, "view");
+        action(bar?.querySelector(".fura-review:not([open]) > summary"), null, "changes");
+      } else if (pages) {
+        action(pages.querySelector(".fura-new-page:not([open]) > summary"), null, "create");
+        action(pages.querySelector('a[href="#workspace-health"]'), null, "diagnostics");
+      } else {
+        var author = document.querySelector("#fura-author-chrome .fura-author-chrome__read-actions");
+        action(author?.querySelector("a[data-edit-page]"), null, "studio");
+        action(author?.querySelector('a[href$="/_author/dashboard"]'), null, "manage library");
+        action(document.querySelector('[data-chirp-page-actions] [data-action="copy-url"]'), labels.copy, "url");
+        action(document.querySelector("[data-reader-focus]"), null, "focus");
+      }
+      action((studio || pages)?.querySelector("[data-open-recovery]"), null, "restore");
+      if (matches(labels.jump, "outline #") && outline().length) {
+        localOption(labels.jump, () => setQuery("# "), null, true);
+      }
+      var theme = document.querySelector("[data-fura-theme-switch]");
+      if (theme) {
+        action(theme, theme.getAttribute("aria-checked") === "true" ? labels.light : labels.dark, "theme appearance");
+      } else {
+        var mode = document.documentElement.dataset.theme;
+        var dark = mode === "dark" || mode === "oled" ||
+          ((!mode || mode === "system") && matchMedia("(prefers-color-scheme: dark)").matches);
+        var appearance = dark ? "light" : "dark";
+        action(document.querySelector('.theme-dropdown__menu--popover [data-appearance="' + appearance + '"]'),
+          labels[appearance], "theme appearance");
+      }
+      if (status) status.textContent = els.results.children.length ? "" : labels.empty;
+      setSearchModalActiveIndex(0);
+    }
+
     function pageShortcuts() {
       if (!shortcutsList || scopes) return;
       shortcutsList.querySelector("[data-current-outline]")?.remove();
       var items = outline();
-      if (!items.length) return;
+      if (!items.length || items[0].jump) return;
       var group = document.createElement("div");
       group.dataset.currentOutline = "";
       var heading = document.createElement("span");
@@ -230,9 +337,7 @@
         browse.type = "button";
         browse.textContent = "Find a heading (" + items.length + ")";
         browse.addEventListener("click", function () {
-          els.input.value = "# ";
-          els.input.dispatchEvent(new Event("input"));
-          els.input.focus();
+          setQuery("# ");
         });
         heading.append(browse);
       }
@@ -248,9 +353,10 @@
     function findHeading(query) {
       var terms = query.slice(1).toLowerCase().trim().split(/\s+/);
       var items = outline();
-      if (!items.length) return false;
+      if (!items.length && !document.getElementById("author-studio-workspace")) return false;
       items.forEach(function (item) {
         if (!terms.every(term => item.label.toLowerCase().includes(term))) return;
+        if (item.jump) return localOption(item.label, item.jump);
         var link = document.createElement("a");
         link.href = item.href;
         link.className = "search-modal__result-link";
@@ -397,6 +503,14 @@
       filters.hidden = true;
       setSearchModalActiveIndex(-1);
       if (empty) empty.hidden = Boolean(query);
+      var commandMode = !!commands && query.startsWith(">");
+      var headingMode = /^#\s/.test(els.input.value) && findHeading(query);
+      commands?.setAttribute("aria-pressed", String(commandMode));
+      var label = headingMode ? commands?.dataset.jump : listLabel;
+      els.results.setAttribute("aria-label", commandMode ? commands.getAttribute("aria-label") : label || listLabel);
+      els.modal.toggleAttribute("data-local-search", commandMode || headingMode);
+      if (commandMode) return showCommands(query);
+      if (headingMode) return;
       if (full) {
         full.href = searchPath + (query ? "?q=" + encodeURIComponent(query) : "");
         full.textContent = query ? full.dataset.resultsLabel || "View all results" : fullLabel;
@@ -419,7 +533,6 @@
         pageShortcuts();
         return;
       }
-      if (/^#\s/.test(els.input.value) && findHeading(query)) return;
       var job = pending = {controller:new AbortController(), openFirst:false, run:load};
       job.timer = window.setTimeout(load, window.FURA_STATIC ? 50 : 110);
       async function load() {
