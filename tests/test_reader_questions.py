@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from chirp.testing import TestClient
 
-from furatena.catalog import _reader_questions
+from furatena.catalog import _studio_questions
 from furatena.catalog.access import AccessRole, AccessSubject
 from furatena.catalog.docs_app import DocsApp
 from furatena.catalog.runtime import ServeConfig, ServeMode
@@ -104,10 +104,10 @@ def test_public_inbox_is_opt_in_and_submission_only(
     )
     assert asyncio.run(reader.get(PAGES)).status == 404
     docs = _docs(root)
-    assert _reader_questions.inbox(docs)[0]["title"] == data["question"]
+    assert _studio_questions.inbox(docs)[0]["title"] == data["question"]
     other = _docs(root)
     other.config = replace(other.config, identity=replace(other.config.identity, site="other"))
-    assert not _reader_questions.inbox(other)
-    now = _reader_questions.time.time()
-    monkeypatch.setattr(_reader_questions.time, "time", lambda: now + 31 * 86400)
-    assert not _reader_questions.inbox(docs)
+    assert not _studio_questions.inbox(other)
+    now = _studio_questions.time.time()
+    monkeypatch.setattr(_studio_questions.time, "time", lambda: now + 31 * 86400)
+    assert not _studio_questions.inbox(docs)

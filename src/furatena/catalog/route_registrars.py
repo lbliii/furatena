@@ -30,7 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
-from furatena.catalog import _reader_questions
+from furatena.catalog import _studio_questions
 from furatena.catalog._studio_feedback import feedback
 from furatena.catalog._studio_impact import studio_impact
 from furatena.catalog._studio_pages import organize
@@ -707,9 +707,9 @@ def register_author_routes(docs: Any, app: App) -> None:
         if _query_bool(request, "json", default=False):
             return _json_response({"ok": True, "data": ctx["author_dashboard"]})
         ctx["library"] = self._studio_library(request)
-        if _reader_questions.can_manage(self):
+        if _studio_questions.can_manage(self):
             try:
-                ctx["library"]["questions"] = _reader_questions.inbox(self)
+                ctx["library"]["questions"] = _studio_questions.inbox(self)
             except OSError, sqlite3.Error:
                 ctx["library"]["inbox_unavailable"] = True
         return (
@@ -1420,7 +1420,7 @@ def register_search_routes(docs: Any, app: App) -> None:
     self = docs
 
     # Static exports and readers without an inbox keep their read-only route set.
-    question_box = _reader_questions.enabled(self)
+    question_box = docs is not None and _studio_questions.enabled(self)
     if question_box:
 
         @app.route("/search/questions", methods=["POST"])
@@ -1444,14 +1444,14 @@ def register_search_routes(docs: Any, app: App) -> None:
             question = " ".join(str(form.get("question") or "").split())
             resolve = str(form.get("resolve") or "")
             if resolve:
-                if not _reader_questions.can_manage(self):
+                if not _studio_questions.can_manage(self):
                     return result(403)
             elif not 3 <= len(question) <= 180 or not question.isprintable():
                 return result(422)
             edition = str(form.get("edition") or self.catalog.active_channel or "latest")
             try:
                 await asyncio.to_thread(
-                    _reader_questions.inbox,
+                    _studio_questions.inbox,
                     self,
                     question=question,
                     edition=edition,
