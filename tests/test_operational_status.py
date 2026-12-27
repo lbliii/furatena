@@ -144,3 +144,29 @@ def test_local_preview_still_requires_a_frozen_catalog(tmp_path: Path) -> None:
     assert [item["id"] for item in report["readiness"]["checks"] if not item["ok"]] == [
         "freeze:required"
     ]
+
+
+def test_artifact_scan_tracks_files_without_following_directory_links(tmp_path: Path) -> None:
+    docs, source = _docs(tmp_path)
+    frozen = docs.config.root / "frozen"
+    manifest = frozen / "freeze.manifest.json"
+    write_deployment_manifest(
+        manifest,
+        DeploymentManifest(target="freeze", mode="freeze", page_count=1, artifacts=()),
+    )
+    nested = frozen / "nested"
+    nested.mkdir()
+    (nested / "page.json").write_text("{}")
+    (nested / "loop").symlink_to(frozen, target_is_directory=True)
+    (frozen / "missing").symlink_to(tmp_path / "missing")
+    other = tmp_path / "other.md"
+    other.write_text("newer")
+    (source.parent / "linked.md").symlink_to(other)
+    os.utime(source, (100, 100))
+    os.utime(manifest, (200, 200))
+    os.utime(other, (300, 300))
+    freeze = operational_status(docs, now=400)["artifacts"]["freeze"]
+    assert freeze["file_count"] == 2
+    assert freeze["freshness"] == "stale"
+    other.unlink()
+    assert operational_status(docs, now=400)["artifacts"]["freeze"]["freshness"] == "fresh"

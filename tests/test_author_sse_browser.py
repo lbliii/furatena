@@ -644,7 +644,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
         await page.locator("#page-root").get_by_text("Hello from browser SSE.").wait_for()
 
         target = page.locator('#page-content a[href="/docs/target/"]').first
-        assert await target.get_attribute("hx-preload") == "mouseover"
+        assert await target.get_attribute("hx-preload") == "fura-intent"
         await target.hover()
         deadline = time.monotonic() + 10
         while not partial_headers and time.monotonic() < deadline:
@@ -1267,7 +1267,7 @@ async def test_hover_preloads_boosted_link_and_click_reuses_preloaded_response(
         target = page.locator('#page-content a[href="/docs/target/"]').first
         await target.wait_for()
         assert await target.get_attribute("hx-boost") == "true"
-        assert await target.get_attribute("hx-preload") == "mouseover"
+        assert await target.get_attribute("hx-preload") == "fura-intent"
         assert await target.evaluate("link => link._htmx?.preload ?? null") is None
 
         async with page.expect_response(
@@ -1349,7 +1349,108 @@ async def test_directive_tabs_keyboard_sync_and_readable_fallback(
 @pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
-async def test_hover_preload_started_just_before_click_still_navigates(
+async def test_navigation_intent_skips_flybys_and_reuses_keyboard_focus(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, _ = author_server
+    page = await browser.new_page()
+    page.set_default_timeout(6000)
+    requests: list[str] = []
+    url = base + "/docs/target/"
+    page.on("request", lambda request: requests.append(request.url))
+    try:
+        await page.goto(base + "/docs/page/")
+        target = page.locator('#page-content a[href="/docs/target/"]').first
+        # Hydrated rails and replacement content introduce links after page load.
+        await target.evaluate(
+            """link => {
+                for (let i = 0; i < 6; i++) {
+                    const peer = link.cloneNode(true);
+                    link.after(peer);
+                    htmx.process(peer);
+                    peer.dispatchEvent(new PointerEvent("pointerover", {bubbles:true}));
+                    peer.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}));
+                    peer.dispatchEvent(new PointerEvent("pointerout", {bubbles:true}));
+                }
+            }"""
+        )
+        await page.wait_for_timeout(180)
+        assert url not in requests
+        # Private controls, explicit downloads and a live editor are never warmed.
+        assert (
+            await target.evaluate(
+                """link => {
+                const warmed = [];
+                document.addEventListener("fura-intent", e => warmed.push(e.target.href), true);
+                const press = a => a.dispatchEvent(
+                    new PointerEvent("pointerdown", {button:0, bubbles:true}));
+                for (const href of ["/docs/_author/dashboard/", "/docs/page/#heading",
+                                    "/docs/target/?preview=1", "https://example.org/docs/"]) {
+                    const peer = link.cloneNode(true);
+                    peer.href = href;
+                    link.after(peer);
+                    press(peer);
+                    peer.remove();
+                }
+                link.download = "file";
+                press(link);
+                link.removeAttribute("download");
+                const editor = document.createElement("main");
+                editor.id = "author-studio-workspace";
+                document.body.append(editor);
+                press(link);
+                editor.remove();
+                return warmed;
+            }"""
+            )
+            == []
+        )
+        peer = page.locator('#page-content a[href="/docs/target/"]').last
+        async with page.expect_response(url) as warm:
+            await peer.focus()
+        assert (await warm.value).request.headers["hx-request-type"] == "full"
+        await page.keyboard.press("Enter")
+        await page.wait_for_url(url)
+        await expect(page.get_by_text("Preloaded target response.")).to_be_visible()
+        assert requests.count(url) == 1
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_reduced_data_skips_navigation_intent_but_keeps_clicks(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, _ = author_server
+    page = await browser.new_page()
+    page.set_default_timeout(6000)
+    requests: list[str] = []
+    url = base + "/docs/target/"
+    page.on("request", lambda request: requests.append(request.url))
+    try:
+        await page.add_init_script(
+            "Object.defineProperty(navigator, 'connection', {value: {saveData:true}})"
+        )
+        await page.goto(base + "/docs/page/")
+        target = page.locator('#page-content a[href="/docs/target/"]').first
+        await target.hover()
+        await page.mouse.down()
+        await page.wait_for_timeout(180)
+        assert url not in requests
+        await page.mouse.up()
+        await page.wait_for_url(url)
+        await expect(page.get_by_text("Preloaded target response.")).to_be_visible()
+        assert requests.count(url) == 1
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_touch_preload_started_just_before_click_still_navigates(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:
     base_url, _ = author_server
@@ -1369,14 +1470,10 @@ async def test_hover_preload_started_just_before_click_still_navigates(
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
         await target.wait_for()
-        # Start the hover preload and click before its response arrives.
-        await target.evaluate(
-            """link => {
-                link.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
-                link.click();
-            }"""
-        )
+        # A press starts warming immediately, even with no preceding hover.
+        await target.dispatch_event("pointerdown", {"pointerType": "touch", "button": 0})
         await asyncio.wait_for(navigation_started.wait(), 5)
+        await target.evaluate("link => link.click()")
         allow_navigation.set()
         await page.wait_for_url(target_url, timeout=5_000)
         await page.get_by_text("Preloaded target response.").wait_for()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -343,13 +344,34 @@ def _mtime(path: Path) -> float:
         return 0.0
 
 
+def _files(root: Path) -> Iterator[os.DirEntry[str]]:
+    """Visit files without descending into directory links or re-statting each entry."""
+    pending = [os.fspath(root)]
+    while pending:
+        try:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            pending.append(entry.path)
+                        elif entry.is_file():
+                            yield entry
+                    except OSError:
+                        # A live content refresh can remove an entry during traversal.
+                        continue
+        except OSError:
+            continue
+
+
 def _tree_mtime(root: Path) -> float:
-    if not root.is_dir():
-        return 0.0
-    return max((_mtime(path) for path in root.rglob("*") if path.is_file()), default=0.0)
+    latest = 0.0
+    for entry in _files(root):
+        try:
+            latest = max(latest, entry.stat().st_mtime)
+        except OSError:
+            continue
+    return latest
 
 
 def _file_count(root: Path) -> int:
-    if not root.is_dir():
-        return 0
-    return sum(1 for path in root.rglob("*") if path.is_file())
+    return sum(1 for _ in _files(root))
