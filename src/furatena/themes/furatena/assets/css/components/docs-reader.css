@@ -1792,22 +1792,27 @@
     display: grid; grid-template-columns: minmax(0,1fr) auto;
     --code-action: var(--reader-code-target);
     --code-actions: 2;
+    --code-edge: calc(2 * var(--reader-tool-gap));
+    @media (width <= 21rem) { --code-edge: var(--reader-tool-gap); }
     --code-height: max(36px, var(--reader-code-target));
     &:has([data-language-tab]:not([hidden]) [data-try-code]) { --code-actions: 4; }
     & > .fura-tab-list {
       grid-area: 1 / 1 / 2 / -1; align-self: start; z-index: 3;
-      margin-inline-end: calc(var(--code-action) * var(--code-actions) + 6px);
-      padding-inline: 2px; background: transparent; border: 0;
+      margin-inline-end: calc(var(--code-action) * var(--code-actions) + var(--code-edge));
+      padding-inline: var(--reader-tool-gap); background: transparent; border: 0;
       scrollbar-width: none; height: var(--code-height);
       & button { height: 100%; margin: 0; white-space: nowrap; }
-      @media (width <= 26rem) { & button { font-size: 12px; padding-inline: 5px; } }
-      @media (width <= 21rem) { & button { padding-inline: 3px; } }
+      @media (width <= 26rem) { & button { font-size: var(--reader-caption); padding-inline: 5px; } }
+      @media (width <= 21rem) {
+        padding-inline: 0;
+        & button { padding-inline: var(--reader-tool-gap); }
+      }
     }
     & > .fura-tab-panels { grid-area: 1 / 1 / 2 / -1; min-width: 0; }
     & .code-block-wrapper { margin: 0; border: 0; }
     & .code-block-wrapper .code-header-inline {
       display: flex; align-items: center; justify-content: flex-end;
-      gap: 0; min-height: var(--code-height); box-sizing: content-box; padding: 0 4px;
+      gap: 0; min-height: var(--code-height); box-sizing: content-box; padding: 0 var(--code-edge);
       & .code-language { display: none; }
       & button { margin: 0; width: var(--code-action); min-width: 0; }
     }
