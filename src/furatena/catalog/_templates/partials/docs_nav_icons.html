@@ -55,6 +55,8 @@
 <path d="m6 9 6 6 6-6"/>
 {% elif name == 'arrow-right' %}
 <path d="M3 12h18m-7-7 7 7-7 7"/>
+{% elif name == 'phone' %}
+<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>
 {% elif name == 'monitor' %}
 <path d="M3 4h18v13H3zM8 21h8m-4-4v4"/>
 {% elif name == 'sun' %}
@@ -134,6 +136,7 @@
 {# Dynamic author controls clone the same glyphs as server-rendered tools. #}
 {% def studio_icons() %}
 <template data-studio-icons>
+  <span data-glyph="phone">{{ docs_icon('phone') }}</span>
   <span data-glyph="monitor">{{ docs_icon('monitor') }}</span>
   <span data-glyph="search">{{ docs_icon('search') }}</span>
   <span data-glyph="sparkle">{{ docs_icon('sparkle') }}</span>

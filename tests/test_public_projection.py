@@ -617,3 +617,36 @@ def test_cache_enforces_lru_bounds_and_rejects_failed_results(tmp_path: Path) ->
         ).ok
     assert len(failed_calls) == 4
     assert failed_cache.entry_count == 0
+
+
+def test_release_preview_is_a_private_public_projection(tmp_path: Path) -> None:
+    from furatena.catalog._studio_impact import _page
+    from furatena.catalog._studio_release_preview import preview
+
+    app, draft, path = _catalog(tmp_path)
+    public = app.catalog.get_by_slug("docs/public")
+    original = path.read_bytes()
+    planned = _page(
+        app,
+        draft,
+        "---\ntitle: First change\nvisibility: public\n---\n\n[Sibling](/docs/public/)\n",
+    )
+    edited = _page(
+        app,
+        public,
+        "---\ntitle: Second change\nvisibility: public\n---\n\nEdited companion.\n",
+    )
+    before = _projection_runtime_state(app.catalog)
+    html = preview(app, [planned, edited], planned.url)["html"]
+    assert "First change" in html and "Second change" in html
+    assert "Protected launch memorandum" not in html
+    assert "CANARY-PROTECTED" not in html and "/docs/_author/" not in html
+    other = preview(app, [planned, edited], edited.url)["html"]
+    assert "Edited companion." in other and "Safe public material." not in other
+    for target in ("/docs/protected/", "/docs/_author/dashboard", "//example.org", "/search?q=x"):
+        with pytest.raises(ValueError):
+            preview(app, [planned], target)
+    with pytest.raises(ValueError):
+        preview(app, [draft], public.url)
+    assert path.read_bytes() == original
+    assert _projection_runtime_state(app.catalog) == before
