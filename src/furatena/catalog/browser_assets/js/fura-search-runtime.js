@@ -210,9 +210,14 @@
   const jumpKey = "fura:continue:v1";
   const fallback = new Map();
   function readingList(key, items) {
+    if (!items && fallback.has(key)) return fallback.get(key);
     try {
       const storage = key === savedKey ? localStorage : sessionStorage;
-      if (items) storage.setItem(key, JSON.stringify(items));
+      if (items) {
+        storage.setItem(key, JSON.stringify(items));
+        fallback.delete(key);
+        return items;
+      }
       const list = JSON.parse(storage.getItem(key));
       if (Array.isArray(list)) return list.filter(item => typeof item === "string" && /^[a-z0-9]+:[a-z0-9]+$/.test(item));
     } catch {
@@ -224,7 +229,7 @@
 
   function readerPage(path = location.pathname) {
     return readingKey([document.documentElement.lang,
-      document.getElementById("search-modal")?.dataset.searchEdition, path].join("|")) + ":";
+      document.getElementById("search-modal")?.dataset.searchEdition, path.replace(/\/$/, "")].join("|")) + ":";
   }
 
   function sections() {
@@ -240,9 +245,9 @@
     return items;
   }
 
-  function currentSection() {
+  function currentSection(items = sections()) {
     let active;
-    for (const [key, {link, target}] of sections()) {
+    for (const [key, {link, target}] of items) {
       const rect = target.getBoundingClientRect();
       if (!rect.height) continue;
       if (link.hash === location.hash && rect.bottom > 0 && rect.top < innerHeight) return key;
@@ -262,7 +267,7 @@
   window.addEventListener("pagehide", rememberSection);
   document.addEventListener("scrollend", rememberSection);
   document.addEventListener("htmx:before:swap", event => {
-    if (event.detail?.target?.id === "page-root") rememberSection();
+    if (["main", "page-root"].includes(event.detail?.target?.id)) rememberSection();
   });
 
   function updateBookmarks() {
@@ -315,17 +320,38 @@
     match.target.scrollIntoView({block:"start", behavior:"instant"});
   }
 
+  // Prefer a guide referenced by the passage being read. Only promote a
+  // destination that is also in the current navigation and not already shown.
+  function nextReading(target, allowed) {
+    for (let block = target?.nextElementSibling; block; block = block.nextElementSibling) {
+      if (block.matches("h1,h2,h3,h4,h5,h6")) break;
+      for (const link of block.querySelectorAll("a[href]")) {
+        if (link.origin !== location.origin || link.search || link.hash || link.closest("[hidden]")) continue;
+        const key = readerPage(link.pathname);
+        if (allowed.has(key)) return key;
+      }
+    }
+    const next = document.querySelector(".page-navigation a[rel=next]");
+    if (next && next.origin === location.origin) return readerPage(next.pathname);
+  }
+
   function recentPages(shortcuts, label) {
     if (!shortcuts) return;
-    const labels = document.getElementById("reader-bookmark-action")?.dataset;
+    const template = document.getElementById("reader-bookmark-action");
+    const labels = template?.dataset;
     const allowed = new Map();
+    const currentPage = readerPage();
     for (const link of document.querySelectorAll("#docs-sidebar a[href], [data-search-shortcuts] a[href], .page-navigation a[rel=next]")) {
       const name = link.querySelector(".fura-sidebar__label, .fura-card__title, strong")?.textContent.trim();
-      if (name && link.origin === location.origin && !link.search && !link.hash &&
-          link.pathname !== location.pathname) allowed.set(readerPage(link.pathname), {name, href:link.href});
+      if (!name || link.origin !== location.origin || link.search || link.hash) continue;
+      const key = readerPage(link.pathname);
+      if (key !== currentPage && (!allowed.has(key) || link.closest("#docs-sidebar"))) {
+        allowed.set(key, {name, href:link.href});
+      }
     }
     const rows = document.createDocumentFragment();
     const here = sections();
+    const current = currentSection(here);
     const seen = new Set();
     function add(key, text, kind) {
       if (seen.has(key)) return;
@@ -359,17 +385,20 @@
       const name = document.createElement("strong");
       name.textContent = destination.name;
       const badge = document.createElement("small");
-      badge.textContent = text;
+      if (kind === "saved") {
+        badge.append(template.content.querySelector("svg").cloneNode(true));
+        badge.title = text;
+        link.setAttribute("aria-label", destination.name + " · " + text);
+      } else badge.textContent = text;
       link.append(name, badge);
       rows.append(link);
       seen.add(key);
+      return true;
     }
     if (labels) {
       for (const key of readingList(savedKey)) add(key, labels.saved, "saved");
-      const current = currentSection();
       for (const key of readingList(positionKey)) {
-        if (key !== current) add(key, labels.continue, "continue");
-        if (rows.querySelector("[data-reading=continue]")) break;
+        if (key !== current && add(key, labels.continue, "continue")) break;
       }
     }
     const entries = window.navigation?.entries?.() || [];
@@ -378,8 +407,20 @@
       const url = new URL(entries[i].url);
       if (url.origin === location.origin) add(readerPage(url.pathname), label, "recent");
     }
-    const next = document.querySelector(".page-navigation a[rel=next]");
-    if (labels && next) add(readerPage(next.pathname), labels.next, "next");
+    const next = nextReading(here.get(current)?.target, allowed);
+    if (labels && next) add(next, labels.next, "next");
+    // Leave room for the current section and a next step in a tall saved list.
+    const saved = rows.querySelectorAll("[data-reading=saved]");
+    if (saved.length > 3) {
+      const more = document.createElement("details");
+      const summary = document.createElement("summary");
+      more.dataset.reading = "more";
+      summary.textContent = labels.saved + " · +" + (saved.length - 2);
+      more.append(summary, ...Array.from(saved).slice(2));
+      saved[1].after(more);
+    }
+    const group = shortcuts.querySelector("[data-current-outline]");
+    if (group && !group.querySelector("a:not([hidden]), button")) group.remove();
     shortcuts.prepend(rows);
   }
 
@@ -553,6 +594,12 @@
 
     var empty = els.modal.querySelector("#search-modal-empty");
     var shortcutsList = empty?.querySelector("[data-search-shortcuts]");
+    if (empty && !shortcutsList && empty.querySelector(".search-modal__empty-hint")) {
+      shortcutsList = document.createElement("div");
+      shortcutsList.className = "docs-section-shortcuts";
+      shortcutsList.dataset.searchShortcuts = "";
+      empty.prepend(shortcutsList);
+    }
     // Resolve the current outline on each open, including after a boosted page change.
     function outline() {
       var studio = document.getElementById("author-studio-workspace");
@@ -721,7 +768,8 @@
       if (empty.hidden || event.isComposing || !["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
       var sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
       if (sideways && event.target === els.input) return;
-      var shortcuts = Array.from(shortcutsList.querySelectorAll("a:not([hidden])"));
+      var shortcuts = Array.from(shortcutsList.querySelectorAll("a:not([hidden]), [data-reading] summary"))
+        .filter(item => item.getClientRects().length);
       var current = shortcuts.indexOf(event.target);
       if (!shortcuts.length || (current < 0 && event.target !== els.input)) return;
       event.preventDefault();
@@ -892,6 +940,8 @@
       if (!query) {
         pageShortcuts();
         if (scope === allScope) recentPages(shortcutsList, els.modal.dataset.recentLabel);
+        const hint = empty?.querySelector(".search-modal__empty-hint");
+        if (hint) hint.hidden = !!shortcutsList?.childElementCount;
         return;
       }
       var job = pending = {controller:new AbortController(), openFirst:false, run:load};

@@ -1790,6 +1790,17 @@
 
 @media screen {
   .fura-root :is(#search-modal, #page-root .search-workspace) {
+    & [data-reading="more"] {
+      grid-column: 1 / -1;
+      & summary {
+        cursor: pointer; padding: 4px 10px; min-height: var(--reader-row);
+        font: 500 13px/1.7 var(--interface,system-ui); color: var(--quiet);
+        border-radius: var(--reader-radius); text-align: start;
+        &:is(:hover,:focus-visible) { color: var(--jade); background: var(--selection); }
+      }
+    }
+    & [data-reading="saved"] small { display: grid; place-items: center; }
+    & [data-reading="saved"] small svg { color: var(--jade); fill: currentColor; }
     & [data-reading] small { margin-inline-start: auto; color: var(--quiet); font: 12px var(--interface,system-ui); }
     & :is(.search-modal__result, .search-page__result-item, .search-product-card):has(> [data-search-preview]) {
       position: relative;

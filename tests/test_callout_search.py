@@ -169,3 +169,47 @@ PrivateCanary
         assert not any(
             part in text for part in ("privateicon", "./installation/", ":::", "PrivateCanary")
         )
+
+
+async def test_live_section_results_include_card_and_example_labels(tmp_path: Path) -> None:
+    from chirp.testing import TestClient
+
+    from furatena.catalog.docs_app import DocsApp
+    from tests.support import write_inline_mounts
+
+    content = tmp_path / "content"
+    content.mkdir()
+    _catalog(
+        content,
+        """## Examples
+
+::::{cards}
+:::{card} Tourmaline
+:description: Quicksilver loader
+:link: /docs/guide/
+Setup instructions.
+:::{/card}
+::::{/cards}
+
+:::{tip} Zircon boundary
+Keep the pin.
+:::
+
+::::{tabs}
+:::{tab-item} Tungsten
+~~~bash
+run frobnicate
+~~~
+:::{/tab-item}
+::::{/tabs}
+""",
+    )
+    config = tmp_path / "docs.yaml"
+    write_inline_mounts(config, content)
+    app = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    client = TestClient(app.create_app())
+    for term in ("Tourmaline", "Quicksilver", "Zircon", "Tungsten", "frobnicate"):
+        for path in ("/search", "/search/suggest"):
+            response = await client.get(f"{path}?q={term}", headers={"HX-Request": "true"})
+            assert response.status == 200
+            assert 'href="/docs/guide#examples"' in response.text, (term, path)
