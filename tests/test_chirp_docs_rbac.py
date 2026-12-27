@@ -513,3 +513,25 @@ def test_public_mcp_resources_filter_access(tmp_path: Path) -> None:
     assert '"Public"' in nodes_payload["text"]
     assert '"Private"' not in nodes_payload["text"]
     assert '"Team Runbook"' not in nodes_payload["text"]
+
+
+def test_batch_permissions_match_individual_decisions(tmp_path: Path) -> None:
+    registry = _write_permission_output_fixture(tmp_path)
+    service = AccessEvaluationService()
+    nodes = list(registry.nodes) * 2
+    for actor in (
+        AccessSubject.anonymous(),
+        AccessSubject.from_values(roles=["reader"]),
+        AccessSubject.from_values(roles=["reader"], teams=["platform"]),
+        AccessSubject.from_values(roles=["admin"]),
+    ):
+        for permission in AccessPermission:
+            expected = [
+                node
+                for node in nodes
+                if service.node_decision(registry, node, actor, permission=permission).allowed
+            ]
+            assert (
+                service.filter_nodes(registry, nodes, subject=actor, permission=permission)
+                == expected
+            )

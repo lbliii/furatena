@@ -1501,36 +1501,45 @@ def register_search_routes(docs: Any, app: App) -> None:
             body = _query_entries(
                 self.catalog, query, scoped.result.hits, base_url=base, scoped=scoped
             )
-        elif query:
-            from furatena.catalog.export import search_json_for_query
+            return Response(compact_json(body), content_type="application/json; charset=utf-8")
+        if not any((query, status, include_preview, include_eol)):
+            frozen = self._frozen_artifact_response(
+                "search.json",
+                content_type="application/json; charset=utf-8",
+            )
+            if frozen is not None:
+                return frozen
 
-            body = search_json_for_query(
-                self.catalog,
-                query,
-                base_url=base,
-                subject=subject,
-                status=status,
-                include_preview=include_preview,
-                include_eol=include_eol,
-            )
-        else:
-            if not any((status, include_preview, include_eol)):
-                frozen = self._frozen_artifact_response(
-                    "search.json",
-                    content_type="application/json; charset=utf-8",
+        def render_search() -> str:
+            if query:
+                from furatena.catalog.export import search_json_for_query
+
+                payload = search_json_for_query(
+                    self.catalog,
+                    query,
+                    base_url=base,
+                    subject=subject,
+                    status=status,
+                    include_preview=include_preview,
+                    include_eol=include_eol,
                 )
-                if frozen is not None:
-                    return frozen
-            snap = self.catalog.snapshot(include_remote=True)
-            body = search_json(
-                snap,
-                base_url=base,
-                subject=subject,
-                status=status,
-                include_preview=include_preview,
-                include_eol=include_eol,
-            )
-        return Response(compact_json(body), content_type="application/json; charset=utf-8")
+            else:
+                payload = search_json(
+                    self.catalog.snapshot(include_remote=self.catalog.remote_shards is not None),
+                    base_url=base,
+                    subject=subject,
+                    status=status,
+                    include_preview=include_preview,
+                    include_eol=include_eol,
+                )
+            return compact_json(payload)
+
+        return self.live_artifacts.response(
+            "search.json",
+            subject,
+            render_search,
+            vary=(base, query, status, include_preview, include_eol),
+        )
 
 
 def register_catalog_routes(docs: Any, app: App) -> None:
@@ -1595,11 +1604,12 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         )
         if frozen is not None:
             return frozen
-        body = build_structure_index(
-            self.catalog,
-            subject=self._output_access_subject(request),
+        subject = self._output_access_subject(request)
+        return self.live_artifacts.response(
+            "structure.json",
+            subject,
+            lambda: compact_json(build_structure_index(self.catalog, subject=subject)),
         )
-        return Response(compact_json(body), content_type="application/json; charset=utf-8")
 
     @app.route("/robots.txt", referenced=True)
     def robots(request: Request):
@@ -1755,13 +1765,12 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         )
         if frozen is not None:
             return frozen
-        body = compact_json(
-            catalog_graph(
-                self.catalog,
-                subject=self._output_access_subject(request),
-            ),
+        subject = self._output_access_subject(request)
+        return self.live_artifacts.response(
+            "catalog.json",
+            subject,
+            lambda: compact_json(catalog_graph(self.catalog, subject=subject)),
         )
-        return Response(body, content_type="application/json; charset=utf-8")
 
     @app.route("/catalog/mounts/{mount_id}", referenced=True)
     def catalog_mount_json(request: Request, mount_id: str):
@@ -1903,24 +1912,41 @@ def register_catalog_routes(docs: Any, app: App) -> None:
             )
         with self.catalog.use_edition(requested_edition):
             try:
-                payload = query_catalog_graph(
-                    self.catalog,
-                    mount=params.get("mount"),
-                    edition=requested_edition,
-                    status=params.get("status"),
-                    include_preview=_mapping_bool(params, "include_preview"),
-                    include_eol=_mapping_bool(params, "include_eol"),
-                    tag=params.get("tag"),
-                    format=params.get("format"),
-                    owner=params.get("owner") or params.get("team"),
-                    locale=params.get("locale") or params.get("lang"),
-                    edge_kind=str(edge_kind) if edge_kind is not None else None,
-                    source=str(source) if source is not None else None,
-                    target=str(target) if target is not None else None,
-                    subject=self._output_access_subject(request),
-                    limit=int(params.get("limit") or DEFAULT_GRAPH_QUERY_LIMIT),
-                    offset=int(params.get("offset") or 0),
-                )
+                subject = self._output_access_subject(request)
+
+                def render_query() -> str:
+                    payload = query_catalog_graph(
+                        self.catalog,
+                        mount=params.get("mount"),
+                        edition=requested_edition,
+                        status=params.get("status"),
+                        include_preview=_mapping_bool(params, "include_preview"),
+                        include_eol=_mapping_bool(params, "include_eol"),
+                        tag=params.get("tag"),
+                        format=params.get("format"),
+                        owner=params.get("owner") or params.get("team"),
+                        locale=params.get("locale") or params.get("lang"),
+                        edge_kind=str(edge_kind) if edge_kind is not None else None,
+                        source=str(source) if source is not None else None,
+                        target=str(target) if target is not None else None,
+                        subject=subject,
+                        limit=int(params.get("limit") or DEFAULT_GRAPH_QUERY_LIMIT),
+                        offset=int(params.get("offset") or 0),
+                    )
+                    return json.dumps(payload, indent=2)
+
+                if request.method == "QUERY":
+                    # QUERY validators cover both the canonical request body and the result.
+                    response = Response(
+                        render_query(), content_type="application/json; charset=utf-8"
+                    )
+                else:
+                    response = self.live_artifacts.response(
+                        "catalog/query.json",
+                        subject,
+                        render_query,
+                        vary=tuple(params.get(name) for name in sorted(_CATALOG_QUERY_FILTERS)),
+                    )
             except ValueError as exc:
                 return _catalog_query_response(
                     Response(
@@ -1931,7 +1957,7 @@ def register_catalog_routes(docs: Any, app: App) -> None:
                     request=request,
                 )
         return _catalog_query_response(
-            Response(json.dumps(payload, indent=2), content_type="application/json; charset=utf-8"),
+            response,
             request=request,
             query_input=params,
         )
@@ -2108,12 +2134,13 @@ def register_catalog_routes(docs: Any, app: App) -> None:
         )
         if frozen is not None:
             return frozen
-        body = llms_full_txt(
-            self.catalog,
-            site_name=self.config.site.name,
-            subject=self._output_access_subject(request),
+        subject = self._output_access_subject(request)
+        return self.live_artifacts.response(
+            "llms-full.txt",
+            subject,
+            lambda: llms_full_txt(self.catalog, site_name=self.config.site.name, subject=subject),
+            content_type="text/plain; charset=utf-8",
         )
-        return Response(body, content_type="text/plain; charset=utf-8")
 
     @app.route("/meta.json", referenced=True)
     def meta_json_route(request: Request):
