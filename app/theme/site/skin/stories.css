@@ -685,6 +685,24 @@ html:has(.gilded) {
   margin: 0;
   width: 100%;
 }
+/* The docs header and sticky navigation share the same inset. */
+#page-root:has(.docs-bar .gilded-header):has([data-reader-guide]) {
+  --bar-height: 57px;
+  & .docs-bar .gilded .top .bar { height: calc(var(--bar-height) - 1px); }
+  & .docs-bar .gilded .brand { font-size: 22px; gap: 7px; }
+  & .docs-bar .gilded .brand .brand-mark { width: 30px; height: 30px; }
+  & .docs-bar .gilded .tools .mini { padding-block: 8px; }
+  @media (width < 64rem) {
+    --bar-height: 53px;
+    & .docs-bar .gilded .brand { font-size: 20px; gap: 4px; }
+    & .docs-bar .gilded .brand .brand-mark { width: 27px; height: 27px; }
+  }
+  @media (width >= 64rem) {
+    &:has(#docs-sidebar .docs-field-guide .nav-search-trigger):not(:has([data-reader-focus][aria-pressed="true"])) .docs-bar .lens {
+      display: none;
+    }
+  }
+}
 #page-root:has(.gilded) .gilded .bar {
   max-width: 1160px;
   margin-inline: auto;

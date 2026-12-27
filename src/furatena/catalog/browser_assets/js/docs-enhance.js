@@ -203,6 +203,8 @@
       const header = block.querySelector('.code-header-inline');
       const code = block.querySelector('pre code');
       if (!header || !code || block.closest('.fura-request') || header.querySelector('[data-expand-code]')?.onclick) return;
+      const copy = header.querySelector('[data-fura-copy-code]');
+      if (copy && !copy.title) copy.title = 'Copy code';
       // Overlay toolbars reserve only the copy button's width in the code gutter.
       if (getComputedStyle(header).position !== 'absolute') codeViewer(block, code, header);
     });
@@ -223,10 +225,12 @@
     button.classList.toggle('copy-failed', !success);
     button.innerHTML = success ? COPIED_ICON : COPY_ICON;
     if (!success) button.querySelector('span').textContent = 'Retry';
-    button.setAttribute('aria-label', success ? 'Code copied!' : 'Retry copying code');
+    button.title = success ? 'Code copied!' : 'Retry copying code';
+    button.setAttribute('aria-label', button.title);
     status.textContent = success ? 'Code copied' : 'Copy failed. Retry or select the code manually.';
     resetCopy.set(button, window.setTimeout(function () {
       button.classList.remove('copied', 'copy-failed');
+      button.title = 'Copy code';
       button.setAttribute('aria-label', 'Copy');
       button.innerHTML = COPY_ICON;
       status.textContent = '';
@@ -3746,6 +3750,7 @@
         browse.type = 'button';
         browse.dataset.examples = '';
         browse.textContent = examples.length + ' examples';
+        browse.title = 'Browse code examples';
         browse.addEventListener('click', () => examples[0].closest('.code-block-wrapper')
           .querySelector('[data-expand-code]')?.click());
         byline.append(browse);

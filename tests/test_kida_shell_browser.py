@@ -212,7 +212,10 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 await expect(page.locator("html")).to_have_attribute("data-theme", "light")
                 rail = page.locator("#docs-sidebar .fura-filter-rail").first
                 assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
-                await page.locator(".docs-search").click()
+                # The desktop rail is the only search entry while it is visible.
+                trigger = page.locator(".nav-search-trigger:visible")
+                await expect(trigger).to_have_count(1)
+                await trigger.click()
                 await expect(page.locator("#search-modal")).to_be_visible()
                 # Move focus before the browser delivers its queued dialog close event.
                 await page.evaluate("""() => {
@@ -849,7 +852,7 @@ async def test_docs_breadcrumbs_and_search_entry() -> None:
                         getComputedStyle(el).textShadow === 'none')""")
                 # Read layout on the opening frame. Waiting for the dialog to settle
                 # would miss an animation that translates the panel to the left.
-                centers = await page.locator(".docs-search").evaluate("""async trigger => {
+                centers = await page.locator(".nav-search-trigger:visible").evaluate("""async trigger => {
                     trigger.click();
                     const panel = document.querySelector('#search-modal .search-modal__container');
                     const center = () => {

@@ -1,5 +1,11 @@
 /* Shared reader controls for Docs headers. Keep the site's own palette. */
 @media screen {
+  /* One rhythm across the reader, including the narrow touch drawer. */
+  #page-root {
+    --reader-target: 28px;
+    --reader-radius: 5px;
+    @media (pointer: coarse) { --reader-target: 40px; }
+  }
   /* light-dark() must follow the saved appearance even when the OS disagrees. */
   html[data-theme="light"] .fura-root {color-scheme: light}
   html:is([data-theme="dark"], [data-theme="oled"]) .fura-root {color-scheme: dark}
@@ -69,6 +75,25 @@
     &.copy-failed {color:var(--ink);background:var(--selection)}
     @media (pointer:coarse) {min-height:44px}
     @media (prefers-reduced-motion:reduce) {transition:none}
+  }
+  /* Keep the controls still when copy feedback arrives. */
+  .fura-root #page-root [data-reader-article] .code-header-inline {
+    align-items:center; justify-content:flex-start; gap:2px; padding-block:2px;
+    & :is(.code-copy-button,[data-expand-code]) {
+      flex:none; width:var(--reader-target); height:var(--reader-target);
+      min-width:0; min-height:0; padding:0; border-radius:var(--reader-radius);
+      color:var(--quiet, currentColor);
+      &:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+    }
+    .code-copy-button {
+      position:relative;
+      & span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+      &.copy-failed {
+        & svg {display:none}
+        & span {position:static; width:auto; height:auto; clip-path:none; font-size:10px}
+      }
+    }
+    .code-language {overflow-wrap:anywhere; min-width:0}
   }
   /* Older covers set a fixed dark background on every pre. Keep those
      rules on custom demos, but use the reader palette for fenced code. */
@@ -265,7 +290,7 @@
       .fura-breadcrumbs a {line-height:20px}
       .fura-breadcrumbs a:hover {color:var(--accent);text-decoration:underline}
       .fura-hero__title {
-        grid-area:2 / 1 / 3 / -1; min-width:0; max-width:100%; margin:26px 0 0; padding:0;
+        grid-area:2 / 1 / 3 / -1; min-width:0; max-width:100%; margin:16px 0 0; padding:0;
         font:var(--heading-weight,600) clamp(2rem,3.5vw,2.875rem)/1.09 var(--head,var(--interface));
         color:var(--ink); text-shadow:none; letter-spacing:-.045em; overflow-wrap:anywhere; text-wrap:balance;
         scroll-margin-top:calc(var(--bar-height) + 24px);
@@ -278,7 +303,7 @@
       }
       .fura-hero__metadata:empty {display:none}
       .fura-hero__subtitle {
-        grid-area:4 / 1 / 5 / -1; width:auto; max-width:none; margin:14px 0 0; padding:0 0 24px;
+        grid-area:4 / 1 / 5 / -1; width:auto; max-width:none; margin:10px 0 0; padding:0 0 16px;
         border-bottom:1px solid var(--hair); color:var(--quiet);
         font:400 18px/1.55 var(--interface); overflow-wrap:anywhere;
       }
@@ -435,7 +460,7 @@
     .chirp-theme-docs-layout {
       display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:none; transition:none;
       width:var(--reader-width,min(1160px,86%)); max-width:100%; gap:var(--reader-gap,clamp(22px,3vw,52px));
-      margin:48px auto 0; padding:0 0 84px; align-items:start; background:none;
+      margin:24px auto 0; padding:0 0 84px; align-items:start; background:none;
       @media (max-width:1100px) {width:var(--reader-width,90%)}
       @media (64rem <= width < 80rem) {
         margin-top:20px;row-gap:12px;
@@ -498,6 +523,12 @@
       &:not(.fura-records) td:last-child {min-width:18ch}
     }
     [data-reader-byline] {display:flex;align-items:center;gap:10px;color:var(--muted);font:13px/1.5 var(--interface)}
+    [data-reader-byline] [data-examples] {
+      display:inline-flex; align-items:center; min-height:var(--reader-target);
+      margin:0; padding:0 6px; background:none; border:0; border-radius:var(--reader-radius);
+      font:inherit; color:var(--jade); cursor:pointer;
+      &:is(:hover,:focus-visible) {background:var(--selection)}
+    }
     [data-reader-byline] span:first-child:not([data-reader-time]) {
       color:var(--jade);background:var(--selection);padding:2px 10px;border-radius:4px;
       font-size:12px;font-weight:600;text-transform:capitalize;overflow-wrap:anywhere;

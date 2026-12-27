@@ -338,6 +338,7 @@ def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) ->
     page.wait_for_selector(".code-copy-button.copy-failed")
     assert button.evaluate("el => el === document.activeElement")
     assert button.inner_text() == "Retry"
+    assert button.get_attribute("title") == "Retry copying code"
     assert "Copy failed" in block.get_by_role("status").inner_text()
     assert block.evaluate(geometry) == initial
     page.evaluate("navigator.clipboard.writeText = async text => { window.copied = text }")
@@ -345,11 +346,13 @@ def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) ->
     page.wait_for_selector(".code-copy-button.copied")
     assert button.evaluate("el => el === document.activeElement")
     assert button.inner_text() == "Copied"
+    assert button.get_attribute("title") == "Code copied!"
     assert block.get_by_role("status").inner_text() == "Code copied"
     assert block.evaluate(geometry) == initial
     assert page.evaluate("window.copied") == block.locator("pre code").text_content()
     page.wait_for_function("() => !document.querySelector('.code-copy-button.copied')")
     assert button.inner_text() == "Copy"
+    assert button.get_attribute("title") == "Copy code"
     assert block.evaluate(geometry) == initial
 
 
