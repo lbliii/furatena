@@ -8188,7 +8188,15 @@ main#author-dashboard .chirp-theme-author-dashboard__diagnostic a {
     padding: 0 var(--studio-gap) var(--studio-gap); max-height: 54dvh; overflow: auto;
     &:empty { display: none; }
   }
-  & [data-changes] > span { padding: var(--studio-gap); }
+  & [data-changes] > span { padding: var(--studio-gap); overflow-wrap: anywhere; }
+  & [data-changes] button:not(.fura-tool) {
+    cursor: pointer; min-height: var(--studio-control); padding: var(--studio-gap);
+    font: inherit; text-align: start; text-decoration: underline;
+  }
+  & [data-changes] input[readonly] {
+    box-sizing: border-box; max-width: 85%; padding: var(--studio-gap); font: inherit;
+    border: var(--studio-rule); background: var(--fura-surface); color: inherit;
+  }
   & label, & summary {
     min-height: var(--studio-control); cursor: pointer; padding: var(--studio-unit) var(--studio-gap);
     border-radius: var(--fura-radius);

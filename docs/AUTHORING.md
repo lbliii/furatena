@@ -82,6 +82,8 @@ Recovery uses private server state in `studio-recovery` under the runtime state 
 
 In **Pages → Releases**, select saved drafts or your own pending edits to public pages. A new page needs a draft file first. Studio uses one matching private copy per page. Resolve competing copies in **Recover drafts** before continuing. Publishers can group up to 20 Markdown pages under `/docs/` on the default filesystem mount, up to 512 KiB each and 2 MiB total.
 
+On a configured private GitHub repository, a publisher can also [submit the selected pages for a single review](STUDIO_REVIEW.md#review-a-release-on-github) and verify delivery together. Include saved pages when their order or old addresses changed.
+
 Choose **Review release**. Expand a page to inspect its website, search and AI changes. An internal page link must resolve in the proposed public catalog. Include the linked draft in the group or correct the link. Studio flags unknown heading links, expired pages and `reviewed_at` dates older than 180 days for review. These warnings allow publication.
 
 **Preview site** opens a read-only copy. Switch between the selected pages, follow article links or try phone width. Scripts and forms are disabled. **Publish release** explicitly writes the group to source. It consumes the matching private edits and keeps newer copies. A changed source or copy requires a fresh review. Git review and deployment remain separate.

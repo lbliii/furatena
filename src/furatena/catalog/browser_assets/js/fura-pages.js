@@ -335,13 +335,85 @@
       action("Done", "check", () => panel.close());
     }
 
-    function showHistory(receipts) {
+    function link(label, url) {
+      const anchor = el("a", label);
+      anchor.href = url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      return anchor;
+    }
+
+    function checkReview(fields) {
+      run("status", fields, data => remoteResult(data.review, fields));
+    }
+
+    function remoteResult(receipt, fields) {
+      const live = receipt.deployment_status === "verified";
+      const message = {
+        draft: "Mark the draft ready and request an independent review on GitHub.",
+        ready: "Request an independent review on GitHub.",
+        waiting: "Waiting for feedback on the current revision.",
+        changes_requested: "Changes requested. Update the same pages and resubmit.",
+        outdated: "The release changed. Request a fresh review.",
+        approval_recorded: "Approval recorded. Complete the required checks and merge on GitHub.",
+        unavailable: "Review status unavailable. Check GitHub."
+      };
+      const deployment = {
+        verified: "Every page matched the approved release at the last check.",
+        review_unverified: "Approval for the merged revision could not be confirmed.",
+        unconfigured: "Ask the site operator to configure the live origin.",
+        different_revision: "The site is serving another revision.",
+        rollback: "The site has rolled back.",
+        mismatch: "Some checks failed. Check the affected pages before announcing the release.",
+        restricted: "A page cannot be verified publicly.",
+        unavailable: "Deployment evidence unavailable or changed. Check again."
+      };
+      const heading = live ? "Verified live" : receipt.merged ? "Merged · unverified" :
+        receipt.state === "closed" ? "Review closed" : "GitHub review";
+      screen(heading, Object.keys(JSON.parse(fields.pages)).length + " pages", choose);
+      const intro = el("span", receipt.merged ? deployment[receipt.deployment_status] :
+        receipt.state === "closed" ? "Closed without merging." : message[receipt.review_status]);
+      body.append(intro);
+      const links = el("span");
+      links.append(link("Open pull request", "https://github.com/" + receipt.repository + "/pull/" + receipt.pull_number));
+      if (receipt.preview_url && receipt.preview_token) {
+        links.append(" · ", link("Protected preview", receipt.preview_url));
+        const access = folder("Share preview access");
+        const password = el("input");
+        password.type = "text";
+        password.readOnly = true;
+        password.setAttribute("aria-label", "Preview password");
+        password.value = receipt.preview_token;
+        password.onfocus = () => password.select();
+        access.append(el("p", "Send the preview link and password separately. Use the username preview."), password);
+        links.append(access);
+      }
+      body.append(links);
+      const names = {article:"article",navigation:"sidebar link",markdown:"Markdown",
+        agent:"agent download",search:"search entry",redirect:"old address"};
+      for (const item of receipt.checks || []) {
+        const row = el("span");
+        if (live) row.append(link(item.url, item.live_url));
+        else row.textContent = item.url + " · " + (item.status === "verified" ? "Matched" : "Check " + names[item.status]);
+        body.append(row);
+      }
+      action("Check review status", "restore", () => checkReview(fields));
+    }
+
+    function showHistory(receipts, reviews) {
       screen("Release history", "Last 7 days", choose);
+      for (const entry of reviews) {
+        const group = folder("GitHub · " + new Date(entry.created*1000).toLocaleString());
+        for (const slug of Object.keys(entry.versions)) group.append(el("p", slug));
+        group.append(tool("Check review status", null, () =>
+          checkReview({pages:JSON.stringify(entry.versions)})));
+        body.append(group);
+      }
       for (const entry of receipts) {
         const group = folder(new Date(entry.created*1000).toLocaleString() + " · " + entry.slugs.length);
         for (const slug of entry.slugs) group.append(el("p", slug));
         const button = tool("Roll back", "restore", () => {
-          screen("Roll back?", "Restore previous source files", () => showHistory(receipts));
+          screen("Roll back?", "Restore previous source files", () => showHistory(receipts, reviews));
           for (const slug of entry.slugs) body.append(el("p", slug));
           action("Confirm rollback", "restore", () => run("rollback",
             {receipt:entry.id, confirmed:"1"}, () => result(entry.slugs.length, true), true));
@@ -353,10 +425,14 @@
       body.querySelector("summary")?.focus();
     }
 
-    function review({pages}) {
+    function review({pages, repository, base}) {
       const fields = {pages:JSON.stringify(Object.fromEntries(pages.map(p => [p.slug,p.revision])))};
       const blocked = pages.some(p => p.issues.some(i => i.blocking));
-      screen("Review release", blocked ? "Fix release issues" : "Publish to source?", choose);
+      screen("Review release", blocked ? "Fix release issues" : repository ? "Private GitHub review" : "Publish to source?", choose);
+      if (repository) {
+        body.append(el("span", "Send all selected files, including metadata, to " + repository + " on " + base +
+          ". Local files and private copies stay unchanged."));
+      }
       for (const page of pages) {
         const row = el("section");
         const group = folder(page.title);
@@ -400,15 +476,36 @@
         const load = (path, signal) => request("preview", {...fields, path}, signal);
         document.dispatchEvent(new CustomEvent("fura:release-preview", {detail:{pages,button:preview,load}}));
       };
-      if (!blocked) action("Publish release", "rocket", () => run("publish",
+      if (repository && !blocked) {
+        body.append(tool("Check review status", null, () => checkReview(fields)));
+        if (!pages.some(p => p.saved)) {
+          body.append(tool("Apply locally instead", null, () => {
+            screen("Publish to source?", "Local files only", () => review({pages, repository, base}));
+            body.append(el("span", "This updates local files and consumes matching drafts. It skips GitHub review."));
+            action("Publish release", "rocket", () => run("publish",
+              {...fields, confirmed:"1"}, () => result(pages.length, false), true));
+            back.focus();
+          }));
+        }
+        action("Submit release for review", "arrow-right", () => {
+          screen("Send to GitHub?", pages.length + " pages", () => review({pages, repository, base}));
+          body.append(el("span", "Open or update one draft pull request in " + repository +
+            ". All repository readers can see the full files. Merge and deployment are separate."));
+          for (const page of pages) body.append(el("p", page.url));
+          action("Confirm submission", "check", () => run("submit", {...fields, confirmed:"1"},
+            data => remoteResult(data.review, fields), true));
+          back.focus();
+        });
+      } else if (!blocked) action("Publish release", "rocket", () => run("publish",
         {...fields, confirmed:"1"}, () => result(pages.length, false), true));
     }
 
     function choose() {
       screen("New release", "Loading…");
       run("list", {}, data => {
-        history.hidden = !data.history.length;
-        history.onclick = () => showHistory(data.history);
+        const reviews = data.reviews || [];
+        history.hidden = !data.history.length && !reviews.length;
+        history.onclick = () => showHistory(data.history, reviews);
         const available = data.pages.filter(p => !p.conflict);
         for (const slug of selection) if (!available.some(p => p.slug === slug)) selection.delete(slug);
         if (!data.pages.length) {
@@ -418,12 +515,14 @@
         }
         const update = () => {
           status.textContent = selection.size ? selection.size + " selected" : "Select pages";
-          apply.hidden = !selection.size;
+          const needsGroup = selection.size === 1 && available.some(p => p.saved && selection.has(p.slug));
+          if (needsGroup) status.textContent = "Select another page";
+          apply.hidden = !selection.size || needsGroup;
           for (const field of body.querySelectorAll("input[type=checkbox]:not([data-conflict])")) {
             field.disabled = !field.checked && selection.size >= 20;
           }
         };
-        if (available.length === 1) selection.add(available[0].slug);
+        if (available.length === 1 && !available[0].saved) selection.add(available[0].slug);
         if (data.pages.length > 7) {
           const filter = el("input");
           filter.type = "search";
@@ -449,7 +548,7 @@
           };
           const name = el("span", page.title);
           name.append(el("small", page.slug));
-          label.append(check, name, el("small", page.conflict ? "Recover first" : page.edit ? "Edit" : "Draft"));
+          label.append(check, name, el("small", page.conflict ? "Recover first" : page.saved ? "Saved" : page.edit ? "Edit" : "Draft"));
           body.append(label);
         }
         action("Review release", "arrow-right", () => run("review",

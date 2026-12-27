@@ -1,6 +1,18 @@
-# Submit a Studio page for review
+# Submit Studio changes for review
 
 A trusted Studio writer can send **one saved Markdown page** to a draft GitHub pull request. The reviewer gets the commit and a protected preview of the saved page. A release operator can verify the merged file before selecting a deployment. Submitting, merging and deploying are separate actions.
+
+## Review a release on GitHub
+
+On a private GitHub repository, a publisher with review permission can send **2–20 Markdown pages** in one draft PR. Configure the GitHub transport below and leave the public path unset. Keep the author checkout pinned through verification. Use a separate checkout for deployment.
+
+1. In **Pages → Releases**, include linked drafts, pending edits and any saved pages whose order or redirects changed. Review every file. **Saved** includes the entire current file, even where the impact view shows no local edits. Only selected Markdown files and an optional generated changelog fragment enter the Git tree. A move that needs to delete an old file, separate menu configuration or new media needs a separate Git workflow.
+2. Select **Review release** and **Preview site** to test the proposed group. Choose **Submit release for review** and check the destination before confirming. GitHub readers can see the complete proposed files, including comments and metadata. Local drafts and files stay untouched. **Apply locally instead** uses the existing source and rollback workflow for pending changes.
+3. Give reviewers the **Protected preview** link and password separately. The preview shows each submitted page. Review the diff on GitHub, mark it ready and require independent approval. Resubmit the same set to update the draft. A new commit replaces preview access and requires fresh feedback. Changing membership starts a separate review.
+4. Merge on GitHub and deploy through your existing release process. From **Release history**, expand the GitHub entry and choose **Check review status**. Recheck before refreshing the author checkout or discarding private copies. Studio keeps selection fingerprints for seven days, scoped to the same owner. Changed inputs require a new review.
+5. **Verified live** requires approval on the PR head before merge, an exact match for each merged file, and one ready live revision throughout the check. Studio compares each article, sidebar link, negotiated Markdown, agent Markdown download, search entry and declared old addresses. Missing or conflicting evidence leaves the group unverified. The standard docs layout and inline sidebar are required. Probes allow 30 seconds total and 2 MB per response, including the search index. No credentials are sent to the live site and redirects are inspected without following them.
+
+For a bad deployment, restore the previous generation through the release operator. Studio's local rollback affects source files only.
 
 ## Get feedback before applying a file
 

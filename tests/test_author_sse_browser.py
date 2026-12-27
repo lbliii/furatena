@@ -3859,3 +3859,80 @@ async def test_studio_shared_feedback(browser: Browser, author_server: tuple[str
     finally:
         await writer.close()
         await reviewer.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["release"], indirect=True)
+async def test_review_release_in_studio(browser: Browser, author_server: tuple[str, Path]) -> None:
+    """Exercise mobile confirmation and rechecking independently of GitHub credentials."""
+    base, path = author_server
+    page = await browser.new_page(viewport={"width": 320, "height": 740}, has_touch=True)
+    page.set_default_timeout(6000)
+    actions = []
+
+    async def intercept(route):
+        fields = parse_qs(route.request.post_data)
+        action = fields["release"][0]
+        actions.append(action)
+        if action == "review":
+            response = await route.fetch()
+            await route.fulfill(
+                json={**await response.json(), "repository": "example/docs", "base": "main"}
+            )
+        elif action in ("submit", "status"):
+            assert (fields.get("confirmed") == ["1"]) == (action == "submit")
+            done = action == "status"
+            await route.fulfill(
+                json={
+                    "ok": True,
+                    "review": {
+                        "pull_number": 1,
+                        "repository": "example/docs",
+                        "review_status": "draft",
+                        "state": "closed" if done else "open",
+                        "merged": done,
+                        "deployment_status": "verified" if done else "",
+                        "preview_url": "" if done else "/docs/_review/1/demo",
+                        "preview_token": "sample" if not done else "",
+                        "checks": [
+                            {
+                                "url": "/docs/first/",
+                                "live_url": "https://docs.example.com/docs/first/",
+                                "status": "verified",
+                            },
+                            {
+                                "url": "/docs/second/",
+                                "live_url": "https://docs.example.com/docs/second/",
+                                "status": "verified",
+                            },
+                        ]
+                        if done
+                        else [],
+                    },
+                }
+            )
+        else:
+            await route.continue_()
+
+    try:
+        await page.route("**/docs/_author/transition", intercept)
+        await page.goto(base + "/docs/_author/dashboard")
+        await page.get_by_role("button", name="Releases", exact=True).click()
+        panel = page.locator("dialog[data-release]")
+        for name in ("First", "Second"):
+            await panel.get_by_role("checkbox", name=name).check()
+        for label in ("Review release", "Submit release for review", "Confirm submission"):
+            await panel.get_by_role("button", name=label).click()
+        await expect(panel.get_by_role("link", name="Protected preview")).to_be_visible()
+        await panel.get_by_text("Share preview access").click()
+        await expect(panel.get_by_label("Preview password")).to_have_value("sample")
+        assert await panel.evaluate("e=> e.scrollWidth<=e.clientWidth")
+        await panel.get_by_role("button", name="Check review status").click()
+        await expect(panel.locator("strong")).to_have_text("Verified live")
+        await expect(panel.get_by_role("link", name="/docs/second/")).to_be_visible()
+        assert actions == ["list", "review", "submit", "status"]
+        assert "draft: true" in (path.parent / "second.md").read_text()
+    finally:
+        await page.close()

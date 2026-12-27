@@ -1142,7 +1142,7 @@ def register_author_routes(docs: Any, app: App) -> None:
             response = Response(body, status=410, content_type="text/html; charset=utf-8")
             return _with_preview_headers(response, status="invalid", revision=read.current_revision)
         try:
-            rendered = render_submitted_body(read.source_text)
+            rendered = await asyncio.to_thread(read.render)
         except AuthorReviewError as error:
             response = Response(
                 f"{error}\n",

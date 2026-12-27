@@ -1170,16 +1170,16 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_SIGNIN_ORIGIN` | read | '', None | `furatena/catalog/route_registrars.py:353`, `furatena/catalog/signin_provider.py:154` |
 | `FURA_STATIC` | read, write | None | `furatena/catalog/_studio_questions.py:27`, `furatena/catalog/docs_app.py:884`, `furatena/catalog/static_export.py:486`, `furatena/catalog/static_export.py:496` |
 | `FURA_STRUCTURED_LOGS` | read | '' | `furatena/catalog/observability.py:136` |
-| `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:588` |
-| `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:596` |
-| `FURA_STUDIO_REVIEW_CHANGELOG` | read | '' | `furatena/catalog/author_review.py:590` |
-| `FURA_STUDIO_REVIEW_LIVE_ORIGIN` | read | '' | `furatena/catalog/author_review.py:593` |
-| `FURA_STUDIO_REVIEW_PREFIX` | read | '' | `furatena/catalog/author_review.py:595` |
-| `FURA_STUDIO_REVIEW_PUBLIC_PATH` | read | '' | `furatena/catalog/author_review.py:594` |
-| `FURA_STUDIO_REVIEW_REPOSITORY` | read | '' | `furatena/catalog/author_review.py:587` |
-| `FURA_STUDIO_REVIEW_SECRET` | read | '' | `furatena/catalog/author_review.py:592` |
-| `FURA_STUDIO_REVIEW_TOKEN` | read | '' | `furatena/catalog/author_review.py:591` |
-| `FURA_STUDIO_REVIEW_TRANSPORT` | read | '' | `furatena/catalog/author_review.py:589` |
+| `FURA_STUDIO_REVIEW_BASE` | read | '' | `furatena/catalog/author_review.py:598` |
+| `FURA_STUDIO_REVIEW_BASE_SHA` | read | '' | `furatena/catalog/author_review.py:606` |
+| `FURA_STUDIO_REVIEW_CHANGELOG` | read | '' | `furatena/catalog/author_review.py:600` |
+| `FURA_STUDIO_REVIEW_LIVE_ORIGIN` | read | '' | `furatena/catalog/author_review.py:603` |
+| `FURA_STUDIO_REVIEW_PREFIX` | read | '' | `furatena/catalog/author_review.py:605` |
+| `FURA_STUDIO_REVIEW_PUBLIC_PATH` | read | '' | `furatena/catalog/author_review.py:604` |
+| `FURA_STUDIO_REVIEW_REPOSITORY` | read | '' | `furatena/catalog/author_review.py:597` |
+| `FURA_STUDIO_REVIEW_SECRET` | read | '' | `furatena/catalog/author_review.py:602` |
+| `FURA_STUDIO_REVIEW_TOKEN` | read | '' | `furatena/catalog/author_review.py:601` |
+| `FURA_STUDIO_REVIEW_TRANSPORT` | read | '' | `furatena/catalog/author_review.py:599` |
 | `FURA_TEAM_DB` | read | '' | `furatena/catalog/route_registrars.py:332` |
 | `FURA_TELEMETRY` | read | 'none' | `furatena/catalog/observability.py:142` |
 | `FURA_WORKERS` | read, write | '', None | `furatena/catalog/workers.py:20`, `furatena/cli/commands/build.py:42`, `furatena/cli/commands/serve.py:48` |
