@@ -655,6 +655,8 @@ def test_studio_feedback_is_revision_scoped_and_requires_independent_approval(
     assert run("post", quote="missing", replacement="fix")[1] == 422
     updated, status = run("post", text="Try this", quote="Work", replacement="Draft")
     assert status == 200 and not updated["approved"]
+    assert updated["notes"][0]["author"] == "You"
+    assert "creator" not in updated["notes"][0]
     note = updated["notes"][0]["id"]
     fields["version"] = "3"
     assert run("approve")[1] == 409
@@ -663,6 +665,7 @@ def test_studio_feedback_is_revision_scoped_and_requires_independent_approval(
     assert run("accept", note=note, source="other text")[1] == 409
     accepted, status = run("accept", note=note, source=source)
     assert status == 200 and accepted["proposed"] == "Draft in progress."
+    assert accepted["notes"][0]["author"] == "reviewer"
     assert _source_revision(page) == original
     fields["version"] = "4"
     next_share, status = run("share", source=accepted["proposed"])

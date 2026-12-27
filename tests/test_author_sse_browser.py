@@ -3586,6 +3586,7 @@ async def test_studio_shared_feedback(browser: Browser, author_server: tuple[str
         await reviewer.goto(link)
         shared = reviewer.get_by_role("dialog", name="Comments")
         await expect(shared.locator("[data-notes]")).to_contain_text("Keep it concise.")
+        await expect(shared.locator("[data-notes] strong")).to_have_text("Draft owner")
         await expect(shared.get_by_title("Approve snapshot")).to_be_hidden()
         await expect(shared.get_by_title("Resolve comment")).to_have_count(0)
         toggle = shared.get_by_role("button", name="Snapshot Markdown")
@@ -3601,6 +3602,7 @@ async def test_studio_shared_feedback(browser: Browser, author_server: tuple[str
         await shared.get_by_label("Replacement", exact=True).fill("Hi")
         await shared.get_by_title("Post comment").click()
         await expect(shared.locator("ins")).to_have_text("Hi")
+        await expect(shared.locator("[data-notes] strong").first).to_have_text("You")
         assert await shared.evaluate(
             "el=>el.scrollWidth <= el.clientWidth && el.offsetWidth <= innerWidth"
         )

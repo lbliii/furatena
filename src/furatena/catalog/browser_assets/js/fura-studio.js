@@ -714,7 +714,7 @@
       const active = sourceToggle.getAttribute("aria-pressed") !== "true";
       sourceToggle.setAttribute("aria-pressed", String(active));
       preview.replaceChildren(active ? element("pre", data.source) : rendered.cloneNode(true));
-      pointTo(quote, false);
+      pointTo(quote || latestQuote(), true);
     });
     sourceToggle.hidden = true;
     get("refresh").before(sourceToggle);
@@ -786,6 +786,7 @@
         revealRange(draft, start, start + note.quote.length);
       }
     }
+    const latestQuote = () => data.notes?.findLast(note => note.state === "open" && note.quote)?.quote;
     // Highlight the exact words without inserting markup into selectable prose.
     function pointTo(phrase, reveal) {
       CSS.highlights?.delete("studio-phrase");
@@ -799,7 +800,11 @@
         range.setStart(node, start);
         range.setEnd(node, start + phrase.length);
         if (CSS.highlights) CSS.highlights.set("studio-phrase", new Highlight(range));
-        if (reveal) node.parentElement.scrollIntoView({block:"nearest"});
+        if (reveal) {
+          const rect = range.getBoundingClientRect();
+          const pane = preview.getBoundingClientRect();
+          preview.scrollTop += rect.top - pane.top - Math.max(0, (preview.clientHeight - rect.height) / 2);
+        }
         return;
       }
     }
@@ -900,7 +905,7 @@
         if (action === "post") {
           comment.value = "";
           anchor("");
-          get("reading").scrollTop = 0;
+          get("notes").scrollTop = 0;
         }
         if (old !== data.source || !preview.childNodes.length) {
           preview.textContent = "";
@@ -914,7 +919,7 @@
           sourceToggle.hidden = !rendered;
           sourceToggle.setAttribute("aria-pressed", "false");
         } else if (selected) anchor(selected);
-        pointTo(selected || data.notes.findLast(note => note.state === "open")?.quote, false);
+        pointTo(selected || latestQuote(), true);
         if (action === "share") await copy();
         if (selected) comment.focus();
       } catch (error) {

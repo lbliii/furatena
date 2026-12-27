@@ -166,6 +166,7 @@ def feedback(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]
             notes.append(
                 {
                     "author": actor.actor,
+                    "creator": owner,
                     "quote": quote,
                     "text": text,
                     "replacement": replacement,
@@ -205,6 +206,14 @@ def feedback(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]
                 "UPDATE threads SET notes=?, approved=?, version=? WHERE key=?",
                 (json.dumps(notes), approved, version, key),
             )
+        # A local server gives every browser the same actor name. Identify each
+        # session's own notes without exposing its private ownership key.
+        for note in notes:
+            creator = note.pop("creator", None)
+            if creator == owner:
+                note["author"] = "You"
+            elif note["author"] == "local-author":
+                note["author"] = "Draft owner" if creator == row["owner"] else "Local editor"
         return {
             "thread": row["key"],
             "version": version,

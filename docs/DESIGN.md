@@ -29,6 +29,8 @@ Use the article title and introduction as the main landmark. Keep the current br
 - On the search page, show section choices once. Keep the active filters when the query changes or the layout switches between rail and dropdown.
 - Keep explicit branch choices and Focus mode within a tab. Reveal the current page even when a previous visit collapsed its group. Keep the reading position on Back and give explicit fragment links priority.
 - In quick search, the eye or Alt+P previews one passage at a time. Enter follows the result. Show recent destinations only when current navigation still includes them. Use the tab’s history for ordering and the live links for labels.
+- For a supported question, show one passage above the results with a linked page, heading and edition. Keep the share control on the unanswered state only. Confirm the visible question, including any text that overflowed the search field. Never send a question on Enter in search.
+- Put code language and actions in one row where space permits. Keep errors beside the example. Across guide tabs and the API playground, remember the language choice without saving example edits in that preference.
 - Keep focus, copy and the page menu together. The menu holds page details and secondary actions. A reference browser that replaces the section tree also keeps section switching in this menu. The desktop outline is for headings only.
 - Keep short, recognizable actions near their content. Use accessible names and hover hints on icon buttons. Keep navigation destinations readable as text and preserve visible keyboard focus.
 - Use the icon’s title or accessible name for one hint on keyboard focus or sustained hover. Constrain it to the viewport and dismiss it on Escape, activation or scrolling. Keep the native title where enhancement is unavailable. Announce copy success and failure without moving focus.
@@ -58,6 +60,7 @@ Keep these paths covered in `tests/test_author_sse_browser.py`.
 | Resume a matching private draft in Studio | Reload in the same tab. No restore prompt or manual scroll. |
 | Start a page from Pages | Open New page, type the title and press Enter. |
 | Move a selection into Studio | Select a unique phrase in one paragraph and open Edit page. Carry the selection back to the same revision with View page. |
+| Discuss a passage | Select text, open Comments and share a snapshot. Show the cited words alongside the discussion. Keep the owner’s changes private until explicitly applied. |
 | Check a long draft | Preview near the same relative depth. Return to the previous selection and scroll position in Write. |
 | Reorder siblings in the reader | Drag once or use Alt + Arrow per position. Offer Undo and accept Cmd/Ctrl + Z while the moved link or Undo has focus. |
 | Submit edits or publish a local draft | Open Review and explicitly confirm the intended action. |
