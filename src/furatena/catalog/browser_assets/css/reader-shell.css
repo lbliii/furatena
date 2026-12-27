@@ -54,8 +54,13 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
 /* A reference uses the full reading area. Keep the same catalog and tools. */
 @media screen {
   #page-root:has([data-reader-guide]) .chirp-theme-docs-layout[data-reference-layout]:has([data-reader-guide]) {
-    width: min(1460px, 96%);
-    margin-top: 1rem;
+    width: var(--reader-reference-width);
+    @media (width < 64rem) {
+      width: var(--reader-width, var(--reader-compact-width));
+      margin-top: 0;
+      & #page-content .chirp-theme-docs-layout__hero .fura-hero__inner { padding-block-end: 0; }
+    }
+    @media (width >= 64rem) { margin-top: 1rem; }
     column-gap: clamp(18px, 2.5vw, 40px);
     --inset: clamp(16px, 2vw, 32px);
     row-gap: 10px;
@@ -125,6 +130,9 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
     }
     .docs-content .fura-api-reference__source #description {
       position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+      /* Retain the fragment target without a focusable action in the clipped heading. */
+      padding: 0;
+      & > .copy-link { display: none; }
     }
     .fura-api-reference__source p { max-width:86ch; }
   }

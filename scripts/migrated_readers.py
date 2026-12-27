@@ -238,14 +238,13 @@ def _measure(
         assert values["title"] == old["title"]
         assert values["fragment"] == old["fragment"]
         assert len(values["links"]) == len(old["links"])
-    # Generated directories use the wider symbol browser, without a byline.
-    if python_index:
-        # Vanilla uses a fluid rail (19.5vw). Independent skins retain the
-        # shared 208px sidebar. Both indexes fill the remaining column.
+    # Phone directories and articles share the same gutters. Only the desktop
+    # symbol browser fills the wider column beside the library's navigation.
+    expected_width = {1440: 690, 1024: 725, 390: 351, 320: 288}[width]
+    if python_index and width == 1440:
         vanilla = page.locator('meta[name="furatena:presentation-skin"][content^="vanilla@"]')
-        expected_width = {1440: 1066 if vanilla.count() else 1138, 390: 374}[width]
-    else:
-        expected_width = {1440: 690, 1024: 725, 390: 351, 320: 288}[width]
+        expected_width = 1066 if vanilla.count() else 1138
+    if not python_index:
         assert values["metadataAligned"], values
     assert values["width"] == pytest.approx(expected_width, abs=1)
     expected_size = title_size(width, deployed_version=deployed_version)

@@ -6,7 +6,35 @@
     },
     "mobile": {
       "width": 390,
-      "height": 844
+      "height": 844,
+      "touch": true
+    },
+    "phone": {
+      "width": 320,
+      "height": 680,
+      "touch": true
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "touch": true
+    },
+    "before-rail": {
+      "width": 1023,
+      "height": 768
+    },
+    "rail": {
+      "width": 1024,
+      "height": 768,
+      "touch": true
+    },
+    "before-outline": {
+      "width": 1279,
+      "height": 800
+    },
+    "outline": {
+      "width": 1280,
+      "height": 800
     }
   },
   "modes": [
@@ -201,6 +229,287 @@
         }
       ],
       "note": "htmx navigation between Python API module pages"
+    },
+    {
+      "id": "phone-code",
+      "device": "phone",
+      "color_scheme": "dark",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "center",
+          "selector": ".code-block-wrapper"
+        },
+        {
+          "action": "hover",
+          "selector": ".code-copy-button"
+        }
+      ]
+    },
+    {
+      "id": "mobile-copy",
+      "device": "mobile",
+      "color_scheme": "light",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "center",
+          "selector": ".code-block-wrapper"
+        },
+        {
+          "action": "click",
+          "selector": ".code-copy-button"
+        },
+        {
+          "action": "visible",
+          "selector": ".code-copy-button.copied"
+        }
+      ]
+    },
+    {
+      "id": "mobile-viewer",
+      "device": "mobile",
+      "color_scheme": "light",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "[data-expand-code]"
+        },
+        {
+          "action": "visible",
+          "selector": ".fura-code-viewer[open] select"
+        }
+      ]
+    },
+    {
+      "id": "phone-editor",
+      "device": "phone",
+      "color_scheme": "dark",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "[data-expand-code]"
+        },
+        {
+          "action": "click",
+          "selector": ".fura-code-viewer >> role=button[name=\"Edit\"]"
+        },
+        {
+          "action": "visible",
+          "selector": ".fura-code-viewer textarea:focus"
+        }
+      ]
+    },
+    {
+      "id": "mobile-page-menu",
+      "device": "mobile",
+      "color_scheme": "light",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": ".chirp-theme-page-actions__trigger"
+        },
+        {
+          "action": "visible",
+          "selector": ".chirp-theme-page-actions__menu:popover-open"
+        }
+      ]
+    },
+    {
+      "id": "phone-outline",
+      "device": "phone",
+      "color_scheme": "dark",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "[data-reader-outline] summary"
+        },
+        {
+          "action": "visible",
+          "selector": "[data-reader-outline] [data-bookmark]"
+        }
+      ]
+    },
+    {
+      "id": "tablet-drawer",
+      "device": "tablet",
+      "color_scheme": "dark",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": ".docs-sidebar-toggle"
+        },
+        {
+          "action": "visible",
+          "selector": "#docs-sidebar .nav-search-trigger"
+        }
+      ]
+    },
+    {
+      "id": "phone-navigation",
+      "device": "phone",
+      "color_scheme": "light",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": ".docs-bar .menu"
+        },
+        {
+          "action": "visible",
+          "selector": ".gilded-links"
+        }
+      ]
+    },
+    {
+      "id": "mobile-search",
+      "device": "mobile",
+      "color_scheme": "dark",
+      "start_path": "/docs/get-started/quickstart/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": ".docs-search"
+        },
+        {
+          "action": "fill",
+          "selector": "#search-modal-input",
+          "value": "build"
+        },
+        {
+          "action": "visible",
+          "selector": "#search-modal [data-search-preview]"
+        }
+      ]
+    },
+    {
+      "id": "search-keyboard",
+      "device": "desktop",
+      "color_scheme": "light",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "click",
+          "selector": ".docs-search"
+        },
+        {
+          "action": "press",
+          "key": "Tab"
+        },
+        {
+          "action": "visible",
+          "selector": "#search-modal :focus-visible"
+        }
+      ]
+    },
+    {
+      "id": "phone-results",
+      "device": "phone",
+      "color_scheme": "dark",
+      "start_path": "/search/?q=install",
+      "steps": [
+        {
+          "action": "visible",
+          "selector": ".search-page__result-link"
+        }
+      ]
+    },
+    {
+      "id": "mobile-request",
+      "device": "mobile",
+      "color_scheme": "light",
+      "start_path": "/docs/authoring/directives/",
+      "steps": [
+        {
+          "action": "center",
+          "selector": ".fura-api-embed [data-local-fields] input"
+        },
+        {
+          "action": "click",
+          "selector": ".fura-request-code summary"
+        },
+        {
+          "action": "visible",
+          "selector": ".fura-request-code[open] pre"
+        }
+      ]
+    },
+    {
+      "id": "phone-heading",
+      "device": "phone",
+      "color_scheme": "light",
+      "start_path": "/docs/authoring/directives/",
+      "steps": [
+        {
+          "action": "center",
+          "selector": ".heading-anchor .copy-link"
+        }
+      ]
+    },
+    {
+      "id": "mobile-backlinks",
+      "device": "mobile",
+      "color_scheme": "dark",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "center",
+          "selector": ".fura-backlinks"
+        }
+      ]
+    },
+    {
+      "id": "reader-before-rail",
+      "device": "before-rail",
+      "color_scheme": "light",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "visible",
+          "selector": ".docs-sidebar-toggle"
+        }
+      ]
+    },
+    {
+      "id": "reader-rail",
+      "device": "rail",
+      "color_scheme": "light",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "visible",
+          "selector": "[data-reader-focus]"
+        }
+      ]
+    },
+    {
+      "id": "reader-before-outline",
+      "device": "before-outline",
+      "color_scheme": "light",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "visible",
+          "selector": "[data-reader-outline] summary"
+        }
+      ]
+    },
+    {
+      "id": "reader-outline",
+      "device": "outline",
+      "color_scheme": "light",
+      "start_path": "/docs/operations/",
+      "steps": [
+        {
+          "action": "visible",
+          "selector": "#toc-panel"
+        }
+      ]
     }
   ]
 }

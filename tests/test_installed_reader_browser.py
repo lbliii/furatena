@@ -256,7 +256,7 @@ def test_nested_code_controls_leave_first_line_clear(page: Page) -> None:
 
 @pytest.mark.parametrize("page", ["default", "custom"], indirect=True)
 def test_docs_reader_survives_skin_changes(page: Page) -> None:
-    page.locator("[data-reader-focus]").wait_for(state="visible", timeout=5000)
+    page.locator('[data-reader-guide][data-ready="true"]').wait_for(state="attached", timeout=5000)
     page.locator(".docs-sidebar-toggle").click()
     assert page.locator("#docs-sidebar").evaluate("""el => el.getBoundingClientRect().top >=
         document.querySelector('[data-reader-bar]').getBoundingClientRect().bottom - 1""")
@@ -294,15 +294,15 @@ def test_docs_reader_survives_skin_changes(page: Page) -> None:
 def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
     hint = page.locator("[data-reader-tooltip]")
     guide = page.locator("[data-reader-guide]")
-    page.locator("[data-reader-focus]").wait_for(state="visible", timeout=5000)
+    page.locator('[data-reader-guide][data-ready="true"]').wait_for(state="attached", timeout=5000)
     tools = page.locator("[data-reader-tools] :is(a,button):visible, [data-reader-focus]:visible")
-    for width, height in ((1440, 900), (1280, 430), (1024, 780), (640, 844)):
+    for width, height in ((640, 844), (1440, 900), (1280, 430), (1024, 780)):
         page.set_viewport_size({"width": width, "height": height})
         page.wait_for_function(
             "compact => document.querySelector('[data-reader-guide]').hasAttribute('data-compact') === compact",
             arg=width < 1280,
         )
-        assert tools.count() == 1
+        assert tools.count() == (1 if width >= 1024 else 0)
         more = page.get_by_role("button", name="Open page actions")
         more.press("Enter")
         for name in ("Page formats", "Backlinks", "Agent view"):
@@ -502,9 +502,7 @@ def test_phone_tools_keep_labeled_actions_with_keyboard_recovery(page: Page) -> 
     page.keyboard.press("Escape")
     formats.wait_for(state="hidden", timeout=2000)
     assert more.evaluate("el => el === document.activeElement")
-    page.get_by_role("button", name="Focus mode").click()
-    assert not more.is_visible()
-    page.get_by_role("button", name="Show navigation").click()
+    assert page.locator("[data-reader-focus]").is_hidden()
     assert more.is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 

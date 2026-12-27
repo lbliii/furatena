@@ -307,9 +307,32 @@
     updateBookmarks();
   });
 
+  // Switching between drawer and sidebar changes line breaks above a
+  // bookmarked heading. Keep the jump aligned until the reader scrolls away.
+  let sectionJump;
+  window.addEventListener("resize", () => {
+    if (!sectionJump || sectionJump.width === innerWidth) return;
+    const {target, hash} = sectionJump;
+    if (!target.isConnected || hash !== location.hash) {
+      sectionJump = null;
+      return;
+    }
+    alignSection(target);
+  });
+  document.addEventListener("scrollend", () => {
+    if (!sectionJump || sectionJump.width !== innerWidth) return;
+    const rect = sectionJump.target.getBoundingClientRect();
+    if (rect.bottom <= 0 || rect.top >= innerHeight) sectionJump = null;
+  });
+  function alignSection(target) {
+    target.scrollIntoView({block:"start", behavior:"instant"});
+    sectionJump = {target, hash: location.hash, width: innerWidth};
+  }
+
   // A cross-page shortcut carries a one-use section key. An explicit
   // fragment, a changed heading or a different destination wins every time.
   function followSection() {
+    if (sectionJump && !sectionJump.target.isConnected) sectionJump = null;
     const [key] = readingList(jumpKey);
     if (!key) return;
     readingList(jumpKey, []);
@@ -317,7 +340,7 @@
     const match = sections().get(key);
     if (!match) return;
     history.replaceState(history.state, "", match.link.hash);
-    match.target.scrollIntoView({block:"start", behavior:"instant"});
+    alignSection(match.target);
   }
 
   // Prefer a guide referenced by the passage being read. Only promote a

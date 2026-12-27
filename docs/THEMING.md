@@ -309,7 +309,9 @@ Type to filter sections and pages in the current tree, including collapsed branc
 Use the arrow keys to move between matches, Enter to follow a link and Escape to
 close the panel. Use catalog search to find pages across spaces.
 
-**Focus mode** hides navigation until you choose **Show navigation**. **Page formats**
+With a persistent sidebar, **Focus mode** hides navigation until you choose
+**Show navigation**. A narrow window temporarily restores navigation and hides
+the Focus control. **Page formats**
 loads Markdown on demand and offers browser printing. **Backlinks** uses the
 catalog's incoming links and the links already visible in the article. **Agent view**
 opens the page in Markdown or the documentation index. Studio appears only when

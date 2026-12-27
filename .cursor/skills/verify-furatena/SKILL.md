@@ -14,7 +14,7 @@ Project-local verification skill for Furatena, organized by persona on top of a 
 
 Load the persona skill matching the surface you changed (or all affected personas):
 
-- **Reader (anonymous static export):** [`reader/SKILL.md`](reader/SKILL.md) — visual-diff matrix (`make verify-visual`) across 16 page types x 5 modes + 5 interactions.
+- **Reader (anonymous static export):** [`reader/SKILL.md`](reader/SKILL.md) — visual-diff matrix (`make verify-visual`) across the configured pages, modes and interactions.
 - **Writer / author (local preview & authoring):** [`writer/SKILL.md`](writer/SKILL.md) — `fura serve` live preview, edit-to-render latency, `/docs/_author/*` UI, directives, Hugo import, and writer diagnostics.
 - **Admin / operator (config, auth, deploy):** [`admin/SKILL.md`](admin/SKILL.md) — `docs.yaml`, `/docs/_author/settings`, sessions/RBAC, `/healthz`/`/readyz`, Railway template, and private image.
 - **Agent consumer (machine surfaces):** [`agent/SKILL.md`](agent/SKILL.md) — `/llms.txt`, `/llms-full.txt`, `/*.md`, `/routes.json`, `/catalog.json`, `/tools.json`, `fura mcp`, `fura check --agent-only --json`, and `fura evals`.
@@ -67,7 +67,7 @@ Confirm: process is alive, port is owned by your PID (`lsof -i :8785`), `/readyz
 ## Helpers
 
 - `scripts/verify/visual_diff.py` — executable visual-diff harness. Invoke via `make verify-visual` or `PYTHON_GIL=0 .venv/bin/python scripts/verify/visual_diff.py --base origin/main --head HEAD --output .verify-artifacts/visual-diff/latest`.
-- `scripts/verify/visual_matrix.json` — single data file defining all 16 page types, 5 modes, and 5 interactions. Adding a page type is one line.
+- `scripts/verify/visual_matrix.json` — defines the pages, viewports, modes and interaction steps for visual comparisons.
 - `scripts/benchmark_author_preview.py` — author live-preview latency benchmark.
 - `scripts/verify/persona_checks.py` — deterministic Admin/operator and Agent consumer checks (CLI, live and static HTTP surfaces, MCP stdio). Invoke with `--persona admin|agent|all`; see `admin/SKILL.md` and `agent/SKILL.md`.
 
