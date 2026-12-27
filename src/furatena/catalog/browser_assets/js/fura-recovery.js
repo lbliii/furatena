@@ -49,7 +49,9 @@
     if (status.hasAttribute("data-error") || field.readOnly || field.disabled) return;
     let message = status.hasAttribute("data-author-studio-saved") ? "Applied" : "";
     if (dirty) message = saved ? "Draft saved" : state.error ? "" : "Saving…";
-    if (status.title !== label) status.title = label;
+    status.toggleAttribute("data-draft-saved", dirty && saved);
+    const hint = label || message;
+    if (status.title !== hint) status.title = hint;
     if (status.textContent !== message) status.textContent = message;
   }
 

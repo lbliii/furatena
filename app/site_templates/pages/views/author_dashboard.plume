@@ -83,7 +83,7 @@ input = true
 >
   <header class="chirp-theme-author-dashboard__header">
     <div>
-      <p class="fura-studio-kicker">Studio · {{ library.name }}</p>
+      <p class="fura-studio-kicker">{{ library.name }}</p>
       <h1 title="{{ library.name }}">Pages</h1>
     </div>
     <button hidden type="button" data-open-recovery aria-haspopup="dialog" class="fura-tool" aria-label="Recover drafts" title="Recover drafts">{{ docs_icon('restore') }}</button>

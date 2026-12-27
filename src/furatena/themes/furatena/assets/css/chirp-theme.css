@@ -4361,41 +4361,7 @@
 
   .fura-author-chrome {
     display: grid;
-    position: relative;
-    gap: 0.56rem;
-    overflow: hidden;
-    margin-block: 0.92rem 1.35rem;
-    padding: 0.74rem;
-    border: 1px solid color-mix(in srgb, var(--fura-accent) 18%, var(--color-border));
-    border-radius: var(--radius-sm);
-    background:
-      linear-gradient(135deg, color-mix(in srgb, var(--fura-accent) 7%, transparent), transparent 34%),
-      linear-gradient(180deg, color-mix(in srgb, var(--color-bg-elevated) 88%, transparent), color-mix(in srgb, var(--fura-bg) 18%, transparent)),
-      color-mix(in srgb, var(--color-bg-elevated) 94%, var(--fura-bg));
-    box-shadow:
-      0 1px 0 color-mix(in srgb, var(--color-bg-elevated) 76%, transparent) inset,
-      0 18px 48px color-mix(in srgb, var(--fura-bg) 30%, transparent);
-  }
-
-  .fura-author-chrome::before {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    inline-size: 0.18rem;
-    background: linear-gradient(
-      180deg,
-      var(--fura-accent),
-      color-mix(in srgb, var(--color-success, #22c55e) 72%, var(--fura-accent))
-    );
-    content: "";
-  }
-
-  .fura-author-chrome[data-fura-author-output="excluded"]::before {
-    background: linear-gradient(
-      180deg,
-      var(--color-info, #60a5fa),
-      color-mix(in srgb, var(--fura-accent) 66%, var(--color-info, #60a5fa))
-    );
+    min-width: 0;
   }
 
   .fura-author-chrome__summary {
@@ -4944,17 +4910,6 @@
     }
   }
 
-  /* Compact two-tier author bar: identity/status above, workflow below. */
-  .fura-author-chrome {
-    gap: 0.5rem;
-    margin-block: 0.82rem 1.18rem;
-    padding: 0.58rem 0.64rem;
-    background:
-      linear-gradient(135deg, color-mix(in srgb, var(--fura-accent) 5%, transparent), transparent 30%),
-      color-mix(in srgb, var(--color-bg-elevated) 94%, var(--fura-bg));
-    box-shadow: 0 8px 28px color-mix(in srgb, var(--fura-bg) 18%, transparent);
-  }
-
   .fura-author-chrome__identity {
     display: grid;
     grid-template-columns: 2.2rem minmax(11rem, 1fr) auto auto;
@@ -5182,10 +5137,6 @@
   }
 
   @media (max-width: 480px) {
-    .fura-author-chrome {
-      padding: 0.54rem;
-    }
-
     .fura-author-chrome__signals {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -7710,13 +7661,17 @@
 }
 
 main#author-studio-workspace:is([data-view="write"], [data-view="preview"]) {
-  max-inline-size: calc(var(--type-measure-document) + 2 * var(--studio-gutter));
+  /* Match the reading column while retaining space for the narrowest toolbar. */
+  max-inline-size: calc(690px + 2 * var(--studio-gutter));
+  @media (width < 64rem) { --studio-gutter: clamp(12px, 50vw - 148px, 5vw); }
 }
 
 :is(main#author-studio-workspace, main#author-dashboard) > header h1 {
   font-family: var(--head, var(--interface));
   color: var(--fura-text);
-  font-weight: var(--heading-weight, 700);
+  font-weight: var(--heading-weight, 600);
+  font-size: var(--reader-title, 34px);
+  line-height: 1.16;
   letter-spacing: -.035em;
   text-wrap: balance;
 }
@@ -7730,8 +7685,6 @@ main#author-studio-workspace:is([data-view="write"], [data-view="preview"]) {
 
 .chirp-theme-author-studio__header h1 {
   margin: 0;
-  font-size: clamp(1.25rem, 2.2cqi, 1.625rem);
-  line-height: 1.25;
 }
 
 .chirp-theme-author-studio__header code {
@@ -7875,11 +7828,11 @@ a.chirp-theme-button {
   --studio-unit: var(--fura-spacing-xs);
   --studio-gap: calc(2 * var(--studio-unit));
   --studio-gutter: clamp(.75rem, 3cqi, 1rem);
-  --studio-small: .875rem;
-  --studio-caption: .8125rem;
+  --studio-small: .8125rem;
+  --studio-caption: .75rem;
   --studio-tint: var(--selection, var(--fura-bg-subtle));
   --studio-rule: 1px solid var(--fura-border);
-  --studio-control: 2.5rem;
+  --studio-control: var(--reader-row, 32px);
   color: var(--fura-text);
   min-width: 0;
   overflow-wrap: anywhere;
@@ -7903,19 +7856,11 @@ a.chirp-theme-button {
   background: var(--fura-bg-subtle);
 }
 
-/* Sunwell's 14px glyph / 24px target, with a larger hit area for touch. */
+/* Use the reader's targets on the page, in the library and in Studio. */
 :is(main#author-dashboard, main#author-studio-workspace, .fura-author-chrome) {
-  --studio-tool: 1.5rem;
-  --studio-icon: .875rem;
-}
-@media (max-width: 760px), (pointer: coarse) {
-  :is(main#author-dashboard, main#author-studio-workspace, .fura-author-chrome) {
-    --studio-tool: 2.25rem;
-    --studio-icon: 1rem;
-  }
-}
-@media (max-width: 380px) {
-  main#author-studio-workspace { --studio-tool: 2rem; }
+  --studio-tool: var(--reader-target, 30px);
+  --studio-icon: 1rem;
+  --fura-radius: var(--reader-radius, 6px);
 }
 :is(main#author-dashboard, main#author-studio-workspace) .fura-tool:where(:not([hidden])),
 .fura-author-chrome :is(.fura-author-chrome__read-actions, .fura-author-chrome__details-actions, .fura-author-tray__header-actions) .fura-author-chrome__action {
@@ -7941,7 +7886,7 @@ a.chirp-theme-button {
 main#author-dashboard a.fura-tool { color: var(--fura-text); gap: .125rem; }
 main#author-dashboard a.fura-tool span { font-size: var(--studio-caption); }
 
-/* One primary treatment from Edit page through New page and Save. */
+/* Emphasize the primary action in each workflow. */
 :is(main#author-dashboard, main#author-studio-workspace, .fura-author-chrome__read-actions)
   :is(.chirp-theme-button--primary, .chirp-theme-author-studio__button--primary, .fura-author-chrome__action--primary) {
   border-color: var(--kit-button, var(--fura-accent));
@@ -7972,9 +7917,6 @@ main#author-dashboard > header:first-child {
   margin-bottom: var(--fura-spacing-sm);
 }
 main#author-dashboard > header:first-child > div { margin-inline-end: auto; }
-main#author-dashboard > header:first-child h1 {
-  font-size: clamp(1.25rem, 2.2cqi, 1.625rem);
-}
 main#author-dashboard > header:first-child .fura-studio-kicker { margin: 0; }
 .fura-new-page [data-path-toggle],
 .fura-library [data-rename],
@@ -8023,8 +7965,7 @@ body > [data-organized] button {
   gap: var(--studio-unit);
   padding: var(--studio-gap);
 }
-.fura-library [role="search"] :is(input,select,button) { min-height: 2.25rem; }
-.fura-library [role="search"] button { width: 2.25rem; padding: 0; }
+.fura-library [role="search"] button { width: var(--studio-control); min-height: var(--studio-control); padding: 0; }
 .fura-library [role="search"] svg {
   width: 1rem;
   height: 1rem;
@@ -8192,7 +8133,8 @@ main#author-dashboard #workspace-health h2 { margin-inline-end: auto; }
 .fura-organizer [role="group"] { border-bottom: var(--studio-rule); padding-inline: .5rem; }
 .fura-organizer [role="group"] button {
   border-radius: 0;
-  padding: .5rem;
+  padding: var(--studio-unit) var(--studio-gap);
+  min-height: var(--studio-control);
   font-weight: 550;
   color: var(--fura-text-muted);
 }
@@ -8227,7 +8169,7 @@ main#author-dashboard #workspace-health h2 { margin-inline-end: auto; }
 .fura-organizer :is(input,select) {
   flex: 1 1 50%;
   min-width: 0;
-  min-height: 2.375rem;
+  min-height: var(--studio-control);
   background: var(--fura-surface);
   color: var(--fura-text);
   border: var(--studio-rule);
@@ -8251,7 +8193,7 @@ main#author-dashboard #workspace-health h2 { margin-inline-end: auto; }
 
 .fura-library .fura-page-row {
   display: grid;
-  min-height: calc(var(--studio-tool) + var(--studio-gap));
+  min-height: var(--studio-control);
   grid-template-columns: minmax(0, 1fr) 5rem;
   gap: var(--studio-gap);
   min-width: 0;
@@ -8303,9 +8245,9 @@ main#author-dashboard #workspace-health h2 { margin-inline-end: auto; }
   align-items: center;
   justify-content: center;
   margin-inline-start: .25rem;
-  width: 1.5rem;
-  min-height: 1.5rem;
-  border-radius: var(--fura-radius);
+  width: var(--reader-code-target, 24px);
+  min-height: var(--reader-code-target, 24px);
+  border-radius: var(--reader-radius, 6px);
   vertical-align: middle;
   color: var(--fura-accent);
   font: 500 .8125rem/1.3 var(--interface, var(--font-family-sans));
@@ -8318,9 +8260,6 @@ main#author-dashboard #workspace-health h2 { margin-inline-end: auto; }
   .docs-content :is(h1,h2,h3,h4,h5,h6):not(:hover,:focus-within,:target) > a.fura-edit-section {
     opacity: 0;
   }
-}
-@media (pointer: coarse) {
-  .docs-content :is(h1,h2,h3,h4,h5,h6) > a.fura-edit-section { width: 2.25rem; min-height: 2.25rem; }
 }
 @media print {
   .docs-content :is(h1,h2,h3,h4,h5,h6) > a.fura-edit-section { display: none; }
@@ -8408,7 +8347,7 @@ main#author-dashboard [data-recovery-state]:empty { display: none; }
 }
 @media (max-width: 760px) {
   [data-recovery-panel] [data-copy] > a { flex-basis: 100%; }
-  [data-recovery-panel] button { min-height: 2.25rem; padding-inline: var(--fura-spacing-xs); }
+  [data-recovery-panel] button { padding-inline: var(--fura-spacing-xs); }
   [data-recovery-panel] [data-copy] { gap: 0; }
 }
 
@@ -8422,7 +8361,7 @@ main#author-dashboard [data-recovery-state]:empty { display: none; }
 }
 .fura-writing-bar {
   position: relative;
-  min-height: 2rem;
+  min-height: var(--studio-control);
   gap: var(--studio-unit);
   padding-block-end: var(--studio-unit);
   border-bottom: var(--studio-rule);
@@ -8493,7 +8432,8 @@ main#author-studio-workspace[data-view] .chirp-theme-author-studio__split {
   justify-content: flex-start;
   width: 100%;
   gap: .5rem;
-  min-height: max(1.75rem, var(--studio-tool));
+  min-height: var(--studio-control);
+  font-size: var(--studio-small);
   padding-inline: .5rem;
   color: var(--fura-text);
 }
@@ -8700,16 +8640,15 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
 #page-root:has(.fura-inline-editor) #toc-panel .toc-items button {
   display: block;
   width: 100%;
-  min-height: 0;
+  min-height: var(--reader-target, 30px);
   min-width: 0;
   white-space: normal;
   border-radius: 0;
-  font-size: .8125rem;
+  font: 400 13px/1.45 var(--interface);
   text-align: start;
   background: transparent;
-  padding: .375rem .75rem;
-  font-weight: 400;
-  color: inherit;
+  padding: 4px 12px;
+  color: var(--quiet, inherit);
   overflow-wrap: anywhere;
   cursor: pointer;
   border: none;
@@ -8729,9 +8668,9 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
 }
 .fura-inline-editor .chirp-theme-author-studio__header {
   position: sticky;
-  top: var(--header-height, 3.5rem);
+  top: var(--bar-height, var(--header-height, 3.5rem));
   z-index: 5;
-  background: var(--fura-surface);
+  background: var(--paper, var(--fura-surface));
 }
 .fura-inline-editor main#author-studio-workspace[data-view] .chirp-theme-author-studio__split {
   min-height: 55dvh;
@@ -8755,7 +8694,7 @@ main#author-studio-workspace #author-studio-form { position: relative; }
   height: 0;
 }
 #author-studio-form:has(#author-studio-body:not([hidden])) textarea.fura-caret-measure {
-  font: 1rem/1.7 var(--fura-prose-font-family);
+  font: var(--reader-body, 15px)/var(--reader-leading, 1.68) var(--fura-prose-font-family);
 }
 #studio-visual {
   flex: 1;
@@ -8784,7 +8723,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
   outline: none;
   overflow-wrap: anywhere;
   white-space: break-spaces;
-  font: 1rem/1.7 var(--fura-prose-font-family);
+  font: var(--reader-body, 15px)/var(--reader-leading, 1.68) var(--fura-prose-font-family);
   font-variant-ligatures: none;
   color: var(--fura-text);
   caret-color: var(--fura-accent);
@@ -8792,7 +8731,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
 #studio-visual .ProseMirror-selectednode { outline: 2px solid var(--fura-accent); }
 #studio-visual .ProseMirror-hideselection { caret-color: transparent; }
 #studio-visual .ProseMirror-hideselection *::selection { background: transparent; }
-#studio-visual .ProseMirror p { margin: 0 0 var(--fura-spacing); }
+#studio-visual .ProseMirror p { margin: 0 0 var(--fura-spacing); line-height: inherit; }
 #studio-visual .ProseMirror :is(ul,ol) { padding-inline-start: var(--fura-spacing-lg); }
 #studio-visual .ProseMirror ul { list-style: disc; }
 #studio-visual .ProseMirror ol { list-style: decimal; }
@@ -8803,8 +8742,16 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
   font: 650 1.125rem/1.25 var(--head, var(--fura-ui-font-family));
   letter-spacing: -.025em;
 }
-#studio-visual .ProseMirror h1 { font-size: 1.875rem; }
-#studio-visual .ProseMirror h2 { font-size: 1.5rem; }
+#studio-visual .ProseMirror h1 {
+  font-size: var(--reader-title, 34px);
+  line-height: 1.16;
+  letter-spacing: -.035em;
+  font-weight: var(--heading-weight, 600);
+}
+#studio-visual .ProseMirror h2 {
+  font: 600 var(--reader-h2, 23px)/1.3 var(--fura-ui-font-family);
+  letter-spacing: -.026em;
+}
 #studio-visual .ProseMirror h3 { font-size: 1.25rem; }
 #studio-visual .ProseMirror > :first-child { margin-top: 0; }
 #studio-visual :is([data-link],[data-wiki]) { color: var(--fura-accent); text-decoration: underline; text-underline-offset: .2em; }
@@ -8825,6 +8772,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
   align-items: center;
   justify-content: center;
   min-height: var(--studio-tool);
+  min-width: var(--studio-tool);
   gap: var(--fura-spacing-xs);
   padding: var(--fura-spacing-xs) var(--fura-spacing-sm);
   border-radius: var(--fura-radius);
@@ -8966,13 +8914,17 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
   display: block;
   width: 100%;
   min-height: var(--studio-control);
-  padding: var(--fura-spacing-sm);
+  padding: var(--studio-unit) var(--studio-gap);
   margin-top: var(--fura-spacing-xs);
   border: var(--studio-rule);
   border-radius: var(--fura-radius);
   background: var(--fura-bg-subtle);
   color: var(--fura-text);
-  font: 400 1rem/1.5 var(--fura-ui-font-family);
+  font: 400 var(--studio-small)/1.5 var(--fura-ui-font-family);
+}
+@media (pointer: coarse), (width < 64rem) {
+  #studio-insert :is(input,textarea,select), .fura-library-fields :is(input,select),
+  .fura-writing-footer select { font-size: 1rem; }
 }
 #studio-insert :is(input,textarea)::placeholder { color: var(--fura-text-muted); opacity: 1; }
 #studio-insert textarea { min-height: 6rem; resize: vertical; }
@@ -8980,6 +8932,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
 #studio-insert .fura-block-sample { display: grid; gap: var(--fura-spacing-xs); margin-top: var(--fura-spacing); }
 .fura-insert-list { display: grid; margin-top: var(--fura-spacing-sm); gap: .125rem; }
 #author-studio-form #studio-insert .fura-insert-list button {
+  min-height: var(--studio-control);
   justify-content: flex-start;
   text-align: start;
   gap: var(--fura-spacing-sm);
@@ -8998,15 +8951,16 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
   .fura-format-tools .fura-popover { gap: 0; padding: var(--studio-unit); }
   #studio-visual .ProseMirror :is(ul,ol) { padding-inline-start: 1.5rem; }
 }
-@container studio (width <= 25rem) {
-  /* Reserve room for the saved state, even with recovery and review present. */
-  .fura-writing-bar:has([data-open-recovery]:not([hidden])) {
-    --studio-tool: clamp(1.625rem, (100cqi - 5.5rem) / 8, 2.25rem);
-  }
-}
-@container studio (22.25rem <= width <= 25rem) {
-  .fura-writing-bar:has(.fura-section-context:not([hidden])):has([data-open-recovery]:not([hidden])) {
-    --studio-tool: clamp(1.875rem, (100cqi - 5.5rem) / 9, 2.25rem);
+/* Reserve a full touch target for every action. Keep errors in plain text. */
+@container studio (width <= 26rem) {
+  .fura-document-state { padding: 0; }
+  .fura-save-state[data-unsaved="true"]:not(:empty, [data-error]) {
+    display: inline-grid;
+    width: 16px;
+    font-size: 0;
+    vertical-align: middle;
+    &::before { content: "…" / ""; font: 14px/1 var(--fura-ui-font-family); }
+    &[data-draft-saved]::before { content: "✓" / ""; color: var(--fura-accent); }
   }
 }
 @media (max-width: 760px) {
@@ -9019,7 +8973,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
 }
 
 #author-studio-body {
-  font: 1rem/1.7 var(--fura-prose-font-family);
+  font: var(--reader-body, 15px)/var(--reader-leading, 1.68) var(--fura-prose-font-family);
   background: var(--fura-surface);
 }
 /* The preview already has an inset. Reader heading actions don't live here. */
@@ -9639,8 +9593,9 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 
 .fura-author-chrome {
   gap: 0;
-  margin-block: 0.55rem 0.85rem;
-  padding: 0.52rem 0.62rem;
+  margin: 0;
+  padding-block: 4px;
+  border-block-end: 1px solid var(--hair, var(--fura-border));
 }
 
 .fura-author-chrome__pathline {

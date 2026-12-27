@@ -500,7 +500,7 @@
   /* Keep the site switch, search and navigation. A writer already has a site. */
   #page-root:has(main#author-dashboard, main#author-studio-workspace) {
     .gilded-header :is(.btn.mini, .smallStart), .valley-footer {display:none}
-    .gilded-header .fura-shell-nav {height:3.5rem}
+    &:not(:has(.docs-bar)) {--workspace-label:"Studio"}
   }
   #page-root:has(.docs-modes) #author-studio-review {
     margin:6px 0 0;color:var(--muted);text-align:end;font:13px/1.45 var(--interface)

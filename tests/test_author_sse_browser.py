@@ -2425,6 +2425,7 @@ async def test_studio_section_and_recovery(
             await expect(preview).to_be_visible(visible=width == 390)
             assert await toolbar.locator("button:visible, a:visible, summary:visible").evaluate_all(
                 """items => items.every(el => !el.innerText.trim() && el.title &&
+                   el.offsetWidth >= 40 && el.offsetHeight >= 40 &&
                    el.getAttribute('aria-label') && el.querySelector('svg[aria-hidden=true]'))"""
             )
             assert await toolbar.evaluate(
@@ -2854,6 +2855,10 @@ async def test_studio_fits_its_pane(browser: Browser, author_server: tuple[str, 
     try:
         await page.goto(base + "/docs/_author/dashboard")
         host = page.locator("#page-content")
+        await expect(page.locator(".fura-library [role=search] input").first).to_have_css(
+            "height", "32px"
+        )
+        await expect(page.locator(".fura-manage").first).to_have_css("height", "30px")
         await host.evaluate("el => el.style.maxWidth = '340px'")
         rows = page.locator(".fura-library li")
         await expect(rows.first).to_be_visible()
@@ -3060,10 +3065,18 @@ async def test_studio_direct_prose_and_contextual_formatting(
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
         await page.goto(base + "/docs/page/")
-        await page.locator(".docs-content > p").first.click(position={"x": 22, "y": 10})
+        paragraph = page.locator(".docs-content > p").first
+        measure = """p => {
+            const style = getComputedStyle(p);
+            return [style.fontSize, style.lineHeight, p.clientWidth];
+        }"""
+        reading = await paragraph.evaluate(measure)
+        await paragraph.click(position={"x": 22, "y": 10})
         editor = page.get_by_role("textbox", name="Visual editor")
         await expect(editor).to_be_focused()
         assert page.url == base + "/docs/page/"
+        assert await editor.locator("p").first.evaluate(measure) == reading
+        await expect(page.locator(".fura-hero__actions").first).to_be_hidden()
         assert await page.evaluate("getSelection().focusNode.textContent.startsWith('Hello')")
         await editor.locator("p").first.evaluate(
             "p => getSelection().setBaseAndExtent(p.firstChild,0,p.firstChild,5)"
@@ -3076,7 +3089,12 @@ async def test_studio_direct_prose_and_contextual_formatting(
         await floating.get_by_title("Bold").click()
         await expect(editor.locator("strong")).to_have_text("Hello")
         await expect(floating).to_have_count(0)
-        await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
+        saved = page.locator(".fura-save-state")
+        await expect(saved).to_have_text("Draft saved")
+        await expect(saved).to_have_attribute("title", re.compile("Private draft saved"))
+        assert await page.locator(".fura-writing-bar").evaluate(
+            "bar => bar.offsetHeight <= 48 && bar.scrollWidth <= bar.clientWidth"
+        )
         assert path.read_text() == original
         await _submit_studio(page)
         assert path.read_text() == original.replace("Hello", "**Hello**")

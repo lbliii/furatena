@@ -37,6 +37,12 @@ Use the article title and introduction as the main landmark. Keep the current br
 
 ### Studio interaction targets
 
+Use the reader’s sizing tokens for Pages, the writing toolbar, insertion, recovery and review.
+Desktop icon targets are 30px and rows are 32px. Both expand to 40px for touch and narrow
+screens. Keep the same title, section heading, body size and line height when entering the
+visual editor. Replace reader actions with writing actions in place. At narrow widths, move
+Preview into Page options before shrinking a target. Keep errors visible and publishing explicit.
+
 Count intentional actions after the starting page loads. Exclude typing and selecting text.
 Keep these paths covered in `tests/test_author_sse_browser.py`.
 

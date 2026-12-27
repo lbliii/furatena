@@ -94,6 +94,10 @@
           if (!p.isConnected || !getSelection()?.isCollapsed) return;
           anchorPoint = point;
           window.FuraDocsTOC?.cleanup();
+          // A site skin can override the reader defaults for article paragraphs.
+          const prose = getComputedStyle(p);
+          slot.style.setProperty("--reader-body", prose.fontSize);
+          slot.style.setProperty("--reader-leading", prose.lineHeight);
           slot.classList.add("fura-inline-editor");
           slot.replaceChildren(root);
           htmx.process(root);
@@ -301,7 +305,9 @@
   function fitToolbar() {
     const preview = studio?.querySelector('[data-studio-view="preview"]');
     if (!preview) return;
-    const anchor = studio.querySelector(section && studio.parentElement.clientWidth < 356
+    // Leave room for a compact draft status beside the 40px touch targets.
+    const width = studio.querySelector(".fura-writing-bar").clientWidth;
+    const anchor = studio.querySelector(width < (section ? 336 : 296)
       ? '[data-studio-view="split"]' : '[data-studio-view="write"]');
     if (preview.nextElementSibling !== anchor) anchor.before(preview);
   }

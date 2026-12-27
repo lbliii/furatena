@@ -687,10 +687,10 @@ html:has(.gilded) {
 }
 /* The docs header and sticky navigation share the same inset. */
 #page-root .gilded .lens :is(.lens-label, kbd) { display: none; }
-#page-root:has(.docs-bar .gilded-header) {
+#page-root:has(.docs-bar .gilded-header, #author-dashboard, #author-studio-workspace) {
   --bar-height: 57px;
   @media (width < 64rem) { --bar-height: 53px; }
-  & .docs-bar .gilded .top .bar {
+  & .gilded.gilded-header .top .bar {
     height: calc(var(--bar-height) - 1px);
     position: relative;
     .brand { font-size: 19px; gap: 5px; }
@@ -751,7 +751,7 @@ html:has(.gilded) {
     @media (width >= 64rem) {
       &:has(.gilded-links[data-ready]) {
         .brand::after {
-          content: "Docs";
+          content: var(--workspace-label, "Docs");
           font: 500 13px var(--interface);
           letter-spacing: 0;
           border-left: 1px solid var(--hair);
