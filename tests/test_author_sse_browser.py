@@ -151,6 +151,10 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
                 "\ncatalog:\n  sections:\n"
                 "    - { id: guides, label: Guides, pages: [page, target, tabs] }\n"
             )
+    if getattr(request, "param", None) == "long":
+        with page.open("a") as stream:
+            for n in range(75):
+                stream.write(f"\nParagraph {n} has enough words for multiple lines on mobile.\n")
     if getattr(request, "param", None) == "sections":
         page.write_text(
             page.read_text()
@@ -3314,6 +3318,55 @@ async def test_command_palette_follows_studio_and_keeps_review_explicit(
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["long"], indirect=True)
+async def test_studio_reader_selection_and_preview_round_trip(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 390, "height": 700})
+    page.set_default_timeout(6000)
+    try:
+        await page.goto(base + "/docs/page/")
+        passage = page.locator(".docs-content > p").filter(has_text="Paragraph 53").first
+        await passage.evaluate(
+            """p => {
+                p.scrollIntoView({block:'center',behavior:'instant'});
+                getSelection().setBaseAndExtent(p.firstChild,0,p.firstChild,12);
+            }"""
+        )
+        before = await page.evaluate("scrollY")
+        assert before > 300
+        await page.get_by_role("link", name="Edit page", exact=True).click()
+        rich = page.get_by_role("textbox", name="Visual editor")
+        await expect(rich).to_be_focused()
+        assert await page.evaluate("getSelection().toString()") == "Paragraph 53"
+        pane = page.locator("#studio-visual")
+        await _wait_for_window_state(
+            page, "document.getElementById('studio-visual').scrollTop > 300", timeout=4
+        )
+        top = await pane.evaluate("e => e.scrollTop")
+        await page.get_by_role("button", name="Preview", exact=True).click()
+        preview = page.get_by_label("Rendered preview").locator("article")
+        await expect(preview).to_be_visible()
+        assert await preview.evaluate("e => e.scrollTop > 300")
+        await page.get_by_role("button", name="Write", exact=True).click()
+        await expect(rich).to_be_focused()
+        assert await page.evaluate("getSelection().toString()") == "Paragraph 53"
+        assert await pane.evaluate("e => e.scrollTop") == top
+        await page.locator(".fura-page-options summary").click()
+        await page.locator("[data-return-page]").click()
+        await expect(passage).to_be_in_viewport()
+        assert abs(await page.evaluate("scrollY") - before) <= 2
+        assert await page.evaluate("getSelection().toString()") == "Paragraph 53"
+        assert path.read_text() == original
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 async def test_studio_resume_caret_and_scroll(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:
@@ -3343,9 +3396,27 @@ async def test_studio_resume_caret_and_scroll(
         await _wait_for_window_state(page, "getSelection().focusOffset === 405")
         assert await page.evaluate("getSelection().toString()") == before
         assert await page.locator("#studio-visual").evaluate("e => e.scrollTop") == top
+        await _studio_command(page, "Body")
+        body = page.get_by_label("Page body", exact=True)
+        await body.evaluate("""e => {
+            e.setSelectionRange(430, 450, 'backward');
+            e.scrollTop = 280;
+        }""")
+        await page.get_by_role("button", name="Preview", exact=True).click()
+        await expect(page.locator("[data-preview-state]")).to_have_text("Draft preview")
+        preview = page.get_by_label("Rendered preview").locator("article")
+        assert await preview.evaluate("e => e.scrollTop > 0")
+        await page.reload()
+        await expect(body).to_be_focused()
+        assert await body.evaluate(
+            "e => [e.selectionStart,e.selectionEnd,e.selectionDirection,e.scrollTop]"
+        ) == [430, 450, "backward", 280]
         assert not await page.evaluate(
-            "JSON.stringify(sessionStorage).includes('private addition')"
+            "JSON.stringify([sessionStorage,history.state]).includes('private addition')"
         )
+        await page.goto(base + "/docs/page/")
+        await page.get_by_role("link", name="Edit page", exact=True).click()
+        await expect(editor).to_contain_text("A private addition.")
         assert path.read_text() == original
     finally:
         await page.close()
