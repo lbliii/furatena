@@ -119,9 +119,15 @@ def test_browser_enforces_same_matrix_for_htmx_and_fallback(
         source_revision = _source_revision_context(page) if "edit" in allowed else None
         base_headers = {"Cookie": cookie, "X-CSRF-Token": token}
 
-        assert (">Edit page</a>" in page.text) is ("edit" in allowed)
-        assert ('href="/docs/_author/dashboard">Pages</a>' in page.text) is ("edit" in allowed)
+        assert ('aria-label="Edit page" title="Edit page"' in page.text) is ("edit" in allowed)
+        assert ('href="/docs/_author/dashboard" aria-label="Pages"' in page.text) is (
+            "edit" in allowed
+        )
         preview_path = "/docs/_author/studio/save"
+        organize = {"mode": "organize", "action": "load", "slug": "docs/get-started"}
+        assert asyncio.run(client.post(preview_path, data=organize)).status == 403
+        result = asyncio.run(client.post(preview_path, headers=base_headers, data=organize))
+        assert result.status == (200 if "edit" in allowed else 403)
         draft = {
             "mode": "preview",
             "slug": "docs/get-started",
@@ -529,3 +535,64 @@ def test_studio_gateway_recovery_is_private_versioned_and_expires(
     assert run("list")[0]["copies"] == []
     assert run("read")[1] == 404
     assert _source_revision(source) == original
+
+
+def test_organizer_paths_and_concurrent_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "site"
+    main(["init", str(root), "--name", "Pages"])
+    monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
+    folder = root / "content/docs"
+    (folder / "another.md").write_text("---\ntitle: Another\n---\nText.\n")
+    (folder / "outside").symlink_to(tmp_path, target_is_directory=True)
+    docs = DocsApp.from_paths(
+        root / "docs.yaml",
+        repo_root=root,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        author_subject=_subject(AccessRole.CONTRIBUTOR),
+    )
+    client = TestClient(docs.create_app())
+    token, cookie = _csrf_context(asyncio.run(client.get("/docs/_author/dashboard")))
+
+    def send(action, slug="docs/get-started", **fields):
+        return asyncio.run(
+            client.post(
+                "/docs/_author/studio/save",
+                headers={"Cookie": cookie, "X-CSRF-Token": token},
+                data={"mode": "organize", "action": action, "slug": slug, **fields},
+            )
+        )
+
+    state = send("load")
+    assert state.status == 200, state.text
+    revision = json.loads(state.text)["revision"]
+    for url in (
+        "//etc",
+        "https://example.com",
+        "/docs/_author/settings",
+        "/docs/../escape",
+        "/docs/another/",
+        "/docs/outside/file/",
+        "/docs/get-started/",
+    ):
+        assert send("move", destination=url, revision=revision).status == 422, url
+        assert send("redirects", values=json.dumps([url]), revision=revision).status == 422, url
+
+    target = folder / "get-started.md"
+    target.write_text(target.read_text() + "\nMore.\n")
+    target.chmod(0o600)
+    assert send("move", destination="docs/new", revision=revision).status == 409
+    revision = json.loads(send("load").text)["revision"]
+    saved = send("move", destination="docs/first", revision=revision)
+    assert saved.status == 200, saved.text
+    assert not target.exists()
+    assert "More." in (folder / "first.md").read_text()
+    assert (folder / "first.md").stat().st_mode & 0o777 == 0o600
+    revision = json.loads(send("load", "docs/first").text)["revision"]
+    assert send("move", "docs/first", destination="docs/second", revision=revision).status == 200
+    for path in ("get-started", "first"):
+        response = asyncio.run(client.get(f"/docs/{path}/?a=1"))
+        assert response.status == 307
+        assert dict(response.headers)["location"] == "/docs/second/?a=1"

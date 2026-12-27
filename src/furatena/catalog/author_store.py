@@ -15,7 +15,7 @@ import os
 import secrets
 import stat
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from threading import RLock
@@ -206,6 +206,58 @@ class FilesystemAuthorMutationStore:
             _commit_source(key, source, directory, create=False)
             return _snapshot(key, source)
 
+    def organize(
+        self,
+        snapshots: list[AuthorSourceSnapshot],
+        changes: dict[Path, str],
+        *,
+        destination: Path | None = None,
+    ) -> None:
+        """Check the whole ordering before writing. A move never overwrites a destination."""
+        parents = {item.path.parent for item in snapshots}
+        if destination is not None:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            parents.add(destination.parent)
+        with ExitStack() as stack:
+            locks = {p: stack.enter_context(_directory_lock(p)) for p in sorted(parents)}
+            for item in snapshots:
+                current = self._read_unlocked(item.path)
+                if current.revision != item.revision:
+                    raise AuthorSourceConflict(
+                        item.path,
+                        expected_revision=item.revision,
+                        current_revision=current.revision,
+                    )
+            if destination is not None:
+                (item,) = snapshots
+                directory = locks[destination.parent]
+                # A move must not relax permissions on a private source.
+                with item.path.open("r+b") as existing:
+                    permissions = stat.S_IMODE(os.fstat(existing.fileno()).st_mode) & 0o777
+                _commit_source(
+                    destination, changes[item.path], directory, create=True, mode=permissions
+                )
+                try:
+                    item.path.unlink()
+                except OSError:
+                    destination.unlink()
+                    raise
+                os.fsync(locks[item.path.parent])
+                return
+
+            written = []
+            try:
+                for item in snapshots:
+                    if item.path in changes:
+                        _commit_source(
+                            item.path, changes[item.path], locks[item.path.parent], create=False
+                        )
+                        written.append(item)
+            except OSError:
+                for item in reversed(written):
+                    _commit_source(item.path, item.source, locks[item.path.parent], create=False)
+                raise
+
     @staticmethod
     def _read_unlocked(path: Path) -> AuthorSourceSnapshot:
         if not path.is_file():
@@ -223,15 +275,16 @@ def _directory_lock(directory: Path) -> Iterator[int]:
         os.close(fd)
 
 
-def _commit_source(path: Path, source: str, directory: int, *, create: bool) -> None:
+def _commit_source(
+    path: Path, source: str, directory: int, *, create: bool, mode: int | None = None
+) -> None:
     """Stage beside the target and sync the bytes before making them visible."""
-    mode = None
     if not create:
         # Preserve the existing write permission check even in writable directories.
         with path.open("r+b") as current:
             mode = stat.S_IMODE(os.fstat(current.fileno()).st_mode) & 0o777
     stage = path.parent / f".fura-{secrets.token_hex(16)}.tmp"
-    fd = os.open(stage, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if create else 0o600)
+    fd = os.open(stage, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if mode is None else 0o600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             stream.write(source)

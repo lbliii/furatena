@@ -117,15 +117,19 @@ export function renderComponent(data, selected = 0) {
   return box;
 }
 
+function tool(icon, label, click) {
+  return window.FuraAuthor.tool(button("", click), icon, label);
+}
+
 const choices = [
-  ["callout", "Callout", "Highlight a note, tip or warning", "i"],
-  ["tabs", "Code tabs", "Switch between examples", "{ }"],
-  ["image", "Image", "Add an image and description", "▧"],
-  ["code", "Code block", "Show a single snippet", "</>"],
-  ["heading", "Heading", "Start a new section", "H2"],
-  ["bullets", "Bullet list", "Group related points", "•"],
-  ["ordered", "Numbered list", "Write a sequence of steps", "1."],
-  ["link", "Link", "Connect to another page", "↗"],
+  ["callout", "Callout", "Highlight a note, tip or warning", "info"],
+  ["tabs", "Code tabs", "Switch between examples", "tabs"],
+  ["image", "Image", "Add an image and description", "image"],
+  ["code", "Code block", "Show a single snippet", "code"],
+  ["heading", "Heading", "Start a new section", "heading"],
+  ["bullets", "Bullet list", "Group related points", "list"],
+  ["ordered", "Numbered list", "Write a sequence of steps", "ordered"],
+  ["link", "Link", "Connect to another page", "link"],
 ];
 
 export function insertDialog(dialog, {callouts, images}, selection, onApply, onReturn, existing = null, editing = !!existing) {
@@ -135,7 +139,7 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
   const footer = dialog.querySelector("footer");
   const submit = dialog.querySelector("[data-apply]");
   const close = () => { dialog.close(); onReturn(); };
-  const unlink = button("Remove link", () => apply({type:"unlink"}));
+  const unlink = tool("unlink", "Remove link", () => apply({type:"unlink"}));
   if (editing && existing?.type === "link") submit.before(unlink);
   dialog.querySelectorAll("[data-close]").forEach(control => control.onclick = close);
   dialog.onclose = () => {
@@ -152,8 +156,7 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
   function configure(data) {
     if (!titles[data.type]) return apply(data);
     heading.textContent = titles[data.type];
-    submit.textContent = editing ? "Apply changes" : "Insert";
-    submit.setAttribute("aria-label", editing ? "Apply changes" : "Insert " + titles[data.type].toLowerCase());
+    window.FuraAuthor.tool(submit, "check", editing ? "Apply changes" : "Insert " + titles[data.type].toLowerCase());
     footer.hidden = false;
     error.hidden = true;
     content.replaceChildren();
@@ -193,7 +196,7 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
         control.setAttribute("aria-pressed", String(i === tab));
         nav.append(control);
       });
-      nav.append(button("+ Add tab", () => {
+      nav.append(tool("plus", "Add tab", () => {
         tab = data.tabs.push({title: "", language: "", text: ""}) - 1;
         tabFields();
       }));
@@ -212,9 +215,9 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
         data.tabs.splice(tab += delta, 0, current);
         tabFields();
       }
-      const left = button("Move left", () => move(-1));
-      const right = button("Move right", () => move(1));
-      const remove = button("Remove tab", () => {
+      const left = tool("arrow-left", "Move left", () => move(-1));
+      const right = tool("arrow-right", "Move right", () => move(1));
+      const remove = tool("trash", "Remove tab", () => {
         data.tabs.splice(tab, 1);
         tab = Math.min(tab, data.tabs.length - 1);
         tabFields();
@@ -313,7 +316,8 @@ export function insertDialog(dialog, {callouts, images}, selection, onApply, onR
           type, text: selection, tone: tone || "note", title: "", url: "", language: "",
           ...(type === "tabs" ? {tabs: [{title:"", language:"", text:selection}, {title:"", language:"", text:""}]} : {}),
         }));
-        const glyph = element("span", icon);
+        const glyph = element("span");
+        glyph.append(window.FuraAuthor.icon(icon) || "");
         glyph.setAttribute("aria-hidden", "true");
         item.append(glyph, title);
         results.append(item);

@@ -231,3 +231,39 @@ def test_related_reuses_markdown_without_stale_backlinks(
     assert updated and "directive-related" not in updated.body_html
     fresh = DocCatalog(tmp_path, autodoc=False)
     assert updated.body_html == fresh.get("/guide/install/").body_html
+
+
+def test_moved_pages_keep_journey_membership_and_position(tmp_path: Path) -> None:
+    from furatena.catalog.catalog_nav import parse_catalog_nav
+
+    _write(tmp_path, "docs/start/_index.md", "---\ntitle: Start\n---\n")
+    _write(tmp_path, "docs/start/one.md", "---\ntitle: One\njourney_order: 2\n---\n")
+    _write(
+        tmp_path,
+        "docs/start/two.md",
+        "---\ntitle: Two\njourney_order: 1\nredirect_from: [/docs/old/]\n---\n",
+    )
+    catalog = DocCatalog(
+        tmp_path,
+        repo_root=tmp_path,
+        autodoc=False,
+        catalog_nav=parse_catalog_nav(
+            {"sections": [{"id": "read", "pages": ["start/one", "old"]}]}
+        ),
+    )
+    group = next(item for item in catalog.nav_tree() if item["title"] == "Read")
+    assert [child["title"] for child in group["children"]] == ["Two", "One"]
+    assert group["href"] == "/docs/start/two/"
+    assert catalog.get("/docs/old/") is catalog.get("/docs/start/two/")
+
+
+def test_ambiguous_redirects_are_not_served(tmp_path: Path) -> None:
+    for leaf in ("a", "b"):
+        _write(
+            tmp_path,
+            f"docs/{leaf}.md",
+            f"---\ntitle: {leaf}\nredirect_from: [/docs/old/, /docs/_author/dashboard/]\n---\n",
+        )
+    catalog = DocCatalog(tmp_path, repo_root=tmp_path, autodoc=False)
+    assert catalog.get("/docs/old/") is None
+    assert catalog.get("/docs/_author/dashboard/") is None

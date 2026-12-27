@@ -2,12 +2,35 @@
 
 from __future__ import annotations
 
+import re
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
+
+# Only exact local documentation paths can be claimed by a page. Underscore
+# namespaces (including _author), extensions and traversal are never routes.
+_DOC_PATH = re.compile(r"/docs/(?:[a-zA-Z0-9][a-zA-Z0-9_-]*/)+")
+
+
+def is_doc_path(path: str) -> bool:
+    return len(path) <= 512 and bool(_DOC_PATH.fullmatch(path))
+
+
+def redirect_paths(node: Any) -> tuple[str, ...]:
+    paths = node.meta.get("redirect_from")
+    if not isinstance(paths, (list, tuple)) or not is_doc_path(node.url):
+        return ()
+    return tuple(
+        dict.fromkeys(
+            path
+            for path in paths
+            if isinstance(path, str) and is_doc_path(path) and path != node.url
+        )
+    )
+
 
 _DEFAULT_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/chirp/docs/", "/docs/"),

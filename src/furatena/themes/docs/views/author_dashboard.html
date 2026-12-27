@@ -1,4 +1,5 @@
 {% extends "layouts/docs_app.html" %}
+{% from "partials/docs_nav_icons.html" import docs_icon, studio_icons %}
 
 {% block app_content %}
 <main
@@ -13,23 +14,44 @@
       <p class="fura-studio-kicker">Studio · {{ library.name }}</p>
       <h1 title="{{ library.name }}">Pages</h1>
     </div>
-    <button hidden type="button" data-open-recovery aria-haspopup="dialog" aria-label="Recover drafts">Drafts</button>
-    <a class="fura-studio-link" href="#workspace-health">Site health{% if author_dashboard.summary.error_count %} · {{ author_dashboard.summary.error_count }} blocking error{% if author_dashboard.summary.error_count != 1 %}s{% end %}{% end %}</a>
+    <button hidden type="button" data-open-recovery aria-haspopup="dialog" class="fura-tool" aria-label="Recover drafts" title="Recover drafts">{{ docs_icon('restore') }}</button>
+    <a class="fura-tool" href="#workspace-health" aria-label="Site health{% if author_dashboard.summary.error_count %} · {{ author_dashboard.summary.error_count }} blocking errors{% end %}" title="Site health">{{ docs_icon('activity') }}{% if author_dashboard.summary.error_count %}<span>{{ author_dashboard.summary.error_count }}</span>{% end %}</a>
   </header>
 
+  {{ studio_icons() }}
   <div hidden data-recovery-token>{{ csrf_field() }}</div>
   <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
   <small role="status" data-recovery-state></small>
+  <small role="status" data-organized></small>
+  <dialog class="fura-organizer" aria-labelledby="organizer-title" hx-boost="false">
+    <form hx-ignore hx-boost="false">
+      <header>
+        <strong id="organizer-title"></strong>
+        <button type="button" class="fura-tool" aria-label="Close" title="Close" data-close>{{ docs_icon('close') }}</button>
+      </header>
+      <div role="group" aria-label="Page actions">
+        <button type="button" data-mode="order">Navigation</button>
+        <button type="button" data-mode="move">Move</button>
+        <button type="button" data-mode="redirects">Redirects</button>
+      </div>
+      <div data-controls></div>
+      <p role="alert" hidden></p>
+      <footer>
+        <span role="status"></span>
+        <button type="submit" class="chirp-theme-button chirp-theme-button--primary fura-tool" aria-label="Save" title="Save">{{ docs_icon('check') }}</button>
+      </footer>
+    </form>
+  </dialog>
   {% if library.can_create %}
   <details class="fura-new-page"{% if library.retry %} open{% end %}>
-    <summary class="chirp-theme-button chirp-theme-button--primary" aria-label="New page">New<span>&nbsp;page</span></summary>
+    <summary class="chirp-theme-button chirp-theme-button--primary fura-tool" aria-label="New page" title="New page">{{ docs_icon('plus') }}</summary>
     <form method="get" action="/docs/_author/studio" hx-boost="false" class="fura-library-fields">
       <input type="hidden" name="new" value="1">
       <input type="hidden" name="view" value="visual">
       {% if library.retry %}<small role="alert">That path is unavailable. Choose a different page path.</small>{% end %}
       <label>Title<input name="title" value="{{ library.title }}" required placeholder="Your first project" maxlength="180"></label>
       <label>Page path<input name="slug" value="{{ library.slug }}" required placeholder="docs/first-project" pattern="[a-zA-Z0-9_\-]+(/[a-zA-Z0-9_\-]+)*" title="Use letters, numbers, dashes or underscores. Separate folders with a slash and omit .md."></label>
-      <button type="submit" class="chirp-theme-button chirp-theme-button--primary">Start writing</button>
+      <button type="submit" class="chirp-theme-button chirp-theme-button--primary fura-tool" aria-label="Start writing" title="Start writing">{{ docs_icon('pencil') }}</button>
       <small>Omit .md. Save the draft to create the file.</small>
     </form>
   </details>
@@ -44,27 +66,31 @@
         <option value="{{ choice }}"{% if choice == library.visibility %} selected{% end %}>{{ choice | title }}</option>
         {% end %}
       </select>
-      <button class="chirp-theme-button chirp-theme-button--secondary" type="submit" aria-label="Search">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <button class="chirp-theme-button chirp-theme-button--secondary" type="submit" aria-label="Search" title="Search">
+        {{ docs_icon('search') }}
       </button>
-      {% if library.query or library.visibility %}<a href="/docs/_author/dashboard" hx-boost="false">Clear</a>{% end %}
+      {% if library.query or library.visibility %}<a href="/docs/_author/dashboard" hx-boost="false" class="fura-tool" aria-label="Clear" title="Clear filters">{{ docs_icon('close') }}</a>{% end %}
     </form>
     {% if library.pages %}
     <ul>
       {% for item in library.pages %}
       <li>
         <a class="fura-page-row" href="{{ item.href }}&amp;view=visual" hx-boost="false">
-          <span><strong>{{ item.title }}</strong><small title="{{ item.path }}">{{ item.path }}</small></span>
+          <span><strong title="{{ item.title }}"><span>{{ item.title }}</span><span>{{ item.label }}</span></strong><small title="{{ item.path }}">{{ item.path }}</small></span>
           <span class="fura-visibility" data-visibility="{{ item.visibility }}">{{ item.visibility | title }}</span>
-          <span aria-hidden="true">→</span>
         </a>
+        {% if item.manage %}
+        <button type="button" class="fura-manage fura-tool" data-manage="{{ item.manage }}" aria-haspopup="dialog" aria-label="Manage {{ item.title }}" title="Manage page">
+          {{ docs_icon('more') }}
+        </button>
+        {% end %}
       </li>
       {% end %}
     </ul>
     <nav class="fura-library-pager" aria-label="Page results" hx-boost="false">
       <span>{{ library.first }}–{{ library.last }} of {{ library.count }} editable pages</span>
-      {% if library.previous %}<a href="{{ library.previous }}">Previous</a>{% end %}
-      {% if library.next %}<a href="{{ library.next }}">Next</a>{% end %}
+      {% if library.previous %}<a href="{{ library.previous }}" class="fura-tool" aria-label="Previous" title="Previous">{{ docs_icon('arrow-left') }}</a>{% end %}
+      {% if library.next %}<a href="{{ library.next }}" class="fura-tool" aria-label="Next" title="Next">{{ docs_icon('arrow-right') }}</a>{% end %}
     </nav>
     {% elif library.query or library.visibility %}
     <p>No matching pages.</p>
@@ -75,8 +101,8 @@
 
   <header class="chirp-theme-author-dashboard__header" id="workspace-health" tabindex="-1">
     <h2>Site health</h2>
-    {% if fura_settings() %}<a href="/docs/_author/settings" hx-boost="false">Brand and documentation standards</a>{% end %}
-    <a class="chirp-theme-button chirp-theme-button--secondary" href="/docs/_author/dashboard?json=1">JSON</a>
+    {% if fura_settings() %}<a href="/docs/_author/settings" hx-boost="false" class="fura-tool" aria-label="Brand and documentation standards" title="Brand and documentation standards">{{ docs_icon('settings') }}</a>{% end %}
+    <a class="fura-tool" href="/docs/_author/dashboard?json=1" aria-label="Site health JSON" title="Site health JSON">{{ docs_icon('code') }}</a>
   </header>
 
   <section class="chirp-theme-author-dashboard__summary" aria-label="Author workspace summary">

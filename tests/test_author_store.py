@@ -254,3 +254,32 @@ def test_failed_stage_preserves_previous_source(
         store.create(path, "original")
     assert store.read(path).source == "original"
     store.replace(path, "retry", expected_revision=source_revision("original"))
+
+
+def test_organize_reverts_earlier_replacements_if_a_sibling_fails(
+    tmp_path: Path, monkeypatch
+) -> None:
+    store = FilesystemAuthorMutationStore()
+    items = [store.create(tmp_path / f"{name}.md", name) for name in ("a", "b")]
+    replace = os.replace
+
+    def fail_second(stage, path):
+        if path == items[1].path:
+            raise OSError("second file failed")
+        replace(stage, path)
+
+    monkeypatch.setattr(os, "replace", fail_second)
+    with pytest.raises(OSError, match="second file failed"):
+        store.organize(items, {item.path: "updated" for item in items})
+    assert [store.read(item.path) for item in items] == items
+
+
+def test_organize_preserves_unrelated_source() -> None:
+    from furatena.catalog._studio_pages import _patch
+
+    original = "---\ntitle: 'Page'  # keep\nredirect_from:\n  - /docs/first/\n  - /docs/second/\norder: 42  # rank\n---\n\n**Body**\n"
+    updated = _patch(original, "redirect_from", ["/docs/third/"])
+    assert updated == original.replace(
+        "redirect_from:\n  - /docs/first/\n  - /docs/second/", 'redirect_from: ["/docs/third/"]'
+    )
+    assert _patch(updated, "order", 15) == updated.replace("42", "15")

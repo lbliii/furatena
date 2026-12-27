@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlencode
 
 from furatena.catalog.home_landing import search_available, static_nav_externalized
+from furatena.catalog.rewrites import is_doc_path, redirect_paths
 
 if TYPE_CHECKING:
     from furatena.catalog.authoring import AuthorOperationResult
@@ -988,6 +989,15 @@ class DocsApp:
             permission=AccessPermission.READ,
         ):
             raise NotFound("Page not found.")
+        if self.catalog.strip_identity_route(path).rstrip("/") + "/" in redirect_paths(match.node):
+            target = self.catalog.scoped_url(match.node.url)
+            if request.query:
+                target += "?" + urlencode(request.query)
+            return (
+                Response("", status=307)
+                .with_header("Location", target)
+                .with_header("Cache-Control", "private, no-store")
+            )
         return self._render_negotiated_node(match.node, request, locale_match=match)
 
     def _edition_route_for_request(self, request: Request, segment: str):
@@ -1661,6 +1671,15 @@ class DocsApp:
             and self.catalog.can_access_node(node, subject, permission=AccessPermission.AUTHOR)
         )
 
+    def _studio_manageable(self, node: Any) -> bool:
+        mount = self.catalog.default_mount
+        return (
+            isinstance(self.author_store, FilesystemAuthorMutationStore)
+            and mount.source.provider == "filesystem"
+            and is_doc_path(node.url)
+            and node.url == f"/{node.slug}/"
+        )
+
     def _studio_library(self, request: Request) -> dict[str, Any]:
         subject = self._browser_author_subject()
         mount = self.catalog.default_mount
@@ -1682,6 +1701,8 @@ class DocsApp:
                     {
                         "title": node.title,
                         "path": node.source_path,
+                        "manage": node.slug if self._studio_manageable(node) else "",
+                        "label": node.nav_title,
                         "visibility": visibility,
                         "href": f"/docs/_author/studio?slug={quote(node.slug)}",
                     }

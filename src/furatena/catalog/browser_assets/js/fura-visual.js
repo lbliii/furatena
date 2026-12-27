@@ -222,21 +222,17 @@ export function mountVisual(form, field, model, onSource) {
     const menu = document.createElement("details");
     menu.className = "fura-menu";
     const trigger = document.createElement("summary");
-    trigger.textContent = "•••";
-    trigger.title = "Block actions";
-    trigger.setAttribute("aria-label", trigger.title);
+    window.FuraAuthor.tool(trigger, "more", "Block actions");
     const actions = document.createElement("div");
     actions.className = "fura-block-actions fura-popover";
     menu.append(trigger, actions);
     menu.ontoggle = () => {
       if (menu.open) actions.scrollIntoView({block: "nearest"});
     };
-    function action(text, title, handler) {
+    function action(icon, title, handler) {
       const control = document.createElement("button");
       control.type = "button";
-      control.textContent = text;
-      control.title = title;
-      control.setAttribute("aria-label", title);
+      window.FuraAuthor.tool(control, icon, title);
       control.onclick = () => { if (!locked()) handler(getPos()); };
       actions.append(control);
     }
@@ -251,18 +247,18 @@ export function mountVisual(form, field, model, onSource) {
       commit(tr);
     }
     if (data.type === "source") {
-      action("Edit source", "Edit source block", pos => {
+      action("code", "Edit source block", pos => {
         const positions = [];
         serialize(editor.state.doc, positions);
         const block = positions.find(item => item.pos === pos);
         onSource(block.start, block.start + block.raw.length);
       });
     } else {
-      action("Edit", "Edit " + data.type, pos => insert(data, pos));
-      action("Move up", "Move block up", pos => move(pos, -1));
-      action("Move down", "Move block down", pos => move(pos, 1));
-      action("Duplicate", "Duplicate block", pos => commit(editor.state.tr.insert(pos + node.nodeSize, node)));
-      action("Remove", "Remove block", pos => commit(editor.state.tr.delete(pos, pos + node.nodeSize)));
+      action("pencil", "Edit " + data.type, pos => insert(data, pos));
+      action("arrow-up", "Move block up", pos => move(pos, -1));
+      action("arrow-down", "Move block down", pos => move(pos, 1));
+      action("copy", "Duplicate block", pos => commit(editor.state.tr.insert(pos + node.nodeSize, node)));
+      action("trash", "Remove block", pos => commit(editor.state.tr.delete(pos, pos + node.nodeSize)));
     }
     const preview = renderComponent(data);
     preview.ondblclick = event => {
