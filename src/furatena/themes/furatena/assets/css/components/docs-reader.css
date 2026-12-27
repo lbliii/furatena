@@ -10,7 +10,7 @@
     --reader-field-size: 16px;
     --reader-caption: 12px;
     --reader-tool-gap: 2px;
-    --reader-control-gap: var(--reader-control-gap);
+    --reader-control-gap: 6px;
     --reader-focus-ring: 2px solid var(--accent, currentColor);
     --reader-pressed: color-mix(in srgb, var(--accent, currentColor) 20%, var(--bg, Canvas));
     --reader-compact-width: 90%;
