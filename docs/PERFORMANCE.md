@@ -111,6 +111,40 @@ and still check the policy of each page in an allowed mount.
 [HTTP checks](../tests/test_chirp_docs_graph_query.py) ·
 [Cache checks](../tests/test_live_artifact_cache.py)
 
+## First and distinct searches on a frozen site
+
+Build the site once from the same checkout for both implementations. Use
+the frozen search script from the updated tree for both runs.
+
+```bash
+export PYTHON_GIL=0 PYTHONHASHSEED=1
+uv run fura build --catalog-only --workers 2
+baseline=$(mktemp -d)
+git archive 10aa761f src | tar -x -C "$baseline"
+PYTHONPATH="$baseline/src" uv run python benchmarks/frozen_search.py
+PYTHONPATH="$PWD/src" uv run python benchmarks/frozen_search.py
+```
+
+[The benchmark](../benchmarks/frozen_search.py) sends a readiness request
+through Chirp's in-process client, then requests `installation` and 20 more
+distinct terms per route. Each run uses a fresh app with one worker. The
+first semantic request includes building the TF-IDF vectors. The timer
+excludes app startup, network transfer and client-side JSON decoding.
+
+The table shows median milliseconds across three runs on arm64 macOS
+27.2.1, free-threaded CPython 3.14.8, with 424 frozen pages. The last two
+columns use each run's median over the 20 distinct follow-up queries.
+
+| Route | First before | First after | Distinct before | Distinct after |
+| --- | ---: | ---: | ---: | ---: |
+| `/search.json` | 17.668 | 7.210 | 48.348 | 4.619 |
+| `/search/semantic` | 66.397 | 54.959 | 50.149 | 6.757 |
+
+All sampled result IDs, ordering and scores matched. Snippets can differ
+because they use the indexed plain text when available. This avoids opening
+syntax trees and parsing Markdown during ranking. The semantic index keeps
+one vector length per chunk and skips scoring chunks without a shared term.
+
 ## Tiered shard residency profile
 
 Measure descriptor memory, cold-first and hot node-id routing, and Python

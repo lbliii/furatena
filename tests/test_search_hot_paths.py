@@ -124,3 +124,26 @@ def test_wrapped_description_and_simple_tags_use_safe_accelerator(monkeypatch) -
     monkeypatch.setattr(parse_module, "_FAST_SAFE_LOADER", loader)
     monkeypatch.setattr(parse_module.yaml, "safe_load", unexpected_fallback)
     assert parse_module._load_header(header) == expected
+
+
+def test_indexed_snippets_never_reopen_documents(monkeypatch) -> None:
+    def unexpected_read(*args, **kwargs):
+        raise AssertionError("Search reopened the indexed document")
+
+    monkeypatch.setattr(search_module, "plain_text", unexpected_read)
+    monkeypatch.setattr(search_module, "excerpt_text", unexpected_read)
+    early = replace(_node(0), body_text="Intro\nNeedle in the indexed text.")
+    late = replace(_node(1), body_text="prefix " * 60 + "Needle near the end.")
+    described = replace(_node(2), description="Needle in the summary.")
+    first, second, third = search_module.search_nodes([early, late, described], "needle")
+    assert first.snippet == described.description
+    assert second.snippet == "Intro Needle in the indexed text."
+    assert third.snippet.startswith("…")
+    assert third.snippet.endswith("Needle near the end.")
+    assert len(third.snippet) <= 240
+
+
+def test_search_without_indexed_text_still_extracts_markdown() -> None:
+    node = replace(_node(0), body_text="", body_md="# Guide\n\nThe **needle** is here.")
+    (hit,) = search_module.search_nodes([node], "needle")
+    assert "needle" in hit.snippet and "**" not in hit.snippet

@@ -243,12 +243,19 @@ def _snippet(
         if needle in desc.lower() or any(t in desc.lower() for t in terms):
             return desc
 
-    excerpt = excerpt_text(node, document, source=node.body_md, max_chars=240)
+    # Match against the same text we scored. Frozen pages already carry this
+    # projection, so a hit need not decode a sidecar or reparse Markdown.
+    body = node.body_text
+    excerpt = (
+        body[:240].replace("\n", " ").strip()
+        if body
+        else excerpt_text(node, document, source=node.body_md, max_chars=240)
+    )
     lower = excerpt.lower()
     if needle in lower or any(term in lower for term in terms):
         return excerpt
 
-    body = plain_text(node, document, source=node.body_md)
+    body = body or plain_text(node, document, source=node.body_md)
     lower = body.lower()
     idx = lower.find(needle)
     if idx < 0:

@@ -198,3 +198,42 @@ def test_serializing_chunks_skips_scoring_and_concurrent_queries_share_vectors()
         build.assert_called_once()
     assert index.to_json() == payload
     assert EmbeddingIndex.from_json(payload).similar(chunk_id) == index.similar(chunk_id)
+
+
+def test_scoring_reuses_chunk_norms_and_preserves_cosine_weights(monkeypatch) -> None:
+    import math
+
+    from furatena.catalog.chunks import DocChunk
+
+    def chunk(key: str, text: str) -> DocChunk:
+        return DocChunk(key, key, "/", "", "", text, "docs", "latest")
+
+    index = EmbeddingIndex(
+        (
+            chunk("both", "blue blue green"),
+            chunk("one", "blue"),
+            chunk("empty", ""),
+            chunk("unrelated", "yellow"),
+        )
+    )
+    norm = index._norm
+    calls = []
+
+    def counted(vector):
+        calls.append(len(vector))
+        return norm(vector)
+
+    monkeypatch.setattr(index, "_norm", counted)
+    exact, partial = index.search("blue")
+    assert exact.chunk.chunk_id == "one"
+    assert exact.score == pytest.approx(1)
+    blue = 1 + math.log(5 / 3)
+    green = 1 + math.log(5 / 2)
+    assert partial.score == pytest.approx(2 * blue / math.hypot(2 * blue, green))
+    assert len(calls) == len(index.chunks) + 1
+    assert index.search("blue", mount="other") == []
+    assert index.search("blue", edition="old") == []
+    assert index.search("unknown") == []
+    assert index.similar("one") == [partial]
+    assert index.similar("empty") == []
+    assert len(calls) == len(index.chunks) + 4
