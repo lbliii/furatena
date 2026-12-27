@@ -2,6 +2,66 @@
   var searchRequest = 0;
   var searchModalActiveIndex = -1;
   var searchReturnFocus = null;
+
+  // A question is never shared by typing, opening a link or pressing Enter
+  // in search. Confirm the visible text before sending it to site authors.
+  document.addEventListener("click", async event => {
+    const button = event.target.closest("[data-search-gap]");
+    if (!button || button.disabled) return;
+    const modal = button.closest("#search-modal");
+    const field = document.getElementById(modal ? "search-modal-input" : "search-page-input");
+    const note = button.parentElement.querySelector("span");
+    const question = button.dataset.searchGap;
+    if (!field || !note || field.value.trim() !== question) return;
+    note.setAttribute("role", "status");
+    if (!button.hasAttribute("data-confirm")) {
+      const original = note.textContent;
+      const label = button.getAttribute("aria-label");
+      const reset = () => {
+        if (!button.disabled) {
+          note.textContent = original;
+          button.title = label;
+          button.setAttribute("aria-label", label);
+          button.removeAttribute("data-confirm");
+        }
+      };
+      button.dataset.confirm = "";
+      button.title = "Send question";
+      button.setAttribute("aria-label", button.title);
+      note.textContent = "Send this question to site authors?";
+      button.focus({preventScroll:true});
+      button.onblur = reset;
+      button.onkeydown = e => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          field.focus({preventScroll:true});
+        }
+      };
+      return;
+    }
+    button.disabled = true;
+    note.textContent = "Sending…";
+    const edition = modal ? "" : field.form?.elements.channel?.value || "";
+    const proof = document.querySelector('meta[name="csrf-token"]')?.content;
+    try {
+      const response = await fetch("/search/questions", {
+        method:"POST", mode:"same-origin", redirect:"error",
+        headers:{"X-Fura-Question":"1", ...(proof ? {"X-CSRF-Token":proof} : {})},
+        body:new URLSearchParams({question, edition}),
+      });
+      if (!response.ok || !(await response.json()).ok) throw new Error();
+      note.textContent = "Shared with authors";
+      button.remove();
+      if (document.activeElement === document.body) field.focus({preventScroll:true});
+    } catch {
+      button.disabled = false;
+      note.textContent = "Couldn’t send. Try again.";
+      button.removeAttribute("data-confirm");
+      button.onblur = null;
+      button.setAttribute("aria-label", "Retry sharing");
+      button.title = "Retry sharing";
+    }
+  });
   var searchScroll;
 
   function searchModalElements() {

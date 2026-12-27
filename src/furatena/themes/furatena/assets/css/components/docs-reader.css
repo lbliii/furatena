@@ -1802,3 +1802,14 @@
     }
   }
 }
+
+.fura-root .search-answer-gap > [data-search-gap] {
+  display:grid; place-items:center; flex:none;
+  width:var(--reader-target); height:var(--reader-target);
+  border:0; padding:0; border-radius:var(--reader-radius);
+  color:var(--accent); background:transparent; cursor:pointer;
+  & svg { width:16px; height:16px; }
+  &:is(:hover,:focus-visible,:active,[data-confirm]) {background:var(--selection)}
+  &:disabled {cursor:wait; opacity:.6}
+  @media (scripting:none) {display:none}
+}

@@ -273,6 +273,51 @@
   }
   window.FuraPages = {bind};
 
+  document.addEventListener("click", async event => {
+    const button = event.target.closest("[data-answer-question], [data-resolve-question]");
+    if (!button) return;
+    const box = button.closest("[data-reader-questions]");
+    const row = button.closest("li");
+    const root = box.closest("#author-dashboard");
+    const status = root.querySelector("[data-question-feedback]");
+    status.textContent = "";
+    if (button.hasAttribute("data-answer-question")) {
+      const details = root.querySelector(".fura-new-page");
+      const field = details.querySelector('[name="title"]');
+      details.open = true;
+      prepareNewPage(details);
+      if (!field.value) {
+        field.value = row.querySelector("a").textContent;
+        field.dispatchEvent(new Event("input"));
+      }
+      field.focus();
+      field.select();
+      return;
+    }
+    button.disabled = true;
+    try {
+      const response = await fetch("/search/questions", {
+        method:"POST", mode:"same-origin", redirect:"error",
+        headers:{"X-Fura-Question":"1", "X-CSRF-Token":root.querySelector('[name="_csrf_token"]').value},
+        body:new URLSearchParams({resolve:button.dataset.resolveQuestion}),
+      });
+      if (!response.ok || !(await response.json()).ok) throw new Error();
+      row.remove();
+      const count = box.querySelectorAll("li").length;
+      box.querySelector("summary span").textContent = count;
+      if (count) box.querySelector("summary").focus();
+      else {
+        box.remove();
+        root.querySelector('.fura-library [name="q"]').focus();
+      }
+      status.textContent = "Question resolved";
+      setTimeout(() => { if (status.textContent === "Question resolved") status.textContent = ""; }, 2000);
+    } catch {
+      button.disabled = false;
+      status.textContent = "Couldn’t resolve. Try again.";
+    }
+  });
+
   document.addEventListener("toggle", event => {
     if (!event.target.matches(".fura-new-page")) return;
     const summary = event.target.querySelector("summary");

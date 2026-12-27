@@ -2728,3 +2728,62 @@ async def test_large_reference_table_on_phone(tmp_path: Path) -> None:
             )
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_question_sharing_is_explicit_and_actionable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FURA_RUNTIME_STATE_ROOT", str(tmp_path))
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+    )
+    question = "How do I install an underwater banjo?"
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 320, "height": 740}, has_touch=True)
+            await page.route("**/*", _serve_docs(docs))
+            posts = []
+            page.on(
+                "request",
+                lambda r: posts.append(r) if r.url.endswith("/search/questions") else None,
+            )
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await page.keyboard.press("Control+k")
+            field = page.locator("#search-modal-input")
+            await field.fill(question)
+            send = page.locator("#search-modal [data-search-gap]")
+            await expect(send).to_be_visible()
+            await send.press("Enter")
+            await expect(send).to_have_accessible_name("Send question")
+            await page.keyboard.press("Escape")
+            await expect(field).to_be_focused()
+            assert not posts
+            await send.tap()
+            await send.tap()
+            await expect(page.locator("#search-modal .search-answer-gap")).to_have_text(
+                "Shared with authors"
+            )
+            assert len(posts) == 1
+            await page.goto(ORIGIN + "/docs/_author/dashboard")
+            inbox = page.locator("[data-reader-questions]")
+            await inbox.locator("summary").click()
+            await expect(inbox.locator("li a")).to_have_text(question)
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await inbox.locator("[data-answer-question]").click()
+            await expect(page.locator('.fura-new-page [name="title"]')).to_have_value(question)
+            await expect(page.locator('.fura-new-page [name="slug"]')).to_have_value(
+                "docs/how-do-i-install-an-underwater-banjo"
+            )
+            await inbox.locator("[data-resolve-question]").click()
+            await expect(inbox).to_have_count(0)
+            await page.reload()
+            await expect(inbox).to_have_count(0)
+        finally:
+            await browser.close()

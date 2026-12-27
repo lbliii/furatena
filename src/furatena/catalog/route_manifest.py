@@ -64,6 +64,7 @@ _FRAGMENT_CONTRACTS = {
 }
 
 _RESPONSE_CONTRACTS = {
+    "reader_question": "json",
     "author_settings": "private-settings",
     "author_settings_update": "json",
     "author_stale": "json",

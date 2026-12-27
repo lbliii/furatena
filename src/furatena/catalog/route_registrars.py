@@ -30,6 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog import _reader_questions
 from furatena.catalog._studio_impact import studio_impact
 from furatena.catalog._studio_pages import organize
 from furatena.catalog._studio_publication import verify_publication
@@ -704,6 +705,11 @@ def register_author_routes(docs: Any, app: App) -> None:
         if _query_bool(request, "json", default=False):
             return _json_response({"ok": True, "data": ctx["author_dashboard"]})
         ctx["library"] = self._studio_library(request)
+        if _reader_questions.can_manage(self):
+            try:
+                ctx["library"]["questions"] = _reader_questions.inbox(self)
+            except OSError, sqlite3.Error:
+                ctx["library"]["inbox_unavailable"] = True
         return Page.mounted("views/author_dashboard.html", **ctx)
 
     @app.route(
@@ -1377,6 +1383,46 @@ def register_search_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
 
+    @app.route("/search/questions", methods=["POST"])
+    async def reader_question(request: Request):
+        def result(status: int):
+            return _json_response({"ok": status == 200}, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
+
+        if not _reader_questions.enabled(self):
+            return result(404)
+        # The optional public endpoint has no session. Require an explicit,
+        # same-origin fetch. Author mode also uses the normal CSRF middleware.
+        if (
+            request.headers.get("X-Fura-Question") != "1"
+            or request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
+        ):
+            return result(403)
+        if len(await request.body()) > 4096:
+            return result(413)
+        form = await request.form()
+        self._ensure_catalog()
+        question = " ".join(str(form.get("question") or "").split())
+        resolve = str(form.get("resolve") or "")
+        if resolve:
+            if not _reader_questions.can_manage(self):
+                return result(403)
+        elif not 3 <= len(question) <= 180 or not question.isprintable():
+            return result(422)
+        edition = str(form.get("edition") or self.catalog.active_channel or "latest")
+        try:
+            await asyncio.to_thread(
+                _reader_questions.inbox, self, question=question, edition=edition, resolve=resolve
+            )
+        except OSError, sqlite3.Error:
+            return result(503)
+        except ValueError:
+            return result(422)
+        except OverflowError:
+            return result(429)
+        return result(200)
+
     @app.route("/search", template="search.html")
     def search(request: Request):
         self._ensure_catalog()
@@ -1403,6 +1449,9 @@ def register_search_routes(docs: Any, app: App) -> None:
             global_search=global_search,
             partial=partial,
             scoped=scoped,
+        )
+        ctx["question_box"] = _reader_questions.enabled(self) and not self._include_private_output(
+            request
         )
         if partial:
             ctx["search_oob"] = True
@@ -1480,6 +1529,8 @@ def register_search_routes(docs: Any, app: App) -> None:
         return Fragment(
             "partials/search_suggest.html",
             "search_suggest",
+            question_box=_reader_questions.enabled(self)
+            and not self._include_private_output(request),
             search_scope=scoped.scope if scoped else "",
             search_query=query,
             hits=hits,
