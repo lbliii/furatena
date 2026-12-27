@@ -16,11 +16,254 @@
     return button;
   }
 
+  function prepareNewPage(details) {
+    const form = details.querySelector("form");
+    const {title, slug} = form.elements;
+    const path = form.querySelector("#new-page-path");
+    const toggle = form.querySelector("[data-path-toggle]");
+    if (!toggle.hidden) return title.focus();
+    let manual = !!slug.value;
+    function expand(open) {
+      path.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    function suggest() {
+      if (manual) return;
+      const name = title.value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      slug.value = name ? "docs/" + name : "";
+      toggle.title = slug.value || "Edit page path";
+    }
+    toggle.hidden = false;
+    expand(manual);
+    toggle.onclick = () => {
+      expand(path.hidden);
+      (path.hidden ? title : slug).focus();
+    };
+    title.oninput = suggest;
+    slug.oninput = () => { manual = !!slug.value; toggle.title = slug.value || "Edit page path"; };
+    slug.oninvalid = () => expand(true);
+    if (!manual) suggest();
+    (manual ? slug : title).focus();
+  }
+
+  async function organize(token, slug, action, fields = {}, signal) {
+    const response = await fetch("/docs/_author/studio/save", {
+      method: "POST", signal, headers: {"X-CSRF-Token": token},
+      body: new URLSearchParams({mode:"organize", action, slug, ...fields}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!data.ok) throw new Error(data.error || "Reopen Pages and try again.");
+    return data;
+  }
+
+  function rename(button) {
+    const row = button.closest("li");
+    const active = row.querySelector(".fura-rename input");
+    if (active) return active.focus();
+    const dashboard = row.closest("#author-dashboard");
+    const token = dashboard.querySelector('[name="_csrf_token"]').value;
+    const slug = button.dataset.rename;
+    const form = el("form");
+    form.className = "fura-rename fura-library-fields";
+    const input = el("input");
+    input.value = slug;
+    input.required = true;
+    input.spellcheck = false;
+    input.setAttribute("aria-label", "New page path");
+    const note = el("small", "The old address will redirect here.");
+    note.setAttribute("role", "status");
+    const close = () => { form.remove(); button.focus(); };
+    const apply = tool("Move and redirect", "check");
+    apply.type = "submit";
+    apply.disabled = true;
+    form.append(input, apply, tool("Cancel", "close", close), note);
+    row.append(form);
+    input.focus();
+    input.setSelectionRange(slug.lastIndexOf("/") + 1, slug.length);
+    form.onkeydown = e => { if (e.key === "Escape") close(); };
+    const update = () => { apply.disabled = !input.value.trim() || input.value.trim() === slug; };
+    input.oninput = update;
+    const loading = organize(token, slug, "load").catch(error => {
+      note.textContent = error.message;
+      return null;
+    });
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (apply.disabled || form.inert) return;
+      form.inert = true;
+      try {
+        const state = await loading;
+        if (!state || !form.isConnected) return;
+        if (!state.movable) throw new Error("Only individual pages can move.");
+        const result = await organize(token, slug, "move", {
+          revision:state.revision, destination:input.value.trim(),
+        });
+        followMove(result.url);
+      } catch (error) {
+        note.textContent = error.message;
+      } finally {
+        form.inert = false;
+        input.focus();
+      }
+    };
+  }
+
+  function followMove(path) {
+    const url = new URL(location.href);
+    url.searchParams.set("q", path.slice(1, -1) + ".md");
+    for (const key of ["page", "new", "slug", "title"]) url.searchParams.delete(key);
+    location.replace(url);
+  }
+
+  // Only allow drops between visible peers. Use the server's full ordering
+  // (including off-screen siblings), revision and access checks for writes.
+  let drag, ordering = false;
+  const leaf = '#docs-sidebar a.chirp-theme-docs-nav__leaf-link[href^="/docs/"]';
+  const path = link => new URL(link.href).pathname.slice(1, -1);
+  const navToken = () => document.querySelector('[data-navigation-token] input')?.value;
+  async function reorder(from, to) {
+    const token = navToken();
+    if (!token || ordering || !from.isConnected || from.parentNode !== to.parentNode) return;
+    ordering = true;
+    const slug = path(from);
+    const notice = el("div", "Updating navigation…");
+    notice.dataset.organized = "";
+    notice.setAttribute("role", "status");
+    document.querySelector("body > [data-organized]")?.remove();
+    document.body.append(notice);
+    try {
+      const state = await organize(token, slug, "load");
+      const before = state.pages.map(p => p.slug);
+      const order = before.slice();
+      const source = order.indexOf(slug), destination = order.indexOf(path(to));
+      if (source < 0 || destination < 0 || source === destination) throw new Error("Choose a page in the same group.");
+      order.splice(destination, 0, ...order.splice(source, 1));
+      const save = (revision, values) => organize(token, slug, "order", {revision, values:JSON.stringify(values)});
+      const result = await save(state.revision, order);
+      if (from.isConnected && from.parentNode === to.parentNode) {
+        if (source < destination) to.after(from);
+        else to.before(from);
+        from.focus({preventScroll:true});
+      }
+      const undo = {revision:result.revision, slug, source, destination, expires:Date.now() + 10000};
+      // Updating order can trigger a full metadata reload. Retain only the
+      // moved address and positions in this tab, never a list of private pages.
+      try { sessionStorage.setItem("fura-order", JSON.stringify(undo)); } catch {}
+      showUndo(notice, undo);
+    } catch (error) {
+      notice.textContent = error.message;
+    } finally {
+      ordering = false;
+      if (!notice.querySelector("button")) setTimeout(() => notice.remove(), 4500);
+    }
+  }
+
+  function showUndo(notice, undo) {
+    notice.textContent = "Navigation updated";
+    const button = el("button", "Undo");
+    const clear = () => {
+      try {
+        if (JSON.parse(sessionStorage.getItem("fura-order"))?.revision === undo.revision) {
+          sessionStorage.removeItem("fura-order");
+        }
+      } catch {}
+    };
+    const timeout = setTimeout(() => {
+      clear();
+      if (button.matches(":focus")) button.onblur = () => notice.remove();
+      else notice.remove();
+    }, undo.expires - Date.now());
+    button.onclick = async () => {
+      if (ordering) return;
+      clearTimeout(timeout);
+      clear();
+      ordering = button.disabled = true;
+      try {
+        const token = navToken();
+        const state = await organize(token, undo.slug, "load");
+        const order = state.pages.map(item => item.slug);
+        if (state.revision !== undo.revision || order[undo.destination] !== undo.slug) {
+          throw new Error("Navigation changed. Reopen Pages.");
+        }
+        order.splice(undo.source, 0, ...order.splice(undo.destination, 1));
+        await organize(token, undo.slug, "order", {revision:state.revision, values:JSON.stringify(order)});
+        notice.textContent = "Order restored";
+        if (!document.querySelector("#author-studio-workspace")) location.reload();
+      } catch (error) {
+        notice.textContent = error.message;
+      } finally {
+        ordering = false;
+        setTimeout(() => notice.remove(), 3500);
+      }
+    };
+    notice.append(button);
+  }
+
+  function clearDrop() {
+    if (drag?.target) delete drag.target.dataset.drop;
+    drag = null;
+  }
+  document.addEventListener("dragstart", e => {
+    const link = e.target.closest?.(leaf);
+    if (link && navToken()) drag = {link};
+  });
+  document.addEventListener("dragend", clearDrop);
+  document.addEventListener("dragover", e => {
+    if (!drag) return;
+    if (drag.target) delete drag.target.dataset.drop;
+    const target = e.target.closest?.(leaf);
+    drag.target = null;
+    if (!target || target === drag.link || target.parentNode !== drag.link.parentNode) return;
+    e.preventDefault();
+    drag.target = target;
+    target.dataset.drop = drag.link.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING ? "after" : "before";
+  });
+  document.addEventListener("drop", e => {
+    if (!drag) return;
+    const {link, target} = drag;
+    clearDrop();
+    if (!target?.contains(e.target)) return;
+    e.preventDefault();
+    reorder(link, target);
+  });
+  document.addEventListener("keydown", e => {
+    const link = e.target.closest?.(leaf);
+    if (!link || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key) || !navToken()) return;
+    e.preventDefault();
+    const neighbor = e.key === "ArrowUp" ? link.previousElementSibling : link.nextElementSibling;
+    if (neighbor?.matches(leaf)) reorder(link, neighbor);
+  });
+
+  function bind(root) {
+    if (navToken() && !document.querySelector("body > [data-organized]")) {
+      try {
+        const undo = JSON.parse(sessionStorage.getItem("fura-order"));
+        if (undo?.expires > Date.now()) {
+          const notice = el("div");
+          notice.dataset.organized = "";
+          notice.setAttribute("role", "status");
+          document.body.append(notice);
+          showUndo(notice, undo);
+        } else sessionStorage.removeItem("fura-order");
+      } catch {}
+    }
+    if (!root) return;
+    root.querySelectorAll("[data-rename]").forEach(button => {
+      button.hidden = false;
+      button.onclick = () => rename(button);
+    });
+    const details = root.querySelector(".fura-new-page[open]");
+    if (details) prepareNewPage(details);
+  }
+  window.FuraPages = {bind};
+
   document.addEventListener("toggle", event => {
     if (!event.target.matches(".fura-new-page")) return;
     const summary = event.target.querySelector("summary");
     summary.title = event.target.open ? "Close new page" : "New page";
     summary.setAttribute("aria-label", summary.title);
+    if (event.target.open) prepareNewPage(event.target);
   }, true);
 
   document.addEventListener("click", async event => {
@@ -41,15 +284,7 @@
     let state, mode, saving = false;
     let selected = slug;
 
-    async function send(action, fields = {}) {
-      const response = await fetch("/docs/_author/studio/save", {
-        method: "POST", signal: request.signal, headers: {"X-CSRF-Token": token},
-        body: new URLSearchParams({mode: "organize", action, slug, ...fields}),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!data.ok) throw new Error(data.error || "Reopen Pages and try again.");
-      return data;
-    }
+    const send = (action, fields) => organize(token, slug, action, fields, request.signal);
 
     function showError(reason) {
       if (request.signal.aborted) return;
@@ -198,7 +433,7 @@
     panel.oncancel = e => { if (saving) e.preventDefault(); };
     panel.onclose = () => request.abort();
     for (const button of form.querySelectorAll("[data-close]")) button.onclick = () => panel.close();
-    title.textContent = opener.previousElementSibling.querySelector("strong").title;
+    title.textContent = opener.closest("li").querySelector("strong").title;
     title.title = "/" + slug + "/";
     body.replaceChildren();
     status.textContent = "Loading…";
@@ -218,10 +453,7 @@
         });
         panel.close();
         if (mode === "move") {
-          const url = new URL(location.href);
-          url.searchParams.set("q", result.url.slice(1, -1) + ".md");
-          url.searchParams.delete("page");
-          location.replace(url);
+          followMove(result.url);
         } else {
           const notice = root.querySelector("[data-organized]");
           notice.textContent = mode === "order" ? "Navigation saved" : "Redirects saved";

@@ -50,12 +50,75 @@
       range.toString().length].join("-");
   }
 
+  let anchorPoint;
+
+  // Reuse the authorized workspace in the reading column. Never serialize the
+  // rendered article, which can include computed or expanded content.
+  function bindProse(page, chrome) {
+    const slot = chrome.parentElement.querySelector(".chirp-theme-docs-layout__article-slot");
+    const article = slot?.querySelector("article > .docs-content");
+    if (!article || !window.htmx?.process || !window.getSelection) return;
+    article.dataset.editableProse = "";
+    let timer, opening;
+    article.addEventListener("click", event => {
+      clearTimeout(timer);
+      const p = event.target.closest("p");
+      if (!p || p.parentElement !== article || event.detail !== 1 || event.defaultPrevented ||
+          event.altKey || event.metaKey || event.shiftKey || event.ctrlKey ||
+          event.target.closest("a, button, input, code, img, [contenteditable]") ||
+          !getSelection()?.isCollapsed || opening) return;
+      const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+      const range = caret ? document.createRange() : document.caretRangeFromPoint?.(event.clientX, event.clientY);
+      if (caret) range.setStart(caret.offsetNode, caret.offset);
+      if (!range || !p.contains(range.startContainer)) return;
+      range.setEnd(range.startContainer, range.startOffset);
+      range.setStart(p, 0);
+      const normal = node => node.textContent.replace(/\s+/g, " ").trim();
+      const text = normal(p);
+      const peers = [...article.querySelectorAll(":scope > p")].filter(node => normal(node) === text);
+      const point = {text:p.textContent, offset:range.toString().length, y:event.clientY,
+        occurrence:peers.indexOf(p), count:peers.length};
+      timer = setTimeout(async () => {
+        if (!p.isConnected || !getSelection()?.isCollapsed) return;
+        opening = true;
+        article.setAttribute("aria-busy", "true");
+        try {
+          const response = await fetch(page.href, {cache:"no-store"});
+          if (!response.ok || response.redirected) throw new Error();
+          const template = document.createElement("template");
+          template.innerHTML = await response.text();
+          const root = template.content.querySelector("main#author-studio-workspace");
+          const form = root?.querySelector("#author-studio-form");
+          if (!form || !root.querySelector("#studio-visual") ||
+              form.elements.source_revision.value !== page.dataset.revision) throw new Error();
+          if (!p.isConnected || !getSelection()?.isCollapsed) return;
+          anchorPoint = point;
+          window.FuraDocsTOC?.cleanup();
+          // A site skin can override the reader defaults for article paragraphs.
+          const prose = getComputedStyle(p);
+          slot.style.setProperty("--reader-body", prose.fontSize);
+          slot.style.setProperty("--reader-leading", prose.lineHeight);
+          slot.classList.add("fura-inline-editor");
+          slot.replaceChildren(root);
+          htmx.process(root);
+          window.FuraAuthor.bindStudioReview();
+        } catch {
+          if (page.isConnected) location.assign(page.href);
+        } finally {
+          article.removeAttribute("aria-busy");
+          opening = false;
+        }
+      }, 240);
+    });
+  }
+
   function bindReader() {
     const chrome = document.querySelector("#fura-author-chrome");
     const page = chrome?.querySelector("[data-edit-page]");
     const map = chrome?.querySelector("[data-editable-sections]");
     if (!page || !map || map.dataset.bound) return;
     map.dataset.bound = "true";
+    bindProse(page, chrome);
     for (const item of map.content.children) {
       const anchor = item.dataset.anchor;
       const matches = document.querySelectorAll(".docs-content :is(h1,h2,h3,h4,h5,h6)#" + CSS.escape(anchor));
@@ -214,7 +277,11 @@
           revealRange(field, start, end);
         });
         host.hidden = false;
-        if (restoreVisual) composer.restore(restoreVisual);
+        if (anchorPoint) {
+          composer.placeCaret(anchorPoint);
+          anchorPoint = null;
+        } else if (restoreVisual) composer.restore(restoreVisual);
+        else if (studio.dataset.authorStudioMode === "create" && !window.FuraAuthor.studioHasDraft(sourceField)) composer.startWriting();
         else if (focus || field.selectionStart !== field.selectionEnd) {
           composer.jump(field.selectionStart, field.selectionEnd, focus);
         }
@@ -238,7 +305,9 @@
   function fitToolbar() {
     const preview = studio?.querySelector('[data-studio-view="preview"]');
     if (!preview) return;
-    const anchor = studio.querySelector(section && studio.parentElement.clientWidth < 356
+    // Leave room for a compact draft status beside the 40px touch targets.
+    const width = studio.querySelector(".fura-writing-bar").clientWidth;
+    const anchor = studio.querySelector(width < (section ? 336 : 296)
       ? '[data-studio-view="split"]' : '[data-studio-view="write"]');
     if (preview.nextElementSibling !== anchor) anchor.before(preview);
   }
@@ -353,15 +422,18 @@
   function update() {
     const dirty = window.FuraAuthor.studioHasDraft(sourceField);
     const status = studio.querySelector(".fura-save-state");
-    status.textContent = dirty ? "Unsaved" : status.hasAttribute("data-author-studio-saved") ? "Saved" : "";
-    delete status.dataset.error;
     status.dataset.unsaved = String(dirty);
     if (dirty) status.removeAttribute("data-author-studio-saved");
+    const review = studio.querySelector(".fura-review");
+    const actions = review.querySelector("[data-draft-actions]");
+    actions.hidden = !dirty && studio.dataset.authorStudioMode !== "create";
+    review.hidden = actions.hidden && !review.querySelector("[data-impact], #author-studio-review");
+    actions.querySelector("[data-discard-draft]").hidden = !dirty || studio.dataset.authorStudioOk === "false";
     const source = sourceField.value;
     const content = bodyOnly ? editor.value : source.slice(frontmatter(source).length);
     const title = studio.querySelector(":scope > header h1");
     // Keep the toolbar still while the writer edits the leading heading.
-    if (title) title.hidden = !!section || (visual && /^#(?:[ \t]|$)/.test(content.trimStart()));
+    if (title) title.hidden = !!studio.closest(".fura-inline-editor") || !!section || (visual && /^#(?:[ \t]|$)/.test(content.trimStart()));
     const words = content.match(/[\p{L}\p{N}]+/gu)?.length || 0;
     studio.querySelector("[data-writing-stats]").textContent = words + (words === 1 ? " word" : " words");
     const outline = studio.querySelector("[data-studio-outline]");
@@ -411,6 +483,72 @@
     else editor.setSelectionRange(position, position + text.length);
   }
 
+  // Float the existing controls, so keyboard access, selected states and
+  // formatting commands remain identical to the pinned Formatting menu.
+  let floating, selectionFrame, dismissed;
+  function selectionKey() {
+    const range = composer?.bookmark();
+    return range && range.from !== range.to ? range.from + ":" + range.to : null;
+  }
+  function hideSelection() {
+    if (!floating) return;
+    const box = floating;
+    floating = null;
+    box.hidePopover();
+    box.removeAttribute("popover");
+    box.style.removeProperty("left");
+    box.style.removeProperty("top");
+    box.parentElement.open = false;
+  }
+
+  function positionSelection() {
+    if (dismissed && dismissed === selectionKey()) return;
+    dismissed = null;
+    const selection = getSelection();
+    const host = studio?.querySelector("#studio-visual");
+    if (!visual || !host?.isConnected || host.hidden || !host.contains(selection?.anchorNode) ||
+        !host.contains(selection.focusNode) || selection.isCollapsed || !selection.rangeCount ||
+        !composer?.owns(selection.anchorNode) || studio.querySelector("dialog[open]") ||
+        (!host.contains(document.activeElement) && !floating?.contains(document.activeElement))) {
+      hideSelection();
+      return;
+    }
+    const box = studio.querySelector(".fura-format-tools .fura-popover");
+    if (!box?.showPopover || (box.parentElement.open && !floating)) return;
+    const bounds = host.getBoundingClientRect();
+    const range = selection.getRangeAt(0).getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const top = Math.max(bounds.top, viewport?.offsetTop || 0);
+    const bottom = Math.min(bounds.bottom, (viewport?.offsetTop || 0) + (viewport?.height || innerHeight));
+    if (!range.width || range.bottom < top || range.top > bottom) return hideSelection();
+    if (!floating) {
+      floating = box;
+      box.parentElement.open = true;
+      box.setAttribute("popover", "manual");
+      box.showPopover();
+    }
+    const {width, height} = box.getBoundingClientRect();
+    const left = Math.max(6, Math.min(innerWidth - width - 6, bounds.right - width));
+    box.style.left = Math.min(left, Math.max(bounds.left, (range.left + range.right - width) / 2)) + "px";
+    const above = range.top - height - 6;
+    box.style.top = (above >= top ? above : Math.min(bottom - height, range.bottom + 6)) + "px";
+  }
+  function scheduleSelection() {
+    if (!visual && !floating) return;
+    cancelAnimationFrame(selectionFrame);
+    selectionFrame = requestAnimationFrame(positionSelection);
+  }
+  document.addEventListener("selectionchange", scheduleSelection);
+  document.addEventListener("scroll", scheduleSelection, true);
+  window.addEventListener("resize", scheduleSelection);
+  document.addEventListener("pointerdown", event => {
+    if (floating?.contains(event.target)) event.preventDefault();
+    else {
+      dismissed = null;
+      hideSelection();
+    }
+  }, true);
+
   function closeMenus(event) {
     studio?.querySelectorAll(".fura-menu[open]").forEach(menu => {
       if (!menu.contains(event.target) ||
@@ -421,11 +559,33 @@
   document.addEventListener("click", closeMenus, true);
   document.addEventListener("focusin", closeMenus);
 
+  // A deliberate combined action belongs only to this exact file request.
+  // Failed validation, a different swap or another keystroke cancels it.
+  let intent;
+  function applyThen(next) {
+    if (!editor?.isConnected || editor.readOnly || editor.disabled || pending ||
+        sourceField.hasAttribute("data-reload-pending") || !window.FuraAuthor.studioHasDraft(sourceField)) return;
+    intent = {next, source:sourceField.value};
+    editor.form.requestSubmit();
+    intent = null;
+  }
+
+  function submitRevision(root) {
+    const form = root.querySelector("#author-studio-review");
+    const button = root.querySelector('[form="author-studio-review"]');
+    if (!form || button?.disabled) return;
+    form.requestSubmit();
+  }
+
   function bind() {
+    dismissed = null;
     bindReader();
-    window.FuraRecovery?.bind(document.querySelector("main#author-dashboard"));
+    const dashboard = document.querySelector("main#author-dashboard");
+    window.FuraPages?.bind(dashboard);
+    window.FuraRecovery?.bind(dashboard);
     const next = document.querySelector("main#author-studio-workspace");
     if (next === studio) return;
+    hideSelection();
     clearTimeout(timer);
     request?.abort();
     const samePage = studio && next && studio.dataset.authorStudioSlug === next.dataset.authorStudioSlug;
@@ -444,12 +604,21 @@
     savedBody = null;
     if (!sourceField?.form || !studio.querySelector("[data-live-preview]")) return;
     layout.observe(studio.parentElement);
+    const inline = studio.parentElement.classList.contains("fura-inline-editor");
+    if (inline) {
+      const back = studio.querySelector(".fura-studio-crumb a");
+      back.setAttribute("aria-label", "Return to reading");
+      back.title = "Return to reading";
+      back.href = location.href;
+      back.onclick = event => { event.preventDefault(); location.reload(); };
+      studio.querySelector("[data-return-page]")?.remove();
+    }
     studio.querySelector('label[for="author-studio-source"]').hidden = true;
     if (!retained) suffix = "";
     if (!samePage) {
       section = null;
       pending = null;
-      const area = new URLSearchParams(location.search).get("view");
+      const area = inline ? "visual" : new URLSearchParams(location.search).get("view");
       visual = area === "visual" && !!studio.querySelector("#studio-visual");
       bodyOnly = visual || area === "body";
       live = false;
@@ -461,8 +630,6 @@
     const toggle = studio.querySelector("[data-live-preview]");
     toggle.parentElement.hidden = false;
     toggle.checked = live;
-    const save = studio.querySelector('[form="author-studio-form"]');
-    save.title = save.getAttribute("aria-label") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘ S)" : " (Ctrl S)");
     studio.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (button?.dataset.editArea && !editor.readOnly && !editor.disabled) {
@@ -484,10 +651,16 @@
         if (mode === "preview") setView("write");
         wholePage();
       }
+      if (button?.hasAttribute("data-submit-draft")) applyThen(submitRevision);
       if (button?.dataset.visualAction) composer?.format(button.dataset.visualAction);
       if (button?.dataset.format) {
-        if (visual) composer?.format(button.dataset.format);
-        else format(button.dataset.format);
+        hideSelection();
+        if (visual) {
+          composer?.format(button.dataset.format);
+          // A mark can recreate the DOM selection. Keep the palette dismissed
+          // until the writer makes a new selection.
+          dismissed = selectionKey();
+        } else format(button.dataset.format);
       }
       if (button?.dataset.studioView) {
         if (button.dataset.studioView === "preview") live = toggle.checked = true;
@@ -544,7 +717,18 @@
     if (rich) setArea(true, true);
     window.FuraRecovery?.bind(studio, source => {
       sourceField.value = source;
-      wholePage(false);
+      if (section && (!source.startsWith(section.before) || !source.endsWith(suffix) ||
+          source.length < section.before.length + suffix.length)) wholePage(false);
+      else {
+        const saved = recall();
+        if (saved && visual) restoreVisual = saved;
+        setArea(bodyOnly, visual);
+        if (saved && !visual) {
+          editor.focus({preventScroll:true});
+          editor.setSelectionRange(saved.from, saved.to);
+          editor.scrollTop = saved.top;
+        }
+      }
       setView("write");
       sourceField.dispatchEvent(new Event("input", {bubbles: true}));
     });
@@ -552,7 +736,17 @@
       editor.setSelectionRange(pending.start, pending.end);
       editor.scrollTop = pending.scroll;
       if (pending.focus) editor.focus({preventScroll: true});
+      const action = pending.approved;
       pending = null;
+      if (saved && action && action.source === sourceField.value) {
+        const root = studio;
+        queueMicrotask(() => {
+          if (studio === root && root.isConnected && sourceField.value === action.source &&
+              !sourceField.hasAttribute("data-reload-pending") && !window.FuraAuthor.studioHasDraft(sourceField)) {
+            action.next(root);
+          }
+        });
+      }
     }
   }
 
@@ -562,14 +756,26 @@
       return;
     }
     const menu = studio?.querySelector(".fura-menu[open]");
+    if (event.key === "Escape" && floating) {
+      dismissed = selectionKey();
+      hideSelection();
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape" && menu) {
       menu.open = false;
       menu.querySelector("summary").focus();
       event.preventDefault();
       return;
     }
+    if (event.key === "Escape" && studio?.closest(".fura-inline-editor") && !event.defaultPrevented &&
+        !studio.querySelector("dialog[open]")) {
+      studio.querySelector(".fura-studio-crumb a").click();
+      return;
+    }
     if (event.key === "Escape" && section && editor?.isConnected &&
-        !window.FuraAuthor.studioHasDraft(sourceField) && !event.defaultPrevented &&
+        (!window.FuraAuthor.studioHasDraft(sourceField) || window.FuraRecovery?.isSaved(sourceField)) &&
+        !event.defaultPrevented &&
         !document.querySelector("dialog[open]")) {
       studio.querySelector("[data-return-page]")?.click();
       return;
@@ -578,7 +784,7 @@
     const key = event.key.toLowerCase();
     if (key === "s") {
       event.preventDefault();
-      if (!editor.readOnly && !editor.disabled) editor.form.requestSubmit();
+      if (!editor.readOnly && !editor.disabled) window.FuraRecovery?.flushNow();
     } else if (event.target === editor && ["b", "i", "k"].includes(key)) {
       event.preventDefault();
       format({b: "bold", i: "italic", k: "link"}[key]);
@@ -589,7 +795,7 @@
     const ctx = event.detail.ctx;
     if (ctx.sourceElement !== editor.form) {
       if (ctx.target?.contains(studio) && ctx.target !== studio &&
-          window.FuraAuthor.studioHasDraft(sourceField) &&
+          window.FuraAuthor.studioHasDraft(sourceField) && !window.FuraRecovery?.isSaved(sourceField) &&
           !window.confirm("Leave this page and discard unsaved changes?")) {
         event.preventDefault();
       }
@@ -599,13 +805,13 @@
       event.preventDefault();
       return;
     }
-    pending = {start: editor.selectionStart, end: editor.selectionEnd, scroll: editor.scrollTop,
+    pending = {intent, ctx, start: editor.selectionStart, end: editor.selectionEnd, scroll: editor.scrollTop,
       focus: document.activeElement === editor || (visual && composer?.owns(document.activeElement))};
     editor.readOnly = true;
     const status = studio.querySelector(".fura-save-state");
     delete status.dataset.error;
     delete status.dataset.unsaved;
-    status.textContent = "Saving…";
+    status.textContent = "Applying…";
   });
   document.addEventListener("htmx:before:swap", event => {
     const ctx = event.detail.ctx;
@@ -614,6 +820,10 @@
     // draft intact. Never swap an expired session, login or JSON error into it.
     const response = document.createElement("template");
     response.innerHTML = ctx.text || "";
+    if (pending?.ctx === ctx && ctx.response?.status === 200 &&
+        response.content.querySelector("#author-studio-workspace [data-author-studio-saved]")) {
+      pending.approved = pending.intent;
+    }
     if (!response.content.querySelector("#author-studio-workspace")) {
       ctx.swap = "none";
       event.preventDefault();
@@ -628,8 +838,36 @@
     const status = studio.querySelector(".fura-save-state");
     status.dataset.error = "";
     status.textContent = denied
-      ? "Save failed · check your access and retry"
-      : "Save failed · check your connection and retry";
+      ? "Apply failed · check your access and retry"
+      : "Apply failed · check your connection and retry";
   });
-  window.FuraStudio = {bind};
+  // Session-only numeric offsets, keyed to the exact acknowledged private copy.
+  // Neither Markdown nor the selected text belongs in browser storage.
+  function positionKey(copy) {
+    return "fura-position:" + copy + ":" + (section?.start ?? "page") +
+      (visual ? ":visual" : bodyOnly ? ":body" : ":source");
+  }
+  function remember() {
+    if (!editor?.isConnected || !window.FuraRecovery?.isSaved(sourceField)) return;
+    const copy = window.FuraRecovery.version();
+    if (!copy || (visual && !composer)) return;
+    const {from, to, top} = visual ? composer.bookmark() :
+      {from:editor.selectionStart, to:editor.selectionEnd, top:editor.scrollTop};
+    try {
+      sessionStorage.setItem(positionKey(copy.id), JSON.stringify([copy.version, from, to, top]));
+    } catch { /* Private browsing may disable session storage. */ }
+  }
+  function recall() {
+    const copy = window.FuraRecovery?.version();
+    if (!copy) return null;
+    try {
+      const [revision, from, to, top] = JSON.parse(sessionStorage.getItem(positionKey(copy.id)) || "[]");
+      if (revision !== copy.version || ![from, to, top].every(n => Number.isFinite(n) && n >= 0) ||
+          !Number.isInteger(from) || !Number.isInteger(to) || from > to) return null;
+      return {from, to, top, focused:true};
+    } catch { return null; }
+  }
+  window.addEventListener("pagehide", remember);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); });
+  window.FuraStudio = {bind, remember, applyThen};
 })();

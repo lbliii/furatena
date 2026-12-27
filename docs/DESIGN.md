@@ -35,6 +35,30 @@ Use the article title and introduction as the main landmark. Keep the current br
 - **Reduced motion:** Respect `prefers-reduced-motion: reduce` (see `docs/MOTION.md`).
 - **Mobile parity:** Narrow viewports (`390x844`) must keep the docs drawer toggle (`button.docs-sidebar-toggle`) reachable and legible without horizontal overflow.
 
+### Studio interaction targets
+
+Use the reader’s sizing tokens for Pages, the writing toolbar, insertion, recovery and review.
+Desktop icon targets are 30px and rows are 32px. Both expand to 40px for touch and narrow
+screens. Keep the same title, section heading, body size and line height when entering the
+visual editor. Replace reader actions with writing actions in place. At narrow widths, move
+Preview into Page options before shrinking a target. Keep errors visible and publishing explicit.
+
+Count intentional actions after the starting page loads. Exclude typing and selecting text.
+Keep these paths covered in `tests/test_author_sse_browser.py`.
+
+| Task | Expected path |
+| --- | --- |
+| Correct prose from the reader | Click or tap one paragraph to place the caret. |
+| Format selected text | Choose one tool beside the selection. |
+| Resume a matching private draft in Studio | Reload in the same tab. No restore prompt or manual scroll. |
+| Start a page from Pages | Open New page, type the title and press Enter. |
+| Reorder siblings in the reader | Drag once or use Alt + Arrow per position. Offer Undo. |
+| Submit edits or publish a local draft | Open Review and explicitly confirm the intended action. |
+
+For desktop and narrow touch sessions, record completion, elapsed time to the visible outcome,
+extra actions, mistakes and successful recovery per task. Include a stale file and an interrupted
+edit. Keep participant observations separate from automated browser timings and omit draft content.
+
 ## Verification requirement
 
 Any change affecting templates, CSS, navigation, directives, or importers must pass `make verify-visual BASE=origin/main` and a critical screenshot review by a separate visual QA agent (never summarized as "looks right").

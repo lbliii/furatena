@@ -27,15 +27,15 @@ GitHub branch rules must require an independent reviewer and invalidate stale ap
 
 ## Writer and reviewer
 
-1. Save the page in Studio. **Submit for review** sends the saved revision. Unsaved editor text stays local. Studio checks the contributor’s review capability and reads the path from the catalog.
+1. Open **Review** in Studio. For a changed draft, **Update file and submit for review** writes the file and submits that exact revision. If validation or the revision check fails, submission stops. A failed remote submission leaves the file update in place. For an unchanged file, **Submit for review** sends the current revision. Autosave alone keeps your draft on the author server. Studio checks the contributor’s review capability and reads the path from the catalog.
 2. Follow the link to the draft PR. Review the diff for unexpected metadata or private notes. Use **Share preview access** to send the protected link and password separately. Keep credentials out of GitHub comments and logs. The reviewer needs network access to the trusted Studio host.
 3. Open **Protected preview** with username `preview` and the supplied password. The page shows the saved body and revision. The preview is a single page. A [full-site PR environment](GOVERNED_PR_PREVIEWS.md) requires its own controller and credentials.
-4. For a correction, save and submit again. Studio updates the same open PR. An unchanged retry reuses its commit. A new commit retires the previous preview password. Opening or reading a preview does not approve the change.
+4. For a correction, apply changes and submit again. Studio updates the same open PR. An unchanged retry reuses its commit. A new commit retires the previous preview password. Opening or reading a preview does not approve the change.
 5. Mark the PR ready and request an independent review on GitHub. After approval and the required checks, merge there. **Check review status** opens a read-only report for the saved revision without replacing unsaved edits. A merged result verifies the file at GitHub’s merge commit. Only **Verified live** confirms that Studio also checked the deployed page.
 
 ### Check feedback on the saved revision
 
-Choose **Check review status** to see what to do next. For a draft, check the preview and mark the pull request ready on GitHub. For a ready PR, Studio checks [submitted GitHub reviews](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request) against the exact commit. If feedback belongs to an earlier revision, ask for another review. After a request for changes, read the comments on GitHub, edit the original Studio tab, save and submit again.
+Choose **Check review status** to see what to do next. For a draft, check the preview and mark the pull request ready on GitHub. For a ready PR, Studio checks [submitted GitHub reviews](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request) against the exact commit. If feedback belongs to an earlier revision, ask for another review. After a request for changes, read the comments on GitHub, edit the original Studio tab, apply changes and submit again.
 
 Studio shows the latest decision per reviewer on this commit. A request for changes takes precedence over another reviewer’s approval. Comments, bots and the PR author do not count as approvals. Studio keeps review text and reviewer names out of the report. If the lookup fails or returns a full page of 100 reviews, check GitHub directly because the list may be incomplete.
 

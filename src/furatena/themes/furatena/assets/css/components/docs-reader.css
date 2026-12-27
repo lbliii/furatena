@@ -4,7 +4,10 @@
   :is(#page-root, #search-modal) {
     --reader-target: 30px;
     --reader-row: 32px;
+    --reader-body: 15px;
+    --reader-leading: 1.68;
     --reader-title: 34px;
+    --reader-h2: 23px;
     @media (width < 64rem) { --reader-title: 29px; }
     --reader-code-target: 24px;
     --reader-radius: 6px;
@@ -471,8 +474,8 @@
 @media screen {
   /* Keep the same article measure and type in the saved and draft previews. */
   #page-root:has([data-reader-guide], [data-author-studio-mode]) {
-    #page-content .docs-content {max-width:none;width:100%;margin:0;font:400 15px/1.68 var(--interface)}
-    #page-content :is(.docs-content h2, .chirp-theme-track-section__title) {font:600 23px/1.3 var(--interface);letter-spacing:-.026em}
+    #page-content .docs-content {max-width:none;width:100%;margin:0;font:400 var(--reader-body)/var(--reader-leading) var(--interface)}
+    #page-content :is(.docs-content h2, .chirp-theme-track-section__title) {font:600 var(--reader-h2)/1.3 var(--interface);letter-spacing:-.026em}
   }
   #page-root:has([data-reader-guide]) {
     padding:0;
@@ -570,6 +573,15 @@
     }
     #page-content > :not(.chirp-theme-docs-layout__hero, .fura-author-chrome) {
       margin-inline:0; padding-inline:0; width:auto; max-width:none;
+    }
+    /* Keep just the live set of page actions while writing. */
+    #page-content:has(.fura-inline-editor, > .fura-author-chrome) {
+      row-gap:8px;
+      .chirp-theme-docs-layout__hero .fura-hero__subtitle {border-bottom:0;padding-bottom:0}
+    }
+    #page-content:has(.fura-inline-editor) .chirp-theme-docs-layout__hero {
+      .fura-hero__actions, .fura-hero__metadata > [data-reader-outline] {display:none}
+      .fura-hero__metadata:not(:has(> :not([data-reader-outline]))) {display:none}
     }
     .chirp-theme-docs-layout__article {margin:0;max-width:none;width:100%;padding:0}
     .docs-footer {border-color:var(--hair)}

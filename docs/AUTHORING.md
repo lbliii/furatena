@@ -12,11 +12,17 @@ Template and rendered-content trust boundaries are inventoried in
 
 In the Docs layout, choose **Edit page** in the author bar or **Pages** to search the default source by title, path and visibility. The list covers editable Markdown pages. Use **Site health** for import and validation issues across sources. A public reader or static export has no author controls.
 
-For a new page, choose **New page**, enter a title and a path such as `docs/first-project`, then **Start writing**. Use **Start from an outline** to choose a content profile. **Create draft** writes the file. An existing page opens with its saved visibility.
+For a new page, choose **New page**, type the title and press Enter. Studio suggests an address under the docs folder and places the cursor below the title. Use **Edit page path** to change the address. When an address is unavailable, the path opens for correction and the title stays in place. Use **Start from an outline** to choose a content profile. Choose **Review → Create file** to write the draft file. An existing page opens with its saved visibility.
 
-**Edit page** and **Pages** open a single writing column in **Visual**. Type directly into formatted paragraphs, select text and open **Aa** to change its styling, or press Ctrl/⌘ K to add a link. Press Ctrl/⌘ S to save. Use the eye icon to preview and the pencil to return. Open **Page options** (•••) for **Split** on wider screens, **Jump to heading**, word count, visibility and the source path.
+Click a plain paragraph on an editable page to write in the reading column. Escape returns to reading. Links and text selection retain their usual behavior. **Edit page** and **Pages** open a focused writing column in **Visual**. Select text for formatting controls, open **Formatting** from the toolbar, or press Ctrl/⌘ K to add a link. Studio autosaves privately. Press Ctrl/⌘ S to send the draft immediately. Use the eye icon to preview and the pencil to return. Open **Page options** (•••) for **Split** on wider screens, **Jump to heading**, word count, visibility and the source path.
 
 Under **Page options**, **Body** edits Markdown while preserving page metadata. **Source** includes that metadata. Direct URLs without a view open Source. Use `view=visual` or `view=body` for the other editing modes.
+
+### Organize pages
+
+Drag a page onto a sibling in the documentation sidebar or focus its link and press Alt + Up or Down. Use **Undo** to restore the order. A conflicting change stops the undo. On touch screens, use **Pages → Manage page → Navigation** and the up and down controls.
+
+In **Pages**, choose the pencil beside an individual page to edit its address. Press Enter to move it or Escape to cancel. The original address becomes a redirect. Use **Manage page → Redirects** for additional aliases.
 
 ### Insert and edit blocks
 
@@ -31,23 +37,25 @@ Choose **Insert** or type `/` at the start of a paragraph. Search for a block an
 | Heading or list | Apply a section heading, bullet list or numbered list to the current paragraph. |
 | Link | Provide a destination and text. Place the cursor in an existing link to change or remove it. |
 
-Hover over a block, tab to it or use its **•••** button on touch screens. Choose **Edit**, **Move up**, **Move down**, **Duplicate** or **Remove**. **Undo** and **Redo** under **Aa** work across prose and block edits in the open visual document. Save applies the full Markdown draft. Component dialogs keep changes local until you choose Insert or Apply changes.
+Hover over a block, tab to it or use its **•••** button on touch screens. Choose **Edit**, **Move up**, **Move down**, **Duplicate** or **Remove**. **Undo** and **Redo** under **Aa** work across prose and block edits in the open visual document. Component dialogs keep changes local until you choose Insert or Apply changes.
 
 Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 
-**Preview** or **Live preview** sends unsaved Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Save before submitting for [review](STUDIO_REVIEW.md).
+**Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Use [review](STUDIO_REVIEW.md) to submit the file or the current draft.
 
 ### Edit one section
 
-On a page, hover over a heading or focus its **Edit section** link. Touch screens show the link directly. Select words in a paragraph first to focus a unique matching phrase. Studio opens the heading and its subsections in one column. Open **Section** (shown as **§** on the smallest screens) for the parent page title and **Edit whole page**. Expanding keeps the same draft. On narrow phones, **Preview** moves into **Page options** while editing a section. After saving, press Escape or choose **Page options → Back to section** to return.
+On a page, hover over a heading or focus its **Edit section** link. Touch screens show the link directly. Select words in a paragraph first to focus a unique matching phrase. Studio opens the heading and its subsections in one column. Choose **Edit whole page** to expand the section. Expanding keeps the same draft. On narrow phones, **Preview** moves into **Page options** while editing a section. After saving, press Escape or choose **Page options → Back to section** to return.
 
-Only unique top-level Markdown headings with verified source positions get links. If the file changed before Studio opened, use **Jump to heading** in the full editor. The normal revision check still protects the entire file on save.
+Only unique top-level Markdown headings with verified source positions get links. If the file changed before Studio opened, use **Jump to heading** in the full editor. The normal revision check still protects the entire file when applying changes.
 
 ### Recover interrupted work
 
-With JavaScript enabled, Studio sends the full unsaved Markdown to the author server after a pause in typing. **Page options** shows **Recovery copy saved** after a successful backup. The toolbar still says **Unsaved** until you save the file. Only **Save** or **Create draft** writes the file. A failed recovery or an edit made just before closing a tab can leave only an older copy. Keep the tab open and save explicitly if recovery is unavailable.
+With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Wait for **Draft saved** before leaving. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
 
-Reopen the page and select **Drafts** (the history icon with a dot), or use **Pages → Drafts** to find interrupted work, including new pages. **Restore** loads a copy into Source for review. When the saved file changed, use **Compare** and manually copy the edits you want into the latest version. The older copy stays available until you discard it or it expires.
+Reopening a page resumes a single matching draft. The same tab also remembers numeric selection and scroll positions for that draft revision and editing mode when session storage is available. If there are competing drafts or the file has changed, use **Recover drafts** to compare copies. **Restore** loads a matching revision. Copy edits from an older revision manually. **Pages → Recover drafts** also lists new pages without files.
+
+Open **Review** to discard your private draft or select **Update file** to apply it. Applying to an existing public page updates the public source. Creating a new file gives it draft visibility. Review submission and visibility changes each require a separate action. Without JavaScript, use the explicit source form instead of autosave.
 
 Recovery uses private server state in `studio-recovery` under the runtime state root. Use durable storage outside the content tree and public output. Protect this directory and its backups like the source files. Copies are plaintext, limited to 512 KiB each and 40 active copies per writer and site. They expire after seven days of inactivity and are removed on the next recovery request. Local copies belong to the signed browser session. Losing the session or restarting a local server with an ephemeral secret prevents access. A verified gateway identity can retrieve copies across sessions on the same site and state store. Access is checked again on retrieval.
 
