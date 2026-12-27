@@ -250,6 +250,230 @@
     if (neighbor?.matches(leaf)) reorder(link, neighbor);
   });
 
+  function releaseDialog(root) {
+    const panel = root.querySelector("[data-release]");
+    const opener = root.querySelector("[data-open-release]");
+    if (!panel || !opener || !panel.showModal) return;
+    const token = root.querySelector('[name="_csrf_token"]').value;
+    const title = panel.querySelector("strong");
+    const body = panel.querySelector("[data-changes]");
+    const alert = panel.querySelector("[role=alert]");
+    const status = panel.querySelector("[role=status]");
+    const back = panel.querySelector("[data-back]");
+    const history = panel.querySelector("[data-history]");
+    const preview = panel.querySelector("[data-release-preview]");
+    const apply = panel.querySelector("[data-apply]");
+    const close = panel.querySelector("[data-close]");
+    const selection = new Set();
+    let task, changed;
+
+    async function request(release, fields, signal) {
+      const response = await fetch("/docs/_author/transition", {
+        method:"POST", mode:"same-origin", redirect:"error", signal,
+        headers:{"X-CSRF-Token":token}, body:new URLSearchParams({release, ...fields})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || "Reopen Releases and try again.");
+      return data;
+    }
+
+    function screen(name, message, previous) {
+      title.textContent = name;
+      body.replaceChildren();
+      alert.textContent = "";
+      status.textContent = message;
+      back.hidden = !previous;
+      back.onclick = previous;
+      history.hidden = preview.hidden = apply.hidden = true;
+      apply.disabled = false;
+      preview.onclick = apply.onclick = null;
+      body.scrollTop = 0;
+    }
+
+    function action(label, icon, run) {
+      window.FuraAuthor.tool(apply, icon, label);
+      apply.hidden = false;
+      // A double-click on Review must never carry over to Publish.
+      apply.onclick = event => { if (event.detail < 2) run(); };
+    }
+
+    async function run(name, fields, then, writing = false) {
+      const controller = task = new AbortController();
+      alert.textContent = "";
+      panel.setAttribute("aria-busy", "true");
+      close.disabled = writing;
+      body.inert = back.disabled = history.disabled = preview.disabled = apply.disabled = true;
+      try {
+        const data = await request(name, fields, controller.signal);
+        if (task !== controller) return;
+        then(data);
+      } catch (error) {
+        if (task !== controller) return;
+        if (name === "list") status.textContent = "";
+        alert.textContent = error.message;
+      } finally {
+        if (task === controller) {
+          task = null;
+          panel.removeAttribute("aria-busy");
+          close.disabled = body.inert = back.disabled = history.disabled = preview.disabled = apply.disabled = false;
+          if (!panel.contains(document.activeElement)) (body.querySelector("input,summary") || close).focus();
+        }
+      }
+    }
+
+    function folder(label) {
+      const details = el("details");
+      details.append(el("summary", label));
+      return details;
+    }
+
+    function result(count, restored) {
+      changed = true;
+      selection.clear();
+      screen(restored ? "Restored" : "Published", count + (count === 1 ? " source file" : " source files"));
+      body.append(el("span", "Deployment is separate."));
+      action("Done", "check", () => panel.close());
+    }
+
+    function showHistory(receipts) {
+      screen("Release history", "Last 7 days", choose);
+      for (const entry of receipts) {
+        const group = folder(new Date(entry.created*1000).toLocaleString() + " · " + entry.slugs.length);
+        for (const slug of entry.slugs) group.append(el("p", slug));
+        const button = tool("Roll back", "restore", () => {
+          screen("Roll back?", "Restore previous source files", () => showHistory(receipts));
+          for (const slug of entry.slugs) body.append(el("p", slug));
+          action("Confirm rollback", "restore", () => run("rollback",
+            {receipt:entry.id, confirmed:"1"}, () => result(entry.slugs.length, true), true));
+          back.focus();
+        });
+        group.append(button);
+        body.append(group);
+      }
+      body.querySelector("summary")?.focus();
+    }
+
+    function review({pages}) {
+      const fields = {pages:JSON.stringify(Object.fromEntries(pages.map(p => [p.slug,p.revision])))};
+      const blocked = pages.some(p => p.issues.some(i => i.blocking));
+      screen("Review release", blocked ? "Fix release issues" : "Publish to source?", choose);
+      for (const page of pages) {
+        const row = el("section");
+        const group = folder(page.title);
+        group.querySelector("summary").append(el("small", page.edit ? "Update" : "Add"));
+        const edit = tool("Edit " + page.title, "pencil", () => {
+          location.assign("/docs/_author/studio?slug=" + encodeURIComponent(page.slug) + "&view=visual");
+        });
+        const path = el("div");
+        path.append(el("small", page.url), edit);
+        group.append(path);
+        for (const surface of page.surfaces) {
+          const items = surface.fields.filter(f => (f.before || "") !== (f.after || ""));
+          // Start with what readers will see, before less common page settings.
+          const article = items.findIndex(f => f.name === "Page Markdown");
+          if (article > 0) items.unshift(...items.splice(article, 1));
+          if (!items.length) {
+            group.append(el("small", surface.name + " · " + surface.state));
+            continue;
+          }
+          const section = folder(surface.name + " · " + surface.state);
+          for (const field of items) {
+            section.append(el("small", field.name));
+            const edits = field.edits || [[[field.before], [field.after]]];
+            for (const [old, next] of edits) {
+              if (old.join("\n")) section.append(el("del", "− " + old.join("\n")));
+              if (next.join("\n")) section.append(el("ins", "+ " + next.join("\n")));
+            }
+          }
+          group.append(section);
+        }
+        row.append(group);
+        for (const issue of page.issues) {
+          const message = el("p", issue.message);
+          if (issue.blocking) { message.className = "blocking"; group.open = true; }
+          row.append(message);
+        }
+        body.append(row);
+      }
+      preview.hidden = false;
+      preview.onclick = () => {
+        const load = (path, signal) => request("preview", {...fields, path}, signal);
+        document.dispatchEvent(new CustomEvent("fura:release-preview", {detail:{pages,button:preview,load}}));
+      };
+      if (!blocked) action("Publish release", "rocket", () => run("publish",
+        {...fields, confirmed:"1"}, () => result(pages.length, false), true));
+    }
+
+    function choose() {
+      screen("New release", "Loading…");
+      run("list", {}, data => {
+        history.hidden = !data.history.length;
+        history.onclick = () => showHistory(data.history);
+        const available = data.pages.filter(p => !p.conflict);
+        for (const slug of selection) if (!available.some(p => p.slug === slug)) selection.delete(slug);
+        if (!data.pages.length) {
+          status.textContent = "";
+          body.append(el("span", "No drafts or pending edits."));
+          return;
+        }
+        const update = () => {
+          status.textContent = selection.size ? selection.size + " selected" : "Select pages";
+          apply.hidden = !selection.size;
+          for (const field of body.querySelectorAll("input[type=checkbox]:not([data-conflict])")) {
+            field.disabled = !field.checked && selection.size >= 20;
+          }
+        };
+        if (available.length === 1) selection.add(available[0].slug);
+        if (data.pages.length > 7) {
+          const filter = el("input");
+          filter.type = "search";
+          filter.placeholder = "Find pages";
+          filter.setAttribute("aria-label", "Find release pages");
+          filter.oninput = () => {
+            for (const row of body.querySelectorAll("label")) {
+              row.hidden = !row.textContent.toLowerCase().includes(filter.value.trim().toLowerCase());
+            }
+          };
+          body.append(filter);
+        }
+        for (const page of data.pages) {
+          const label = el("label");
+          const check = el("input");
+          check.type = "checkbox";
+          check.checked = selection.has(page.slug);
+          if (page.conflict) { check.disabled = true; check.dataset.conflict = ""; }
+          check.onchange = () => {
+            if (check.checked) selection.add(page.slug);
+            else selection.delete(page.slug);
+            update();
+          };
+          const name = el("span", page.title);
+          name.append(el("small", page.slug));
+          label.append(check, name, el("small", page.conflict ? "Recover first" : page.edit ? "Edit" : "Draft"));
+          body.append(label);
+        }
+        action("Review release", "arrow-right", () => run("review",
+          {pages:JSON.stringify(Object.fromEntries([...selection].map(slug => [slug,""])))}, review));
+        update();
+      });
+    }
+
+    opener.hidden = false;
+    opener.onclick = () => {
+      selection.clear();
+      changed = false;
+      panel.showModal();
+      choose();
+    };
+    close.onclick = () => panel.close();
+    panel.oncancel = event => { if (close.disabled) event.preventDefault(); };
+    panel.onclose = () => {
+      task?.abort();
+      if (changed) location.reload();
+      else opener.focus();
+    };
+  }
+
   function bind(root) {
     if (navToken() && !document.querySelector("body > [data-organized]")) {
       try {
@@ -264,6 +488,7 @@
       } catch {}
     }
     if (!root) return;
+    releaseDialog(root);
     root.querySelectorAll("[data-rename]").forEach(button => {
       button.hidden = false;
       button.onclick = () => rename(button);

@@ -5,6 +5,7 @@ title = "Author Dashboard"
 [types.Library]
 name = "str"
 can_create = "bool"
+can_release = "bool?"
 retry = "bool"
 title = "str"
 slug = "str"
@@ -94,12 +95,28 @@ input = true
       <p class="fura-studio-kicker">{{ library.name }}</p>
       <h1 title="{{ library.name }}">Pages</h1>
     </div>
+    {% if library.can_release ?? false %}
+    <button hidden type="button" data-open-release aria-haspopup="dialog" class="fura-tool" aria-label="Releases" title="Releases">{{ docs_icon('rocket') }}</button>
+    {% end %}
     <button hidden type="button" data-open-recovery aria-haspopup="dialog" class="fura-tool" aria-label="Recover drafts" title="Recover drafts">{{ docs_icon('restore') }}</button>
-    <a class="fura-tool" href="#workspace-health" aria-label="Site health{% if author_dashboard.summary.error_count %} · {{ author_dashboard.summary.error_count }} blocking errors{% end %}" title="Site health">{{ docs_icon('activity') }}{% if author_dashboard.summary.error_count %}<span>{{ author_dashboard.summary.error_count }}</span>{% end %}</a>
+    <a class="fura-tool" href="#workspace-health" hx-boost="false" aria-label="Site health{% if author_dashboard.summary.error_count %} · {{ author_dashboard.summary.error_count }} blocking errors{% end %}" title="Site health">{{ docs_icon('activity') }}{% if author_dashboard.summary.error_count %}<span>{{ author_dashboard.summary.error_count }}</span>{% end %}</a>
   </header>
 
   {{ studio_icons() }}
   <div hidden data-recovery-token>{{ csrf_field() }}</div>
+  {% if library.can_release ?? false %}
+  <dialog data-release aria-labelledby="release-title" hx-boost="false">
+    <header>
+      <button type="button" class="fura-tool" data-back aria-label="Back" title="Back" hidden>{{ docs_icon('arrow-left') }}</button>
+      <strong id="release-title">Release</strong>
+      <button type="button" class="fura-tool" data-history aria-label="Release history" title="Release history" hidden>{{ docs_icon('restore') }}</button>
+      <button type="button" class="fura-tool" data-close aria-label="Close" title="Close">{{ docs_icon('close') }}</button>
+    </header>
+    <div data-changes></div>
+    <small role="alert"></small>
+    <footer><span role="status"></span><button type="button" class="fura-tool" data-release-preview aria-label="Preview site" title="Preview site" hidden>{{ docs_icon('monitor') }}</button><button hidden type="button" class="fura-tool chirp-theme-button--primary" data-apply></button></footer>
+  </dialog>
+  {% end %}
   <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
   <small role="status" data-recovery-state></small>
   <small role="status" data-organized></small>
@@ -206,9 +223,10 @@ input = true
     <h2>Site health</h2>
     {% if fura_settings() %}<a href="/docs/_author/settings" hx-boost="false" class="fura-tool" aria-label="Brand and documentation standards" title="Brand and documentation standards">{{ docs_icon('settings') }}</a>{% end %}
     <a class="fura-tool" href="/docs/_author/dashboard?json=1" aria-label="Site health JSON" title="Site health JSON">{{ docs_icon('code') }}</a>
+    <a href="#author-dashboard" hx-boost="false" class="fura-tool" aria-label="Close site health" title="Close site health">{{ docs_icon('close') }}</a>
   </header>
 
-  <section class="chirp-theme-author-dashboard__summary" aria-label="Author workspace summary">
+  <section data-health-detail class="chirp-theme-author-dashboard__summary" aria-label="Author workspace summary">
     <article data-dashboard-metric="mounts">
       <span>Mounts</span>
       <strong>{{ author_dashboard.summary.mount_count }}</strong>
@@ -249,7 +267,7 @@ input = true
   </section>
   {% end %}
 
-  <section class="chirp-theme-author-dashboard__mounts" aria-label="Mounted sources">
+  <section data-health-detail class="chirp-theme-author-dashboard__mounts" aria-label="Mounted sources">
     {% for mount in author_dashboard.mounts %}
     <article class="chirp-theme-author-dashboard__mount" data-mount-id="{{ mount.id }}" data-mount-status="{{ mount.status }}">
       <header>

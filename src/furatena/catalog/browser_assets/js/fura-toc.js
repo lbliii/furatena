@@ -500,7 +500,7 @@
   function handleKeydown(e) {
     const scope = activeRoot || document;
     // Only handle if focus is within TOC
-    if (!scope.querySelector('.toc-sidebar:focus-within')) return;
+    if (!scope.querySelector('.toc-sidebar:focus-within') || e.target.closest?.('[data-bookmark]')) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();

@@ -123,20 +123,32 @@ def _search_label(value: str) -> str:
 
 
 def search_text(node: Node, source: str, titles: list[str] | None = None) -> str:
-    """Include callout titles and card labels without changing heading IDs."""
+    """Include reader-visible directive labels without changing heading IDs."""
 
     if isinstance(node, List):
         return " ".join(search_text(item, source, titles) for item in node.items)
     if isinstance(node, (Document, BlockQuote, ListItem)):
         return " ".join(search_text(child, source, titles) for child in node.children)
-    if isinstance(node, Directive) and node.name in ("cards", "card"):
+    if isinstance(node, Directive) and node.name in (
+        "cards",
+        "card",
+        "tabs",
+        "tab-set",
+        "tab",
+        "tab-item",
+    ):
         parts: list[str] = []
-        if node.name == "card":
+        # A visible panel title can be the only way to identify an example.
+        if node.name in ("tab", "tab-item"):
+            if getattr(node.options, "disabled", False):
+                return ""
+            parts.append(_search_label(node.title or "Tab"))
+        elif node.name == "card":
             parts.append(_search_label(node.title or "Card"))
             if isinstance(node.options, CardOptions) and node.options.description:
                 parts.append(_search_label(node.options.description))
-            if titles is not None:
-                titles.extend(parts)
+        if titles is not None:
+            titles.extend(parts)
         parts.extend(search_text(child, source, titles) for child in node.children)
         return " ".join(part for part in parts if part)
     if isinstance(node, (Directive, FootnoteDef)):

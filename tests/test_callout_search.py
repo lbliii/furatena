@@ -120,3 +120,96 @@ def test_search_preserves_non_markdown_native_documents(tmp_path: Path) -> None:
     config = MountSourceConfig.from_mount_dict({"extensions": [".html"]})
     catalog = DocCatalog(tmp_path, autodoc=False, source_config=config)
     assert "Still visible." in search_json(catalog)["entries"][0]["snippet"]
+
+
+def test_search_reaches_visible_cards_callouts_and_code_tabs(tmp_path: Path) -> None:
+    catalog = _catalog(
+        tmp_path,
+        """## Setup
+
+::::{cards}
+:::{card} Installation
+:link: ./installation/
+:description: Use Quicksilver to install
+:icon: privateicon
+Set up the environment.
+:::{/card}
+:::{card} Scaffold
+Create a workspace.
+:::{/card}
+::::{/cards}
+
+:::{tip} Zircon boundary
+Testing tip.
+:::
+
+::::{tabs}
+:::{tab-item} Tungsten
+~~~bash
+run frobnicate
+~~~
+:::{/tab-item}
+:::{tab-item} Unreleased
+:disabled: true
+PrivateCanary
+:::{/tab-item}
+::::{/tabs}
+""",
+    )
+    node = catalog.get_by_slug("docs/guide")
+    assert node is not None
+    entry = search_json(catalog)["entries"][0]
+    section = entry["sections"][0]
+    assert section["anchor"] == "setup"
+    for term in ("Installation", "Quicksilver", "Zircon", "Tungsten", "frobnicate"):
+        assert catalog.search(term) == [node]
+        assert term in section["body"]
+    for text in (node.body_text, section["body"], entry["snippet"]):
+        assert "environment.Scaffold" not in text
+        assert not any(
+            part in text for part in ("privateicon", "./installation/", ":::", "PrivateCanary")
+        )
+
+
+async def test_live_section_results_include_card_and_example_labels(tmp_path: Path) -> None:
+    from chirp.testing import TestClient
+
+    from furatena.catalog.docs_app import DocsApp
+    from tests.support import write_inline_mounts
+
+    content = tmp_path / "content"
+    content.mkdir()
+    _catalog(
+        content,
+        """## Examples
+
+::::{cards}
+:::{card} Tourmaline
+:description: Quicksilver loader
+:link: /docs/guide/
+Setup instructions.
+:::{/card}
+::::{/cards}
+
+:::{tip} Zircon boundary
+Keep the pin.
+:::
+
+::::{tabs}
+:::{tab-item} Tungsten
+~~~bash
+run frobnicate
+~~~
+:::{/tab-item}
+::::{/tabs}
+""",
+    )
+    config = tmp_path / "docs.yaml"
+    write_inline_mounts(config, content)
+    app = DocsApp.from_paths(config, repo_root=tmp_path, autodoc=False)
+    client = TestClient(app.create_app())
+    for term in ("Tourmaline", "Quicksilver", "Zircon", "Tungsten", "frobnicate"):
+        for path in ("/search", "/search/suggest"):
+            response = await client.get(f"{path}?q={term}", headers={"HX-Request": "true"})
+            assert response.status == 200
+            assert 'href="/docs/guide#examples"' in response.text, (term, path)

@@ -305,3 +305,144 @@
 
   window.FuraImpact = {bind};
 })();
+
+// The preview belongs to the open review, not browser history. Recheck the
+// reviewed revisions on navigation and never run projected scripts or forms.
+document.addEventListener("fura:release-preview", ({detail: {pages, button, load}}) => {
+  const host = button.closest("#author-dashboard");
+  if (!host || !pages.length || host.querySelector("[data-site-preview]")) return;
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label", "Site preview");
+  dialog.dataset.sitePreview = "";
+  const bar = document.createElement("header");
+  function action(icon, label, run) {
+    const control = window.FuraAuthor.tool(document.createElement("button"), icon, label);
+    control.type = "button";
+    control.onclick = run;
+    bar.append(control);
+    return control;
+  }
+  const stack = [];
+  let current, request;
+  const back = action("arrow-left", "Back in preview", () => show(stack.at(-1), true));
+  const picker = document.createElement("select");
+  picker.setAttribute("aria-label", "Preview page");
+  for (const page of pages) picker.add(new Option(page.title, page.url));
+  picker.onchange = () => show({path: picker.value});
+  bar.append(picker);
+  const phone = action("phone", "Phone width", () => {
+    phone.setAttribute("aria-pressed", String(dialog.toggleAttribute("data-phone")));
+  });
+  phone.setAttribute("aria-pressed", "false");
+  action("close", "Close preview", () => dialog.close());
+  const status = document.createElement("div");
+  status.setAttribute("role", "status");
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-same-origin");
+  frame.setAttribute("referrerpolicy", "no-referrer");
+  frame.title = "Proposed site";
+  dialog.append(bar, status, frame);
+  host.append(dialog);
+  dialog.onclose = () => {
+    request?.abort();
+    dialog.remove();
+    if (button.isConnected) button.focus();
+  };
+
+  function display(page, destination) {
+    const routes = new Set(page.paths);
+    const doc = document.implementation.createHTMLDocument("");
+    doc.documentElement.innerHTML = page.html;
+    doc.querySelectorAll("script,base,iframe,object,embed,meta[http-equiv],link:not([rel=stylesheet])")
+      .forEach(el => el.remove());
+    for (const el of doc.querySelectorAll("img,source,video,audio,link")) {
+      el.removeAttribute("srcset");
+      const url = el.getAttribute(el.localName === "link" ? "href" : "src");
+      if (url && URL.parse(url, location.origin)?.origin !== location.origin) el.remove();
+    }
+    for (const el of doc.querySelectorAll("input,button,textarea,select")) el.disabled = true;
+    const base = new URL(page.url, location.origin);
+    for (const link of doc.querySelectorAll("a[href]")) {
+      const url = URL.parse(link.getAttribute("href"), base);
+      link.removeAttribute("target");
+      link.removeAttribute("download");
+      link.removeAttribute("ping");
+      link.removeAttribute("href");
+      if (url?.origin !== location.origin || !routes.has(url.pathname)) {
+        link.setAttribute("aria-disabled", "true");
+        continue;
+      }
+      link.setAttribute("href", "#");
+      link.dataset.previewPath = url.pathname;
+      link.dataset.previewHash = url.hash;
+    }
+    for (const key of ["theme","style"]) {
+      const value = document.documentElement.dataset[key];
+      if (value) doc.documentElement.dataset[key] = value;
+    }
+    frame.onload = () => {
+      const body = frame.contentDocument;
+      if (!body || current !== destination) return;
+      status.hidden = true;
+      frame.hidden = false;
+      const jump = hash => {
+        if (!hash) return frame.contentWindow.scrollTo(0, destination.scroll || 0);
+        let id = hash.slice(1);
+        try { id = decodeURIComponent(id); } catch { /* Keep literal percent signs. */ }
+        body.getElementById(id)?.scrollIntoView();
+      };
+      body.addEventListener("click", event => {
+        const link = event.target.closest("a[data-preview-path]");
+        if (!link) return;
+        event.preventDefault();
+        const {previewPath: path, previewHash: hash} = link.dataset;
+        if (path === page.url) jump(hash);
+        else show({path, hash});
+      });
+      body.addEventListener("keydown", e => { if (e.key === "Escape") dialog.close(); });
+      jump(destination.scroll == null ? destination.hash : "");
+    };
+    frame.srcdoc = "<!doctype html>" + doc.documentElement.outerHTML;
+  }
+
+  async function show(destination, returning = false) {
+    if (!destination) return;
+    request?.abort();
+    request = new AbortController();
+    const {signal} = request;
+    if (current && !frame.hidden) current.scroll = frame.contentWindow.scrollY;
+    frame.hidden = true;
+    status.textContent = "Loading preview…";
+    status.hidden = false;
+    back.disabled = true;
+    try {
+      const page = await load(destination.path, signal);
+      if (signal.aborted || !dialog.open) return;
+      if (!page.html || page.url !== destination.path) throw new Error("Page unavailable in preview.");
+      display(page, destination);
+      if (returning) stack.pop();
+      else if (current) stack.push(current);
+      current = destination;
+      picker.querySelector("[data-linked]")?.remove();
+      if (!pages.some(p => p.url === page.url)) {
+        const option = new Option(page.title, page.url);
+        option.dataset.linked = "";
+        picker.add(option);
+      }
+      picker.value = page.url;
+      picker.title = page.title;
+    } catch (error) {
+      if (signal.aborted) return;
+      status.textContent = error.message || "Preview unavailable.";
+      if (current) {
+        picker.value = current.path;
+        frame.hidden = false;
+      }
+    } finally {
+      if (!signal.aborted) back.disabled = !stack.length;
+    }
+  }
+  back.disabled = true;
+  dialog.showModal();
+  show({path: pages[0].url});
+});

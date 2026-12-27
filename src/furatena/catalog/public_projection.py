@@ -929,12 +929,17 @@ def _production_surface_snapshots(
         return _SurfaceBuild(MappingProxyType(snapshots), MappingProxyType(privacy))
 
 
-def _clone_public_catalog(catalog: Any, source_root: Path) -> Any:
-    """Clone one catalog graph and retain only anonymous-exportable nodes."""
+def _clone_public_catalog(
+    catalog: Any, source_root: Path, *, replacements: Mapping[str, DocNode] | None = None
+) -> Any:
+    """Project proposed nodes before applying the same anonymous export boundary."""
 
+    nodes = catalog.nodes
+    if replacements:
+        nodes = tuple(replacements.get(node.node_id, node) for node in nodes)
     allowed = accessible_nodes(
         catalog,
-        catalog.nodes,
+        nodes,
         subject=AccessSubject.anonymous(),
         permission=AccessPermission.EXPORT,
     )

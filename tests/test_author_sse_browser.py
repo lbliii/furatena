@@ -144,6 +144,11 @@ async def browser() -> AsyncIterator[Browser]:
 def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
     branded = getattr(request, "param", None) in ("branded", "separate")
     page = _write_author_fixture(tmp_path, project_theme=not branded)
+    if getattr(request, "param", None) == "release":
+        for slug in ("first", "second"):
+            (page.parent / f"{slug}.md").write_text(
+                f"---\ntitle: {slug.title()}\nvisibility: draft\ndraft: true\n---\n\n{slug} page\n\n[Other article](/docs/target/)\n"
+            )
     if getattr(request, "param", None) == "siblings":
         # Put these leaves in one rail. Independent sections live in the switcher.
         with (tmp_path / "docs.yaml").open("a") as stream:
@@ -2090,9 +2095,14 @@ async def test_narrow_settings_preserve_the_editing_position(
     try:
         await page.goto(url + "/docs/_author/dashboard")
         summary = page.locator(".chirp-theme-author-dashboard__summary")
+        await expect(summary).to_be_hidden()
+        await page.get_by_role("link", name="Site health", exact=True).click()
+        await expect(summary).to_be_visible()
         assert await summary.evaluate(
             "el => el.offsetHeight <= 100 && el.scrollWidth <= el.clientWidth"
         )
+        await page.get_by_role("link", name="Close site health").click()
+        await expect(summary).to_be_hidden()
         await page.goto(url + "/docs/_author/settings")
         jump = page.get_by_role("button", name="Jump to preview")
         await expect(jump).to_have_css("height", "40px")
@@ -2791,6 +2801,152 @@ async def test_studio_visual_components(browser: Browser, author_server: tuple[s
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
+async def test_studio_canvas_tables_and_reorder(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page()
+    page.set_default_timeout(4000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page")
+        source = page.locator("#author-studio-source")
+        draft = (
+            "---\ntitle: Page\n---\n\nFirst.\n\n"
+            "| Name | Count |\n| :--- | ---: |\n| **Items** | 3 |\n\nLast.\n"
+        )
+        await source.fill(draft)
+        await _studio_command(page, "Visual")
+        visual = page.get_by_label("Visual editor", exact=True)
+        await expect(visual.get_by_role("cell", name="3")).to_be_visible()
+        await expect(source).to_have_value(draft)
+        await visual.get_by_text("Last.").hover()
+        grip = page.get_by_role("button", name="Drag block")
+        await grip.drag_to(visual.get_by_text("First."), target_position={"x": 5, "y": 2})
+        assert "\nLast.\n\nFirst." in await source.input_value()
+        await page.keyboard.press("Alt+ArrowDown")
+        assert "\nFirst.\n\nLast." in await source.input_value()
+        await _studio_command(page, "Undo")
+        await _studio_command(page, "Undo")
+        await expect(source).to_have_value(draft)
+
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await visual.get_by_role("cell", name="3").click()
+        dialog = page.locator("#studio-insert")
+        cell = dialog.get_by_label("Row 1, column 2")
+        await expect(cell).to_be_focused()
+        await cell.fill("A | B")
+        await dialog.get_by_title("Add row below").click()
+        await dialog.get_by_label("Row 2, column 2").fill("8")
+        await dialog.get_by_title("Add column right").click()
+        await dialog.get_by_label("Header, column 3").fill("Optional")
+        await dialog.get_by_title("Remove column").click()
+        await dialog.get_by_label("Row 2, column 1").fill("Next")
+        await dialog.get_by_title("Apply changes").click()
+        changed = draft.replace(" 3 |", " A \\| B |\n| Next | 8 |")
+        await expect(source).to_have_value(changed)
+        await page.evaluate(
+            "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))"
+        )
+        await expect(page.locator(".fura-format-tools .fura-popover")).to_be_hidden()
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await visual.get_by_role("cell", name="Next").click()
+        await dialog.get_by_title("Remove row").click()
+        await dialog.get_by_title("Apply changes").click()
+        assert "Next" not in await source.input_value()
+        await _studio_command(page, "Undo")
+        await expect(source).to_have_value(changed)
+        await page.get_by_role("button", name="Insert", exact=True).click()
+        await dialog.get_by_role("button", name="Table", exact=True).click()
+        await dialog.get_by_label("Header, column 1").fill("Language")
+        await dialog.get_by_label("Header, column 2").fill("Command")
+        await dialog.get_by_label("Row 1, column 1").fill("Python")
+        await dialog.get_by_label("Row 1, column 2").fill("pip")
+        await dialog.get_by_label("Row 1, column 2").press("Control+Enter")
+        await expect(visual.get_by_role("columnheader", name="Command")).to_be_visible()
+        await expect(source).to_have_value(re.compile(r"\| Python \| pip \|"))
+        assert path.read_text() == original
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_canvas_image_import(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+    page.set_default_timeout(4500)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=visual")
+        visual = page.get_by_label("Visual editor", exact=True)
+        await visual.locator("p").first.click()
+        dialog = page.locator("#studio-insert")
+        library = path.parents[2] / "theme/assets/imported-images"
+        for event in ("drop", "paste"):
+            await visual.evaluate(
+                """async (editor, event) => {
+                const canvas = document.createElement("canvas");
+                const bytes = await new Promise(resolve => canvas.toBlob(resolve));
+                const data = new DataTransfer();
+                data.items.add(new File([bytes], "image.png", {type:"image/png"}));
+                const options = {bubbles:true, cancelable:true};
+                editor.dispatchEvent(event === "drop"
+                    ? new DragEvent(event, {...options, dataTransfer:data})
+                    : new ClipboardEvent(event, {...options, clipboardData:data}));
+            }""",
+                event,
+            )
+            await expect(dialog.locator("canvas")).to_be_visible()
+            assert not list(library.glob("*.png"))
+            await dialog.get_by_label("Image description").fill("Illustration")
+            if event == "drop":
+                await page.keyboard.press("Escape")
+                await expect(dialog).to_be_hidden()
+        await dialog.get_by_label("Image description").press("Enter")
+        await expect(dialog.get_by_title("Add public image")).to_be_focused()
+        assert not list(library.glob("*.png"))
+        await dialog.get_by_title("Add public image").click()
+        image = visual.get_by_role("img", name="Illustration")
+        await expect(image).to_be_visible()
+        await expect(image).to_have_js_property("complete", True)
+        assert await image.evaluate("el => el.naturalWidth === 300")
+        (imported,) = library.glob("*.png")
+        markdown = f"![Illustration](/docs-theme/imported-images/{imported.name})"
+        assert markdown in await page.locator("#author-studio-source").input_value()
+        await page.get_by_role("button", name="Insert", exact=True).click()
+        await dialog.get_by_role("button", name="Image", exact=True).click()
+        await dialog.get_by_role("button", name="Site images").click()
+        await dialog.get_by_role("button", name=imported.name).click()
+        await expect(dialog.get_by_label("Image path or URL")).to_have_value(
+            f"/docs-theme/imported-images/{imported.name}"
+        )
+        await expect(dialog.get_by_label("Image description")).to_be_focused()
+        await page.keyboard.press("Escape")
+        assert path.read_text() == original
+        await _submit_studio(page)
+        assert markdown in path.read_text()
+        await page.goto(base + "/docs/page/")
+        image = page.get_by_role("img", name="Illustration")
+        await expect(image).to_be_visible()
+        await expect(image).to_have_js_property("naturalWidth", 300)
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 async def test_studio_visual_image_and_source_round_trip(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:
@@ -3460,6 +3616,61 @@ async def test_pages_inline_rename_and_redirect(
             await page.request.get(base + "/docs/page/")
         ).url == base + "/docs/guides/introduction/"
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["release"], indirect=True)
+async def test_studio_group_release(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    first = path.parent / "first.md"
+    second = path.parent / "second.md"
+    files = [first, second]
+    initial = [file.read_text() for file in files]
+    page = await browser.new_page(viewport={"width": 320, "height": 740}, has_touch=True)
+    page.set_default_timeout(6500)
+    try:
+        await page.goto(base + "/docs/_author/dashboard")
+        opener = page.get_by_role("button", name="Releases", exact=True)
+        await opener.click()
+        panel = page.locator("dialog[data-release]")
+        await panel.get_by_role("checkbox", name="First").check()
+        await panel.get_by_role("checkbox", name="Second").check()
+        await panel.get_by_role("button", name="Review release").click()
+        await expect(panel.get_by_role("button", name="Preview site")).to_be_visible()
+        await panel.get_by_role("button", name="Preview site").click()
+        preview = page.get_by_role("dialog", name="Site preview")
+        frame = page.frame_locator('iframe[title="Proposed site"]')
+        await expect(frame.locator("body")).to_contain_text("first page")
+        await preview.get_by_label("Preview page").select_option("/docs/second/")
+        await expect(frame.locator("body")).to_contain_text("second page")
+        await frame.get_by_text("Other article", exact=True).click()
+        await expect(frame.locator("body")).to_contain_text("Preloaded target response.")
+        await preview.get_by_role("button", name="Back in preview").click()
+        await expect(frame.locator("body")).to_contain_text("second page")
+        await preview.get_by_role("button", name="Close preview").click()
+        await expect(panel.get_by_role("button", name="Preview site")).to_be_focused()
+        await panel.locator("section > details > summary").first.click()
+        for name in ("Website", "Search", "AI"):
+            await expect(panel.locator("summary").filter(has_text=name).first).to_be_visible()
+        assert await panel.evaluate("e=> e.scrollWidth<=e.clientWidth")
+        assert [file.read_text() for file in files] == initial
+        await panel.get_by_role("button", name="Publish release").click()
+        await expect(panel.locator("strong")).to_have_text("Published")
+        assert all("visibility: public" in f.read_text() for f in files)
+        async with page.expect_navigation():
+            await panel.get_by_role("button", name="Done").click()
+        await opener.click()
+        await panel.get_by_role("button", name="Release history").click()
+        await panel.locator("summary").first.click()
+        await panel.get_by_role("button", name="Roll back").click()
+        assert all("visibility: public" in f.read_text() for f in files)
+        await panel.get_by_role("button", name="Confirm rollback").click()
+        await expect(panel.locator("strong")).to_have_text("Restored")
+        assert [file.read_text() for file in files] == initial
     finally:
         await page.close()
 

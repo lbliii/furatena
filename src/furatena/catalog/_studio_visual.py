@@ -112,6 +112,8 @@ def _block(node: Any) -> dict[str, Any]:
         return {"type": "component", "kind": node.name}
     if isinstance(node, nodes.FencedCode):
         return {"type": "component", "kind": "code"}
+    if isinstance(node, nodes.Table):
+        return {"type": "component", "kind": "table"}
     raise _SourceOnly
 
 

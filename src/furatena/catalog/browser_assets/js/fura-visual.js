@@ -18,7 +18,7 @@ const schema = new Schema({
     bullets: {...list, parseDOM: [{tag:"ul"}], toDOM: () => ["ul", 0]},
     ordered: {...list, parseDOM: [{tag:"ol"}], toDOM: node => ["ol", {start:node.attrs.start}, 0]},
     item: {content: "paragraph", defining: true, parseDOM: [{tag:"li"}], toDOM: () => ["li", 0]},
-    component: {group:"block", atom:true, draggable:true, attrs:{origin, data:{}},
+    component: {group:"block", atom:true, attrs:{origin, data:{}},
       toDOM: node => ["pre", componentMarkdown(node.attrs.data)]},
     text: {group:"inline"},
   },
@@ -180,7 +180,7 @@ export function mountVisual(form, field, model, onSource) {
     view.dispatch(closeHistory(tr).scrollIntoView());
     focus();
   }
-  function place(data, position) {
+  function place(data, position, before) {
     const {state} = view;
     if (position != null) {
       const node = state.doc.nodeAt(position);
@@ -202,7 +202,9 @@ export function mountVisual(form, field, model, onSource) {
     }
     const block = schema.node("component", {data});
     const tr = state.tr;
-    if (!empty && $from.depth === 1 && $from.parentOffset === 0 &&
+    if (before != null) {
+      tr.insert(before, block);
+    } else if (!empty && $from.depth === 1 && $from.parentOffset === 0 &&
         to === $from.end() && $from.parent.isTextblock) {
       tr.replaceWith($from.before(), $from.after(), block);
     } else if (state.selection instanceof NodeSelection) {
@@ -221,12 +223,15 @@ export function mountVisual(form, field, model, onSource) {
     }
     commit(tr);
   }
-  function insert(data = null, position = null) {
+  function insert(data = null, position = null, options = {}) {
     if (locked() || dialog.open) return;
     const {from, to} = view.state.selection;
     const selected = view.state.doc.textBetween(from, to, "\n");
-    insertDialog(dialog, model, selected, value => place(value, position), focus,
-      data, position != null || !!data?.url);
+    insertDialog(dialog, model, selected, value => place(value, position, options.before), focus,
+      data, position != null || !!data?.url, options);
+  }
+  function pasteFile(file, before) {
+    insert({type:"image", url:"", text:""}, null, {file, before});
   }
 
   function format(kind) {
@@ -252,6 +257,40 @@ export function mountVisual(form, field, model, onSource) {
     focus();
   }
 
+  // Move actual top-level nodes. Never round-trip a drag through the clipboard
+  // or rebuild its contents from rendered Markdown.
+  function blocks() {
+    const items = [];
+    view.state.doc.forEach((node, pos, index) => {
+      if (!node.attrs.spacer || node.content.size) items.push({node, pos, dom:view.dom.children[index]});
+    });
+    return items;
+  }
+  function relocate({pos, node}, before) {
+    if (locked() || view.state.doc.nodeAt(pos) !== node) return;
+    const end = pos + node.nodeSize;
+    if (before >= pos && before <= end) return;
+    const target = before > pos ? before - node.nodeSize : before;
+    const tr = view.state.tr.delete(pos, end).insert(target, node);
+    const selection = node.isTextblock ? TextSelection.create(tr.doc, target + 1) :
+      NodeSelection.create(tr.doc, target);
+    commit(tr.setSelection(selection));
+  }
+  function move(pos, direction) {
+    const items = blocks();
+    const index = items.findIndex(item => item.pos === pos);
+    if (index < 0 || !items[index + direction]) return;
+    const next = items[index + direction];
+    relocate(items[index], direction < 0 ? next.pos : next.pos + next.node.nodeSize);
+  }
+  function moveSelected(direction) {
+    const {selection} = view.state;
+    if (!selection.empty && !(selection instanceof NodeSelection)) return false;
+    const cursor = selection.$from;
+    move(cursor.depth ? cursor.before(1) : cursor.pos, direction);
+    return true;
+  }
+
   function component(node, editor, getPos) {
     const dom = document.createElement("div");
     dom.className = "fura-visual-block";
@@ -273,16 +312,6 @@ export function mountVisual(form, field, model, onSource) {
       control.onclick = () => { if (!locked()) handler(getPos()); };
       actions.append(control);
     }
-    function move(pos, direction) {
-      const tr = editor.state.tr;
-      const $pos = tr.doc.resolve(pos);
-      const adjacent = direction < 0 ? $pos.nodeBefore : tr.doc.resolve(pos + node.nodeSize).nodeAfter;
-      if (!adjacent) return;
-      const target = pos + direction * adjacent.nodeSize;
-      tr.delete(pos, pos + node.nodeSize).insert(target, node);
-      tr.setSelection(NodeSelection.create(tr.doc, target));
-      commit(tr);
-    }
     if (data.type === "source") {
       action("code", "Edit source block", pos => {
         const positions = [];
@@ -298,6 +327,10 @@ export function mountVisual(form, field, model, onSource) {
       action("trash", "Remove block", pos => commit(editor.state.tr.delete(pos, pos + node.nodeSize)));
     }
     const preview = renderComponent(data);
+    if (data.type === "table") preview.onclick = event => {
+      const cell = event.target.closest("td,th");
+      if (cell) insert(data, getPos(), {cell:[cell.parentElement.rowIndex, cell.cellIndex]});
+    };
     preview.ondblclick = event => {
       if (!event.target.closest("button")) actions.firstElementChild.click();
     };
@@ -309,6 +342,7 @@ export function mountVisual(form, field, model, onSource) {
     state: EditorState.create({doc, plugins:[
       history(), keymap({
         "Mod-z":undo, "Mod-y":redo, "Shift-Mod-z":redo,
+        "Alt-ArrowUp":() => moveSelected(-1), "Alt-ArrowDown":() => moveSelected(1),
         "Mod-b":toggleMark(marks.bold), "Mod-i":toggleMark(marks.italic),
         "Mod-k":() => { format("link"); return true; },
         Enter: (state, dispatch) => liftEmptyItem(state, dispatch) || splitListItem(schema.nodes.item)(state, dispatch),
@@ -318,7 +352,8 @@ export function mountVisual(form, field, model, onSource) {
     ]}),
     nodeViews:{component},
     editable: () => !locked(),
-    attributes:{role:"textbox", "aria-label":"Visual editor", "aria-multiline":"true", spellcheck:"true"},
+    attributes:{role:"textbox", "aria-label":"Visual editor", "aria-multiline":"true",
+      "aria-keyshortcuts":"Alt+ArrowUp Alt+ArrowDown", spellcheck:"true"},
     handleTextInput(_, from, to, text) {
       const cursor = view.state.selection.$from;
       if (text !== "/" || from !== to || view.composing || cursor.parentOffset ||
@@ -327,6 +362,10 @@ export function mountVisual(form, field, model, onSource) {
       return true;
     },
     handlePaste(editor, event) {
+      if (event.clipboardData?.files.length) {
+        pasteFile(event.clipboardData.files[0]);
+        return true;
+      }
       const plain = event.clipboardData?.getData("text/plain");
       if (plain && !locked()) editor.dispatch(editor.state.tr.insertText(plain).scrollIntoView());
       return true;
@@ -337,12 +376,106 @@ export function mountVisual(form, field, model, onSource) {
       const state = this.state.apply(tr);
       this.updateState(state);
       if (tr.docChanged) {
+        grip.hidden = true;
         field.value = serialize(state.doc);
         field.dispatchEvent(new Event("input", {bubbles:true}));
       }
       sync(state);
     },
   });
+  const grip = window.FuraAuthor.tool(document.createElement("button"), "grip", "Drag block");
+  grip.type = "button";
+  grip.tabIndex = -1;
+  grip.title = "Drag block · Alt+↑/↓";
+  grip.classList.add("fura-block-grip");
+  const marker = document.createElement("div");
+  marker.className = "fura-block-drop";
+  marker.hidden = grip.hidden = true;
+  form.append(grip, marker);
+  let hovered, dragged;
+  const cleanup = new AbortController();
+  const capture = {capture:true, signal:cleanup.signal};
+  view.dom.addEventListener("mouseover", event => {
+    if (dragged || locked() || event.target === view.dom || matchMedia("(hover:none), (width < 48rem)").matches) return;
+    const item = blocks().find(item => item.dom?.contains(event.target));
+    if (!item) return;
+    hovered = item;
+    grip.hidden = false;
+    const box = hovered.dom.getBoundingClientRect(), frame = form.getBoundingClientRect();
+    const left = box.left - grip.offsetWidth;
+    grip.style.left = Math.max(0, left) - frame.left + "px";
+    grip.style.top = box.top - frame.top + "px";
+  }, capture);
+  function hide() { grip.hidden = true; }
+  host.addEventListener("scroll", hide, capture);
+  form.addEventListener("mouseleave", hide, {signal:cleanup.signal});
+  grip.onpointerdown = event => {
+    if (locked() || !hovered || event.button) return;
+    event.preventDefault();
+    dragged = hovered;
+    grip.setPointerCapture(event.pointerId);
+  };
+  document.addEventListener("keydown", event => {
+    if (dragged && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      dragged = null;
+      marker.hidden = grip.hidden = true;
+    }
+  }, capture);
+  grip.onpointermove = event => {
+    if (!dragged) return;
+    destination(event);
+    marker.hidden = false;
+  };
+  grip.onpointerup = event => {
+    if (!dragged || locked()) return;
+    const box = host.getBoundingClientRect();
+    if (marker.hidden) {
+      if (view.state.doc.nodeAt(dragged.pos) !== dragged.node) return;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, dragged.pos)));
+      focus();
+    } else if (event.clientY >= box.top && event.clientY <= box.bottom &&
+               event.clientX >= box.left - grip.offsetWidth && event.clientX <= box.right) {
+      relocate(dragged, destination(event));
+    }
+  };
+  grip.onlostpointercapture = () => { dragged = null; marker.hidden = grip.hidden = true; };
+  function destination(event) {
+    const items = blocks();
+    let line = 0, before = 0;
+    for (const {node, pos, dom} of items) {
+      const box = dom.getBoundingClientRect();
+      if (event.clientY < box.top + box.height / 2) {
+        line = box.top;
+        before = pos;
+        break;
+      }
+      line = box.bottom;
+      before = pos + node.nodeSize;
+    }
+    marker.style.top = line - form.getBoundingClientRect().top + "px";
+    return before;
+  }
+  host.addEventListener("dragover", event => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+    destination(event);
+    marker.hidden = false;
+  }, capture);
+  host.addEventListener("dragleave", event => {
+    if (!host.contains(event.relatedTarget)) marker.hidden = true;
+  }, capture);
+  host.addEventListener("drop", event => {
+    if (!event.dataTransfer.files.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = destination(event);
+    marker.hidden = grip.hidden = true;
+    pasteFile(event.dataTransfer.files[0], target);
+  }, capture);
   function liftEmptyItem(state, dispatch) {
     if (state.selection.$from.parent.content.size) return false;
     return liftListItem(schema.nodes.item)(state, dispatch);
@@ -445,5 +578,12 @@ export function mountVisual(form, field, model, onSource) {
     if (saved.focused) focus();
   }
   return {focus, jump, format, placeCaret, startWriting, bookmark, restore, sourceRange, sync: () => sync(view.state), value: () => serialize(view.state.doc),
-    owns: el => view.dom.contains(el), destroy() {observer.disconnect(); view.destroy();}};
+    hasTextSelection: () => view.state.selection instanceof TextSelection && !view.state.selection.empty,
+    owns: el => view.dom.contains(el), destroy() {
+      cleanup.abort();
+      marker.remove();
+      grip.remove();
+      observer.disconnect();
+      view.destroy();
+    }};
 }

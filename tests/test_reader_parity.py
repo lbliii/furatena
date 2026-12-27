@@ -64,6 +64,15 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
             ":::{tab-set}\n:::{tab-item} First\n\nOne\n:::{/tab-item}\n"
             ":::{tab-item} Second\n\nTwo\n:::{/tab-item}\n:::{/tab-set}\n",
         ),
+        (
+            "examples",
+            "Command samples",
+            "## Running\n\n"
+            "::::{cards}\n:::{card} Tourmaline\n:description: Quicksilver loader\n:link: /docs/get-started/\n"
+            "Check required packages.\n:::{/card}\n::::{/cards}\n\n"
+            "::::{tabs}\n:::{tab-item} Tungsten\n~~~bash\nrun frobnicate\n~~~\n"
+            ":::{/tab-item}\n::::{/tabs}\n",
+        ),
         ("choices", "Choices", _cards("1-2-3")),
         ("fixed", "Fixed", _cards("3")),
         ("pair", "Pair", _cards("1-2")),
@@ -2021,3 +2030,38 @@ def test_run_isolated_examples(page: Page) -> None:
     expect(result).to_contain_text('"example": true')
     page.keyboard.press("Escape")
     expect(page.locator("iframe[title='Example runtime']")).to_have_count(0)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_static_example_search_finds_card_and_tab_labels(page: Page) -> None:
+    _visit(page, "docs/get-started/")
+    page.keyboard.press("Control+k")
+    search = page.locator("#search-modal-input")
+    for term in ("Tourmaline", "Quicksilver", "Tungsten", "frobnicate"):
+        search.fill(term)
+        expect(page.locator("#search-modal [role=option]").first).to_have_attribute(
+            "href", "/manual/docs/examples/#running"
+        )
+    search.press("Enter")
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/examples/#running")
+    expect(page.locator("#running")).to_be_in_viewport()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_saved_outline_reopens_in_prefixed_export(page: Page) -> None:
+    _visit(page, "docs/tutorials/")
+    outline = page.locator("[data-reader-outline]")
+    outline.locator("summary").click()
+    outline.get_by_role("button", name="Bookmark · Setup").click()
+    page.reload()
+    page.keyboard.press("Control+k")
+    saved = page.locator("[data-reading=saved]")
+    expect(saved).to_have_count(1)
+    expect(saved).to_have_attribute("href", "#setup")
+    expect(page.locator("#search-modal a[href='#setup']:visible")).to_have_count(1)
+    saved.click()
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/tutorials/#setup")

@@ -3698,7 +3698,7 @@
     '[data-reader-tools]', '[data-chirp-page-actions]', '[data-reader-bar]',
     '.fura-request', '.fura-api-reference__source', '.fura-console',
     '.fura-author-chrome', '.fura-writing-bar', '.fura-popover', '.fura-organizer',
-    '#author-dashboard', '#search-modal', '.heading-anchor', '.code-header-inline'
+    '#author-dashboard', '#search-modal', '[data-bookmark]', '.heading-anchor', '.code-header-inline'
   ].join(',');
   let hint, hintTool, hintTitle, hintTimer;
   function hideReaderHint() {
@@ -3814,7 +3814,9 @@
         nav.scrollTop = Math.max(0, current.offsetTop - nav.clientHeight / 2);
       }
     });
-    nav.addEventListener('click', function () { outline.open = false; });
+    nav.addEventListener('click', function (event) {
+      if (event.target.closest('a')) outline.open = false;
+    });
     outline.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') {
         outline.open = false;
@@ -3823,6 +3825,7 @@
     });
     outline.append(summary, nav);
     metadata.prepend(outline);
+    document.dispatchEvent(new Event('fura:outline-ready'));
   }
 
   document.addEventListener('click', function (event) {

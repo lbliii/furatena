@@ -10,6 +10,14 @@ input = true
 {# Shared quick search for the live catalog and static index. #}
 {% block host_preamble %}{% end %}
 
+<template id="reader-bookmark-action" data-save="{{ t('Bookmark') }}" data-remove="{{ t('Remove bookmark') }}"
+          data-saved="{{ t('Saved') }}" data-continue="{{ t('Continue') }}" data-next="{{ t('Next') }}">
+  <button type="button" data-bookmark aria-pressed="false">
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 3h10v14l-5-3-5 3z"/>
+    </svg>
+  </button>
+</template>
 <template id="search-preview-action" data-loading="{{ t('Loading preview…') }}" data-error="{{ t('Preview unavailable') }}">
   <button type="button" data-search-preview aria-expanded="false" aria-label="{{ t('Preview') }}"
           title="{{ t('Preview') }} (Alt+P)" aria-keyshortcuts="Alt+P">

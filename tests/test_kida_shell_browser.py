@@ -2787,3 +2787,103 @@ async def test_question_sharing_is_explicit_and_actionable(
             await expect(inbox).to_have_count(0)
         finally:
             await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+@pytest.mark.browser_smoke
+async def test_reading_shortcuts_resolve_only_in_the_current_outline() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    quickstart = ORIGIN + "/docs/get-started/quickstart/"
+    other = ORIGIN + "/docs/get-started/installation/"
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 320, "height": 740}, has_touch=True, reduced_motion="reduce"
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(quickstart + "?private=sensitive")
+            outline = page.locator("[data-reader-outline]")
+            await outline.locator("summary").tap()
+            mark = outline.get_by_role("button", name="Bookmark · Serve modes")
+            await mark.tap()
+            await expect(
+                outline.get_by_role("button", name="Remove bookmark · Serve modes")
+            ).to_have_attribute("aria-pressed", "true")
+            assert await outline.evaluate(
+                "e=>e.querySelector('nav').scrollWidth <= e.querySelector('nav').clientWidth"
+            )
+            await page.goto(other)
+            await page.keyboard.press("Control+k")
+            saved = page.locator("[data-reading=saved]")
+            await expect(saved).to_have_attribute("href", quickstart)
+            await expect(page.locator("[data-reading=next]")).to_have_count(1)
+            await saved.tap()
+            await expect(page).to_have_url(quickstart + "#serve-modes")
+            await expect(page.locator("#serve-modes")).to_be_in_viewport()
+
+            await page.set_viewport_size({"width": 1440, "height": 820})
+            toggle = page.locator('#toc-panel a[href="#serve-modes"] + [data-bookmark]')
+            await expect(toggle).to_have_attribute("aria-pressed", "true")
+            await toggle.press("Enter")
+            await expect(toggle).to_have_attribute("aria-pressed", "false")
+            await page.goto(other)
+            await page.keyboard.press("Control+k")
+            await expect(saved).to_have_count(0)
+            resume = page.locator("[data-reading=continue]")
+            await expect(resume).to_have_attribute("href", quickstart)
+            state = await page.evaluate("""() => [
+                sessionStorage.getItem('fura:reading:v1'), localStorage.getItem('fura:bookmarks:v1')
+            ].join(' ')""")
+            assert not any(term in state for term in ("serve-modes", "sensitive", "quickstart"))
+            await resume.click()
+            await expect(page).to_have_url(quickstart + "#serve-modes")
+            await expect(page.locator("#serve-modes")).to_be_in_viewport()
+
+            await page.keyboard.press("Control+k")
+            field = page.locator("#search-modal-input")
+            await field.fill("> bookmark")
+            await field.press("Enter")
+            await expect(toggle).to_have_attribute("aria-pressed", "true")
+            buttons = page.locator('#toc-panel [data-bookmark][aria-pressed="false"]')
+            for _ in range(3):
+                await buttons.first.click()
+            await page.keyboard.press("Control+k")
+            await expect(page.locator("[data-reading=saved]:visible")).to_have_count(2)
+            await page.locator("[data-reading=more] summary").click()
+            await expect(page.locator("[data-reading=saved]:visible")).to_have_count(4)
+
+            await page.goto(other)
+            await page.evaluate("""() => {
+                document.querySelectorAll('a[href*="/quickstart/"]').forEach(link => link.remove());
+                localStorage.setItem('fura:bookmarks:v1', '["https://outside.test/"]');
+            }""")
+            await page.keyboard.press("Control+k")
+            await expect(saved).to_have_count(0)
+            await expect(resume).to_have_count(0)
+
+            # Saving a nested section leaves its disclosure and line breaks alone.
+            await page.goto(ORIGIN + "/docs/authoring/directives/")
+            group = page.locator("#toc-panel summary:visible > [data-bookmark]").first
+            await group.wait_for()
+            expanded = "button => button.closest('details').open"
+            was_open = await group.evaluate(expanded)
+            await group.click()
+            await expect(group).to_have_attribute("aria-pressed", "true")
+            assert await group.evaluate(expanded) == was_open
+            links = page.locator("#toc-panel a")
+            bounds = "links => links.map(link => [link.offsetWidth, link.offsetHeight])"
+            with_actions = await links.evaluate_all(bounds)
+            await page.locator("#toc-panel [data-bookmark]").evaluate_all(
+                "buttons => buttons.forEach(button => button.remove())"
+            )
+            assert await links.evaluate_all(bounds) == with_actions
+        finally:
+            await browser.close()

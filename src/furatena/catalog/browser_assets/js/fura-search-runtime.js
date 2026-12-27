@@ -197,45 +197,231 @@
     openSearchModal(trigger);
   }
 
-  // Reuse navigation the current reader is allowed to see. Browser history
-  // supplies only the order. Never render a historical URL, title or query.
-  function recentPages(shortcuts, label) {
-    if (!shortcuts || !window.navigation?.entries) return;
-    const current = window.navigation.currentEntry;
-    if (!current || current.index < 1) return;
-    const allowed = new Map();
-    for (const link of document.querySelectorAll("#docs-sidebar a[href], [data-search-shortcuts] a[href]")) {
-      const name = link.querySelector(".fura-sidebar__label, strong")?.textContent.trim();
-      if (name && link.origin === location.origin && !link.search && !link.hash &&
-          link.pathname !== location.pathname) allowed.set(link.pathname, {name, href:link.href});
+  // Only compare identifiers. Never show a stored title, issue a speculative
+  // request or follow a stored URL. Resolve every target in the current DOM.
+  function readingKey(value) {
+    let key = 2166136261;
+    for (let i = 0; i < value.length; i++) key = Math.imul(key ^ value.charCodeAt(i), 16777619);
+    return (key >>> 0).toString(36);
+  }
+
+  const savedKey = "fura:bookmarks:v1";
+  const positionKey = "fura:reading:v1";
+  const jumpKey = "fura:continue:v1";
+  const fallback = new Map();
+  function readingList(key, items) {
+    if (!items && fallback.has(key)) return fallback.get(key);
+    try {
+      const storage = key === savedKey ? localStorage : sessionStorage;
+      if (items) {
+        storage.setItem(key, JSON.stringify(items));
+        fallback.delete(key);
+        return items;
+      }
+      const list = JSON.parse(storage.getItem(key));
+      if (Array.isArray(list)) return list.filter(item => typeof item === "string" && /^[a-z0-9]+:[a-z0-9]+$/.test(item));
+    } catch {
+      // Private browsing can deny storage or exhaust the quota.
+      if (items) fallback.set(key, items);
     }
-    const entries = window.navigation.entries();
-    let count = 0;
-    const recent = document.createDocumentFragment();
-    for (let i = current.index - 1; i >= 0 && count < 3; i--) {
-      if (!entries[i]?.url) continue;
-      const url = new URL(entries[i].url);
-      if (url.origin !== location.origin || !allowed.has(url.pathname)) continue;
+    return fallback.get(key) || [];
+  }
+
+  function readerPage(path = location.pathname) {
+    return readingKey([document.documentElement.lang,
+      document.getElementById("search-modal")?.dataset.searchEdition, path.replace(/\/$/, "")].join("|")) + ":";
+  }
+
+  function sections() {
+    const prefix = readerPage();
+    const items = new Map();
+    for (const link of document.querySelectorAll('[data-reader-guide] .toc-link[href^="#"]')) {
+      const id = link.getAttribute("href").slice(1);
+      const target = document.getElementById(id);
+      if (!target?.matches("h2,h3,h4,h5,h6") || !target.closest("[data-reader-article]")) continue;
+      const name = (link.querySelector(".chirp-theme-doc-toc__label") || link).textContent.trim();
+      items.set(prefix + readingKey(id), {name, target, link});
+    }
+    return items;
+  }
+
+  function currentSection(items = sections()) {
+    let active;
+    for (const [key, {link, target}] of items) {
+      const rect = target.getBoundingClientRect();
+      if (!rect.height) continue;
+      if (link.hash === location.hash && rect.bottom > 0 && rect.top < innerHeight) return key;
+      if (rect.top <= 120) active = key;
+    }
+    return active;
+  }
+
+  function rememberSection() {
+    if (!document.querySelector("[data-reader-article]") || document.querySelector("dialog[open]")) return;
+    const key = currentSection();
+    if (!key) return;
+    const list = readingList(positionKey);
+    if (list[0] === key) return;
+    readingList(positionKey, [key, ...list.filter(item => !item.startsWith(readerPage()))].slice(0, 12));
+  }
+  window.addEventListener("pagehide", rememberSection);
+  document.addEventListener("scrollend", rememberSection);
+  document.addEventListener("htmx:before:swap", event => {
+    if (["main", "page-root"].includes(event.detail?.target?.id)) rememberSection();
+  });
+
+  function updateBookmarks() {
+    const template = document.getElementById("reader-bookmark-action");
+    if (!template) return;
+    const labels = template.dataset;
+    const saved = new Set(readingList(savedKey));
+    const mobile = new Map(Array.from(document.querySelectorAll("[data-reader-outline] nav a"), a => [a.hash, a]));
+    for (const [key, {name, link}] of sections()) {
+      for (const row of [link, mobile.get(link.hash)]) {
+        if (!row) continue;
+        let button = row.nextElementSibling;
+        if (!button?.matches("[data-bookmark]")) {
+          button = template.content.firstElementChild.cloneNode(true);
+          row.after(button);
+        }
+        button.dataset.bookmark = key;
+        button.setAttribute("aria-pressed", String(saved.has(key)));
+        const action = saved.has(key) ? labels.remove : labels.save;
+        button.setAttribute("aria-label", action + " · " + name);
+        button.title = action;
+      }
+    }
+  }
+  document.addEventListener("fura:outline-ready", updateBookmarks);
+  window.addEventListener("storage", event => {
+    if (event.key === savedKey || event.key === null) updateBookmarks();
+  });
+  document.addEventListener("click", event => {
+    const button = event.target.closest("#toc-panel [data-bookmark], [data-reader-outline] [data-bookmark]");
+    if (!button) return;
+    event.preventDefault();
+    const key = button.dataset.bookmark;
+    if (!sections().has(key)) return;
+    const saved = readingList(savedKey);
+    readingList(savedKey, saved.includes(key) ? saved.filter(entry => entry !== key) : [key, ...saved]);
+    updateBookmarks();
+  });
+
+  // A cross-page shortcut carries a one-use section key. An explicit
+  // fragment, a changed heading or a different destination wins every time.
+  function followSection() {
+    const [key] = readingList(jumpKey);
+    if (!key) return;
+    readingList(jumpKey, []);
+    if (location.hash || !key.startsWith(readerPage())) return;
+    const match = sections().get(key);
+    if (!match) return;
+    history.replaceState(history.state, "", match.link.hash);
+    match.target.scrollIntoView({block:"start", behavior:"instant"});
+  }
+
+  // Prefer a guide referenced by the passage being read. Only promote a
+  // destination that is also in the current navigation and not already shown.
+  function nextReading(target, allowed) {
+    for (let block = target?.nextElementSibling; block; block = block.nextElementSibling) {
+      if (block.matches("h1,h2,h3,h4,h5,h6")) break;
+      for (const link of block.querySelectorAll("a[href]")) {
+        if (link.origin !== location.origin || link.search || link.hash || link.closest("[hidden]")) continue;
+        const key = readerPage(link.pathname);
+        if (allowed.has(key)) return key;
+      }
+    }
+    const next = document.querySelector(".page-navigation a[rel=next]");
+    if (next && next.origin === location.origin) return readerPage(next.pathname);
+  }
+
+  function recentPages(shortcuts, label) {
+    if (!shortcuts) return;
+    const template = document.getElementById("reader-bookmark-action");
+    const labels = template?.dataset;
+    const allowed = new Map();
+    const currentPage = readerPage();
+    for (const link of document.querySelectorAll("#docs-sidebar a[href], [data-search-shortcuts] a[href], .page-navigation a[rel=next]")) {
+      const name = link.querySelector(".fura-sidebar__label, .fura-card__title, strong")?.textContent.trim();
+      if (!name || link.origin !== location.origin || link.search || link.hash) continue;
+      const key = readerPage(link.pathname);
+      if (key !== currentPage && (!allowed.has(key) || link.closest("#docs-sidebar"))) {
+        allowed.set(key, {name, href:link.href});
+      }
+    }
+    const rows = document.createDocumentFragment();
+    const here = sections();
+    const current = currentSection(here);
+    const seen = new Set();
+    function add(key, text, kind) {
+      if (seen.has(key)) return;
+      const page = key.split(":")[0] + ":";
+      const section = here.get(key);
+      const destination = section || allowed.get(page);
+      if (!destination) return;
       const link = document.createElement("a");
-      const destination = allowed.get(url.pathname);
-      link.href = destination.href;
-      link.dataset.recent = "";
+      link.href = section ? section.link.hash : destination.href;
+      link.dataset.reading = kind;
+      if (kind === "recent") link.dataset.recent = "";
+      if (section) {
+        for (const item of shortcuts.querySelectorAll("[data-current-outline] a")) {
+          if (item.hash === section.link.hash) item.hidden = true;
+        }
+      } else {
+        allowed.delete(page);
+        if (key !== page) {
+          link.setAttribute("hx-boost", "false");
+          link.addEventListener("click", event => {
+            if (!event.metaKey && !event.ctrlKey && !event.shiftKey) readingList(jumpKey, [key]);
+          });
+        }
+        for (const original of shortcuts.querySelectorAll("a[href]")) {
+          if (original.pathname === link.pathname) {
+            original.hidden = true;
+            original.dataset.replaced = "";
+          }
+        }
+      }
       const name = document.createElement("strong");
       name.textContent = destination.name;
       const badge = document.createElement("small");
-      badge.textContent = label;
+      if (kind === "saved") {
+        badge.append(template.content.querySelector("svg").cloneNode(true));
+        badge.title = text;
+        link.setAttribute("aria-label", destination.name + " · " + text);
+      } else badge.textContent = text;
       link.append(name, badge);
-      recent.append(link);
-      allowed.delete(url.pathname);
-      for (const original of shortcuts.querySelectorAll("a[href]")) {
-        if (original.pathname === url.pathname) {
-          original.hidden = true;
-          original.dataset.replaced = "";
-        }
-      }
-      count++;
+      rows.append(link);
+      seen.add(key);
+      return true;
     }
-    shortcuts.prepend(recent);
+    if (labels) {
+      for (const key of readingList(savedKey)) add(key, labels.saved, "saved");
+      for (const key of readingList(positionKey)) {
+        if (key !== current && add(key, labels.continue, "continue")) break;
+      }
+    }
+    const entries = window.navigation?.entries?.() || [];
+    for (let i = (window.navigation?.currentEntry?.index || 0) - 1; i >= 0 && seen.size < 3; i--) {
+      if (!entries[i]?.url) continue;
+      const url = new URL(entries[i].url);
+      if (url.origin === location.origin) add(readerPage(url.pathname), label, "recent");
+    }
+    const next = nextReading(here.get(current)?.target, allowed);
+    if (labels && next) add(next, labels.next, "next");
+    // Leave room for the current section and a next step in a tall saved list.
+    const saved = rows.querySelectorAll("[data-reading=saved]");
+    if (saved.length > 3) {
+      const more = document.createElement("details");
+      const summary = document.createElement("summary");
+      more.dataset.reading = "more";
+      summary.textContent = labels.saved + " · +" + (saved.length - 2);
+      more.append(summary, ...Array.from(saved).slice(2));
+      saved[1].after(more);
+    }
+    const group = shortcuts.querySelector("[data-current-outline]");
+    if (group && !group.querySelector("a:not([hidden]), button")) group.remove();
+    shortcuts.prepend(rows);
   }
 
   // One requested article at a time. Only text and heading ids from the
@@ -408,6 +594,12 @@
 
     var empty = els.modal.querySelector("#search-modal-empty");
     var shortcutsList = empty?.querySelector("[data-search-shortcuts]");
+    if (empty && !shortcutsList && empty.querySelector(".search-modal__empty-hint")) {
+      shortcutsList = document.createElement("div");
+      shortcutsList.className = "docs-section-shortcuts";
+      shortcutsList.dataset.searchShortcuts = "";
+      empty.prepend(shortcutsList);
+    }
     // Resolve the current outline on each open, including after a boosted page change.
     function outline() {
       var studio = document.getElementById("author-studio-workspace");
@@ -503,6 +695,8 @@
         action(author?.querySelector('a[href$="/_author/dashboard"]'), null, "manage library");
         action(document.querySelector('[data-chirp-page-actions] [data-action="copy-url"]'), labels.copy, "url");
         action(document.querySelector("[data-reader-focus]"), null, "focus");
+        const active = currentSection();
+        if (active) action(document.querySelector('#toc-panel [data-bookmark="' + active + '"]'), null, "save bookmark");
       }
       action((studio || pages)?.querySelector("[data-open-recovery]"), null, "restore");
       if (matches(labels.jump, "outline #") && outline().length) {
@@ -574,7 +768,8 @@
       if (empty.hidden || event.isComposing || !["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
       var sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
       if (sideways && event.target === els.input) return;
-      var shortcuts = Array.from(shortcutsList.querySelectorAll("a:not([hidden])"));
+      var shortcuts = Array.from(shortcutsList.querySelectorAll("a:not([hidden]), [data-reading] summary"))
+        .filter(item => item.getClientRects().length);
       var current = shortcuts.indexOf(event.target);
       if (!shortcuts.length || (current < 0 && event.target !== els.input)) return;
       event.preventDefault();
@@ -724,7 +919,7 @@
         full.textContent = query ? full.dataset.resultsLabel || "View all results" : fullLabel;
       }
       if (status) status.textContent = query ? status.dataset.loading || "Searching…" : "";
-      shortcutsList?.querySelectorAll("[data-recent]").forEach(link => link.remove());
+      shortcutsList?.querySelectorAll("[data-reading]").forEach(link => link.remove());
       shortcutsList?.querySelectorAll("[data-replaced]").forEach(link => {
         link.hidden = false;
         delete link.dataset.replaced;
@@ -745,6 +940,8 @@
       if (!query) {
         pageShortcuts();
         if (scope === allScope) recentPages(shortcutsList, els.modal.dataset.recentLabel);
+        const hint = empty?.querySelector(".search-modal__empty-hint");
+        if (hint) hint.hidden = !!shortcutsList?.childElementCount;
         return;
       }
       var job = pending = {controller:new AbortController(), openFirst:false, run:load};
@@ -966,6 +1163,8 @@
   }
 
   function syncSearch() {
+    updateBookmarks();
+    followSection();
     setupSearchModal();
     setupSearchPageSync();
     const results = document.getElementById("search-results-panel");

@@ -1790,7 +1790,18 @@
 
 @media screen {
   .fura-root :is(#search-modal, #page-root .search-workspace) {
-    & [data-recent] small { margin-inline-start: auto; color: var(--quiet); font: 12px var(--interface,system-ui); }
+    & [data-reading="more"] {
+      grid-column: 1 / -1;
+      & summary {
+        cursor: pointer; padding: 4px 10px; min-height: var(--reader-row);
+        font: 500 13px/1.7 var(--interface,system-ui); color: var(--quiet);
+        border-radius: var(--reader-radius); text-align: start;
+        &:is(:hover,:focus-visible) { color: var(--jade); background: var(--selection); }
+      }
+    }
+    & [data-reading="saved"] small { display: grid; place-items: center; }
+    & [data-reading="saved"] small svg { color: var(--jade); fill: currentColor; }
+    & [data-reading] small { margin-inline-start: auto; color: var(--quiet); font: 12px var(--interface,system-ui); }
     & :is(.search-modal__result, .search-page__result-item, .search-product-card):has(> [data-search-preview]) {
       position: relative;
       & > [data-search-preview] {
@@ -1871,5 +1882,48 @@
     border-inline-start: 2px solid var(--accent); margin-block: 8px;
     background: var(--selection);
     &:is(:hover, :focus-visible) .search-answer__source span {text-decoration: underline}
+  }
+}
+
+
+@media screen {
+  .fura-root #page-root {
+    & [data-reader-outline] nav:has([data-bookmark]) {
+      display: grid; grid-template-columns: minmax(0,1fr) var(--reader-target);
+      align-items: center;
+    }
+    & #toc-panel .toc-item:has(> [data-bookmark]) {
+      display: flex; align-items: center;
+    }
+    & :is([data-reader-outline], #toc-panel) [data-bookmark] {
+      display: grid; place-items: center; flex: none; padding: 0; margin: 0;
+      width: var(--reader-target); height: var(--reader-target);
+      cursor: pointer; border: 0; background: none; border-radius: var(--reader-radius);
+      color: var(--quiet);
+      &[aria-pressed=true] { color: var(--jade); }
+      &[aria-pressed=true] svg { fill: currentColor; }
+      &:is(:hover,:focus-visible,:active) { color: var(--jade); background: var(--selection); }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+    }
+    /* Put the action in the outer gutter. Revealing it must not reflow the outline. */
+    @media (min-width:80rem) {
+      & .chirp-theme-docs-layout:has(#toc-panel [data-bookmark]) {
+        max-width: calc(100% - 2 * var(--reader-target));
+        overflow-x: visible;
+      }
+      & [data-reader-guide]:has(#toc-panel [data-bookmark]) {
+        margin-inline-end: calc(-1 * var(--reader-target));
+      }
+      & #toc-panel:has([data-bookmark]) .toc-group-header {
+        position: relative;
+        padding-inline-end: var(--reader-target);
+        & > [data-bookmark] { position: absolute; inset-inline-end: 0; }
+      }
+    }
+    @media (hover:hover) and (pointer:fine) {
+      & #toc-panel :is(.toc-item,.toc-group-header):not(:hover,:focus-within) > [data-bookmark][aria-pressed=false] {
+        opacity: 0;
+      }
+    }
   }
 }
