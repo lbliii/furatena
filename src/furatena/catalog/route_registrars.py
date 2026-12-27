@@ -838,7 +838,7 @@ def register_author_routes(docs: Any, app: App) -> None:
             self._ensure_catalog()
             node = self.catalog.get_by_slug(str(form.get("slug") or ""))
             if node is None:
-                raise NotFound("Save the page before reviewing it.")
+                raise NotFound("Save the page in Studio before reviewing its public output.")
             denied = self._browser_node_denial(node, "inspect_publication_impact")
             if denied is not None:
                 return denied.with_header("Cache-Control", "private, no-store")
