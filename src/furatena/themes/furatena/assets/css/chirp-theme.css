@@ -7832,6 +7832,17 @@ a.chirp-theme-button {
   padding: 0.65rem 0.8rem;
 }
 
+[data-review-remote="true"] p {
+  margin-block: 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+[data-review-remote="true"] a {
+  color: var(--fura-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .chirp-theme-author-studio__diagnostics {
   display: grid;
   gap: 0.5rem;

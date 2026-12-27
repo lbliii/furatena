@@ -105,6 +105,7 @@ class ReviewRecord:
     invalidated_revisions: tuple[str, ...]
     head_commit: str = ""
     merge_commit: str = ""
+    review_status: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +126,9 @@ class ReviewReceipt:
     diagnostics: tuple[ReviewDiagnostic, ...]
     head_commit: str = ""
     merge_commit: str = ""
+    review_status: str = ""
+    deployment_status: str = ""
+    live_url: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -140,6 +144,9 @@ class ReviewReceipt:
             "opened_remotely": self.opened_remotely,
             "head_commit": self.head_commit,
             "merge_commit": self.merge_commit,
+            "review_status": self.review_status,
+            "deployment_status": self.deployment_status,
+            "live_url": self.live_url,
             "state": self.state,
             "merged": self.merged,
             "failure": self.failure,
@@ -583,6 +590,7 @@ def author_review_from_environment(
             "FURA_STUDIO_REVIEW_CHANGELOG": os.environ.get("FURA_STUDIO_REVIEW_CHANGELOG", ""),
             "FURA_STUDIO_REVIEW_TOKEN": os.environ.get("FURA_STUDIO_REVIEW_TOKEN", ""),
             "FURA_STUDIO_REVIEW_SECRET": os.environ.get("FURA_STUDIO_REVIEW_SECRET", ""),
+            "FURA_STUDIO_REVIEW_LIVE_ORIGIN": os.environ.get("FURA_STUDIO_REVIEW_LIVE_ORIGIN", ""),
             "FURA_STUDIO_REVIEW_PUBLIC_PATH": os.environ.get("FURA_STUDIO_REVIEW_PUBLIC_PATH", ""),
             "FURA_STUDIO_REVIEW_PREFIX": os.environ.get("FURA_STUDIO_REVIEW_PREFIX", ""),
             "FURA_STUDIO_REVIEW_BASE_SHA": os.environ.get("FURA_STUDIO_REVIEW_BASE_SHA", ""),
@@ -718,6 +726,7 @@ def _receipt(record: ReviewRecord, *, preview_status: str) -> ReviewReceipt:
         head_commit=record.head_commit,
         state=record.state,
         merge_commit=record.merge_commit,
+        review_status=record.review_status,
         merged=record.merged,
         failure="",
         diagnostics=(),
