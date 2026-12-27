@@ -7,6 +7,7 @@ import json
 import re
 import time
 from dataclasses import replace
+from html import escape, unescape
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
@@ -16,6 +17,7 @@ from furatena.catalog.author_review import ReviewReceipt
 from furatena.catalog.patitas_bridge import split_frontmatter
 
 _LIMIT = 2_000_000
+_SEARCH_LIMIT = 8_000_000
 
 
 def _read(origin: str, path: str, media: str, deadline: float) -> str:
@@ -40,8 +42,9 @@ def _read(origin: str, path: str, media: str, deadline: float) -> str:
             return response.headers["Location"]
         if response.status != 200 or response.headers.get_content_type() != media:
             raise ValueError
-        data = response.read(_LIMIT + 1)
-        if len(data) > _LIMIT or time.monotonic() > deadline:
+        limit = _SEARCH_LIMIT if path == "/search.json" and media == "application/json" else _LIMIT
+        data = response.read(limit + 1)
+        if len(data) > limit or time.monotonic() > deadline:
             raise ValueError
         return data.decode("utf-8")
     finally:
@@ -110,6 +113,17 @@ def _article_matches(html: str, body: str) -> bool:
         '<div class="docs-content chirp-theme-docs-layout__content">'
     )
     article = article.lstrip()
+    # The standard reader moves an identical first heading into its hero.
+    # Require its exact anchor and visible title before comparing the rest.
+    if marker and not article.startswith(body):
+        first = re.match(r'<h1 id="([^"]+)">([^<]*|<code>[^<]*</code>)</h1>', body)
+        if not first:
+            return False
+        text = unescape(first[2].removeprefix("<code>").removesuffix("</code>"))
+        hero = f'<h1 data-fura-part="article-title" class="fura-hero__title" id="{first[1]}">{escape(text)}</h1>'
+        if hero not in html:
+            return False
+        body = body[first.end() :].lstrip()
     return bool(
         marker
         and body
@@ -178,11 +192,6 @@ def verify_release(
     origin: str, receipt: ReviewReceipt, docs: Any, pages: list[Any]
 ) -> tuple[str, list[dict[str, str]]]:
     """One anonymous observation window for the entire approved group."""
-    from furatena.catalog._studio_release_preview import rendered_page
-    from furatena.catalog.export import _search_entry, markdown_page_alias
-    from furatena.catalog.node_text import node_document
-    from furatena.catalog.rewrites import is_doc_path, redirect_paths
-
     if not origin:
         return "unconfigured", []
     if not (
@@ -192,6 +201,18 @@ def verify_release(
         and receipt.review_status == "approval_recorded"
     ):
         return "review_unverified", []
+    return _compare_deployment(origin, receipt.merge_commit, docs, pages)
+
+
+def _compare_deployment(
+    origin: str, commit: str, docs: Any, pages: list[Any]
+) -> tuple[str, list[dict[str, str]]]:
+    """Compare public outputs with one commit. This check cannot grant review approval."""
+    from furatena.catalog._studio_release_preview import rendered_page
+    from furatena.catalog.export import _search_entry, markdown_page_alias
+    from furatena.catalog.node_text import node_document
+    from furatena.catalog.rewrites import is_doc_path, redirect_paths
+
     if not 2 <= len(pages) <= 20 or any(
         not is_public_node(p) or p.layout != "doc" or not is_doc_path(p.url) for p in pages
     ):
@@ -200,7 +221,7 @@ def verify_release(
     deadline = time.monotonic() + 30
     try:
         before = _identity(origin, deadline)
-        if problem := _ready(origin, receipt.merge_commit, before, deadline):
+        if problem := _ready(origin, commit, before, deadline):
             return problem, []
         index = json.loads(_read(origin, "/search.json", "application/json", deadline))["entries"]
         for page in pages:
@@ -250,9 +271,7 @@ def verify_release(
             except ValueError, OSError, http.client.HTTPException, KeyError, TypeError:
                 pass
             checks.append({"url": path, "title": page.title, "status": stage})
-        if before != _identity(origin, deadline) or _ready(
-            origin, receipt.merge_commit, before, deadline
-        ):
+        if before != _identity(origin, deadline) or _ready(origin, commit, before, deadline):
             return "unavailable", []
     except OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RecursionError:
         return "unavailable", []

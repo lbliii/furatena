@@ -745,6 +745,58 @@ def test_production_probe_uses_only_anonymous_get_and_rejects_redirects(monkeypa
     ]
 
 
+def test_live_article_requires_the_exact_promoted_heading():
+    hero = '<h1 data-fura-part="article-title" class="fura-hero__title" id="start">Start</h1>'
+    article = '<div class="docs-content chirp-theme-docs-layout__content"><p>First</p></div>'
+    expected = '<h1 id="start">Start</h1>\n<p>First</p>'
+    assert _studio_publication._article_matches(article + hero, expected)
+    for wrong in ("", hero.replace("Start", "Other"), hero.replace("start", "another")):
+        assert not _studio_publication._article_matches(wrong + article, expected)
+    assert not _studio_publication._article_matches(
+        hero + article, expected.replace("First", "Last")
+    )
+
+
+def test_live_search_index_has_its_own_bounded_read(monkeypatch):
+    import time
+    from email.message import Message
+
+    size = 3_100_000
+
+    class Connection:
+        status = 200
+        headers = Message()
+        headers["Content-Type"] = "application/json"
+
+        def request(self, *args, **kwargs):
+            pass
+
+        def getresponse(self):
+            return self
+
+        def read(self, limit):
+            return b" " * min(limit, size)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        _studio_publication.http.client, "HTTPSConnection", lambda *a, **kw: Connection()
+    )
+
+    def read(path):
+        return _studio_publication._read(
+            "https://docs.example.com", path, "application/json", time.monotonic() + 10
+        )
+
+    assert len(read("/search.json")) == size
+    with pytest.raises(ValueError):
+        read("/meta.json")
+    size = 8_000_001
+    with pytest.raises(ValueError):
+        read("/search.json")
+
+
 def test_studio_release_review_and_verify(tmp_path, monkeypatch):
     """Use actual Git trees, a second reader checkout and the public Studio endpoints."""
     from tests.test_author_review import _csrf
@@ -765,7 +817,7 @@ def test_studio_release_review_and_verify(tmp_path, monkeypatch):
     original = deploy.active.resolve()
     start = repo.path / PAGE
     start.write_text(
-        PUBLIC.replace("title:", "redirect_from: [/docs/old/]\ntitle:") + "[Next](/docs/next/)\n"
+        PUBLIC.replace("title:", "redirect_from: [/docs/old/]\ntitle:") + "[[docs/next|Next]]\n"
     )
     second = start.with_name("next.md")
     second.write_text("---\ntitle: Next\nvisibility: draft\ndraft: true\n---\n\nSecond page.\n")

@@ -2076,6 +2076,19 @@
         },
         {
           "annotations": {
+            "body": "str",
+            "content_format": "str",
+            "return": "str",
+            "urls": "dict[str, str]"
+          },
+          "description": "Use the standard resolver on one in-memory buffer without reading other files.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.author_review.resolve_studio_wikilinks",
+          "signature": "def resolve_studio_wikilinks(body: str, urls: dict[str, str], content_format: str) -> str",
+          "url": "/api/furatena/catalog/author_review/#furatenacatalogauthor_reviewresolve_studio_wikilinks"
+        },
+        {
+          "annotations": {
             "return": "str",
             "source": "str"
           },

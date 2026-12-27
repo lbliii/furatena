@@ -639,6 +639,17 @@ def author_review_from_environment(
     return AuthorReviewService(target, MemoryReviewTransport())
 
 
+def resolve_studio_wikilinks(body: str, urls: dict[str, str], content_format: str) -> str:
+    """Use the standard resolver on one in-memory buffer without reading other files."""
+    from pathlib import Path
+
+    from furatena.catalog.sources import FilesystemScanner, MountSourceConfig, PageSource
+
+    scanner = FilesystemScanner(MountSourceConfig())
+    page = PageSource(Path("preview.md"), content_format, {}, body, "preview.md", "/", "")
+    return scanner.resolve_wikilinks([page], urls)[0].body
+
+
 def render_submitted_body(source: str) -> str:
     """Render the saved markdown body the reviewer is checking."""
 
@@ -647,6 +658,8 @@ def render_submitted_body(source: str) -> str:
 
     try:
         _meta, body = split_frontmatter(source)
+        if "[[" in body:
+            body = resolve_studio_wikilinks(body, {}, "patitas-markdown")
         renderer = DocsRenderer()
         document, _content_ir = renderer.parse(body)
         return str(renderer.render_document(document, source=body))
