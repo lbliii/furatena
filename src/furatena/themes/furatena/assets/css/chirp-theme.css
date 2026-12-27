@@ -10166,3 +10166,14 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
     & button[aria-pressed] { display:none; }
   }
 }
+
+/* Keep operational details one step away. Blocking diagnostics stay in Pages. */
+main#author-dashboard {
+  & #workspace-health:not(:target),
+  & #workspace-health:not(:target) ~ [data-health-detail] {
+    display:none;
+  }
+  &:has(#workspace-health:target) a[href="#workspace-health"] {
+    background:var(--studio-tint); color:var(--fura-accent);
+  }
+}

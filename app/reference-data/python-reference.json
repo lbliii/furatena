@@ -33338,7 +33338,7 @@
             "source": "str",
             "titles": "list[str] | None"
           },
-          "description": "Include callout titles and card labels without changing heading IDs.",
+          "description": "Include reader-visible directive labels without changing heading IDs.",
           "kind": "function",
           "qualified_name": "furatena.catalog.text.search_text",
           "signature": "def search_text(node: Node, source: str, titles: list[str] | None = None) -> str",

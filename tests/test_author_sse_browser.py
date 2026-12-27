@@ -2095,9 +2095,14 @@ async def test_narrow_settings_preserve_the_editing_position(
     try:
         await page.goto(url + "/docs/_author/dashboard")
         summary = page.locator(".chirp-theme-author-dashboard__summary")
+        await expect(summary).to_be_hidden()
+        await page.get_by_role("link", name="Site health", exact=True).click()
+        await expect(summary).to_be_visible()
         assert await summary.evaluate(
             "el => el.offsetHeight <= 100 && el.scrollWidth <= el.clientWidth"
         )
+        await page.get_by_role("link", name="Close site health").click()
+        await expect(summary).to_be_hidden()
         await page.goto(url + "/docs/_author/settings")
         jump = page.get_by_role("button", name="Jump to preview")
         await expect(jump).to_have_css("height", "40px")
