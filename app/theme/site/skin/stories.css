@@ -998,8 +998,10 @@ html:has(.gilded) {
       width: 96%;
     }
     .docs-sidebar-toggle[aria-controls] {
-      left: 7px;
-      top: calc((var(--bar-height) - 39px) / 2);
+      width: var(--reader-row);
+      height: var(--reader-row);
+      left: 6px;
+      top: calc((var(--bar-height) - 1px - var(--reader-row)) / 2);
       transition-property: color, background-color;
       z-index: 48;
       background: var(--wash);

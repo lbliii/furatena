@@ -1192,8 +1192,8 @@
     button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
   }
 
-  function apiCopy(button, read) {
-    if (button.matches('[data-api-copy]:not([data-api-copy=id]), .fura-api-reference__source > h1 button') ||
+  function apiCopy(button, read, asIcon = false) {
+    if (asIcon || button.matches('[data-api-copy]:not([data-api-copy=id]), .fura-api-reference__source > h1 button') ||
         ['Copy output', 'Copy path', 'Copy URL'].includes(button.textContent)) {
       iconButton(button, button.getAttribute('aria-label') || button.textContent,
         'M9 9h12v12H9z M5 15H3V3h12v2');
@@ -1602,10 +1602,7 @@
       dialog.append(consolePane);
     }
     if (!inline) head.querySelector('button').before(run);
-    const runLabel = (label, path) => {
-      if (inline) iconButton(run, label, path);
-      else run.textContent = label;
-    };
+    const runLabel = (label, path) => iconButton(run, label, path);
     let cancel, lang;
     const reset = next => {
       if (consolePane) {
@@ -1616,6 +1613,7 @@
       cancel = null;
       lang = next;
       run.hidden = !lang;
+      run.toggleAttribute('data-validate', lang === 'json');
       if (lang === 'json') runLabel('Validate', 'M4 13l5 5L20 6');
       else runLabel('Run', 'M6 4l14 8-14 8z');
       run.title = (lang === 'python' ? 'Run in ' + pythonName : lang === 'json' ? 'Validate JSON' : 'Run JavaScript') + ' · ⌘/Ctrl + Enter';
@@ -1630,6 +1628,7 @@
       }
       const source = read();
       const runtime = {python:pythonName, javascript:'JavaScript', json:'JSON'}[lang];
+      run.removeAttribute('data-validate');
       runLabel('Stop', 'M5 5h14v14H5z');
       consolePane.hidden = false;
       consolePane.removeAttribute('data-error');
@@ -1685,12 +1684,37 @@
     for (const panel of document.querySelectorAll('.fura-request')) examplePanels.get(panel)?.(language);
     for (const group of document.querySelectorAll('fura-doc-tabs[data-sync="language"]')) group.selectLanguage?.(language);
   }
+  // Reuse syntax colors without copying IDs, handlers or arbitrary article markup.
+  // Edits are always plain text, even if they contain HTML.
+  function showExample(dialog, code, current, source) {
+    const fence = current.closest('.rosettes');
+    dialog.classList.toggle('rosettes', !!fence);
+    dialog.dataset.language = fence?.dataset.language || '';
+    if (!fence || (source != null && source !== current.textContent)) {
+      code.textContent = source ?? current.textContent;
+      return;
+    }
+    const tokens = document.createElement('code');
+    for (const node of current.childNodes) {
+      if (node.nodeName === 'SPAN' && /^syntax-[a-z-]+$/.test(node.className)) {
+        const token = document.createElement('span');
+        token.className = node.className;
+        token.textContent = node.textContent;
+        tokens.append(token);
+      } else tokens.append(node.textContent);
+    }
+    code.replaceChildren(tokens);
+  }
+
+  const editIcon = 'M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3';
+  const resetIcon = 'M3 11a9 9 0 1 1 3 8 M3 5v6h6';
   function codeViewer(panel, snippet, header) {
     const bar = header || snippet.previousElementSibling;
     bar.querySelector('[data-expand-code]')?.remove();
     const expand = document.createElement('button');
     expand.type = 'button';
     expand.dataset.expandCode = '';
+    expand.setAttribute('aria-haspopup', 'dialog');
     expand.title = header ? 'Expand code' : 'Expand request code';
     expand.setAttribute('aria-label', expand.title);
     expand.innerHTML = '<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg>';
@@ -1705,7 +1729,7 @@
       edit.dataset.inlineEdit = '';
       const pre = snippet.closest('pre');
       let editor;
-      const pencil = () => iconButton(edit, 'Edit example', 'M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3');
+      const pencil = () => iconButton(edit, 'Edit example', editIcon);
       pencil();
       edit.onclick = () => {
         refresh(language);
@@ -1723,7 +1747,7 @@
         editor.spellcheck = false;
         pre.hidden = true;
         pre.after(editor);
-        iconButton(edit, 'Reset example', 'M3 11a9 9 0 1 1 3 8 M3 5v6h6');
+        iconButton(edit, 'Reset example', resetIcon);
         editor.focus();
       };
       const label = header.querySelector('.code-language');
@@ -1735,18 +1759,20 @@
     expand.onclick = () => {
       const dialog = document.createElement('dialog');
       dialog.className = 'fura-code-viewer';
+      dialog.autofocus = true;
       dialog.setAttribute('aria-label', header ? 'Code example' : 'Request code');
       const head = document.createElement('div');
+      head.className = 'fura-code-toolbar';
       const label = document.createElement('strong');
       label.textContent = header ? header.querySelector('.code-language')?.textContent || 'Code'
         : panel.querySelector('[data-lang][aria-pressed=true]').textContent;
       const copy = document.createElement('button');
       copy.type = 'button';
-      copy.textContent = 'Copy';
-      apiCopy(copy, () => editor?.value ?? current.textContent);
+      copy.setAttribute('aria-label', 'Copy code');
+      apiCopy(copy, () => editor?.value ?? code.textContent, true);
       const close = document.createElement('button');
       close.type = 'button';
-      close.textContent = 'Close';
+      iconButton(close, 'Close', 'M6 6l12 12M18 6L6 18');
       close.addEventListener('click', () => dialog.close());
       head.append(label, copy, close);
       const code = document.createElement('pre');
@@ -1760,7 +1786,6 @@
         const drafts = new Map();
         const edit = document.createElement('button');
         edit.type = 'button';
-        edit.textContent = 'Edit';
         head.insertBefore(edit, copy);
         const refresh = exampleConsole(dialog, head, () => editor?.value ?? code.textContent);
         const render = () => {
@@ -1769,9 +1794,10 @@
           label.textContent = block.querySelector('.code-language')?.textContent || (engine(block) === 'python' ? 'Python' : 'Code');
           editor?.remove();
           editor = null;
-          edit.textContent = 'Edit';
+          iconButton(edit, 'Edit', editIcon);
           code.hidden = false;
-          code.textContent = drafts.get(current) ?? block.querySelector('textarea')?.value ?? current.textContent;
+          const source = drafts.get(current) ?? block.querySelector('textarea')?.value;
+          showExample(dialog, code, current, source);
         };
         edit.addEventListener('click', () => {
           if (editor) {
@@ -1787,7 +1813,7 @@
           editor.addEventListener('input', () => drafts.set(current, editor.value));
           code.hidden = true;
           code.after(editor);
-          edit.textContent = 'Reset';
+          iconButton(edit, 'Reset', resetIcon);
           editor.focus();
         });
         if (samples.length > 1 && samples.includes(snippet)) {
@@ -1801,11 +1827,14 @@
           }
           select.selectedIndex = samples.indexOf(snippet);
           select.addEventListener('change', () => { current = samples[select.selectedIndex]; render(); });
-          head.after(select);
+          const picker = document.createElement('div');
+          picker.className = 'fura-code-picker';
+          picker.append(select);
+          head.after(picker);
         }
         render();
       } else paintExample(code, snippet.textContent);
-      document.body.append(dialog);
+      (panel.closest('#page-root') || document.body).append(dialog);
       dialog.addEventListener('close', () => dialog.remove(), {once: true});
       dialog.showModal();
     };
@@ -2877,7 +2906,7 @@
     tokenRow.append(token.parentElement);
     const reset = find('[data-action="reset"]');
     const execute = find('[data-action="execute"]');
-    iconButton(reset, 'Reset sandbox', 'M3 11a9 9 0 1 1 3 8 M3 5v6h6');
+    iconButton(reset, 'Reset sandbox', resetIcon);
     reset.title = 'Reset sandbox to sample data';
     const result = find('.fura-request__result');
     const response = find('[data-response]');
@@ -3696,7 +3725,7 @@
   // or a compact version of the name. Never echo a visible text label.
   const toolScope = [
     '[data-reader-tools]', '[data-chirp-page-actions]', '[data-reader-bar]',
-    '.fura-request', '.fura-api-reference__source', '.fura-console',
+    '.fura-request', '.fura-api-reference__source', '.fura-console', '.fura-code-viewer',
     '.fura-author-chrome', '.fura-writing-bar', '.fura-popover', '.fura-organizer',
     '#author-dashboard', '#search-modal', '[data-bookmark]', '.heading-anchor', '.code-header-inline'
   ].join(',');
