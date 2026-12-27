@@ -4771,6 +4771,28 @@
       "source_path": "src/furatena/catalog/conditional_response.py",
       "symbols": [
         {
+          "description": "Reuse encoded public exports within one local catalog generation.\n\nCache only the immutable representation. Conditional requests, cookies and\nother request-specific headers are handled outside this cache.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.conditional_response.LiveArtifactCache",
+          "signature": "LiveArtifactCache(catalog: CatalogRegistry, *, max_bytes: int = 32 * 1024 * 1024)",
+          "url": "/api/furatena/catalog/conditional_response/#furatenacatalogconditional_responseliveartifactcache"
+        },
+        {
+          "annotations": {
+            "content_type": "str",
+            "name": "str",
+            "render": "Callable[[], str]",
+            "return": "Response",
+            "subject": "AccessSubject",
+            "vary": "tuple[object, ...]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.conditional_response.LiveArtifactCache.response",
+          "signature": "def response(self, name: str, subject: AccessSubject, render: Callable[[], str], *, vary: tuple[object, ...] = (), content_type: str = 'application/json; charset=utf-8') -> Response",
+          "url": "/api/furatena/catalog/conditional_response/#furatenacatalogconditional_responseliveartifactcacheresponse"
+        },
+        {
           "description": "Attach validators and answer conditional GETs for dynamic responses.",
           "kind": "class",
           "qualified_name": "furatena.catalog.conditional_response.ConditionalResponseMiddleware",

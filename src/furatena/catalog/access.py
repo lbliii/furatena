@@ -265,16 +265,27 @@ class AccessEvaluationService:
         if include_private:
             return items
         if hasattr(catalog, "mount_access_policy") and hasattr(catalog, "node_access_policy"):
-            return [
-                node
-                for node in items
-                if self.node_decision(
-                    catalog,
-                    node,
-                    subject,
-                    permission=permission,
-                ).allowed
-            ]
+            # One subject and permission per batch. Resolve each mount once,
+            # but still read every permitted page's complete policy.
+            mounts: dict[str, bool] = {}
+            policies: dict[AccessPolicy, bool] = {}
+            allowed: list[Any] = []
+            for node in items:
+                mount = str(getattr(node, "mount", ""))
+                if mount not in mounts:
+                    mounts[mount] = self.mount_decision(
+                        catalog, mount, subject, permission=permission
+                    ).allowed
+                if not mounts[mount]:
+                    continue
+                policy = catalog.node_access_policy(node)
+                if policy not in policies:
+                    policies[policy] = evaluate_access(
+                        policy, subject, permission=permission
+                    ).allowed
+                if policies[policy]:
+                    allowed.append(node)
+            return allowed
         if hasattr(catalog, "can_access_node"):
             return [
                 node
