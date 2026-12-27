@@ -1966,6 +1966,13 @@ class DocsApp:
                     "save_url": "/docs/_author/studio/save",
                     "review": {
                         "available": review_available,
+                        "can_inspect": node is not None
+                        and self._studio_editable(node, self._browser_author_subject())
+                        and self.catalog.can_access_node(
+                            node,
+                            self._browser_author_subject(),
+                            permission=author_permission_for("inspect_publication_impact"),
+                        ),
                         "public_source": bool(public_review_path),
                         "missing_navigation": bool(
                             review_available

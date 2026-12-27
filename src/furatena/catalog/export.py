@@ -658,19 +658,19 @@ def llms_txt(
     for heading, group_nodes in grouped.items():
         lines.extend((f"## {heading}", ""))
         for node in group_nodes:
-            desc = node.description.strip() if node.description else ""
-            api_line = _api_operation_line(node)
-            url = markdown_page_alias(node.url)
-            if api_line and desc:
-                lines.append(f"- [{node.title}]({url}): {desc} API: {api_line}")
-            elif api_line:
-                lines.append(f"- [{node.title}]({url}): API: {api_line}")
-            elif desc:
-                lines.append(f"- [{node.title}]({url}): {desc}")
-            else:
-                lines.append(f"- [{node.title}]({url})")
+            lines.append(_llms_entry(node))
         lines.append("")
     return "\n".join(lines) + "\n"
+
+
+def _llms_entry(node: DocNode) -> str:
+    """One public Markdown link, shared with Studio's page comparison."""
+    link = f"- [{node.title}]({markdown_page_alias(node.url)})"
+    description = node.description.strip() if node.description else ""
+    api_line = _api_operation_line(node)
+    if api_line:
+        description = f"{description} API: {api_line}".strip()
+    return f"{link}: {description}" if description else link
 
 
 def _llms_label(value: str) -> str:
@@ -749,21 +749,28 @@ def llms_full_txt(
         include_private=include_private,
     )
     for node in nodes:
-        lines.extend((f"## {node.title}", ""))
-        lines.extend((f"Edition status: {_edition_status(catalog, node)}", ""))
-        if node.description.strip():
-            lines.extend((node.description.strip(), ""))
-        api_line = _api_operation_line(node)
-        if api_line:
-            lines.extend((f"API operation: {api_line}", ""))
         document = None
         if isinstance(documents, dict):
             document = documents.get(node.node_id) or documents.get(node.slug)
-        body = llm_text(node, document, source=node.body_md)
-        if body:
-            lines.extend((body, ""))
+        lines.extend(_llms_full_entry(catalog, node, document))
         lines.extend(("---", ""))
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _llms_full_entry(catalog: CatalogReadable, node: DocNode, document: Any) -> list[str]:
+    """Corpus lines for one page, before the document separator."""
+    lines: list[str] = []
+    lines.extend((f"## {node.title}", ""))
+    lines.extend((f"Edition status: {_edition_status(catalog, node)}", ""))
+    if node.description.strip():
+        lines.extend((node.description.strip(), ""))
+    api_line = _api_operation_line(node)
+    if api_line:
+        lines.extend((f"API operation: {api_line}", ""))
+    body = llm_text(node, document, source=node.body_md)
+    if body:
+        lines.extend((body, ""))
+    return lines
 
 
 def search_json(

@@ -2776,3 +2776,62 @@ async def test_pages_organize(browser: Browser, author_server: tuple[str, Path])
         assert not errors
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_publication(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    original = path.read_text()
+    context = await browser.new_context(viewport={"width": 320, "height": 760}, has_touch=True)
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=body")
+        menu = page.locator(".fura-review summary")
+        panel = page.locator("[data-impact]")
+        body = page.get_by_label("Page body")
+        await body.fill((await body.input_value()).replace("browser SSE", "a new revision"))
+        await menu.click()
+        await expect(panel).to_contain_text("Saved → Edits")
+        await expect(panel.locator('[data-effect="Updated"]')).to_have_count(3)
+        await expect(panel.locator("[data-impact-plan]")).to_be_hidden()
+        for name in ("Website", "Search", "AI"):
+            button = panel.get_by_role("button", name=re.compile("^" + name))
+            await button.click()
+            details = panel.locator("#impact-" + name)
+            await expect(details).to_contain_text("Hello from browser SSE")
+            await expect(details).to_contain_text("Hello from a new revision")
+            assert await panel.evaluate("e => e.scrollWidth <= e.clientWidth")
+            await button.click()
+        assert path.read_text() == original
+        await page.keyboard.press("Escape")
+        await expect(menu).to_be_focused()
+        await page.get_by_role("button", name="Save source").click()
+        await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
+        await menu.click()
+        await expect(panel).to_contain_text("Opened → Saved")
+        await expect(panel.locator('[data-effect="Updated"]')).to_have_count(3)
+        await panel.get_by_title("Review unpublishing").click()
+        await expect(panel.locator('[data-effect="Removed"]')).to_have_count(3)
+        await panel.get_by_title("Back to changes").click()
+        await panel.get_by_title("Review unpublishing").click()
+        assert "draft: true" not in path.read_text()
+        async with page.expect_navigation():
+            await panel.get_by_role("button", name="Make draft").click()
+        assert "draft: true" in path.read_text()
+        await menu.click()
+        await expect(panel.locator('[data-effect="Excluded"]')).to_have_count(3)
+        await panel.get_by_title("Review publishing").click()
+        await expect(panel.locator('[data-effect="Added"]')).to_have_count(3)
+        assert "draft: true" in path.read_text()
+        async with page.expect_navigation():
+            await panel.get_by_role("button", name="Make public").click()
+        assert "visibility: public" in path.read_text()
+        assert "Hello from a new revision" in path.read_text()
+        assert not errors
+    finally:
+        await context.close()

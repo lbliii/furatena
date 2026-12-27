@@ -407,7 +407,8 @@
   function closeMenus(event) {
     studio?.querySelectorAll(".fura-menu[open]").forEach(menu => {
       if (!menu.contains(event.target) ||
-          (event.type === "click" && event.target.closest("button, a"))) menu.open = false;
+          (event.type === "click" && event.target.closest("button, a") &&
+           !event.target.closest("[data-impact]"))) menu.open = false;
     });
   }
   document.addEventListener("click", closeMenus, true);
@@ -422,6 +423,7 @@
     request?.abort();
     const samePage = studio && next && studio.dataset.authorStudioSlug === next.dataset.authorStudioSlug;
     const retained = sourceField && next?.contains(sourceField);
+    window.FuraImpact?.bind(next, samePage);
     projecting?.abort();
     if (!retained) {
       restoreVisual = samePage && pending && visual ? composer?.bookmark() : null;
