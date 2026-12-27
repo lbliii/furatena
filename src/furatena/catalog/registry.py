@@ -2050,7 +2050,8 @@ class CatalogRegistry:
                 shard = remote.shard(mount_id, edition_id)
             except RemoteShardUnavailableError as exc:
                 raise KeyError(
-                    f"Unknown edition lifecycle namespace {mount_id}:{edition_id}"
+                    f"Unknown edition lifecycle namespace {mount_id}:{edition_id}. "
+                    "Choose an available remote edition."
                 ) from exc
             return EditionLifecycle(
                 mount=mount_id, edition=shard.edition, **shard.manifest["lifecycle"]
