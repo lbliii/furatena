@@ -3673,6 +3673,12 @@
       link.textContent = (item.querySelector('.chirp-theme-doc-toc__label') || item).textContent.trim();
       nav.append(link);
     });
+    outline.addEventListener('toggle', () => {
+      const current = nav.querySelector('[aria-current]');
+      if (outline.open && current) {
+        nav.scrollTop = Math.max(0, current.offsetTop - nav.clientHeight / 2);
+      }
+    });
     nav.addEventListener('click', function () { outline.open = false; });
     outline.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') {
@@ -3691,6 +3697,41 @@
 
   var readyGuides = new WeakSet();
   var readyTools = new WeakSet();
+
+  // The guide holds native popovers. Keep them in place, moving only their
+  // invokers so live, exported and restored pages always have a single set.
+  const compactTools = window.matchMedia('(width < 80rem)');
+  function arrangePageTools() {
+    const layout = document.querySelector('.chirp-theme-docs-layout:not([data-reference-layout])');
+    const guide = layout?.querySelector('.docs-guide[data-reader-guide]');
+    const actions = layout?.querySelector('.fura-hero__actions [data-chirp-page-actions]');
+    const menu = actions?.querySelector('[data-fura-part="page-actions-menu"]');
+    if (!guide || !menu || !menu.showPopover) return;
+    const bar = guide.querySelector('[data-reader-tools]:not([data-reader-explore])');
+    const explore = layout.querySelector('[data-reader-explore]');
+    const focus = layout.querySelector('[data-reader-focus]');
+    const copy = actions.querySelector('[data-action="copy-url"]');
+    const sections = layout.querySelector('[data-reader-tools] [popovertarget="reader-sections"]');
+    const spaces = layout.querySelector('[data-reader-tools] .docs-spaces');
+    if (!bar || !explore || !focus || !copy || !sections || !spaces) return;
+    if (menu.contains(copy)) actions.prepend(copy);
+    const compact = compactTools.matches;
+    if (guide.hasAttribute('data-compact') === compact) return;
+    if (menu.matches(':popover-open')) menu.hidePopover();
+    guide.toggleAttribute('data-compact', compact);
+    if (compact) {
+      actions.prepend(focus);
+      menu.prepend(explore);
+      // Some small catalogs have no section switcher in the drawer.
+      if (!layout.querySelector('#docs-sidebar [popovertarget="reader-sections"]')) explore.append(sections);
+      explore.append(spaces);
+    } else {
+      bar.prepend(sections, spaces);
+      bar.append(focus);
+      guide.querySelector('#reader-formats').before(explore);
+    }
+  }
+  compactTools.addEventListener('change', arrangePageTools);
 
   function readerTools(guide) {
     var toggle = guide.querySelector('[data-reader-toggle]');
@@ -3731,6 +3772,7 @@
     if (time) time.textContent = (time.dataset.readerTimeLabel || '{count} min read').replace('{count}', String(Math.ceil(words / 220)));
     var focus = guide.querySelector('[data-reader-focus]');
     readerHints(guide);
+    arrangePageTools();
     var focusLabel = focus?.querySelector('span')?.textContent;
     var focusMode = focus?.getAttribute('aria-label');
     var restore = focus?.dataset.restoreLabel || 'Show navigation';

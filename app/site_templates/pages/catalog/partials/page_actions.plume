@@ -50,17 +50,9 @@ input = true
   </button>
   <div id="{{ menu_id }}" class="chirp-theme-page-actions__menu"
        data-fura-part="page-actions-menu" popover="auto" role="dialog" aria-label="{{ t('Page actions') }}">
-    <div class="chirp-theme-page-actions__header">
-      <span class="chirp-theme-page-actions__mark" aria-hidden="true">{{ docs_icon('sparkle', 15) }}</span>
-      <span>
-        <strong>{{ t('Page actions') }}</strong>
-        <small>{{ t('AI-ready formats and sharing') }}</small>
-      </span>
-    </div>
-
-    <button class="chirp-theme-page-actions__item" data-action="copy-url" data-url="{{ './' if relative else canonical_url }}" type="button">
+    <button class="chirp-theme-page-actions__item" data-action="copy-url" aria-label="{{ t('Copy URL') }}" title="{{ t('Copy URL') }}" data-url="{{ './' if relative else canonical_url }}" type="button">
       {{ docs_icon('link', 15) }}
-      <span>{{ t('Copy URL') }}</span>
+      <span role="status">{{ t('Copy URL') }}</span>
     </button>
 
     <a href="{{ text_href }}" target="_blank" rel="noopener noreferrer" class="chirp-theme-page-actions__item">
