@@ -1744,6 +1744,34 @@ def test_motion_recipe_isolation_and_atomic_replay(page: Page) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+def test_press_waits_for_selected_engraving_and_rejects_broken_image(page: Page) -> None:
+    from furatena.catalog._scene_audit import _wait_for_plate
+
+    page.set_content("""
+        <main><div data-plume-track="print">
+          <img hidden loading="lazy" src="data:,unused">
+          <img width="32" height="32" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'/%3E">
+        </div></main>
+    """)
+    scene = page.locator("main")
+    image = scene.locator("img").last
+    image.evaluate("""img => {
+        const decode = img.decode.bind(img);
+        img.decode = async () => {
+            await decode();
+            await new Promise(requestAnimationFrame);
+            img.dataset.decoded = 'true';
+        };
+    }""")
+    _wait_for_plate(scene)
+    assert image.get_attribute("data-decoded") == "true"
+    image.evaluate("img => img.src = 'data:,broken'")
+    with pytest.raises(ValueError, match="decode the selected"):
+        _wait_for_plate(scene)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 def test_motion_subject_cannot_hide_behind_changing_siblings(page: Page) -> None:
     from furatena.catalog._scene_audit import _pixels
     from furatena.catalog._scene_contracts import SCENES, check_paint
@@ -1982,6 +2010,7 @@ def test_candidate_rejects_unreadable_code(page: Page, monkeypatch: pytest.Monke
             require_backlinks=False,
             python_index=False,
             baseline=False,
+            deployed_version=None,
             view={},
             image=None,
         )
@@ -1990,6 +2019,40 @@ def test_candidate_rejects_unreadable_code(page: Page, monkeypatch: pytest.Monke
         measure()
     code.evaluate("el => el.removeAttribute('style')")
     measure()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_deployed_and_candidate_titles_are_not_interchangeable(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from scripts.migrated_readers import _measure
+
+    _visit(page, "docs/guides/play/")
+    page.add_style_tag(content="* {transition: none !important}")
+
+    def measure(version: str | None) -> None:
+        _measure(
+            page,
+            390,
+            require_backlinks=False,
+            python_index=False,
+            baseline=False,
+            deployed_version=version,
+            view={},
+            image=None,
+        )
+
+    measure(None)
+    with pytest.raises(AssertionError, match="expected 32px title, got 29px"):
+        measure("0.8.6")
+    page.keyboard.press("Escape")
+    page.add_style_tag(content='[data-fura-part="article-title"] {font-size:32px!important}')
+    measure("0.8.6")
+    with pytest.raises(AssertionError, match="expected 29px title, got 32px"):
+        measure(None)
 
 
 @pytest.mark.browser

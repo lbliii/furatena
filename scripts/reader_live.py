@@ -166,6 +166,7 @@ def exercise(browser: Browser, name: str, base: str, out: Path, report: dict[str
                         require_backlinks=path == report["backlink_route"],
                         python_index=False,
                         baseline=False,
+                        deployed_version=report["version"],
                         view=report["views"].setdefault(f"{path} {width} {mode}", {}),
                         image=out / f"{width}-{mode}.png" if path == "docs/" else None,
                     )
