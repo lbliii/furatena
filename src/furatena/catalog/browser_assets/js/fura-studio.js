@@ -52,6 +52,16 @@
 
   let anchorPoint;
   let readerPosition;
+  // Reaching the page toolbar can scroll a selection out of view. Remember
+  // its original viewport only for the lifetime of that native range.
+  const selectionTops = new WeakMap();
+  document.addEventListener("selectionchange", () => {
+    const selection = window.getSelection();
+    if (!selection?.isCollapsed && selection?.rangeCount &&
+        selection.anchorNode?.parentElement?.closest(".docs-content[data-editable-prose]")) {
+      selectionTops.set(selection.getRangeAt(0), window.scrollY);
+    }
+  });
 
   // A full navigation separates the authorized editor from its reader. Only
   // transfer offsets, once, for the same source revision in the current tab.
@@ -120,8 +130,10 @@
       if (directClick(event) && selectionHint(article)) event.preventDefault();
     });
     page.addEventListener("click", event => {
-      if (directClick(event)) handoff("studio", page.dataset.revision,
-        {top:window.scrollY, range:selectionHint(article), revision:page.dataset.revision});
+      if (!directClick(event)) return;
+      const range = selectionHint(article);
+      const top = range ? selectionTops.get(window.getSelection().getRangeAt(0)) : null;
+      handoff("studio", page.dataset.revision, {top:top ?? window.scrollY, range, revision:page.dataset.revision});
     });
     article.dataset.editableProse = "";
     let timer, opening;
