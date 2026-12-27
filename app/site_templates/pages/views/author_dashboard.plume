@@ -12,11 +12,19 @@ query = "str"
 visibility = "str"
 choices = "list[str]"
 pages = "list[EditablePage]"
+questions = "list[ReaderQuestion]?"
+inbox_unavailable = "bool?"
 first = "int"
 last = "int"
 count = "int"
 previous = "str"
 next = "str"
+
+[types.ReaderQuestion]
+id = "str"
+title = "str"
+href = "str"
+edition = "str"
 
 [types.EditablePage]
 title = "str"
@@ -128,6 +136,25 @@ input = true
       <noscript>Omit .md. Create the file from Review.</noscript>
     </form>
   </details>
+  {% end %}
+
+  {% if library.inbox_unavailable ?? false %}
+  <small role="status">Reader questions unavailable.</small>
+  {% elif library.questions ?? false %}
+  <details class="fura-library" data-reader-questions>
+    <summary>Reader questions <span>{{ library.questions | length }}</span></summary>
+    <ul>
+      {% for item in library.questions %}
+      <li>
+        <a href="{{ item.href }}" hx-boost="false" title="Check search results">{{ item.title }}</a>
+        {% if item.edition != "latest" %}<small>{{ item.edition }}</small>{% end %}
+        <button type="button" class="fura-tool" data-answer-question aria-label="Start a page" title="Start a page">{{ docs_icon('pencil') }}</button>
+        <button type="button" class="fura-tool" data-resolve-question="{{ item.id }}" aria-label="Mark resolved" title="Mark resolved">{{ docs_icon('check') }}</button>
+      </li>
+      {% end %}
+    </ul>
+  </details>
+  <small role="status" data-question-feedback></small>
   {% end %}
 
   <section class="fura-library" aria-label="Editable Markdown pages">

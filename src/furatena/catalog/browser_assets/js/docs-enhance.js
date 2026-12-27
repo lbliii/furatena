@@ -1183,7 +1183,29 @@
   }
 
 
+  // Only fixed paths belong here. All labels, including API content, stay text.
+  function iconButton(button, label, path) {
+    if (hintTool === button) hideReaderHint();
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.dataset.icon = '';
+    button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+  }
+
   function apiCopy(button, read) {
+    if (button.matches('[data-api-copy]:not([data-api-copy=id]), .fura-api-reference__source > h1 button') ||
+        ['Copy output', 'Copy path', 'Copy URL'].includes(button.textContent)) {
+      iconButton(button, button.getAttribute('aria-label') || button.textContent,
+        'M9 9h12v12H9z M5 15H3V3h12v2');
+      button.addEventListener('click', async () => {
+        let success = true;
+        try { await copyToClipboard(read()); } catch { success = false; }
+        if (!button.isConnected) return;
+        hideReaderHint();
+        placeHint(button, success ? 'Copied' : 'Copy failed. Try again.', true);
+      });
+      return;
+    }
     const label = button.textContent;
     let timer;
     button.addEventListener('click', async () => {
@@ -1558,35 +1580,48 @@
     run.type = 'button';
     run.dataset.run = '';
     run.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
-    const consolePane = document.createElement('section');
-    consolePane.className = 'fura-console';
-    consolePane.hidden = true;
-    const status = document.createElement('span');
-    status.setAttribute('role', 'status');
-    const output = document.createElement('samp');
-    output.tabIndex = 0;
-    output.setAttribute('aria-label', 'Example output');
-    const copy = document.createElement('button');
-    copy.type = 'button';
-    copy.textContent = 'Copy output';
-    apiCopy(copy, () => output.textContent);
-    const bar = document.createElement('header');
-    bar.append(status, copy);
-    consolePane.append(bar, output);
+    // Articles can contain hundreds of examples. Allocate a console only
+    // when the reader explicitly runs one.
+    let consolePane, status, output, copy;
+    function mountOutput() {
+      consolePane = document.createElement('section');
+      consolePane.className = 'fura-console';
+      consolePane.hidden = true;
+      status = document.createElement('span');
+      status.setAttribute('role', 'status');
+      output = document.createElement('samp');
+      output.tabIndex = 0;
+      output.setAttribute('aria-label', 'Example output');
+      copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'Copy output';
+      apiCopy(copy, () => output.textContent);
+      const bar = document.createElement('header');
+      bar.append(status, copy);
+      consolePane.append(bar, output);
+      dialog.append(consolePane);
+    }
     if (!inline) head.querySelector('button').before(run);
-    dialog.append(consolePane);
+    const runLabel = (label, path) => {
+      if (inline) iconButton(run, label, path);
+      else run.textContent = label;
+    };
     let cancel, lang;
     const reset = next => {
+      if (consolePane) {
+        consolePane.hidden = true;
+        output.textContent = '';
+      }
       cancel?.();
       cancel = null;
       lang = next;
       run.hidden = !lang;
-      run.textContent = lang === 'json' ? 'Validate' : 'Run';
-      run.title = lang === 'python' ? 'Run in ' + pythonName + ' · ⌘/Ctrl + Enter' : '⌘/Ctrl + Enter';
-      consolePane.hidden = true;
-      output.textContent = '';
+      if (lang === 'json') runLabel('Validate', 'M4 13l5 5L20 6');
+      else runLabel('Run', 'M6 4l14 8-14 8z');
+      run.title = (lang === 'python' ? 'Run in ' + pythonName : lang === 'json' ? 'Validate JSON' : 'Run JavaScript') + ' · ⌘/Ctrl + Enter';
     };
     run.onclick = () => {
+      if (!consolePane) mountOutput();
       if (cancel) {
         reset(lang);
         consolePane.hidden = false;
@@ -1595,7 +1630,7 @@
       }
       const source = read();
       const runtime = {python:pythonName, javascript:'JavaScript', json:'JSON'}[lang];
-      run.textContent = 'Stop';
+      runLabel('Stop', 'M5 5h14v14H5z');
       consolePane.hidden = false;
       consolePane.removeAttribute('data-error');
       copy.hidden = true;
@@ -1611,6 +1646,10 @@
         status.textContent = runtime + (failed ? ' · Error' : ' · Done') +
           ' · ' + Math.round(performance.now() - start) + ' ms';
         output.textContent = text || 'No output';
+        if (failed) {
+          if (lang === 'javascript' && /failed to fetch|networkerror/i.test(text)) status.textContent += ' · Network disabled';
+          if (lang === 'python' && /ImportError|ModuleNotFoundError/.test(text)) status.textContent += ' · Check installed packages';
+        }
         output.scrollTop = 0;
       };
       if (new TextEncoder().encode(source).length > 65536) complete('Shorten the example to 64 KiB.', true);
@@ -1626,15 +1665,26 @@
       }
     });
     dialog.addEventListener('input', e => {
-      if (e.target.matches('textarea')) reset(lang);
+      if (e.target.matches('textarea') && consolePane && !consolePane.hidden) reset(lang);
     });
     dialog.addEventListener('close', () => reset(''), {once:true});
     return reset;
   }
 
 
-  // Keep only the language choice. Request content lives in the current editor.
+  // One preference for guides, embedded operations and the API client.
+  // Never persist snippets, input values or author-provided tab labels.
+  const exampleLanguages = ['curl', 'python', 'js'];
+  const examplePanels = new WeakMap();
   let preferredLanguage;
+  try { preferredLanguage = localStorage.getItem('fura-code-language'); } catch {}
+  function selectLanguage(language) {
+    if (!exampleLanguages.includes(language)) return;
+    preferredLanguage = language;
+    try { localStorage.setItem('fura-code-language', language); } catch {}
+    for (const panel of document.querySelectorAll('.fura-request')) examplePanels.get(panel)?.(language);
+    for (const group of document.querySelectorAll('fura-doc-tabs[data-sync="language"]')) group.selectLanguage?.(language);
+  }
   function codeViewer(panel, snippet, header) {
     const bar = header || snippet.previousElementSibling;
     bar.querySelector('[data-expand-code]')?.remove();
@@ -1645,48 +1695,42 @@
     expand.setAttribute('aria-label', expand.title);
     expand.innerHTML = '<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg>';
     bar.append(expand);
-    if (header && engine(panel)) {
+    const language = header && engine(panel);
+    if (language) {
       const launch = document.createElement('button');
       launch.type = 'button';
       launch.dataset.tryCode = '';
-      launch.textContent = engine(panel) === 'json' ? 'Validate' : 'Run';
-      launch.title = engine(panel) === 'python' ? 'Run in ' + pythonName : 'Open and run example';
-      // Build the output and editing controls only for examples the reader tries.
-      launch.onclick = () => {
-        const language = engine(panel);
-        const edit = document.createElement('button');
-        edit.type = 'button';
-        edit.textContent = 'Edit';
-        edit.dataset.inlineEdit = '';
-        const pre = snippet.closest('pre');
-        let editor;
-        const refresh = exampleConsole(panel, header, () => editor?.value ?? snippet.textContent, launch);
-        edit.onclick = () => {
-          refresh(language);
-          if (editor) {
-            editor.remove();
-            editor = null;
-            pre.hidden = false;
-            edit.textContent = 'Edit';
-            return;
-          }
-          editor = document.createElement('textarea');
-          editor.setAttribute('aria-label','Edit inline example');
-          editor.value = snippet.textContent;
-          editor.rows = Math.max(3, Math.min(16, editor.value.split('\n').length + 1));
-          editor.spellcheck = false;
-          pre.hidden = true;
-          pre.after(editor);
-          edit.textContent = 'Reset';
-          editor.focus();
-        };
-        launch.after(edit);
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.dataset.inlineEdit = '';
+      const pre = snippet.closest('pre');
+      let editor;
+      const pencil = () => iconButton(edit, 'Edit example', 'M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3');
+      pencil();
+      edit.onclick = () => {
         refresh(language);
-        launch.onclick();
+        if (editor) {
+          editor.remove();
+          editor = null;
+          pre.hidden = false;
+          pencil();
+          return;
+        }
+        editor = document.createElement('textarea');
+        editor.setAttribute('aria-label','Edit inline example');
+        editor.value = snippet.textContent;
+        editor.rows = Math.max(3, Math.min(16, editor.value.split('\n').length + 1));
+        editor.spellcheck = false;
+        pre.hidden = true;
+        pre.after(editor);
+        iconButton(edit, 'Reset example', 'M3 11a9 9 0 1 1 3 8 M3 5v6h6');
+        editor.focus();
       };
       const label = header.querySelector('.code-language');
-      if (label) label.after(launch);
-      else header.prepend(launch);
+      if (label) label.after(launch,edit);
+      else header.prepend(launch,edit);
+      const refresh = exampleConsole(panel, header, () => editor?.value ?? snippet.textContent, launch);
+      refresh(language);
     }
     expand.onclick = () => {
       const dialog = document.createElement('dialog');
@@ -1875,7 +1919,8 @@
     title.querySelector('[data-client]')?.remove();
     panel.querySelector('.fura-client')?.remove();
     const editor = panel.querySelector('.fura-request__editor');
-    const launch = make('button', 'Open client');
+    const launch = make('button');
+    iconButton(launch, 'Open client', 'M3 4h18v16H3z M3 9h18 M7 12l2 2-2 2 M12 16h4');
     launch.dataset.client = '';
     launch.setAttribute('aria-haspopup','dialog');
     title.append(launch);
@@ -1911,8 +1956,7 @@
     results.className = 'fura-matches';
     results.hidden = true;
     let baseline;
-    const pin = make('button','Pin response');
-    pin.title = 'Compare subsequent responses to this one';
+    const pin = make('button');
     const store = [];
     let current = 0, serial = 1;
     function reset() {
@@ -1977,18 +2021,11 @@
     panel.append(dialog);
 
     // Keep a single set of controls and a single textarea across both views.
-    const icon = (button,path) => {
-      const label = button.textContent;
-      button.title = label;
-      button.setAttribute('aria-label',label);
-      button.dataset.icon = '';
-      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
-    };
+    const icon = (button,path) => iconButton(button,button.textContent,path);
     icon(close,'M6 6l12 12M6 18L18 6');
     icon(duplicate,'M4 15V4h11M9 9h11v11H9z M12 14.5h5 M14.5 12v5');
     icon(discard,'M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7');
     icon(clear,'M4 11a8 8 0 1 1 1 6 M4 5v6h6');
-    // Use a labeled button for copy so its success message takes the same space.
     const modes = editor.querySelector('.fura-request__modes');
     const actions = editor.querySelector('.fura-request__actions');
     const body = editor.querySelector('[data-body] textarea');
@@ -2115,7 +2152,10 @@
       const source = response || (!baseline && rail.querySelector('[data-response-example]'));
       search.hidden = !source?.textContent && !baseline;
       pin.hidden = (!response && !baseline) || panel.dataset.requestMode === 'live';
-      pin.textContent = baseline ? 'Unpin' : 'Pin response';
+      if (pin.getAttribute('aria-pressed') !== String(!!baseline)) {
+        iconButton(pin, baseline ? 'Unpin' : 'Pin response', 'M8 3h8 M9 3v7l-4 4v1h14v-1l-4-4V3 M12 15v6');
+        if (!baseline) pin.title = 'Pin response for comparison';
+      }
       pin.setAttribute('aria-pressed',String(!!baseline));
       const term = find.value.trim().toLowerCase();
       results.replaceChildren();
@@ -2162,8 +2202,7 @@
       address.textContent = destination();
       paint();
       toggle.hidden = !!shape?.hidden;
-      tools.hidden = (!fields().length && (!http || !editor.querySelector('.fura-http:not([hidden])'))) || panel.dataset.requestMode === 'live' ||
-        panel.dataset.requestMode === 'sandbox' && panel.querySelector('[data-action=create]:not([hidden])') !== null;
+      tools.hidden = (!fields().length && (!http || !editor.querySelector('.fura-http:not([hidden])'))) || panel.dataset.requestMode === 'live';
       modeLabel.hidden = !!modes && !modes.hidden;
       for (const child of tools.children) {
         child.inert = panel.getAttribute('aria-busy') === 'true';
@@ -2436,16 +2475,7 @@
     }
     const snippet = find('[data-snippet]');
     const rail = find('.fura-request__rail');
-    if (article && !preferredLanguage) {
-      try {
-        preferredLanguage = sessionStorage.getItem('fura-code-language');
-      } catch {
-        // Storage can be disabled. In-page navigation still shares the preference.
-        preferredLanguage = 'curl';
-      }
-    }
-    let language = article && ['curl', 'python', 'js'].includes(preferredLanguage)
-      ? preferredLanguage : 'curl';
+    let language = exampleLanguages.includes(preferredLanguage) ? preferredLanguage : 'curl';
     setupRequestLayout(panel, article, rail);
     rail.hidden = false;
     find('.fura-request__bar').hidden = false;
@@ -2453,21 +2483,14 @@
     apiCopy(find('[data-api-copy="snippet"]'), () => snippet.textContent);
     const languages = panel.querySelectorAll('[data-lang]');
     if (article) codeViewer(panel, snippet);
+    examplePanels.set(panel, next => {
+      language = next;
+      for (const option of languages) option.setAttribute('aria-pressed', String(option.dataset.lang === language));
+      update();
+    });
     for (const button of languages) {
       button.setAttribute('aria-pressed', String(button.dataset.lang === language));
-      button.addEventListener('click', () => {
-        language = button.dataset.lang;
-        if (article) {
-          preferredLanguage = language;
-          try {
-            sessionStorage.setItem('fura-code-language', language);
-          } catch {
-            button.title = 'Language selected for this page only';
-          }
-        }
-        for (const option of languages) option.setAttribute('aria-pressed', String(button === option));
-        update();
-      });
+      button.addEventListener('click', () => selectLanguage(button.dataset.lang));
     }
     const baseNote = find('[data-base-note]');
     const preview = find('[data-preview]');
@@ -2852,9 +2875,10 @@
     tokenRow.className = 'fura-token-row';
     (find('.fura-http') || inputs).before(tokenRow);
     tokenRow.append(token.parentElement);
-    const create = find('[data-action="create"]');
     const reset = find('[data-action="reset"]');
     const execute = find('[data-action="execute"]');
+    iconButton(reset, 'Reset sandbox', 'M3 11a9 9 0 1 1 3 8 M3 5v6h6');
+    reset.title = 'Reset sandbox to sample data';
     const result = find('.fura-request__result');
     const response = find('[data-response]');
     const responseStatus = find('[data-response-status]');
@@ -2863,14 +2887,17 @@
     responseStatus.after(metrics);
     const compact = document.createElement('button');
     compact.type = 'button';
-    compact.textContent = 'Compact';
+    iconButton(compact, 'Compact', 'M4 3v5h5 M20 3v5h-5 M4 21v-5h5 M20 21v-5h-5');
     compact.setAttribute('aria-pressed','false');
     find('[data-api-copy="response"]').before(compact);
     const cancel = document.createElement('button');
     cancel.type = 'button';
     cancel.hidden = true;
-    cancel.textContent = 'Cancel';
+    iconButton(cancel, 'Cancel', 'M6 6h12v12H6z');
     execute.after(cancel);
+    const guidance = document.createElement('small');
+    guidance.dataset.recovery = '';
+    response.before(guidance);
     let controller;
     cancel.onclick = () => controller?.abort();
     const unavailable = 'Playground unavailable. You can still preview requests locally.';
@@ -2914,6 +2941,7 @@
       response.textContent = '';
       responseStatus.textContent = '';
       metrics.textContent = '';
+      guidance.textContent = '';
       result.removeAttribute('data-error');
       selectedId = summaryJSON = fullJSON = '';
       if (firstMatch) {
@@ -2921,6 +2949,20 @@
         firstMatch.querySelector('code').textContent = '';
       }
       notice('');
+    }
+
+    // Explain an HTTP error beside the original JSON. Never resubmit a
+    // write automatically, even after a timeout or sandbox expiry.
+    function recovery(code) {
+      if (code === 401) return mode === 'live' ? 'Check your access token and reconnect if needed.' : 'Check access to this operation.';
+      if (code === 403) return 'Check that your account has permission for this operation.';
+      if (code === 404) return mode === 'sandbox' ? 'Check the record ID or reset the sample data.' : 'Check the resource ID and API version.';
+      if (code === 409) return 'Read the latest record before changing it.';
+      if (code === 413) return 'Reduce the request size.';
+      if (code === 429) return 'Wait before sending another request.';
+      if (code >= 500) return method === 'GET' ? 'The service is unavailable. Try again later.' : 'Check whether the change took effect before retrying.';
+      if (code >= 400) return 'Check required fields and the request format.';
+      return '';
     }
 
     function showResponse(data, elapsed) {
@@ -2941,10 +2983,11 @@
         summaryJSON = JSON.stringify({query, count, results: [{title, node_id}]}, null, 2);
       }
       toggle.hidden = selection.hidden = !selectedId;
-      responseStatus.textContent = 'Response · HTTP ' + data.status;
+      responseStatus.textContent = 'HTTP ' + data.status;
+      guidance.textContent = recovery(data.status);
       displayResponse(false);
       result.hidden = false;
-      notice('Response received · HTTP ' + data.status, data.status >= 400);
+      notice('HTTP ' + data.status + ' ' + guidance.textContent, data.status >= 400);
       // Disabling the send button can move focus back to the document body.
       // Reveal the response only if the reader is still at this editor.
       const button = execute.getBoundingClientRect();
@@ -2974,18 +3017,19 @@
       tokenRow.hidden = token.parentElement.hidden = !isLive;
       oauth?.show(isLive);
       panel.dataset.requestMode = mode;
-      create.hidden = !inSandbox || active;
       reset.hidden = !active;
-      execute.hidden = !isDemo && !isLive && !active;
-      execute.textContent = isDemo ? 'Send request' : isLive ? 'Send live request' : 'Run in sandbox';
+      execute.hidden = !isDemo && !isLive && !inSandbox;
+      const action = isDemo ? 'Send request' : isLive ? 'Send live request' : 'Run in sandbox';
+      execute.setAttribute('aria-label', action);
+      execute.title = action;
+      execute.textContent = isLive ? 'Send live' : isDemo ? 'Send' : 'Run';
       if (isDemo) {
         hint.textContent = 'Read-only GET request to ' + demoBase + '. No token required.';
       } else if (isLive) {
         hint.textContent = 'Live request to ' + liveBase + '. Changes affect real data.';
       } else if (inSandbox) {
         const duration = ttl % 60 ? ttl + ' seconds' : ttl === 60 ? '1 minute' : ttl / 60 + ' minutes';
-        hint.textContent = (active ? 'Sandbox active in this tab. ' : 'Start with sample data. ') +
-          'Sessions last ' + duration + '. Reset restores the sample data.';
+        hint.textContent = 'Sample data · ' + duration + ' per session';
       } else {
         hint.textContent = 'Local preview only. No request is sent.';
       }
@@ -3029,11 +3073,13 @@
       if (action === 'describe' && reply.status === 403) return null;
       if (reply.status === 410 && payload.session) {
         if (sessionStorage.getItem(storageKey) === payload.session) sessionStorage.removeItem(storageKey);
-        throw new Error('Sandbox expired. Create a new sandbox to continue.');
+        throw new Error('Sandbox expired. Run again to start with fresh sample data.');
       }
       const data = await reply.json().catch(() => null);
       if (!reply.ok || !data || typeof data !== 'object') {
-        throw new Error(typeof data?.error === 'string' ? data.error : 'Invalid playground response (HTTP ' + reply.status + ').');
+        const message = typeof data?.error === 'string' ? data.error : 'Invalid playground response (HTTP ' + reply.status + ').';
+        const advice = reply.status === 404 || reply.status === 401 || reply.status >= 500 ? recovery(reply.status) : '';
+        throw new Error(advice ? message + ' ' + advice : message);
       }
       return data;
     }
@@ -3095,10 +3141,22 @@
           notice('Cancelled. No request was sent.');
           return;
         }
-        setBusy(true, action !== 'execute');
-        notice(action === 'execute' ? 'Sending request…' : 'Preparing sandbox…');
-        if (action === 'execute') controller = new AbortController();
         const start = performance.now();
+        if (payload.mode === 'sandbox' && !payload.session) {
+          // An explicit Run authorizes one session and this request only.
+          // Validate before allocation and never send after an edit or swap.
+          setBusy(true, true);
+          notice('Preparing sandbox…');
+          const created = await post('create');
+          if (!panel.isConnected || revision !== sentRevision) return;
+          if (typeof created.session !== 'string' || !created.session) throw new Error('Sandbox unavailable.');
+          sessionStorage.setItem(storageKey, created.session);
+          ttl = created.ttl_seconds;
+          payload.session = created.session;
+        }
+        setBusy(true, action !== 'execute');
+        notice(action === 'execute' ? 'Sending request…' : 'Resetting sandbox…');
+        if (action === 'execute') controller = new AbortController();
         const data = await post(action, payload);
         if (!panel.isConnected || revision !== sentRevision) return;
         if (action === 'execute') {
@@ -3110,12 +3168,14 @@
           if (typeof data.session !== 'string' || !data.session) throw new Error('Sandbox unavailable.');
           sessionStorage.setItem(storageKey, data.session);
           ttl = data.ttl_seconds;
-          notice(action === 'create' ? 'Sandbox ready.' : 'Sandbox reset to sample data.');
+          notice('Sample data restored.');
         }
       } catch (error) {
         if (!panel.isConnected || revision !== sentRevision) return;
         if (error.name === 'AbortError') notice('Stopped waiting for the response. The server may still process the request.');
-        else notice(error instanceof TypeError || error.name === 'TimeoutError' ? unavailable : error.message, true);
+        else if (error.name === 'TimeoutError' || error instanceof TypeError) {
+          notice(method === 'GET' ? 'Check your connection and try again.' : 'No reply. Check whether the change took effect before retrying.', true);
+        } else notice(error.message, true);
       } finally {
         controller = undefined;
         setBusy(false);
@@ -3636,6 +3696,7 @@
   // or a compact version of the name. Never echo a visible text label.
   const toolScope = [
     '[data-reader-tools]', '[data-chirp-page-actions]', '[data-reader-bar]',
+    '.fura-request', '.fura-api-reference__source', '.fura-console',
     '.fura-author-chrome', '.fura-writing-bar', '.fura-popover', '.fura-organizer',
     '#author-dashboard', '#search-modal', '.heading-anchor', '.code-header-inline'
   ].join(',');
@@ -3945,6 +4006,7 @@
   });
 
   window.FuraDocs = window.FuraDocs || {};
+  window.FuraDocs.examples = { get language() { return preferredLanguage; }, selectLanguage };
   window.FuraDocs.enhance = {
     register: register,
     refresh: refresh,

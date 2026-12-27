@@ -18,6 +18,18 @@ Click a plain paragraph on an editable page to write in the reading column. Esca
 
 Under **Page options**, **Body** edits Markdown while preserving page metadata. **Source** includes that metadata. Direct URLs without a view open Source. Use `view=visual` or `view=body` for the other editing modes.
 
+### Answer a reader question
+
+Type an English question such as “How do I start the server?” in quick search or on the search page. The citation opens a passage in the selected edition. Search quotes existing documentation and can decline to give an answer. Ordinary keyword search still works.
+
+When a question goes unanswered, choose **Share question with authors** and confirm the text. Typing and searching alone never create an inbox entry. Keep private details out of questions. Private searches and static exports omit sharing.
+
+Open **Pages → Reader questions** to see what readers sent. Choose the question to check the current search results, use the pencil to prefill a new page or check it off to remove it. Review the title and suggested address before starting the draft. To discuss an existing page with another editor, use [Comments in Studio](STUDIO_REVIEW.md#get-feedback-before-applying-a-file).
+
+Author mode stores explicit questions in the private runtime state under `reader-questions`. For a hosted reader, set `FURA_QUESTION_INBOX` on both the reader and the author service to the same service-owned absolute directory outside the site, content and output trees. Use a separate private directory per installation with SQLite locking, and rate-limit `POST /search/questions` at the public gateway. Match the tenant, workspace, site and default mount on both services. A public reader can only submit. The author dashboard and resolution require permission to create pages in the default mount. Pull request previews never collect reader questions.
+
+An inbox holds up to 100 open questions per site. Each record contains the question in plaintext, edition, site scope, random ID and creation time. Repeats within an edition collapse into one entry. Entries expire after 30 days and are removed on the next inbox access. Protect the directory and its backups accordingly.
+
 ### Organize pages
 
 Drag a page onto a sibling in the documentation sidebar or focus its link and press Alt + Up or Down. Use **Undo** to restore the order. A conflicting change stops the undo. On touch screens, use **Pages → Manage page → Navigation** and the up and down controls.
@@ -82,7 +94,9 @@ JSON fences have a Validate action. Shell commands remain copyable text.
 print([n * n for n in range(5)])
 ```
 
-Run an example inline or expand it to edit a copy. Use **Run** or **Ctrl/⌘ + Enter** to execute
+Use the pencil to edit an example inline or expand it to edit a copy. Choosing a supported language in a guide or API example saves the language preference in the browser for other examples. In an API portal with a sandbox, select **Sandbox** and choose **Run** to start a session with sample data. The local preview sends no request.
+
+Run an example inline or in the expanded editor. Use **Run** or **Ctrl/⌘ + Enter** to execute
 the current draft. Switching examples preserves drafts until the dialog closes.
 Stop discards the worker. A run has a four-second execution budget and capped
 console output. Code is never run during publication or on page load.

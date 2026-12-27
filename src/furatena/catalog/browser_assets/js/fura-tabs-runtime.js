@@ -32,6 +32,13 @@
         panels[i].tabIndex = 0;
         const label = panels[i].querySelector(":scope > .fura-tab-panel__label");
         if (label) label.hidden = true;
+        // File names and custom tab labels still need the language below them.
+        if (this.classList.contains("chirp-theme-directive-tabs--code")) {
+          const language = panels[i].querySelector(".code-language")?.textContent.trim().toLowerCase();
+          const name = tab.textContent.trim().toLowerCase();
+          if (language === name || (language === "js" && name === "javascript") ||
+              (language === "py" && name === "python")) panels[i].dataset.languageTab = "";
+        }
       });
 
       const sync = this.dataset.sync;
@@ -49,6 +56,13 @@
       if (!tabs[index] || tabs[index].disabled) index = tabs.findIndex(tab => !tab.disabled);
       if (index < 0) return;
       this.select(index);
+      // Named code choices survive a different order in the next example.
+      // Custom groups and :sync: none retain the author's behavior.
+      if (sync === "language" && this.classList.contains("chirp-theme-directive-tabs--code")) {
+        const names = new Map([["python", "python"], ["py", "python"], ["javascript", "js"], ["js", "js"], ["curl", "curl"]]);
+        this.languages = tabs.map(tab => names.get(tab.textContent.trim().toLowerCase()));
+        this.selectLanguage(window.FuraDocs?.examples?.language);
+      }
       list.hidden = false;
       list.addEventListener("click", event => {
         const i = tabs.indexOf(event.target.closest("button"));
@@ -79,11 +93,29 @@
         tab.tabIndex = i === index ? 0 : -1;
         this.panels[i].hidden = i !== index;
       });
+      // A saved language may be beyond a phone's clipped tab strip. Reveal
+      // it inside the strip without moving the reader to this example.
+      const active = this.tabs[index];
+      const list = active.parentElement;
+      if (list.scrollWidth > list.clientWidth) {
+        const range = list.getBoundingClientRect();
+        const tab = active.getBoundingClientRect();
+        if (tab.left < range.left) list.scrollLeft += tab.left - range.left;
+        else if (tab.right > range.right) list.scrollLeft += tab.right - range.right;
+      }
+    }
+
+    selectLanguage(language) {
+      if (language && this.languages?.includes(language)) this.select(this.languages.indexOf(language));
     }
 
     activate(index) {
       this.select(index);
       if (!this.storageKey) return;
+      if (this.languages?.[index] && window.FuraDocs?.examples) {
+        window.FuraDocs.examples.selectLanguage(this.languages[index]);
+        return;
+      }
       document.querySelectorAll("fura-doc-tabs[data-sync]").forEach(other => {
         if (other !== this && other.tabs && other.dataset.sync === this.dataset.sync) other.select(index);
       });

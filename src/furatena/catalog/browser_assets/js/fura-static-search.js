@@ -50,6 +50,7 @@
 
   function accepts(entry, filters) {
     return !filters || ((!filters.section || (entry.section || "Documentation") === filters.section) &&
+      (!filters.edition || (entry.edition || "latest") === filters.edition) &&
       (!filters.mount || entry.mount === filters.mount) &&
       (!filters.tag || (entry.tags || []).includes(filters.tag)));
   }
@@ -254,11 +255,11 @@
   }
 
   function questionTerms(needle) {
-    if (!/^(how|what|where|when|why|which|can|should|could|does|is)\s/.test(needle) ||
+    if (!/^(how|what|where|when|why|which|can|should|could|does|is|are)\s/.test(needle) ||
         /\w\.\w/.test(needle)) return null;
     var words = questionWords(needle);
     var terms = new Set(words.filter(word =>
-      !/^(how|what|where|when|why|which|can|should|could|do|does|did|is|are|my|we|you|your|the|an|to|as|at|in|on|of|for|with|from|without|and|it)$/.test(word)));
+      !/^(how|what|where|when|why|which|can|should|could|do|does|did|is|are|my|we|you|your|the|an|to|as|at|in|on|of|for|with|from|and|it)$/.test(word)));
     if (!terms.size) return null;
     var forms = new Map();
     for (var term of terms) {
@@ -499,15 +500,26 @@
       if (stale(request)) throw new Error("Superseded search");
     }
     var count = kind === "page" ? 30 : 6;
-    var rows = hits.slice(offset, offset + count).map(function (hit) {
+    const question = !offset && kind !== "recovery" && questionTerms(query.toLowerCase());
+    var rows = hits.slice(offset, offset + count).map(function (hit, index) {
       var entry = hit.entry;
       // An operation-title match belongs at the editor, not an unrelated
       // repeated heading such as "Query parameters" or "External docs".
       var operation = operationTitle.test(entry.title);
       var sectionMatch = operation && kind === "suggest" ? null : hit.sectionMatch;
       var matched = sectionMatch && sectionMatch.section;
+      let passage = "";
+      if (!index && question && (!language || !entry.lang || entry.lang === language)) {
+        passage = (matched ? matched.body : entry.snippet) || "";
+        if (passage.length >= 240) {
+          const lead = passage.slice(0, 240);
+          const end = Math.max(lead.lastIndexOf(". "), lead.lastIndexOf(".\n"), lead.lastIndexOf("\n"));
+          passage = end >= 24 ? lead.slice(0, end + 1).trim() : "";
+        }
+      }
       return {
-        entry: {title: entry.title, url: pageUrl(entry, sectionMatch), section: entry.section, lang: entry.lang,
+        passage: passage.replace(/\n+/g, "\n") || undefined,
+        entry: {title: entry.title, url: pageUrl(entry, sectionMatch), section: entry.section, lang: entry.lang, edition: entry.edition,
           description: (entry.description || "").slice(0, 200)},
         sectionMatch: matched ? {section: {heading: matched.heading}} : null,
         snippet: excerpt(hit, query).slice(0, 200),
@@ -608,14 +620,47 @@
     return span;
   }
 
-  function renderHits(hits, query, compact) {
+  // Quote only the passage already chosen for the first public result. Keep
+  // ordinary searches, pagination and the public ranking untouched.
+  function answerText(hit, terms) {
+    if (!hit || !terms) return "";
+    const heading = hit.sectionMatch?.section.heading || "";
+    const text = hit.passage || "";
+    if (text.length < 12) return "";
+    const concepts = new Set(terms.values());
+    const evidence = new Set();
+    for (const word of questionWords(heading + " " + text)) {
+      if (terms.has(word)) evidence.add(terms.get(word));
+    }
+    if (!evidence.size) return "";
+    for (const word of questionWords(hit.entry.title)) {
+      if (terms.has(word)) evidence.add(terms.get(word));
+      if (word === "installation") evidence.add("install");
+    }
+    if (concepts.size === 1) {
+      const term = concepts.values().next().value;
+      return new RegExp("\\b" + term + "s? (is|are|lets|provides)\\b", "i").test(text) ? text : "";
+    }
+    return Array.from(concepts).every(word => evidence.has(word)) ? text : "";
+  }
+
+  function renderHits(hits, query, compact, first = true) {
+    const terms = first && questionTerms(query.trim().toLowerCase());
+    const answer = answerText(hits[0], terms);
+    const gap = terms && !answer && element("div", "search-answer-gap", "No verified passage found.");
+    if (!hits.length && gap) return gap;
     if (!hits.length) {
       return element("p", compact ? "search-modal__no-results-text" : "search-results-empty__title",
         query ? "No results for “" + query + "”. Try a different keyword." : "No pages in this section.");
     }
     var list = element("ul", compact ? "fura-search-suggest" : "search-page__results-list");
     if (compact) list.setAttribute("role", "presentation");
-    hits.forEach(function (hit) {
+    if (gap) {
+      const notice = element("li");
+      notice.append(gap);
+      list.append(notice);
+    }
+    hits.forEach(function (hit, index) {
       var row = element("li", compact ? "search-modal__result" : "search-page__result-item");
       var link = element("a", compact ? "search-modal__result-link" : "search-page__result-link");
       // Legacy indexes can contain absolute production URLs. Keep both
@@ -656,6 +701,21 @@
       link.append(content);
       var heading = hit.sectionMatch && hit.sectionMatch.section.heading;
       var distinct = heading && heading.toLowerCase() !== hit.entry.title.toLowerCase();
+      if (index === 0 && answer) {
+        link.classList.add("search-answer");
+        const source = element("span", "search-answer__source");
+        source.append(element("span", "", distinct ? label + " · " + heading : label));
+        if (hit.entry.edition) source.append(element("small", "", hit.entry.edition));
+        link.replaceChildren(element("span", "search-answer__passage", answer), source);
+        const sectionLabel = content.querySelector(".search-modal__result-badge");
+        if (sectionLabel) {
+          sectionLabel.hidden = true;
+          link.append(sectionLabel);
+        }
+        row.append(link);
+        list.append(row);
+        return;
+      }
       var snippet = hit.snippet || hit.entry.description || heading;
       if (compact && distinct && !snippet.toLowerCase().includes(query.toLowerCase())) snippet = heading;
       if (!compact && distinct && hit.entry.description) snippet = heading + " — " + snippet;
@@ -699,14 +759,14 @@
     panel.replaceChildren(list);
     panel.dispatchEvent(new Event("fura:search-results", {bubbles: true}));
     addPagination(panel, list, request, data.total, function (hits) {
-      list.append(...renderHits(hits, data.query, false).children);
+      list.append(...renderHits(hits, data.query, false, false).children);
       panel.dispatchEvent(new Event("fura:search-results", {bubbles: true}));
     });
   }
 
   window.FuraStaticSearch = {
-    suggest: async function (query) {
-      var data = await lookup({kind: "suggest", query: query});
+    suggest: async function (query, edition) {
+      var data = await lookup({kind: "suggest", query: query, filters: edition ? {edition} : null});
       return renderHits(data.hits, query, true);
     },
   };
@@ -910,8 +970,9 @@
       history.replaceState(history.state, "", url);
       syncLinks();
       try {
-        var options = {kind: "page", query: query, filters: global ? null :
-          {section: scope, mount: params.get("mount"), tag: params.get("tag")}};
+        const edition = params.get("edition") || params.get("channel");
+        var options = {kind: "page", query: query, filters: global ? {edition} :
+          {section: scope, mount: params.get("mount"), tag: params.get("tag"), edition}};
         panel.setAttribute("aria-busy", "true");
         var data = await lookup(options);
         if (id !== request || !form.isConnected) return;

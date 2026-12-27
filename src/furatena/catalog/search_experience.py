@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
@@ -581,6 +582,127 @@ def search_spotlight_stats(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class SearchAnswer:
+    """One verbatim, readable passage. Empty values mean there is no safe citation."""
+
+    text: str = ""
+    url: str = ""
+    title: str = ""
+    heading: str = ""
+    edition: str = ""
+    page: str = ""
+    section: str = ""
+    compact: bool = False
+
+    @property
+    def answered(self) -> bool:
+        return bool(self.url)
+
+
+_QUESTION = re.compile(r"^(how|what|where|when|why|which|can|should|could|does|is|are)\s", re.I)
+_FILLER = re.compile(
+    r"how|what|where|when|why|which|can|should|could|do|does|did|is|are|my|we|you|"
+    r"your|the|an|to|as|at|in|on|of|for|with|from|and|it"
+)
+
+
+def _concepts(text: str) -> set[str]:
+    words = re.findall(r"\w{2,}", text.casefold())
+    return {
+        word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+        for word in words
+        if not _FILLER.fullmatch(word)
+    }
+
+
+def _passage(text: str) -> str:
+    """Keep the lead and its short example together, without cutting a command."""
+    if len(text) > 240:
+        end = max(text.rfind(mark, 0, 240) for mark in (". ", ".\n", "\n"))
+        if end < 24:
+            return ""
+        text = text[: end + 1]
+    return re.sub(r"\n+", "\n", text.strip())
+
+
+def search_answer_for(
+    catalog: CatalogRegistry,
+    hits: list[HybridHit],
+    query: str,
+    *,
+    channel: str,
+    subject: AccessSubject | None,
+    scoped: ScopedResult | None = None,
+    compact: bool = False,
+) -> SearchAnswer | None:
+    """Quote only one matching passage from the already authorized search results.
+
+    Never join evidence across sections, editions or products. An incomplete scope
+    cannot establish an answer. Ordinary keyword searches take the original path.
+    """
+    if not _QUESTION.match(query) or re.search(r"\w\.\w", query):
+        return None
+    terms = _concepts(query)
+    if not terms:
+        return None
+    if len(query) > 240 or (scoped and not scoped.complete):
+        return SearchAnswer()
+    candidates = accessible_nodes(
+        catalog,
+        [hit.node for hit in hits[:6]],
+        subject=subject,
+        permission=AccessPermission.READ,
+    )
+    best = SearchAnswer()
+    score = 0
+    for node in candidates:
+        if channel and node.edition != channel:
+            continue
+        # The preamble is not a section. Stop at the first heading so a later
+        # paragraph can never be cited as a page introduction.
+        intro = node.body_text[:241]
+        if node.sections and node.sections[0].heading:
+            intro = intro.partition(node.sections[0].heading)[0]
+        passages = [("", "", intro)]
+        passages.extend((s.id, s.heading, s.text[:241]) for s in node.sections[:32] if s.heading)
+        title = _concepts(
+            node.title.replace("Installation", "Install").replace("installation", "install")
+        )
+        for anchor, heading, raw in passages:
+            text = _passage(raw)
+            if len(text) < 12:
+                continue
+            heading_terms = _concepts(heading)
+            body = _concepts(text)
+            if not terms <= title | heading_terms | body:
+                continue
+            # A mention of a single word is not a definition.
+            if len(terms) == 1:
+                term = next(iter(terms))
+                if not re.search(rf"\b{re.escape(term)}s? (?:is|are|lets|provides)\b", text, re.I):
+                    continue
+            evidence = terms & (heading_terms | body)
+            if not evidence:
+                continue
+            weight = 6 * len(terms & heading_terms) + 3 * len(terms & title) + len(terms & body)
+            if not heading and terms <= title:
+                weight += 10
+            if weight > score:
+                score = weight
+                best = SearchAnswer(
+                    text=text,
+                    url=f"{node.url}#{anchor}" if anchor else node.url,
+                    title=node.nav_title,
+                    heading=heading,
+                    edition=node.edition,
+                    page=node.url,
+                    section=node.section,
+                    compact=compact,
+                )
+    return best
+
+
 def hybrid_search_hits(
     catalog: CatalogRegistry,
     index: EmbeddingIndex,
@@ -1078,6 +1200,14 @@ def build_search_workspace_context(
         else [],
         "hits": hits,
         "search_hit_groups": hit_groups,
+        "search_answer": search_answer_for(
+            catalog,
+            hits,
+            query,
+            channel="" if scoped else channel,
+            subject=subject,
+            scoped=scoped,
+        ),
         "search_page_cards": page_cards,
         "search_result_section_links": search_result_section_links(
             hit_groups,
@@ -1211,14 +1341,18 @@ def group_search_hits(hits: list[HybridHit]) -> list[SearchHitGroup]:
 def highlight_search_terms(text: str, query: str) -> Markup:
     """Wrap query term matches in ``<mark>`` for search result snippets."""
     import html
-    import re
 
     if not text or not query.strip():
         return trusted_escaped_markup(html.escape(text))
 
     safe = html.escape(text)
+    question = _QUESTION.match(query)
     terms = sorted(
-        {t for t in re.findall(r"\w+", query.lower()) if len(t) > 1},
+        {
+            t
+            for t in re.findall(r"\w+", query.lower())
+            if len(t) > 1 and not (question and _FILLER.fullmatch(t))
+        },
         key=len,
         reverse=True,
     )

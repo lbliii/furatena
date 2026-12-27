@@ -38,6 +38,7 @@ api_request = "partials/api_request.html"
 "reader_sections" = "partials/reader_sections.html"
 "reader_explore" = "partials/reader_explore.html"
 "search_form" = "partials/search_form.html"
+"search_answer" = "partials/search_answer.html"
 "search_page_results" = "partials/search_page_results.html"
 "site_footer" = "partials/site_footer.html"
 "search_scopes" = "partials/search_scopes.html"
@@ -188,6 +189,9 @@ api_request = "partials/api_request.html"
 [imports."catalog/partials/search_catalog_sidebar"]
 "components/doc_rails.html" = "filter_rail"
 "partials/docs_nav_icons.html" = "catalog_rail_mark, docs_icon"
+
+[imports."catalog/partials/search_answer"]
+"partials/docs_nav_icons.html" = "docs_icon"
 
 [imports."catalog/partials/search_modal"]
 "partials/docs_nav_icons.html" = "docs_icon"

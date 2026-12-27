@@ -8,6 +8,7 @@ import re
 import sqlite3
 import time
 from contextlib import closing
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from chirp.middleware.sessions import get_session
@@ -22,7 +23,7 @@ _TTL = 7 * 86400
 _LIMIT = 512 * 1024
 
 
-def _owner(app: DocsApp) -> str:
+def studio_owner(app: DocsApp) -> str:
     session = get_session()
     user = app._browser_author_subject()
     raw = session.get("fura_author_subject") or {}
@@ -37,7 +38,7 @@ def _owner(app: DocsApp) -> str:
     return hashlib.sha256(json.dumps(scope).encode()).hexdigest()
 
 
-def _current(app: DocsApp, slug: str, revision: str) -> tuple[str, str] | None:
+def current_source(app: DocsApp, slug: str, revision: str) -> tuple[str, str] | None:
     """Check both indexed permission and the current source's access policy."""
     mount = app.catalog.default_mount
     user = app._browser_author_subject()
@@ -60,6 +61,21 @@ def _current(app: DocsApp, slug: str, revision: str) -> tuple[str, str] | None:
     return result.source_revision, source
 
 
+def private_path(app: DocsApp, name: str) -> Path | None:
+    """Keep private Studio data outside indexed and exported roots."""
+    root = app.roots.state / "studio-recovery"
+    path = root / name
+    forbidden = [m.content_root for m in app.catalog.mounts]
+    forbidden.extend(app.roots.output / name for name in ("public", "frozen", ".preview"))
+    if (
+        root.is_symlink()
+        or path.is_symlink()
+        or any(root.resolve().is_relative_to(base.resolve()) for base in forbidden)
+    ):
+        return None
+    return path
+
+
 def recovery(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]:
     op = fields.get("recovery", "")
     key = fields.get("copy", "")
@@ -79,21 +95,14 @@ def recovery(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]
         return {"ok": False}, 400
     if len(source.encode()) > _LIMIT:
         return {"ok": False}, 413
-    owner = _owner(app)
-    root = app.roots.state / "studio-recovery"
-    path = root / "copies.sqlite3"
-    forbidden = [m.content_root for m in app.catalog.mounts]
-    forbidden.extend(app.roots.output / name for name in ("public", "frozen", ".preview"))
-    if (
-        root.is_symlink()
-        or path.is_symlink()
-        or any(root.resolve().is_relative_to(base.resolve()) for base in forbidden)
-    ):
+    owner = studio_owner(app)
+    path = private_path(app, "copies.sqlite3")
+    if path is None:
         return {"ok": False}, 503
     if op == "list" and not path.exists():
         return {"copies": []}, 200
     now = time.time_ns() // 1000
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(sqlite3.connect(path, timeout=2)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA secure_delete=ON")
@@ -111,11 +120,13 @@ def recovery(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]
             db.commit()
             return {
                 "copies": [
-                    dict(r) for r in rows if _current(app, r["slug"], r["revision"]) is not None
+                    dict(r)
+                    for r in rows
+                    if current_source(app, r["slug"], r["revision"]) is not None
                 ]
             }, 200
 
-        current = _current(app, slug, rev)
+        current = current_source(app, slug, rev)
         if current is None:
             return {"ok": False}, 403
         row = db.execute("SELECT * FROM copies WHERE owner=? AND id=?", (owner, key)).fetchone()

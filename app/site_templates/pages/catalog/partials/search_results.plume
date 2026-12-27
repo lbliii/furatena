@@ -2,6 +2,22 @@
 title = "Search Results"
 
 @data
+[types.Answer]
+page = "str"
+answered = "bool"
+text = "str"
+title = "str"
+url = "str"
+section = "str"
+heading = "str"
+edition = "str"
+compact = "bool"
+
+[search_answer]
+type = "Answer?"
+input = true
+
+
 [types.SystemPage]
 headline = "str"
 body = "str"
@@ -182,10 +198,11 @@ input = true
 {% set expand_url = search_global_expand_url | default('') %}
 {% set discovery_sections = search_discovery_sections | default([]) %}
 
+{% block host_search_answer %}{% end %}
 {% if page_cards | length > 0 %}
 <div class="search-product-grid">
   {% for card in page_cards %}
-  {{ search_product_card(card) }}
+  {% if not (search_answer ?? none) or card.node.url != search_answer.page %}{{ search_product_card(card) }}{% end %}
   {% end %}
 </div>
 {% elif hit_groups | length > 0 %}

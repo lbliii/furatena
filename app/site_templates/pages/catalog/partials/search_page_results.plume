@@ -2,6 +2,22 @@
 title = "Search page results"
 
 @data
+[types.Answer]
+page = "str"
+answered = "bool"
+text = "str"
+title = "str"
+url = "str"
+section = "str"
+heading = "str"
+edition = "str"
+compact = "bool"
+
+[search_answer]
+type = "Answer?"
+input = true
+
+
 [types.SystemPage]
 headline = "str"
 body = "str"
@@ -19,6 +35,7 @@ node = "Page"
 
 [types.Page]
 title = "str"
+url = "str"
 
 [hits]
 type = "list[Hit]"
@@ -47,8 +64,9 @@ input = true
     {% if search_incomplete | default(false) %}
     <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>
   {% end %}
+    {% block host_search_answer %}{% end %}
     {% if hits %}
-    <ol>{% for hit in hits %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% endfor %}</ol>
+    <ol>{% for hit in hits %}{% if not (search_answer ?? none) or hit.node.url != search_answer.page %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% end %}{% endfor %}</ol>
     {% elif search_query %}{% if empty_page | default(false) %}
 <div class="fura-system-note">
   {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}

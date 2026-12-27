@@ -35,6 +35,9 @@
             <button type="button" data-format="italic" title="Italic" aria-label="Italic"><i>I</i></button>
             <button type="button" data-format="code" title="Inline code" aria-label="Inline code">{{ docs_icon('code') }}</button>
             <button type="button" data-format="link" aria-label="Link" title="Link">{{ docs_icon('link') }}</button>
+            {% if author_studio.mode == "edit" and author_studio.source_revision %}
+            <button type="button" data-comments hidden class="fura-tool" aria-haspopup="dialog" title="Comments" aria-label="Comments">{{ docs_icon('comment') }}</button>
+            {% end %}
           </div>
         </details>
       </div>
@@ -82,6 +85,9 @@
           <section data-impact hidden aria-label="Public output" hx-boost="false">
             <div class="fura-impact-bar">
               <strong data-comparison></strong>
+              {% if author_studio.mode == "edit" and author_studio.source_revision %}
+            <button type="button" data-comments hidden class="fura-tool" aria-haspopup="dialog" title="Comments" aria-label="Comments">{{ docs_icon('comment') }}</button>
+            {% end %}
               <button type="button" data-impact-close title="Close review" aria-label="Close review">{{ docs_icon('close') }}</button>
             </div>
             <small role="status" data-impact-message></small>
@@ -296,6 +302,36 @@
   </section>
   {% end %}
 
+  {% if author_studio.mode == "edit" and author_studio.source_revision %}
+  <dialog data-feedback aria-label="Comments" hx-boost="false">
+    <header>
+      <strong>Comments</strong>
+      <button type="button" class="fura-tool" data-refresh title="Refresh comments" aria-label="Refresh comments">{{ docs_icon('restore') }}</button>
+      <button type="button" class="fura-tool" data-revoke hidden title="Revoke link and delete comments" aria-label="Revoke link and delete comments">{{ docs_icon('unlink') }}</button>
+      <button type="button" class="fura-tool" data-share title="Copy review link" aria-label="Copy review link">{{ docs_icon('link') }}</button>
+      <button type="button" class="fura-tool" data-approve hidden title="Approve snapshot" aria-label="Approve snapshot">{{ docs_icon('check') }}</button>
+      <button type="button" class="fura-tool" data-dismiss title="Close comments" aria-label="Close comments">{{ docs_icon('close') }}</button>
+    </header>
+    <small data-notice role="status"></small>
+    <input type="text" readonly hidden data-url aria-label="Review link">
+    <div data-reading>
+      <div data-excerpt tabindex="0" aria-label="Review snapshot"></div>
+      <div data-notes></div>
+    </div>
+    <div data-compose role="group" aria-label="Write feedback">
+      <div data-anchor-text hidden>
+        <q></q>
+        <button class="fura-tool" type="button" data-suggest title="Suggest replacement" aria-label="Suggest replacement" aria-pressed="false">{{ docs_icon('pencil') }}</button>
+        <button class="fura-tool" type="button" data-unselect title="Clear selection" aria-label="Clear selection">{{ docs_icon('close') }}</button>
+      </div>
+      <textarea hidden data-proposal rows="2" maxlength="2000" aria-label="Replacement" placeholder="Replacement"></textarea>
+      <div>
+        <textarea data-comment rows="1" maxlength="2000" aria-label="Comment" placeholder="Comment or select text…"></textarea>
+        <button class="fura-tool" type="button" data-post title="Post comment" aria-label="Post comment">{{ docs_icon('send') }}</button>
+      </div>
+    </div>
+  </dialog>
+  {% end %}
   <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
   <small data-section-warning role="status" hidden>Section changed. Use Page options to jump to a heading.</small>
   <template data-section-map>

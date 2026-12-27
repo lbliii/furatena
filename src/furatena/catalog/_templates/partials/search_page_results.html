@@ -12,8 +12,9 @@
     {% if search_incomplete | default(false) %}
     <p role="status">Partial results. Some documentation is unavailable. Try again later.</p>
   {% end %}
+    {% include "partials/search_answer.html" %}
     {% if hits %}
-    <ol>{% for hit in hits %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% endfor %}</ol>
+    <ol>{% for hit in hits %}{% if not (search_answer ?? none) or hit.node.url != search_answer.page %}<li><a href="{{ search_hit_url(hit) }}">{{ hit.node.title }}</a></li>{% end %}{% endfor %}</ol>
     {% elif search_query %}{% if empty_page | default(false) %}
 <div class="fura-system-note">
   {% if empty_page.src %}<img src="{{ empty_page.src }}" alt="{{ empty_page.alt }}" width="200" height="125">{% end %}

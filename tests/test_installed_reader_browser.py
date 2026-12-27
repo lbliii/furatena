@@ -738,3 +738,44 @@ def test_compact_search_loads_body_matches_only_on_demand(
     before = requests.copy()
     assert first("稀有例子") == "/manual/pod-259/#details"
     assert requests == before
+
+
+@pytest.mark.parametrize("workers", [True, False])
+def test_static_answer_uses_only_the_requested_edition(page: Page, workers: bool) -> None:
+    if not workers:
+        page.add_init_script("window.Worker = undefined")
+
+    entries = [
+        {
+            "url": f"/{edition}/guide/",
+            "title": "Guide",
+            "edition": edition,
+            "sections": [
+                {
+                    "heading": "Start the server",
+                    "anchor": "start",
+                    "body": f"Run {edition} locally.",
+                }
+            ],
+        }
+        for edition in ("stable", "old")
+    ]
+    page.route(
+        "**/search.json*",
+        lambda route: route.fulfill(json={"entries": entries}),
+    )
+    page.goto("https://manual.test/search/?q=How+do+I+start+the+server%3F&channel=stable")
+    citation = page.locator("#search-results-panel .search-answer")
+    assert citation.get_attribute("href") == "/stable/guide/#start"
+    assert "Run stable locally." in citation.text_content()
+    assert not page.locator('#search-results-panel a[href*="/old/"]').count()
+    page.goto("https://manual.test/docs/reader/?channel=stable")
+    page.keyboard.press("Control+k")
+    field = page.locator("#search-modal-input")
+    field.fill("How do I start the server?")
+    assert (
+        page.locator("#search-modal .search-answer").get_attribute("href") == "/stable/guide/#start"
+    )
+    field.fill("How do I start the underwater server?")
+    page.locator("#search-modal .search-answer-gap").wait_for()
+    assert not page.locator("#search-modal .search-answer, [data-search-gap]").count()

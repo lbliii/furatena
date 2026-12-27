@@ -30,6 +30,8 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog import _studio_questions
+from furatena.catalog._studio_feedback import feedback
 from furatena.catalog._studio_impact import studio_impact
 from furatena.catalog._studio_pages import organize
 from furatena.catalog._studio_publication import verify_publication
@@ -113,6 +115,7 @@ from furatena.catalog.query import (
 from furatena.catalog.railway_preview import runtime_railway_preview_manifest
 from furatena.catalog.runtime import ServeMode
 from furatena.catalog.safe_html import sanitize_rendered_html
+from furatena.catalog.search_experience import search_answer_for
 from furatena.catalog.semantic import (
     _search_response,
     retrieve_node,
@@ -704,7 +707,16 @@ def register_author_routes(docs: Any, app: App) -> None:
         if _query_bool(request, "json", default=False):
             return _json_response({"ok": True, "data": ctx["author_dashboard"]})
         ctx["library"] = self._studio_library(request)
-        return Page.mounted("views/author_dashboard.html", **ctx)
+        if _studio_questions.can_manage(self):
+            try:
+                ctx["library"]["questions"] = _studio_questions.inbox(self)
+            except OSError, sqlite3.Error:
+                ctx["library"]["inbox_unavailable"] = True
+        return (
+            Page.mounted("views/author_dashboard.html", **ctx),
+            200,
+            {"Cache-Control": "private, no-store"},
+        )
 
     @app.route(
         "/docs/_author/studio",
@@ -808,6 +820,36 @@ def register_author_routes(docs: Any, app: App) -> None:
         form = await request.form()
         source_text = str(form.get("source") or "")
         mode = str(form.get("mode") or "").strip()
+        if mode == "feedback" or "feedback" in request.query:
+            self._ensure_catalog()
+            denied = self._browser_author_denial("submit_review")
+            if denied is not None:
+                return denied.with_header("Cache-Control", "private, no-store")
+            try:
+                payload, status = await asyncio.to_thread(
+                    feedback,
+                    self,
+                    {
+                        k: str(form.get(k) or "")
+                        for k in (
+                            "action",
+                            "slug",
+                            "source_revision",
+                            "source",
+                            "thread",
+                            "version",
+                            "text",
+                            "quote",
+                            "replacement",
+                            "note",
+                        )
+                    },
+                )
+            except sqlite3.Error, OSError:
+                payload, status = {"ok": False}, 503
+            return _json_response(payload, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
         if mode == "recovery" or "recovery" in form or "recovery" in request.query:
             self._ensure_catalog()
             denied = self._browser_author_denial("read")
@@ -1377,6 +1419,52 @@ def register_search_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
 
+    # Static exports and readers without an inbox keep their read-only route set.
+    question_box = docs is not None and _studio_questions.enabled(self)
+    if question_box:
+
+        @app.route("/search/questions", methods=["POST"])
+        async def reader_question(request: Request):
+            def result(status: int):
+                return _json_response({"ok": status == 200}, status=status).with_header(
+                    "Cache-Control", "private, no-store"
+                )
+
+            # The optional public endpoint has no session. Require an explicit,
+            # same-origin fetch. Author mode also uses the normal CSRF middleware.
+            if (
+                request.headers.get("X-Fura-Question") != "1"
+                or request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
+            ):
+                return result(403)
+            if len(await request.body()) > 4096:
+                return result(413)
+            form = await request.form()
+            self._ensure_catalog()
+            question = " ".join(str(form.get("question") or "").split())
+            resolve = str(form.get("resolve") or "")
+            if resolve:
+                if not _studio_questions.can_manage(self):
+                    return result(403)
+            elif not 3 <= len(question) <= 180 or not question.isprintable():
+                return result(422)
+            edition = str(form.get("edition") or self.catalog.active_channel or "latest")
+            try:
+                await asyncio.to_thread(
+                    _studio_questions.inbox,
+                    self,
+                    question=question,
+                    edition=edition,
+                    resolve=resolve,
+                )
+            except OSError, sqlite3.Error:
+                return result(503)
+            except ValueError:
+                return result(422)
+            except OverflowError:
+                return result(429)
+            return result(200)
+
     @app.route("/search", template="search.html")
     def search(request: Request):
         self._ensure_catalog()
@@ -1384,7 +1472,9 @@ def register_search_routes(docs: Any, app: App) -> None:
         section = (request.query.get("section") or "").strip() or None
         mount = (request.query.get("mount") or "").strip() or None
         tag = (request.query.get("tag") or "").strip() or None
-        channel = (request.query.get("channel") or "").strip() or None
+        channel = (
+            request.query.get("edition") or request.query.get("channel") or ""
+        ).strip() or None
         lang = (request.query.get("lang") or "").strip() or None
         global_search = (request.query.get("global") or "").strip() in {"1", "true", "yes"}
         target = (request.htmx_target_id or "").strip() if request.headers.get("HX-Request") else ""
@@ -1403,6 +1493,9 @@ def register_search_routes(docs: Any, app: App) -> None:
             global_search=global_search,
             partial=partial,
             scoped=scoped,
+        )
+        ctx["question_box"] = (
+            len(query) <= 180 and question_box and not self._include_private_output(request)
         )
         if partial:
             ctx["search_oob"] = True
@@ -1459,6 +1552,10 @@ def register_search_routes(docs: Any, app: App) -> None:
         self._ensure_catalog()
         query = (request.query.get("q") or "").strip()
         section = (request.query.get("section") or "").strip() or None
+        channel = (
+            request.query.get("edition") or request.query.get("channel") or ""
+        ).strip() or self.catalog.active_channel
+        subject = self._output_access_subject(request)
         scoped = _request_scope(self, request, query, limit=6)
         if isinstance(scoped, Response):
             return scoped
@@ -1470,8 +1567,8 @@ def register_search_routes(docs: Any, app: App) -> None:
                     query,
                     limit=6,
                     section=section,
-                    subject=self._output_access_subject(request),
-                    include_private=self._include_private_output(request),
+                    channel=channel,
+                    subject=subject,
                 )
                 if query
                 else []
@@ -1480,8 +1577,20 @@ def register_search_routes(docs: Any, app: App) -> None:
         return Fragment(
             "partials/search_suggest.html",
             "search_suggest",
+            question_box=len(query) <= 180
+            and question_box
+            and not self._include_private_output(request),
             search_scope=scoped.scope if scoped else "",
             search_query=query,
+            search_answer=search_answer_for(
+                self.catalog,
+                hits,
+                query,
+                channel="" if scoped else channel,
+                subject=subject,
+                scoped=scoped,
+                compact=True,
+            ),
             hits=hits,
         )
 

@@ -698,6 +698,322 @@
     form.requestSubmit();
   }
 
+  // A review URL carries only the page and an opaque fragment. Opening it
+  // never replaces the visitor's editor, autosave or published file.
+  function bindFeedback(root, field, restore) {
+    const dialog = root.querySelector("dialog[data-feedback]");
+    if (!dialog) return;
+    const get = key => dialog.querySelector("[data-" + key + "]");
+    const {slug, source_revision, _csrf_token} = field.form.elements;
+    const linkKey = location.hash.match(/^#feedback-([a-f0-9]{32})$/)?.[1];
+    const preview = get("excerpt"), compose = get("compose"), notice = get("notice");
+    const comment = get("comment"), proposal = get("proposal"), share = get("share");
+    let data = {}, quote = "", busy = false, rendered;
+    const sourceToggle = tool("Snapshot Markdown", "code", () => {
+      if (!rendered || busy) return;
+      const active = sourceToggle.getAttribute("aria-pressed") !== "true";
+      sourceToggle.setAttribute("aria-pressed", String(active));
+      preview.replaceChildren(active ? element("pre", data.source) : rendered.cloneNode(true));
+      pointTo(quote || latestQuote(), true);
+    });
+    sourceToggle.hidden = true;
+    get("refresh").before(sourceToggle);
+    const latest = () => data.proposed || data.source;
+    const dirty = () => data.mine && field.value !== data.source;
+    const valid = () => field.isConnected && !field.hasAttribute("data-reload-pending") &&
+      !editor.disabled && !editor.readOnly;
+    const element = (tag, text) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      return node;
+    };
+    function tool(label, icon, action) {
+      const button = window.FuraAuthor.tool(document.createElement("button"), icon, label);
+      button.type = "button";
+      button.onclick = action;
+      return button;
+    }
+    async function request(action, extra = {}) {
+      const response = await fetch(field.form.action + "?feedback=1", {
+        method:"POST", headers:{"X-CSRF-Token":_csrf_token.value},
+        body:new URLSearchParams({mode:"feedback", action, slug:slug.value,
+          source_revision:source_revision.value, thread:data.thread || "", version:data.version || "", ...extra}),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      data = await response.json();
+      if (!data.thread) data = {source:field.value, mine:true, notes:[]};
+    }
+    function anchor(text) {
+      const usable = text && text.length <= 1000 && data.source?.includes(text);
+      quote = usable ? text : "";
+      get("anchor-text").hidden = !quote;
+      get("anchor-text").querySelector("q").textContent = quote;
+      get("suggest").hidden = !quote || data.source.indexOf(quote) !== data.source.lastIndexOf(quote);
+      get("suggest").setAttribute("aria-pressed", "false");
+      proposal.hidden = true;
+      proposal.value = "";
+      if (text && !usable) notice.textContent = "Select one phrase in the preview.";
+    }
+    // A draft can diverge while a reviewer has the link. Let the owner
+    // explicitly map a suggestion to new text without sharing that draft.
+    function compare(card, note) {
+      const open = card.querySelector("textarea");
+      if (open) { open.parentElement.remove(); return; }
+      const current = field.value;
+      const box = element("div", "");
+      box.dataset.retarget = "";
+      const draft = element("textarea", "");
+      draft.readOnly = true;
+      draft.rows = 6;
+      draft.value = current;
+      draft.setAttribute("aria-label", "Current draft");
+      const applyHere = tool("Replace selected text", "check", () => {
+        const start = draft.selectionStart, stop = draft.selectionEnd;
+        if (field.value !== current || !valid() || start === stop) {
+          notice.textContent = "Draft changed. Compare again.";
+          return;
+        }
+        const next = current.slice(0, start) + note.replacement + current.slice(stop);
+        run("retarget", {note:note.id}, "", {current, next});
+      });
+      applyHere.disabled = true;
+      draft.onselect = () => { applyHere.disabled = draft.selectionStart === draft.selectionEnd; };
+      box.append(element("small", "Select text to replace"), applyHere, draft);
+      card.append(box);
+      draft.focus();
+      const start = current.indexOf(note.quote);
+      if (start >= 0 && start === current.lastIndexOf(note.quote)) {
+        revealRange(draft, start, start + note.quote.length);
+      }
+    }
+    const latestQuote = () => data.notes?.findLast(note => note.state === "open" && note.quote)?.quote;
+    // Highlight the exact words without inserting markup into selectable prose.
+    function pointTo(phrase, reveal) {
+      CSS.highlights?.delete("studio-phrase");
+      if (!phrase || data.source.indexOf(phrase) !== data.source.lastIndexOf(phrase)) return;
+      const walker = document.createTreeWalker(preview, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const start = node.data.indexOf(phrase);
+        if (start < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + phrase.length);
+        if (CSS.highlights) CSS.highlights.set("studio-phrase", new Highlight(range));
+        if (reveal) {
+          const rect = range.getBoundingClientRect();
+          const pane = preview.getBoundingClientRect();
+          preview.scrollTop += rect.top - pane.top - Math.max(0, (preview.clientHeight - rect.height) / 2);
+        }
+        return;
+      }
+    }
+    function render() {
+      const changed = dirty();
+      compose.hidden = share.hidden = false;
+      get("approve").hidden = !data.canApprove || !!data.approved || data.notes.some(n => n.state !== "dismissed");
+      get("revoke").hidden = !data.mine || !data.thread;
+      window.FuraAuthor.tool(share, "link", changed ? "Share new snapshot" : "Copy review link");
+      notice.textContent = changed ? "Earlier snapshot · Share again to update" :
+        data.approved ? "Snapshot approved by " + data.approved : "Editors with the link · 7 days";
+      const list = get("notes");
+      list.replaceChildren();
+      if (data.proposed && field.value === data.source) {
+        list.append(tool("Restore accepted changes", "restore", () => apply(data.source)));
+      }
+      for (const note of data.notes) {
+        const card = document.createElement("section");
+        const line = element("div", "");
+        line.append(element("strong", note.author));
+        if (note.state !== "open") {
+          line.append(element("small", note.state === "dismissed" ? "Resolved" : "Accepted"));
+        } else if (data.mine) {
+          if (note.replacement) {
+            line.append(latest() === field.value
+              ? tool("Accept suggestion", "check", () => run("accept", {note:note.id, source:field.value}))
+              : tool("Compare with draft", "compare", () => compare(card, note)));
+          }
+          line.append(tool(note.replacement ? "Dismiss suggestion" : "Resolve comment",
+            note.replacement ? "close" : "check", () => run("dismiss", {note:note.id})));
+        }
+        card.append(line);
+        if (note.quote) {
+          const excerpt = element("q", note.quote);
+          if (data.source.indexOf(note.quote) === data.source.lastIndexOf(note.quote)) {
+            const jump = element("button", "");
+            jump.type = "button";
+            jump.title = "Show passage";
+            jump.dataset.passage = "";
+            jump.append(excerpt);
+            jump.onclick = () => pointTo(note.quote, true);
+            card.append(jump);
+          } else card.append(excerpt);
+        }
+        if (note.replacement) card.append(element("ins", note.replacement));
+        if (note.text) card.append(element("p", note.text));
+        list.prepend(card);
+      }
+    }
+    function apply(previous, next = data.proposed) {
+      if (!valid() || field.value !== previous || !next) {
+        notice.textContent = "Draft changed. Refresh before applying.";
+        return;
+      }
+      dialog.close();
+      restore(next);
+      window.FuraRecovery?.flushNow();
+    }
+    async function copy() {
+      const url = new URL("/docs/_author/studio", location.origin);
+      url.searchParams.set("slug", slug.value);
+      url.searchParams.set("view", "visual");
+      url.hash = "feedback-" + data.thread;
+      try {
+        await navigator.clipboard.writeText(url.href);
+        notice.textContent = "Link copied · Editors only";
+      } catch {
+        const box = get("url");
+        box.value = url.href;
+        box.hidden = false;
+        box.select();
+        notice.textContent = "Copy this link · Editors only";
+      }
+    }
+    async function run(action, extra = {}, selected = "", local = null) {
+      if (busy) return;
+      busy = true;
+      dialog.setAttribute("aria-busy", "true");
+      get("url").hidden = true;
+      const old = data.source;
+      try {
+        if (!valid()) throw new Error("409");
+        if (action === "post" && !data.thread) await request("share", {source:data.source});
+        await request(action, extra);
+        if (!dialog.open || !field.isConnected) return;
+        if (action === "accept") return apply(extra.source);
+        if (action === "retarget") return apply(local.current, local.next);
+        if (action === "revoke") {
+          history.replaceState(history.state, "", location.pathname + location.search);
+          dialog.close();
+          return;
+        }
+        if (action === "share") {
+          if (linkKey) history.replaceState(history.state, "", location.pathname + location.search);
+          selected = "";
+        }
+        render();
+        if (action === "post") {
+          comment.value = "";
+          anchor("");
+          get("notes").scrollTop = 0;
+        }
+        if (old !== data.source || !preview.childNodes.length) {
+          preview.textContent = "";
+          anchor(selected);
+          const response = await fetch(field.form.action, {
+            method:"POST", headers:{"X-CSRF-Token":_csrf_token.value},
+            body:new URLSearchParams({mode:"preview", source:data.source}),
+          });
+          rendered = response.ok ? previewBody((await response.json()).html) : null;
+          preview.replaceChildren(rendered ? rendered.cloneNode(true) : element("pre", data.source));
+          sourceToggle.hidden = !rendered;
+          sourceToggle.setAttribute("aria-pressed", "false");
+        } else if (selected) anchor(selected);
+        pointTo(selected || latestQuote(), true);
+        if (action === "share") await copy();
+        if (selected) comment.focus();
+      } catch (error) {
+        if (error.message === "403" || error.message === "404") {
+          preview.replaceChildren();
+          rendered = null;
+          sourceToggle.hidden = true;
+          get("notes").replaceChildren();
+          get("approve").hidden = get("revoke").hidden = share.hidden = compose.hidden = true;
+          data = {thread:data.thread};
+        }
+        notice.textContent = ({
+          403:"Editing access required.", 404:"This review link expired.",
+          409:"Review changed. Refresh to compare.", 413:"Check draft size · 512 KiB limit",
+          422:"Select a unique phrase and try again.", 429:"Review limit reached.",
+        })[error.message] || "Couldn’t load feedback. Try again.";
+      } finally {
+        dialog.removeAttribute("aria-busy");
+        busy = false;
+      }
+    }
+    function open(key, selected = "") {
+      if (busy) return;
+      hideSelection();
+      dialog.showModal();
+      data = {thread:key};
+      anchor("");
+      sourceToggle.hidden = true;
+      rendered = null;
+      preview.replaceChildren();
+      get("notes").replaceChildren();
+      get("approve").hidden = get("revoke").hidden = true;
+      notice.textContent = "Loading…";
+      run(key ? "read" : "mine", {}, selected);
+    }
+    for (const button of root.querySelectorAll("[data-comments]")) {
+      button.hidden = false;
+      button.onclick = () => {
+        const range = visual ? composer?.sourceRange() : [editor.selectionStart, editor.selectionEnd];
+        const selected = button.closest(".fura-format-tools") && range ? editor.value.slice(...range) : "";
+        open(data.thread || "", selected);
+      };
+    }
+    dialog.onclose = () => CSS.highlights?.delete("studio-phrase");
+    get("dismiss").onclick = () => dialog.close();
+    get("refresh").onclick = () => run(data.thread ? "read" : "mine");
+    get("revoke").onclick = () => {
+      if (confirm("Revoke this link and delete its comments?")) run("revoke");
+    };
+    share.onclick = () => {
+      if (busy || !data.source) return;
+      if (section && !confirm("Share the whole draft, including other sections and metadata?")) return;
+      if (data.thread && !dirty()) return copy();
+      if (!data.thread || confirm("Replace the previous link and its comments with this draft?")) {
+        run("share", {source:field.value});
+      }
+    };
+    get("approve").onclick = () => run("approve");
+    preview.addEventListener("mouseup", pick);
+    preview.addEventListener("keyup", pick);
+    preview.addEventListener("touchend", () => setTimeout(pick, 0));
+    function pick() {
+      const selection = getSelection();
+      if (selection?.isCollapsed || !preview.contains(selection?.anchorNode) ||
+          !preview.contains(selection?.focusNode)) return;
+      const text = selection.toString().trim();
+      if (text && proposal.hidden) {
+        anchor(text);
+        if (quote) pointTo(quote, false);
+      }
+    }
+    get("unselect").onclick = () => anchor("");
+    get("suggest").onclick = () => {
+      proposal.hidden = !proposal.hidden;
+      get("suggest").setAttribute("aria-pressed", String(!proposal.hidden));
+      if (!proposal.hidden) {
+        proposal.value ||= quote;
+        proposal.focus();
+        proposal.select();
+      }
+    };
+    get("post").onclick = () => {
+      const text = comment.value.trim(), replacement = proposal.hidden ? "" : proposal.value;
+      if (data.source && (text || replacement)) run("post", {text, quote, replacement});
+    };
+    compose.onkeydown = event => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        get("post").click();
+      }
+    };
+    if (linkKey) open(linkKey);
+  }
+
   function bind() {
     dismissed = null;
     bindReader();
@@ -850,7 +1166,7 @@
     const explicit = !!(anchorPoint || readerPosition?.range || new URLSearchParams(location.search).has("range"));
     if (!samePage && (section || readerPosition?.range)) focusSection(readerPosition?.range);
     if (rich) setArea(true, true);
-    window.FuraRecovery?.bind(studio, source => {
+    function restoreDraft(source) {
       sourceField.value = source;
       if (section && (!source.startsWith(section.before) || !source.endsWith(suffix) ||
           source.length < section.before.length + suffix.length)) wholePage(false);
@@ -867,7 +1183,9 @@
       }
       setView("write");
       sourceField.dispatchEvent(new Event("input", {bubbles: true}));
-    });
+    }
+    window.FuraRecovery?.bind(studio, restoreDraft);
+    bindFeedback(studio, sourceField, restoreDraft);
     if (samePage && pending) {
       editor.setSelectionRange(pending.start, pending.end);
       editor.scrollTop = pending.scroll;

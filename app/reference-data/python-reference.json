@@ -29511,6 +29511,50 @@
         },
         {
           "annotations": {
+            "compact": "bool",
+            "edition": "str",
+            "heading": "str",
+            "page": "str",
+            "section": "str",
+            "text": "str",
+            "title": "str",
+            "url": "str"
+          },
+          "description": "One verbatim, readable passage. Empty values mean there is no safe citation.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.search_experience.SearchAnswer",
+          "signature": "SearchAnswer(text='', url='', title='', heading='', edition='', page='', section='', compact=False)",
+          "url": "/api/furatena/catalog/search_experience/#furatenacatalogsearch_experiencesearchanswer"
+        },
+        {
+          "annotations": {
+            "return": "bool"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.search_experience.SearchAnswer.answered",
+          "signature": "def answered(self) -> bool",
+          "url": "/api/furatena/catalog/search_experience/#furatenacatalogsearch_experiencesearchansweranswered"
+        },
+        {
+          "annotations": {
+            "catalog": "CatalogRegistry",
+            "channel": "str",
+            "compact": "bool",
+            "hits": "list[HybridHit]",
+            "query": "str",
+            "return": "SearchAnswer | None",
+            "scoped": "ScopedResult | None",
+            "subject": "AccessSubject | None"
+          },
+          "description": "Quote only one matching passage from the already authorized search results.\n\nNever join evidence across sections, editions or products. An incomplete scope\ncannot establish an answer. Ordinary keyword searches take the original path.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.search_experience.search_answer_for",
+          "signature": "def search_answer_for(catalog: CatalogRegistry, hits: list[HybridHit], query: str, *, channel: str, subject: AccessSubject | None, scoped: ScopedResult | None = None, compact: bool = False) -> SearchAnswer | None",
+          "url": "/api/furatena/catalog/search_experience/#furatenacatalogsearch_experiencesearch_answer_for"
+        },
+        {
+          "annotations": {
             "catalog": "CatalogRegistry",
             "channel": "str | None",
             "documents": "dict[str, Document] | None",
